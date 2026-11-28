@@ -63,9 +63,9 @@ line kept on the server and fetched ahead of the stop removes most of that wait.
   when the page has arrived, before his walk to the box. The count of the route stays the first sentence.
 - A drop on a box (`Companion.tsx`): "checking" for at least a second and until the line comes, then the
   line, then "Questions about this?" with the chips and the About chip.
-- The notice on arrival (`useCheckyNotice.ts`): the sentence of the mark at once ("Heads up: ... got
-  worse, 0 to 0.02."), the line as the second sentence when it comes. It is asked when he picks the box,
-  before he walks. A click on him then puts both into the chat.
+- The notice on arrival (`useCheckyNotice.ts`): the line is asked when he picks the box, before he
+  walks. He waits there with a "!" (0302, refined); a click on him puts the sentence of the mark ("Heads
+  up: ... got worse, 0 to 0.02.") and the line into the chat, at once when the line came already.
 - The box for the model (`components/checky/explainBox.ts`): the title, the box context of `describeBox`
   with every chart summary whole, the page view and the role of the address. It is read anew at every
   ask: after the period switch of the briefing the same box sends its new numbers and gets a new line.
