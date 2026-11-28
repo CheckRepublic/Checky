@@ -22,8 +22,10 @@ from checky.board.store import Board
 from checky.config import RepoConfig, load_ranking
 from checky.gitrepo import GitRepo
 from checky.llm.gateway import BudgetExceeded, ModelGateway, ModelUnavailable, build_gateway
+from checky.llm.usage import budget_state
 from checky.reviews import FOLLOWED, affected, read_lines
 from checky.runner.manifest import FRAME_TYPES, THINKER_TYPES, RunContext, Thinker
+from checky.runner.status import StatusFile
 
 
 class CatalogError(ValueError):
@@ -31,7 +33,10 @@ class CatalogError(ValueError):
 
 
 # run records that are written by a command, not by a thinker of the catalogue
-EXTERNAL_WRITERS = {"ask.cli"}
+# per writer: the name of what it reads, and the kinds it writes. A view draws the name as a first input.
+EXTERNAL_SOURCES = {"ask.cli": ("question of a user", ("question",))}
+EXTERNAL_WRITERS = set(EXTERNAL_SOURCES)
+ROUNDS_KEPT = 200  # rounds the board remembers, for the cost of each one
 
 
 def discover() -> list[Thinker]:
@@ -209,7 +214,12 @@ def now_iso() -> str:
 class Runner:
     def __init__(self, repo: RepoConfig, board: Board, *, gateway: ModelGateway | None = None,
                  thinkers: list[Thinker] | None = None, max_stage: int = 5, only: set[str] | None = None,
-                 log: Callable[[str], None] = print, use_recorded_frames: bool = False):
+                 log: Callable[[str], None] = print, use_recorded_frames: bool = False,
+                 source: str = "run", status: StatusFile | None = None):
+        # source: the command that started this round (run, watch, ask, review). status: where a reader
+        # follows the round while it runs, None for no such file.
+        self.source, self.status = source, status
+        self._where: dict[str, int] = {}  # which step of the round is under way
         self.repo, self.board, self.log = repo, board, log
         self.git = GitRepo(repo.repo_path(), check=not use_recorded_frames)
         self.gateway = gateway or build_gateway()
@@ -229,6 +239,25 @@ class Runner:
 
     def run(self) -> list[dict[str, Any]]:
         """Run until no thinker has a new input set. Returns one report line per executed run."""
+        started = now_iso()
+        self._say(state="running", source=self.source, round_started_at=started, finished_at=None, round=1,
+                  step=0, steps=0, ran=0, cost_usd=0.0, current=None, budget=budget_state())
+        try:
+            return self._round()
+        finally:  # also after an interrupt: a reader must not take a dead round for a running one
+            if self.report:
+                # the board remembers the rounds that ran something, so a view can say what each one cost
+                rounds = self.board.get_meta("rounds") or []
+                self.board.set_meta("rounds", [*rounds[-(ROUNDS_KEPT - 1):],
+                                               {"id": started, "source": self.source, "started_at": started,
+                                                "finished_at": now_iso()}])
+            self._say(state="idle", current=None, finished_at=now_iso(), budget=budget_state())
+
+    def _say(self, **fields: Any) -> None:
+        if self.status is not None:
+            self.status.write(**fields)
+
+    def _round(self) -> list[dict[str, Any]]:
         attempted: set[str] = set()
         if not self.use_recorded_frames:
             # The board remembers the frames and thinkers of this analysis. Only their runs are current, and the
@@ -243,15 +272,13 @@ class Runner:
             missing = sorted({t.id for t in self.active} - set(recorded or []))
             if recorded and missing:
                 self.board.set_meta("thinkers", [*recorded, *missing])
-        for _ in range(10):
+        steps = [(thinker, frame) for thinker in self.active for frame in self.frames
+                 if frame.type == thinker.frame and (frame.key_frame or thinker.detail == "all")]
+        for round_ in range(10):
             executed = 0
-            for thinker in self.active:
-                for frame in self.frames:
-                    if frame.type != thinker.frame:
-                        continue
-                    if not frame.key_frame and thinker.detail != "all":
-                        continue
-                    executed += self._maybe_run(thinker, frame, attempted)
+            for step, (thinker, frame) in enumerate(steps, 1):
+                self._where = {"round": round_ + 1, "step": step, "steps": len(steps)}
+                executed += self._maybe_run(thinker, frame, attempted)
             if executed == 0:
                 break
             self.changed = True
@@ -344,6 +371,12 @@ class Runner:
         self.board.start_run({"id": run_id, "thinker": thinker.id, "version": thinker.version, "type": thinker.type,
                               "frame": frame.to_json(), "frame_key": frame.key, "input_hash": input_hash,
                               "input_count": len(input_ids), "started_at": started, "models": models})
+        current = {"thinker": thinker.id, "frame": frame.label, "frame_key": frame.key, "started_at": started,
+                   "done": None, "total": None, "cost_usd": 0.0}
+        self._say(**self._where, current=current)
+        if self.status is not None:
+            ctx.on_progress = lambda done, total: self.status.write(
+                often=True, current={**current, "done": done, "total": total, "cost_usd": round(ctx.cost_usd, 6)})
         status, error = "done", None
         try:
             thinker.run(ctx)
@@ -382,6 +415,9 @@ class Runner:
                 "input_tokens": ctx.input_tokens, "output_tokens": ctx.output_tokens,
                 "cost_usd": round(ctx.cost_usd, 6), "error": error}
         self.report.append(line)
+        self._say(current=None, ran=len(self.report), cost_usd=round(sum(r["cost_usd"] for r in self.report), 6),
+                  last={"thinker": thinker.id, "frame": frame.label, "frame_key": frame.key, "status": status},
+                  budget=budget_state())
         tail = f" ({error.splitlines()[0]})" if error else ""
         self.log(f"{thinker.id:22} {frame.label:14} {status:8} {len(accepted):6} notes "
                  f"{len(rejected):3} rejected {line['seconds']:8.2f}s{tail}")

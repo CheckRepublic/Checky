@@ -76,6 +76,7 @@ a file `.env` in the repository root. It is not checked in and never printed.
 uv run checky watch kafka                        # a round every 60 s, the sources every hour
 uv run checky watch kafka hadoop                 # several repositories, one after the other
 uv run checky watch kafka --fetch-interval 120   # `git fetch` every two minutes, for a demonstration
+uv run checky watch kafka --once                 # one round with a fetch of every source, then end
 ```
 
 `checky watch` is `checky run` in a loop: one process, no server and nothing else to install

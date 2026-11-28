@@ -23,9 +23,10 @@ from checky.board.lock import board_lock, lock_path
 from checky.board.model import Frame, Note, content_hash, subject
 from checky.board.store import Board, BoardOutdated
 from checky.config import RepoConfig, board_path, load_repo
-from checky.export import export_board
+from checky.export import export_board, status_path
 from checky.llm.gateway import ModelUnavailable, build_gateway
 from checky.runner.runner import CatalogError, Runner, discover, now_iso
+from checky.runner.status import StatusFile
 from checky.views import run_query
 
 ASK_THINKER = "ask.cli"
@@ -67,7 +68,8 @@ def write_question(cfg: RepoConfig, board: Board, text: str, *, persona: str = "
 
 
 def ask(cfg: RepoConfig, board: Board, text: str, *, persona: str = "", scope: str = "", as_of: str | None = None,
-        saved: bool = False, llm: str | None = None, owner: str = "") -> tuple[dict[str, Any], list[Frame]]:
+        saved: bool = False, llm: str | None = None, owner: str = "",
+        status: StatusFile | None = None) -> tuple[dict[str, Any], list[Frame]]:
     """Write the question, run answer.agent, and collect what the dashboard needs. Returns (result, frames)."""
     out: dict[str, Any] = {"question": None, "answer": None, "notes": [], "relations": [], "error": None,
                            "usage": {"input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0}}
@@ -79,7 +81,7 @@ def ask(cfg: RepoConfig, board: Board, text: str, *, persona: str = "", scope: s
     out["question"] = question.to_json()
     try:
         runner = Runner(cfg, board, gateway=build_gateway(llm), thinkers=discover(), only={AGENT},
-                        log=lambda _line: None, use_recorded_frames=True)
+                        log=lambda _line: None, use_recorded_frames=True, source="ask", status=status)
     except (CatalogError, ModelUnavailable, FileNotFoundError) as err:
         out["error"] = str(err)
         return out, []
@@ -186,7 +188,8 @@ def register(app: typer.Typer) -> None:
             _require_analysis(cfg, path)
             with closing(Board(path)) as store:
                 out, frames = ask(cfg, store, " ".join(text.split()), persona=persona or "", scope=scope, as_of=as_of,
-                                  saved=save, llm=llm, owner=owner)
+                                  saved=save, llm=llm, owner=owner,
+                                  status=StatusFile(status_path(cfg.name)) if export else None)
                 if export and frames:
                     export_board(cfg, store, frames)
                 if as_json:

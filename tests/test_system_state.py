@@ -1,0 +1,122 @@
+"""What a view needs to show the state of the system: the catalogue, the rounds, the budget and the status file."""
+
+from __future__ import annotations
+
+import json
+
+import yaml
+from typer.testing import CliRunner
+
+from checky import export
+from checky.cli import app
+from checky.commands import watch
+from checky.llm.usage import UsageLog, budget_state, now_iso
+from checky.runner.runner import discover
+from checky.runner.status import StatusFile
+from conftest import run_pipeline
+from fixtures.build_fixture import fixture_config_dict
+
+
+class Recorded(StatusFile):
+    """A status file that also remembers every state it wrote."""
+
+    def __init__(self, path):
+        super().__init__(path)
+        self.states: list[dict] = []
+
+    def write(self, *, often: bool = False, **fields):
+        super().write(**fields)  # every call is written here, so the test sees each one
+        self.states.append(json.loads(self.path.read_text(encoding="utf-8")))
+
+
+def test_a_thinker_without_input_kinds_names_what_it_reads():
+    assert [t.id for t in discover() if not t.consumes and not t.sources] == []
+
+
+def test_the_manifest_holds_the_catalogue_a_view_draws_the_pipeline_from(shop_board, shop_config, tmp_path):
+    board, _runner = shop_board
+    manifest = json.loads((export.export_board(shop_config, board, None, tmp_path) / "manifest.json").read_text())
+    thinkers = {t["id"]: t for t in manifest["thinkers"]}
+    assert set(thinkers) == {t.id for t in discover()}
+    assert thinkers["detector.structure"]["consumes"][0] == {"kind": "code.dependency_graph", "optional": False}
+    assert thinkers["feed.git"]["produces"] == ["git.commit", "repo.snapshot"]
+    assert {"level": 0, "name": "observation"} in manifest["levels"]
+    sources = {s["name"]: s["thinkers"] for s in manifest["sources"]}
+    assert sources["git clone"] == ["feed.docs", "feed.git"]
+    assert sources["question of a user"] == ["answer.agent"]  # a command writes the question, no thinker
+    assert set(manifest["budget"]) == {"anthropic", "typesafe"}
+
+
+def test_a_round_is_remembered_and_its_runs_name_it(shop_config, tmp_path):
+    board, runner = run_pipeline(shop_config, tmp_path / "shop.sqlite", source="watch")
+    manifest = export.build_manifest(shop_config, board, runner.frames, {})
+    assert [r["source"] for r in manifest["rounds"]] == ["watch"]
+    only = manifest["rounds"][0]
+    assert {run["round"] for run in manifest["runs"]} == {only["id"]}
+    assert all(only["started_at"] <= run["started_at"] <= run["finished_at"] <= only["finished_at"]
+               for run in manifest["runs"])
+    # a round that runs nothing is not remembered
+    run_pipeline(shop_config, tmp_path / "shop.sqlite")
+    assert len(board.get_meta("rounds")) == 1
+    board.close()
+
+
+def test_the_status_file_follows_a_round_and_ends_idle(shop_config, tmp_path):
+    status = Recorded(tmp_path / "shop.status.json")
+    board, runner = run_pipeline(shop_config, tmp_path / "shop.sqlite", status=status)
+    board.close()
+    first, last = status.states[0], status.states[-1]
+    assert first["state"] == "running" and first["source"] == "run" and first["current"] is None
+    running = [s for s in status.states if s["current"]]
+    assert {s["current"]["thinker"] for s in running} == {r["thinker"] for r in runner.report}
+    assert all(0 < s["step"] <= s["steps"] for s in running)
+    # judge.finding says how many findings it has asked about
+    assert any(s["current"]["thinker"] == "judge.finding" and s["current"]["total"] for s in running)
+    assert last["state"] == "idle" and last["current"] is None and last["ran"] == len(runner.report)
+    assert last["finished_at"] >= first["round_started_at"]
+
+
+def test_a_round_that_breaks_does_not_stay_running(shop_config, tmp_path, monkeypatch):
+    status = Recorded(tmp_path / "shop.status.json")
+    monkeypatch.setattr("checky.runner.runner.Runner._round", lambda self: 1 / 0)
+    try:
+        run_pipeline(shop_config, tmp_path / "shop.sqlite", status=status)
+    except ZeroDivisionError:
+        pass
+    assert status.states[-1]["state"] == "idle"
+
+
+def test_frequent_progress_is_not_written_every_time(tmp_path):
+    status = StatusFile(tmp_path / "s.json")
+    status.write(step=1)
+    status.write(often=True, step=2)  # a moment after the last write: kept, not written
+    assert json.loads(status.path.read_text())["step"] == 1
+    status.write(state="idle")
+    assert json.loads(status.path.read_text())["step"] == 2
+
+
+def test_the_budget_state_counts_all_and_today(tmp_path):
+    log = UsageLog(tmp_path / "usage.jsonl", {"anthropic": 10.0, "typesafe": 2.0}, {"anthropic": 1.0})
+    lines = [{"timestamp": "2020-01-01T00:00:00Z", "provider": "anthropic", "cost_usd": 0.5},
+             {"timestamp": now_iso(), "provider": "anthropic", "cost_usd": 0.25}]
+    log.path.write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
+    state = budget_state(log)
+    assert state["anthropic"] == {"budget_usd": 10.0, "limit_usd": 9.0, "per_day_usd": 1.0, "spent_usd": 0.75,
+                                  "spent_today_usd": 0.25}
+    assert state["typesafe"]["per_day_usd"] is None and state["typesafe"]["spent_usd"] == 0.0
+
+
+def test_watch_once_runs_one_round_and_writes_the_status_beside_the_export(shop, tmp_path, monkeypatch):
+    repo_file = tmp_path / "shop.yaml"
+    repo_file.write_text(yaml.safe_dump(fixture_config_dict(shop["repo"], shop["cache"])), encoding="utf-8")
+    monkeypatch.setenv("CHECKY_ENV_FILE", str(tmp_path / "no.env"))  # never read a real key file
+    monkeypatch.setenv("CHECKY_BOARDS", str(tmp_path / "boards"))
+    monkeypatch.setattr(watch, "fetch_clone", lambda cfg, say: None)
+    monkeypatch.setattr(watch, "fetch_github", lambda cfg, say: None)
+    result = CliRunner().invoke(app, ["watch", str(repo_file), "--llm", "fake", "--once", "--results",
+                                      str(tmp_path / "results")])
+    assert result.exit_code == 0 and result.output.count("exported to") == 1
+    status = json.loads((tmp_path / "results" / "shop.status.json").read_text(encoding="utf-8"))
+    assert status["state"] == "idle" and status["source"] == "once" and status["ran"] > 0
+    manifest = json.loads((tmp_path / "results" / "shop" / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["rounds"][0]["source"] == "once"

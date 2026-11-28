@@ -20,6 +20,8 @@ from checky.llm.gateway import BudgetExceeded, ModelError, ModelGateway, ModelRe
 
 THINKER_TYPES = ("feeder", "deterministic", "decision_model", "llm")
 FRAME_TYPES = ("repo", "snapshot", "pair")
+# the name of a level, for a view that draws the thinkers by level
+LEVELS = {0: "observation", 1: "model", 2: "signal", 3: "insight", 4: "topic"}
 AUTO_SOURCE_LIMIT = 50  # inputs of a kind with more notes than this become sources only when named
 
 
@@ -54,6 +56,9 @@ class Thinker:
     detail: ClassVar[str] = "key"  # "key": only key snapshots and pairs. "all": also the light ones in between
     consumes: ClassVar[tuple[Consumes, ...]] = ()
     produces: ClassVar[tuple[str, ...]] = ()
+    # A thinker that reads no note names what it reads instead: "git clone", "GitHub cache". A view draws
+    # these as the first inputs of the pipeline (docs/adr/0283).
+    sources: ClassVar[tuple[str, ...]] = ()
     trigger: ClassVar[str] = "on_new_input"  # on_new_input | schedule | on_question
     budget_tokens: ClassVar[int] = 0  # model thinkers: tokens one run may use
     # model thinkers only: what the model does here and why a rule cannot do that job, in one or two plain
@@ -177,6 +182,12 @@ class RunContext:
         self.input_tokens = self.output_tokens = 0
         self.cost_usd = 0.0
         self.models_used: set[str] = set()
+        self.on_progress: Callable[[int, int], None] | None = None  # set by the runner
+
+    def progress(self, done: int, total: int) -> None:
+        """Say how far a long run is: ``done`` of ``total`` pieces of work. Only for a reader who waits."""
+        if self.on_progress is not None:
+            self.on_progress(done, total)
 
     # ---- reading ----
 
