@@ -249,6 +249,8 @@ function CheckyOnStage({ repos }: CompanionProps) {
   const life = useCheckyLife(api, page);
   const drag = useCheckyDrag(api);
   const tour = useCheckyTour(api, page);
+  // While the tour shows its stops he does nothing of his own.
+  useEffect(() => stage.touring(tour.active), [stage, tour.active]);
 
   // The greeting is said on the first page of a browser session only.
   useEffect(() => {
