@@ -151,8 +151,14 @@ export async function getManifest(repo: string): Promise<Manifest | null> {
     github: asString(data.github),
     default_ref: asString(data.default_ref),
     generated_at: asString(data.generated_at),
-    snapshots: asArray(data.snapshots).filter(isRecord) as unknown as Manifest["snapshots"],
-    pairs: asArray(data.pairs).filter(isRecord) as unknown as Manifest["pairs"],
+    // Views switch between key snapshots and pairs. Light ones (key false) carry only metrics and
+    // drift, so they are listed apart for charts over time.
+    snapshots: (asArray(data.snapshots).filter(isRecord) as unknown as Manifest["snapshots"]).filter(
+      (snapshot) => snapshot.key !== false,
+    ),
+    pairs: (asArray(data.pairs).filter(isRecord) as unknown as Manifest["pairs"]).filter((pair) => pair.key !== false),
+    all_snapshots: asArray(data.snapshots).filter(isRecord) as unknown as Manifest["snapshots"],
+    all_pairs: asArray(data.pairs).filter(isRecord) as unknown as Manifest["pairs"],
     kinds: counts(data.kinds),
     board_kinds: counts(data.board_kinds),
     runs: asArray(data.runs)

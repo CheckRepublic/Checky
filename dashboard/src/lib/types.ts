@@ -79,6 +79,8 @@ export interface Snapshot {
   commit: string;
   date: string;
   frame: string;
+  /** False for a light snapshot (a quarter start): metrics only. */
+  key?: boolean;
 }
 
 export interface Pair {
@@ -86,6 +88,7 @@ export interface Pair {
   from: string;
   to: string;
   frame: string;
+  key?: boolean;
 }
 
 export interface Run {
@@ -129,8 +132,12 @@ export interface Manifest {
   github: string;
   default_ref: string;
   generated_at: string;
+  /** Key snapshots and pairs: the ones with full detail, which views switch between. */
   snapshots: Snapshot[];
   pairs: Pair[];
+  /** All snapshots and pairs, light ones included (metrics and drift over time). */
+  all_snapshots: Snapshot[];
+  all_pairs: Pair[];
   /** Exported notes per kind. */
   kinds: Record<string, number>;
   /** Notes per kind on the whole board, including kinds that are not exported. */

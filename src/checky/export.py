@@ -149,11 +149,13 @@ def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: d
         "cutoff": repo.cutoff,
         "generated_at": now_iso(),
         "snapshots": [
-            {"label": f.label, "commit": f.commit, "date": f.date, "frame": f.key} for f in frames if f.type == "snapshot"
+            # key false: a light snapshot, exported with its metrics only (no graph, no findings)
+            {"label": f.label, "commit": f.commit, "date": f.date, "frame": f.key, "key": f.key_frame}
+            for f in frames if f.type == "snapshot"
         ],
         "pairs": [
             {"label": f.label, "from": f.commit_from, "to": f.commit, "frame": f.key, "from_label": f.label_from,
-             "to_label": f.label_to}
+             "to_label": f.label_to, "key": f.key_frame}
             for f in frames if f.type == "pair"
         ],
         "kinds": dict(sorted(counts.items())),
