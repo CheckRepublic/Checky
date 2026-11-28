@@ -234,7 +234,11 @@ class JavaResolver:
             return  # a file that names itself
         target = self.pick(candidates, src)
         if target is None:
-            counts.ambiguous += 1
+            # an open choice needs more than one file. None left: production code names a type of test code
+            production = self.role[src] == "production"
+            left = [c for c in candidates if self.role[c] == "production"] if production else candidates
+            if len(left) > 1:
+                counts.ambiguous += 1
             counts.add("java", "unresolved", src, line, name)
             return
         graph.add(src, target, line, flag)

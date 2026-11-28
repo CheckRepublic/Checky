@@ -233,6 +233,25 @@ def test_java_production_code_never_resolves_to_a_test_file():
     assert result["heuristic"] == 2 and result["unresolved"] == 0
 
 
+def test_java_import_of_a_test_only_type_is_open_but_not_ambiguous():
+    sources = {
+        "m/a/Bench.java": "package a;\nimport t.Channel;\nclass Bench { Channel c; }\n",
+        "m/t/Channel.java": "package t;\npublic class Channel {}\n",
+    }
+    # one candidate, and it is a test file: no file is left for production code, so no choice is open
+    edges, result = resolve_java(sources, tests=("m/t/Channel.java",))
+    assert edges == {}
+    assert (result["unresolved"], result["ambiguous"]) == (1, 0)
+    # two test candidates, none left for production code: still not ambiguous
+    two = {**sources, "n/t/Channel.java": "package t;\npublic class Channel {}\n"}
+    edges, result = resolve_java(two, tests=("m/t/Channel.java", "n/t/Channel.java"))
+    assert edges == {} and (result["unresolved"], result["ambiguous"]) == (1, 0)
+    # a test file in a third module names the type as well: two files are left for it, the choice is open
+    far = {**two, "o/b/Far.java": "package b;\nimport t.Channel;\nclass Far { Channel c; }\n"}
+    edges, result = resolve_java(far, tests=("m/t/Channel.java", "n/t/Channel.java", "o/b/Far.java"))
+    assert edges == {} and (result["unresolved"], result["ambiguous"]) == (2, 1)
+
+
 def test_java_wildcard_import_without_a_use_stays_open():
     edges, result = resolve_java({
         "m/a/One.java": "package a;\npublic class One {}\n",
