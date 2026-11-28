@@ -23,6 +23,7 @@ from checky.thinkers.drift_diff import (
     hotspot_items,
     metric_items,
     module_set_item,
+    path_end,
 )
 from checky.thinkers.feed_config import FeedConfig
 from checky.thinkers.feed_docs import FeedDocs
@@ -489,3 +490,124 @@ def test_endpoints_added_removed_and_moved():
     assert items["Endpoint removed: GET /gone"]["type"] == "api_removed" and "locations" not in items["Endpoint removed: GET /gone"]
     assert items["New endpoint: DELETE /a"]["magnitude"] == 1 / 3 and items["New endpoint: DELETE /a"]["modules"] == ["orders"]
     assert api_items(ctx, old, Side(), "") == []
+
+
+API_CTX = SimpleNamespace(attachment=lambda note: note.attachment)
+
+
+def api_side(*endpoints):
+    """A snapshot with these endpoints: (method, path, handler, file), from the code unless a source follows."""
+    rows = [{"method": m, "path": p, "handler": h, "file": f, "line": 3, "module": "orders",
+             "source": source[0] if source else "annotation"} for m, p, h, f, *source in endpoints]
+    return Side(api=Note(kind="api.surface", summary="s", subject=[subject("repo", "r")], payload={}, valid_from="x",
+                         attachment={"endpoints": rows}))
+
+
+def differences(old, new):
+    return sorted((i["type"], i["measures"]["path"]) for i in api_items(API_CTX, old, new, ""))
+
+
+def test_an_endpoint_with_another_path_is_one_item():
+    old = api_side(("GET", "/course/{id}/rating", "rating", "web/Rating.java"), ("GET", "/kept", "kept", "web/Rating.java"),
+                   ("PUT", "/core/account", "save", "core/web/Account.java"))
+    new = api_side(("GET", "/courses/{id}/rating", "rating", "web/Rating.java"), ("GET", "/kept", "kept", "web/Rating.java"),
+                   ("PUT", "/account", "save", "account/web/Account.java"))
+    items = by_title(api_items(API_CTX, old, new, "Between x and y"))
+    assert set(items) == {"Endpoint path changed: GET /course/{id}/rating to /courses/{id}/rating",
+                          "Endpoint path changed: PUT /core/account to /account"}
+    renamed = items["Endpoint path changed: GET /course/{id}/rating to /courses/{id}/rating"]
+    assert renamed["type"] == "api_path_changed" and renamed["direction"] == "neutral" and renamed["magnitude"] == 1 / 3
+    assert renamed["measures"] == {
+        "method": "GET", "path": "/courses/{id}/rating", "handler": "rating", "file": "web/Rating.java", "line": 3,
+        "path_before": "/course/{id}/rating", "file_before": "web/Rating.java"}
+    assert renamed["summary"] == ("Between x and y the path of the endpoint GET /course/{id}/rating changed to "
+                                  "/courses/{id}/rating (rating in web/Rating.java).")
+    assert renamed["locations"] == [{"path": "web/Rating.java", "start": 3, "end": 3, "role": "endpoint"}]
+    assert renamed["modules"] == ["orders"]
+    # the class moved to another folder in the same period: the file name is enough, and the item names both files
+    moved = items["Endpoint path changed: PUT /core/account to /account"]
+    assert moved["measures"]["file"] == "account/web/Account.java" and moved["measures"]["file_before"] == "core/web/Account.java"
+    assert moved["summary"].endswith("changed to /account (save in account/web/Account.java, before in core/web/Account.java).")
+
+
+def test_a_path_under_other_variable_names_is_the_same_address():
+    # a client sends a value, not the name of the variable: nothing differs
+    assert differences(api_side(("GET", "/a/{id}", "get", "A.java")), api_side(("GET", "/a/{userId}", "get", "A.java"))) == []
+    # the same address with another handler is a moved endpoint, shown with its later path
+    (moved,) = api_items(API_CTX, api_side(("GET", "/a/{id}/files", "files", "A.java")),
+                         api_side(("GET", "/a/{userId}/files", "userFiles", "A.java")), "")
+    assert moved["type"] == "api_changed" and moved["title"] == "Endpoint moved: GET /a/{userId}/files"
+    assert moved["measures"]["path"] == "/a/{userId}/files" and moved["measures"]["handler_before"] == "files"
+    # a pattern decides which requests match, so it belongs to the address
+    assert differences(api_side(("GET", "/a/{id:[0-9]+}", "get", "A.java")),
+                       api_side(("GET", "/a/{name:[a-z]+}", "get", "A.java"))) == [("api_path_changed", "/a/{name:[a-z]+}")]
+
+
+def test_an_endpoint_is_paired_only_with_its_one_counterpart():
+    both = [("GET", "/a", "get", "A.java"), ("GET", "/b", "get", "A.java")]
+    # two handlers of one name in a file that both got another path: nothing says which became which
+    assert differences(api_side(*both), api_side(("GET", "/c", "get", "A.java"), ("GET", "/d", "get", "A.java"))) == [
+        ("api_added", "/c"), ("api_added", "/d"), ("api_removed", "/a"), ("api_removed", "/b")]
+    # only one of them got another path: the other one is on both sides and is no candidate
+    assert differences(api_side(*both), api_side(("GET", "/a", "get", "A.java"), ("GET", "/c", "get", "A.java"))) == [
+        ("api_path_changed", "/c")]
+    # one removed endpoint and two added ones
+    assert differences(api_side(both[0]), api_side(("GET", "/c", "get", "A.java"), ("GET", "/d", "get", "A.java"))) == [
+        ("api_added", "/c"), ("api_added", "/d"), ("api_removed", "/a")]
+    # another method or another handler name is another endpoint
+    assert differences(api_side(both[0]), api_side(("POST", "/c", "get", "A.java"), ("GET", "/d", "find", "A.java"))) == [
+        ("api_added", "/c"), ("api_added", "/d"), ("api_removed", "/a")]
+    # an entry without a handler name, as in a description file without operation ids, is never paired
+    assert differences(api_side(("GET", "/a", "", "openapi.yaml")), api_side(("GET", "/c", "", "openapi.yaml"))) == [
+        ("api_added", "/c"), ("api_removed", "/a")]
+    # description files share their name and their operation ids: an entry is paired within its file only
+    assert differences(api_side(("GET", "/status", "getStatus", "openapi.yaml", "spec")),
+                       api_side(("GET", "/state", "getStatus", "openapi.yaml", "spec"))) == [("api_path_changed", "/state")]
+    assert differences(api_side(("GET", "/billing/status", "getStatus", "billing/openapi.yaml", "spec")),
+                       api_side(("GET", "/search/status", "getStatus", "search/openapi.yaml", "spec"))) == [
+        ("api_added", "/search/status"), ("api_removed", "/billing/status")]
+
+
+def test_a_file_of_the_same_name_is_the_same_class_only_when_the_file_moved():
+    # v1/Users.java is still there with another endpoint, so v2/Users.java is another class
+    assert differences(api_side(("GET", "/v1/users", "list", "v1/Users.java"), ("GET", "/v1/me", "me", "v1/Users.java")),
+                       api_side(("GET", "/v2/users", "list", "v2/Users.java"), ("GET", "/v1/me", "me", "v1/Users.java"))) == [
+        ("api_added", "/v2/users"), ("api_removed", "/v1/users")]
+    # v2/Users.java was there before, so the handler did not come with its file
+    assert differences(api_side(("GET", "/v1/users", "list", "v1/Users.java"), ("GET", "/v2/me", "me", "v2/Users.java")),
+                       api_side(("GET", "/v2/users", "list", "v2/Users.java"), ("GET", "/v2/me", "me", "v2/Users.java"))) == [
+        ("api_added", "/v2/users"), ("api_removed", "/v1/users")]
+    # both classes got other paths: each handler is paired within its own file, not refused as two candidates
+    assert differences(api_side(("GET", "/v1/users", "list", "v1/Users.java"), ("GET", "/v2/users", "list", "v2/Users.java")),
+                       api_side(("GET", "/v1/people", "list", "v1/Users.java"), ("GET", "/v2/people", "list", "v2/Users.java"))) == [
+        ("api_path_changed", "/v1/people"), ("api_path_changed", "/v2/people")]
+    # a/X.java is still there and cannot say which of its handlers became which: it takes no part, so it does
+    # not stand between b/X.java, which moved to c/X.java, and its handler
+    assert differences(api_side(("GET", "/a1", "get", "a/X.java"), ("GET", "/a2", "get", "a/X.java"), ("GET", "/b", "get", "b/X.java")),
+                       api_side(("GET", "/a3", "get", "a/X.java"), ("GET", "/c", "get", "c/X.java"))) == [
+        ("api_added", "/a3"), ("api_path_changed", "/c"), ("api_removed", "/a1"), ("api_removed", "/a2")]
+
+
+def test_a_handler_of_a_split_or_renamed_class_is_paired_when_the_path_ends_the_same():
+    old = [("GET", "/core/courses/{id}", "getCourse", "core/CourseResource.java")]
+    new = [("GET", "/course/courses/{courseId}", "getCourse", "course/CourseOverviewResource.java")]
+    (item,) = api_items(API_CTX, api_side(*old), api_side(*new), "Between x and y")
+    assert item["type"] == "api_path_changed" and item["measures"]["path_before"] == "/core/courses/{id}"
+    assert item["summary"] == ("Between x and y the path of the endpoint GET /core/courses/{id} changed to "
+                               "/course/courses/{courseId} (getCourse in course/CourseOverviewResource.java, before in "
+                               "core/CourseResource.java).")
+    unpaired = [("api_added", "/course/courses/{courseId}"), ("api_removed", "/core/courses/{id}")]
+    # the earlier class still serves an endpoint, so it was not split or renamed as a whole
+    kept = ("GET", "/core/kept", "kept", "core/CourseResource.java")
+    assert differences(api_side(*old, kept), api_side(*new, kept)) == unpaired
+    # the later class served an endpoint before, so a handler of that name may be new there
+    there = ("GET", "/course/there", "there", "course/CourseOverviewResource.java")
+    assert differences(api_side(*old, there), api_side(*new, there)) == unpaired
+    # a second candidate in any file
+    assert differences(api_side(*old), api_side(*new, ("GET", "/exam/courses/{id}", "getCourse", "exam/ExamResource.java"))) == [
+        ("api_added", "/course/courses/{courseId}"), ("api_added", "/exam/courses/{id}"), ("api_removed", "/core/courses/{id}")]
+    # a handler name alone says little: a path that ends otherwise is another resource
+    assert differences(api_side(("GET", "/audits/{id}", "get", "AuditResource.java")),
+                       api_side(("GET", "/courses/{id}/home", "get", "CourseHomeResource.java"))) == [
+        ("api_added", "/courses/{id}/home"), ("api_removed", "/audits/{id}")]
+    assert path_end("/api/core/courses/{courseId}") == "courses/{}" and path_end("/files/{id}/*") == "files/{}/*"

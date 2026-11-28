@@ -22,7 +22,17 @@ import { canAsk, currentViewer, questionVisible } from "./viewer";
 
 export type QuestionRun =
   | { ok: true; answer: Note; result: AskResult }
-  | { ok: false; error: string; usage: AskUsage | null };
+  | {
+      ok: false;
+      error: string;
+      usage: AskUsage | null;
+      /**
+       * Set when the command ran and gave no answer: a reason that is not the user's (no completed analysis,
+       * a time limit, a model or budget stop). The chat answers quickly instead (docs/adr/0310). Not set for
+       * a refusal the user should read: login, role, the text, a busy repository, a limit.
+       */
+      failed?: { ref: string; detail: string };
+    };
 
 // Limits of the public dashboard (docs/adr/0228). A login is one browser; anyone can make several
 // logins, so the limits for all logins together bound the cost, and the spending limit of the gateway
@@ -45,7 +55,12 @@ function seconds(ms: number): number {
  * the command and the owner of its notes. `context` is what the user sees on the page (questionContext),
  * sent beside the question and not inside its 500 characters (docs/adr/0300).
  */
-export async function runQuestion(repo: string, typed: string, persona: Persona, options: { save?: boolean; context?: string } = {}): Promise<QuestionRun> {
+export async function runQuestion(
+  repo: string,
+  typed: string,
+  persona: Persona,
+  options: { save?: boolean; context?: string; timeoutSeconds?: number } = {},
+): Promise<QuestionRun> {
   // The role is checked here, not only by hiding the form: an action can be called without the page.
   const viewer = await currentViewer();
   if (!viewer) return { ok: false, error: "Your login has expired. Log in again.", usage: null };
@@ -76,13 +91,16 @@ export async function runQuestion(repo: string, typed: string, persona: Persona,
     for (const [key, limit, windowMs] of checks) hit(key, limit, windowMs);
   }
 
-  const result = await limitAsk(repo, () => runAsk(repo, typed, persona, save, authEnabled() ? viewer.sub : "", options.context ?? ""));
+  const result = await limitAsk(repo, () => runAsk(repo, typed, persona, save, authEnabled() ? viewer.sub : "", options.context ?? "", options.timeoutSeconds));
   if (typeof result === "string") return { ok: false, error: result, usage: null };
   // The question belongs to this login even when it got no answer, so the login sees it in its list.
   const owned = [result.question?.id, result.answer?.id].filter((id): id is string => Boolean(id));
   if (authEnabled() && owned.length > 0) recordOwner(viewer.sub, owned);
   if (result.error !== null || !result.answer) {
-    return { ok: false, error: publicError(viewer.role, result.error ?? "The command returned no answer."), usage: result.usage };
+    const detail = result.error ?? "The command returned no answer.";
+    const ref = randomBytes(4).toString("hex");
+    console.error(`[ask ${ref}] ${detail}`);
+    return { ok: false, error: publicError(viewer.role, detail, ref), usage: result.usage, failed: { ref, detail } };
   }
   rememberResult(repo, result);
   return { ok: true, answer: result.answer, result };
@@ -90,12 +108,10 @@ export async function runQuestion(repo: string, typed: string, persona: Persona,
 
 /**
  * The text of a failed question for the browser. On the public dashboard only admins see the details:
- * they can name paths, commands or limits of the server. The details go to the server log.
+ * they can name paths, commands or limits of the server. The details are in the server log under `ref`.
  */
-function publicError(role: string, detail: string): string {
+function publicError(role: string, detail: string, ref: string): string {
   if (!authEnabled() || role === "admin") return detail;
-  const ref = randomBytes(4).toString("hex");
-  console.error(`[ask ${ref}] ${detail}`);
   return `The question could not be answered right now (reference ${ref}). Try again in a minute.`;
 }
 

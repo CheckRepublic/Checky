@@ -13,6 +13,7 @@ import { StatusDot, statusText } from "@/components/views/PipelineCanvas";
 import { RebuildPanel } from "@/components/views/RebuildPanel";
 import { SystemState } from "@/components/views/SystemState";
 import { getManifest, listRepos } from "@/lib/board";
+import { getCatalogue, withCatalogue } from "@/lib/catalog";
 import { formatCost, formatDateTime, formatInt, headSnapshot, shortCommit } from "@/lib/format";
 import { idleReason } from "@/lib/idle";
 import { replayRuns, roundSums, thinkerStates } from "@/lib/pipeline";
@@ -26,20 +27,37 @@ const OPEN = new Set(["failed", "partial", "waits"]);
 
 export default async function RunsPage(props: PageProps<"/[repo]/runs">) {
   const { repo } = await props.params;
-  const manifest = await getManifest(repo);
+  const exported = await getManifest(repo);
 
-  if (!manifest || manifest.runs.length === 0) {
-    const known = manifest ? undefined : (await listRepos()).find((entry) => entry.name === repo);
+  if (!exported || exported.runs.length === 0) {
+    const known = exported ? undefined : (await listRepos()).find((entry) => entry.name === repo);
+    // No run yet, but the pipeline is code: every thinker is drawn as never ran, and the first round shows live.
+    const catalogue = await getCatalogue();
     return (
       <PageGrid>
-        <PageHeader title="Runs and cost" description={manifest?.display_name ?? known?.display_name ?? repo} />
+        <PageHeader title="Runs and cost" description={exported?.display_name ?? known?.display_name ?? repo} />
         <EmptyState title="No run recorded yet" command="checky run">
           <p>After a run, this page shows every thinker, what it did and what it cost.</p>
         </EmptyState>
+        {catalogue ? (
+          <SystemState
+            repo={repo}
+            states={thinkerStates({ ...catalogue, runs: [], all_snapshots: [], all_pairs: [], board_kinds: {} })}
+            sources={catalogue.sources}
+            levels={catalogue.levels}
+            replay={null}
+            lastRound={null}
+            budget={exported?.budget ?? {}}
+            canRun={canReview((await currentViewer())?.role)}
+            started={roundRunning(repo)}
+          />
+        ) : null}
       </PageGrid>
     );
   }
 
+  // the pipeline is drawn from the catalogue of the running code, the state of each thinker from the export
+  const manifest = await withCatalogue(exported);
   const states = thinkerStates(manifest);
   // the frames whose last attempt did not get through, with the reason the run gave
   const open = states.flatMap((state) => state.dots.filter((dot) => OPEN.has(dot.status)).map((dot) => ({ state, dot })));
@@ -106,8 +124,8 @@ export default async function RunsPage(props: PageProps<"/[repo]/runs">) {
       />
 
       {manifest.levels.length === 0 ? (
-        <Alert variant="warning">
-          This export does not hold the catalogue of the thinkers, so the pipeline cannot be drawn. An export of an older version lacks it, and so does the sample data. Write the export again with <code>checky export {repo}</code>.
+        <Alert variant="warning" className="block">
+          The catalogue of the thinkers is not at hand, so the pipeline cannot be drawn. The dashboard asks <code>checky catalog --pipeline</code> for it, and that command did not answer: the server log says why.
           The <AppLink href={`/${repo}/runs/cost`}>cost page</AppLink> works with this export.
         </Alert>
       ) : (

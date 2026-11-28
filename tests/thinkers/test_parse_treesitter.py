@@ -91,6 +91,27 @@ def test_java_file():
     assert "Ghost" not in refs and "Phantom" not in refs  # comments and strings are not code
 
 
+def test_java_import_that_only_a_comment_names_is_marked():
+    source = ("package b;\nimport a.Linked;\nimport a.Used;\nimport a.Dead;\nimport a.lower;\n"
+              "import static a.Keys.Linked;\nimport a.*;\n"
+              "/** See {@link Linked#run()}, {@link Used} and lower. */\nclass Doc { Used u; }\n")
+    marked = {(i["name"], i["static"]) for i in parse_source("java", source.encode())["imports"] if i.get("comment_only")}
+    # not marked: a name that code uses, a dead import, a lower-case name, a static import and a wildcard
+    assert marked == {("a.Linked", False)}
+    # an annotation nested in the imported type is a use in code
+    nested = "package b;\nimport a.Outer;\n/** {@link Outer} */\nclass C { @Outer.Marker int x; @Outer.Named(1) int y; }\n"
+    assert not any(i.get("comment_only") for i in parse_source("java", nested.encode())["imports"])
+    # code that writes the type with its full name uses it: the refs do not hold the tail of a qualified name
+    full = "package b;\nimport a.Linked;\n/** {@link Linked} */\nclass C { a.Linked x; Object y = new a . Linked(); }\n"
+    assert not any(i.get("comment_only") for i in parse_source("java", full.encode())["imports"])
+    # another type of the same simple name, written in full, is no use of the import
+    other = "package b;\nimport a.Linked;\n/** {@link Linked} */\nclass C { c.Linked x; String s = \"Linked\"; }\n"
+    assert [i.get("comment_only") for i in parse_source("java", other.encode())["imports"]] == [True]
+    # a syntax error may hide a use, so nothing is marked
+    broken = parse_source("java", (source + "class {").encode())
+    assert broken["syntax_error"] and not any(i.get("comment_only") for i in broken["imports"])
+
+
 def test_typescript_file():
     s = parse_source("typescript", TYPESCRIPT)
     assert s["package"] == "" and s["refs"] == []

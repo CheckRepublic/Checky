@@ -532,3 +532,13 @@ test("noticeLine stays short and holds no em dash", () => {
   assert.equal(dashed, 'Heads up: "exam, lecture", 2 breaks.');
   assert.ok(!dashed.includes("—"));
 });
+
+test("when no answer came at all he says why in a friendly line, honest about a rebuild", async () => {
+  const { MARK_QUICK, SORRY_LINES, TRY_FULL, sorryLine } = await import("../src/lib/checkyLines.ts");
+  const rebuild = "The command \"node\" failed with exit code 3. No completed analysis for artemis at /data/boards/artemis.sqlite. Run checky run for this repository first.";
+  assert.equal(sorryLine(rebuild), SORRY_LINES.rebuild);
+  assert.equal(sorryLine("The command gave no answer within 45 seconds and was stopped."), SORRY_LINES.other);
+  assert.equal(sorryLine(""), SORRY_LINES.other);
+  for (const line of [...Object.values(SORRY_LINES), MARK_QUICK, TRY_FULL]) assert.ok(!/[–—]/.test(line), line);
+  assert.match(SORRY_LINES.rebuild, /rebuilt/);
+});

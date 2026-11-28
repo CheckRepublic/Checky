@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { setTimeout } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 
 // The app uses extensionless imports, which Node's TypeScript loader needs resolved.
 registerHooks({
@@ -19,6 +20,8 @@ registerHooks({
 });
 
 const { runAsk } = await import("../src/lib/ask.ts");
+const { cleanHistory, quickAnswer } = await import("../src/lib/quickAnswer.ts");
+const fakeAsk = fileURLToPath(new URL("./fake-ask.mjs", import.meta.url));
 
 let directory, command;
 const answer = { id: "n_answer", kind: "answer", level: 4, summary: "Answer", subject: [], valid_from: "2026-11-28T09:30:00Z", payload: { blocks: [] } };
@@ -30,6 +33,7 @@ const [, , outDir, , text] = process.argv;
 const fs = require("node:fs");
 const line = JSON.parse(process.env.ASK_LINE);
 if (/exit 3/.test(text)) { console.error("planned failure"); process.exit(3); }
+if (/sleep/.test(text)) { setTimeout(() => process.exit(0), 5000); return; }
 if (/no key/.test(text)) { console.log(JSON.stringify({ ...line, answer: null, error: "No model is available." })); process.exit(1); }
 process.stdout.write(JSON.stringify(line) + "\\n");
 setTimeout(() => { fs.writeFileSync(outDir + "/exported", "yes"); process.exit(/export fails/.test(text) ? 2 : 0); }, 2500);
@@ -89,4 +93,38 @@ test("errors keep the meaning of the exit code", async () => {
   } finally {
     process.env.CHECKY_ASK_CMD = JSON.stringify(command);
   }
+});
+
+test("the chat gives up on the full answer at its own time limit", async () => {
+  const started = performance.now();
+  const result = await runAsk("sample", "sleep please", "cto", false, "", "", 1);
+  assert.ok(performance.now() - started < 3000, "the time limit was not used");
+  assert.equal(result.answer, null);
+  assert.equal(result.error, "The command gave no answer within 1 seconds and was stopped.");
+});
+
+test("the quick answer runs checky chat once per question and page, and gives null when it fails", async () => {
+  process.env.CHECKY_ASK_CMD = JSON.stringify([process.execPath, fakeAsk]);
+  try {
+    const input = { question: "What first?", persona: "cto", context: "Briefing\nModule cycle", history: "User: hi" };
+    const reply = await quickAnswer("sample", input);
+    assert.match(reply ?? "", /2 lines, starting with "Briefing"/);
+    const started = performance.now();
+    assert.equal(await quickAnswer("sample", { ...input }), reply);
+    assert.ok(performance.now() - started < 100, "a known reply ran the command again");
+    // another page is another reply
+    assert.match((await quickAnswer("sample", { ...input, context: "Runs" })) ?? "", /1 lines, starting with "Runs"/);
+    assert.equal(await quickAnswer("sample", { ...input, question: "an outage" }), null);
+    assert.equal(await quickAnswer("sample", { ...input, question: "-x" }), null);
+  } finally {
+    process.env.CHECKY_ASK_CMD = JSON.stringify(command);
+  }
+});
+
+test("the history keeps its last 2000 characters as lines", () => {
+  assert.equal(cleanHistory("User: a\u0007b\n\n  Checky:   c  "), "User: a b\nChecky: c");
+  const long = cleanHistory("x".repeat(100) + "\n" + "y".repeat(2500));
+  assert.equal(long.length, 2000);
+  assert.ok(long.endsWith("y"));
+  assert.equal(cleanHistory(42), "");
 });

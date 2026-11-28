@@ -99,6 +99,29 @@ export const NOTICE_LEADS: Record<"worse" | "alert" | "new" | "warning", string>
 /** The marks under a reply. They say how Checky knows what he says. */
 export const MARK_BOARD = "from the board, no model";
 export const MARK_MODEL = "a model chose the blocks, facts from the board";
+/** Under a line a model wrote about a box (docs/adr/0305), the words of the dashboard for model text (0109). */
+export const MARK_WRITTEN = "written by a model";
+/** A quick answer (docs/adr/0310): a model wrote it from the page and the export, without the board. */
+export const MARK_QUICK = "quick answer from this page, a model wrote it";
+
+/** The chip under a quick answer: the same question once more, the full way. */
+export const TRY_FULL = "Try the full answer";
+/** The chip under the line that no answer came: the same question once more. */
+export const TRY_AGAIN = "Ask again";
+
+/**
+ * What he says when neither the full nor the quick answer came (docs/adr/0310). Honest about the reason
+ * when it is known (the board is being rebuilt), and never the red error text: the failure is the server's.
+ */
+export const SORRY_LINES = {
+  rebuild: "My notes are being rebuilt right now. Ask me again in a few minutes, or look around with me meanwhile.",
+  other: "I couldn't answer that one right now. Ask me again in a minute, or look around with me meanwhile.",
+} as const;
+
+/** The line for a failed answer, from the reason the server logged. "No completed analysis" is a rebuild. */
+export function sorryLine(detail: string): string {
+  return /no completed analysis/i.test(detail) ? SORRY_LINES.rebuild : SORRY_LINES.other;
+}
 
 /** Lines that count things. They are true only for the number of repositories they name. */
 const COUNTED_START = new Set(["Pick a project. I know all three.", "Three repos. I read them all. Which one?"]);
