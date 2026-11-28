@@ -1310,6 +1310,7 @@ export function createStage() {
     info: () => link.info,
     placeMood,
     busy: () => walking || pressing || held,
+    held: () => held,
     asking: thinking,
     bubbleOpen: () => fullOpen,
     still,

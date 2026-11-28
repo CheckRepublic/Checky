@@ -48,6 +48,8 @@ const TAB_CHIPS = ["Graph", "Code"] as const;
 const PET_WAIT_MS = 200;
 /** After a drop on a box he looks at it this long before he says what it shows. */
 const CHECK_MS = 1000;
+/** The name of his button while his "!" shows: he noticed a box and waits for a click. */
+const HINT_LABEL = "Checky wants to show you something";
 
 /** The tab of the page whose name starts with `name` (a count may follow the name). */
 function findTab(name: string): HTMLElement | null {
@@ -265,7 +267,8 @@ function CheckyOnStage({ repos }: CompanionProps) {
   const tour = useCheckyTour(api, page);
   // While the tour shows its stops he does nothing of his own.
   useEffect(() => stage.touring(tour.active), [stage, tour.active]);
-  useCheckyNotice(api, page, tour.active);
+  // He noticed a box by himself and waits there with a "!" for a click (docs/adr/0302).
+  const hint = useCheckyNotice(api, page, tour.active);
 
   // The greeting is said on the first page of a browser session only.
   useEffect(() => {
@@ -488,7 +491,8 @@ function CheckyOnStage({ repos }: CompanionProps) {
     window.setTimeout(() => {
       if (api.page().visit === at && !api.bubbleOpen()) api.sayMoment("checking", { ms: CHECK_MS + WAIT_MS });
     }, 0);
-    const looked = new Promise((resolve) => window.setTimeout(resolve, CHECK_MS));
+    // What he noticed he has looked at already: its line comes as soon as it is there.
+    const looked = noticed === undefined ? new Promise((resolve) => window.setTimeout(resolve, CHECK_MS)) : null;
     void Promise.all([ask ? ask.line : null, looked]).then(([model]) => {
       if (drops.current !== mine) return;
       checking.current = false;
@@ -591,7 +595,7 @@ function CheckyOnStage({ repos }: CompanionProps) {
           <button
             type="button"
             className="checky-btn"
-            aria-label={name ? `Checky. Ask me about ${name}` : "Checky"}
+            aria-label={hint && !open ? HINT_LABEL : name ? `Checky. Ask me about ${name}` : "Checky"}
             aria-expanded={open}
             aria-controls={open ? BUBBLE_ID : undefined}
             onClick={(event) => {
@@ -624,6 +628,11 @@ function CheckyOnStage({ repos }: CompanionProps) {
               </span>
             </span>
             {running && !open ? <span className="checky-badge">{seconds} s</span> : null}
+            {hint && !open && !running ? (
+              <span className="checky-hint" aria-hidden="true">
+                !
+              </span>
+            ) : null}
           </button>
           {small && !open ? (
             <div key={small.count} ref={bubbleRef} className="checky-bubble checky-say">

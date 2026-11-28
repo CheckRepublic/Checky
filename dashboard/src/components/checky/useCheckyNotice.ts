@@ -1,19 +1,22 @@
-import { useEffect, useEffectEvent } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 
 import { boxTitle, findBoxes } from "@/lib/checkyBoxes";
-import { MARK_WRITTEN } from "@/lib/checkyLines";
 import { pickNotable, seeBox } from "@/lib/checkyNotice";
 
-import { askLine, type BoxAsk } from "./explainBox";
+import { askLine } from "./explainBox";
 import { SAY_MS } from "./stage";
 import type { CheckyApi, CheckyPage } from "./types";
 
 /** He looks around this long after he arrived before he walks to what he noticed. */
 const LOOK_MS = 1200;
-/** He stands at the box with his line this long; then the spotlight goes and he walks home. */
-const STAY_MS = 6000;
-/** How often he checks, while he stands there, whether someone else took him over. */
+/** He waits with his "!" this long for a click; then it goes and he walks home. */
+const HINT_MS = 45_000;
+/** How often he checks, while he waits there, whether someone else took him over. */
 const WATCH_MS = 250;
+/** Room below the top edge of a box he walks to unasked: his figure in its corner must be in the window. */
+const ROOM_BELOW = 80;
+/** The longest a smooth scroll to the box is waited for (a browser without "scrollend"). */
+const SCROLL_MS = 900;
 /** Pixels a pointer moves before a press on him is a drag (useCheckyDrag). */
 const DRAG_AFTER = 6;
 /** Room above a box he scrolls to: the top bar and his line. */
@@ -43,67 +46,73 @@ function remember(path: string): void {
 
 const boardOpen = () => document.querySelector("[data-checky-board][data-open]") !== null;
 
+/** The top edge of a box is out of the window, or too low for him to stand in its corner. */
+const outOfWindow = (top: number) => top < 0 || top + ROOM_BELOW > window.innerHeight;
+
+/** Resolves when a smooth scroll of the page ends, at the latest after SCROLL_MS. */
+function scrollEnd(): Promise<void> {
+  return new Promise((resolve) => {
+    const done = () => {
+      window.removeEventListener("scrollend", done);
+      window.clearTimeout(timer);
+      resolve();
+    };
+    const timer = window.setTimeout(done, SCROLL_MS);
+    window.addEventListener("scrollend", done);
+  });
+}
+
 /**
  * Checky reacts to a page by himself (docs/adr/0302): once per page of a tab session, after he arrived, he
- * walks to the most notable box, puts it in the spotlight and says one sentence read from it, then what the
- * box means as a model line (docs/adr/0305) when it comes. A click on
- * him then asks about that box, as a drop on it does. Never on the greeting, and never while a tour, a
- * walk, a drag, his bubble, his board or a question has him.
+ * walks to the most notable box and waits there with a "!" (the hint), quietly: no spotlight, no line, no
+ * focus change. A click on him then shows it as a drop on the box does: the spotlight, the sentence read
+ * from the box, what the box means as a model line (docs/adr/0305, asked when he picks the box), and
+ * "Questions about this?". Never on the greeting, and never while a tour, a walk, a drag, his bubble, his
+ * board or a question has him. Returns whether the "!" shows.
  */
-export function useCheckyNotice(api: CheckyApi, page: CheckyPage, touring: boolean): void {
+export function useCheckyNotice(api: CheckyApi, page: CheckyPage, touring: boolean): boolean {
   const taken = useEffectEvent(() => touring || api.busy() || api.asking() || api.bubbleOpen() || boardOpen());
+  // While he waits with the "!" a plain walk is no reason to end it: he glides to the corner seat and
+  // back when the user scrolls his box away and back.
+  const takenWhileHint = useEffectEvent(() => touring || api.held() || api.pressing() || api.asking() || api.bubbleOpen() || boardOpen());
   const { visit, first, led, pathname, repo } = page;
+  /** The visit the "!" belongs to: a route change hides it in the same render. */
+  const [hintOn, setHintOn] = useState<number | null>(null);
 
   useEffect(() => {
     if (first || repo === null || wasNoticed(pathname)) return;
-    let state: "wait" | "walk" | "stay" | "done" = "wait";
+    let state: "wait" | "walk" | "hint" | "done" = "wait";
     let timer = 0;
     let watch = 0;
+    let gone = false;
     let box: HTMLElement | null = null;
     let line = "";
-    /** The model line of the box, asked when he picks it, so it is there when he stands at it. */
-    let ask: BoxAsk | null = null;
-    let until = 0;
     let down: { x: number; y: number } | null = null;
 
     const finish = () => {
+      if (state === "hint") setHintOn(null);
       state = "done";
       window.clearTimeout(timer);
       window.clearInterval(watch);
     };
 
-    const stay = (target: HTMLElement) => {
+    /** He waits where he stands with the "!" until a click, someone else takes him, or HINT_MS. */
+    const hint = (target: HTMLElement, walked: boolean) => {
       remember(pathname);
-      state = "stay";
-      api.spotlight(target);
-      // The sentence of the mark is short and true, so it comes at once; what the box means (a model line,
-      // docs/adr/0305) follows as the second sentence when it comes. Alone, no mark: the line quotes the
-      // page, and a page can hold model text (a verdict of the decision model).
-      const explained = (model: string) => api.say(`${line} ${model}`, { ms: STAY_MS, mark: MARK_WRITTEN });
-      if (ask?.ready) explained(ask.ready);
-      else {
-        api.say(line, { ms: STAY_MS });
-        void ask?.line.then((model) => {
-          if (state !== "stay" || !model) return;
-          explained(model);
-          // The second sentence gets its own time to be read.
-          until = performance.now() + STAY_MS;
-        });
-      }
-      until = performance.now() + STAY_MS;
+      state = "hint";
+      setHintOn(visit);
+      const until = performance.now() + HINT_MS;
       watch = window.setInterval(() => {
-        if (state !== "stay") return;
-        // A drag, a tour, a question or his bubble has him now: the ring of this box goes.
-        if (taken() || !target.isConnected) {
-          api.spotlight(null);
+        if (state !== "hint") return;
+        // A drag, a press, a tour, a question, his bubble or his board has him now: the "!" goes, he stays.
+        if (takenWhileHint()) {
           finish();
           return;
         }
         // The pointer on him: he does not walk away from under it.
-        if (performance.now() < until || api.element()?.matches(":hover")) return;
-        api.spotlight(null);
+        if (target.isConnected && (performance.now() < until || api.element()?.matches(":hover"))) return;
         finish();
-        void api.walkTo("home");
+        if (walked) void api.walkTo("home");
       }, WATCH_MS);
     };
 
@@ -123,12 +132,16 @@ export function useCheckyNotice(api: CheckyApi, page: CheckyPage, touring: boole
       }
       box = target;
       line = notable.line;
-      ask = askLine(target);
-      state = "walk";
-      const top = target.getBoundingClientRect().top;
-      if (top < ROOM_ABOVE || top > window.innerHeight * 0.6) {
-        window.scrollTo({ top: Math.max(0, window.scrollY + top - ROOM_ABOVE), behavior: api.still() ? "auto" : "smooth" });
+      // The model line of the box, asked now, so a click on him has it at once (the drop flow asks again
+      // and shares this request).
+      askLine(target);
+      // Unasked he does not scroll the page. A box out of the window: he waits with the "!" where he is,
+      // and the click scrolls to it.
+      if (outOfWindow(target.getBoundingClientRect().top)) {
+        hint(target, false);
+        return;
       }
+      state = "walk";
       void api.walkTo(target, { corner: true }).then(() => {
         if (state !== "walk") return;
         // Someone took him on the way: what he noticed waits for the next visit.
@@ -136,7 +149,7 @@ export function useCheckyNotice(api: CheckyApi, page: CheckyPage, touring: boole
           finish();
           return;
         }
-        stay(target);
+        hint(target, true);
       });
     };
 
@@ -149,22 +162,42 @@ export function useCheckyNotice(api: CheckyApi, page: CheckyPage, touring: boole
       down = me && event.target instanceof Node && me.contains(event.target) ? { x: event.clientX, y: event.clientY } : null;
       onInput();
     };
-    // A click on him while he stands at the box asks about it: the drop flow of the companion explains it
+    // A click on him (or Enter or Space on his button) while the "!" shows asks about the box: the
+    // spotlight comes at once, and the drop flow of the companion says what he noticed, what the box means,
     // and offers "Questions about this?" with the box as the About chip. In the capture phase of the
     // window, before his own click opens the usual bubble.
     const onClick = (event: MouseEvent) => {
-      if (state !== "stay" || !box || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (state !== "hint" || !box || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const me = api.element();
       if (!me || !(event.target instanceof Node) || !me.contains(event.target)) return;
       // The click that ends a drag is no click (a key gives detail 0 and no position).
       if (event.detail > 0 && down && Math.hypot(event.clientX - down.x, event.clientY - down.y) > DRAG_AFTER) return;
       event.preventDefault();
       event.stopPropagation();
+      const target = box;
       finish();
-      // The drop flow reads it at once: the chat repeats what he noticed, then what the box means.
-      box.dataset.checkyNoticed = line;
-      api.dropped(box);
-      delete box.dataset.checkyNoticed;
+      if (!target.isConnected) return;
+      // Asked now: a box out of the window comes into view. The bubble opens once the page stands, as it
+      // is placed where he stands then.
+      const top = target.getBoundingClientRect().top;
+      let scrolled: Promise<void> = Promise.resolve();
+      if (outOfWindow(top)) {
+        const smooth = !api.still();
+        window.scrollTo({ top: Math.max(0, window.scrollY + top - ROOM_ABOVE), behavior: smooth ? "smooth" : "auto" });
+        if (smooth) scrolled = scrollEnd();
+      }
+      api.spotlight(target);
+      // He stands at the box already, or walks there now.
+      void Promise.all([api.walkTo(target, { corner: true }), scrolled]).then(() => {
+        if (gone || !target.isConnected || api.busy()) {
+          if (!gone) api.spotlight(null);
+          return;
+        }
+        // The drop flow reads it at once: the chat repeats what he noticed, then what the box means.
+        target.dataset.checkyNoticed = line;
+        api.dropped(target);
+        delete target.dataset.checkyNoticed;
+      });
     };
 
     const passive = { passive: true, capture: true } as const;
@@ -183,6 +216,7 @@ export function useCheckyNotice(api: CheckyApi, page: CheckyPage, touring: boole
       });
 
     return () => {
+      gone = true;
       finish();
       window.removeEventListener("pointerdown", onDown, passive);
       window.removeEventListener("keydown", onInput, passive);
@@ -191,4 +225,6 @@ export function useCheckyNotice(api: CheckyApi, page: CheckyPage, touring: boole
       window.removeEventListener("click", onClick, true);
     };
   }, [api, visit, first, led, pathname, repo]);
+
+  return hintOn === visit;
 }
