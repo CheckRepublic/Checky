@@ -89,7 +89,7 @@ export function AskForm({ repo, canSave = false }: { repo: string; canSave?: boo
             <AlertDescription className="flex flex-col gap-1 text-foreground">
               <span>{state.error}</span>
               {state.usage && state.usage.input_tokens + state.usage.output_tokens > 0 ? (
-                <span className="font-mono text-xs text-muted-foreground">
+                <span className="text-xs text-muted-foreground tabular-nums">
                   The whole ask run used {formatInt(state.usage.input_tokens)} input and {formatInt(state.usage.output_tokens)} output tokens, {formatCost(state.usage.cost_usd)}. It may have rebuilt earlier answers.
                 </span>
               ) : null}

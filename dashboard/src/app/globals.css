@@ -33,7 +33,7 @@
   left unused so it cannot be read as either of the two.
 */
 :root {
-  --background: #f4f4f4;
+  --background: #ffffff;
   --foreground: #181818;
   --card: #ffffff;
   --card-foreground: var(--foreground);
@@ -94,7 +94,9 @@
   --code-fg: #e2e8f0;
   --code-faint: #64748b;
 
-  --card-shadow: 0 0 8px rgb(0 0 0 / 0.16);
+  /* Check24 result cards are flat: a white card on a white page, held by a hairline. Drawn as a
+     shadow ring, so every shadow-card surface gets it without a border changing its box. */
+  --card-shadow: 0 0 0 1px var(--border);
   --radius: 10px;
 
   --sidebar: var(--card);
@@ -164,8 +166,7 @@
   --code-bg: #070b14;
   --code-faint: #5b6b85;
 
-  /* A shadow alone disappears on a dark page, so a hairline keeps cards apart. */
-  --card-shadow: 0 0 0 1px rgb(255 255 255 / 0.06), 0 2px 8px rgb(0 0 0 / 0.45);
+  --card-shadow: 0 0 0 1px var(--border);
 
   color-scheme: dark;
 }

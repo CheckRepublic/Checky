@@ -16,7 +16,7 @@ import { PageGrid } from "@/components/PageGrid";
 import { PageHeader } from "@/components/PageHeader";
 import { Panel } from "@/components/Panel";
 import { PayloadView } from "@/components/PayloadView";
-import { RankNumeral, ScoreBadge } from "@/components/ScoreBadge";
+import { RankNumeral, ScoreCard } from "@/components/ScoreBadge";
 import { TraceChain } from "@/components/TraceChain";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
@@ -31,10 +31,12 @@ import { githubUrl, lineRange, thinkerTypes } from "@/lib/format";
 import { fileUrl, getModuleGraph, parseSelector } from "@/lib/graph";
 import { RELATION_LABEL } from "@/lib/levels";
 import { findingsHref, mapHref, moduleHref } from "@/lib/links";
+import { CodeSpans } from "@/components/CodeSpans";
 import { pickSnapshot } from "@/lib/snapshots";
 import type { Note, Relation } from "@/lib/types";
 
 import { Judgment, judgmentParts, verdictChip } from "./Judgment";
+import { Triage } from "./Triage";
 
 type Props = PageProps<"/[repo]/findings/[id]">;
 
@@ -419,7 +421,9 @@ export default async function FindingPage(props: Props) {
       )}
       {claim ? (
         <ModelText model={text(finding.judgment?.payload.model) || undefined} note="what the model says">
-          <p className="line-clamp-3">{claim.value}</p>
+          <p className="line-clamp-3">
+            <CodeSpans text={claim.value} />
+          </p>
           <a href="#interpretation" className="text-[13px] no-underline hover:underline">
             Read the full interpretation
           </a>
@@ -723,6 +727,7 @@ export default async function FindingPage(props: Props) {
   return (
     <div className="flex min-w-0 flex-col gap-5">
       <PageHeader
+        className="md:flex-nowrap md:items-center"
         breadcrumb={
           <Breadcrumb>
             <BreadcrumbList>
@@ -758,7 +763,7 @@ export default async function FindingPage(props: Props) {
           </span>
         }
         meta={
-          <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 font-mono text-faint">
+          <span className="flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 gap-y-1 font-mono text-faint">
             {finding.ranked ? (
               <span>
                 ranked <NoteLink repo={repo} id={finding.ranked.id} className="text-faint hover:text-primary" />
@@ -787,7 +792,12 @@ export default async function FindingPage(props: Props) {
             ) : null}
           </span>
         }
-        actions={finding.score !== null && !finding.notAnalysed ? <ScoreBadge value={finding.score.toFixed(2)} /> : null}
+        actions={
+          <div className="flex items-center gap-4">
+            <Triage repo={repo} finding={finding} github={github} />
+            {finding.score !== null && !finding.notAnalysed ? <ScoreCard score={finding.score} /> : null}
+          </div>
+        }
       />
 
       {finding.notAnalysed ? (

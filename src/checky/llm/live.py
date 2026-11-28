@@ -347,7 +347,8 @@ class LiveGateway(ModelGateway):
                 break
             if attempt + 1 < JEV_ATTEMPTS:
                 retry_after = response.headers.get("retry-after", "")
-                self._sleep(float(retry_after) if retry_after.isdigit() else 2.0**attempt)
+                # capped like the Claude path, so one reservation never stays open near OPEN_FOR_SECONDS
+                self._sleep(min(float(retry_after) if retry_after.isdigit() else 2.0**attempt, MAX_WAIT_SECONDS))
         return response
 
     def _scrub(self, text: str) -> str:

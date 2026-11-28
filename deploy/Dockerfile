@@ -1,3 +1,5 @@
+# check=skip=SecretsUsedInArgOrEnv
+# (CHECKY_AUTH and CHECKY_AUTH_STATE are a switch and a file path, no secret: the secrets are in app.env.)
 # The public dashboard: the Next.js server and the Python command line it runs for a question.
 # The same image runs `checky watch` as a second container (deploy/compose.yaml).
 # Build from the repository root:  docker build -f deploy/Dockerfile -t checky .
@@ -52,6 +54,7 @@ ENV NODE_ENV=production \
     CHECKY_RESULTS_DIR=/data/results \
     CHECKY_USAGE_LOG=/data/llm-usage.jsonl \
     CHECKY_AUTH_STATE=/data/auth-state.json \
+    CHECKY_TRIAGE_FILE=/data/triage.json \
     CHECKY_ENV_FILE=/nonexistent \
     CHECKY_AUTH=on \
     CHECKY_REUSE_SAVED_ONLY=1

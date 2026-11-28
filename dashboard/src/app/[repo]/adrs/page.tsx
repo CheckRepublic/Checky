@@ -14,7 +14,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tiles } from "@/components/Tiles";
 import { VerdictCell } from "@/components/VerdictCell";
 import { ReviewForm } from "@/components/ReviewForm";
-import { AdrTimeline } from "@/components/views/AdrTimeline";
+import { AdrTimeline, DecisionStripFor } from "@/components/views/AdrTimeline";
 import { getManifest, getNoteIndex, getNotes } from "@/lib/board";
 import { CANDIDATE_CAP, loadCoverage, loadDecisions, loadRejected, loadRules, ruleTotals, type RuleInfo } from "@/lib/decisions";
 import { driftItems, driftVerdicts, listPairs, type DriftItem, type PairInfo, type Verdict } from "@/lib/drift";
@@ -72,7 +72,7 @@ function movement(first: SnapshotCount, last: SnapshotCount): string {
 
 export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
   const { repo } = await props.params;
-  const [manifest, { decisions: every }, coverage, rejected, rules, pairs, verdicts, index, changepoints] = await Promise.all([
+  const [manifest, { decisions: every, links }, coverage, rejected, rules, pairs, verdicts, index, changepoints] = await Promise.all([
     getManifest(repo),
     loadDecisions(repo),
     loadCoverage(repo),
@@ -131,6 +131,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
   const guesses = decisions.filter((decision) => decision.tier === "guess").map((decision) => decision.note.id);
   // Grouped by year, newest first. In a year the reasoned and reviewed decisions come first, the guesses fold.
   const shown = decisions.map((decision) => decision.note.id);
+  const shownIds = new Set(shown);
   const years = [...new Set(decisions.map((decision) => decision.date.slice(0, 4) || "undated"))].sort().reverse();
   const ofYear = (year: string, guess: boolean) =>
     decisions.filter((decision) => (decision.date.slice(0, 4) || "undated") === year && (decision.tier === "guess") === guess).map((decision) => decision.note.id);
@@ -216,7 +217,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
         const current = head ? rule.violations.filter((violation) => violation.frame === head.frame) : [];
         return (
           <span className="flex min-w-52 flex-col items-start gap-1.5">
-            <span className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-xs whitespace-nowrap tabular-nums">
+            <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs whitespace-nowrap tabular-nums">
               {snapshots.map((snapshot) => {
                 const totals = ruleTotals(rule, snapshot.frame);
                 if (!totals) return <span key={snapshot.frame} className="text-faint">{snapshot.label} not checked</span>;
@@ -324,7 +325,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
                 <li key={entry.snapshot.frame} className="grid grid-cols-1 items-center gap-x-3 gap-y-0.5 sm:grid-cols-[160px_minmax(0,1fr)]">
                   <span className="flex justify-between gap-2.5 text-[13px] text-muted-foreground">
                     <span className="font-mono">{entry.snapshot.label}</span>
-                    <span className="font-mono tabular-nums">{formatDate(entry.snapshot.date)}</span>
+                    <span className="tabular-nums">{formatDate(entry.snapshot.date)}</span>
                   </span>
                   {/* Lane, number, imports. The number columns have a fixed width, so the lane is equally wide in every row. */}
                   <span className="grid min-w-0 grid-cols-[minmax(0,1fr)_96px_150px] items-center gap-2">
@@ -337,7 +338,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
                     ) : (
                       <AppLink
                         href={findingsHref(repo, { snapshot: entry.snapshot.label, detector: "rule_violation" })}
-                        className="font-mono text-[13px] font-semibold whitespace-nowrap tabular-nums"
+                        className="text-[13px] font-semibold whitespace-nowrap tabular-nums"
                         title={`Open the rule violations at ${entry.snapshot.label}`}
                       >
                         {snapshotCountText(entry, rules.length)}
@@ -381,6 +382,8 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
       count: formatInt(decisions.length),
       content: (
         <Panel title={drafts ? "Drafts derived from the history" : "Timeline"} description="By year, the newest first. In a year the oldest decision comes first.">
+          {/* one strip for every decision of the page: the lanes are the groups below */}
+          {decisions.length > 1 ? <DecisionStripFor repo={repo} decisions={decisions} links={links.filter((link) => shownIds.has(link.from) && shownIds.has(link.to))} /> : null}
           {line.length === 0 ? <p className="text-[15px] font-medium">No decision is documented, confirmed or backed by a stated reason yet.</p> : null}
           {years.map((year) => {
             const reasoned = ofYear(year, false);
@@ -394,7 +397,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
                     {unreasoned.length > 0 ? `, ${plural(unreasoned.length, "guess", "guesses")}` : ""}
                   </span>
                 </h3>
-                {reasoned.length > 0 ? <AdrTimeline repo={repo} notes={reasoned} review={reviewer} linkable={shown} /> : null}
+                {reasoned.length > 0 ? <AdrTimeline repo={repo} notes={reasoned} review={reviewer} linkable={shown} strip={false} /> : null}
                 {unreasoned.length > 0 ? (
                   <details className="[&>summary]:cursor-pointer [&>summary]:text-[13px] [&>summary]:font-medium">
                     <summary>
@@ -403,7 +406,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
                     <p className="my-2 max-w-[96ch] text-[13px] text-muted-foreground">
                       The history shows that something changed, not why. A reviewer who knows the reason can confirm such a draft and add it.
                     </p>
-                    <AdrTimeline repo={repo} notes={unreasoned} review={reviewer} linkable={shown} />
+                    <AdrTimeline repo={repo} notes={unreasoned} review={reviewer} linkable={shown} strip={false} />
                   </details>
                 ) : null}
               </section>

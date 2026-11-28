@@ -584,8 +584,8 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
                     <span className="font-mono text-foreground">
                       {point.labelFrom} to {point.labelTo}
                     </span>
-                    <span className="font-mono text-muted-foreground tabular-nums">{formatDate(point.windowFrom)}</span>
-                    <span className="font-mono text-muted-foreground tabular-nums">{formatDate(point.windowTo)}</span>
+                    <span className="text-muted-foreground tabular-nums">{formatDate(point.windowFrom)}</span>
+                    <span className="text-muted-foreground tabular-nums">{formatDate(point.windowTo)}</span>
                     <span className="text-faint">{inPair(point) ? "inside this pair" : "outside this pair"}</span>
                   </div>
                   <div className="flex min-w-0 flex-col items-start gap-1.5">
@@ -643,7 +643,7 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
           <>
             {groupWorse > 0 ? <ToneBadge tone="red">{groupWorse} worse</ToneBadge> : null}
             {groupBetter > 0 ? <ToneBadge tone="green">{groupBetter} better</ToneBadge> : null}
-            <span className="min-w-8 text-right font-mono text-muted-foreground tabular-nums">{formatInt(groupTotal)}</span>
+            <span className="min-w-8 text-right text-muted-foreground tabular-nums">{formatInt(groupTotal)}</span>
           </>
         ),
         content: (
@@ -706,7 +706,7 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
             <div id="api-endpoints" className="scroll-mt-24 border-t border-border">
               <h3 className="flex items-baseline gap-2 px-5 pt-4 pb-1 text-[15px] font-semibold">
                 {apiCoverage || !exact ? "Exported endpoints of" : "Endpoints of"} <span className="font-mono text-[13px]">{apiModule}</span>
-                <span className="font-mono text-xs font-normal text-faint tabular-nums">{apiRows.length}</span>
+                <span className="text-xs font-normal text-faint tabular-nums">{apiRows.length}</span>
               </h3>
               <DataTable columns={apiColumns} rows={apiRows} rowKey={(item) => item.note.id} empty={`No endpoint of ${apiModule} differs in this pair.`} />
             </div>

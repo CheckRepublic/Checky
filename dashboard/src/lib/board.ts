@@ -50,18 +50,43 @@ export function safe(segment: string): boolean {
   return SAFE_SEGMENT.test(segment) && !segment.includes("..");
 }
 
-async function stampOf(file: string): Promise<string | null> {
-  try {
-    const stat = await fs.stat(file);
-    return stat.isFile() ? `${stat.mtimeMs}:${stat.size}` : null;
-  } catch {
-    return null;
+async function exists(file: string): Promise<boolean> {
+  return fs.stat(file).then(
+    () => true,
+    () => false,
+  );
+}
+
+/**
+ * An export swaps the folder of a repo with two renames: the old folder to `.<repo>.old`, the new one in its place
+ * (export.py). Between the two the folder is missing for a moment. A file of the repo that is missing then is read
+ * again once the new folder is there, so a page does not render empty. Waits at most about half a second.
+ */
+async function waitForSwap(file: string): Promise<void> {
+  const repo = path.relative(resultsDir(), file).split(path.sep)[0];
+  if (!repo || !safe(repo)) return;
+  const folder = path.join(resultsDir(), repo);
+  const old = path.join(resultsDir(), `.${repo}.old`);
+  for (let i = 0; i < 20 && !(await exists(folder)) && (await exists(old)); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 25));
   }
+}
+
+async function stampOf(file: string): Promise<string | null> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const stat = await fs.stat(file);
+      return stat.isFile() ? `${stat.mtimeMs}:${stat.size}` : null;
+    } catch {
+      if (attempt === 0) await waitForSwap(file);
+    }
+  }
+  return null;
 }
 
 const gunzipAsync = promisify(gunzip);
 
-async function loadFile(file: string): Promise<FileEntry | null> {
+async function loadFile(file: string, retry = true): Promise<FileEntry | null> {
   const stamp = await stampOf(file);
   if (stamp === null) {
     fileCache.delete(file);
@@ -82,6 +107,12 @@ async function loadFile(file: string): Promise<FileEntry | null> {
       fileCache.set(file, entry);
       return entry;
     } catch (error) {
+      // the folder was swapped between the stat and the read: read the file of the new export
+      if (retry && (error as NodeJS.ErrnoException).code === "ENOENT") {
+        await waitForSwap(file);
+        inFlight.delete(key);
+        return loadFile(file, false);
+      }
       if (!warned.has(key)) {
         warned.add(key);
         console.warn(`[board] cannot read ${file}: ${error instanceof Error ? error.message : String(error)}`);
@@ -365,8 +396,12 @@ async function loadAllNotes(repo: string, kind: string): Promise<Note[]> {
 /** Kinds that have a notes file, read from the directory and not from the manifest. */
 export async function listKinds(repo: string): Promise<string[]> {
   if (!safe(repo)) return [];
+  const folder = path.join(resultsDir(), repo, "notes");
   try {
-    const names = await fs.readdir(path.join(resultsDir(), repo, "notes"));
+    const names = await fs.readdir(folder).catch(async () => {
+      await waitForSwap(folder);
+      return fs.readdir(folder);
+    });
     return names
       .filter((name) => name.endsWith(".json"))
       .map((name) => name.slice(0, -".json".length))

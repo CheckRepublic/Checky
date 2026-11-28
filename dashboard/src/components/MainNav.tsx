@@ -1,9 +1,10 @@
 "use client";
 
+import { ActivityIcon, BookOpenTextIcon, CalendarRangeIcon, GitCompareArrowsIcon, MapIcon, MessageCircleQuestionIcon, ScrollTextIcon, TagsIcon, TriangleAlertIcon, type LucideIcon } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 
-import { isNavActive, type NavLink } from "@/lib/nav";
+import { isNavActive, type NavIconId, type NavLink } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
 import { AppLink } from "./AppLink";
@@ -16,13 +17,26 @@ interface MainNavProps {
   links: readonly NavLink[];
 }
 
-// A fixed border width in both states, so the active chip does not shift its neighbours.
-const chip =
-  "inline-flex h-8 shrink-0 items-center rounded-full border-[1.5px] px-3.5 text-sm font-semibold whitespace-nowrap no-underline transition-colors";
-const idle = "border-brand-foreground/85 text-brand-foreground hover:bg-brand-muted hover:text-brand-foreground";
-const current = "border-brand-foreground bg-brand-foreground text-brand hover:bg-brand-foreground hover:text-brand";
+// Icons stay on this side of the boundary: NavLink carries only the id, a component function cannot be passed from the server TopBar.
+const ICONS: Record<NavIconId, LucideIcon> = {
+  briefing: BookOpenTextIcon,
+  findings: TriangleAlertIcon,
+  drift: GitCompareArrowsIcon,
+  map: MapIcon,
+  adrs: ScrollTextIcon,
+  ask: MessageCircleQuestionIcon,
+  topics: TagsIcon,
+  bonus: CalendarRangeIcon,
+  runs: ActivityIcon,
+};
 
-/** Second header row: every view of one repo as a chip, the open one filled. */
+// Both states carry a 1px border, so the active chip does not shift its neighbours.
+const chip =
+  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[20px] border px-2.5 py-1 text-base font-normal whitespace-nowrap no-underline transition-colors [&_svg]:size-[18px] [&_svg]:shrink-0";
+const idle = "border-transparent text-brand-foreground hover:bg-brand-foreground/10 hover:text-brand-foreground";
+const current = "border-brand-foreground bg-brand-foreground/15 text-brand-foreground hover:text-brand-foreground";
+
+/** Second header row: every view of one repo as a chip, the open one in a translucent pill. */
 export function MainNav({ root, links }: MainNavProps) {
   const pathname = usePathname();
   const navRef = useRef<HTMLElement>(null);
@@ -37,9 +51,11 @@ export function MainNav({ root, links }: MainNavProps) {
       {links
         .filter((link) => !link.search)
         .map((link) => {
+          const Icon = ICONS[link.icon];
           const active = isNavActive(pathname, root, link.href);
           return (
             <AppLink key={link.id} href={link.href} className={cn(chip, brandFocus, active ? current : idle)} aria-current={active ? "page" : undefined}>
+              <Icon aria-hidden="true" />
               {link.label}
             </AppLink>
           );
