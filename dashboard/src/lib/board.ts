@@ -5,7 +5,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { gunzip } from "node:zlib";
 
-import { authEnabled } from "./auth";
+import { authEnabled, ownedBy } from "./auth";
 import { LEVELS } from "./levels";
 import type {
   Level,
@@ -292,34 +292,56 @@ export async function getNotes(repo: string, kind: string): Promise<Note[]> {
 export async function getAllNotes(repo: string, kind: string): Promise<Note[]> {
   const notes = await loadAllNotes(repo, kind);
   if (kind !== "question" && kind !== "answer") return notes;
-  const hidden = await hiddenIds(repo);
-  return hidden.size === 0 ? notes : notes.filter((note) => !hidden.has(note.id));
+  const viewer = await restrictedViewer();
+  if (viewer === undefined) return notes;
+  const questions = byId(kind === "question" ? notes : await loadAllNotes(repo, "question"));
+  return notes.filter((note) => visibleNote(viewer, note, questions)).map(redacted);
 }
 
-/**
- * Ids of typed questions and their answers that the viewer of this request may not see (docs/adr/0228).
- * Empty when login is off. Read per request, because each login sees its own questions.
- */
-async function hiddenIds(repo: string): Promise<Set<string>> {
-  if (!authEnabled()) return new Set();
-  const { currentViewer, questionVisible } = await import("./viewer");
+// ---------------------------------------------------------------------------
+// What one login may see (docs/adr/0228). Each note is judged from the records being returned, so a
+// note whose question cannot be found (for example while an export replaces the folder) stays hidden.
+// ---------------------------------------------------------------------------
+
+type Restricted = import("./auth").Viewer | null;
+
+/** The viewer when login is on and it is not an admin; undefined when everything may be shown. */
+async function restrictedViewer(): Promise<Restricted | undefined> {
+  if (!authEnabled()) return undefined;
+  const { currentViewer } = await import("./viewer");
   const viewer = await currentViewer();
-  if (viewer?.role === "admin") return new Set();
-  const [questions, answers] = await Promise.all([loadAllNotes(repo, "question"), loadAllNotes(repo, "answer")]);
-  const hidden = new Set<string>();
-  const visibleQuestion = new Map<string, boolean>();
-  for (const question of questions) {
-    const owner = typeof question.payload.owner === "string" ? question.payload.owner : "";
-    const visible = questionVisible(viewer, question.id, question.payload.saved === true, owner);
-    visibleQuestion.set(question.id, visible);
-    if (!visible) hidden.add(question.id);
-  }
-  for (const answer of answers) {
-    const asked = typeof answer.payload.question === "string" ? answer.payload.question : "";
-    const visible = visibleQuestion.get(asked) ?? questionVisible(viewer, answer.id, false);
-    if (!visible) hidden.add(answer.id);
-  }
-  return hidden;
+  return viewer?.role === "admin" ? undefined : viewer;
+}
+
+function byId(notes: Iterable<Note>): Map<string, Note> {
+  const map = new Map<string, Note>();
+  for (const note of notes) if (note.kind === "question") map.set(note.id, note);
+  return map;
+}
+
+const ownerOf = (note: Note): string => (typeof note.payload.owner === "string" ? note.payload.owner : "");
+
+function visibleNote(viewer: Restricted, note: Note, questions: Map<string, Note>): boolean {
+  if (note.kind === "question") return mayAsk(viewer, note.id, note.payload.saved === true, ownerOf(note));
+  if (note.kind !== "answer") return true;
+  const asked = questions.get(typeof note.payload.question === "string" ? note.payload.question : "");
+  if (asked) return mayAsk(viewer, asked.id, asked.payload.saved === true, ownerOf(asked));
+  return mayAsk(viewer, note.id, false, "");
+}
+
+/** Saved questions for everyone, typed ones for the login that asked them. */
+function mayAsk(viewer: Restricted, id: string, saved: boolean, owner: string): boolean {
+  if (saved) return true;
+  if (!viewer) return false;
+  return (owner !== "" && owner === viewer.sub) || ownedBy(id, viewer.sub);
+}
+
+const REDACTED = "failed (the details are shown to admins)";
+
+/** A failed answer without its error text: the reason can name server details. */
+function redacted(note: Note): Note {
+  if (note.kind !== "answer" || !note.payload.error) return note;
+  return { ...note, summary: `Answer ${REDACTED}`, payload: { ...note.payload, error: REDACTED } };
 }
 
 /** Every exported note of one kind, for every viewer. Only this file uses it. */
@@ -357,18 +379,14 @@ export async function listKinds(repo: string): Promise<string[]> {
 
 const indexCache = new Map<string, { stamp: string; index: Map<string, Note> }>();
 
-const visibleIndexCache = new WeakMap<Map<string, Note>, { key: string; index: Map<string, Note> }>();
-
 /** All notes of a repo by id that the viewer of this request may see. */
 export async function getNoteIndex(repo: string): Promise<Map<string, Note>> {
   const index = await loadNoteIndex(repo);
-  const hidden = await hiddenIds(repo);
-  if (hidden.size === 0) return index;
-  const key = [...hidden].sort().join(",");
-  const hit = visibleIndexCache.get(index);
-  if (hit && hit.key === key) return hit.index;
-  const visible = new Map([...index].filter(([id]) => !hidden.has(id)));
-  visibleIndexCache.set(index, { key, index: visible });
+  const viewer = await restrictedViewer();
+  if (viewer === undefined) return index;
+  const questions = byId(index.values());
+  const visible = new Map<string, Note>();
+  for (const [id, note] of index) if (visibleNote(viewer, note, questions)) visible.set(id, redacted(note));
   return visible;
 }
 
@@ -466,19 +484,21 @@ function buildRelationIndex(all: Relation[]): RelationIndex {
   };
 }
 
-const visibleRelationCache = new WeakMap<RelationIndex, { key: string; index: RelationIndex }>();
-
-/** Relations of a repo without those that touch a question or answer the viewer may not see. */
+/**
+ * Relations of a repo without those that touch a question or answer the viewer may not see. A relation
+ * whose end is not in the loaded notes is left out too, so nothing private shows while an export runs.
+ */
 export async function getRelations(repo: string): Promise<RelationIndex> {
-  const index = await loadRelations(repo);
-  const hidden = await hiddenIds(repo);
-  if (hidden.size === 0) return index;
-  const key = [...hidden].sort().join(",");
-  const hit = visibleRelationCache.get(index);
-  if (hit && hit.key === key) return hit.index;
-  const visible = buildRelationIndex(index.all.filter((relation) => !hidden.has(relation.from) && !hidden.has(relation.to)));
-  visibleRelationCache.set(index, { key, index: visible });
-  return visible;
+  const relations = await loadRelations(repo);
+  const viewer = await restrictedViewer();
+  if (viewer === undefined) return relations;
+  const [all, visible] = await Promise.all([loadNoteIndex(repo), getNoteIndex(repo)]);
+  const shown = (id: string) => {
+    const note = all.get(id);
+    if (!note) return false;
+    return (note.kind !== "question" && note.kind !== "answer") || visible.has(id);
+  };
+  return buildRelationIndex(relations.all.filter((relation) => shown(relation.from) && shown(relation.to)));
 }
 
 async function loadRelations(repo: string): Promise<RelationIndex> {
