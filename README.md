@@ -111,6 +111,10 @@ uv run checky ask kafka "Which modules depend on each other in a cycle?" --perso
 
 The question becomes a note, `answer.agent` builds a view from notes on the board, and the export is written
 again. `--json` prints what the dashboard reads. `docs/views.md` describes views, queries and answers.
+A question never waits for the analysis: it runs beside a round of `checky watch`, `run` or `review`, and
+several questions run at once. While another command holds the board (such a round, or another question
+that writes the export), the question skips the export. A later export holds the answer; the next round of
+the watcher writes one ([ADR 0290](docs/adr/0290-a-question-never-waits-for-the-analysis.md)).
 The roles are `cto` and `engineer`; `docs/roles.md` defines them by the questions they ask.
 
 ## Decisions nobody wrote down
