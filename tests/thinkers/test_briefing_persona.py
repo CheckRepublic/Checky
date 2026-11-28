@@ -35,7 +35,7 @@ def test_one_briefing_per_persona_and_snapshot(shop_board):
             assert note.summary == f"Briefing for the persona {persona} at {label}: {note.payload['headline']}"
 
 
-@requires("detector.rules")
+@requires("detector.rules", "import.scan")
 def test_fix_first_follows_the_ranking_and_the_persona(shop_board):
     board, runner = shop_board
     ranked = [n for n in ranking(board, runner, "head") if n.payload["analysis_status"] == "analysed"]
