@@ -8,7 +8,6 @@ import subprocess
 import pytest
 
 from checky.config import RepoConfig
-
 from checky.gitrepo import GitRepo
 from checky.thinkers.feed_docs import (
     first_commit_date,
@@ -140,6 +139,11 @@ def test_only_the_leading_word_sets_the_status():
     assert normalise_status("**Superseded** by 0004") == "superseded"
     assert normalise_status("**Proposed**") == "proposed"
     assert normalise_status("<strong>Rejected</strong>") == "rejected"
+
+
+@pytest.mark.parametrize("line, status", [("- [x] Rejected", "rejected"), ("* [ ] Proposed", "proposed")])
+def test_status_after_a_markdown_task_marker(line, status):
+    assert parse_decision(f"# Use queues\n\n## Status\n\n{line}\n", "queues")["status"] == status
 
 
 def test_parse_spec():

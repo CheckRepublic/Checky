@@ -32,13 +32,14 @@ _YAML_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 _HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}(?:[Tt ]\d{2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?(?:[Zz]|[+-]\d{2}:?\d{2})?)?")
 _STATUS_LINE = re.compile(r"^\W*status\W*:\s*(.+)$", re.IGNORECASE)
+_TASK_MARKER = re.compile(r"^\s*(?:(?:[-+*]|\d+[.)])\s+)?\[[ xX]\]\s+")
 _DATE_LINE = re.compile(r"^\W*date\W*:\s*(.+)$", re.IGNORECASE)
 _PEEK = re.compile(r'^\s*["\']?(openapi|swagger)["\']?\s*:', re.MULTILINE)
 
 
 class FeedDocs(Thinker):
     id = "feed.docs"
-    version = "1.3.0"
+    version = "1.3.1"
     type = "feeder"
     level = 0
     stage = 3
@@ -253,7 +254,8 @@ def _clean_title(title: str) -> str:
 
 
 def normalise_status(text: str) -> str:
-    leading = re.search(r"[a-z]+", re.sub(r"<[^>]*>", "", text.lower()))
+    text = _TASK_MARKER.sub("", re.sub(r"<[^>]*>", "", text.lower()))
+    leading = re.search(r"[a-z]+", text)
     first = leading.group() if leading else ""
     if first in {"superseded", "deprecated", "obsolete"}:
         return "superseded"
