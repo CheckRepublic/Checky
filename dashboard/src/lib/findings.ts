@@ -214,22 +214,27 @@ export function findingsAnalysed(manifest: Manifest | null, snapshot: Snapshot |
     && (run.frame_key ? run.frame_key === snapshot.frame : run.frame === snapshot.label));
 }
 
-/** True when the thinker has a finished run at the snapshot. */
+/** True when the thinker has a finished run at the snapshot that refused none of its notes. */
 function thinkerRan(manifest: Manifest, snapshot: Snapshot, thinker: string): boolean {
-  return thinker !== "" && manifest.runs.some((run) => run.current && run.status === "done" && !run.error && run.thinker === thinker
-    && (run.frame_key ? run.frame_key === snapshot.frame : run.frame === snapshot.label));
+  return thinker !== "" && manifest.runs.some((run) => run.current && run.status === "done" && !run.error && !run.rejected
+    && run.thinker === thinker && (run.frame_key ? run.frame_key === snapshot.frame : run.frame === snapshot.label));
 }
 
 /** The thinker that wrote the candidate of a finding. Empty when the export does not say. */
 const writerOf = (finding: Finding): string => (finding.candidate ?? finding.detailOmitted)?.thinker ?? "";
 
-/** Every key a snapshot has, also of findings without a rank, and the detectors that only say "not analysed". */
-function keysOf(findings: SnapshotFindings): { keys: Set<string>; unchecked: Set<string> } {
+/**
+ * Every key a snapshot has, also of findings without a rank, and the detectors that cannot say that a finding
+ * is absent: they only say "not analysed", or they wrote as many findings as the cap allows, so a weaker one
+ * may have been dropped. Without a stated cap no detector counts as complete.
+ */
+function keysOf(findings: SnapshotFindings, cap: number | null): { keys: Set<string>; unchecked: Set<string> } {
   const all = [...findings.ranked, ...findings.unranked, ...findings.notAnalysed];
-  return {
-    keys: new Set(all.map((finding) => finding.key).filter((key) => key.length > 0)),
-    unchecked: new Set(findings.notAnalysed.map((finding) => finding.detector)),
-  };
+  const unchecked = new Set(findings.notAnalysed.map((finding) => finding.detector));
+  const written = new Map<string, number>();
+  for (const finding of all) written.set(finding.detector, (written.get(finding.detector) ?? 0) + 1);
+  for (const [detector, count] of written) if (cap === null || count >= cap) unchecked.add(detector);
+  return { keys: new Set(all.map((finding) => finding.key).filter((key) => key.length > 0)), unchecked };
 }
 
 function hasAnalysis(manifest: Manifest, findings: SnapshotFindings): boolean {
@@ -259,13 +264,14 @@ export async function compareFindings(repo: string, snapshotLabel?: string | nul
   if (!earlier) return null;
   const before = await getFindings(repo, earlier.label);
   if (!hasAnalysis(manifest, before)) return null;
-  const now = keysOf(here);
+  const now = keysOf(here, manifest.detector_cap);
   return {
     earlier,
     // the mark of the ranking: it is set only when the earlier snapshot was checked for the finding
     fresh: here.ranked.filter((finding) => finding.newSince === earlier.label),
-    // gone only when this snapshot was checked for it: the thinker that wrote the finding has a finished run
-    // here, and its detector does not say "not analysed" here. A key also counts as present without a rank.
+    // gone only when this snapshot was checked for it in full: the thinker that wrote the finding has a finished
+    // run here without a refused note, and its detector neither says "not analysed" here nor is at its cap.
+    // A key also counts as present without a rank.
     gone: before.ranked.filter((finding) => finding.key.length > 0 && !now.keys.has(finding.key)
       && thinkerRan(manifest, snapshot, writerOf(finding)) && !now.unchecked.has(finding.detector)),
   };

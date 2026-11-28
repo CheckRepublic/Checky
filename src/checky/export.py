@@ -292,6 +292,8 @@ def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: d
         "github": repo.github,
         "default_ref": repo.default_ref,
         "cutoff": repo.cutoff,
+        # the limits a view needs to read a count: a detector at its cap may have found more
+        "limits": {"max_candidates_per_detector": repo.limit("max_candidates_per_detector", 40)},
         "generated_at": now_iso(),
         "snapshots": [
             # key false: a light snapshot, exported with its metrics only (no graph, no findings)

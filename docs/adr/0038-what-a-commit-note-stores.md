@@ -19,7 +19,8 @@ the authors.
 - The author name is stored. The e-mail is stored only as the first 16 characters of the SHA-256
   of its lower-cased form (`author_key`).
 - Subject, body (first 2,000 characters) and trailers are stored as written, because later
-  thinkers look for markers such as co-author lines in them.
+  thinkers look for markers such as co-author lines in them. What follows the first 2,000 characters
+  is kept in `body_rest`, up to 20,000 more (0220).
 - Trailers are the last paragraph when every line of it has the form `Key: value`, plus every
   line `...-by: value` anywhere in the body. Squash merges put co-authors in the middle.
 - The pull request number comes from the last `(#123)` of the subject that has no double quote
