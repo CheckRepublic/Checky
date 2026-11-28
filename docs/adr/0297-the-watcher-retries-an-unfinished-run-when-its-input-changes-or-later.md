@@ -37,6 +37,8 @@ happen every 60 seconds without revisiting that.
 - With the map, a `done` run removes its entry. A `partial` run without an error misses only refused answers:
   it waits for new input. Every other unfinished run, after a stop or an error, waits `RETRY_SECONDS` (600
   seconds). A run that is done for the same input is still selected first.
+- A run that waits for its retry time has not followed its input. While a thinker behind the decisions
+  waits like this, the round does not count the verdicts as followed (0270), so they still wait.
 - The run id contains the input hash, so new input gives a new run id, and that run runs at once.
 - `checky watch` keeps one map for the whole process and passes it to every round. A restart starts with an
   empty map.

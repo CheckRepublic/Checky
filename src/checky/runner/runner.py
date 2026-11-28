@@ -227,6 +227,7 @@ class Runner:
         # run id -> the time.monotonic() value before which an unfinished run is not tried again. None: every
         # invocation tries it once, as checky run does.
         self.retry_after = retry_after
+        self.held_back: set[str] = set()  # thinkers with a run that waits for its retry time in this round
         self._where: dict[str, int] = {}  # which step of the round is under way
         self.repo, self.board, self.log = repo, board, log
         self.git = GitRepo(repo.repo_path(), check=not use_recorded_frames)
@@ -295,10 +296,10 @@ class Runner:
 
     def _follow_reviews(self) -> None:
         """Remember that this run took every verdict on the board into account: all thinkers behind the
-        reviews were part of it and none of them stopped early. ``checky review`` shows a verdict at once
-        and leaves the rest to such a run (docs/adr/0270)."""
+        reviews were part of it and none of them stopped early or waited for their retry time. ``checky review``
+        shows a verdict at once and leaves the rest to such a run (docs/adr/0270, 0297)."""
         behind = affected(self.order)
-        if not behind or not behind <= {t.id for t in self.active}:
+        if not behind or not behind <= {t.id for t in self.active} or behind & self.held_back:
             return
         if any(line["thinker"] in behind and line["status"] not in ("done", "retired") for line in self.report):
             return
@@ -383,6 +384,7 @@ class Runner:
                 return 1
             return 0
         if self.retry_after is not None and time.monotonic() < self.retry_after.get(run_id, 0.0):
+            self.held_back.add(thinker.id)  # it has not followed its input: a verdict behind it still waits
             return 0
         started, t0 = now_iso(), time.monotonic()
         self.board.start_run({"id": run_id, "thinker": thinker.id, "version": thinker.version, "type": thinker.type,

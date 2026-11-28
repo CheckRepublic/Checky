@@ -213,3 +213,38 @@ def test_while_verdicts_wait_a_round_follows_them_only_after_a_new_commit(own_sh
     commit(own_shop["repo"])
     assert round_of(own_shop) is True
     assert state()[0] == 0
+
+
+def test_a_run_that_waits_for_its_retry_does_not_follow_the_verdicts(own_shop, tmp_path, monkeypatch):
+    from contextlib import closing
+
+    from checky.board.store import Board
+    from checky.commands.review import apply, record
+    from checky.llm.gateway import ModelGateway
+    from checky.reviews import waiting
+
+    monkeypatch.delenv("CHECKY_REVIEW_APPLY", raising=False)
+    monkeypatch.setenv("CHECKY_LLM_MODE", "fake")
+    cfg = own_shop["cfg"]
+    cfg.reviews = str(tmp_path / "reviews.jsonl")
+    assert round_of(own_shop) is True
+
+    def pending():
+        with closing(Board(own_shop["board"], read_only=True)) as board:
+            return waiting(board)["pending"]
+
+    with closing(Board(own_shop["board"], read_only=True)) as board:
+        draft = next(n.payload["adr_id"] for n in board.notes("adr") if n.payload["origin"] == "derived")
+        assert record(cfg, board, draft, "confirmed", "Ada") is None
+    with closing(Board(own_shop["board"])) as board:
+        assert apply(cfg, board, draft, "confirmed", llm="fake", export=False)["error"] is None
+    assert pending() == 1
+
+    # mode "now": no thinker is held for the verdicts. With the models off the thinkers behind them stop.
+    monkeypatch.setenv("CHECKY_REVIEW_APPLY", "now")
+    retry: dict[str, float] = {}
+    for _ in range(2):
+        watch.cycle(cfg, own_shop["board"], ModelGateway(), results=own_shop["results"], say=lambda _line: None,
+                    retry_after=retry)
+        # the second round tries none of them again: that does not follow the verdict either
+        assert pending() == 1
