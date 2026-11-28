@@ -19,6 +19,7 @@ pnpm lint && pnpm typecheck
 - Ask: the page runs `uv run checky ask <repo> <text> --persona <p> --json` in the repository root (`CHECKY_ROOT` sets another folder). `CHECKY_ASK_CMD` replaces `uv run checky ask`, for example `CHECKY_ASK_CMD="node dashboard/scripts/fake-ask.mjs"` for a test without a model. See "Ask" below for the environment.
 - Sample data: `sample-results/sample-b` holds drift, decisions, questions and the cohort report. `node scripts/make-sample-b.mjs` writes it again.
 - Mascot: `/checky` shows all drawings. The default is one constant in `src/lib/mascot.ts`.
+- Companion: one Checky on every page. The code is in `src/components/checky/` (`Companion.tsx`, mounted in `src/app/layout.tsx`), his lines are in `src/lib/checkyLines.ts`, and the line per page is in `src/lib/checkyGuide.ts`. See "Checky, the companion" below.
 
 ## Views
 
@@ -35,9 +36,25 @@ pnpm lint && pnpm typecheck
 | `/<repo>/bonus` | The time before and after the cutoff date, and changes with and without a visible AI marker, from the `cohort.report` note of the pair that spans the cutoff. |
 | `/<repo>/topics` | The topics with their member notes. |
 | `/api/<repo>/stamp` | When the export was written (`generated_at` of the manifest), as JSON. An open page asks every 30 seconds and loads its data again after a change. |
+| `/api/<repo>/checky?persona=` | What the bubble of the companion offers, as JSON and read-only: whether this login may ask, whether the start page shows a briefing, the finding the briefing names first, up to three saved questions with the ids of their answers, and the stops of the tour. Status 404: unknown repository. |
 | `/api/<repo>/edge?src=&dst=&graph=&snapshot=` | One module edge with its sample references, as JSON. `graph` is the id of the graph note the map was drawn from. Status 400: `graph` is not a note id (`n_` and 16 hex characters). Status 409: the snapshot has another graph note now. |
 
 The building blocks are in `src/components/views/`: `ModuleMap`, `GraphFocus`, `FindingList`, and the pieces they share. The joins behind them are in `src/lib/graph.ts` and `src/lib/findings.ts`.
+
+## Checky, the companion
+
+`Companion` in the root layout draws one Checky for all pages ([ADR 0261](../docs/adr/0261-checky-is-one-companion-in-the-root-layout-and-a-page-offers-him-a-place.md)). A page tells him where to stand and where to lead with attributes. Without JavaScript they change nothing.
+
+- `data-checky-perch`: a place for Checky. He stands at the first visible one of the page and takes its size. Without one he is in the dock at the bottom right, or behind the headline (`main h1`) after he led to the page.
+- `data-checky-mood`: the mood he shows at that place: `calm`, `attentive`, `alarmed`, `happy`, or a page mood such as `sleepy`, `confused`, `oops`, `waving`. The prop `perch` of `Mascot` sets the place and the mood.
+- `data-checky-go` on a link or button: a lead. On a click Checky walks to the control and presses it, then the click goes through.
+- `data-checky-go="<name>"`: with a target of that name on the same page he walks to the target, and nothing navigates.
+- `data-checky-target="<name>"`: a target. He stands inside its top right corner.
+- `data-checky-say` on a target: the line he says there.
+- `data-checky-nav="<id>"`: marks a navigation chip, so he finds it. `MainNav` sets it.
+- `data-checky-ask`: marks the Ask field of the top bar. A click on it opens his bubble. `AskPill` sets it.
+
+The companion sets `data-checky="on"` on `<html>` while it runs, `data-checky-extra` on a place that is not his home, and `data-checky-pressed` on a control while he presses it. How he leads and asks: [ADR 0262](../docs/adr/0262-checky-leads-by-pressing-the-real-controls-and-a-question-to-him-runs-the-existing-ask-action.md). A new line is a variant in `src/lib/checkyLines.ts`, and it states no fact about the code ([ADR 0263](../docs/adr/0263-checky-speaks-in-character-lines-and-fact-lines-and-at-most-once-per-page-unasked.md)).
 
 ## Ask
 

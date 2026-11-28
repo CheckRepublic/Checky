@@ -26,7 +26,7 @@ export function EmptyState({ title, children, command, action, mood = "sleepy", 
     <Empty className={cn("col-span-12 gap-3 py-8", variant === "card" && "rounded-lg bg-card shadow-card", className)}>
       <EmptyHeader className="max-w-xl">
         <EmptyMedia>
-          <Mascot mood={mood} size={72} />
+          <Mascot mood={mood} size={72} perch />
         </EmptyMedia>
         <EmptyTitle className="text-base font-semibold">
           <h2>{title}</h2>

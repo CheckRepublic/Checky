@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 
+import { Companion } from "@/components/checky/Companion";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { listRepos } from "@/lib/board";
+import { currentViewer } from "@/lib/viewer";
 
 import "./globals.css";
 
@@ -38,13 +41,22 @@ export const metadata: Metadata = {
 // Every page reads the exported JSON files when it is requested, so a new export shows up without a rebuild.
 export const dynamic = "force-dynamic";
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // Checky's chips on the start page name the repositories. Without a valid login (the login page) he gets none.
+  const repos = (await currentViewer()) ? await listRepos() : [];
+
   return (
     // next-themes sets the theme class on <html> before React hydrates, so the attributes differ on purpose.
     <html lang="en" className={`${inter.variable} ${plexMono.variable}`} suppressHydrationWarning>
       <body className="flex min-h-screen flex-col">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-          <TooltipProvider>{children}</TooltipProvider>
+          <TooltipProvider>
+            {children}
+            {/* One Checky for every page (docs/adr/0261). In a Suspense, because he reads the search params. */}
+            <Suspense fallback={null}>
+              <Companion repos={repos.map((repo) => ({ name: repo.name, displayName: repo.display_name }))} />
+            </Suspense>
+          </TooltipProvider>
         </ThemeProvider>
       </body>
     </html>

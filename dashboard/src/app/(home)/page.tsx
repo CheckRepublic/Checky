@@ -144,7 +144,7 @@ export default async function HomePage(props: PageProps<"/">) {
           </div>
           {/* The artwork has a transparent background, so it sits straight on the hero colour like Check24's product art. */}
           <div className="shrink-0 max-sm:hidden">
-            <Mascot mood="waving" size={190} label="Checky" />
+            <Mascot mood="waving" size={190} label="Checky" perch />
           </div>
         </div>
       </section>

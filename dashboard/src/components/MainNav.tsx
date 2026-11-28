@@ -54,7 +54,13 @@ export function MainNav({ root, links }: MainNavProps) {
           const Icon = ICONS[link.icon];
           const active = isNavActive(pathname, root, link.href);
           return (
-            <AppLink key={link.id} href={link.href} className={cn(chip, brandFocus, active ? current : idle)} aria-current={active ? "page" : undefined}>
+            <AppLink
+              key={link.id}
+              href={link.href}
+              className={cn(chip, brandFocus, active ? current : idle)}
+              aria-current={active ? "page" : undefined}
+              data-checky-nav={link.id}
+            >
               <Icon aria-hidden="true" />
               {link.label}
             </AppLink>
