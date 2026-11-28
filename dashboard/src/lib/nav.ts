@@ -1,5 +1,7 @@
 // The one place that defines the navigation of a repo.
 // A link is shown only when the export holds data for its view.
+// Topics live in a tab of Findings, the before/after comparison in a tab of Drift, and Runs and cost
+// is linked from the footer and from "About this export", so none of them has a chip.
 
 export interface NavItem {
   id: string;
@@ -19,7 +21,7 @@ export interface NavItem {
  * Serializable icon id. The component behind it lives in MainNav (a client
  * component), so this file stays importable from server and client code alike.
  */
-export type NavIconId = "briefing" | "findings" | "drift" | "map" | "adrs" | "ask" | "topics" | "bonus" | "runs";
+export type NavIconId = "briefing" | "findings" | "drift" | "map" | "adrs" | "ask";
 
 export const NAV: readonly NavItem[] = [
   { id: "briefing", icon: "briefing", label: "Briefing", path: "", requires: ["briefing"], labelWithoutData: "Overview" },
@@ -28,9 +30,6 @@ export const NAV: readonly NavItem[] = [
   { id: "map", icon: "map", label: "Map", path: "/map", requires: ["code.dependency_graph"] },
   { id: "adrs", icon: "adrs", label: "Decisions", path: "/adrs", requires: ["adr"] },
   { id: "ask", icon: "ask", label: "Ask", path: "/ask", requires: ["answer", "finding.ranked"], search: true },
-  { id: "topics", icon: "topics", label: "Topics", path: "/topics", requires: ["topic"] },
-  { id: "bonus", icon: "bonus", label: "Before/after March 2025", path: "/bonus", requires: ["cohort.report"] },
-  { id: "runs", icon: "runs", label: "Runs and cost", path: "/runs", requires: null },
 ];
 
 export interface NavLink {

@@ -1,6 +1,6 @@
 "use client";
 
-import { ActivityIcon, BookOpenTextIcon, CalendarRangeIcon, GitCompareArrowsIcon, MapIcon, MessageCircleQuestionIcon, ScrollTextIcon, TagsIcon, TriangleAlertIcon, type LucideIcon } from "lucide-react";
+import { BookOpenTextIcon, GitCompareArrowsIcon, MapIcon, MessageCircleQuestionIcon, ScrollTextIcon, TriangleAlertIcon, type LucideIcon } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 
@@ -25,9 +25,6 @@ const ICONS: Record<NavIconId, LucideIcon> = {
   map: MapIcon,
   adrs: ScrollTextIcon,
   ask: MessageCircleQuestionIcon,
-  topics: TagsIcon,
-  bonus: CalendarRangeIcon,
-  runs: ActivityIcon,
 };
 
 // Both states carry a 1px border, so the active chip does not shift its neighbours.
