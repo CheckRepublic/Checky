@@ -92,7 +92,7 @@ https://checky.rocks runs the dashboard for the presentation ([ADR 0227](docs/ad
 [ADR 0228](docs/adr/0228-a-password-per-role-and-a-24-hour-session-token.md)).
 
 - Nothing is served before a login. There are three passwords: `read` sees every page, `ask` may also ask,
-  `admin` may also save a question and sees every question. A login lasts 24 hours; "Log out" in the side bar ends it.
+  `admin` may also save a question and sees every question. A login lasts 24 hours; "Log out" in the top bar of every page ends it.
 - Each login sees its own typed questions and the saved ones. Asking is limited to one question per login every
   15 seconds and 12 per minute for all logins together; the model budget stops at 45 of 50 USD.
 - Every green CI run on `main` deploys: `.github/workflows/deploy.yml` builds `deploy/Dockerfile`, pushes it to
