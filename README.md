@@ -216,6 +216,7 @@ https://checky.rocks runs the dashboard for the presentation ([ADR 0227](docs/ad
   15 seconds and 12 per minute for all logins together; the model budget stops at 45 of 50 USD.
 - Every green CI run on `main` deploys ([ADR 0271](docs/adr/0271-ci-builds-the-image-once-and-deploys-it.md)): `.github/workflows/ci.yml` builds `deploy/Dockerfile` once, tests it, pushes it to
   `ghcr.io/checkrepublic/checky` and starts it on the server through the restricted user `checky-deploy`.
+  The deploy fails when `/` answers without a login, so a wrong `CHECKY_AUTH` in `app.env` turns the job red.
 - On the server, `/opt/checky` holds `compose.yaml` and `nginx.conf` from `deploy/`, the root-only `app.env`
   (keys, `CHECKY_JWT_SECRET`, `CHECKY_PASSWORD_HASHES` from `dashboard/scripts/hash-password.mjs`) and `data/`
   (boards, export, usage log). Copy boards with `sqlite3 <board> ".backup <file>"`, not while a run writes.
