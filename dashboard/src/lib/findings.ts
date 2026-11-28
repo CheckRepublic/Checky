@@ -239,7 +239,7 @@ function hasAnalysis(manifest: Manifest, findings: SnapshotFindings): boolean {
 export interface SnapshotComparison {
   /** The earlier snapshot of the key pair that ends at this snapshot. */
   earlier: Snapshot;
-  /** Ranked findings of this snapshot whose key the earlier snapshot did not have. */
+  /** Ranked findings marked new since the earlier snapshot. */
   fresh: Finding[];
   /** Ranked findings of the earlier snapshot whose key this snapshot no longer has, in their order there. */
   gone: Finding[];
@@ -259,18 +259,15 @@ export async function compareFindings(repo: string, snapshotLabel?: string | nul
   if (!earlier) return null;
   const before = await getFindings(repo, earlier.label);
   if (!hasAnalysis(manifest, before)) return null;
-  const [was, now] = [keysOf(before), keysOf(here)];
-  // A finding is new or gone only when the other snapshot was checked for it: the thinker that wrote it has a
-  // finished run there, and its detector does not say "not analysed" there. A key also counts as present when
-  // its finding has no rank.
-  const checked = (finding: Finding, at: Snapshot, other: { unchecked: Set<string> }): boolean =>
-    thinkerRan(manifest, at, writerOf(finding)) && !other.unchecked.has(finding.detector);
+  const now = keysOf(here);
   return {
     earlier,
-    // the mark of the ranking says the same: it is set only when the earlier snapshot could answer
-    fresh: here.ranked.filter((finding) => finding.key.length > 0 && !was.keys.has(finding.key)
-      && finding.newSince === earlier.label && checked(finding, earlier, was)),
-    gone: before.ranked.filter((finding) => finding.key.length > 0 && !now.keys.has(finding.key) && checked(finding, snapshot, now)),
+    // the mark of the ranking: it is set only when the earlier snapshot was checked for the finding
+    fresh: here.ranked.filter((finding) => finding.newSince === earlier.label),
+    // gone only when this snapshot was checked for it: the thinker that wrote the finding has a finished run
+    // here, and its detector does not say "not analysed" here. A key also counts as present without a rank.
+    gone: before.ranked.filter((finding) => finding.key.length > 0 && !now.keys.has(finding.key)
+      && thinkerRan(manifest, snapshot, writerOf(finding)) && !now.unchecked.has(finding.detector)),
   };
 }
 
