@@ -246,3 +246,38 @@ def test_only_the_pair_that_spans_the_cutoff_reports(shop_config, board):
     report, = board.notes("cohort.report")
     assert report.frame == next(frame.key for frame in runner.frames if frame.label == "t0..head")
     assert any("recent..head: snapshots do not span the cutoff, no report" in line for line in lines)
+
+
+def test_a_detector_without_any_finding_at_both_snapshots_counts_as_checked(shop_config, board):
+    class Duplicates(Thinker):  # finishes at every snapshot and finds nothing
+        id = "detector.duplicates"
+        level = 2
+        consumes = needs("repo.snapshot")
+        produces = ("finding.candidate",)
+
+        def run(self, ctx):
+            return
+
+    run(shop_config, board, FixtureSnapshots(), FixtureSymbols(), StructureMetrics(), Duplicates(), CohortAi())
+    report, = board.notes("cohort.report")
+    for period in ("before", "after"):
+        assert report.payload["periods"][period]["findings_by_detector"] == {"duplicates": 0}
+        assert report.payload["periods"][period]["detectors_analysed"] == ["duplicates"]
+
+
+def test_the_detector_table_names_what_the_detectors_write():
+    """Every detector name a thinker writes is in the table of cohort.ai, under that thinker."""
+    import re
+    from pathlib import Path
+
+    from checky.thinkers.cohort_ai import DETECTORS
+
+    files = {"detector.structure": "detector_structure.py", "detector.change": "detector_change.py",
+             "detector.duplicates": "detector_duplicates.py", "detector.rules": "detector_rules.py",
+             "detector.untested": "detector_untested.py", "import.scan": "import_scan.py"}
+    folder = Path(__file__).parents[2] / "src" / "checky" / "thinkers"
+    for thinker, name in files.items():
+        source = (folder / name).read_text()
+        written = set(re.findall(r'Draft\("([\w.]+)"', source)) | set(re.findall(r'"detector": "([\w.]+)"', source))
+        assert written == set(DETECTORS[thinker]), thinker
+    assert set(files) == set(DETECTORS)

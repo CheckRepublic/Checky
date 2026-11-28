@@ -58,9 +58,24 @@ def _marked(change: dict, markers: set[str]) -> bool:
             or any(f"commit:{sha[:12]}" in markers for sha in change["commits"]))
 
 
+# The detectors each thinker checks. A detector that finds nothing at both snapshots leaves no candidate
+# that names it, so the candidates alone cannot say which detectors were checked (docs/adr/0221).
+DETECTORS = {
+    "detector.structure": ("cycle.file", "cycle.module", "hub", "oversized_component", "unstable_dependency"),
+    "detector.change": ("hidden_coupling", "hotspot", "knowledge_island"),
+    "detector.duplicates": ("duplicates",),
+    "detector.rules": ("rule_violation",),
+    "detector.untested": ("untested_hotspot",),
+    "import.scan": ("scanner",),
+}
+
+
 def _detector_coverage(ctx: RunContext) -> dict[str, dict[str, bool]]:
     frames = (f"snap:{ctx.frame.commit_from[:12]}", f"snap:{ctx.frame.commit[:12]}")
-    writers = {n.payload["detector"]: n.thinker for n in ctx.inputs("finding.candidate") if n.frame in frames}
+    # a thinker that finished at one of the two snapshots checked each of its detectors there, also with no finding
+    writers = {detector: thinker for thinker, detectors in DETECTORS.items() for detector in detectors
+               if any(ctx.board.analysis_completed(thinker, frame) for frame in frames)}
+    writers.update({n.payload["detector"]: n.thinker for n in ctx.inputs("finding.candidate") if n.frame in frames})
     # The scanner import only checks the newest snapshot.
     newest = ctx.snapshot_frames()[-1].key
     return {
@@ -74,7 +89,7 @@ def _detector_coverage(ctx: RunContext) -> dict[str, dict[str, bool]]:
 
 class CohortAi(Thinker):
     id = "cohort.ai"
-    version = "1.3.0"
+    version = "1.4.0"
     level = 2
     stage = 5
     frame = "pair"
