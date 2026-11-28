@@ -21,6 +21,7 @@ import { RaiseCard } from "./RaiseCard";
 import { TrendTile } from "./TrendTile";
 import { UsesMatrix } from "./UsesMatrix";
 import { UsualStrip } from "./UsualStrip";
+import { VerdictLedger } from "./VerdictLedger";
 import { forRole } from "./words";
 
 const MAX_TILES = 3;
@@ -114,6 +115,9 @@ export async function BriefingToday({ repo, role, today, trend, module, view }: 
 
       <div className={cn(shellWideAlign, "flex min-w-0 flex-col gap-4 lg:gap-5")}>
         <Figures figures={facts.figures} />
+
+        {/* About the whole repository since t0, so it ignores the role and the module filter. */}
+        <VerdictLedger repo={repo} />
 
         {tiles.length > 0 ? (
           <div className={cn("grid gap-4 lg:gap-5", TILE_GRID[tiles.length])}>

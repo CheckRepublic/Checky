@@ -9,7 +9,7 @@
   "code.symbols": 2,
   "drift.changepoint": 2,
   "drift.item": 9,
-  "drift.verdict": 1,
+  "drift.verdict": 2,
   "finding.candidate": 16,
   "finding.ranked": 16,
   "finding.triage": 11,
@@ -22,7 +22,8 @@
   "news.facts": 3,
   "repo.snapshot": 24,
   "rule": 1,
-  "topic": 1
+  "topic": 1,
+  "verdict.balance": 1
  },
  "cutoff": "2025-03-01",
  "default_ref": "main",
@@ -38,7 +39,7 @@
   "code.span": 12,
   "drift.changepoint": 2,
   "drift.item": 9,
-  "drift.verdict": 1,
+  "drift.verdict": 2,
   "finding.candidate": 16,
   "finding.ranked": 16,
   "finding.triage": 11,
@@ -51,7 +52,8 @@
   "news.facts": 3,
   "repo.snapshot": 24,
   "rule": 1,
-  "topic": 1
+  "topic": 1,
+  "verdict.balance": 1
  },
  "pairs": [
   {
@@ -173,7 +175,7 @@
    "frame_key": "pair:9b8c7d6e5f4a..4f2a9c1e7b3d",
    "input_tokens": 2210,
    "model": "llm-large",
-   "notes": 1,
+   "notes": 2,
    "output_tokens": 140,
    "rejected": 0,
    "rejections": [],
@@ -1560,6 +1562,23 @@
    "version": "1"
   },
   {
+   "cost_usd": 0,
+   "current": true,
+   "error": null,
+   "frame": "t0..head",
+   "frame_key": "pair:9b8c7d6e5f4a..4f2a9c1e7b3d",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 1,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "status": "done",
+   "thinker": "verdict.balance",
+   "type": "deterministic",
+   "version": "1"
+  },
+  {
    "cost_usd": 0.0124,
    "current": false,
    "error": null,
@@ -1935,6 +1954,12 @@
     "cost_usd": 0.0044,
     "input_tokens": 4532,
     "output_tokens": 11,
+    "runs": 1
+   },
+   "verdict.balance": {
+    "cost_usd": 0,
+    "input_tokens": 0,
+    "output_tokens": 0,
     "runs": 1
    }
   },

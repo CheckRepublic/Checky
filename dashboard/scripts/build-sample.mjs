@@ -2100,6 +2100,82 @@ briefingToday(PAIR_D30, factsD30, "engineer", {
 });
 
 // ---------------------------------------------------------------------------
+// The balance against the time before the cutoff (verdict.balance, src/checky/kinds/stage5.py)
+// ---------------------------------------------------------------------------
+
+// Pull request #412 says the exam hook in lecture was wanted, so the decision model reads the cycle it closed as
+// intended: the one change for the worse of the verdict.balance note below that was intended.
+const cycleVerdict = note("drift.verdict", "cycle_added|exam+lecture", {
+  level: 3,
+  summary: "The cycle between exam and lecture is intended: pull request #412 adds the exam hook to lecture on purpose",
+  subject: modules("exam", "lecture"),
+  confidence: 0.68,
+  payload: { drift_item: drift.cycle.id, verdict: "intended", confidence: 0.68, basis: [hookChange.id], against_derived_adr: false, model: "llm-large" },
+  frame: PAIR.frame,
+  thinker: "classify.drift",
+});
+relate(cycleVerdict, drift.cycle, "derived_from");
+relate(cycleVerdict, hookChange, "evidence");
+
+{
+  const loc = { from: graphs.t0.moduleRows.reduce((sum, module) => sum + module.loc, 0), to: graphs.head.moduleRows.reduce((sum, module) => sum + module.loc, 0) };
+  const perKloc = (count, lines) => round((count * 1000) / lines, 6);
+  const side = (count, value, atLeast = false) => ({ count, value, at_least: atLeast });
+  const verdictOf = (item, judged, value) => ({ note: judged.id, drift_item: item.id, title: item.payload.title, verdict: value });
+  // Written as src/checky/thinkers/verdict_balance.py writes it: labels, row order, the reasons, and verdicts on a
+  // worse cycle row only from cycle drift items, largest first. scripts/verdict.test.mjs holds the sample to that.
+  // The thinker takes the last snapshot before the cutoff; the sample's t0 is dated on the cutoff day itself, so
+  // from.date equals cutoff here, which a real export would not write.
+  const balance = note("verdict.balance", PAIR.label, {
+    level: 3,
+    summary: "Better on 1 count, worse on 2, unchanged on 1 between t0 and head.",
+    subject: [subject("repo", REPO)],
+    payload: {
+      from: { label: T0.label, commit: T0.commit, date: T0.date.slice(0, 10) },
+      to: { label: HEAD.label, commit: HEAD.commit, date: HEAD.date.slice(0, 10) },
+      cutoff: "2025-03-01",
+      loc,
+      same_band: 0.02,
+      verdict: "mixed",
+      counts: { better: 1, same: 1, worse: 2, not_comparable: 0, not_measured: 1 },
+      worse_with_decision: 1,
+      rows: [
+        {
+          id: "rule_violations", label: "Rule violations", basis: "per_kloc", good: "lower",
+          from: side(0, 0), to: side(1, perKloc(1, loc.to)),
+          status: "worse", reason: "", detector: "rule_violation", verdicts: [],
+        },
+        {
+          id: "untested_hotspots", label: "Hotspots without a test", basis: "per_kloc", good: "lower",
+          from: side(3, perKloc(3, loc.from)), to: side(4, perKloc(4, loc.to)),
+          status: "same", reason: "", detector: "untested_hotspot", verdicts: [],
+        },
+        {
+          // The duplicate search stopped at its cap at t0, so that count is a lower bound. It is the worse side, so "better" stands.
+          id: "duplicated_lines", label: "Duplicated lines", basis: "per_kloc", good: "lower",
+          from: side(2000, perKloc(2000, loc.from), true), to: side(1597, perKloc(1597, loc.to)),
+          status: "better", reason: "", detector: "duplicates", verdicts: [],
+        },
+        {
+          id: "modules_in_cycle", label: "Modules inside a cycle", basis: "share", good: "lower",
+          from: side(0, 0), to: side(2, round(2 / 14, 6)),
+          status: "worse", reason: "", detector: "cycle.module",
+          verdicts: [verdictOf(drift.cycle, cycleVerdict, "intended")],
+        },
+        {
+          id: "files_per_change", label: "Files touched per change, median", basis: "raw", good: "lower",
+          from: side(null, null), to: side(null, null),
+          status: "not_measured", reason: "Only 12 changes were merged before the cutoff, too few for a median.", detector: null, verdicts: [],
+        },
+      ],
+    },
+    frame: PAIR.frame,
+    thinker: "verdict.balance",
+  });
+  relate(balance, cycleVerdict, "derived_from");
+}
+
+// ---------------------------------------------------------------------------
 // Manifest
 // ---------------------------------------------------------------------------
 

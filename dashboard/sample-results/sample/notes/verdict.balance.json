@@ -1,0 +1,165 @@
+{
+ "kind": "verdict.balance",
+ "notes": [
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:9b8c7d6e5f4a..4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_42dfc6b094e0495b",
+   "kind": "verdict.balance",
+   "level": 3,
+   "locator": null,
+   "payload": {
+    "counts": {
+     "better": 1,
+     "not_comparable": 0,
+     "not_measured": 1,
+     "same": 1,
+     "worse": 2
+    },
+    "cutoff": "2025-03-01",
+    "from": {
+     "commit": "9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c",
+     "date": "2025-03-01",
+     "label": "t0"
+    },
+    "loc": {
+     "from": 50304,
+     "to": 66522
+    },
+    "rows": [
+     {
+      "basis": "per_kloc",
+      "detector": "rule_violation",
+      "from": {
+       "at_least": false,
+       "count": 0,
+       "value": 0
+      },
+      "good": "lower",
+      "id": "rule_violations",
+      "label": "Rule violations",
+      "reason": "",
+      "status": "worse",
+      "to": {
+       "at_least": false,
+       "count": 1,
+       "value": 0.015033
+      },
+      "verdicts": []
+     },
+     {
+      "basis": "per_kloc",
+      "detector": "untested_hotspot",
+      "from": {
+       "at_least": false,
+       "count": 3,
+       "value": 0.059637
+      },
+      "good": "lower",
+      "id": "untested_hotspots",
+      "label": "Hotspots without a test",
+      "reason": "",
+      "status": "same",
+      "to": {
+       "at_least": false,
+       "count": 4,
+       "value": 0.06013
+      },
+      "verdicts": []
+     },
+     {
+      "basis": "per_kloc",
+      "detector": "duplicates",
+      "from": {
+       "at_least": true,
+       "count": 2000,
+       "value": 39.75827
+      },
+      "good": "lower",
+      "id": "duplicated_lines",
+      "label": "Duplicated lines",
+      "reason": "",
+      "status": "better",
+      "to": {
+       "at_least": false,
+       "count": 1597,
+       "value": 24.007095
+      },
+      "verdicts": []
+     },
+     {
+      "basis": "share",
+      "detector": "cycle.module",
+      "from": {
+       "at_least": false,
+       "count": 0,
+       "value": 0
+      },
+      "good": "lower",
+      "id": "modules_in_cycle",
+      "label": "Modules inside a cycle",
+      "reason": "",
+      "status": "worse",
+      "to": {
+       "at_least": false,
+       "count": 2,
+       "value": 0.142857
+      },
+      "verdicts": [
+       {
+        "drift_item": "n_45c0c709b20d2919",
+        "note": "n_01bba2adc8c7a242",
+        "title": "New cycle between exam and lecture",
+        "verdict": "intended"
+       }
+      ]
+     },
+     {
+      "basis": "raw",
+      "detector": null,
+      "from": {
+       "at_least": false,
+       "count": null,
+       "value": null
+      },
+      "good": "lower",
+      "id": "files_per_change",
+      "label": "Files touched per change, median",
+      "reason": "Only 12 changes were merged before the cutoff, too few for a median.",
+      "status": "not_measured",
+      "to": {
+       "at_least": false,
+       "count": null,
+       "value": null
+      },
+      "verdicts": []
+     }
+    ],
+    "same_band": 0.02,
+    "to": {
+     "commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+     "date": "2026-11-20",
+     "label": "head"
+    },
+    "verdict": "mixed",
+    "worse_with_decision": 1
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Better on 1 count, worse on 2, unchanged on 1 between t0 and head.",
+   "thinker": "verdict.balance",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  }
+ ]
+}
