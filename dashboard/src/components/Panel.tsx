@@ -45,10 +45,10 @@ export function Panel({ title, description, tag, info, actions, span = 12, flush
       <header className="flex flex-wrap items-start gap-x-4 gap-y-2 px-5 pt-4 pb-3">
         <div className="flex min-w-48 flex-1 flex-col gap-0.5">
           <div className="flex items-center gap-1">
-            <h2 className="text-[15px] leading-snug font-semibold text-foreground">{title}</h2>
+            <h2 className="text-base leading-snug font-semibold text-foreground">{title}</h2>
             {info ? <InfoTip label={typeof title === "string" ? `About ${title}` : undefined}>{info}</InfoTip> : null}
           </div>
-          {caption ? <div className="truncate text-[13px] text-muted-foreground">{caption}</div> : null}
+          {caption ? <div className="truncate text-sm text-muted-foreground">{caption}</div> : null}
         </div>
         {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
       </header>

@@ -2,11 +2,11 @@ import { cn } from "@/lib/utils";
 
 import { AppLink } from "./AppLink";
 
-// The hairline keeps the track visible on the page background, which is the same grey as bg-muted in light mode.
-export const segmentTrackClass = "inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full bg-muted p-0.5 shadow-[inset_0_0_0_1px_var(--border)]";
+// Same visual language as the tabs (ui/tabs.tsx): a hairline pill track with a light blue active pill, just smaller.
+export const segmentTrackClass = "inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full bg-card p-0.5 shadow-[inset_0_0_0_1px_var(--border)]";
 
 export const segmentItemClass =
-  "inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium whitespace-nowrap text-muted-foreground no-underline transition-colors hover:text-foreground aria-[current=true]:bg-card aria-[current=true]:text-foreground aria-[current=true]:shadow-[0_1px_3px_rgb(0_0_0/0.14)]";
+  "inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold whitespace-nowrap text-foreground no-underline transition-colors hover:text-primary aria-[current=true]:bg-secondary aria-[current=true]:text-primary";
 
 interface SegmentedProps {
   /** What the switch chooses, for example "Pair". Also the accessible name of the group. */

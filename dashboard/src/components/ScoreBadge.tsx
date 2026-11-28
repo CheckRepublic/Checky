@@ -1,26 +1,27 @@
+import { formatScore, scoreBand } from "@/lib/scoreBand";
 import { cn } from "@/lib/utils";
 
 interface ScoreBadgeProps {
-  /** Already formatted, for example "0.69". */
-  value: string;
-  label?: string;
-  size?: "sm" | "md";
+  score: number;
+  /** "end" for the top right corner of a card, "start" when it sits in a line of text. Default: end. */
+  align?: "start" | "end";
   className?: string;
 }
 
-/** The score of a finding, shaped like the rating badge on a Check24 result card. */
-export function ScoreBadge({ value, label = "score", size = "md", className }: ScoreBadgeProps) {
+/**
+ * The score of a finding as the key figure of a result card: a grey prefix, the number, and the band word
+ * from src/lib/scoreBand under it. Check24 puts a square rating badge next to the title as well, but that
+ * square would repeat this same number, so the word stands here instead.
+ */
+export function ScoreBadge({ score, align = "end", className }: ScoreBadgeProps) {
+  const band = scoreBand(score);
   return (
-    <span
-      className={cn(
-        // primary-foreground flips with the theme together with chart-1, so the numeral stays readable in dark.
-        "inline-flex shrink-0 flex-col items-center justify-center rounded-lg bg-chart-1 text-primary-foreground",
-        size === "md" ? "min-w-16 px-3 py-1.5" : "min-w-12 px-2 py-1",
-        className,
-      )}
-    >
-      <span className={cn("font-mono leading-tight font-bold tabular-nums", size === "md" ? "text-lg" : "text-sm")}>{value}</span>
-      {label ? <span className="text-[11px] leading-tight opacity-80">{label}</span> : null}
+    <span className={cn("inline-flex shrink-0 flex-col", align === "end" ? "items-end text-right" : "items-start", className)}>
+      <span className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
+        <span className="text-sm text-muted-foreground">Score</span>
+        <span className="text-[28px] leading-none font-normal text-foreground tabular-nums">{formatScore(score)}</span>
+      </span>
+      {band ? <span className="mt-1 text-base leading-tight font-semibold whitespace-nowrap text-chart-1">{band.label}</span> : null}
     </span>
   );
 }

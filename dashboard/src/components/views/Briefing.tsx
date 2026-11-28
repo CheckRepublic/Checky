@@ -11,6 +11,7 @@ import { PageGrid } from "@/components/PageGrid";
 import { PageHeader } from "@/components/PageHeader";
 import { Panel } from "@/components/Panel";
 import { PayloadView } from "@/components/PayloadView";
+import { RESULT_LINK, ResultAction } from "@/components/ResultCard";
 import { RankNumeral, ScoreBadge } from "@/components/ScoreBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -135,28 +136,29 @@ function FixFirstCard({
             {finding.rank !== null && finding.rank !== position ? <span className="text-faint">· rank {finding.rank} overall</span> : null}
           </div>
         </div>
-        <div className="col-start-2 flex items-center gap-3 md:col-start-3">
+        <div className="col-start-2 flex items-center justify-end gap-3 md:col-start-3">
           <ScoreFactors factors={finding.factors} missing={finding.missing} score={finding.score} />
-          {finding.score !== null ? <ScoreBadge value={finding.score.toFixed(2)} /> : null}
+          {finding.score !== null ? <ScoreBadge score={finding.score} /> : null}
         </div>
       </div>
 
       <Collapsible defaultOpen={open}>
-        <div className="flex flex-wrap items-center gap-2 px-5 pb-4 pl-[4.5rem] max-md:pl-5">
-          <Button asChild size="sm">
-            <AppLink href={findingHref(repo, finding.id, "code")}>Show code</AppLink>
-          </Button>
+        {/* One primary action per card, as on a Check24 result; everything else is a plain text link. */}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3 px-5 pb-4 pl-[4.5rem] max-md:pl-5">
           {finding.modules.length > 0 ? (
-            <Button asChild size="sm" variant="outline">
-              <AppLink href={mapHref(repo, { snapshot, highlight: finding.modules })}>Show in graph</AppLink>
-            </Button>
+            <AppLink href={mapHref(repo, { snapshot, highlight: finding.modules })} className={RESULT_LINK}>
+              Show in graph
+            </AppLink>
           ) : null}
           <CollapsibleTrigger asChild>
-            <Button size="sm" variant="ghost" className="group ml-auto text-muted-foreground">
+            <button type="button" className={cn(RESULT_LINK, "group inline-flex items-center gap-1")}>
               Details
-              <ChevronDownIcon className="transition-transform group-data-[state=open]:rotate-180" />
-            </Button>
+              <ChevronDownIcon className="size-4 transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
+            </button>
           </CollapsibleTrigger>
+          <ResultAction href={findingHref(repo, finding.id, "code")} className="md:ml-auto">
+            Show code
+          </ResultAction>
         </div>
         {/* forceMount keeps the details in the server HTML. Radix then never hides the content itself, so the class does. */}
         <CollapsibleContent forceMount className="data-[state=closed]:hidden">
