@@ -280,7 +280,7 @@ def check_references(texts: list[str], pack: Any) -> str | None:
         for ticked in _TICK.finditer(text):
             name = ticked.group(1)
             # a label in back-ticks that introduces a number is no name of code: "`PRs`: #12 and #13"
-            label = _LABEL_NAME.fullmatch(name.strip()) and re.match(r"[\s:*_]*#?\d", text[ticked.end():])
+            label = _LABEL_NAME.fullmatch(name.strip()) and re.match(r"[\s:*_`]*#?\d", text[ticked.end():])
             if len(name) >= 2 and not label and not _has_name(name, refs.names):
                 return f"names `{name}`, which is not in the evidence pack"
     return None
