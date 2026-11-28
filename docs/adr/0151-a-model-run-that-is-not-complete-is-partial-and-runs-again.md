@@ -23,6 +23,7 @@ A review found two faults in how the runner treats a model thinker that could no
 - After a budget stop, the next invocation goes on where the run stopped.
 - The runs page shows a partial run as a run to check, because its status is not `done`.
 - The layout of the board file did not change, so the schema version stays 4. A board written before this change has no partial runs.
+- A run that stops early shows only what it emitted and kept up to that point. So a model thinker keeps every earlier output that is still valid before its first model call, for all its items, and only then asks (docs/thinkers.md, "Keep first, then ask"). The runner does not carry earlier notes over by itself: it cannot know which of them still hold for the inputs of this run.
 
 ## Alternatives rejected
 - Catch `ModelUnavailable` in every thinker and stop the loop there: the same code in seven thinkers, and a new thinker can forget it.

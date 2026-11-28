@@ -14,6 +14,7 @@ Churn and co-change need history, but the full history of Hadoop or Kafka costs 
 - Commits that change more than 50 files do not count for co-change (limit `cochange_max_files`, default 50).
 - Two snapshots per repo: `t0` is the last commit before the cutoff 2025-03-01 on the first-parent line of the default branch. `head` is the default ref.
 - The two snapshots form the pair `t0..head`. The pair frame feeds the drift analysis.
+- Snapshots are ordered by the date of their commit. Two snapshots of the same moment keep the order of the repo file, whatever their labels are.
 - All three repos also get a light snapshot at every quarter start: the last commit before the first
   day of the quarter, labelled `YYYY-MM`. The repo file switches this on with `quarterly_since`.
   Kafka and Hadoop start at 2024-01-01. Artemis starts at 2024-10-01.
