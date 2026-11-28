@@ -149,6 +149,9 @@ def test_status_after_a_markdown_task_marker(line, status):
 def test_the_checked_entry_of_a_status_list_is_the_status():
     choices = "- [ ] Proposed\n- [ ] Accepted\n- [x] Rejected\n- [ ] Superseded"
     assert parse_decision(f"# Use queues\n\n## Status\n\n{choices}\n", "queues")["status"] == "rejected"
+    # a checked task that is no status word does not override the status above it
+    done = "Rejected\n\n- [x] Review completed"
+    assert parse_decision(f"# Use queues\n\n## Status\n\n{done}\n", "queues")["status"] == "rejected"
     accepted = "- [x] Accepted\n- [ ] Rejected"
     assert parse_decision(f"# Use queues\n\n## Status\n\n{accepted}\n", "queues")["status"] == "accepted"
 

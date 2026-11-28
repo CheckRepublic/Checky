@@ -32,6 +32,7 @@ _YAML_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 _HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}(?:[Tt ]\d{2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?(?:[Zz]|[+-]\d{2}:?\d{2})?)?")
 _STATUS_LINE = re.compile(r"^\W*status\W*:\s*(.+)$", re.IGNORECASE)
+_STATUS_WORD = re.compile(r"\W*(accepted|approved|proposed|draft|pending|discussion|rejected|superseded|deprecated|obsolete)\b")
 _TASK_MARKER = re.compile(r"^\s*(?:(?:[-+*]|\d+[.)])\s+)?\[[ xX]\]\s+")
 _DATE_LINE = re.compile(r"^\W*date\W*:\s*(.+)$", re.IGNORECASE)
 _PEEK = re.compile(r'^\s*["\']?(openapi|swagger)["\']?\s*:', re.MULTILINE)
@@ -39,7 +40,7 @@ _PEEK = re.compile(r'^\s*["\']?(openapi|swagger)["\']?\s*:', re.MULTILINE)
 
 class FeedDocs(Thinker):
     id = "feed.docs"
-    version = "1.3.2"
+    version = "1.3.3"
     type = "feeder"
     level = 0
     stage = 3
@@ -228,7 +229,9 @@ def _status_line(text: str) -> str:
     """The line of a status section that states the status. A section that lists the choices as tasks
     ("- [ ] Accepted", "- [x] Rejected") states the checked one. Else it is the first line."""
     checked = [line.strip() for line in text.splitlines() if re.match(r"\s*(?:(?:[-+*]|\d+[.)])\s+)?\[[xX]\]\s+", line)]
-    return checked[0] if checked else _first_line(text)
+    # only a checked status word counts: "- [x] Review completed" under "Rejected" is no status
+    choices = [line for line in checked if _STATUS_WORD.match(_TASK_MARKER.sub("", line.lower()))]
+    return choices[0] if choices else _first_line(text)
 
 
 def _first_line(text: str) -> str:
