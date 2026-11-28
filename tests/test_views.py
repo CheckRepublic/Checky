@@ -231,6 +231,21 @@ def test_a_text_names_only_numbers_of_the_notes_it_lists(shop_config, board):
         "states a rise by 12, and the listed notes record a fall by that amount")
     assert check_text("Files dropped by 14.", [drift, growth]) == (
         "states a fall by 14, and the listed notes record a rise by that amount")
+    # "by" needs a recorded change of that size: a percentage with its sign, not a value before or after
+    edges = Note(kind="drift.item", summary="Module edges fell from 32 to 20 (-38%).", subject=[subject("repo", "shop")],
+                 valid_from="2025-01-02T00:00:00Z", payload={"measures": {"before": 32, "after": 20, "delta": -12}})
+    assert check_text("Module edges fell by 38%, from 32 to 20.", [edges]) is None
+    assert check_text("Module edges increased by 38%.", [edges]) == (
+        "states a rise by 38%, and the listed notes record a fall by that amount")
+    for words, stated in (("Module edges increased by 20.", "20"), ("Module edges fell by 32.", "32"), ("They fell by 40%.", "40%")):
+        problem = check_text(words, [edges])
+        assert problem and (f"states a change by {stated}, and no listed note records a change of that size" in problem
+                            or "states the number" in problem), words
+    # two notes with a rise and a fall of the same size: the sentence could mean either
+    files = Note(kind="drift.item", summary="Files rose from 5 to 17.", subject=[subject("repo", "shop")],
+                 valid_from="2025-01-02T00:00:00Z", payload={"measures": {"before": 5, "after": 17, "delta": 12}})
+    assert "a rise and a fall of that size" in check_text("Module dependencies increased by 12.", [edges, files])
+    assert check_text("Module edges went from 32 to 20, and files from 5 to 17.", [edges, files]) is None
     from checky.views import numbers
     assert numbers("1234abc and 45fabcd are hashes, 120Mbps and £15 are not") == [("120", "Mbps"), ("15", "GBP")]
     assert numbers("1eee080c, v12, n_12ab, 2026-11-28T10:15:30Z, 42ms, 7 days and 23 commits") == [

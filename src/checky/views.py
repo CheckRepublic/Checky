@@ -84,20 +84,31 @@ _DIRECTION = re.compile(rf"\b(?:({_RISE})|({_FALL}))\s+by\s+(?:about\s+|around\s
 
 
 def direction_problem(text: str, haystack: str) -> str | None:
-    """A text must not turn a recorded change around: "increased by 12" for a note whose delta is -12.
+    """A text that says "rose by N" or "fell by N" needs one change of that size and direction in its notes.
 
-    Only the wording "<rose, fell, ...> by <number>" is read, and only against the deltas the notes record
-    with a sign. A number that no delta holds is left to the number rule."""
-    deltas = {float(value) for value in _DELTA.findall(haystack)}
-    for start, number, _unit_name in _quantities(text):
+    A change is what a note records with a sign: the payload field ``delta`` and every quantity written with
+    "+" or "-" ("-38%", "+2%"). A value before or after a change is no change: "20" in "fell from 32 to 20"
+    does not vouch for "by 20". When the notes hold a rise and a fall of the same size, the sentence could
+    mean either, and it is refused too. Only the wording with "by" is read."""
+    changes = {(float(value), unit) for value, unit in numbers(haystack) if value[0] in "+-"}
+    changes |= {(float(value), "") for value in _DELTA.findall(haystack)}
+    for start, number, unit in _quantities(text):
         said = _DIRECTION.search(text[max(0, start - 40):start])
-        if not said or number[0] in "+-":
-            continue
         value = float(number)
-        if said.group(1) and -value in deltas and value not in deltas and value:
-            return f"states a rise by {number}, and the listed notes record a fall by that amount"
-        if said.group(2) and value in deltas and -value not in deltas and value:
-            return f"states a fall by {number}, and the listed notes record a rise by that amount"
+        if not said or number[0] in "+-" or not value:
+            continue
+        rise, fall = (value, unit) in changes, (-value, unit) in changes
+        stated = f"{number}{unit}"
+        if not rise and not fall:
+            return (f"states a change by {stated}, and no listed note records a change of that size: "
+                    "state the values before and after instead")
+        if rise and fall:
+            return (f"states a change by {stated}, and the listed notes record a rise and a fall of that size: "
+                    "state the values before and after instead")
+        if said.group(1) and not rise:
+            return f"states a rise by {stated}, and the listed notes record a fall by that amount"
+        if said.group(2) and not fall:
+            return f"states a fall by {stated}, and the listed notes record a rise by that amount"
     return None
 
 
