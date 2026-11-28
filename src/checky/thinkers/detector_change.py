@@ -45,7 +45,7 @@ def _pair_names(a: str, b: str) -> tuple[str, str]:
 
 class DetectorChange(Thinker):
     id = "detector.change"
-    version = "1.2.0"
+    version = "1.3.0"
     type = "deterministic"
     level = 2
     stage = 2
@@ -100,8 +100,10 @@ class DetectorChange(Thinker):
                              "hotspot": hotspot[path]},
                 "locations": places(path, 3), "modules": module_of(path), "files": [path],
             }
-            summary = (f"{title}; its churn percentile is {churn_rank[path] * 100:.0f} and its complexity "
-                       f"percentile is {complexity_rank[path] * 100:.0f} among production files")
+            churn_percentile = min(999, int(churn_rank[path] * 1000)) / 10
+            complexity_percentile = min(999, int(complexity_rank[path] * 1000)) / 10
+            summary = (f"{title}, with churn at percentile {churn_percentile:.1f} and complexity at percentile "
+                       f"{complexity_percentile:.1f} among production files")
             if path in broken:  # the parser recovered from an error: functions and decision points can be off
                 payload["measures"]["syntax_errors"] = True
                 summary += "; the parser reported syntax errors in this file, so its complexity is an estimate"

@@ -29,7 +29,7 @@ def test_hotspot_with_its_most_complex_functions(shop_board):
     assert p["measures"] == {"commits_12m": 5, "complexity": complexity, "churn_percentile": 0.8889,
                              "complexity_percentile": 1.0, "hotspot": 0.8889}
     assert p["title"] == f"Hotspot OrderService.java: 5 commits in twelve months, complexity {complexity}"
-    assert "its churn percentile is 89 and its complexity percentile is 100 among production files" in note.summary
+    assert "churn at percentile 88.8 and complexity at percentile 99.9 among production files" in note.summary
     assert note.subject == [subject("file", ORDER_SERVICE), subject("module", "orders")]
     functions = board.attachment(one(board, runner, "code.symbols", "head"))["files"][ORDER_SERVICE]["functions"]
     top = sorted(functions, key=lambda f: (-f["complexity"], f["start"]))[:3]

@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. Refined by 0192.
 
 ## Date
 
@@ -19,6 +19,7 @@ churn is mostly zeros. The detectors also need a few cut-offs that are not perce
 - The rank of a value is the share of the other rows with a smaller value. The lowest value has
   rank 0, a single highest value has rank 1, equal values share the lower rank. The hotspot value
   and the factors reach and activity use this rank. A file without a commit has hotspot 0.
+  Hotspot summaries round these percentiles down to one decimal and show at most 99.9.
 - "At or above a percentile" means at or above the value at that percentile, interpolated between
   its two neighbours. This is the cut of ADR 0072, and hotspots use the same function as
   `detector.untested`. Hubs and oversized modules use the same formula. A value of 0 is never
