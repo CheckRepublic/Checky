@@ -1068,6 +1068,9 @@ def test_the_gate_reads_lists_spellings_and_whole_names():
     assert "pull request #99" in check_references(["PRs 13013 and 99 more than doubled the build time."], change_pack)
     assert check_references(["PRs #13013 and #13013 and 2 more commits."], change_pack) is None
     assert check_references(["PRs #13013, #13013, and 3 other files."], change_pack) is None
+    # "of" counts only in "of them" and the like
+    assert "pull request #42" in check_references(["PRs 13013 and 42 of the series both fix the build."], change_pack)
+    assert check_references(["PRs #13013 and #13013, 2 of which are large."], change_pack) is None
     assert check_references(["PRs 13013, 13013, and 3 regressions followed."], change_pack) is None
     # a range must be shown as a whole, also in the form of a link, and a long file ending is a file too
     link = "https://github.com/example/shop/blob/1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d/src/sched/Scheduler.java"

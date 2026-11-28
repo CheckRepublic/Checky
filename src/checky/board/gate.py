@@ -226,7 +226,7 @@ def _named_pull_requests(text: str) -> list[tuple[int, int]]:
 # What a text counts next to pull requests. Only these words make a bare number a count: any other word may be
 # a verb ("PRs 12 and 99 address the same regression"), and then the number is a pull request and is checked.
 _COUNTED = frozenset((
-    "of", "others", "commits", "files", "modules", "changes", "lines", "tests", "issues",
+    "others", "commits", "files", "modules", "changes", "lines", "tests", "issues",
     "classes", "packages", "edges", "findings", "imports", "reviews", "comments", "regressions", "bugs", "functions",
     "methods", "endpoints", "cycles", "authors", "days", "weeks", "months", "years", "times"))
 # The same in the singular. It reads as a count only behind the number 1: "change" and "test" are verbs too.
@@ -241,9 +241,12 @@ _BETWEEN = frozenset(("more", "other", "further", "additional", "new", "small", 
 
 def _counts(number: int, rest: str) -> bool:
     """True when the text after a bare number says that the number is a count: one of the listed words for
-    what is counted ("2 commits", "2 of them"), or its singular behind the number 1 ("1 file"). One word
-    may stand between ("2 more commits"). Alone it says nothing: "PRs 12 and 99 further reduce latency"."""
+    what is counted ("2 commits"), its singular behind the number 1 ("1 file"), or "of them", "of these",
+    "of those", "of which". One word may stand between ("2 more commits"). Alone it says nothing: "PRs 12 and
+    99 further reduce latency"."""
     words = [w.lower() for w in re.findall(r"[A-Za-z]+", re.match(r"(?:\s+[A-Za-z]+){0,2}", rest).group(0))]
+    if words[:2] in (["of", "them"], ["of", "these"], ["of", "those"], ["of", "which"]):
+        return True  # "2 of them". "PRs 12 and 14 of the series" names two pull requests
     if words and words[0] in _BETWEEN:
         words = words[1:]
     return bool(words) and (words[0] in _COUNTED or (number == 1 and words[0] in _ONE_OF))
