@@ -19,7 +19,7 @@ const MARGIN = { top: 12, right: 14, bottom: 36, left: 44 };
 const PLOT = { width: SIZE.width - MARGIN.left - MARGIN.right, height: SIZE.height - MARGIN.top - MARGIN.bottom };
 
 /** 716214 gives "716k", 1463672 gives "1.46M". Small numbers stay as they are. */
-function compact(value: number): string {
+export function compact(value: number): string {
   const abs = Math.abs(value);
   if (abs >= 1_000_000) return `${(value / 1_000_000).toFixed(abs >= 10_000_000 ? 1 : 2)}M`;
   if (abs >= 10_000) return `${Math.round(value / 1000)}k`;
