@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from checky.config import load_ranking
 from checky.thinkers.detector_duplicates import common_runs, tokenize
 from tests.thinkers.stage2_support import (
@@ -141,10 +143,14 @@ def test_multiline_literals_preserve_end_lines_for_a_duplicate_run():
         assert (count, a_start, a_end, b_start, b_end, whole) == (3, 1, 4, 1, 4, False)
 
 
-def test_typescript_regex_whitespace_does_not_create_a_duplicate(shop, tmp_path):
+@pytest.mark.parametrize("after_block", [False, True], ids=["assignment", "after-block"])
+def test_typescript_regex_whitespace_does_not_create_a_duplicate(shop, tmp_path, after_block):
     paths = [f"client/app/orders/pattern-{name}.ts" for name in "abc"]
     repo = tmp_path / "repo"
-    text = "".join(f"const match{i} = /a  b/.test(value);\n" for i in range(12))
+    if after_block:
+        text = "".join(f"if (ready) {{ observe(value{i}); }}\n/a  b/.test(value{i});\n" for i in range(13))
+    else:
+        text = "".join(f"const match{i} = /a  b/.test(value);\n" for i in range(12))
 
     def change(git):
         for path, contents in zip(paths, [text, text.replace("/a  b/", "/a b/"), text], strict=True):
@@ -159,7 +165,8 @@ def test_typescript_regex_whitespace_does_not_create_a_duplicate(shop, tmp_path)
              if set(n.payload["files"]).intersection(paths)]
     found_copy, = found
     assert found_copy["files"] == [paths[0], paths[2]]
-    assert found_copy["measures"]["tokens"] == minimum and found_copy["measures"]["whole_lines"]
+    assert found_copy["measures"]["tokens"] == (234 if after_block else minimum)
+    assert found_copy["measures"]["whole_lines"]
     board.close()
 
 

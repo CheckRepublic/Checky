@@ -20,7 +20,8 @@ list at most 300 files, and Artemis moved most of its files in 2024 and 2025.
   window by its author date. `commits_12m` counts the 365 days before the snapshot.
 - Only files that exist in the snapshot have a row (`git ls-tree` of the snapshot commit).
   Churn, co-change and ownership use the current path. Ownership counts the snapshot's ancestors
-  in the window and stores the date of the first counted change.
+  in the window and stores the date of the first counted change. The ownership note counts each
+  distinct author who changed at least one file in its rows.
 - The first 300 changed files of a commit are in its payload. Churn counts the rest from the
   commit attachment, or reads the Git diff for a commit note without that attachment.
   The payload counts how many commit lists exceeded 300 files (`cut_commits`).

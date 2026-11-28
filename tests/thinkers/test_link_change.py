@@ -296,6 +296,40 @@ def test_a_merge_into_a_feature_branch_does_not_claim_default_branch_commits(loc
     board.close()
 
 
+def test_feature_merge_keeps_default_and_nested_pull_request_commits_separate(local_git, tmp_path):
+    data, _repo, git = local_git
+    git("branch", "feature")
+    git("commit", "-q", "--allow-empty", "-m", "Keep retry details (#81)")
+    default_commit = git("rev-parse", "HEAD")
+    git("switch", "-q", "feature")
+    git("commit", "-q", "--allow-empty", "-m", "Make a separate feature change")
+    feature_commit = git("rev-parse", "HEAD")
+    git("merge", "-q", "--no-ff", "-m", "Merge main into feature", "main")
+    sync = git("rev-parse", "HEAD")
+    git("switch", "-q", "-c", "nested")
+    git("commit", "-q", "--allow-empty", "-m", "Add a test for the feature")
+    nested_commit = git("rev-parse", "HEAD")
+    git("switch", "-q", "feature")
+    git("merge", "-q", "--no-ff", "-m", "Merge the nested pull request", "nested")
+    nested = git("rev-parse", "HEAD")
+    git("switch", "-q", "main")
+    git("merge", "-q", "--no-ff", "-m", "Merge the feature into main", "feature")
+    enclosing = git("rev-parse", "HEAD")
+    cached = [{**pull(number, title, merged_at=git("show", "-s", "--format=%cI", merge)), "merge_commit_sha": merge}
+              for number, title, merge in [(80, "Sync the feature", sync), (82, "Add a test", nested),
+                                           (83, "Merge the feature", enclosing)]]
+
+    board, runner = run_pipeline(RepoConfig.model_validate(data), tmp_path / "sync.sqlite",
+                                 thinkers=[FeedGit(), Source([], cached), LinkChange()])
+    assert all(r["status"] == "done" and not r["rejected"] for r in runner.report)
+    notes = by_id(board)
+    assert {key: notes[key].payload["commits"] for key in ("pr:81", "pr:82", "pr:83")} == {
+        "pr:81": [default_commit], "pr:82": [nested_commit], "pr:83": [feature_commit],
+    }
+    assert "pr:80" not in notes
+    board.close()
+
+
 def test_changing_the_first_matching_module_pattern_rewrites_changes(shop_config, board):
     source = [commit("a", "Touch billing", "2025-04-07T10:00:00Z", files=[f"{JAVA}/billing/Invoice.java"])]
     pattern = {"pattern": f"{JAVA}/billing/**", "name": "payments"}

@@ -31,6 +31,8 @@ class KindSpec:
     export: bool = True  # False: exported only when another exported note points to it
     export_attachment: bool = False
     text_fields: tuple[str, ...] = ()  # payload fields with model-written text, checked by the gate
+    # payload fields that hold a tree of blocks: every "text" and "title" inside is model-written text too
+    text_trees: tuple[str, ...] = ()
     citation_fields: tuple[str, ...] = ()  # payload fields that cite notes: ids, or objects with "note"
     reference_fields: tuple[str, ...] = ()  # payload fields that hold the id of the note this one is about
 

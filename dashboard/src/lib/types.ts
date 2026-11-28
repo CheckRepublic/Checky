@@ -141,6 +141,8 @@ export interface Manifest {
   display_name: string;
   github: string;
   default_ref: string;
+  /** The most findings a detector writes per snapshot. A detector at this count may have found more. null: not stated. */
+  detector_cap: number | null;
   generated_at: string;
   /** Key snapshots and pairs: the ones with full detail, which views switch between. */
   snapshots: Snapshot[];

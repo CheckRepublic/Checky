@@ -14,7 +14,7 @@ Two identical API surfaces can both have unresolved paths. The coverage note cou
 
 ## Decision
 
-Keep the note and the notice under the endpoint table. Omit the note from difference totals, ranked differences, verdicts, and changepoints.
+Keep the note and the notice under the endpoint table. Omit the note from difference totals, ranked differences, verdicts, and changepoints. If the pair has no measured differences, say so. State that an empty endpoint comparison covers paths that were resolved.
 
 ## Consequences
 

@@ -183,23 +183,26 @@ def _join(prefix: tuple[str, bool], suffix: tuple[str, bool]) -> tuple[str, bool
     return "/" + (base if normalized else path).lstrip("/"), False
 
 
+def _request_methods(mapping: Node | None) -> set[str]:
+    return {_text(item).rsplit(".", 1)[-1] for item in _items(_arguments(mapping).get("method"))} & _HTTP
+
+
 def _routes(method: Node, class_annotations: dict[str, Node]):
     annotations = _annotations(method)
+    controller = class_annotations.get("RequestMapping")
+    controller_methods = _request_methods(controller)
     for name, node in annotations.items():
         if name in _SPRING:
-            verbs = [_SPRING[name]]
+            verbs = controller_methods | {_SPRING[name]}
         elif name == "RequestMapping":
-            args = _arguments(node)
-            restriction = args.get("method", _arguments(class_annotations.get("RequestMapping")).get("method"))
-            verbs = [_text(item).rsplit(".", 1)[-1] for item in _items(restriction)]
-            verbs = [verb for verb in verbs if verb in _HTTP] or ["ANY"]
+            verbs = controller_methods | _request_methods(node)
         elif name in _JAX_RS:
             yield name, class_annotations.get("Path"), annotations.get("Path"), node
             continue
         else:
             continue
-        for verb in verbs:
-            yield verb, class_annotations.get("RequestMapping"), node, node
+        for verb in sorted(verbs) or ["ANY"]:
+            yield verb, controller, node, node
 
 
 def _java_endpoints(container: Node, file: dict[str, Any], resolve_outer: Callable[[str], str | None]):
@@ -234,7 +237,7 @@ def _may_have_routes(blob: bytes) -> bool:
 
 class ApiSurface(Thinker):
     id = "api.surface"
-    version = "1.2.0"
+    version = "1.3.0"
     stage = 3
     consumes = needs("repo.snapshot") + optional("api.spec")
     produces = ("api.surface",)

@@ -223,7 +223,7 @@ def _fake(item: Note, questions: dict[str, dict[str, Any]]) -> dict[str, dict[st
 
 class ClassifyDrift(Thinker):
     id = "classify.drift"
-    version = "2.3.0"
+    version = "2.4.0"
     type = "decision_model"
     level = 3
     stage = 3
@@ -246,7 +246,11 @@ class ClassifyDrift(Thinker):
                 keys[item.id] = (metric, who["type"], who["ref"])
         if not keys:
             return {}
-        frames = [frame for frame in ctx.snapshot_frames() if ctx.frame.date_from <= frame.date <= ctx.frame.date]
+        snapshots = ctx.snapshot_frames()
+        positions = {(frame.commit, frame.label): i for i, frame in enumerate(snapshots)}
+        start = positions[ctx.frame.commit_from, ctx.frame.label_from]
+        end = positions[ctx.frame.commit, ctx.frame.label_to]
+        frames = snapshots[start:end + 1]
         frame_keys = [frame.key for frame in frames]
         values = {}
         wanted = set(keys.values())
