@@ -214,9 +214,9 @@ def register(app: typer.Typer) -> None:
 
 
 def _export_unless_busy(cfg: RepoConfig, store: Board, frames: list[Frame], path: Path) -> None:
-    """Write results/<repo>/ again when no other command works on the board. A round of run, review or watch
-    may be in its middle, with half of the thinkers done. That command writes the export at its end, or the
-    next round of the watcher does. The question does not wait for either (docs/adr/0280)."""
+    """Write results/<repo>/ again when no other command holds the board. A round of run, review or watch may
+    be in its middle, with half of the thinkers done, or another question writes the export. A later export
+    holds this answer; the next round of the watcher writes one. The question does not wait (docs/adr/0280)."""
     with board_lock_if_free(path) as free:
         if free:
             export_board(cfg, store, frames)

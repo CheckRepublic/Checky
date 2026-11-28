@@ -42,10 +42,11 @@ jury members who ask at once must all get an answer. Serving the users of the da
   after the answer, without a model, and takes over the answers that other questions got meanwhile. The
   last of several questions asked at once leaves every answer current.
 - `checky ask` writes the export only when the board lock is free, and then holds the lock for the export.
-  While another command holds it, the question skips the export with a line on stderr: an export in the
-  middle of a round would show half an analysis. That command writes the export at its end unless it runs
-  with `--no-export`, and the next round of the watcher writes it, because the new question is a new input of
-  `answer.agent`.
+  While another command holds it, a round or another question that writes the export, the question skips the
+  export with a line on stderr: an export in the middle of a round would show half an analysis. A later
+  export holds the answer. The next round of the watcher writes one, because the new question is a new input
+  of `answer.agent`; without a watcher, the next `checky export`, run or exporting question does. Until then
+  the dashboard shows the answer from the output of the command.
 - Every export reads the board in one read transaction, so a question written during an export does not
   mix two states of the board in one export.
 - The ask action of the dashboard accepts up to four running questions per repository. The minimum time

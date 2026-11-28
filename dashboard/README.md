@@ -61,7 +61,7 @@ The companion sets `data-checky="on"` on `<html>` while it runs, `data-checky-ex
 
 ## Ask
 
-The ask page starts the Python command on the machine of the server. The command writes the question to the board, runs `answer.agent` for it, writes the export again and prints one JSON object. While a round of the watcher, a run or a review works on the board, the command does not wait for it and skips the export; that round writes it. The page shows the answer from that output, and after a reload from the export.
+The ask page starts the Python command on the machine of the server. The command writes the question to the board, runs `answer.agent` for it, writes the export again and prints one JSON object. While another command holds the board (a round of the watcher, a run, a review, or another question that writes the export), the command does not wait and skips the export; a later export holds the answer, and the next round of the watcher writes one. The page shows the answer from that output, and after a reload from the export once an export holds it.
 
 The command gets the environment of the server. Set these variables where you start the dashboard:
 
