@@ -3,7 +3,9 @@ from __future__ import annotations
 import json
 
 from checky.board.model import Note, subject
+from checky.config import SnapshotConfig
 from checky.export import build_manifest
+from checky.gitrepo import GitRepo
 from checky.llm.gateway import ModelUnavailable
 from checky.runner.manifest import Thinker
 from checky.thinkers.classify_drift import ClassifyDrift, decisions_for, names_module
@@ -285,7 +287,7 @@ def test_fake_does_not_claim_a_cycle_breaks_an_unrelated_decision(shop_config, b
     assert cycle.payload["probabilities"]["against_decision_0"] < 0.7
 
 
-def test_metric_state_shows_when_values_moved_and_changes_merged(shop, board):
+def test_metric_state_shows_when_values_moved_within_the_pair(shop, board, monkeypatch):
     class Metrics(Thinker):
         id, type, level, stage, frame, detail = "stub.metrics", "feeder", 1, 2, "snapshot", "all"
         produces = ("module.map", "metric.value")
@@ -297,7 +299,7 @@ def test_metric_state_shows_when_values_moved_and_changes_merged(shop, board):
             return self.value if ctx.frame.label == "2025-07" else None
 
         def run(self, ctx):
-            values = {"t0": 2, "2025-07": self.value, "head": 1}
+            values = {"t0": 2, "2025-07": self.value, "head": 1, "after": 99}
             if ctx.frame.label not in values:
                 return
             root = ctx.emit(root_note())
@@ -309,6 +311,12 @@ def test_metric_state_shows_when_values_moved_and_changes_merged(shop, board):
                                    "commit": ctx.frame.commit}), sources=[root])
 
     cfg = quarterly(shop)
+    git = GitRepo(shop["repo"])
+    same_time = git.commit_date(git.rev_parse("main"))
+    after = git.rev_parse("main^")
+    cfg.snapshots.append(SnapshotConfig(label="after", commit=after))
+    commit_date = GitRepo.commit_date
+    monkeypatch.setattr(GitRepo, "commit_date", lambda self, sha: same_time if sha == after else commit_date(self, sha))
     gateway = Gateway()
     runner = run_thinkers(cfg, board, [Metrics(5), Changes(), Drift(), ClassifyDrift()], gateway)
     title = "Fan-out of inventory fell from 2 to 1"
@@ -316,9 +324,11 @@ def test_metric_state_shows_when_values_moved_and_changes_merged(shop, board):
     state = json.loads(call["text"])
     pair = next(frame for frame in runner.frames if frame.label == "t0..head")
     dates = {"t0": 2, "2025-07": 5, "head": 1}
+    snapshots = [frame for frame in runner.frames if frame.type == "snapshot"]
+    assert [(frame.label, frame.date) for frame in snapshots[-2:]] == [("head", same_time), ("after", same_time)]
     assert state["drift"]["series"] == [
         {"label": frame.label, "date": frame.date, "value": dates.get(frame.label)}
-        for frame in runner.frames if frame.type == "snapshot" and pair.date_from <= frame.date <= pair.date
+        for frame in snapshots[:-1] if frame.date >= pair.date_from
     ]
     assert [change["merged"] for change in state["changes"]] == ["2025-06-16"]
     assert "shows when the metric moved" in call["questions"]["intended"]["instructions"]

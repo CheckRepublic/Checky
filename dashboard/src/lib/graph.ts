@@ -194,14 +194,15 @@ export async function getGraphNote(repo: string, snapshot: Snapshot | null): Pro
   return notes.find((note) => note.frame === snapshot.frame) ?? notes.find((note) => note.payload.commit === snapshot.commit) ?? null;
 }
 
-/** The module graph of the snapshot with the given label. Default: the newest snapshot. */
-export async function getModuleGraph(repo: string, snapshotLabel?: string | null): Promise<ModuleGraph | null> {
+/** The module graph by frame key or label. A recorded frame must still be a key snapshot. */
+export async function getModuleGraph(repo: string, snapshotLabel?: string | null, frame?: string): Promise<ModuleGraph | null> {
   const manifest = await getManifest(repo);
-  const snapshot = pickSnapshot(manifest, snapshotLabel);
+  const snapshot = frame ? manifest?.snapshots.find((snapshot) => snapshot.frame === frame) ?? null : pickSnapshot(manifest, snapshotLabel);
+  if (frame && !snapshot) return null;
   const note = await getGraphNote(repo, snapshot);
   if (!note) return null;
   const hit = graphCache.get(note);
-  if (hit) return hit;
+  if (hit && hit.snapshot === snapshot) return hit;
   const graph = build(note, snapshot);
   graphCache.set(note, graph);
   return graph;

@@ -10,11 +10,11 @@ Accepted.
 
 ## Context
 
-A Spring handler can use a path-only request mapping in a controller that restricts the HTTP method.
+A Spring handler can declare its own HTTP methods or supply only a path. Its controller can also restrict the HTTP methods.
 
 ## Decision
 
-Use the class-level method restriction when a handler's request mapping supplies no method.
+Use the union of the controller and handler methods, as [Spring MVC does](https://github.com/spring-projects/spring-framework/blob/main/spring-webmvc/src/main/java/org/springframework/web/servlet/mvc/condition/RequestMethodsRequestCondition.java). Use `ANY` when both leave the method open.
 
 ## Consequences
 
@@ -22,4 +22,4 @@ A change to the class-level method can remove one endpoint and add another at th
 
 ## Alternatives rejected
 
-Using ANY for every handler with a path-only mapping hides changes to the controller's restriction.
+A handler-only reading hides changes to the controller's restriction.

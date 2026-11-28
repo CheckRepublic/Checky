@@ -17,12 +17,14 @@ can move past the answer's cutoff.
 
 Store the frame key for each graph label in a historical answer. Keep or offer that answer for reuse
 only while its labels point to the same frames. Include the current key graph frames in the run
-fingerprint when any question has a cutoff.
+fingerprint when any question has a cutoff. The dashboard uses the recorded frame even if its
+label has changed. If the frame is no longer a key snapshot or pair in the export, it shows a notice.
 
 ## Consequences
 
 A frame move starts a run even when the note inputs stay the same. The answer is checked again
-before it can use the new frame.
+before it can use the new frame. An export can advance before the answer is checked again. The
+saved answer then keeps its original graph when that frame is still available.
 
 ## Alternatives rejected
 

@@ -22,8 +22,9 @@ revision.
 
 ## Consequences
 
-A bounded timeline can be empty. The decisions page still shows all current decisions and the
-violations at head.
+A bounded timeline can be empty. If it names a decision in the export, it says that no decision
+matches the view. If all the named decisions are missing, it says that the export holds none of
+them. The decisions page still shows all current decisions and the violations at head.
 
 ## Alternatives rejected
 

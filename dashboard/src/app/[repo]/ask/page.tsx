@@ -211,7 +211,7 @@ export default async function AskPage(props: PageProps<"/[repo]/ask">) {
                     <p>Reason: {str(answer.payload.error)}</p>
                   </div>
                 ) : (
-                  <ViewRenderer repo={repo} spec={{ title: answer.payload.title, blocks: answer.payload.blocks }}
+                  <ViewRenderer repo={repo} spec={answer.payload}
                     persona={persona} extraNotes={recalled?.notes} replacedNotes={replaced} decisionBounds={decisionBounds} />
                 )}
               </>

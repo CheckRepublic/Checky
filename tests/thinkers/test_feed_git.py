@@ -129,3 +129,22 @@ def test_a_new_head_causes_a_new_run(shop, tmp_path):
     assert after["t0"] == before["t0"] and after["head"] != before["head"]
     assert len(board.notes("git.commit")) == 22
     board.close()
+
+
+def test_a_long_commit_message_keeps_what_follows_the_body(shop_config):
+    from types import SimpleNamespace
+
+    from checky.board.model import Note
+    from checky.gitrepo import LogEntry
+    from checky.thinkers.feed_git import MAX_BODY, FeedGit
+
+    def note(kind, summary, subjects, payload, **kw):
+        return Note(kind=kind, summary=summary, subject=subjects, payload=payload, **kw)
+
+    credit = "Generated with [Claude Code]"
+    entry = LogEntry(sha="a" * 40, parents=["b" * 40], author_name="Ann", author_email="ann@example.org",
+                     author_ts=1767225600, subject="Explain the change at length", body="x" * 3300 + "\n\n" + credit)
+    payload = FeedGit()._commit_note(SimpleNamespace(note=note, repo=shop_config), entry).payload
+    # the body stays at its limit, and the credit after it is not lost
+    assert len(payload["body"]) == MAX_BODY and payload["body"] + payload["body_rest"] == entry.body
+    assert credit in payload["body_rest"] and credit not in payload["body"]

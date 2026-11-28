@@ -258,6 +258,9 @@ export default async function FindingsPage(props: PageProps<"/[repo]/findings">)
                 </ol>
               </details>
             ) : null}
+            <p className="muted">
+              A finding counts as gone only when its detector checked this snapshot in full. A detector at its limit of findings per snapshot may still have it, so its findings are not listed here.
+            </p>
           </Panel>
         ) : null}
 

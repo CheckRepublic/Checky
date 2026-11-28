@@ -14,6 +14,7 @@ import { limitAsk } from "../src/lib/askThrottle.ts";
 const dashboard = fileURLToPath(new URL("..", import.meta.url));
 const answer = "n_regression_answer";
 let directory, server, origin, old, current, oldSpan, historicalMetricId;
+let graphHistory;
 
 async function waitFor(check, timeout = 10_000) {
   const deadline = performance.now() + timeout;
@@ -67,7 +68,8 @@ before(async () => {
   const decisionIds = adrs.notes.map((note) => note.id);
 
   const candidates = await readNotes("finding.candidate");
-  const manifest = JSON.parse(await readFile(path.join(notesDir, "../manifest.json"), "utf8"));
+  const manifestPath = path.join(notesDir, "../manifest.json");
+  const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
   const head = manifest.snapshots.at(-1);
   const violation = { ...candidates.notes.find((note) => note.frame === head.frame), id: "n_test_violation",
     frame: head.frame, valid_from: head.date, current: true,
@@ -82,10 +84,29 @@ before(async () => {
   const view = (id, blocks, question) => ({ id, kind: "answer", thinker: "answer.agent", level: 4,
     summary: "Regression answer", current: true, payload: { title: "Regression answer", blocks, persona: "cto", question } });
   const timeline = { component: "AdrTimeline", notes: decisionIds };
+
+  const graphs = await readNotes("code.dependency_graph");
+  const previousGraph = graphs.notes.find((note) => note.frame === head.frame);
+  const nextCommit = "123456789abc0000000000000000000000000000";
+  const next = { ...head, commit: nextCommit, frame: "snap:" + nextCommit.slice(0, 12), date: "2026-12-01T12:00:00Z" };
+  const nextGraph = { ...previousGraph, id: "n_next_head_graph", frame: next.frame, valid_from: next.date,
+    payload: { ...previousGraph.payload, commit: next.commit } };
+  graphs.notes.push(nextGraph);
+  await writeNotes("code.dependency_graph", graphs);
+
+  const pair = manifest.pairs.at(-1);
+  const graphFrames = { ["snapshot:" + head.label]: head.frame, ["pair:" + pair.label]: pair.frame };
+  const graphAnswers = [
+    ["n_historical_map", { component: "ModuleMap", snapshot: head.label }, "snapshot"],
+    ["n_historical_focus", { component: "GraphFocus", module: "course", snapshot: head.label }, "snapshot"],
+    ["n_historical_diff", { component: "DiffGraph", pair: pair.label }, "pair"],
+  ];
+  graphHistory = { manifestPath, manifest, head, next, pair, previousGraph, nextGraph, graphAnswers };
   await writeNotes("question", { notes: [
     question("n_scope_and_time", { scope: "module:course", as_of: "2026-06-01T12:00:00Z" }),
     question("n_day_cutoff", { as_of: "2026-06-01" }),
     question("n_scope_only", { scope: "module:course" }),
+    question("n_historical_graphs", { as_of: "2026-11-30" }),
   ] });
   await writeNotes("answer", { notes: [
     view(answer, blocks),
@@ -94,8 +115,15 @@ before(async () => {
     ] }] }]),
     view("n_bounded_timeline", [timeline], "n_scope_and_time"),
     view("n_day_timeline", [timeline], "n_day_cutoff"),
+    view("n_filtered_timeline", [{ component: "AdrTimeline", notes: [future.id] }], "n_scope_and_time"),
+    view("n_missing_timeline", [{ component: "AdrTimeline", notes: ["n_missing_decision"] }], "n_scope_and_time"),
     view("n_implicit_timeline", [{ component: "AdrTimeline" }], "n_scope_only"),
     view("n_empty_timeline", [{ component: "AdrTimeline", notes: [] }]),
+    ...graphAnswers.map(([id, block]) => {
+      const answer = view(id, [{ component: "Stack", blocks: [block] }], "n_historical_graphs");
+      answer.payload.graph_frames = graphFrames;
+      return answer;
+    }),
   ] });
   historicalMetricId = oldMetric.id;
 
@@ -210,4 +238,51 @@ test("a constrained timeline shows only matching named decisions and omits viola
     assert.doesNotMatch(empty, /Exam reads lecture data through course|Violated by/);
   }
   assert.match(await page("sample", "adrs"), /Violated by/);
+});
+
+
+test("an empty timeline distinguishes filtered decisions from missing IDs", async () => {
+  const filtered = await page("sample", "ask?answer=n_filtered_timeline");
+  assert.match(filtered, /No decision matches this view\./);
+  assert.doesNotMatch(filtered, /Decision after the cutoff|None of the named decisions is in the export/);
+
+  const missing = await page("sample", "ask?answer=n_missing_timeline");
+  assert.match(missing, /None of the named decisions is in the export\./);
+  assert.doesNotMatch(missing, /No decision matches this view/);
+});
+
+test("a historical graph follows its recorded frame when head moves", async () => {
+  const { manifestPath, manifest, head, next, pair, previousGraph, nextGraph, graphAnswers } = graphHistory;
+  const notesHref = (note) => "/sample/notes/" + note.id;
+  const loadAnswer = (id) => page("sample", "ask?answer=" + id);
+  const checkGraph = async (id, label) => {
+    const html = await loadAnswer(id);
+    assert.ok(html.includes(notesHref(previousGraph)), id + " links to the recorded graph");
+    assert.ok(!html.includes(notesHref(nextGraph)), id + " does not link to the new head graph");
+    assert.ok(html.includes(id === "n_historical_diff" ? `dependency graph of ${label}` : `snapshot=${label}`), id + " uses the current label of the recorded frame");
+  };
+
+  for (const [id] of graphAnswers) await checkGraph(id, head.label);
+  const older = { ...head, label: "t1" };
+  const olderPair = { ...pair, label: "t0..t1", to_label: older.label };
+  const nextPair = { ...pair, frame: pair.frame.split("..")[0] + ".." + next.commit.slice(0, 12), to: next.commit };
+  const moved = { ...manifest, snapshots: [...manifest.snapshots.slice(0, -1), older, next],
+    pairs: [...manifest.pairs.slice(0, -1), olderPair, nextPair] };
+  try {
+    await writeFile(manifestPath, JSON.stringify(moved));
+    for (const [id] of graphAnswers) await checkGraph(id, older.label);
+
+    // Light frames still appear in the manifest but no longer have full graph data.
+    older.key = false;
+    olderPair.key = false;
+    await writeFile(manifestPath, JSON.stringify(moved));
+    for (const [id, , type] of graphAnswers) {
+      const html = await loadAnswer(id);
+      assert.ok(html.includes(`The graph of the recorded ${type} is no longer in the export.`), id);
+      assert.ok(!html.includes(notesHref(previousGraph)), id);
+      assert.ok(!html.includes(notesHref(nextGraph)), id);
+    }
+  } finally {
+    await writeFile(manifestPath, JSON.stringify(manifest));
+  }
 });
