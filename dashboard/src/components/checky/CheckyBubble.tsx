@@ -1,11 +1,11 @@
 "use client";
 
-import { ArrowUpIcon, PanelRightOpenIcon, XIcon } from "lucide-react";
+import { ArrowUpIcon, PanelRightOpenIcon, RotateCwIcon, XIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, type FormEvent, type RefObject } from "react";
 
 import { Button } from "@/components/ui/button";
 import { MAX_QUESTION_LENGTH } from "@/lib/askLimits";
-import { SHOW_BOARD } from "@/lib/checkyLines";
+import { SHOW_BOARD, TRY_AGAIN, TRY_FULL } from "@/lib/checkyLines";
 import { DEFAULT_MASCOT_VARIANT, mascotSrc } from "@/lib/mascot";
 
 import "./chat.css";
@@ -47,6 +47,8 @@ interface CheckyBubbleProps {
   /** Chips above the field while the chat is empty (saved questions, the tour, all questions). */
   chips: readonly BubbleChip[];
   onShowBoard: (message: ChatMessage) => void;
+  /** Asks the question of a quick answer once more, the full way (docs/adr/0307). */
+  onRetry: (message: ChatMessage) => void;
   /** Empties the chat, so the chips are back. null: nothing to clear. */
   onClear: (() => void) | null;
   /** null: no question field (no right to ask, the start page, a scene without one). */
@@ -74,7 +76,14 @@ function Chips({ chips }: { chips: readonly BubbleChip[] }) {
   );
 }
 
-function Message({ message, onShowBoard }: { message: ChatMessage; onShowBoard: (message: ChatMessage) => void }) {
+interface MessageProps {
+  message: ChatMessage;
+  onShowBoard: (message: ChatMessage) => void;
+  /** Set for the last message while he does not think: its "Try the full answer" chip. */
+  onRetry?: (message: ChatMessage) => void;
+}
+
+function Message({ message, onShowBoard, onRetry }: MessageProps) {
   if (message.from === "you") {
     return (
       <li className="checky-chat-you">
@@ -95,6 +104,12 @@ function Message({ message, onShowBoard }: { message: ChatMessage; onShowBoard: 
             {SHOW_BOARD}
           </Button>
         ) : null}
+        {message.retry && onRetry ? (
+          <Button type="button" variant="secondary" size="xs" onClick={() => onRetry(message)} title={message.retry}>
+            <RotateCwIcon aria-hidden="true" />
+            {message.sorry ? TRY_AGAIN : TRY_FULL}
+          </Button>
+        ) : null}
       </div>
     </li>
   );
@@ -102,7 +117,7 @@ function Message({ message, onShowBoard }: { message: ChatMessage; onShowBoard: 
 
 /** Checky's full bubble: the chat with him, or one scene of the tour. The field sits at the bottom. */
 export function CheckyBubble(props: CheckyBubbleProps) {
-  const { bubbleRef, scene, intro, introMark, messages, thinkingLine, seconds, suggestions, chips, onShowBoard, onClear, field, focus } = props;
+  const { bubbleRef, scene, intro, introMark, messages, thinkingLine, seconds, suggestions, chips, onShowBoard, onRetry, onClear, field, focus } = props;
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -162,7 +177,12 @@ export function CheckyBubble(props: CheckyBubbleProps) {
             <ol className="checky-chat-log" role="log" aria-label="Conversation with Checky">
               {empty && intro ? <Message message={{ id: 0, from: "checky", text: intro, mark: introMark }} onShowBoard={onShowBoard} /> : null}
               {messages.map((message) => (
-                <Message key={message.id} message={message} onShowBoard={onShowBoard} />
+                <Message
+                  key={message.id}
+                  message={message}
+                  onShowBoard={onShowBoard}
+                  onRetry={message.id === last && thinkingLine === null && field !== null && !field.disabled ? onRetry : undefined}
+                />
               ))}
             </ol>
             {thinkingLine !== null ? (

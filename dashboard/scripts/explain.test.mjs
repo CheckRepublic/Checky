@@ -89,3 +89,22 @@ test("the stand-in command answers in explain mode with one line after a short w
   assert.match(out.line, /merged changes means for your module/);
   await assert.rejects(run(process.execPath, [path.join(here, "fake-ask.mjs"), "explain", "sample", "--title=fail here", "--json"]), (error) => error.code === 1);
 });
+
+test("the stand-in command answers in chat mode from the page after a short wait, and fails like production", async () => {
+  const run = promisify(execFile);
+  const script = path.join(here, "fake-ask.mjs");
+  const started = Date.now();
+  const { stdout } = await run(process.execPath, [script, "chat", "sample", "What first?", "--context=Briefing\nModule cycle", "--history=User: hi\nChecky: hello", "--persona=cto", "--json"]);
+  const out = JSON.parse(stdout);
+  assert.ok(Date.now() - started >= 400);
+  assert.deepEqual(Object.keys(out).sort(), ["cost_usd", "model", "reply", "seconds"]);
+  assert.match(out.reply, /2 lines, starting with "Briefing"/);
+  assert.match(out.reply, /2 earlier turns/);
+  await assert.rejects(run(process.execPath, [script, "chat", "sample", "an outage", "--json"]), (error) => error.code === 1);
+  // the full answer while the board is rebuilt, as measured on production (docs/adr/0307)
+  await assert.rejects(run(process.execPath, [script, "artemis", "after the rebuild?", "--persona", "cto", "--json"]), (error) => {
+    assert.equal(error.code, 3);
+    assert.match(error.stderr, /^No completed analysis for artemis at \/data\/boards\/artemis\.sqlite\. Run checky run/);
+    return true;
+  });
+});
