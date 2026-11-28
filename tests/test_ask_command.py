@@ -326,3 +326,21 @@ def test_ask_registers_the_answer_thinker_on_an_earlier_board(cli):
         assert store.get_meta("frames") == frames
         assert store.get_meta("thinkers") == [*thinkers, "answer.agent"]
         assert [r.src for r in store.incoming(out["question"]["id"], "answers")] == [out["answer"]["id"]]
+
+
+def test_the_login_of_the_public_dashboard_is_stored_with_the_question(cli):
+    # a login id may start with a dash: the dashboard passes it as one word
+    result = cli("Which module is largest?", "--json", "--llm", "fake", "--owner=-abc_123")
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout)["question"]["payload"]["owner"] == "-abc_123"
+
+
+def test_on_the_public_dashboard_only_saved_questions_are_offered_for_reuse(monkeypatch):
+    from checky.board.model import Note
+    from checky.thinkers.answer_agent import _reusable
+
+    typed = Note(kind="question", summary="Question: a", subject=[], payload={"text": "a", "saved": False}, valid_from="2026-11-28")
+    saved = Note(kind="question", summary="Question: b", subject=[], payload={"text": "b", "saved": True}, valid_from="2026-11-28")
+    assert _reusable(typed) and _reusable(saved)
+    monkeypatch.setenv("CHECKY_REUSE_SAVED_ONLY", "1")
+    assert not _reusable(typed) and _reusable(saved) and not _reusable(None)

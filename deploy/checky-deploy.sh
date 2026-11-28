@@ -29,4 +29,13 @@ cd "$DIR"
 printf 'CHECKY_IMAGE=%s\n' "$image" > image.env.new
 mv image.env.new image.env
 docker compose --env-file image.env up -d --remove-orphans --wait --wait-timeout 120
-echo "deployed $image"
+# Ready means: the login page answers through nginx, as a visitor reaches it.
+for _ in $(seq 1 30); do
+  if curl -fsS -o /dev/null http://127.0.0.1:8090/login; then
+    echo "deployed $image"
+    exit 0
+  fi
+  sleep 2
+done
+echo "the login page does not answer through nginx after the deploy of $image" >&2
+exit 1

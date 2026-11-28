@@ -215,7 +215,7 @@ export default async function AskPage(props: PageProps<"/[repo]/ask">) {
                 {str(answer.payload.error) ? (
                   <div className={styles.gone}>
                     <p>No answer yet. The last try failed, and the question is asked again when the notes it found change.</p>
-                    <p>Reason: {str(answer.payload.error)}</p>
+                    {viewer?.role === "admin" ? <p>Reason: {str(answer.payload.error)}</p> : null}
                   </div>
                 ) : (
                   <ViewRenderer repo={repo} spec={answer.payload}

@@ -4,10 +4,14 @@ import { clientIp, hit, over } from "@/lib/rateLimit";
 // The login page: plain HTML with its style inline, so it needs nothing that sits behind the login.
 // A right password gives a session token for its role (24 hours) in an HttpOnly cookie.
 
-/** Failed logins per address in 10 minutes, and in all. A venue shares one address, so only failures count. */
-const FAILS_PER_IP = 20;
-const FAILS_ALL = 200;
-const WINDOW_MS = 10 * 60 * 1000;
+/**
+ * Failed logins per address and in all, within two minutes. A venue shares one address, so only failures count,
+ * and the window is short: a wrong password from one person locks the room out for two minutes at most.
+ * nginx limits all login posts to 20 per minute and address.
+ */
+const FAILS_PER_IP = 30;
+const FAILS_ALL = 300;
+const WINDOW_MS = 2 * 60 * 1000;
 
 const page = (message: string, status = 200) =>
   new Response(

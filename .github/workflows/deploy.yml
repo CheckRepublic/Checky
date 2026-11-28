@@ -1,7 +1,7 @@
 name: Deploy
 
 # After CI is green on main: build the image, push it to GHCR, and tell the server to run it
-# (docs/adr/0227). The server gets only the commit and a token valid for this job.
+# (docs/adr/0227). The server gets only the commit and a read-only token valid for this job.
 
 on:
   workflow_run:
@@ -14,16 +14,16 @@ concurrency:
   group: deploy
   cancel-in-progress: false
 
+env:
+  SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+
 jobs:
-  deploy:
+  image:
     if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
-    environment: production
     permissions:
       contents: read
       packages: write
-    env:
-      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -46,6 +46,15 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+  deploy:
+    needs: image
+    runs-on: ubuntu-latest
+    environment: production
+    # This token can only read packages: it is the one the server receives.
+    permissions:
+      contents: read
+      packages: read
+    steps:
       - name: Deploy to the server
         env:
           SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
@@ -53,11 +62,12 @@ jobs:
           HOST: ${{ secrets.DEPLOY_HOST }}
           PORT: ${{ secrets.DEPLOY_PORT }}
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
         run: |
           install -m 700 -d ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/deploy ~/.ssh/known_hosts
           printf '%s' "$TOKEN" | ssh -i ~/.ssh/deploy -p "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes \
-            "checky-deploy@$HOST" "deploy $SHA ${{ github.actor }}"
+            "checky-deploy@$HOST" "deploy $SHA $ACTOR"
           rm -f ~/.ssh/deploy

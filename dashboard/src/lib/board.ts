@@ -132,7 +132,33 @@ export async function listRepos(): Promise<RepoRef[]> {
     .filter((repo) => safe(repo.name));
 }
 
+/** Thinkers whose errors and refusals can quote a typed question. */
+const QUESTION_THINKERS = new Set(["answer.agent", "ask.cli"]);
+
+/**
+ * The manifest of a repo. On the public dashboard only admins see the error and refusal texts of the runs
+ * that answer questions: they can quote a typed question of another login (docs/adr/0228).
+ */
 export async function getManifest(repo: string): Promise<Manifest | null> {
+  const manifest = await loadManifest(repo);
+  if (!manifest || !authEnabled()) return manifest;
+  const { currentViewer } = await import("./viewer");
+  if ((await currentViewer())?.role === "admin") return manifest;
+  return {
+    ...manifest,
+    runs: manifest.runs.map((run) =>
+      QUESTION_THINKERS.has(run.thinker)
+        ? {
+            ...run,
+            error: run.error ? "failed (the details are shown to admins)" : null,
+            rejections: run.rejections.map((item) => ({ ...item, reason: "refused (the details are shown to admins)", summary: "" })),
+          }
+        : run,
+    ),
+  };
+}
+
+async function loadManifest(repo: string): Promise<Manifest | null> {
   if (!safe(repo)) return null;
   const data = await readJson(path.join(resultsDir(), repo, "manifest.json"));
   if (!isRecord(data)) return null;
@@ -283,7 +309,8 @@ async function hiddenIds(repo: string): Promise<Set<string>> {
   const hidden = new Set<string>();
   const visibleQuestion = new Map<string, boolean>();
   for (const question of questions) {
-    const visible = questionVisible(viewer, question.id, question.payload.saved === true);
+    const owner = typeof question.payload.owner === "string" ? question.payload.owner : "";
+    const visible = questionVisible(viewer, question.id, question.payload.saved === true, owner);
     visibleQuestion.set(question.id, visible);
     if (!visible) hidden.add(question.id);
   }
@@ -439,7 +466,22 @@ function buildRelationIndex(all: Relation[]): RelationIndex {
   };
 }
 
+const visibleRelationCache = new WeakMap<RelationIndex, { key: string; index: RelationIndex }>();
+
+/** Relations of a repo without those that touch a question or answer the viewer may not see. */
 export async function getRelations(repo: string): Promise<RelationIndex> {
+  const index = await loadRelations(repo);
+  const hidden = await hiddenIds(repo);
+  if (hidden.size === 0) return index;
+  const key = [...hidden].sort().join(",");
+  const hit = visibleRelationCache.get(index);
+  if (hit && hit.key === key) return hit.index;
+  const visible = buildRelationIndex(index.all.filter((relation) => !hidden.has(relation.from) && !hidden.has(relation.to)));
+  visibleRelationCache.set(index, { key, index: visible });
+  return visible;
+}
+
+async function loadRelations(repo: string): Promise<RelationIndex> {
   if (!safe(repo)) return buildRelationIndex([]);
   const file = path.join(resultsDir(), repo, "relations.json");
   const entry = await loadFile(file);

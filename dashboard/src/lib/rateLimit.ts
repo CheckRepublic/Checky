@@ -31,6 +31,12 @@ export function hit(key: string, limit: number, windowMs: number, now = Date.now
   return 0;
 }
 
+/** Milliseconds until `key` admits one more event, without counting. 0 when it does now. */
+export function wait(key: string, limit: number, windowMs: number, now = Date.now()): number {
+  const times = (buckets().get(key) ?? []).filter((time) => time > now - windowMs);
+  return times.length >= limit ? (times[0] ?? now) + windowMs - now : 0;
+}
+
 /** Whether `key` is over its limit, without counting. */
 export function over(key: string, limit: number, windowMs: number, now = Date.now()): boolean {
   return (buckets().get(key) ?? []).filter((time) => time > now - windowMs).length >= limit;

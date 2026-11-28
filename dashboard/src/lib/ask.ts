@@ -64,7 +64,7 @@ function configured(): string[] | null {
  * CHECKY_ASK_CMD replaces "uv run checky ask": a command line, or a JSON list of strings. The words
  * {repo}, {text} and {persona} are filled in; without {text} the default arguments are appended.
  */
-export function askCommand(repo: string, text: string, persona: Persona, save = false): Command {
+export function askCommand(repo: string, text: string, persona: Persona, save = false, owner = ""): Command {
   // The root lies outside the app, so the bundler must not trace this path.
   const root = process.env.CHECKY_ROOT?.trim() || path.resolve(/* turbopackIgnore: true */ process.cwd(), "..");
   const custom = configured();
@@ -72,6 +72,8 @@ export function askCommand(repo: string, text: string, persona: Persona, save = 
   const fill = (word: string) => word.replaceAll("{repo}", repo).replaceAll("{text}", text).replaceAll("{persona}", persona);
   const args = rest.some((word) => word.includes("{text}")) ? rest.map(fill) : [...rest, repo, text, "--persona", persona, "--json"];
   if (save) args.push("--save");
+  // One word, so a login id that starts with a dash is not read as an option.
+  if (owner) args.push(`--owner=${owner}`);
   return { program, args, cwd: root };
 }
 
@@ -133,8 +135,8 @@ function toResult(data: Record<string, unknown>): AskResult {
 const failure = (error: string): AskResult => ({ error, question: null, answer: null, notes: [], usage: null });
 
 /** Runs the command for one question. Never throws: a failure is a result with an error text. */
-export function runAsk(repo: string, text: string, persona: Persona, save = false): Promise<AskResult> {
-  const command = askCommand(repo, text, persona, save);
+export function runAsk(repo: string, text: string, persona: Persona, save = false, owner = ""): Promise<AskResult> {
+  const command = askCommand(repo, text, persona, save, owner);
   return new Promise((resolve) => {
     // The program is named by the environment, so the bundler must not try to trace it.
     execFile(

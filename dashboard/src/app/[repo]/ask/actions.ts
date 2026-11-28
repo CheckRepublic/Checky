@@ -7,11 +7,11 @@ import { redirect } from "next/navigation";
 
 import { rememberResult, runAsk, type AskUsage } from "@/lib/ask";
 import { cleanQuestion, questionProblem } from "@/lib/askLimits";
-import { limitAsk } from "@/lib/askThrottle";
+import { isBusy, limitAsk } from "@/lib/askThrottle";
 import { authEnabled, recordOwner } from "@/lib/auth";
 import { listRepos } from "@/lib/board";
 import { parsePersona, withPersona } from "@/lib/persona";
-import { clientIp, hit } from "@/lib/rateLimit";
+import { clientIp, hit, over, wait } from "@/lib/rateLimit";
 import { canAsk, currentViewer } from "@/lib/viewer";
 
 export interface AskState {
@@ -30,6 +30,10 @@ const PER_LOGIN_MS = 15_000;
 const PER_ADDRESS = { limit: 8, windowMs: 60_000 };
 const ALL_LOGINS = { limit: 12, windowMs: 60_000 };
 const ALL_LOGINS_HOUR = { limit: 200, windowMs: 60 * 60_000 };
+
+function waitFor(key: string, limit: number, windowMs: number): number {
+  return Math.max(0, wait(key, limit, windowMs));
+}
 
 function seconds(ms: number): number {
   return Math.max(1, Math.ceil(ms / 1000));
@@ -56,6 +60,9 @@ export async function askQuestion(repo: string, _previous: AskState, form: FormD
     return { error: "This repository is not in the export.", text, usage: null };
   }
 
+  // A busy repository refuses before any limit is counted, so a refused question costs no one a slot.
+  if (isBusy(repo)) return { error: "Another question is being answered for this repository. Try again in a minute.", text, usage: null };
+
   if (authEnabled() && viewer.role !== "admin") {
     const ip = clientIp(await headers());
     const checks: Array<[string, number, number, string]> = [
@@ -64,13 +71,14 @@ export async function askQuestion(repo: string, _previous: AskState, form: FormD
       ["ask:all", ALL_LOGINS.limit, ALL_LOGINS.windowMs, "Many people are asking right now."],
       ["ask:all:hour", ALL_LOGINS_HOUR.limit, ALL_LOGINS_HOUR.windowMs, "The question limit for this hour is reached."],
     ];
+    // Check every limit first and count only when all of them admit the question.
     for (const [key, limit, windowMs, message] of checks) {
-      const wait = hit(key, limit, windowMs);
-      if (wait > 0) return { error: `${message} Try again in ${seconds(wait)} seconds.`, text, usage: null };
+      if (over(key, limit, windowMs)) return { error: `${message} Try again in ${seconds(waitFor(key, limit, windowMs))} seconds.`, text, usage: null };
     }
+    for (const [key, limit, windowMs] of checks) hit(key, limit, windowMs);
   }
 
-  const result = await limitAsk(repo, () => runAsk(repo, text, persona, save));
+  const result = await limitAsk(repo, () => runAsk(repo, text, persona, save, authEnabled() ? viewer.sub : ""));
   if (typeof result === "string") return { error: result, text, usage: null };
   // The question belongs to this login even when it got no answer, so the login sees it in its list.
   const owned = [result.question?.id, result.answer?.id].filter((id): id is string => Boolean(id));

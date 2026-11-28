@@ -19,9 +19,10 @@ export function canAsk(role: Role | undefined): boolean {
  * Typed questions and their answers are shown to the login that asked them and to admins.
  * Saved questions (from the repo file or marked by an admin) are shown to everyone.
  */
-export function questionVisible(viewer: Viewer | null, id: string, saved: boolean): boolean {
+export function questionVisible(viewer: Viewer | null, id: string, saved: boolean, owner = ""): boolean {
   if (saved) return true;
   if (!viewer) return false;
   if (viewer.role === "admin") return true;
-  return ownedBy(id, viewer.sub);
+  // The owner is stored with the question, so a question whose answer timed out stays visible to its login.
+  return (owner !== "" && owner === viewer.sub) || ownedBy(id, viewer.sub);
 }
