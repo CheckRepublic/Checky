@@ -154,6 +154,13 @@ def test_the_checked_entry_of_a_status_list_is_the_status():
     assert parse_decision(f"# Use queues\n\n## Status\n\n{done}\n", "queues")["status"] == "rejected"
     accepted = "- [x] Accepted\n- [ ] Rejected"
     assert parse_decision(f"# Use queues\n\n## Status\n\n{accepted}\n", "queues")["status"] == "accepted"
+    # the checked word may stand in Markdown emphasis
+    for checked in ("- [x] _Rejected_", "- [x] **Rejected**", "- [x] `Rejected`", "* [X] *Rejected*"):
+        emphasis = f"- [ ] Accepted\n{checked}"
+        assert parse_decision(f"# Use queues\n\n## Status\n\n{emphasis}\n", "queues")["status"] == "rejected", checked
+    # a word that only starts like a status word is none
+    longer = "Rejected\n\n- [x] Acceptedness reviewed"
+    assert parse_decision(f"# Use queues\n\n## Status\n\n{longer}\n", "queues")["status"] == "rejected"
 
 
 def test_parse_spec():

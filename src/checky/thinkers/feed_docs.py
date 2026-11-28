@@ -32,7 +32,8 @@ _YAML_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 _HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}(?:[Tt ]\d{2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?(?:[Zz]|[+-]\d{2}:?\d{2})?)?")
 _STATUS_LINE = re.compile(r"^\W*status\W*:\s*(.+)$", re.IGNORECASE)
-_STATUS_WORD = re.compile(r"\W*(accepted|approved|proposed|draft|pending|discussion|rejected|superseded|deprecated|obsolete)\b")
+# the word may stand in Markdown emphasis: "_Rejected_", "**Accepted**"
+_STATUS_WORD = re.compile(r"[\W_]*(accepted|approved|proposed|draft|pending|discussion|rejected|superseded|deprecated|obsolete)(?![a-z])")
 _TASK_MARKER = re.compile(r"^\s*(?:(?:[-+*]|\d+[.)])\s+)?\[[ xX]\]\s+")
 _DATE_LINE = re.compile(r"^\W*date\W*:\s*(.+)$", re.IGNORECASE)
 _PEEK = re.compile(r'^\s*["\']?(openapi|swagger)["\']?\s*:', re.MULTILINE)
@@ -40,7 +41,7 @@ _PEEK = re.compile(r'^\s*["\']?(openapi|swagger)["\']?\s*:', re.MULTILINE)
 
 class FeedDocs(Thinker):
     id = "feed.docs"
-    version = "1.3.3"
+    version = "1.3.4"
     type = "feeder"
     level = 0
     stage = 3
