@@ -138,19 +138,25 @@ def _row_to_note(row: sqlite3.Row) -> Note:
 class Board:
     """Read and write access to one board file. Thinkers never get this object for writing."""
 
-    def __init__(self, path: str | Path):
+    def __init__(self, path: str | Path, *, read_only: bool = False):
         self.path = Path(path)
-        self.path.parent.mkdir(parents=True, exist_ok=True)
         self.attachment_dir = self.path.with_suffix(".att")
-        self.db = sqlite3.connect(self.path)
+        if read_only:
+            # Without a WAL to read, immutable mode avoids creating SQLite sidecars.
+            mode = "" if Path(f"{self.path}-wal").exists() else "&immutable=1"
+            self.db = sqlite3.connect(f"{self.path.resolve().as_uri()}?mode=ro{mode}", uri=True)
+        else:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            self.db = sqlite3.connect(self.path)
         self.db.row_factory = sqlite3.Row
-        self.db.execute("PRAGMA journal_mode=WAL")
-        self.db.execute("PRAGMA synchronous=NORMAL")
         self.db.execute("PRAGMA busy_timeout=60000")
         self._check_schema()
-        self.db.executescript(SCHEMA)
-        self.db.execute("INSERT OR IGNORE INTO meta (key, value) VALUES ('schema', ?)", (str(SCHEMA_VERSION),))
-        self.db.commit()
+        if not read_only:
+            self.db.execute("PRAGMA journal_mode=WAL")
+            self.db.execute("PRAGMA synchronous=NORMAL")
+            self.db.executescript(SCHEMA)
+            self.db.execute("INSERT OR IGNORE INTO meta (key, value) VALUES ('schema', ?)", (str(SCHEMA_VERSION),))
+            self.db.commit()
         self._attachment_cache: dict[str, Any] = {}
         self._current_ids: set[str] | None = None
         self._current_runs: set[str] | None = None

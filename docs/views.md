@@ -43,7 +43,7 @@ Domain components know what a finding, a module or a decision is.
 | `ModuleMap` | `snapshot`?: snapshot label. `highlight`?: module names | The modules and their dependencies at one snapshot. Default: the last snapshot. |
 | `GraphFocus` | `module`: module name. `snapshot`?: snapshot label | One module, the modules it uses and the modules that use it. |
 | `DiffGraph` | `pair`?: pair label | What changed in the module graph between two snapshots. Default: the last entry of `pairs` in `manifest.json`, which spans from the first to the last snapshot. |
-| `AdrTimeline` | `notes`?: ids of `adr` notes | Decisions in order of time. Default: every current `adr` note. |
+| `AdrTimeline` | `notes`?: ids of `adr` notes | Decisions in order of time. An unbounded timeline can omit the list to show every current `adr` note. A timeline with a scope or cutoff needs matching IDs and omits violations. |
 | `CodeExcerpt` | `note`: id of a `code.span` note | The lines of that note. |
 | `MascotCallout` | `note`: any note id. `text`?: text | The mascot points at the note. Without `text` it says the summary of the note. |
 
@@ -61,6 +61,8 @@ Generic components take a query and a mapping of fields.
 
 A snapshot label and a pair label are the `label` values in `manifest.json` (`snapshots`, `pairs`),
 for example `t0`, `head`, `t0..head`. A module name is the `ref` of a subject of type `module`.
+`ModuleMap` and `GraphFocus` take only a key snapshot, `DiffGraph` only a key pair (`"key": true` in
+`manifest.json`): only these have a module graph in the export.
 
 ## Queries
 
@@ -130,9 +132,11 @@ list means the spec is valid.
 - a field that is neither a base field, nor a field named in the payload schema of the kind,
   nor a path that at least one current note of the kind has (payload schemas allow extra fields)
 - a `from` or `to` that is not a date, a `limit` below 1, an unknown query key
-- with `frames`: a snapshot label, a pair label or a frame that the repository does not have
+- with `frames`: a snapshot label, a pair label or a frame that the repository does not have, and a
+  snapshot or pair of a graph component that is not a key frame
+- a query filter `where.id` that is not a current note (the filter names that note, see "Answers")
 - nesting deeper than 3
-- a text that breaks the rule below
+- a text, a title or a tab title that breaks the rule below
 
 ## Text
 
@@ -141,11 +145,16 @@ The agent selects, it does not calculate. A `Text` and the `text` of a `MascotCa
 - a number with two or more digits only when the same number occurs in the summary, the payload,
   the subject or the locator of a note the block lists (`notes`, or `note` of the callout).
   Digits inside a word, an id or a hash are not numbers. `0.75` and `0.750` are the same number.
-- a pull request number (`#123`), a commit hash and a back-ticked name only when they occur in
-  those notes. This is the rule of the write gate for every model text.
+- a pull request number (`#123`), a commit hash and a back-ticked name only when those notes have
+  them, by type: "PR #123" must be a pull request of the notes, "#123" a pull request or an issue.
+  This is the typed reference check of the write gate (`check_references`, docs/adr/0180).
+- file paths, lines and code symbols only when supported by the listed notes. A cited line
+  needs a covering range (`check_code_mentions`, docs/adr/0211).
 
-Single digits are not checked. A title is checked by the write gate against the candidate notes
-for pull request numbers, commit hashes and back-ticked names.
+Single digits are not checked. The same rule holds for every heading (docs/adr/0184): the `title`
+against the notes the whole view names, a tab title against the notes its blocks name. The question
+counts for the headings too, so a heading may repeat a number the question names
+(`validate_view(..., context=[question])`). Code citations still need a listed note.
 
 ## Answers
 
@@ -153,23 +162,36 @@ An answer is a note of kind `answer` (E4) with the payload
 `{ question, title, blocks, persona, intent, model, input_key }`. `title` and `blocks` are the view spec.
 `input_key` is a hash of the thinker, its version, the models in use and the question. No view reads it.
 
+An answer with `error` and empty `blocks` says that no view could be built for the question: a model
+refused, stopped at `max_tokens`, or the view failed the check twice. Its title is "No answer could be
+built for this question". A view shows it as a short notice, "No answer yet" with the reason from
+`error`, and renders no block and no broken view. It has no `relates_to` relation. It goes stale like
+any answer, through the candidates it was derived from (`derived_from`), and then the question is
+asked again (docs/adr/0182). The note ID includes a hash of the candidate IDs, so a repeated
+refusal with new candidates has its own sources (docs/adr/0215).
+
 Relations of an answer:
 
 | Type | To | Meaning |
 |---|---|---|
 | `answers` | the question note | which question it answers |
-| `relates_to` | every note the spec names by id | what it shows |
+| `relates_to` | every note the spec names by id, also through a query filter `where.id` | what it shows |
 | `derived_from` | the question and the same notes | where it comes from |
 
 A relation belongs to the last run that stated it, and a view follows only relations of current runs.
 An answer that `answer.agent` keeps carries its relations into the new run, so they stay current.
 
 Queries are not part of the relations. A query block reads the board when it is rendered, so it
-is always up to date. An answer is **fresh** while every note it shows is current. When one of
-them is replaced, the answer is **stale**, and the next run of `answer.agent` builds a new one.
+is always up to date. An answer is **fresh** while every note it shows is current and, for a question
+with a cutoff, each graph label still points to its recorded frame (docs/adr/0214). When one of
+the notes is replaced or a graph label moves, the answer is **stale**, and the next run of
+`answer.agent` checks and rebuilds it.
 The old answer stays on the board but is not current any more. When the notes it shows are current
 again, it is kept again and no model is asked. In the export an answer is stale
-when a note it names has `"current": false`.
+when a note it names has `"current": false`. The ask page links to replaced evidence, including
+literal query IDs, and marks historical finding rows. If an export moves a graph label before
+the answer is checked again, the block still uses its recorded frame. It shows a notice if that
+frame is no longer a key snapshot or pair in the export.
 
 An answer is kept or reused only when the same version of the thinker wrote it with the same models
 (`input_key`). After a switch from `fake` to `live`, or to another model, every question is answered again.
@@ -183,13 +205,22 @@ How `answer.agent` works, for every question without a fresh answer, newest ques
 2. Otherwise retrieval collects up to 40 candidate notes (`retrieve.find`, plus up to 10 of the
    newest notes of the kinds the intent is about).
 3. One call to Claude returns the view spec. It may only name candidate ids.
-4. The spec is checked. On errors the model gets the list once. A second failure is recorded
-   as a rejection in the run, and there is no answer.
+4. The spec is bound to the question and checked (docs/adr/0183). The scope goes into every query
+   as `where.subject`. For `to`, the earlier of the query bound and `as_of` wins. A date counts
+   through the last instant of that UTC day. A named note outside the scope or after
+   `as_of` is an error, and so is a graph component without a snapshot that ends at `as_of` or
+   before. With a module scope `GraphFocus` shows that module, `ModuleMap` highlights only it, and
+   `DiffGraph` is refused. With a scope or cutoff, `AdrTimeline` needs explicit IDs and the
+   dashboard omits violations. If a named decision exists and the timeline is empty, the dashboard
+   says no decision matches the view. A reused spec is bound and checked the same way; when it fails, a new
+   view is built. On errors the model gets the list once. A second failure, or a refusal of a model,
+   is recorded as a rejection in the run and as an answer with `error` (see above). The other
+   questions are still answered.
 
 Retrieval (`retrieve.find`) uses no model and no embeddings. The order is fixed: notes whose
 subject is a module, file, persona, decision or rule named in the question, then full-text hits
 on the summaries, then notes one or two relations away. Inside each group: relevance at `as_of`,
-then the newer note, then the id.
+then the newer note, then the id. Exact matches put ranked findings first, newest snapshot and best rank first.
 
 ## `checky ask`
 
@@ -200,7 +231,11 @@ uv run checky ask <repo> "<text>" [--persona cto|developer|newcomer|architect] [
 
 The command writes the question as a note of kind `question` (thinker `ask.cli`, `valid_from` is
 the time of asking), runs `answer.agent`, writes the export again unless `--no-export`, and prints.
-The exit code is 0 also when no answer could be built. Then `error` says why.
+The command requires an existing board with a completed analysis of this repository. It reads that
+analysis's recorded frames and waits for any other writer of the board to finish. If the analysis
+did not list the answer thinker, ask adds it to the recorded list. Exit code 3 means
+the analysis is missing. An invalid date exits with code 2 before writing. Exit code 0 also covers
+a question that was recorded but could not be answered. The output's `error` says why.
 
 Current notes are the output of the last run per thinker. So every run of `ask.cli` keeps the
 questions typed before: its output is the earlier typed questions plus the new one.

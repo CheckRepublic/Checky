@@ -18,7 +18,8 @@ A review found two faults in how the runner treats a model thinker that could no
 - A thinker that can write a part of its output without a model writes that part first. In mode `off` the run is then `partial` with that part, and the reason is in `error`.
 
 ## Consequences
-- A refused answer is asked again at every invocation until it is accepted or the input changes. This costs one request, or two with the retry of the thinker, per refused item and invocation.
+- A refused item may be asked again at every invocation. The answer thinker records failures
+  so it can keep them and skip their model calls (0182 and 0215).
 - A thinker that works item by item needs the keep rule. Without it a partial run pays for every item again.
 - After a budget stop, the next invocation goes on where the run stopped.
 - The runs page shows a partial run as a run to check, because its status is not `done`.

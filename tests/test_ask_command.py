@@ -1,0 +1,328 @@
+"""``checky ask`` end to end: stub notes on a board file, the fake gateway, the real command line."""
+
+from __future__ import annotations
+
+import fcntl
+import json
+import select
+import subprocess
+import sys
+from contextlib import ExitStack
+
+import pytest
+import yaml
+from typer.testing import CliRunner
+
+from checky.board.store import Board
+from checky.cli import app
+from checky.commands.ask import write_question
+from checky.export import export_board
+from checky.llm.gateway import FakeGateway
+from checky.runner.runner import Runner
+from checky.thinkers.answer_agent import AnswerAgent
+from fixtures.build_fixture import fixture_config_dict
+from reading_stubs import StubFeed, StubSnapshot, run_stubs
+
+
+@pytest.fixture()
+def cli(shop, shop_config, tmp_path, monkeypatch):
+    """A board with the stub notes, a repo file, and a function that runs ``checky ask`` on them."""
+    board_file = tmp_path / "board.sqlite"
+    store = Board(board_file)
+    run_stubs(shop_config, store, AnswerAgent())
+    store.close()
+    repo_file = tmp_path / "shop.yaml"
+    repo_file.write_text(yaml.safe_dump(fixture_config_dict(shop["repo"], shop["cache"])), encoding="utf-8")
+    monkeypatch.setenv("CHECKY_ENV_FILE", str(tmp_path / "no.env"))  # never read a real key file
+    monkeypatch.setenv("CHECKY_RESULTS_DIR", str(tmp_path / "results"))
+    monkeypatch.setenv("CHECKY_DATA", str(tmp_path / "data"))
+    for key in ("CHECKY_LLM_MODE", "ANTHROPIC_API_KEY", "TYPESAFE_API_KEY"):
+        monkeypatch.delenv(key, raising=False)
+    # the thinkers that write the inputs are stubs here, so the catalogue the command checks is stubbed too
+    monkeypatch.setattr("checky.commands.ask.discover", lambda: [StubFeed(), StubSnapshot(), AnswerAgent()])
+
+    def run(*args):
+        return CliRunner().invoke(app, ["ask", str(repo_file), *args, "--board", str(board_file)])
+
+    run.board_file, run.repo_file, run.results = board_file, repo_file, tmp_path / "results"
+    return run
+
+
+def test_prints_one_json_object_with_the_answer(cli):
+    result = cli("Which modules depend on each other in a cycle?", "--persona", "architect", "--json", "--llm", "fake")
+    assert result.exit_code == 0, result.output
+    out = json.loads(result.stdout)
+    assert set(out) == {"question", "answer", "notes", "relations", "error", "usage"}
+    assert out["error"] is None and out["usage"] == {"input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0}
+    question, answer = out["question"], out["answer"]
+    assert question["kind"] == "question" and question["thinker"] == "ask.cli" and question["level"] == 0
+    assert question["subject"] == [{"type": "persona", "ref": "architect"}, {"type": "repo", "ref": "shop"}]
+    assert question["payload"] == {"text": "Which modules depend on each other in a cycle?", "persona": "architect",
+                                   "scope": "", "as_of": None, "intent": "question", "saved": False}
+    assert answer["kind"] == "answer" and answer["thinker"] == "answer.agent"
+    assert answer["payload"]["question"] == question["id"] and answer["payload"]["persona"] == "architect"
+    assert [b["component"] for b in answer["payload"]["blocks"]] == ["FindingList", "Table", "Text"]
+    shown = {r["to"] for r in out["relations"] if r["type"] == "relates_to"}
+    assert shown and {n["id"] for n in out["notes"]} == shown
+    assert set(answer["payload"]["blocks"][0]["notes"]) <= shown
+    assert {"from": answer["id"], "to": question["id"], "type": "answers", "selector": "", "confidence": None} in out["relations"]
+
+    store = Board(cli.board_file)
+    assert store.get(question["id"]).valid_from == question["valid_from"] and question["valid_from"].startswith("20")
+    runs = {r["thinker"]: r for r in store.runs()}
+    assert runs["ask.cli"]["type"] == "feeder" and runs["ask.cli"]["output_ids"] == [question["id"]]
+    assert runs["ask.cli"]["status"] == "done" and runs["answer.agent"]["output_ids"] == [answer["id"]]
+    store.close()
+    exported = json.loads((cli.results / "shop" / "notes" / "answer.json").read_text())
+    assert [(n["id"], n["current"]) for n in exported["notes"]] == [(answer["id"], True)]
+    assert question["id"] in {n["id"] for n in json.loads((cli.results / "shop" / "notes" / "question.json").read_text())["notes"]}
+
+
+def test_two_typed_questions_in_a_row_both_stay_current(cli):
+    first = json.loads(cli("Which modules depend on each other in a cycle?", "--json", "--llm", "fake").stdout)
+    second = json.loads(cli("Where is the hotspot in orders?", "--json", "--llm", "fake").stdout)
+    assert first["error"] is None and second["error"] is None
+    asked = [first["question"]["id"], second["question"]["id"]]
+
+    store = Board(cli.board_file)
+    assert {n.id for n in store.notes("question")} == set(asked)  # the second run did not replace the first question
+    runs = [r for r in store.runs() if r["thinker"] == "ask.cli"]
+    assert [r["output_ids"] for r in runs] == [asked[:1], sorted(asked)]  # each run keeps the questions before it
+    answers = {n.payload["question"]: n for n in store.notes("answer")}
+    assert set(answers) == set(asked)
+    kept = answers[asked[0]]
+    assert kept.id == first["answer"]["id"] and second["answer"]["id"] == answers[asked[1]].id  # kept, not built again
+    # the relations of the kept answer belong to the current run of answer.agent, so every read still follows them
+    assert [r.to_json() for r in store.outgoing(kept.id)] == first["relations"]
+    assert [r.src for r in store.incoming(asked[0], "answers")] == [kept.id]
+    store.close()
+    exported = json.loads((cli.results / "shop" / "notes" / "question.json").read_text())["notes"]
+    assert {n["id"] for n in exported if n["current"]} == set(asked)
+    exported = json.loads((cli.results / "shop" / "relations.json").read_text())
+    relations = exported["relations"] if isinstance(exported, dict) else exported
+    assert {r["to"] for r in relations if r["type"] == "answers"} == set(asked)
+
+
+def test_saved_questions_of_the_feeder_and_typed_questions_are_both_answered(cli, shop_config):
+    saved = ("What should we fix first?", "1970-01-01T00:00:00Z", "cto")
+    store = Board(cli.board_file)
+    run_stubs(shop_config, store, AnswerAgent(), questions=[saved])  # as feed.config writes the saved questions of the repo file
+    store.close()
+
+    out = json.loads(cli("Which modules depend on each other in a cycle?", "--json", "--llm", "fake").stdout)
+    assert out["error"] is None
+    store = Board(cli.board_file)
+    questions = {n.thinker: n for n in store.notes("question")}
+    assert set(questions) == {"s.feed", "ask.cli"}
+    answered = {n.payload["question"] for n in store.notes("answer")}
+    assert answered == {questions["s.feed"].id, questions["ask.cli"].id}  # answer.agent sees both sources
+
+    # a second typed question: the saved one and the first typed one keep their answers
+    before = {n.id for n in store.notes("answer")}
+    store.close()
+    assert json.loads(cli("Where is the hotspot in orders?", "--json", "--llm", "fake").stdout)["error"] is None
+    store = Board(cli.board_file)
+    assert len(store.notes("question")) == 3 and before < {n.id for n in store.notes("answer")}
+    assert len(store.notes("answer")) == 3
+    store.close()
+
+
+def test_saves_scopes_and_prints_text(cli):
+    result = cli("How is orders doing?", "--scope", "module:orders", "--as-of", "2025-06-01", "--save", "--llm", "fake",
+                 "--no-export")
+    assert result.exit_code == 0, result.output
+    assert "Question: How is orders doing?" in result.stdout and "Answer: How is orders doing?" in result.stdout
+    assert "1. FindingList" in result.stdout and "notes of metric.value" in result.stdout
+    assert not cli.results.exists()
+    store = Board(cli.board_file)
+    [question] = store.notes("question")
+    assert question.payload["saved"] is True and question.payload["scope"] == "module:orders"
+    assert question.subject == [{"type": "repo", "ref": "shop"}]  # no persona given: the agent decides
+    [answer] = store.notes("answer")
+    assert answer.payload["persona"] in ("cto", "developer", "newcomer", "architect")
+    shown = store.get_many(r.dst for r in store.outgoing(answer.id, "relates_to"))
+    assert shown and all(n.valid_from <= "2025-06-01" for n in shown)  # as of that day the later snapshot did not exist
+    store.close()
+
+
+def test_the_export_marks_what_a_stale_answer_still_shows(cli, shop_config):
+    assert cli("Which modules depend on each other in a cycle?", "--json", "--llm", "fake").exit_code == 0
+    store = Board(cli.board_file)
+    # A ranked finding is replaced and the agent does not run. It stays in the catalogue, as with
+    # "--only": a thinker that is left out of the catalogue would not be live, and its answer would leave the view.
+    runner = Runner(shop_config, store, gateway=FakeGateway(), log=lambda _line: None, only={"s.feed", "s.snapshot"},
+                    thinkers=[StubFeed(), StubSnapshot(score=0.43), AnswerAgent()])
+    runner.run()
+    export_board(shop_config, store, runner.frames, cli.results)
+    store.close()
+    ranked = json.loads((cli.results / "shop" / "notes" / "finding.ranked.json").read_text())["notes"]
+    stale = [n for n in ranked if not n["current"]]
+    assert len(ranked) == 5 and len(stale) == 1 and stale[0]["payload"]["score"] == 0.42
+    [answer] = json.loads((cli.results / "shop" / "notes" / "answer.json").read_text())["notes"]
+    assert answer["current"] and stale[0]["id"] in answer["payload"]["blocks"][0]["notes"]
+
+
+def test_exit_code_zero_and_an_error_when_no_answer_can_be_built(cli):
+    result = cli("What should we fix first?", "--json", "--llm", "off")
+    assert result.exit_code == 0, result.output
+    out = json.loads(result.stdout)
+    assert out["answer"] is None and out["notes"] == [] and out["relations"] == []
+    assert out["question"]["payload"]["text"] == "What should we fix first?"
+    assert "answer.agent skipped" in out["error"] and "switched off" in out["error"]
+
+
+def test_a_question_without_a_usable_view_is_reported_as_an_error(cli, monkeypatch):
+    from checky.llm.gateway import ModelResult
+
+    class NoView(FakeGateway):
+        def claude(self, **kwargs):
+            return ModelResult({"view": "not json"}, model="fake-claude", input_tokens=100, output_tokens=20, provider="fake")
+
+    monkeypatch.setattr("checky.commands.ask.build_gateway", lambda _mode: NoView())
+    out = json.loads(cli("What should we fix first?", "--json", "--llm", "fake").stdout)
+    # the note that remembers the failure is returned, and the caller sees an error, not an empty view
+    assert out["error"].startswith("the view spec failed the check twice")
+    assert out["answer"]["payload"]["blocks"] == [] and out["usage"]["input_tokens"] == 200
+    text = cli("What should we fix first?", "--llm", "fake").output
+    assert "No answer: the view spec failed the check twice" in text and "Answer:" not in text
+
+
+def test_refuses_an_unknown_persona(cli):
+    result = cli("What should we fix first?", "--persona", "pirate", "--json", "--llm", "fake")
+    assert result.exit_code == 2 and "unknown persona pirate" in result.output
+    result = cli("What should we fix first?", "--as-of", "last week", "--llm", "fake")
+    assert result.exit_code == 2 and "--as-of must be" in result.output
+
+@pytest.mark.parametrize("date", ["2026-11-31", "2026-11-30T24:00:00Z"])
+def test_invalid_calendar_date_writes_nothing(cli, date):
+    before = cli.board_file.read_bytes()
+    result = cli("What should we fix first?", "--as-of", date, "--llm", "fake")
+    assert result.exit_code == 2 and "--as-of must be a valid date" in result.output
+    assert cli.board_file.read_bytes() == before and not cli.results.exists()
+
+
+def test_legacy_invalid_as_of_does_not_stop_later_questions(cli, shop_config):
+    store = Board(cli.board_file)
+    question, error = write_question(shop_config, store, "What is wrong in billing?", as_of="2026-11-31")
+    store.close()
+    assert question and error is None
+    out = json.loads(cli("Which files are hotspots?", "--json", "--llm", "fake").stdout)
+    assert out["error"] is None and out["answer"]
+
+
+@pytest.mark.parametrize("case", ["missing", "empty", "ask-only", "other-repo"])
+def test_ask_requires_analysis_and_preserves_existing_export(cli, case, shop_config, tmp_path):
+    assert cli("One question", "--json", "--llm", "fake").exit_code == 0
+    manifest = cli.results / "shop" / "manifest.json"
+    exported = manifest.read_bytes()
+    absent = tmp_path / "missing" / "board.sqlite"
+    if case == "missing":
+        board_path = absent
+    elif case == "other-repo":
+        board_path = cli.board_file
+        store = Board(board_path)
+        store.set_meta("repo", "someone-else")
+        store.close()
+    else:
+        board_path = tmp_path / f"{case}.sqlite"
+        store = Board(board_path)
+        if case == "ask-only":
+            store.set_meta("repo", shop_config.name)
+            store.set_meta("frames", [{"key": "repo", "type": "repo", "label": "repo"}])
+            write_question(shop_config, store, "An earlier question")
+        store.close()
+    before = board_path.read_bytes() if board_path.is_file() else None
+    result = CliRunner().invoke(app, ["ask", str(cli.repo_file), "What should we fix?", "--json", "--llm", "fake",
+                                      "--board", str(board_path)])
+    assert result.exit_code == 3 and "No completed analysis for shop" in result.stderr
+    assert result.stdout == "" and manifest.read_bytes() == exported
+    if before is None:
+        assert not absent.parent.exists()
+    else:
+        assert board_path.read_bytes() == before
+        assert not board_path.with_name(f"{board_path.name}-wal").exists()
+        assert not board_path.with_name(f"{board_path.name}-shm").exists()
+        if case != "other-repo":
+            assert not board_path.with_name(f"{board_path.name}.lock").exists()
+
+
+def test_ask_uses_stored_frames_after_moving_refs(cli, tmp_path):
+    store = Board(cli.board_file)
+    frames = store.get_meta("frames")
+    thinkers = [*store.get_meta("thinkers"), "existing.analysis.thinker"]
+    store.set_meta("thinkers", thinkers)
+    store.close()
+
+    config = yaml.safe_load(cli.repo_file.read_text())
+    clone = tmp_path / "clone"
+    subprocess.run(["git", "clone", "-q", config["path"], str(clone)], check=True)
+    head = subprocess.check_output(["git", "-C", str(clone), "rev-parse", "HEAD"], text=True).strip()
+    subprocess.run(["git", "-C", str(clone), "update-ref", "refs/heads/main", f"{head}^"], check=True)
+    config["path"] = str(clone)
+    cli.repo_file.write_text(yaml.safe_dump(config))
+    result = cli("What should we fix first?", "--json", "--llm", "fake")
+    assert result.exit_code == 0 and json.loads(result.stdout)["answer"]
+    store = Board(cli.board_file)
+    try:
+        assert store.get_meta("frames") == frames
+        assert store.get_meta("thinkers") == thinkers
+    finally:
+        store.close()
+    manifest = json.loads((cli.results / "shop" / "manifest.json").read_text())
+    assert next(s for s in manifest["snapshots"] if s["label"] == "head")["commit"] == head
+
+
+def test_run_and_three_processes_share_a_lock_and_publish_whole_answers(cli):
+    base = [sys.executable, "-m", "checky.cli"]
+    repo_options = ["--board", str(cli.board_file), "--llm", "fake"]
+    subprocess.run([*base, "run", str(cli.repo_file), *repo_options, "--only", "feed.config,feed.git",
+                    "--no-export"], check=True, capture_output=True, timeout=30)
+    questions = ["What is wrong in billing?", "Where are the hotspots?", "What changed since March?"]
+    commands = [[*base, "ask", str(cli.repo_file), text, *repo_options, "--json"] for text in questions]
+    commands.append([*base, "run", str(cli.repo_file), *repo_options, "--only", "feed.config,feed.git"])
+    with ExitStack() as cleanup:
+        with cli.board_file.with_name(f"{cli.board_file.name}.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            processes = []
+            for command in commands:
+                proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                cleanup.callback(proc.wait)
+                cleanup.callback(proc.kill)
+                processes.append(proc)
+            for proc in processes:
+                assert select.select([proc.stderr], [], [], 15)[0], "the child did not wait on the board lock"
+                assert proc.stderr.readline() == "Waiting for another command on shop.\n"
+        results = [proc.communicate(timeout=30) for proc in processes]
+        assert [proc.returncode for proc in processes] == [0, 0, 0, 0], results
+    answers = [json.loads(stdout) for stdout, _ in results[:3]]
+    expected = {out["question"]["id"]: out["answer"]["id"] for out in answers}
+    assert len(expected) == 3
+    store = Board(cli.board_file)
+    try:
+        assert {n.id for n in store.notes("question") if n.thinker == "ask.cli"} == set(expected)
+        assert {n.payload["question"]: n.id for n in store.notes("answer") if n.payload["question"] in expected} == expected
+    finally:
+        store.close()
+    out = cli.results / "shop"
+    assert not (cli.results / ".shop.new").exists() and not (cli.results / ".shop.old").exists()
+    assert json.loads((out / "manifest.json").read_text())["repo"] == "shop"
+    exported = json.loads((out / "notes" / "answer.json").read_text())["notes"]
+    assert {n["payload"]["question"]: n["id"] for n in exported
+            if n["current"] and n["payload"]["question"] in expected} == expected
+
+
+def test_ask_registers_the_answer_thinker_on_an_earlier_board(cli):
+    with ExitStack() as cleanup:
+        store = Board(cli.board_file)
+        cleanup.callback(store.close)
+        frames = store.get_meta("frames")
+        thinkers = [t for t in store.get_meta("thinkers") if t != "answer.agent"]
+        store.set_meta("thinkers", thinkers)
+
+        result = cli("What should we fix first?", "--json", "--llm", "fake")
+        assert result.exit_code == 0, result.output
+        out = json.loads(result.stdout)
+        assert out["error"] is None and out["answer"]["payload"]["blocks"]
+        assert store.get_meta("frames") == frames
+        assert store.get_meta("thinkers") == [*thinkers, "answer.agent"]
+        assert [r.src for r in store.incoming(out["question"]["id"], "answers")] == [out["answer"]["id"]]

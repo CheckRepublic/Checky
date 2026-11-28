@@ -8,11 +8,13 @@ from __future__ import annotations
 import importlib
 import json
 import pkgutil
+from contextlib import closing
 from pathlib import Path
 
 import typer
 
 from checky import kinds
+from checky.board.lock import board_lock
 from checky.board.store import Board
 from checky.config import board_path, load_env, load_repo
 from checky.export import export_board
@@ -45,19 +47,20 @@ def run(
         typer.echo(f"{err}. Run with --llm off or --llm fake.")
         raise typer.Exit(2) from err
     typer.echo(f"models: {gateway.mode}")
-    store = Board(board or board_path(cfg.name))
-    runner = Runner(cfg, store, gateway=gateway, max_stage=max_stage,
-                    only=set(only.split(",")) if only else None, log=typer.echo)
-    report = runner.run()
-    failed = [r for r in report if r["status"] == "failed"]
-    tokens_in = sum(r["input_tokens"] for r in report)
-    tokens_out = sum(r["output_tokens"] for r in report)
-    cost = sum(r["cost_usd"] for r in report)
-    typer.echo(f"{len(report)} runs, {len(failed)} failed, tokens in {tokens_in} out {tokens_out}, cost {cost:.4f} USD")
-    if export:
-        out = export_board(cfg, store, runner.frames, results)
-        typer.echo(f"exported to {out}")
-    store.close()
+    path = board or board_path(cfg.name)
+    with board_lock(path, lambda: typer.echo(f"Waiting for another command on {cfg.name}.", err=True)), closing(Board(path)) as store:
+        runner = Runner(cfg, store, gateway=gateway, max_stage=max_stage,
+                        only=set(only.split(",")) if only else None, log=typer.echo)
+        store.set_meta("repo", cfg.name)
+        report = runner.run()
+        failed = [r for r in report if r["status"] == "failed"]
+        tokens_in = sum(r["input_tokens"] for r in report)
+        tokens_out = sum(r["output_tokens"] for r in report)
+        cost = sum(r["cost_usd"] for r in report)
+        typer.echo(f"{len(report)} runs, {len(failed)} failed, tokens in {tokens_in} out {tokens_out}, cost {cost:.4f} USD")
+        if export:
+            out = export_board(cfg, store, runner.frames, results)
+            typer.echo(f"exported to {out}")
     if failed:
         raise typer.Exit(1)
 
@@ -66,9 +69,9 @@ def run(
 def export_cmd(repo: str, board: Path | None = None, results: Path | None = None) -> None:
     """Write results/<repo>/ from an existing board."""
     cfg = load_repo(repo)
-    store = Board(board or board_path(cfg.name))
-    typer.echo(f"exported to {export_board(cfg, store, None, results)}")  # frames as the runs recorded them
-    store.close()
+    path = board or board_path(cfg.name)
+    with board_lock(path, lambda: typer.echo(f"Waiting for another command on {cfg.name}.", err=True)), closing(Board(path)) as store:
+        typer.echo(f"exported to {export_board(cfg, store, None, results)}")  # frames as the runs recorded them
 
 
 @app.command()

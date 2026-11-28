@@ -15,15 +15,123 @@ from dataclasses import dataclass
 from typing import Any
 
 from checky import kinds
-from checky.board.gate import check_references, note_text
+from checky.board.gate import check_code_mentions, check_references, note_text
 from checky.board.model import Frame, Note
+from checky.board.relevance import upper_bound
 
 MAX_DEPTH = 3  # blocks inside Stack and Tabs count, the top level is depth 1
 MARKS = ("line", "bar")
 BASE_FIELDS = ("summary", "valid_from", "status", "level", "confidence", "id", "subject", "subject.ref")
 QUERY_KEYS = ("kind", "where", "from", "to", "frame", "limit")
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}Z)?$")
-_NUMBER = re.compile(r"(?<![\w.])\d+(?:\.\d+)?(?!\w)")  # not the digits inside an id, a hash or a name
+# A number with what stands around it: a currency before it ("USD 42", "$42") and the letters directly behind
+# it ("42ms", "120Mbps", "37x"). Not the digits inside an id or a name: "v2", "n_12ab" (docs/adr/0222).
+# The digits may be grouped by thousands: "1,200" and "11,152" are one number each. A sign directly before the
+# quantity belongs to it ("-$1,200", "-0.12"). The hyphen of a range or a date is no sign ("10-12").
+_NUMBER = re.compile(r"(?<![\w.])([-+\u2212])?(?:(USD|EUR|GBP|CHF)[ \u00a0]?|([$€£])[ \u00a0]?)?"
+                     r"(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)([A-Za-z]+)?(?!\w)")
+_MONEY = {"USD": "USD", "EUR": "EUR", "GBP": "GBP", "CHF": "CHF", "$": "USD", "€": "EUR", "£": "GBP"}
+_HEX = re.compile(r"[0-9a-f]{7,40}")  # Git writes a hash in lower case: "500000B" is bytes, not a hash
+# Units of measure, in the spellings a text uses, with one name each. A unit may also stand after a blank.
+# Time, percent and money are read in any case.
+_UNITS = {
+    "ms": "ms", "msec": "ms", "millisecond": "ms", "milliseconds": "ms",
+    "s": "s", "sec": "s", "secs": "s", "second": "s", "seconds": "s",
+    "min": "min", "mins": "min", "minute": "min", "minutes": "min",
+    "h": "h", "hr": "h", "hrs": "h", "hour": "h", "hours": "h",
+    "d": "d", "day": "d", "days": "d", "week": "w", "weeks": "w", "month": "mo", "months": "mo",
+    "year": "y", "years": "y", "percent": "%", "pct": "%",
+    "usd": "USD", "dollar": "USD", "dollars": "USD", "eur": "EUR", "euro": "EUR", "euros": "EUR",
+    "cent": "cent", "cents": "cent",
+    "byte": "B", "bytes": "B", "kilobyte": "kB", "kilobytes": "kB", "megabyte": "MB", "megabytes": "MB",
+    "gigabyte": "GB", "gigabytes": "GB", "terabyte": "TB", "terabytes": "TB",
+    "bit": "bit", "bits": "bit", "kilobit": "kbit", "kilobits": "kbit", "megabit": "Mbit", "megabits": "Mbit",
+    "gigabit": "Gbit", "gigabits": "Gbit",
+}
+# Short size units keep their case: "MB" is megabytes and "Mb" is megabits, eight times less. A spelling that
+# is neither ("mb") stays as it is written and matches only itself.
+_SIZES = {"B": "B", "kB": "kB", "KB": "kB", "MB": "MB", "GB": "GB", "TB": "TB",
+          "kb": "kbit", "Kb": "kbit", "Mb": "Mbit", "Gb": "Gbit"}
+_UNIT_WORD = re.compile(r"[ \u00a0]?(%)|[ \u00a0]([A-Za-z]+)(?![\w-])")
+
+
+def _unit(word: str, attached: bool) -> str:
+    """The one name of a unit of measure. A word after a blank that is no unit of measure is no unit ("23
+    commits"). Letters directly behind the digits are a unit in any case, by their own spelling ("37x")."""
+    if word in _SIZES:
+        return _SIZES[word]
+    if attached and word.lower() in ("st", "nd", "rd", "th"):
+        return ""  # "22nd" and "99.4th" are the numbers 22 and 99.4
+    return _UNITS.get(word.lower(), word if attached else "")
+
+
+def numbers(text: str) -> list[tuple[str, str]]:
+    """Every number of a text with its unit, or "" when it has none.
+
+    The unit is what stands directly behind the digits ("42ms", "120Mbps", "37x"), or a unit of measure after
+    a blank ("42 milliseconds", "5 percent"), or a currency before the number ("USD 42", "$42"). Units of
+    measure get one name, so "42 ms" and "42ms" are the same and "42 seconds" is another. A word that is no
+    unit of measure ("23 commits") is no unit. A commit hash that starts with digits is no number. Digits
+    grouped by thousands are one number, returned without the commas ("1,200" as "1200"). A sign directly
+    before the quantity stays in front of the value ("-1200", "+5")."""
+    return [(value, unit) for _, value, unit in _quantities(text)]
+
+
+# A change that a note recorded with its direction: the payload field "delta", as the flattened text holds it
+_DELTA = re.compile(r"^\w*delta\w*:(-?\d+(?:\.\d+)?)$", re.MULTILINE | re.IGNORECASE)
+_RISE = r"increas(?:e|ed|es|ing)|rose|ris(?:e|es|en|ing)|grew|grow(?:s|n|ing)?|climb(?:ed|s)?|gain(?:ed|s)?|up|higher"
+_FALL = (r"decreas(?:e|ed|es|ing)|fell|fall(?:s|en|ing)?|drop(?:ped|s)?|shrank|shrink(?:s)?|declin(?:e|ed|es)|"
+         r"reduc(?:e|ed|es)|lost|down|lower")
+_DIRECTION = re.compile(rf"\b(?:({_RISE})|({_FALL}))\s+by\s+(?:about\s+|around\s+|roughly\s+|nearly\s+)?$", re.IGNORECASE)
+
+
+def direction_problem(text: str, haystack: str) -> str | None:
+    """A text that says "rose by N" or "fell by N" needs one change of that size and direction in its notes.
+
+    A change is what a note records with a sign: the payload field ``delta`` and every quantity written with
+    "+" or "-" ("-38%", "+2%"). A value before or after a change is no change: "20" in "fell from 32 to 20"
+    does not vouch for "by 20". When the notes hold a rise and a fall of the same size, the sentence could
+    mean either, and it is refused too. Only the wording with "by" is read."""
+    changes = {(float(value), unit) for value, unit in numbers(haystack) if value[0] in "+-"}
+    changes |= {(float(value), "") for value in _DELTA.findall(haystack)}
+    for start, number, unit in _quantities(text):
+        said = _DIRECTION.search(text[max(0, start - 40):start])
+        value = abs(float(number))  # the word states the direction, also before a number with a sign ("by +20")
+        if not said or not value:
+            continue
+        rise, fall = (value, unit) in changes, (-value, unit) in changes
+        stated = f"{number.lstrip('+-')}{unit}"
+        if not rise and not fall:
+            return (f"states a change by {stated}, and no listed note records a change of that size: "
+                    "state the values before and after instead")
+        if rise and fall:
+            return (f"states a change by {stated}, and the listed notes record a rise and a fall of that size: "
+                    "state the values before and after instead")
+        if said.group(1) and not rise:
+            return f"states a rise by {stated}, and the listed notes record a fall by that amount"
+        if said.group(2) and not fall:
+            return f"states a fall by {stated}, and the listed notes record a rise by that amount"
+    return None
+
+
+def _quantities(text: str) -> list[tuple[int, str, str]]:
+    """Position, value and unit of every number of a text (see ``numbers``)."""
+    found = []
+    for match in _NUMBER.finditer(text):
+        sign, code, symbol, value, attached = match.groups()
+        known = bool(attached) and (attached in _SIZES or attached.lower() in _UNITS)
+        if attached and not known and _HEX.fullmatch(value + attached):
+            continue  # "1234abc" is a hash, and the write gate checks hashes
+        value = {"+": "+", "-": "-", "\u2212": "-"}.get(sign or "", "") + value.replace(",", "")
+        unit = _unit(attached, attached=True) if attached else ""
+        if not unit:
+            word = _UNIT_WORD.match(text, match.end())
+            if word:
+                unit = "%" if word.group(1) else _unit(word.group(2), attached=False)
+        # a currency before the number and a scale behind it belong together: "$42k" is not "€42k"
+        money = _MONEY.get(code or symbol or "", "")
+        found.append((match.start(), value, f"{money} {unit}" if money and unit and unit != money else unit or money))
+    return found
 
 
 @dataclass(frozen=True)
@@ -76,7 +184,7 @@ COMPONENTS: dict[str, Component] = {
         {"pair": Prop("pair", required=False)},
     ),
     "AdrTimeline": Component(
-        "Architecture decisions in order of time (default: all of them).",
+        "Architecture decisions in order of time. List note ids for a scoped question or a cutoff.",
         {"notes": Prop("notes", required=False, kind="adr")},
     ),
     "CodeExcerpt": Component("The lines of code of one code.span note.", {"note": Prop("note", kind="code.span")}),
@@ -216,7 +324,10 @@ def run_query(board: Any, query: dict[str, Any], frames: Iterable[Frame] = ()) -
 
 
 def named_notes(spec: Any) -> list[str]:
-    """Every note id a view spec names, in the order of the blocks, each once."""
+    """Every note id a view spec names, in the order of the blocks, each once.
+
+    A query with an equality filter on "id" selects that one note, so it names it too (docs/adr/0183).
+    """
     return list(dict.fromkeys(_walk_ids(spec.get("blocks") if isinstance(spec, dict) else None)))
 
 
@@ -232,6 +343,9 @@ def _walk_ids(blocks: Any) -> Iterator[str]:
                 yield value
             elif prop.type == "notes" and isinstance(value, list):
                 yield from (v for v in value if isinstance(v, str))
+            elif prop.type == "query" and isinstance(value, dict) and isinstance(value.get("where"), dict):
+                if isinstance(value["where"].get("id"), str):
+                    yield value["where"]["id"]
             elif prop.type == "blocks":
                 yield from _walk_ids(value)
             elif prop.type == "tabs" and isinstance(value, list):
@@ -239,46 +353,173 @@ def _walk_ids(blocks: Any) -> Iterator[str]:
                     yield from _walk_ids(tab.get("blocks") if isinstance(tab, dict) else None)
 
 
-def check_text(text: str, notes: list[Note]) -> str | None:
+def check_text(text: str, notes: list[Note], context: Iterable[Note] = ()) -> str | None:
     """A text selects, it does not calculate: its numbers and names must come from the notes it lists.
 
-    Every number with two or more digits must occur, with the same value, in the flattened text
-    of the listed notes. Pull request numbers, commit hashes and back-ticked names follow the
-    rule of the write gate (``check_references``).
+    Every number with two or more digits must occur, with the same value and the same unit, in the
+    flattened text of the listed notes: "42ms" in a note vouches for "42ms" and "42 ms", not for "42",
+    "42s" or "42 seconds" (``numbers``).
+    Pull request numbers, commit hashes and back-ticked names follow the
+    rule of the write gate. Code references need listed evidence even if the question mentions them.
     """
-    haystack = "\n".join(note_text(n) for n in notes)
-    known = {float(number) for number in _NUMBER.findall(haystack)}
-    for number in _NUMBER.findall(text):
-        if sum(c.isdigit() for c in number) >= 2 and float(number) not in known:
-            return f"states the number {number}, which no listed note contains"
-    return check_references([text], notes)
+    with_context = [*notes, *context]
+    haystack = "\n".join(note_text(n) for n in with_context)
+    known = {(float(number), unit) for number, unit in numbers(haystack)}
+    for number, unit in numbers(text):
+        value = float(number)
+        # a number without a sign may state the size of a negative value of a note ("fell by 0.12" for -0.12).
+        # A number with a sign must have that sign in a note: "+$1,200" is not "-$1,200".
+        wanted = {value} if number[0] in "+-" else {value, -value}
+        if sum(c.isdigit() for c in number) >= 2 and not any((v, unit) in known for v in wanted):
+            return f"states the number {number}{unit}, which no listed note contains"
+    return (direction_problem(text, haystack) or check_references([text], with_context)
+            or check_code_mentions([text], notes))
 
 
-def validate_view(spec: Any, board: Any, frames: Iterable[Frame] | None = None) -> list[str]:
+def validate_view(spec: Any, board: Any, frames: Iterable[Frame] | None = None, context: Iterable[Note] = ()) -> list[str]:
     """Check a view spec against the catalogue, the kind schemas and the board. Returns the errors.
 
     ``board`` needs ``get``, ``get_many`` and ``notes``. With ``frames`` the snapshot, pair and
-    frame labels are checked too.
+    frame labels are checked too. A visible heading follows the rule of a Text: the title against the
+    notes the whole view names, a tab title against the notes its blocks name. ``context`` are notes
+    whose numbers and typed references a heading may repeat, for example from the question.
     """
-    check = _Check(board, None if frames is None else list(frames))
+    check = _Check(board, None if frames is None else list(frames), list(context))
     if not isinstance(spec, dict):
         return ["the view spec must be an object with title and blocks"]
     for key in sorted(set(spec) - {"title", "blocks"}):
         check.error("view", f"unknown key {key}")
     if not isinstance(spec.get("title"), str) or not spec["title"].strip():
         check.error("title", "must be a text")
+    else:
+        check.heading(spec["title"], spec.get("blocks"), "title")
     check.blocks(spec.get("blocks"), "blocks", 1)
     return check.errors
 
 
+def bind_view(spec: Any, scope: str | None, as_of: str | None) -> list[str]:
+    """Write the scope and the cutoff of a question into every query of a spec. Returns the conflicts.
+
+    The scope "type:ref" becomes ``where.subject`` and ``as_of`` becomes the bound ``to`` (the earlier
+    one wins when the query has a bound). A query that names another subject is a conflict: it is
+    left as it is and named in the errors (docs/adr/0183).
+    """
+    from checky.retrieve import parse_scope  # retrieve reads this module
+
+    errors: list[str] = []
+    wanted = parse_scope(scope)
+    for path, block in _blocks(spec.get("blocks") if isinstance(spec, dict) else None, "blocks"):
+        query = block.get("query")
+        if not isinstance(query, dict):
+            continue
+        if wanted:
+            where = query.get("where") if isinstance(query.get("where"), dict) else {}
+            ref = f"{wanted[0]}:{wanted[1]}"
+            if where.get("subject", ref) != ref:
+                errors.append(f"{path}.query.where: the question is about {ref}, the query reads {where['subject']}")
+                continue
+            query["where"] = {**where, "subject": ref}
+        if as_of:
+            to = query.get("to", as_of)
+            if isinstance(to, str) and _DATE.fullmatch(to):
+                try:
+                    query["to"] = to if upper_bound(to) <= upper_bound(as_of) else as_of
+                except ValueError:
+                    errors.append(f"{path}.query.to: the bound and cutoff must be valid dates")
+    return errors
+
+
+def bounds_errors(spec: Any, board: Any, frames: Iterable[Frame], scope: str | None, as_of: str | None) -> list[str]:
+    """What a view shows outside the scope or after the cutoff of its question (docs/adr/0183).
+
+    Every named note must be about the subject of the scope and valid at ``as_of``. With ``as_of`` a graph
+    component needs a snapshot (or pair) that ends at the cutoff or before, because its default is the
+    latest. With a module scope GraphFocus shows that module, ModuleMap highlights only it, and DiffGraph,
+    which shows every module, is refused.
+    """
+    from checky.retrieve import in_scope, parse_scope  # retrieve reads this module
+
+    wanted, frames = parse_scope(scope), list(frames)
+    errors: list[str] = []
+    for note in board.get_many(named_notes(spec)):
+        if not in_scope(note, wanted):
+            errors.append(f"note {note.id} is not about {wanted[0]}:{wanted[1]}")  # type: ignore[index]
+        elif as_of and note.valid_from[: len(as_of)] > as_of:
+            errors.append(f"note {note.id} is from {note.valid_from[:10]}, after the cutoff {as_of}")
+    graph_frames = {(f.type, f.label): f for f in frames if f.key_frame}
+    for path, block in _blocks(spec.get("blocks") if isinstance(spec, dict) else None, "blocks"):
+        name = block.get("component")
+        if (wanted or as_of) and name == "AdrTimeline" and not (isinstance(block.get("notes"), list) and block["notes"]):
+            errors.append(f"{path}: AdrTimeline needs decision note ids for a scope or cutoff")
+        if as_of and isinstance(name, str) and name in _GRAPH_PROPS:
+            prop = _GRAPH_PROPS[name]
+            label = block.get(prop)
+            frame = graph_frames.get((prop, label)) if isinstance(label, str) else None
+            date = frame.date if frame else None
+            if date is None:
+                errors.append(f"{path}: {name} needs a {'pair' if name == 'DiffGraph' else 'snapshot'} that ends "
+                              f"at the cutoff {as_of} or before, its default is the latest")
+            elif date[: len(as_of)] > as_of:
+                errors.append(f"{path}: {label} is from {date[:10]}, after the cutoff {as_of}")
+        if wanted and wanted[0] == "module":
+            if name == "GraphFocus" and block.get("module") != wanted[1]:
+                errors.append(f"{path}: the question is about the module {wanted[1]}, not {block.get('module')}")
+            elif name == "ModuleMap" and block.get("highlight") != [wanted[1]]:
+                errors.append(f"{path}: ModuleMap must highlight only the module {wanted[1]} of the question")
+            elif name == "DiffGraph":
+                errors.append(f"{path}: DiffGraph shows every module, the question is about {wanted[1]} only")
+    return errors
+
+
+_GRAPH_PROPS = {"ModuleMap": "snapshot", "GraphFocus": "snapshot", "DiffGraph": "pair"}
+
+
+def graph_frame_keys(frames: Iterable[Frame]) -> dict[str, str]:
+    """The key frame behind each graph label."""
+    return {f"{f.type}:{f.label}": f.key for f in frames if f.key_frame and f.type in ("snapshot", "pair")}
+
+
+def named_graph_frames(spec: dict[str, Any], frames: dict[str, str]) -> dict[str, str | None]:
+    """The key frames which the explicitly named graphs resolve to."""
+    bindings = {}
+    for _, block in _blocks(spec.get("blocks"), "blocks"):
+        name = block.get("component")
+        prop = _GRAPH_PROPS.get(name) if isinstance(name, str) else None
+        label = block.get(prop) if prop else None
+        if isinstance(label, str):
+            ref = f"{prop}:{label}"
+            bindings[ref] = frames.get(ref)
+    return bindings
+
+
+def _blocks(blocks: Any, path: str) -> Iterator[tuple[str, dict[str, Any]]]:
+    """Every block of a spec with its path, nested ones too."""
+    for index, block in enumerate(blocks if isinstance(blocks, list) else []):
+        if not isinstance(block, dict):
+            continue
+        here = f"{path}[{index}]"
+        yield here, block
+        yield from _blocks(block.get("blocks"), f"{here}.blocks")
+        for number, tab in enumerate(block.get("tabs") if isinstance(block.get("tabs"), list) else []):
+            if isinstance(tab, dict):
+                yield from _blocks(tab.get("blocks"), f"{here}.tabs[{number}].blocks")
+
+
 class _Check:
-    def __init__(self, board: Any, frames: list[Frame] | None):
-        self.board, self.frames = board, frames
+    def __init__(self, board: Any, frames: list[Frame] | None, context: list[Note] | None = None):
+        self.board, self.frames, self.context = board, frames, context or []
         self.current = CurrentNotes(board)
         self.errors: list[str] = []
 
     def error(self, path: str, message: str) -> None:
         self.errors.append(f"{path}: {message}")
+
+    def heading(self, text: str, blocks: Any, path: str) -> None:
+        """A title or tab title may state only what the notes below it, or the context, contain."""
+        ids = list(dict.fromkeys(_walk_ids(blocks)))
+        reason = check_text(text, self.board.get_many(ids), self.context)
+        if reason:
+            self.error(path, reason)
 
     def blocks(self, value: Any, path: str, depth: int) -> None:
         if not isinstance(value, list):
@@ -309,7 +550,7 @@ class _Check:
                 self.prop(block[name], prop, f"{path}.{name}", depth, kind)
         if isinstance(block.get("text"), str) and "text" in component.props:
             listed = block.get("notes") if "notes" in component.props else [block.get("note")]
-            ids = [i for i in listed or [] if isinstance(i, str)]
+            ids = [i for i in listed if isinstance(i, str)] if isinstance(listed, list) else []
             reason = check_text(block["text"], self.board.get_many(ids))
             if reason:
                 self.error(f"{path}.text", reason)
@@ -349,6 +590,7 @@ class _Check:
             if not isinstance(tab, dict) or set(tab) != {"title", "blocks"} or not isinstance(tab["title"], str):
                 self.error(f"{path}[{index}]", "a tab is {title, blocks}")
             else:
+                self.heading(tab["title"], tab["blocks"], f"{path}[{index}].title")
                 self.blocks(tab["blocks"], f"{path}[{index}].blocks", depth + 1)
 
     def note(self, note_id: Any, kind: str | None, path: str) -> None:
@@ -363,6 +605,11 @@ class _Check:
             self.error(path, f"must be a {frame_type} label")
         elif self.frames is not None and not any(f.type == frame_type and f.label == value for f in self.frames):
             self.error(path, f"{value} is not a {frame_type} of this repository")
+        elif self.frames is not None and not any(f.type == frame_type and f.label == value and f.key_frame
+                                                 for f in self.frames):
+            # the dashboard draws graphs only for key snapshots and key pairs (docs/adr/0183)
+            keys = [f.label for f in self.frames if f.type == frame_type and f.key_frame]
+            self.error(path, f"{value} is a light {frame_type} without a graph, use one of: {', '.join(keys)}")
 
     def query(self, query: Any, path: str) -> str | None:
         """Check a query. Returns its kind when a view may query it, so the fields can be checked."""
@@ -387,9 +634,18 @@ class _Check:
             self.field(field, kind, f"{path}.where")
             if isinstance(value, dict | list):
                 self.error(f"{path}.where", f"the value of {field} must be text, a number, true, false or null")
+            elif field == "id":  # selects one note: it must exist and be current, like a note prop
+                self.note(value, kind, f"{path}.where.id")
         for bound in ("from", "to"):
-            if bound in query and not (isinstance(query[bound], str) and _DATE.match(query[bound])):
-                self.error(f"{path}.{bound}", "must be YYYY-MM-DD or YYYY-MM-DDTHH:MM:SSZ")
+            if bound not in query:
+                continue
+            value = query[bound]
+            try:
+                if not isinstance(value, str) or not _DATE.fullmatch(value):
+                    raise ValueError
+                upper_bound(value)
+            except ValueError:
+                self.error(f"{path}.{bound}", "must be a valid YYYY-MM-DD or YYYY-MM-DDTHH:MM:SSZ")
         if "frame" in query:
             frame = query["frame"]
             if not isinstance(frame, str) or not frame:

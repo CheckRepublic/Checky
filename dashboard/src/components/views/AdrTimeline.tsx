@@ -3,7 +3,7 @@ import { ModelText } from "@/components/ModelText";
 import { NoteLink } from "@/components/NoteLink";
 import { NoteRef } from "@/components/NoteRef";
 import { getManifest } from "@/lib/board";
-import { loadDecisions, violationsByTarget, type Decision, type DecisionLink } from "@/lib/decisions";
+import { loadDecisions, violationsByTarget, type Decision, type DecisionBounds, type DecisionLink } from "@/lib/decisions";
 import { pullRequestUrl, sourceLabel, sourceTitle } from "@/lib/drift";
 import { githubUrl, headSnapshot } from "@/lib/format";
 import { RELATION_LABEL } from "@/lib/levels";
@@ -13,8 +13,9 @@ import shared from "./views.module.css";
 
 interface AdrTimelineProps {
   repo: string;
-  /** Ids of adr notes. Without it all decisions of the export are shown. */
+  /** Ids of adr notes. An unbounded timeline can show every decision. */
   notes?: readonly string[];
+  bounds?: DecisionBounds;
 }
 
 const SLOT = 168;
@@ -121,10 +122,19 @@ function Strip({ decisions, links }: { decisions: readonly Decision[]; links: re
 const STATUS_TONE = { accepted: "core", superseded: "neutral", proposed: "neutral" } as const;
 
 /** The decisions of a repository on a time line: documented ones and derived ones, with their relations. */
-export async function AdrTimeline({ repo, notes }: AdrTimelineProps) {
-  const [{ decisions, links }, violations, manifest] = await Promise.all([loadDecisions(repo, notes), violationsByTarget(repo), getManifest(repo)]);
+export async function AdrTimeline({ repo, notes, bounds }: AdrTimelineProps) {
+  const [{ decisions, links, hasNamedDecision }, violations, manifest] = await Promise.all([
+    loadDecisions(repo, notes, bounds),
+    bounds ? null : violationsByTarget(repo),
+    getManifest(repo),
+  ]);
   if (decisions.length === 0) {
-    return <p className={shared.emptyBlock}>{notes && notes.length > 0 ? "None of the named decisions is in the export." : "The export holds no decision."}</p>;
+    // "notes" given: the view names its decisions. An empty list, or named ones outside the view, match nothing.
+    let message = "The export holds no decision.";
+    if (notes) {
+      message = notes.length === 0 || hasNamedDecision ? "No decision matches this view." : "None of the named decisions is in the export.";
+    }
+    return <p className={shared.emptyBlock}>{message}</p>;
   }
   const byId = new Map(decisions.map((decision) => [decision.note.id, decision]));
   const head = headSnapshot(manifest);
@@ -139,8 +149,10 @@ export async function AdrTimeline({ repo, notes }: AdrTimelineProps) {
           const derived = decision.origin === "derived";
           const related = links.filter((link) => link.from === decision.note.id || link.to === decision.note.id);
           // a finding belongs to one snapshot: the card shows what breaks the decision at the newest one
-          const broken = (violations.get(decision.note.id) ?? []).filter((violation) => !head || violation.frame === head.frame);
-          const fileUrl = decision.path ? (decision.note.locator?.url ?? githubUrl(manifest?.github, { commit, path: decision.path })) : null;
+          const broken = (violations?.get(decision.note.id) ?? []).filter((violation) => !head || violation.frame === head.frame);
+          const fileUrl = decision.path && !bounds?.asOf
+            ? (decision.note.locator?.url ?? githubUrl(manifest?.github, { commit, path: decision.path }))
+            : null;
           const text = (
             <dl className={styles.text}>
               <div>

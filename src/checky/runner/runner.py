@@ -177,7 +177,7 @@ def now_iso() -> str:
 class Runner:
     def __init__(self, repo: RepoConfig, board: Board, *, gateway: ModelGateway | None = None,
                  thinkers: list[Thinker] | None = None, max_stage: int = 5, only: set[str] | None = None,
-                 log: Callable[[str], None] = print):
+                 log: Callable[[str], None] = print, use_recorded_frames: bool = False):
         self.repo, self.board, self.log = repo, board, log
         self.git = GitRepo(repo.repo_path())
         self.gateway = gateway or build_gateway()
@@ -188,18 +188,25 @@ class Runner:
         if self.dropped:
             log(f"left out, an input kind has no writer: {', '.join(sorted(set(self.dropped)))}")
         self.active = [t for t in self.order if t.stage <= max_stage and (only is None or t.id in only)]
-        self.frames = resolve_frames(repo, self.git)
+        self.use_recorded_frames = use_recorded_frames
+        self.frames = ([Frame.from_json(f) for f in board.get_meta("frames")]
+                       if use_recorded_frames else resolve_frames(repo, self.git))
         self.settings: dict[str, Any] = {"ranking": load_ranking(repo)}
         self.report: list[dict[str, Any]] = []
 
     def run(self) -> list[dict[str, Any]]:
         """Run until no thinker has a new input set. Returns one report line per executed run."""
         attempted: set[str] = set()
-        # The board remembers the frames and thinkers of this analysis. Only their runs are current, and the
-        # export describes these frames. "--only" and "--max-stage" do not hide the other thinkers.
-        self.board.set_meta("frames", [f.to_json() for f in self.frames])
-        # A thinker that was left out because an input kind lost its writer is not live: its old output must go.
-        self.board.set_meta("thinkers", sorted({t.id for t in self.order} | EXTERNAL_WRITERS))
+        if not self.use_recorded_frames:
+            # The board remembers the frames and thinkers of this analysis. Only their runs are current, and the
+            # export describes these frames. "--only" and "--max-stage" do not hide the other thinkers.
+            self.board.set_meta("frames", [f.to_json() for f in self.frames])
+            # A thinker that was left out because an input kind lost its writer is not live: its old output must go.
+            self.board.set_meta("thinkers", sorted({t.id for t in self.order} | EXTERNAL_WRITERS))
+        elif any(t.id == "answer.agent" for t in self.active):
+            recorded = self.board.get_meta("thinkers")
+            if recorded and "answer.agent" not in recorded:
+                self.board.set_meta("thinkers", [*recorded, "answer.agent"])
         for _ in range(10):
             executed = 0
             for thinker in self.active:

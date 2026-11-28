@@ -70,15 +70,23 @@ function toDecision(note: Note, index: Map<string, Note>): Decision {
   };
 }
 
-/**
- * Decisions in the order of their date, with the relations between them.
- * With ids, only these decisions are returned, still ordered by date.
- */
-export async function loadDecisions(repo: string, ids?: readonly string[]): Promise<{ decisions: Decision[]; links: DecisionLink[] }> {
+export interface DecisionBounds {
+  scope?: string;
+  asOf?: string;
+}
+
+/** Decisions in date order, with relations between the decisions shown. */
+export async function loadDecisions(
+  repo: string, ids?: readonly string[], bounds?: DecisionBounds,
+): Promise<{ decisions: Decision[]; links: DecisionLink[]; hasNamedDecision: boolean }> {
   const [notes, index, relations] = await Promise.all([getNotes(repo, "adr"), getNoteIndex(repo), getRelations(repo)]);
-  const wanted = ids && ids.length > 0 ? new Set(ids) : null;
+  const wanted = ids || bounds ? new Set(ids) : null;
+  const { scope, asOf } = bounds ?? {};
+  const cutoff = asOf ? Date.parse(asOf.length === 10 ? `${asOf}T23:59:59.999Z` : asOf) : null;
   const decisions = notes
     .filter((note) => wanted === null || wanted.has(note.id))
+    .filter((note) => !scope || note.subject.some(({ type, ref }) => `${type}:${ref}` === scope))
+    .filter((note) => cutoff === null || Date.parse(note.valid_from) <= cutoff)
     .map((note) => toDecision(note, index))
     .sort((a, b) => a.date.localeCompare(b.date) || a.adrId.localeCompare(b.adrId));
 
@@ -95,7 +103,8 @@ export async function loadDecisions(repo: string, ids?: readonly string[]): Prom
     }
   }
   links.sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to) || a.type.localeCompare(b.type));
-  return { decisions, links };
+  const hasNamedDecision = ids?.some((id) => index.get(id)?.kind === "adr") ?? false;
+  return { decisions, links, hasNamedDecision };
 }
 
 export interface Violation {
