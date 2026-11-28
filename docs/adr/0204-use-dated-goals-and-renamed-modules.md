@@ -14,11 +14,11 @@ Same-day snapshots can be minutes apart. A later draft could enter the earlier p
 
 ## Decision
 
-Compare decision timestamps when both sides give a time (0113). Compare by day for day-only decisions. For module set changes, use the added and removed modules to find goals. The generic fake answer gives a low probability to every contradiction question. Include the merge dates of changes. For metric differences, show the values at the snapshots within the pair in date order. Include the series in the run fingerprint and in the answer key.
+Compare decision timestamps when both sides give a time (0113). Compare by day for day-only decisions. For module set changes, use the added and removed modules to find goals. The generic fake answer gives a low probability to every contradiction question. Include the merge dates of changes. For metric differences, slice the ordered snapshots at the two commits of the pair, including both ends. Include the series in the run fingerprint and in the answer key.
 
 ## Consequences
 
-An earlier pair cannot use a future decision from the same day when its time is known. A rename can use a goal that names either module. The call shows when a metric moved. Tests can supply an explicit contradiction.
+An earlier pair cannot use a future decision from the same day when its time is known. A rename can use a goal that names either module. The call shows when a metric moved. A snapshot after the pair stays out even if it has the same timestamp as the endpoint. Tests can supply an explicit contradiction.
 
 ## Alternatives rejected
 
