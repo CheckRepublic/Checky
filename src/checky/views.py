@@ -384,15 +384,17 @@ def _bound(changes: list[_Change], measure: tuple[set[str], list[str], int, str]
     words, tokens, head, clause = measure
     if not words:
         return changes
+    clause = clause.replace("`", "")  # a module name in back-ticks is the same name
     scope = _scope(clause, modules)
     named = words - {w for m in scope for w in _words(m)} or words
 
     stated = _direction_of(clause)
 
     def about(change: _Change) -> bool:
+        if stated and change.edge:
+            return change.edge == stated  # "from a to b" and "to b from a" name exactly this dependency
         if change.edge and change.edge[0] in scope and change.edge[1] in scope:
-            # "from a to b" and "to b from a" are the same dependency; without these words the order of the names
-            return change.edge == stated if stated else scope.index(change.edge[0]) < scope.index(change.edge[1])
+            return scope.index(change.edge[0]) < scope.index(change.edge[1])  # the order of the names
         return all(name in change.subjects or (change.edge and name in change.edge)
                    or (not change.edge and _words(name) <= change.words) for name in scope)
 

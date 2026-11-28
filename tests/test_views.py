@@ -653,6 +653,9 @@ def test_the_lookalikes_of_the_third_review():
     assert check_text("References from client-shared to client-exercise fell from 199 to 0.", [removed]) is not None
     assert check_text("References to client-shared from client-exercise fell from 199 to 0.", [removed]) is None
     assert check_text("References to client-exercise from client-shared fell from 199 to 0.", [removed]) is not None
+    assert check_text("References from client-exercise to lecture fell from 199 to 0.", [removed]) is not None
+    assert check_text("References from `client-shared` to `client-exercise` fell from 199 to 0.", [removed]) is not None
+    assert check_text("References from `client-exercise` to `client-shared` fell from 199 to 0.", [removed]) is None
     module_cycles = drift("Module cycles rose from 10 to 24.", {"metric": "repo.cycle_count", "before": 10, "after": 24,
                                                                 "delta": 14})
     assert check_text("File cycles rose from 10 to 24.", [module_cycles]) is not None
