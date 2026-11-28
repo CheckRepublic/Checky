@@ -2,13 +2,19 @@
 
 from __future__ import annotations
 
+import fcntl
 import json
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from threading import Event
 
 import pytest
 
 from checky import kinds
 from checky.board.gate import WriteGate, check_model_text
+from checky.board.lock import board_lock
 from checky.board.model import ALWAYS, Note, Relation, subject
+from checky.board.store import Board
 from checky.export import export_board
 from checky.llm.gateway import FakeGateway
 from checky.runner.manifest import Thinker, needs
@@ -359,7 +365,7 @@ def test_export_reads_frames_from_the_board_and_refuses_unsafe_names(shop_config
     (out / "marker").write_text("old export")
     out = export_board(shop_config, board, runner.frames, tmp_path / "results")
     assert not (out / "marker").exists() and (out / "manifest.json").exists()
-    assert sorted(p.name for p in (tmp_path / "results").iterdir()) == [".index.lock", "index.json", "shop"]
+    assert sorted(p.name for p in (tmp_path / "results").iterdir()) == [".index.lock", ".shop.export.lock", "index.json", "shop"]
     with pytest.raises(pydantic.ValidationError):
         shop_config.model_validate({**shop_config.model_dump(), "name": "../elsewhere"})
 
@@ -990,3 +996,50 @@ def test_code_mentions_in_plain_prose_must_come_from_the_pack():
     assert "InvoiceMailer" in check_code_mentions(["InvoiceMailer fails often."], pack)
     assert "send_invoice" in check_code_mentions(["It calls send_invoice."], pack)
     assert check_code_mentions(["Modules depend on each other. Billing grows."], pack) is None
+
+
+def test_exports_from_different_boards_take_the_same_publication_lock(shop_config, tmp_path, monkeypatch):
+    from checky import export
+
+    first_board, other_board = tmp_path / "first.sqlite", tmp_path / "other.sqlite"
+    for path in (first_board, other_board):
+        with closing(Board(path)) as store:
+            play(shop_config, store, ("a",))
+    results = tmp_path / "results"
+    results.mkdir()
+    alias = tmp_path / "results-alias"
+    alias.symlink_to(results, target_is_directory=True)
+    staging, release, second_started = Event(), Event(), Event()
+    dump_lines = export._dump_lines
+
+    def pause_in_staging(path, *args):
+        dump_lines(path, *args)
+        if path.name == "relations.json" and not staging.is_set():
+            staging.set()
+            assert release.wait(10)
+
+    def publish(path, results, display_name):
+        config = shop_config.model_copy(update={"display_name": display_name})
+        with board_lock(path, lambda: None), closing(Board(path)) as store:
+            if path == other_board:
+                second_started.set()
+            return export_board(config, store, out_root=results)
+
+    monkeypatch.setattr(export, "_dump_lines", pause_in_staging)
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        first = workers.submit(publish, first_board, results, "First board")
+        try:
+            assert staging.wait(5)
+            assert (results / ".shop.new" / "relations.json").is_file()
+            second = workers.submit(publish, other_board, alias, "Second board")
+            assert second_started.wait(5)
+            with (results / ".shop.export.lock").open("a") as handle:
+                with pytest.raises(BlockingIOError):
+                    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        finally:
+            release.set()
+        final = results / "shop"
+        assert first.result(timeout=5) == second.result(timeout=5) == final
+    assert json.loads((final / "manifest.json").read_text())["display_name"] == "Second board"
+    assert json.loads((results / "index.json").read_text())["repos"][0]["display_name"] == "Second board"
+    assert not (results / ".shop.new").exists() and not (results / ".shop.old").exists()

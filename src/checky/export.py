@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from checky import kinds
+from checky.board.lock import export_lock
 from checky.board.model import Frame, Note
 from checky.board.store import Board
 from checky.config import RepoConfig, project_root
@@ -346,6 +347,11 @@ def export_board(repo: RepoConfig, board: Board, frames: list[Frame] | None = No
     final = out_root / repo.name
     if final.parent != out_root:
         raise ValueError(f"repo name {repo.name!r} is not a plain folder name")
+    with export_lock(out_root, repo.name):
+        return _publish_board(repo, board, frames, out_root, final)
+
+
+def _publish_board(repo: RepoConfig, board: Board, frames: list[Frame] | None, out_root: Path, final: Path) -> Path:
     frames = frames if frames is not None else frames_from_board(board)
     out = out_root / f".{repo.name}.new"
     if out.exists():
