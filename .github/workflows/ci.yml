@@ -47,6 +47,7 @@ jobs:
       - run: pnpm test:auth
       - run: pnpm test:decisions
       - run: pnpm test:checky
+      - run: pnpm test:explain
       - run: pnpm test:ask
       - run: pnpm test:pipeline
       - run: pnpm build
