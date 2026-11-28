@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Revises 0115.
+Accepted. Revises 0115. Extended by 0217.
 
 ## Date
 
@@ -25,7 +25,8 @@ Git tree. Labelling it as a scan of the head made both claims appear verified.
   against the file before keeping it. Other findings have a repository subject and keep any package.
 - Resolve rule definitions by id or index. Skip passing, inapplicable and unlevelled informational
   results. For duplicates of the same revision, tool, rule, path, line and package, keep the highest
-  severity. Break ties by the sorted content of the result.
+  severity. Break ties by the sorted content of the result. Findings from head have first use
+  of the total cap (0217).
 
 ## Consequences
 
