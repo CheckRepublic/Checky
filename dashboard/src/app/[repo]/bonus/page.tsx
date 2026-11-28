@@ -16,8 +16,7 @@ import { Alert } from "@/components/ui/alert";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { ToneBadge } from "@/components/views/ToneBadge";
 import { fieldLabel } from "@/components/views/values";
-import { getManifest, getNotes } from "@/lib/board";
-import { CANDIDATE_CAP } from "@/lib/decisions";
+import { detectorCap, getManifest, getNotes } from "@/lib/board";
 import { driftCounts, driftItems, listPairs, shownCount, type DriftItem } from "@/lib/drift";
 import { formatDate, formatInt, githubUrl } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -105,8 +104,17 @@ interface PeriodRow {
   share: boolean;
   /** A count of findings can sit at the cap of its detector: then it is a lower bound. */
   capped: boolean;
+  /** The cap the detector ran with at the snapshot of each period; null: not known (docs/adr/0246). */
+  caps?: { before: number | null; after: number | null };
   notAnalysed?: { before: boolean; after: boolean };
   first: boolean;
+}
+
+/** The caps of the capped rows, for the explanation below the table. */
+function capsText(rows: PeriodRow[]): string {
+  const caps = [...new Set(rows.filter((row) => row.capped).flatMap((row) => [row.caps?.before, row.caps?.after]))];
+  const known = caps.filter((cap): cap is number => typeof cap === "number").sort((a, b) => a - b);
+  return known.length > 0 ? `here ${known.map((cap) => formatInt(cap)).join(" or ")}` : "not stated in this export";
 }
 
 function notAnalysedDetectors(period: Dict, findings: Dict): Set<string> {
@@ -115,7 +123,15 @@ function notAnalysedDetectors(period: Dict, findings: Dict): Set<string> {
   return new Set(Array.isArray(detectors) ? strList(detectors) : Object.keys(findings).filter((key) => findings[key] === null));
 }
 
-function periodRows(before: Dict, after: Dict, labels: { before: string; after: string }): PeriodRow[] {
+/** Whether a count of findings may be cut by the cap of its detector: at the cap, or the cap is not known. */
+const atCap = (count: number | null, cap: number | null) => count !== null && count > 0 && (cap === null || count >= cap);
+
+function periodRows(
+  before: Dict,
+  after: Dict,
+  labels: { before: string; after: string },
+  capOf: (period: "before" | "after", detector: string) => number | null,
+): PeriodRow[] {
   const rows: Omit<PeriodRow, "first">[] = [];
   const plain = (key: string, label: string, share = false) => {
     const a = num(before[key]);
@@ -156,7 +172,8 @@ function periodRows(before: Dict, after: Dict, labels: { before: string; after: 
   for (const detector of [...new Set([...Object.keys(foundBefore), ...Object.keys(foundAfter)])].sort()) {
     const a = num(foundBefore[detector]);
     const b = num(foundAfter[detector]);
-    const capped = (a !== null && a >= CANDIDATE_CAP) || (b !== null && b >= CANDIDATE_CAP);
+    const caps = { before: capOf("before", detector), after: capOf("after", detector) };
+    const capped = atCap(a, caps.before) || atCap(b, caps.after);
     rows.push({
       id: `findings.${detector}`,
       group: `Findings at ${labels.before} and at ${labels.after}, per detector`,
@@ -168,6 +185,7 @@ function periodRows(before: Dict, after: Dict, labels: { before: string; after: 
       perAfter: capped ? null : per(b, filesAfter),
       share: false,
       capped,
+      caps,
       notAnalysed: { before: notAnalysedBefore.has(detector), after: notAnalysedAfter.has(detector) },
     });
   }
@@ -219,7 +237,9 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
   const hasSamePeriod = num(samePeriod.n) !== null;
   const caveats = strList(payload.caveats);
   const labels = { before: pair?.fromLabel ?? "the earlier snapshot", after: pair?.toLabel ?? "the later snapshot" };
-  const rows = periodRows(before, after, labels);
+  // the snapshot of each period, as the cohort report names it: its frame key is "snap:" and 12 signs of the commit
+  const frames = { before: `snap:${str(payload.commit_from).slice(0, 12)}`, after: `snap:${str(payload.commit).slice(0, 12)}` };
+  const rows = periodRows(before, after, labels, (period, detector) => detectorCap(manifest, frames[period], detector));
   const anyCapped = rows.some((row) => row.capped);
 
   const items = pair ? await driftItems(repo, pair) : [];
@@ -247,7 +267,7 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
       const label = row.notAnalysed?.[period] ? "not analysed" : finding ? "no finding recorded" : "none";
       return <span className="text-faint">{label}</span>;
     }
-    if (finding && value >= CANDIDATE_CAP) return `${formatInt(value)} or more`;
+    if (finding && atCap(value, row.caps?.[period] ?? null)) return `${formatInt(value)} or more`;
     return show(value, row.share, beside);
   };
 
@@ -486,7 +506,9 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
           <>
             Change activity is counted over the changes merged in each period ({formatDate(windowFrom) || "?"} to {cutoff}, and {cutoff} to {formatDate(windowTo) || "?"}). Structure and
             findings are measured at one snapshot per period: {labels.before} stands for before, {labels.after} for after. 1k files means per 1000 files.
-            {anyCapped ? ` A detector writes at most ${CANDIDATE_CAP} findings per snapshot, the strongest first. A count of ${CANDIDATE_CAP} therefore means ${CANDIDATE_CAP} or more, and no change is computed for it.` : ""}
+            {anyCapped
+              ? ` A detector writes at most its cap of findings per snapshot, the strongest first (${capsText(rows)}). A count at the cap, or of a detector whose cap the export does not state, therefore means that many or more, and no change is computed for it.`
+              : ""}
           </>
         }
         id="periods"

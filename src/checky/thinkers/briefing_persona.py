@@ -1,6 +1,8 @@
 """briefing.persona: the start view of every persona for one snapshot, from templates.
 
-No model writes here. The briefing exists as soon as the ranking exists. Judgments and drift
+No model writes here. The briefing exists as soon as the ranking exists, and also for a snapshot whose
+detectors ran and found nothing: then its mood is calm, and the payload names the detectors that did not run
+there (docs/adr/0246). A snapshot whose detectors did not run gets no briefing. Judgments and drift
 verdicts are optional: a judgment is linked when one exists for a finding.
 
 The roles are ``cto`` and ``engineer`` (config/personas.yaml, docs/roles.md, docs/adr/0250). This
@@ -39,6 +41,7 @@ from typing import Any
 
 from checky.board.model import Frame, Note, subject
 from checky.runner.manifest import RunContext, Thinker, needs, optional
+from checky.thinkers._detectors import DETECTORS
 from checky.thinkers._stats import count
 
 TREND = ("repo.cross_module_refs", "repo.cycle_count", "repo.module_edges")
@@ -79,19 +82,34 @@ def _repo_metrics(ctx: RunContext) -> dict[str, dict[str, Note]]:
     return found
 
 
+def _coverage(ctx: RunContext) -> dict[str, bool]:
+    """Per thinker that writes findings: whether it checked this snapshot, also without a finding. The scanner
+    import checks only the newest snapshot, and a "not analysed" marker of a thinker means it did not check."""
+    unavailable = {n.thinker for n in ctx.board.notes("finding.candidate", frames=[ctx.frame.key])
+                   if n.payload.get("analysis_status") == "not_analysed"}
+    newest = ctx.snapshot_frames()[-1].key
+    return {thinker: ctx.board.analysis_completed(thinker, ctx.frame.key) and thinker not in unavailable
+            and (thinker != "import.scan" or ctx.frame.key == newest) for thinker in sorted(DETECTORS)}
+
+
 class BriefingPersona(Thinker):
     id = "briefing.persona"
-    version = "1.3.0"
+    version = "1.4.0"  # 1.3.0: a briefing for a snapshot without findings (docs/adr/0246); 1.4.0: two roles (0250)
     type = "deterministic"
     level = 4
     stage = 2
     frame = "snapshot"
-    consumes = needs("finding.ranked", "persona") + optional("judgment", "drift.verdict", "metric.value")
+    consumes = needs("persona", "metric.value") + optional("finding.ranked", "judgment", "drift.verdict")
     produces = ("briefing",)
 
     def fingerprint(self, ctx: RunContext) -> Any:
         previous = _previous_key(ctx)
-        return {
+        empty = {}
+        if not _active(ctx.inputs("finding.ranked", frame=ctx.frame.key)):
+            # a detector that finishes later, or a candidate that appears, is new input for an empty briefing
+            empty = {"coverage": _coverage(ctx), "candidates": sorted(
+                n.id for n in ctx.board.notes("finding.candidate", frames=[ctx.frame.key]))}
+        return {**empty,
             "briefing": ctx.settings["ranking"]["briefing"],
             "previous": [n.id for n in ctx.board.notes("finding.ranked", frames=[previous.key])] if previous else None,
             "trend": sorted(n.id for notes in _repo_metrics(ctx).values() for n in notes.values()),
@@ -101,11 +119,23 @@ class BriefingPersona(Thinker):
         settings = ctx.settings["ranking"]["briefing"]
         label = ctx.frame.label
         ranked = _active(ctx.inputs("finding.ranked", frame=ctx.frame.key))
+        coverage = None
+        if not ranked:  # no finding that was analysed: maybe a calm briefing
+            coverage = _coverage(ctx)
+            analysed = [n for n in ctx.board.notes("finding.candidate", frames=[ctx.frame.key])
+                        if n.payload.get("analysis_status") != "not_analysed"]
+            if not coverage.get("detector.structure") or analysed:
+                # "the detectors did not run" or "the ranking did not run yet" is not "nothing found"
+                ctx.log(f"{label}: no briefing, the detectors or the ranking did not run")
+                return
         previous = _previous_key(ctx)
         before = _active(ctx.board.notes("finding.ranked", frames=[previous.key])) if previous else None
         judgments = {n.payload["finding"]: n.id for n in ctx.inputs("judgment")}
         verdicts = Counter(n.payload["verdict"] for n in ctx.inputs("drift.verdict"))
         mood, reason = self._mood(ranked, before, previous, settings)
+        if coverage is not None:
+            missing = sorted(thinker for thinker, done in coverage.items() if not done)
+            reason += f" Not checked here: {', '.join(missing)}." if missing else ""
         modules = {n.subject[0]["ref"] for n in ctx.inputs("metric.value", frame=ctx.frame.key)
                    if n.payload["scope"] == "module"}
         lights = self._lights(modules, ranked, settings)
@@ -141,6 +171,8 @@ class BriefingPersona(Thinker):
                 "new_findings": len(new), "drift_verdicts": dict(sorted(verdicts.items())),
                 "max_per_detector": limit, "passed_over": passed_over,
             }
+            if coverage is not None:  # only in the empty briefing, so the ids of the other briefings stay
+                payload["detectors"] = coverage
             ctx.emit(ctx.note("briefing", f"Briefing for the persona {who} at {label}: {headline}",
                               [subject("persona", who), subject("repo", ctx.repo.name)], payload),
                      sources=[persona, *chosen])

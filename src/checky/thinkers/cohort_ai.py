@@ -11,6 +11,7 @@ from statistics import median
 
 from checky.board.model import Note, subject
 from checky.runner.manifest import RunContext, Thinker, needs, optional
+from checky.thinkers._detectors import DETECTORS
 from checky.thinkers._hotspots import top_hotspot_paths
 
 _REPO_METRICS = (
@@ -60,14 +61,6 @@ def _marked(change: dict, markers: set[str]) -> bool:
 
 # The detectors each thinker checks. A detector that finds nothing at both snapshots leaves no candidate
 # that names it, so the candidates alone cannot say which detectors were checked (docs/adr/0221).
-DETECTORS = {
-    "detector.structure": ("cycle.file", "cycle.module", "hub", "oversized_component", "unstable_dependency"),
-    "detector.change": ("hidden_coupling", "hotspot", "knowledge_island"),
-    "detector.duplicates": ("duplicates",),
-    "detector.rules": ("rule_violation",),
-    "detector.untested": ("untested_hotspot",),
-    "import.scan": ("scanner",),
-}
 
 
 def _detector_coverage(ctx: RunContext) -> dict[str, dict[str, bool]]:

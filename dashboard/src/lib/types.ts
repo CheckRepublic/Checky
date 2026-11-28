@@ -74,6 +74,13 @@ export interface RepoRef {
   github: string;
 }
 
+export interface IdleThinker {
+  thinker: string;
+  type: ThinkerType;
+  frame: string;
+  missing: { kind: string; writers: { thinker: string; ran: boolean }[] }[];
+}
+
 export interface Snapshot {
   label: string;
   commit: string;
@@ -145,6 +152,10 @@ export interface Manifest {
   default_ref: string;
   /** The most findings a detector writes per snapshot. A detector at this count may have found more. null: not stated. */
   detector_cap: number | null;
+  /** The cap per snapshot frame and detector that the findings there were written under (docs/adr/0246). null: unknown. */
+  detector_caps: Record<string, Record<string, number | null>> | null;
+  /** Thinkers of the catalogue that never ran on this board, with the needed kinds that no note has. */
+  idle: IdleThinker[];
   generated_at: string;
   /** Key snapshots and pairs: the ones with full detail, which views switch between. No relative snapshots. */
   snapshots: Snapshot[];

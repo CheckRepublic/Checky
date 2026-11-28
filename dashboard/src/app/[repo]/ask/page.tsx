@@ -142,7 +142,7 @@ export default async function AskPage(props: PageProps<"/[repo]/ask">) {
     <div className="flex flex-col gap-5">
       <Card id="question-panel" className="gap-4 px-6 py-6 sm:px-8">
         <div className="flex items-center gap-4">
-          <Mascot mood="calm" size={56} />
+          <Mascot mood="calm" size={56} perch />
           <div className="flex min-w-0 flex-col gap-1">
             <h1 className="text-2xl leading-tight font-semibold [overflow-wrap:anywhere]">Ask Checky about {name}</h1>
             <p className="text-[13px] text-muted-foreground">

@@ -72,6 +72,26 @@ async function waitForSwap(file: string): Promise<void> {
   }
 }
 
+function detectorCaps(byFrame: Record<string, unknown>): Record<string, Record<string, number | null>> {
+  const out: Record<string, Record<string, number | null>> = {};
+  for (const [frame, caps] of Object.entries(byFrame)) {
+    if (!isRecord(caps)) continue;
+    out[frame] = Object.fromEntries(Object.entries(caps).map(([detector, cap]) => [detector, typeof cap === "number" ? cap : null]));
+  }
+  return out;
+}
+
+/**
+ * The cap a detector wrote its findings under at one snapshot frame: from the cap per frame and detector, else the
+ * one cap of older exports. null: not known, so a count of it is a lower bound (docs/adr/0224, 0246).
+ */
+export function detectorCap(manifest: Manifest | null, frame: string, detector: string): number | null {
+  if (!manifest) return null;
+  const caps = manifest.detector_caps?.[frame];
+  if (caps) return caps[detector] ?? (detector in caps ? null : manifest.detector_cap);
+  return manifest.detector_cap;
+}
+
 async function stampOf(file: string): Promise<string | null> {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -212,6 +232,8 @@ async function loadManifest(repo: string): Promise<Manifest | null> {
     github: asString(data.github),
     default_ref: asString(data.default_ref),
     detector_cap: isRecord(data.limits) && typeof data.limits.max_candidates_per_detector === "number" ? data.limits.max_candidates_per_detector : null,
+    detector_caps: isRecord(data.limits) && isRecord(data.limits.by_frame) ? detectorCaps(data.limits.by_frame) : null,
+    idle: asArray(data.idle).filter(isRecord) as unknown as Manifest["idle"],
     generated_at: asString(data.generated_at),
     // Views switch between key snapshots and pairs. Light ones (key false) carry only metrics and
     // drift, so they are listed apart for charts over time. Relative ones (counted back from the head

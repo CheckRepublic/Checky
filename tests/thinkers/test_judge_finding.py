@@ -33,7 +33,10 @@ def pack_of(call):
 
 
 def rank_of(text):
-    return pack_of({"text": text})[0]["payload"]["rank"]
+    """The rank of the finding of a request, without a shift of the stub ranking. The pack holds no rank
+    (docs/adr/0246): finding 1 of the stub is the module cycle, finding i a hub with 10 + i - 1 incoming."""
+    candidate = pack_of({"text": text})[0]["payload"]
+    return 1 if candidate["detector"] == "cycle.module" else candidate["measures"]["fan_in"] - 9
 
 
 def judge_calls(gateway):
@@ -67,7 +70,8 @@ def test_judge_writes_a_judgment_for_the_top_findings_of_head(shop_config, board
     assert first.payload["evidence"] == [
         {"note": span.id, "quote": "import com.example.shop.orders.service.OrderService;"}]
     assert first.payload["model"] == "fake-claude"
-    assert sources_of(board, first) == {ranked.id, candidate.id, span.id}
+    assert sources_of(board, first) == {candidate.id, span.id}  # the rank chooses the finding, the model reads none
+    assert ranked.payload["finding"] == candidate.id
     assert {r.dst for r in board.outgoing(first.id, "evidence")} == {span.id}
     assert ranking(board, head) == ranking_before  # the same notes, ranks and scores as before the model ran
     record = run_record(board, "judge.finding", head)
@@ -96,9 +100,10 @@ def test_judge_sends_an_evidence_pack_and_never_a_whole_file(shop_config, board)
     cycle, hub = pack_of(calls[0]), pack_of(calls[1])
     assert all(set(entry) - {"pointers"} == {"id", "kind", "quotable", "payload"} for entry in cycle + hub)
     kinds = [entry["kind"] for entry in cycle]
-    assert kinds[:3] == ["finding.ranked", "finding.candidate", "code.span"]
+    assert kinds[:2] == ["finding.candidate", "code.span"] and "finding.ranked" not in kinds
+    assert not any("Rank " in text for entry in cycle for text in entry["quotable"])
     # the answer can name only the finding of the call and the notes of its pack
-    candidate = board.get(cycle[1]["id"])
+    candidate = board.get(cycle[0]["id"])
     schema = calls[0]["schema"]
     assert schema == answer_schema(candidate, [board.get(e["id"]) for e in cycle])
     assert schema["properties"]["finding"]["enum"] == [request_of(calls[0])["finding"]] == [candidate.id]
@@ -148,7 +153,7 @@ def test_a_quote_from_the_quotable_text_passes_and_a_quoted_pointer_is_refused(s
         if graph:  # rank 1 cites the graph note: first with a selector as the quote, then with its summary
             quote = graph["quotable"][0] if "previous answer was refused" in text else graph["pointers"]["selectors"][0]
             return {**data, "evidence": [{"note": graph["id"], "quote": quote}]}
-        return {**data, "evidence": [{"note": pack[1]["id"], "quote": pack[1]["quotable"][0]}]}  # the candidate
+        return {**data, "evidence": [{"note": pack[0]["id"], "quote": pack[0]["quotable"][0]}]}  # the candidate
 
     gateway = Gateway(answer=answer)
     runner = run_thinkers(shop_config, board, [Findings(count=3), JudgeFinding()], gateway)
@@ -156,7 +161,7 @@ def test_a_quote_from_the_quotable_text_passes_and_a_quoted_pointer_is_refused(s
     calls = judge_calls(gateway)
     assert len(calls) == 4  # one more request for rank 1, with the exact reason
     assert ("Your previous answer was refused: the quote 'billing->orders' is not in note "
-            f"{pack_of(calls[0])[3]['id']} word for word") in calls[1]["text"]
+            f"{pack_of(calls[0])[2]['id']} word for word") in calls[1]["text"]
     assert "quotable" in calls[1]["text"].split("Your previous answer was refused")[1]
     judgments = judgments_by_rank(board, head)
     assert sorted(judgments) == [1, 2, 3] and reasons_of(board, head) == []
@@ -328,3 +333,19 @@ def test_a_retry_that_stops_early_keeps_the_judgments_it_did_not_reach(shop_conf
     run_thinkers(shop_config, board, [Findings(count=3), JudgeFinding()], down)
     assert down.count("judge.finding") == 1 and sorted(judgments_by_rank(board, head)) == [1, 3]
     assert run_record(board, "judge.finding", head)["status"] == "partial"
+
+
+def test_a_finding_that_moves_to_another_rank_keeps_its_judgment(shop_config, board):
+    """docs/adr/0246: the model reads no rank, so a new rank is no new input for the judgment."""
+    gateway = Gateway()
+    runner = run_thinkers(shop_config, board, [Findings(count=3), JudgeFinding()], gateway)
+    head = frame_key(runner, "head")
+    before = {n.payload["finding"]: n.id for n in board.notes("judgment", frames=[head])}
+    ranked_before = {n.id for n in board.notes("finding.ranked", frames=[head])}
+    run_thinkers(shop_config, board, [Findings(count=3, shift=1), JudgeFinding()], gateway)
+    ranked_after = board.notes("finding.ranked", frames=[head])
+    assert sorted(n.payload["rank"] for n in ranked_after) == [2, 3, 4] and not ranked_before & {n.id for n in ranked_after}
+    assert gateway.count("judge.finding") == 3  # nothing asked again
+    after = {n.payload["finding"]: n.id for n in board.notes("judgment", frames=[head])}
+    assert after == before
+    assert all(board.get(src).kind != "finding.ranked" for j in after.values() for src in sources_of(board, board.get(j)))
