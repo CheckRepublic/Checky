@@ -116,10 +116,16 @@ export function useCheckyNotice(api: CheckyApi, page: CheckyPage, touring: boole
       }, WATCH_MS);
     };
 
-    const look = () => {
+    const look = (waited = 0) => {
       if (state !== "wait") return;
       if (document.hidden || taken()) {
         finish();
+        return;
+      }
+      // A line of his own is still in his small bubble (the mood lead of the briefing): it is read to its
+      // end first, so no bubble goes along to the box.
+      if (document.querySelector(".checky-figure .checky-say") && waited < SAY_MS) {
+        timer = window.setTimeout(() => look(waited + WATCH_MS), WATCH_MS);
         return;
       }
       const boxes = findBoxes();
@@ -212,7 +218,7 @@ export function useCheckyNotice(api: CheckyApi, page: CheckyPage, touring: boole
       .then(() => api.settled())
       .then(() => {
         // He led here and says where he is (stage.routeChanged): that line is read to its end first.
-        if (state === "wait") timer = window.setTimeout(look, led ? SAY_MS : LOOK_MS);
+        if (state === "wait") timer = window.setTimeout(() => look(), led ? SAY_MS : LOOK_MS);
       });
 
     return () => {
