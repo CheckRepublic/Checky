@@ -32,7 +32,8 @@ pass are written and the others are recorded as refused.
 
 Every occasion is asked once. The answer leaves a marker (kind ``adr.occasion``): which occasion, which changes
 the model read and what it made of each, and how many decisions it gave, also when it gave none. A change a
-marker names is not sent to a model again, and a step with a marker is not asked again. The thinker reads its
+marker names is put into no later batch, and a step with a marker is not asked again. A step that closes
+after its changes were read in batches reads them once more, and they stay with their batch markers. The thinker reads its
 markers from the history of the board, so they hold when a run in between failed. A marker counts while the
 thinker has the same version and the same models. So the first run finds many occasions without a marker and
 later runs only new changes and new steps.
@@ -54,7 +55,7 @@ from typing import Any
 
 from checky.board.gate import check_code_mentions, check_references, pack_refs
 from checky.board.model import Frame, Note, content_hash, subject
-from checky.llm.gateway import ModelRefused
+from checky.llm.gateway import BudgetExceeded, ModelRefused
 from checky.reviews import ACCEPTING
 from checky.runner.manifest import RunContext, Thinker, needs, optional
 from checky.thinkers.drift_changepoint import about_the_graph
@@ -144,6 +145,7 @@ class Occasion:
     key: str  # "step:<pair frame>" or "batch:<hash of its change ids>"
     pack: list[Note]
     changes: list[Note]  # the changes of the pack
+    own: list[Note]  # the changes no marker names yet: this occasion is the one that reads them for the record
     frame: Frame | None = None  # step only
     modules: tuple[str, ...] = ()  # step only: the modules its differences are about
     changepoint: str | None = None  # step only: the changepoint note of this step, when it is one
@@ -427,7 +429,9 @@ class AdrRetro(Thinker):
         # the memory: markers of this version and these models, from the whole history of the board
         me = input_key(ctx, [])
         markers, covered, answered = [], set(), set()
-        for marker in ctx.board.notes("adr.occasion", frames=[ctx.frame.key], current_only=False):
+        found = ctx.board.notes("adr.occasion", frames=[ctx.frame.key], current_only=False)
+        # steps first, then by id: which of two markers counts must not depend on more than that
+        for marker in sorted(found, key=lambda n: (n.payload.get("occasion") != "step", n.id)):
             p = marker.payload
             if (marker.thinker != self.id or p.get("asked_by") != me or p["key"] in answered
                     or any(i not in changes or i in covered for i in p["changes"])
@@ -450,16 +454,19 @@ class AdrRetro(Thinker):
                     weight[module] = weight.get(module, 0.0) + float(item.payload.get("magnitude", 0.0))
             modules = sorted(weight, key=lambda m: (-weight[m], m))[:MAX_MODULES]
             used = step_changes(frame, set(modules), passed)
-            reserved.update(c.payload["change_id"] for c in used)
+            # A step that closes after its changes were read in batches reads them once more, as what happened
+            # in that time. They stay with the marker that named them first: one change, one marker.
+            own = [c for c in used if c.payload["change_id"] not in covered]
+            reserved.update(c.payload["change_id"] for c in own)
             point = points.get((frame.commit_from, frame.commit))
             pack = [*([point] if point else []), *largest, *used, *texts_of(ctx, used)]
-            occasions.append(Occasion("step", f"step:{frame.key}", pack, used, frame, tuple(sorted(modules)),
+            occasions.append(Occasion("step", f"step:{frame.key}", pack, used, own, frame, tuple(sorted(modules)),
                                       point.id if point else None))
         # a change that would lead a reviewed decision is not asked about: a human said what it is
         waiting = [c for c in passed if c.payload["change_id"] not in covered | reserved and draft_id(c) not in settled]
         for batch in batches(waiting):
             key = "batch:" + content_hash(sorted(c.payload["change_id"] for c in batch))
-            occasions.append(Occasion("batch", key, [*batch, *texts_of(ctx, batch)], batch))
+            occasions.append(Occasion("batch", key, [*batch, *texts_of(ctx, batch)], batch, batch))
 
         counts = {"asked": 0, "kept": 0, "refused": 0}
         written: set[str] = set(settled)  # decision ids of this run: one change leads one draft
@@ -471,13 +478,16 @@ class AdrRetro(Thinker):
                         ctx.keep(draft)
                         written.add(draft.payload["adr_id"])
                         counts["kept"] += 1
+            if occasions and not ctx.repo.limit("adr_ask", True):
+                # `checky review` applies a verdict: it must not pay for occasions the verdict has nothing to
+                # do with. The run is partial, so the next `checky run` asks them.
+                raise BudgetExceeded("this run asks no new occasion (adr_ask is off)")
             for occasion in occasions:
                 marker = self._ask_occasion(ctx, occasion, signals, me, written, counts)
                 if marker is not None:
                     markers.append(marker)
         finally:  # also when the budget ended the run: the page says how far the record is
-            self._coverage(ctx, changes, sorts, markers, len(written - settled) + frozen, closed,
-                           [n for n in reviews.values() if n.payload["verdict"] == "rejected"])
+            self._coverage(ctx, changes, sorts, markers, len(written - settled) + frozen, closed, reviews)
         ctx.log(f"{counts['asked']} occasions asked, {len(written) - counts['kept'] - len(settled)} drafts written, "
                 f"{counts['kept']} kept from an earlier run, {frozen} confirmed by a human, "
                 f"{counts['refused']} answers refused before the gate")
@@ -537,10 +547,18 @@ class AdrRetro(Thinker):
             # derived from what it rests on: the notes it cites, the ones its text names by number, and the
             # measured differences of a step. Not from every change of a batch.
             texts = " ".join(payload[field] for field in TEXT_FIELDS)
-            named = {int(n) for n in re.findall(r"#(\d+)", texts)}
+            named = {int(n) for n in re.findall(r"(?:#|\bPR |\bpull request |\bissue )(\d+)", texts, re.IGNORECASE)}
+            hashes = set(re.findall(r"\b[0-9a-f]{7,40}\b", texts))
+
+            def names(n: Note, named: set[int] = named, hashes: set[str] = hashes) -> bool:
+                # the text names this note: a review must be able to cite it later
+                if n.kind != "change":
+                    return n.payload.get("number") in named
+                return bool({n.payload.get("pr_number"), *(n.payload.get("issue_numbers") or [])} & named
+                            or any(sha.startswith(h) for sha in n.payload.get("commits") or [] for h in hashes))
+
             rests_on = [n for n in pack if n.id in set(payload["sources"]) | set(payload["reason_sources"])
-                        or n.kind in ("drift.item", "drift.changepoint")
-                        or (n.payload.get("pr_number") if n.kind == "change" else n.payload.get("number")) in named]
+                        or n.kind in ("drift.item", "drift.changepoint") or names(n)]
             note = ctx.emit(ctx.note("adr", f"Derived decision (draft): {payload['title']}", subjects, payload,
                                      valid_from=date, status="proposed", confidence=confidence_of(pack, entry)),
                             sources=rests_on, pack=pack)
@@ -555,7 +573,7 @@ class AdrRetro(Thinker):
         features = {n.payload["change_id"] for n in occasion.changes
                     if n.id in set(read_ids(result.data, "features"))} - architecture
         classified = {c.payload["change_id"]: "architecture" if c.payload["change_id"] in architecture else
-                      "feature" if c.payload["change_id"] in features else "none" for c in occasion.changes}
+                      "feature" if c.payload["change_id"] in features else "none" for c in occasion.own}
         count = f"{len(good)} decision{'' if len(good) == 1 else 's'}"
         frame = occasion.frame
         return ctx.emit(
@@ -571,10 +589,17 @@ class AdrRetro(Thinker):
 
     @staticmethod
     def _coverage(ctx: RunContext, changes: dict[str, Note], sorts: dict[str, str], markers: list[Note],
-                  decisions: int, closed: list[Frame], rejected: list[Note]) -> None:
+                  decisions: int, closed: list[Frame], reviews: dict[str, Note]) -> None:
         """One note that says how far the record is: how many changes are sorted, how many a model read and
         what it made of them, per quarter. A view reads it instead of thousands of notes."""
         classified = {i: sort for m in markers for i, sort in m.payload["classified"].items()}
+        rejected = [n for n in reviews.values() if n.payload["verdict"] == "rejected"]
+        # a change that leads a reviewed decision is never asked about: the verdict says what it is
+        for change_id, change in changes.items():
+            review = reviews.get(draft_id(change))
+            if review is not None and change_id not in classified:
+                classified[change_id] = ("architecture" if review.payload["verdict"] in ACCEPTING else
+                                         "feature" if review.payload.get("ground") == "not_architecture" else "none")
         periods: dict[str, dict[str, int]] = {}
         totals = dict.fromkeys(("changes", "sorted", "architecture", "feature", "none", "waiting"), 0)
         for change_id, change in changes.items():
@@ -602,7 +627,9 @@ class AdrRetro(Thinker):
                           f"{totals['sorted']} of {totals['changes']} changes are sorted and a model read "
                           f"{len(classified)} of them for decisions: {decisions} architecture decisions, the record is {done}.",
                           [subject("repo", ctx.repo.name)], payload),
-                 sources=markers or ctx.inputs("change.triage")[:1])
+                 # one small source: the counts are in the payload, and an export must not follow this note
+                 # to every marker and from there to every change a model read
+                 sources=ctx.inputs("change.triage")[:1])
 
     @staticmethod
     def _freeze(ctx: RunContext, review: Note) -> Note | None:

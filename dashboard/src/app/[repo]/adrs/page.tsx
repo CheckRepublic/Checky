@@ -410,14 +410,14 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
             );
           })}
           {restated.length > 0 ? (
-            <details className={fold} id="restated">
+            <details className={fold} id="restated" open>
               <summary>{plural(restated.length, "draft restates", "drafts restate")} another decision and {restated.length === 1 ? "is" : "are"} folded into it</summary>
               <p className="my-2 max-w-[96ch] text-[13px] text-muted-foreground">
                 The same choice came from two occasions, or the team wrote it down. The decision model found the pair. The older decision stays in the list above.
               </p>
               <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-[13px]">
                 {restated.map((decision) => (
-                  <li key={decision.note.id}>
+                  <li key={decision.note.id} id={`adr-${decision.note.id}`} className="scroll-mt-24">
                     <span className="font-mono text-xs">{decision.adrId}</span> <NoteLink repo={repo} id={decision.note.id}>{decision.title}</NoteLink>
                     <span className="text-muted-foreground"> restates </span>
                     <AppLink href={`#adr-${decision.restates}`}>{titles.get(decision.restates ?? "")?.title ?? "another decision"}</AppLink>
@@ -535,12 +535,12 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
           info="A change is a pull request or a lone commit. A decision model sorts each one from its title and the start of its text. A larger model reads what may be an architecture decision and writes a draft only when the choice is about structure, technology, a convention or a property of the whole system. A feature or product decision gets no draft and is counted here."
         >
           <p className="max-w-[110ch] text-[15px] font-medium">
-            {formatInt(coverage.sorted)} of {formatInt(coverage.changes)} changes{coverage.since ? ` since ${coverage.since}` : ""} checked: {plural(coverage.decisions, "architecture decision", "architecture decisions")} from{" "}
+            {formatInt(coverage.sorted)} of {formatInt(coverage.changes)} changes{coverage.since ? ` since ${coverage.since}` : ""} checked: {plural(Math.max(0, coverage.decisions - restated.length), "architecture decision", "architecture decisions")} from{" "}
             {plural(coverage.architecture, "change", "changes")}, {plural(coverage.feature, "feature or product decision", "feature or product decisions")}, {formatInt(coverage.none)} without a decision.
             {coverage.waiting > 0 ? ` ${plural(coverage.waiting, "change still waits", "changes still wait")} for the model: the record is not complete yet.` : ""}
           </p>
           <p className="max-w-[110ch] text-[13px] text-muted-foreground">
-            {coverage.steps > 0 ? `${formatInt(coverage.stepsAsked)} of ${plural(coverage.steps, "step", "steps")} between snapshots with a changed module graph ${coverage.stepsAsked === 1 ? "is" : "are"} read. ` : "No step between snapshots has a changed module graph, so every draft rests on the text of pull requests. "}
+            {coverage.steps > 0 ? `${formatInt(coverage.stepsAsked)} of ${plural(coverage.steps, "step", "steps")} between snapshots with a changed module graph ${coverage.stepsAsked === 1 ? "is" : "are"} read. ` : "No closed step between snapshots has a changed module graph yet, so every draft rests on the text of pull requests. "}
             {coverage.notArchitecture > 0 ? `A reviewer rejected ${plural(coverage.notArchitecture, "draft", "drafts")} as no architecture topic. ` : ""}
             {restated.length > 0 ? `${plural(restated.length, "draft restates", "drafts restate")} another decision and ${restated.length === 1 ? "is" : "are"} not counted twice.` : ""}
           </p>

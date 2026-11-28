@@ -170,10 +170,27 @@ export async function loadDecisions(
   }
   // a draft that restates another decision names it, so a page can fold the two into one entry
   const all = new Map(notes.map((note) => [note.id, note]));
+  // relate.adr writes the relation from the newer decision to the older one. A draft is folded into the other
+  // end, whichever is newer: into the older decision, or into a newer record that is no draft.
+  const isDraft = (id: string) => str(all.get(id)?.payload.origin) === "derived";
+  const target = new Map<string, string>();
+  for (const note of notes) {
+    for (const relation of relations.outgoing(note.id)) {
+      if (relation.type !== "relates_to" || relation.selector !== SAME_DECISION || !all.has(relation.to)) continue;
+      if (isDraft(relation.from)) {
+        if (!target.has(relation.from)) target.set(relation.from, relation.to);
+      } else if (isDraft(relation.to) && !target.has(relation.to)) target.set(relation.to, relation.from);
+    }
+  }
   for (const decision of decisions) {
-    if (decision.origin !== "derived") continue;
-    const same = relations.outgoing(decision.note.id).find((relation) => relation.type === "relates_to" && relation.selector === SAME_DECISION && all.has(relation.to));
-    if (same) decision.restates = same.to;
+    // follow a chain to the decision that is shown: a draft may restate a draft that restates a third
+    let end = target.get(decision.note.id);
+    const seen = new Set([decision.note.id]);
+    while (end !== undefined && target.has(end) && !seen.has(end)) {
+      seen.add(end);
+      end = target.get(end);
+    }
+    if (end !== undefined && !seen.has(end)) decision.restates = end;
   }
   links.sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to) || a.type.localeCompare(b.type));
   const hasNamedDecision = ids?.some((id) => index.get(id)?.kind === "adr") ?? false;

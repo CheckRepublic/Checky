@@ -79,6 +79,8 @@ def review(cfg: RepoConfig, board: Board, adr_id: str, verdict: str, reviewer: s
         return out, []
     try:
         thinkers = discover()
+        # a verdict is applied, nothing more: adr.retro keeps and freezes, and asks no occasion that is open
+        cfg = cfg.model_copy(update={"limits": {**cfg.limits, "adr_ask": False}})
         runner = Runner(cfg, board, gateway=build_gateway(llm), thinkers=thinkers, only=affected(thinkers),
                         log=lambda _line: None, use_recorded_frames=True)
     except (CatalogError, ModelUnavailable, FileNotFoundError) as err:

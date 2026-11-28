@@ -377,6 +377,48 @@ def test_the_last_step_of_several_is_open_and_is_not_asked(shop, tmp_path):
         assert len(store.notes("adr")) == 7 and all(n.payload["change"] is None for n in store.notes("adr"))
 
 
+def test_a_step_that_closes_after_its_changes_were_read_in_batches_takes_no_change_from_them(shop_config, board):
+    gateway = Gateway(answer=answers())
+    run_thinkers(shop_config, board, thinkers(drift=False), gateway)  # no compared step yet: batches only
+    batch_marks = {n.id for n in board.notes("adr.occasion")}
+    assert gateway.count("adr.retro") == 3 and coverage(board)["read"] == 4
+    # now the step has differences. It reads its changes once more, and they stay with their batch markers
+    run_thinkers(shop_config, board, thinkers(), gateway)
+    step = next(n for n in board.notes("adr.occasion") if n.payload["occasion"] == "step")
+    assert gateway.count("adr.retro") == 4 and len(pack_of(gateway.calls[-1]["text"])) > 3
+    assert (step.payload["changes"], step.payload["classified"]) == ([], {})
+    assert batch_marks < {n.id for n in board.notes("adr.occasion")}
+    # later runs ask about a new change only: no marker drops another one
+    for _ in range(2):
+        run_thinkers(shop_config, board, thinkers(extra=True), gateway)
+        assert gateway.count("adr.retro") == 5 and len(board.notes("adr.occasion")) == 5
+        assert run_record(board, "adr.retro", "repo")["status"] == "done" and coverage(board)["read"] == 5
+
+
+def test_a_run_that_only_applies_a_verdict_asks_no_open_occasion(shop_config, board):
+    shop_config.limits["adr_ask"] = False  # as `checky review` sets it
+    gateway = Gateway(answer=answers())
+    run_thinkers(shop_config, board, thinkers(), gateway)
+    assert gateway.count("adr.retro") == 0 and coverage(board)["waiting"] == 4
+    assert run_record(board, "adr.retro", "repo")["status"] == "partial"  # so the next checky run asks them
+    shop_config.limits["adr_ask"] = True
+    run_thinkers(shop_config, board, thinkers(), gateway)
+    assert gateway.count("adr.retro") == 2 and coverage(board)["waiting"] == 0
+
+
+def test_a_draft_is_derived_from_every_note_its_text_names(shop_config, board):
+    def retro(text, data):  # the text names the issue of pr:10 and cites only the commit
+        if not is_step(text):
+            return data
+        commit = next(e["id"] for e in pack_of(text) if e["kind"] == "change" and e["payload"]["change_id"].startswith("commit"))
+        return edit(data, sources=[commit], context="Issue #100 asked for the current order state.")
+
+    run_thinkers(shop_config, board, thinkers(), Gateway(answer=answers(retro)))
+    (draft,) = board.notes("adr")
+    named = {n.payload["change_id"] for n in board.get_many(sources_of(board, draft)) if n.kind == "change"}
+    assert named == {"commit:0a1b2c3d4e5f", "pr:10"}  # pr:10 links issue 100: a review can cite it later
+
+
 def test_batches_hold_the_changes_of_one_quarter_sorted_by_module():
     def change(number, date, module):
         return Note(kind="change", summary=f"Change pr:{number}.", subject=[subject("pr", str(number))],
@@ -464,6 +506,8 @@ def test_a_rejected_draft_is_not_written_and_a_withdrawn_verdict_brings_it_back(
     with closing(Board(board.path.parent / "fresh.sqlite")) as other:
         run_thinkers(shop_config, other, thinkers(drift=False, decision=True, reviews=[no]), fresh)
         assert fresh.count("adr.retro") == 0 and drafts(other) == {}
+        # the verdict says what the change is: it does not wait for a model for ever
+        assert (coverage(other)["waiting"], coverage(other)["feature"]) == (0, 1)
 
     back = {**no, "verdict": "withdrawn", "at": "2026-12-02T09:00:00Z"}
     run_thinkers(shop_config, board, thinkers(drift=False, decision=True, reviews=[no, back]), gateway)
