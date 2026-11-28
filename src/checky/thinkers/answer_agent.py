@@ -174,6 +174,10 @@ class AnswerAgent(Thinker):
     produces = ("answer",)
     trigger = "on_question"
     budget_tokens = 200000
+    model_use = (
+        "Picks the views that answer a free question, and asks the decision model to route it. A question in "
+        "plain words has no fixed form for a rule to parse. The numbers shown come from the analysis."
+    )
 
     def fingerprint(self, ctx: RunContext) -> Any:
         """The replaced notes shown by earlier answers, and the key frames for historical questions.

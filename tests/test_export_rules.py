@@ -207,3 +207,44 @@ def test_a_commit_that_is_a_light_and_a_key_snapshot_is_exported_in_full(board):
     assert rules.starts(graph) and not rules.envelope(graph) and rules.attachment(graph)
     light = SimpleNamespace(id="n_2", kind="code.dependency_graph", frame="snap:dddddddddddd", payload={})
     assert not rules.starts(light) and rules.envelope(light) and not rules.attachment(light)
+
+
+def test_the_manifest_states_the_source_at_head_next_to_the_tokens_sent(analysed, tmp_path, monkeypatch):
+    _out, notes, manifest, _ = exported(analysed, tmp_path, monkeypatch)
+    head = next(f for f in analysed[2].frames if f.type == "snapshot" and f.label == "head")
+    snapshot = next(n["payload"] for n in notes("repo.snapshot") if n["payload"]["commit"] == head.commit)
+    source = manifest["head_source"]
+    assert (source["label"], source["commit"]) == ("head", head.commit)
+    assert source["languages"] == {lang: {"files": s["files"], "bytes": s["bytes"]}
+                                   for lang, s in snapshot["by_language"].items()}
+    assert source["bytes"] == sum(s["bytes"] for s in snapshot["by_language"].values()) > 0
+    assert source["files"] == sum(s["files"] for s in snapshot["by_language"].values())
+    assert source["tokens_estimate"] == source["bytes"] // 4
+
+
+def test_the_source_at_head_is_absent_without_its_snapshot_note(analysed):
+    frames = analysed[2].frames
+    assert export.head_source(frames, []) is None
+    assert export.head_source([f for f in frames if f.type != "snapshot"], [{"commit": "x"}]) is None
+
+
+def test_the_source_at_head_is_the_last_key_snapshot_and_empty_without_languages(analysed):
+    frames = analysed[2].frames
+    keys = sorted((f for f in frames if f.type == "snapshot" and f.key_frame), key=lambda f: f.date or "")
+    assert len(keys) > 1
+    payloads = [{"commit": f.commit, "by_language": {"java": {"files": i + 1, "bytes": 400 * (i + 1)}}}
+                for i, f in enumerate(keys)]
+    source = export.head_source(frames, payloads)
+    assert (source["commit"], source["files"], source["tokens_estimate"]) == (keys[-1].commit, len(keys), 100 * len(keys))
+    bare = export.head_source(frames, [{"commit": keys[-1].commit}])
+    assert (bare["files"], bare["bytes"], bare["tokens_estimate"], bare["languages"]) == (0, 0, 0, {})
+
+
+def test_the_manifest_lists_every_thinker_and_what_a_model_does_there(analysed, tmp_path, monkeypatch):
+    _out, _notes, manifest, _ = exported(analysed, tmp_path, monkeypatch)
+    catalog = {t["id"]: t for t in manifest["thinkers"]}
+    assert "ask.cli" not in catalog
+    assert sorted(i for i, t in catalog.items() if t["model_use"]) == [
+        "adr.retro", "answer.agent", "briefing.today", "classify.drift", "judge.finding", "relate.adr",
+        "topic.cluster", "triage.change", "triage.finding"]
+    assert {t["type"] for t in catalog.values() if t["model_use"] is None} == {"feeder", "deterministic"}

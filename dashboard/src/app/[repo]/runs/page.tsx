@@ -3,9 +3,11 @@ import type { Metadata } from "next";
 import { DataTable, type Column } from "@/components/DataTable";
 import { EmptyState } from "@/components/EmptyState";
 import { KindChip } from "@/components/KindChip";
+import { ModelUsePanel } from "@/components/ModelUsePanel";
 import { PageGrid } from "@/components/PageGrid";
 import { PageHeader } from "@/components/PageHeader";
 import { Panel } from "@/components/Panel";
+import { ShareBar } from "@/components/ShareBar";
 import { ThinkerChip } from "@/components/ThinkerChip";
 import { Tiles } from "@/components/Tiles";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -61,14 +63,12 @@ function add(sum: Sum, run: Run): void {
 
 const inTrouble = (run: Run): boolean => run.error !== null || run.status !== "done";
 
-/** Cost bar. A decision model gets a lighter fill: its cost is real but it is not an LLM call. */
+/** Cost bar with its share in percent. */
 function Share({ value, total, type }: { value: number; total: number; type?: ThinkerType }) {
   const share = total > 0 ? value / total : 0;
   return (
     <span className="inline-flex min-w-28 items-center gap-2">
-      <span className="h-1.5 min-w-14 flex-1 overflow-hidden rounded-full bg-muted">
-        <i className={cn("block h-full min-w-0.5 rounded-full bg-chart-1", type === "decision_model" && "bg-chart-1/40")} style={{ width: `${Math.round(share * 100)}%` }} />
-      </span>
+      <ShareBar share={share} type={type} />
       <span className="w-[4ch] text-right text-xs text-muted-foreground tabular-nums">{formatPercent(share)}</span>
     </span>
   );
@@ -273,6 +273,8 @@ export default async function RunsPage(props: PageProps<"/[repo]/runs">) {
           from the sum of the runs below ({formatCost(total.cost)}, {formatInt(total.input)} and {formatInt(total.output)}).
         </Alert>
       ) : null}
+
+      <ModelUsePanel sent={shown.input_tokens} source={manifest.head_source} thinkers={manifest.thinkers} order={thinkers.map((row) => row.thinker)} notes={total.notes} withoutModel={withoutModel} />
 
       <Panel
         title="Runs per thinker"

@@ -453,6 +453,10 @@ class BriefingToday(Thinker):
     consumes = needs("news.facts", "persona")
     produces = ("briefing.today",)
     budget_tokens = 300_000
+    model_use = (
+        "Picks up to three topics from the measured facts of a comparison and writes the briefing for one "
+        "role. Choosing and wording is writing, and every number is checked against the facts."
+    )
 
     def fingerprint(self, ctx: RunContext) -> Any:
         return {"snapshots": ctx.repo.limit("model_snapshots", ["head"])}

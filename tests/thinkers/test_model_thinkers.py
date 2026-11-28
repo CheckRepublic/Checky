@@ -91,3 +91,11 @@ def test_one_run_of_all_model_thinkers_with_the_fake_gateway(shop_config, tmp_pa
     assert {n.id for n in other.notes()} == {n.id for n in board.notes()}
     board.close()
     other.close()
+
+
+def test_every_model_thinker_says_what_its_model_does_and_no_other_thinker_does():
+    found = discover()
+    assert [t.id for t in found if t.type in ("llm", "decision_model") and not t.model_use.strip()] == []
+    assert [t.id for t in found if t.type in ("feeder", "deterministic") and t.model_use] == []
+    # answer.agent is typed llm but also asks the decision model to route a question
+    assert "decision model" in next(t for t in found if t.id == "answer.agent").model_use

@@ -129,6 +129,10 @@ class RelateAdr(Thinker):
     consumes = needs("adr")
     produces = ()
     budget_tokens = 1_000_000  # a pair is about 800 tokens
+    model_use = (
+        "Says whether a newer decision supersedes, patches or only relates to an older one. A rule pairs "
+        "them, but only their texts say which."
+    )
 
     def fingerprint(self, ctx: RunContext) -> Any:
         return {"max_pairs": ctx.repo.limit("relate_max_pairs", MAX_PAIRS)}

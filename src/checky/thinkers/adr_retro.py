@@ -390,6 +390,10 @@ class AdrRetro(Thinker):
                                                             "github.pull_request", "github.issue", "adr.review")
     produces = ("adr", "adr.occasion", "adr.coverage")
     budget_tokens = 400_000  # the default of the limit adr_budget_tokens
+    model_use = (
+        "Drafts the architecture decisions nobody wrote down, from the pull requests and issues of the time. "
+        "What the team wanted is only in those texts, and a rule cannot read them."
+    )
 
     def token_budget(self, ctx: RunContext) -> int:
         # no part of the fingerprint: another budget is no other input, it only moves where a run stops

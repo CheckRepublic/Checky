@@ -30,6 +30,23 @@
  "display_name": "Sample",
  "generated_at": "2026-11-28T01:10:00Z",
  "github": "example/sample",
+ "head_source": {
+  "bytes": 1545800,
+  "commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+  "files": 292,
+  "label": "head",
+  "languages": {
+   "java": {
+    "bytes": 1128500,
+    "files": 185
+   },
+   "typescript": {
+    "bytes": 417300,
+    "files": 107
+   }
+  },
+  "tokens_estimate": 386450
+ },
  "kinds": {
   "adr": 2,
   "briefing": 2,
@@ -1782,6 +1799,108 @@
    "date": "2026-11-20T16:42:10Z",
    "frame": "snap:4f2a9c1e7b3d",
    "label": "head"
+  }
+ ],
+ "thinkers": [
+  {
+   "id": "briefing.compose",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "classify.drift",
+   "model_use": "Answers yes or no per large difference between two snapshots: did a merged change intend it, or go against a stated goal? That depends on what the texts mean, so a rule cannot decide it.",
+   "type": "llm"
+  },
+  {
+   "id": "detector.change",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "detector.rules",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "detector.scanner",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "detector.structure",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "detector.usage",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "drift.diff",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "evidence.spans",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "feeder.adr",
+   "model_use": null,
+   "type": "feeder"
+  },
+  {
+   "id": "feeder.git",
+   "model_use": null,
+   "type": "feeder"
+  },
+  {
+   "id": "feeder.rules",
+   "model_use": null,
+   "type": "feeder"
+  },
+  {
+   "id": "judge.findings",
+   "model_use": "Reads the code and history behind each top finding and writes a judgment that quotes them. Whether a finding is a real problem cannot be counted, it takes reading the code.",
+   "type": "llm"
+  },
+  {
+   "id": "metric.change",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "metric.structure",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "model.dependencies",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "model.history",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "rank.findings",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "topic.compose",
+   "model_use": "Groups the judgments of a snapshot under a few named headings. Grouping free text by meaning has no fixed rule.",
+   "type": "llm"
+  },
+  {
+   "id": "triage.findings",
+   "model_use": "Answers two typed questions per top finding: is it a plausible problem, and how severe. That takes judgment, and the answer never moves the rank.",
+   "type": "decision_model"
   }
  ],
  "usage": {

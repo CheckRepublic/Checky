@@ -157,6 +157,12 @@ Model thinkers have `type = "decision_model"` or `"llm"` and call `ctx.models`. 
 `fake` function that returns a valid, deterministic answer built from the input. Tests and runs without a
 key use it (`CHECKY_LLM_MODE=fake`).
 
+A model thinker also sets `model_use`: one or two plain sentences, about 25 words, on what the model does there
+and why a rule cannot do that job. It starts with the verb ("Drafts ...", "Answers ..."): the page shows it next
+to the thinker chip, which already says LLM or decision model. The export writes it into the thinker catalogue
+of the manifest, and the Runs page lists it next to the tokens sent (`docs/adr/0264`). A test fails for a model thinker without it, and for a feeder or a
+deterministic thinker with it.
+
 One rule for every model thinker, when a call does not give an answer:
 
 - `ModelRefused` (this answer is not usable) may be caught per item. Record the item with `ctx.reject` and go on.

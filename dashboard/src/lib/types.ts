@@ -145,6 +145,25 @@ export interface Usage {
   by_model: Record<string, UsageSlice>;
 }
 
+/** The source at the last key snapshot, from its repo.snapshot note: the files of the configured languages, tests and generated code included. */
+export interface HeadSource {
+  label: string;
+  commit: string;
+  files: number;
+  bytes: number;
+  /** Bytes divided by four: an estimate, no tokenizer was run (docs/adr/0264). */
+  tokens_estimate: number;
+  languages: Record<string, { files: number; bytes: number }>;
+}
+
+/** One thinker of the catalogue, whether it ran or not. */
+export interface CatalogThinker {
+  id: string;
+  type: ThinkerType;
+  /** Model thinkers only: what the model does there and why a rule cannot do it. */
+  model_use: string | null;
+}
+
 export interface Manifest {
   repo: string;
   display_name: string;
@@ -180,6 +199,10 @@ export interface Manifest {
   usage: Usage;
   /** What the runs cost whose output is shown. null when the export does not state it. */
   usage_analysis: { input_tokens: number; output_tokens: number; cost_usd: number; runs: number } | null;
+  /** The yardstick for the tokens sent: the source at the last key snapshot. null in older exports or without its snapshot note. */
+  head_source: HeadSource | null;
+  /** Every thinker of the catalogue. null in older exports, which list only the thinkers that ran. */
+  thinkers: CatalogThinker[] | null;
   resolution: Record<string, unknown>;
 }
 

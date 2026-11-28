@@ -76,6 +76,10 @@ class TriageChange(Thinker):
     # one small request per change: Artemis has 6,300 changes of about 700 tokens. The spending limit of
     # the provider is the real guard, this one only stops a run that went wrong.
     budget_tokens = 12_000_000
+    model_use = (
+        "Sorts every merged change with one choice question: architecture decision, feature decision, no "
+        "decision or unclear. Keywords in the title missed decisions, so the pull request text has to be read."
+    )
 
     def run(self, ctx: RunContext) -> None:
         asked = kept = refused = 0
