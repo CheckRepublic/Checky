@@ -1,0 +1,296 @@
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.stripScroll {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 12px 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 4px;
+  background: var(--panel-2);
+  overflow-x: auto;
+}
+
+.strip {
+  display: block;
+  flex: none;
+}
+
+.axis {
+  stroke: var(--line);
+  stroke-width: 2;
+}
+
+.arc {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+
+/* Line style by relation between two decisions. Also used by the keys below the strip. */
+.arc.supersedes {
+  stroke-width: 2.25;
+}
+
+.arc.patches {
+  stroke-dasharray: 7 4;
+}
+
+.arc.relates_to {
+  stroke-dasharray: 1.5 4.5;
+  stroke-linecap: round;
+}
+
+.arrowHead {
+  fill: var(--muted);
+}
+
+.arcBack {
+  fill: var(--panel-2);
+}
+
+.arcLabel {
+  fill: var(--muted);
+  font-family: var(--mono);
+  font-size: 10.5px;
+}
+
+.marker {
+  stroke-width: 2;
+}
+
+/* A documented decision is a solid mark. A derived one is hollow, dashed and amber: a model wrote it. */
+.marker.documented,
+.marker.confirmed {
+  fill: var(--fg);
+  stroke: var(--panel-2);
+}
+
+.marker.derived {
+  fill: var(--llm-bg);
+  stroke: var(--llm);
+  stroke-dasharray: 3 2.5;
+}
+
+.stop {
+  cursor: pointer;
+}
+
+.stopId {
+  fill: var(--fg);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.stop:hover .stopId {
+  fill: var(--det);
+}
+
+.stopDate {
+  fill: var(--faint);
+  font-family: var(--mono);
+  font-size: 10.5px;
+}
+
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.keys span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.keyDot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+}
+
+.keyDot.documented {
+  background: var(--fg);
+}
+
+.keyDot.derived {
+  background: var(--llm-bg);
+  border: 1.5px dashed var(--llm);
+}
+
+.keyLine {
+  width: 26px;
+  height: 0;
+  border-top: 2.25px solid var(--muted);
+}
+
+.keyLine.patches {
+  border-top: 1.5px dashed var(--muted);
+}
+
+.keyLine.relates_to {
+  border-top: 1.5px dotted var(--muted);
+}
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line-soft);
+  border-left: 3px solid var(--fg);
+  border-radius: 4px;
+  background: var(--panel);
+  scroll-margin-top: 12px;
+}
+
+.card:target {
+  box-shadow: 0 0 0 2px var(--det);
+}
+
+/* The dashed frame marks the whole card as a guess. */
+.card_derived {
+  border: 1px dashed var(--llm);
+  border-left: 3px solid var(--llm);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.date {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.adrId {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+a.title {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-left: auto;
+}
+
+.text {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 22px;
+  margin: 0;
+}
+
+.text dt {
+  margin-bottom: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.text dd {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.foot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 13px;
+}
+
+.foot:empty {
+  display: none;
+}
+
+.line {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 0 10px;
+  align-items: baseline;
+}
+
+.label {
+  font-size: 12px;
+  color: var(--faint);
+}
+
+.sources {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sources li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 9px;
+}
+
+.sourceTitle {
+  color: var(--muted);
+}
+
+.relation {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+@media (max-width: 1000px) {
+  .text {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .chips {
+    margin-left: 0;
+  }
+}
+
+.external {
+  font-size: 12px;
+  white-space: nowrap;
+}

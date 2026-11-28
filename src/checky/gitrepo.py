@@ -58,6 +58,26 @@ class GitRepo:
     def commit_date(self, sha: str) -> str:
         return iso_utc(self._git("show", "-s", "--format=%ct", sha).strip())
 
+    def first_parent_history(self, ref: str) -> list[str]:
+        """The first-parent line of a branch, oldest first."""
+        return self._git("rev-list", "--first-parent", "--reverse", ref, "--").splitlines()
+
+    def is_ancestor(self, sha: str, ref: str) -> bool:
+        result = subprocess.run(["git", "-C", str(self.path), "merge-base", "--is-ancestor", sha, ref],
+                                capture_output=True, timeout=300)
+        return result.returncode == 0
+
+    def merged_commits(self, sha: str, *, exclude: str | None = None) -> list[str]:
+        """Non-merge commits from the second parent, excluding commits already on the branch."""
+        revisions = [f"{sha}^1..{sha}^2"]
+        if exclude:
+            revisions.append(f"^{exclude}")
+        try:
+            return self._git("rev-list", "--no-merges", *revisions, "--").splitlines()
+        except subprocess.CalledProcessError:
+            # The cache can refer to a squash merge or a commit outside this clone.
+            return []
+
     def ls_tree(self, commit: str) -> list[TreeEntry]:
         out = subprocess.run(
             ["git", "-C", str(self.path), "ls-tree", "-r", "-l", "-z", commit],

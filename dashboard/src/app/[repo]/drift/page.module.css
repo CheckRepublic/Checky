@@ -1,0 +1,405 @@
+.full {
+  grid-column: 1 / -1;
+}
+
+/* The lead list: the largest differences, one sentence each, with the code and the verdict next to it. */
+.lead {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.leadItem {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) minmax(200px, 300px);
+  gap: 4px 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.leadItem:first-child {
+  padding-top: 0;
+}
+
+.leadItem:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.rank {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.6;
+  color: var(--faint);
+  text-align: right;
+}
+
+.leadMain {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  min-width: 0;
+}
+
+a.sentence {
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.leadFacts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 10px;
+}
+
+.leadVerdict {
+  min-width: 0;
+}
+
+.imports {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.imports div {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 2px 10px;
+}
+
+.imports dt {
+  color: var(--faint);
+}
+
+.imports dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.code {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+.code li {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.codeWhere {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+
+a.spanNote {
+  font-family: var(--sans);
+  font-size: 12px;
+  color: var(--faint);
+}
+
+.codeLine {
+  display: block;
+  max-width: 100%;
+  padding: 5px 9px;
+  border-radius: 4px;
+  background: var(--code-bg);
+  color: var(--code-fg);
+  font-size: 12px;
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.changes {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+}
+
+.changes li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 9px;
+}
+
+a.change {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--det);
+  white-space: nowrap;
+}
+
+.changeTitle {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.external {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* All tables of drift items share their column widths, so the eye can run down the page. */
+.items table {
+  min-width: 940px;
+  table-layout: fixed;
+}
+
+.items th:nth-child(1) {
+  width: 32%;
+}
+
+.items th:nth-child(2) {
+  width: 9%;
+}
+
+.items th:nth-child(3) {
+  width: 11%;
+}
+
+.items th:nth-child(4) {
+  width: 15%;
+}
+
+.items th:nth-child(5) {
+  width: 16%;
+}
+
+.items th:nth-child(6) {
+  width: 17%;
+}
+
+.titleCell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+
+a.title {
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.measure {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+a.endpoint {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+a.toggle {
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.shortList {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shortList li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px 16px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.shortList li:first-child {
+  padding-top: 0;
+}
+
+.shortList li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.shortMain {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.shortFacts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  flex: 0 1 200px;
+}
+
+.pointsBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.subhead {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13.5px;
+}
+
+/* The last span of a subhead is its count. */
+.subhead > span:last-child {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--faint);
+}
+
+.points {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr));
+  gap: 14px 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.point {
+  display: grid;
+  grid-template-columns: 124px minmax(0, 1fr);
+  gap: 0 14px;
+}
+
+/* The time window stands on a rail in the colour of the bands in the charts. */
+.window {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-left: 10px;
+  border-left: 3px solid var(--warn);
+  font-size: 12.5px;
+  line-height: 1.4;
+  align-self: start;
+}
+
+.pointBody {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pointItems {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.draft {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  font-size: 13px;
+}
+
+.note {
+  padding: 12px 16px;
+  color: var(--muted);
+}
+
+.apiModules table {
+  table-layout: fixed;
+}
+
+.apiModules th:first-child {
+  width: 34%;
+}
+
+.more {
+  padding: 8px 16px 10px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.apiEndpoints {
+  border-top: 1px solid var(--line);
+  scroll-margin-top: 60px;
+}
+
+.apiEndpoints .subhead {
+  padding: 12px 16px 4px;
+}
+
+.surfaces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 9px 16px 11px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 12.5px;
+}
+
+@media (max-width: 900px) {
+  .leadItem {
+    grid-template-columns: 22px minmax(0, 1fr);
+  }
+
+  .leadVerdict {
+    grid-column: 2;
+  }
+
+  .point {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+}

@@ -1,0 +1,72 @@
+import { NoteLink } from "@/components/NoteLink";
+import type { DiffScope } from "@/lib/diffGraph";
+import { buildDiffGraph, listPairs, pickPair } from "@/lib/drift";
+
+import { DiffGraphCanvas } from "./DiffGraphCanvas";
+import styles from "./DiffGraph.module.css";
+import shared from "./views.module.css";
+
+interface DiffGraphProps {
+  repo: string;
+  /** Label of the pair of snapshots. Default: the pair that ends at head. */
+  pair?: string;
+  /** "all": every module. "changes": only modules that a change touches. Default: by the size of the graph. */
+  scope?: DiffScope;
+  /** Name of the search param that switches the scope. Without it the switch is not shown. */
+  scopeParam?: string;
+}
+
+/**
+ * The module graph of the later snapshot with what changed since the earlier one.
+ * The server computes the model from module edges and drift items; the browser only draws it.
+ */
+export async function DiffGraph({ repo, pair, scope, scopeParam }: DiffGraphProps) {
+  const pairs = await listPairs(repo);
+  const chosen = pickPair(pairs, pair);
+  if (!chosen) return <p className={shared.emptyBlock}>The export holds no pair of snapshots, so there is nothing to compare.</p>;
+
+  const model = await buildDiffGraph(repo, chosen, scope);
+  if (!model || model.totals.modules === 0) {
+    return <p className={shared.emptyBlock}>The export holds neither a dependency graph nor a drift item for the pair {chosen.label}.</p>;
+  }
+
+  return (
+    <div className={styles.diff}>
+      {pair && pair !== chosen.label ? (
+        <p className={styles.basis}>
+          The pair {pair} is not in the export. This is {chosen.label}.
+        </p>
+      ) : null}
+      <DiffGraphCanvas repo={repo} model={model} scopeParam={scopeParam} />
+      <p className={styles.basis}>
+        {model.basis === "graphs" ? (
+          <>
+            Compared:{" "}
+            {model.graphNotes.before ? (
+              <NoteLink repo={repo} id={model.graphNotes.before}>
+                dependency graph of {model.pair.fromLabel}
+              </NoteLink>
+            ) : null}{" "}
+            and{" "}
+            {model.graphNotes.after ? (
+              <NoteLink repo={repo} id={model.graphNotes.after}>
+                dependency graph of {model.pair.toLabel}
+              </NoteLink>
+            ) : null}
+            .
+          </>
+        ) : model.basis === "later_graph" && model.graphNotes.after ? (
+          <>
+            The export holds no graph of {model.pair.fromLabel}. Changes are taken from the drift items and drawn on the{" "}
+            <NoteLink repo={repo} id={model.graphNotes.after}>
+              dependency graph of {model.pair.toLabel}
+            </NoteLink>
+            .
+          </>
+        ) : (
+          <>The export holds no dependency graph for this pair. The picture shows the modules and edges named by the drift items.</>
+        )}
+      </p>
+    </div>
+  );
+}

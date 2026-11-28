@@ -39,7 +39,10 @@ register(
 
 
 class ApiSpec(Payload):
-    """Attachment: {"endpoints": [{"method", "path", "operation_id"}]}."""
+    """Attachment: {"endpoints": [{"method", "path", "operation_id", "line"}]}.
+
+    line is the operation key's one-based line number, or null when unknown.
+    """
 
     path: str
     format: str  # openapi | other
@@ -89,13 +92,20 @@ class DriftItem(Payload):
         "weight_after", "added_count", "removed_count", "added": [{"src_file", "dst_file", "line"}],
         "removed": [{"src_file", "dst_file"}]} (lists hold up to 5), locations = the added import lines
       cycle_added / cycle_removed: a module cycle appeared or disappeared. {"modules": [...]}.
-        A cycle that grew has "joined": [...], one that shrank has "left": [...]
+        A membership gain has "joined": [...], a membership loss has "left": [...].
+      cycle_merged / cycle_split: multiple cycles merged into one, or one split into several.
+        {"modules", "modules_before", "modules_after"}, where each before/after list contains one
+        list of modules per cycle. A merge has "joined": [...], a split has "left": [...].
       metric_delta: {"metric", "before", "after", "delta", "relative"}, subject module or repo.
         Module counts also carry "share_before" and "share_after" (the module against the repo).
-        The item on repo.modules carries "added_modules" and "removed_modules"
+        The item on repo.modules carries "added_modules" and "removed_modules".
+        A metric that became defined or undefined has null for the undefined side, delta and relative.
       hotspot_emerging: a file whose hotspot value rose strongly. {"path", "before", "after"}, and with
         the churn table also "commits_before" and "commits_after" (commits in the twelve months before)
-      api_added / api_removed / api_changed: {"method", "path", "handler", "file", "line"}
+      api_added / api_removed / api_changed: {"method", "path", "handler", "file", "line"}.
+        The line is null when the source position is unknown.
+      api_path_unresolved: {"count_before", "count_after"}: numbers of unresolved endpoint entries.
+        This describes comparison coverage, with neutral direction and zero magnitude.
     direction: worse | better | neutral, read from the measurement alone (a new cycle is "worse",
     a removed one "better", a new usage is "neutral" until a rule or decision says otherwise).
     magnitude: relative size 0..1 within the pair, used to find changepoints.
@@ -146,3 +156,21 @@ register(
         citation_fields=("basis",), reference_fields=("drift_item",),
     )
 )
+
+
+class RuleCheck(Payload):
+    """The result of checking one rule at one snapshot, with the true numbers.
+
+    detector.rules writes one finding per module pair that breaks the rule, and at most
+    max_candidates_per_detector of them per rule and snapshot. This note states what the cap may have
+    cut: ``module_pairs`` pairs break the rule with ``violations`` imports, and ``findings_written``
+    of the pairs are findings. A view reads the count of violations from here.
+    """
+
+    rule_id: str
+    violations: int  # violating imports
+    module_pairs: int  # one finding each, unless the cap cut it
+    findings_written: int
+
+
+register(KindSpec("rule.check", (2,), "state", RuleCheck, 3, "The true number of violations of one rule at one snapshot."))

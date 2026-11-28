@@ -68,7 +68,11 @@ def test_score_and_order_follow_the_configuration(shop_board):
     order = sorted(ranked, key=lambda n: (n.payload["analysis_status"] != "analysed", -n.payload["score"],
                                           -n.payload["factors"]["severity"], n.payload["finding_key"]))
     assert [n.id for n in order] == [n.id for n in ranked]
-    assert ranked[0].payload["finding_key"] == CYCLE and ranked[0].payload["factors"]["severity"] == 0.9
+    # the module cycle leads among the findings of the structure and change detectors; a rule violation
+    # (a thinker of build stage 3, severity 1.0) may stand above it
+    first = next(n for n in ranked if n.payload["detector"] != "rule_violation")
+    assert first.payload["finding_key"] == CYCLE and first.payload["factors"]["severity"] == 0.9
+    assert all(n.payload["factors"]["severity"] == 1.0 for n in ranked[:ranked.index(first)])
     # equal score and severity: the finding key decides
     ties = [(a, b) for a, b in zip(ranked, ranked[1:], strict=False)
             if a.payload["score"] == b.payload["score"] and a.payload["factors"] == b.payload["factors"]]

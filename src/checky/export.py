@@ -14,6 +14,7 @@ import fcntl
 import gzip
 import json
 import shutil
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -41,9 +42,10 @@ LIGHT_FRAME_KINDS = {"repo.snapshot", "metric.value", "drift.item", "api.surface
 # metric.value of a light snapshot: every value of the repo, and of the module values the two a trend chart
 # reads. The instability note holds fan-in and fan-out in its details. File tables are not exported.
 LIGHT_MODULE_METRICS = {"module.instability", "module.loc"}
-# drift.item of a light step: the events on the module graph. The other items of a step come along when a
-# changepoint names them.
-LIGHT_DRIFT_TYPES = {"new_usage", "edge_removed", "cycle_added", "cycle_removed"}
+# drift.item of a light step: module edge and cycle events, plus unresolved API coverage. The other items
+# of a step come along when a changepoint names them.
+LIGHT_DRIFT_TYPES = {"new_usage", "edge_removed", "cycle_added", "cycle_removed",
+                     "cycle_merged", "cycle_split", "api_path_unresolved"}
 # drift.item of a key pair: per type the largest DRIFT_ITEMS_PER_TYPE items (magnitude, then title). On Artemis
 # 1100 added and removed endpoints stand behind this limit. An item with a verdict or in a changepoint comes along.
 DRIFT_ITEMS_PER_TYPE = 100
@@ -295,6 +297,12 @@ def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: d
     for note in notes.values():
         if note.kind == "code.dependency_graph":
             resolution[note.frame] = note.payload.get("resolution", {})
+    drift_totals = {f.key: Counter() for f in frames if f.type == "pair"}
+    drift_directions = {frame: Counter() for frame in drift_totals}
+    for note in board.notes("drift.item"):
+        if note.frame in drift_totals and note.payload["type"] != "api_path_unresolved":
+            drift_totals[note.frame][note.payload["type"]] += 1
+            drift_directions[note.frame][note.payload["direction"]] += 1
     return {
         "repo": repo.name,
         "display_name": repo.display_name,
@@ -317,6 +325,9 @@ def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: d
         "board_kinds": board.counts_by_kind(),
         # what the export rules left out, per kind: see the top of checky/export.py
         "not_exported": left_out or {},
+        # Measured differences before the detail limits, keyed by pair frame.
+        "drift_totals": drift_totals,
+        "drift_directions": drift_directions,
         "runs": [
             {"thinker": r["thinker"], "version": r["version"], "type": r["type"], "frame": r["frame"].get("label"),
              "frame_key": r["frame_key"], "status": r["status"], "input_tokens": r["input_tokens"],
