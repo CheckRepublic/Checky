@@ -181,13 +181,20 @@ export function useCheckyLife(api: CheckyApi, page: CheckyPage): CheckyLife {
       const resting = restingMood(place ?? "calm", true);
       const happy = Math.random() < (place === "happy" ? 0.4 : 0.2);
       const glance = happy ? "happy" : resting === "attentive" ? "calm" : "attentive";
-      // A phone gets the looks only: no hop or sway in the narrow bar.
+      // A phone gets the looks only: no hop or sway in the narrow bar (api.effect does nothing there).
+      // A short motion of the body comes with a look or a turn, so each action lasts a moment.
       const pick = where === "small" ? Math.random() * 0.6 : Math.random();
-      if (pick < 0.42) api.look(glance, { flip: Math.random() < 0.5, ms: between(1_800, 3_000) });
-      else if (pick < 0.6) api.look(null, { flip: "other" });
-      else if (pick < 0.8) api.effect("sway");
-      else if (pick < 0.9) api.effect("hop");
-      else api.effect("squash");
+      if (pick < 0.42) api.look(glance, { flip: Math.random() < 0.5, ms: between(2_200, 3_600) });
+      else if (pick < 0.6) {
+        api.look(null, { flip: "other" });
+        api.effect("sway");
+      } else if (pick < 0.82) {
+        api.effect("sway");
+        api.look(glance, { ms: 1_800 });
+      } else {
+        api.effect(Math.random() < 0.6 ? "hop" : "squash");
+        api.look(null, { flip: "other" });
+      }
     };
     timer = window.setTimeout(act, between(ACT_MIN_MS, ACT_MAX_MS));
     return () => window.clearTimeout(timer);
