@@ -355,3 +355,163 @@ test("readingOrder reads rows top to bottom and each row left to right", () => {
   assert.deepEqual(readingOrder(boxes).map((box) => box.id), ["figures", "tile-1", "tile-2", "raise", "landed", "trend"]);
   assert.deepEqual(readingOrder([]), []);
 });
+
+// ---- chart summaries (src/lib/chartSummary.ts, docs/adr/0301) --------------------------------------
+const { joinClauses, plainNumber, seriesSummary, topList } = await import("../src/lib/chartSummary.ts");
+
+test("seriesSummary names the peak first, then the ends, the low and the average", () => {
+  const points = [
+    { at: "7 Nov", value: 1 },
+    { at: "12 Nov", value: 8 },
+    { at: "15 Nov", value: 0 },
+    { at: "20 Nov", value: 6 },
+  ];
+  assert.equal(seriesSummary("Merged changes", points), "Merged changes: highest 8 on 12 Nov; 1 on 7 Nov to 6 on 20 Nov; lowest 0 on 15 Nov; average 3.75");
+  // a value that comes more than once is named with its last point
+  assert.equal(seriesSummary("", [{ at: "a", value: 2 }, { at: "b", value: 5 }, { at: "c", value: 5 }]).split("; ")[0], "highest 5 at 2 points, last on c");
+  assert.equal(seriesSummary("Files", [{ at: "Q1 2025", value: 3 }, { at: "Q2 2025", value: 3 }], plainNumber, "in"), "Files: 3 at all 2 points; from Q1 2025 to Q2 2025");
+  assert.equal(seriesSummary("One", [{ at: "Q1 2025", value: 0.5 }], (value) => `${value * 100}%`, "in"), "One: 50% in Q1 2025");
+  assert.equal(seriesSummary("None", []), "");
+});
+
+test("topList ranks the largest first and keeps the given order for equal values", () => {
+  const items = [
+    { name: "core", value: 1 },
+    { name: "exam", value: 3 },
+    { name: "course", value: 2 },
+    { name: "lecture", value: 2 },
+  ];
+  assert.equal(topList(items), "exam 3, course 2, lecture 2");
+  assert.equal(topList(items, 1, (value) => value.toFixed(2)), "exam 3.00");
+  assert.equal(topList([]), "");
+  assert.equal(plainNumber(12345.67), "12,345.7");
+  assert.equal(plainNumber(0.6875), "0.69");
+});
+
+test("joinClauses keeps whole clauses within the limit, never a full stop inside, the first one always", () => {
+  assert.equal(joinClauses(["a", "", "b"]), "a; b");
+  assert.equal(joinClauses(["One. Two", "three"]), "One, Two; three");
+  const long = Array.from({ length: 30 }, (_, at) => `clause number ${at}`);
+  const joined = joinClauses(long);
+  assert.ok(joined.length <= 200 && joined.endsWith(String(joined.split("; ").length - 1)), joined);
+  const cut = joinClauses(["word ".repeat(60)]);
+  assert.ok(cut.length <= 200 && cut.endsWith("…"), cut);
+});
+
+test("boxLine adds the first clause of the first chart to the fact of the box, in one sentence", () => {
+  const spark = "Merged changes: highest 8 on 17 Nov; 1 on 7 Nov to 6 on 20 Nov; lowest 0 on 15 Nov; average 4.2";
+  // the name of the chart is left out when the sentence says it already
+  assert.equal(boxLine("Merged changes", ["Merged changes", "6", "usual 5 a day"], [spark]), 'This is "Merged changes": 6, usual 5 a day; highest 8 on 17 Nov.');
+  assert.equal(boxLine("Key figures", ["Merged changes", "6", "usual 5 a day"], [spark]), 'This is "Key figures": Merged changes: 6, usual 5 a day; highest 8 on 17 Nov.');
+  // a box with no fact of its own is told by its chart
+  assert.equal(boxLine("Who uses whom", ["Who uses whom"], ["heaviest use, in references: exam uses lecture 12; 14 modules"]), 'This is "Who uses whom": heaviest use, in references: exam uses lecture 12.');
+  assert.equal(boxLine("", [], ["exam 3, course 2"]), "exam 3, course 2.");
+  // the fact comes first: a chart that does not fit next to it is left out
+  const fact = `Dependencies ${"between modules ".repeat(9)}at 40 snapshots`;
+  assert.equal(boxLine("Trend", ["Trend", fact], [spark]), `This is "Trend": ${fact}.`);
+  // without charts, as before
+  assert.equal(boxLine("Merged changes", ["Merged changes", "6", "usual 5 a day"]), 'This is "Merged changes": 6, usual 5 a day.');
+  for (const line of [boxLine("Key figures", ["Merged changes", "6", "usual 5 a day"], [spark]), boxLine("X", [], [spark.repeat(3)])]) {
+    assert.ok(line.length <= 201, line);
+    assert.ok(!/[.!?]\s/.test(line), `one sentence: ${line}`);
+  }
+});
+
+test("boxContext puts the chart summaries right after the title", () => {
+  assert.equal(boxContext("Merged changes", ["Merged changes", "6", "0", "10"], ["Merged changes: highest 8 on 17 Nov"]), "Merged changes\nChart: Merged changes: highest 8 on 17 Nov\n6\n0\n10");
+  assert.equal(boxContext("A", ["A", "b"]), "A\nb");
+  // several long charts: the first whole, the others by their first clause, so the words of the box keep room
+  const long = (name) => `${name}: highest 301 in Q3 2026; ${"182 in Q3 2023 to 160 in Q4 2026; ".repeat(3)}average 233`;
+  const context = boxContext("Review", ["Review", "Merged pull requests rose by 65%."], [long("Merged"), long("Comments"), long("Thin")]);
+  assert.ok(context.includes(`Chart: ${long("Merged")}\nChart: Comments: highest 301 in Q3 2026\nChart: Thin: highest 301 in Q3 2026\nMerged pull requests rose by 65%.`), context);
+});
+
+test("boxLine stays one sentence with a chart, and keeps a chart's name that is only a word of the fact", () => {
+  // a fact of two sentences: the chart clause goes after the first one
+  const landed = boxLine("Where the changes landed", ["Where the changes landed", "14 modules. Size is lines of code, colour is merged changes since Thursday."], ["most merged changes since Thursday: exam 3, course 2; 9 of 14 modules changed"]);
+  assert.equal(landed, 'This is "Where the changes landed": 14 modules; most merged changes since Thursday: exam 3, course 2.');
+  assert.ok(!/[.!?]\s/.test(landed), landed);
+  // "worse" is a word of the fact, not its label: the clause keeps it
+  const ledger = boxLine("Is Sample better?", ["Is Sample better?", "Better on 1 count, worse on 2, unchanged on 1."], ["worse: Rule violations 0 to 0.02 per 1,000 lines; 1 the same"]);
+  assert.equal(ledger, 'This is "Is Sample better?": Better on 1 count, worse on 2, unchanged on 1; worse: Rule violations 0 to 0.02 per 1,000 lines.');
+  // a fact that starts with the name of the chart drops the name from the clause
+  assert.equal(
+    boxLine("Over 2 years", ["Over 2 years", "Dependencies between modules at 40 snapshots, Mar 2025 to Nov 2026."], ["Dependencies between modules: highest 34 on 20 Nov 2026; 23 on 1 Mar 2025"]),
+    'This is "Over 2 years": Dependencies between modules at 40 snapshots, Mar 2025 to Nov 2026; highest 34 on 20 Nov 2026.',
+  );
+});
+
+// ---- what he notices on a page (src/lib/checkyNotice.ts, docs/adr/0302) ----------------------------
+// checkyNotice.ts imports "./checkyLines" without an extension, as the app does; Node needs it resolved.
+const { registerHooks } = await import("node:module");
+registerHooks({
+  resolve(specifier, context, next) {
+    if (context.parentURL?.endsWith("/src/lib/checkyNotice.ts") && specifier === "./checkyLines") {
+      return next(new URL("./checkyLines.ts", context.parentURL).href, context);
+    }
+    return next(specifier, context);
+  },
+});
+const { markWeight, noticeLine, pickNotable } = await import("../src/lib/checkyNotice.ts");
+
+/** Marks and rows as the sample briefing shows them. */
+const RULES_ROW = { tone: "worse", word: "worse", row: ["Rule violations · per 1,000 lines", "0", "0.02", "worse"], whole: false };
+const CYCLE_ROW = { tone: "worse", word: "worse", row: ["Modules inside a cycle · share of all modules", "intended", "New cycle between exam and lecture", "0%", "14%", "worse"], whole: false };
+const AI_FIGURE = { tone: "alert", word: "usual 9 of 148", row: ["Pull requests opened with an AI marker", "3 of 7", "usual 9 of 148", "A marker is a lower bound."], whole: false };
+
+test("pickNotable walks to the heaviest mark, the box higher up on a tie", () => {
+  const figures = { title: "Key figures", top: 509, marks: [AI_FIGURE] };
+  const ledger = { title: "Is Sample better than in March 2025?", top: 686, marks: [{ tone: "same", word: "same", row: [], whole: false }, RULES_ROW, CYCLE_ROW] };
+  // worse beats a value marked against its usual one, though the figures stand higher
+  assert.deepEqual(pickNotable([figures, ledger]), { index: 1, line: 'Heads up: "Rule violations" got worse, 0 to 0.02 per 1,000 lines.' });
+  assert.deepEqual(pickNotable([{ ...ledger, marks: [CYCLE_ROW] }]), { index: 0, line: 'Heads up: "Modules inside a cycle" got worse, 0% to 14%.' });
+  // the same weight twice: the box higher on the page, wherever it stands in the list
+  const low = { title: "Low", top: 900, marks: [CYCLE_ROW] };
+  const high = { title: "High", top: 100, marks: [RULES_ROW] };
+  assert.equal(pickNotable([low, high])?.index, 1);
+  assert.equal(pickNotable([high, low])?.index, 0);
+});
+
+test("pickNotable stays quiet when nothing calls for attention", () => {
+  const quiet = (marks) => pickNotable([{ title: "Box", top: 0, marks }]);
+  assert.equal(pickNotable([]), null);
+  assert.equal(quiet([]), null);
+  assert.equal(quiet([{ tone: "better", word: "better", row: [], whole: true }, { tone: "same", word: "same", row: [], whole: true }]), null);
+  // a count of zero, a bare red number and no new rule break say nothing
+  assert.equal(quiet([{ tone: "alert", word: "0 worse", row: [], whole: true }]), null);
+  assert.equal(quiet([{ tone: "alert", word: "8", row: ["exam", "8"], whole: false }]), null);
+  assert.equal(quiet([{ tone: "new", word: "0", row: ["New rule breaks", "0"], whole: false }]), null);
+  assert.equal(markWeight({ tone: "new", word: "2", row: [], whole: true }), 4);
+  // a red badge that says "worse" counts as worse
+  assert.equal(markWeight({ tone: "alert", word: "worse", row: [], whole: true }), markWeight(RULES_ROW));
+  assert.ok(markWeight({ tone: "alert", word: "against the goal", row: [], whole: true }) > markWeight({ tone: "warning", word: "watch", row: [], whole: true }));
+});
+
+test("noticeLine says one sentence from the words of the row", () => {
+  const cases = [
+    ["Key figures", { tone: "new", word: "1", row: ["New rule breaks", "1", "1 rule checked"], whole: false }, 'Something new: "New rule breaks" is at 1.'],
+    ["Key figures", { tone: "alert", word: "usual 5 a day", row: ["Merged changes", "12", "usual 5 a day"], whole: false }, 'Heads up: "Merged changes" is at 12, usual 5 a day.'],
+    [
+      "The biggest shifts, before and after",
+      { tone: "alert", word: "against the goal", row: ["New usage: exam now uses lecture (3 references)", "3 references", "new", "against the goal", "Evidence", "Details"], whole: false },
+      'Heads up: "New usage: exam now uses lecture (3 references)", against the goal.',
+    ],
+    ["Decisions", { tone: "alert", word: "2 violations", row: ["Use the notification module", "2026-01-12", "accepted", "2 violations"], whole: false }, 'Heads up: "Use the notification module", 2 violations.'],
+    ["Runs", { tone: "alert", word: "failed", row: ["nightly", "failed"], whole: false }, 'Heads up: "nightly" is marked "failed".'],
+    ["Structure", { tone: "warning", word: "watch", row: ["exam started to use lecture at 3 places.", "watch"], whole: false }, 'Worth a look: "exam started to use lecture at 3 places" is marked "watch".'],
+    ["Merged changes", { tone: "alert", word: "The largest change has 212 files.", row: ["Merged changes", "6", "The largest change has 212 files."], whole: true }, 'Heads up: "Merged changes": The largest change has 212 files.'],
+    // a name that holds the step already does not repeat it
+    ["Shifts", { tone: "worse", word: "worse", row: ["Exam.java became a hotspot: 0.41 to 0.93", "0.41", "0.93", "worse"], whole: false }, 'Heads up: "Exam.java became a hotspot: 0.41 to 0.93" got worse.'],
+    // without a title and a name he still says what the mark says
+    ["", { tone: "worse", word: "worse", row: ["worse"], whole: true }, "Heads up: this got worse."],
+  ];
+  for (const [title, mark, line] of cases) assert.equal(noticeLine(title, mark), line, line);
+});
+
+test("noticeLine stays short and holds no em dash", () => {
+  const long = noticeLine("Box", { tone: "alert", word: "against the goal", row: [`${"word ".repeat(60)}end`, "against the goal"], whole: false });
+  assert.ok(long.length <= 201, long);
+  const dashed = noticeLine("Box", { tone: "alert", word: "2 breaks", row: ["exam — lecture", "2 breaks"], whole: false });
+  assert.equal(dashed, 'Heads up: "exam, lecture", 2 breaks.');
+  assert.ok(!dashed.includes("—"));
+});

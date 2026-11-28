@@ -8,7 +8,11 @@ const DIRECTION_TONE: Record<"worse" | "better" | "neutral", BadgeTone> = { wors
 /** Direction of a drift item, read from the measurement alone. */
 export function DirectionMark({ direction }: { direction: "worse" | "better" | "neutral" }) {
   return (
-    <ToneBadge tone={DIRECTION_TONE[direction]} title={direction === "neutral" ? "A measurement without a direction" : `The measurement got ${direction}`}>
+    <ToneBadge
+      tone={DIRECTION_TONE[direction]}
+      data-checky-tone={direction === "neutral" ? "same" : direction}
+      title={direction === "neutral" ? "A measurement without a direction" : `The measurement got ${direction}`}
+    >
       {direction}
     </ToneBadge>
   );

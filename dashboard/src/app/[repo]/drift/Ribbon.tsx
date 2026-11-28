@@ -2,6 +2,7 @@ import { AppLink } from "@/components/AppLink";
 import { Fold } from "@/components/Fold";
 import { Segmented } from "@/components/Segmented";
 import { formatNumber } from "@/components/views/values";
+import { joinClauses } from "@/lib/chartSummary";
 import type { Changepoint, PairInfo, TrendSeries } from "@/lib/drift";
 import { shortCommit } from "@/lib/format";
 import type { Snapshot } from "@/lib/types";
@@ -270,10 +271,17 @@ function Chart({ repo, snapshots, steps, pair, series, changepoints, isEverythin
   ]
     .filter(Boolean)
     .join(" ");
+  // What Checky reads of the ribbon: the largest step first, then the line and the unusual steps.
+  const data = joinClauses([
+    most > 0 ? `most differences in one step: ${formatNumber(most)}, from ${snapshots[largest]?.label} to ${snapshots[largest + 1]?.label}` : "no differences between the snapshots",
+    firstPoint && lastPoint && firstPoint !== lastPoint ? `${metric} ${formatNumber(firstPoint.value)} at ${firstPoint.snapshot.label} to ${formatNumber(lastPoint.value)} at ${lastPoint.snapshot.label}` : "",
+    marked.size > 0 ? `unusual: ${[...marked.keys()].map((index) => `${snapshots[index]?.label} to ${snapshots[index + 1]?.label}`).join(", ")}` : "",
+    from && to ? `selected: ${from.label} to ${to.label}` : "",
+  ]);
 
   return (
     // The handles, the tinted period and the muting are drawn by the island on top, so they can follow a drag.
-    <div className="relative mt-6">
+    <div className="relative mt-6" data-checky-data={data}>
         <svg className="relative z-10 block h-auto w-full overflow-visible" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
 
           {points.length > 1 ? (

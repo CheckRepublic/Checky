@@ -68,8 +68,9 @@ export function checkyRoot(): string {
  * Default: uv run checky ask <repo> <text> --persona <p> --json, in the repository root.
  * CHECKY_ASK_CMD replaces "uv run checky ask": a command line, or a JSON list of strings. The words
  * {repo}, {text} and {persona} are filled in; without {text} the default arguments are appended.
+ * `context` is what the user sees on the page (docs/adr/0300), passed as --context=<text>.
  */
-export function askCommand(repo: string, text: string, persona: Persona, save = false, owner = ""): Command {
+export function askCommand(repo: string, text: string, persona: Persona, save = false, owner = "", context = ""): Command {
   const root = checkyRoot();
   const custom = configured();
   const [program = "uv", ...rest] = custom ?? ["uv", "run", "checky", "ask"];
@@ -78,6 +79,8 @@ export function askCommand(repo: string, text: string, persona: Persona, save = 
   if (save) args.push("--save");
   // One word, so a login id that starts with a dash is not read as an option.
   if (owner) args.push(`--owner=${owner}`);
+  // One word as well: a page whose text starts with a dash stays the value of the option.
+  if (context) args.push(`--context=${context}`);
   return { program, args, cwd: root };
 }
 
@@ -144,9 +147,10 @@ const failure = (error: string): AskResult => ({ error, question: null, answer: 
  * The command prints its answer as one JSON line and then writes the export. The answer resolves as soon as
  * that line is complete, so the asker does not wait for the export. The command keeps running until its
  * export is written: the time limit stops only a command that has not answered yet (docs/adr/0299).
+ * `context` is what the user sees on the page (docs/adr/0300).
  */
-export function runAsk(repo: string, text: string, persona: Persona, save = false, owner = ""): Promise<AskResult> {
-  const command = askCommand(repo, text, persona, save, owner);
+export function runAsk(repo: string, text: string, persona: Persona, save = false, owner = "", context = ""): Promise<AskResult> {
+  const command = askCommand(repo, text, persona, save, owner, context);
   return new Promise((resolve) => {
     let answered = false;
     let timedOut = false;
