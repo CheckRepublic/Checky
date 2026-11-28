@@ -280,9 +280,13 @@ class LiveGateway(ModelGateway):
             try:
                 answer = response.json()
                 usage = answer["usage"]
-                tokens_in, tokens_out = int(usage["input_tokens"]), int(usage["output_tokens"])
+                tokens_in, tokens_out = usage["input_tokens"], usage["output_tokens"]
+                # a count is a whole number of zero or more: "-1000" would be a credit against the limit
+                if any(isinstance(c, bool) or not isinstance(c, int) or c < 0 for c in (tokens_in, tokens_out)):
+                    raise ValueError("token counts are no whole numbers of zero or more")
             except (ValueError, KeyError, TypeError):
                 entry["cost_usd"] = worst  # answered, but the usage is unreadable: count the worst case
+                entry["status"] = "usage_unreadable"
                 raise ModelRefused("typesafe answered without readable usage",
                                    ModelResult({}, model=s.jev_model, cost_usd=worst, provider="typesafe")) from None
             entry.update(input_tokens=tokens_in, output_tokens=tokens_out, cost_usd=price.cost(tokens_in, tokens_out),

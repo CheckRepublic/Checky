@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. Refined by 0189.
 
 ## Date
 
@@ -31,11 +31,11 @@ other build stages. `rank.score` reads only candidates and metric notes.
 - Order: score, then the fields of `tie_break`, then the note id. A candidate with
   `analysis_status` not_analysed has score 0 and comes last.
 - When a key pair with drift items ends here, `new_since` only marks an absent key if the
-  earlier detector completed successfully and its candidates for the same group were below the cap.
-  A missing-input marker or a head-only scan gives no earlier coverage. A completed stage 2
-  detector can also establish coverage when it returned zero findings.
+  writer completed successfully and wrote candidates at the earlier snapshot, and the earlier
+  count for this detector was below the cap. A missing-input marker gives no coverage for its
+  finding type or rule.
 - The fingerprint includes the ranking configuration, the graph note ID, and the earlier
-  finding keys and comparable groups.
+  finding keys, eligible writers, detector counts, cap and missing-input groups.
 - A ranked note stores its place. The views count the ranked notes to display the total, so new
   candidates below an existing finding preserve that finding's rank note ID.
 

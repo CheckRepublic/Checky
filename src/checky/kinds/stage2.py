@@ -48,7 +48,9 @@ register(KindSpec("history.cochange", (1,), "state", HistoryCochange, 2, "Files 
 class HistoryOwnership(Payload):
     """Attachment: {"files": {path: {"authors": int, "top_author": name, "top_share": float}}}.
 
-    An author is one e-mail hash. Each row also has top_author_key, top_commits and commits.
+    Author keys with the same most-used name are grouped. Each row also has top_author_key
+    (an e-mail hash), top_commits and commits.
+    first_change is the first counted change at the current path. Renames are not followed.
     More payload fields: commit, authors (in the window), files_with_one_author.
     """
 
@@ -150,7 +152,7 @@ class FindingRanked(Payload):
 
     More payload fields: commit,
     basis {"reach": table, "activity": table} (the metric tables the two factors were read from),
-    new_since (label of the earlier snapshot, only when the finding key did not exist there).
+    new_since (label of the earlier snapshot, when the key was absent and the detector had coverage).
     """
 
     finding: str  # note id of the finding.candidate

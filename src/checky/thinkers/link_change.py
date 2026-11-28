@@ -98,13 +98,17 @@ def changed_paths(clone: Path, sha: str) -> list[str]:
 
 class LinkChange(Thinker):
     id = "link.change"
-    version = "1.1.0"
+    version = "1.2.0"
     type = "deterministic"
     level = 1
     stage = 3
     frame = "repo"
     consumes = needs("git.commit") + optional("github.pull_request", "github.issue", "ci.run", "deploy.event")
     produces = ("change",)
+
+    def fingerprint(self, ctx: RunContext) -> Any:
+        return {"head": ctx.git.rev_parse(ctx.repo.default_ref),
+                "modules": [pattern.model_dump() for pattern in ctx.repo.modules]}
 
     def run(self, ctx: RunContext) -> None:
         pulls = {n.payload["number"]: n for n in ctx.inputs("github.pull_request")}
@@ -132,7 +136,7 @@ class LinkChange(Thinker):
         ordered_merges = sorted(merge_commits.items(),
                                 key=lambda pair: (iso_utc(pulls[pair[1]].payload["merged_at"]), pair[1]))
         for sha, number in ordered_merges:
-            if sha not in commit_shas:
+            if sha not in commit_shas and ctx.git.is_ancestor(sha, ctx.repo.default_ref):
                 for incoming in ctx.git.merged_commits(sha):
                     if incoming in commit_shas:
                         introduced.setdefault(incoming, number)
@@ -185,7 +189,10 @@ class LinkChange(Thinker):
                     if module_cache[path]:
                         touched[module_cache[path]] = touched.get(module_cache[path], 0) + 1
             files = len(paths)
-            runs = [ci[c.payload["sha"]] for c in commits if c.payload["sha"] in ci]
+            ci_shas = {c.payload["sha"] for c in commits}
+            if pull is not None and (merge_sha := pull.payload.get("merge_commit_sha")):
+                ci_shas.add(merge_sha)
+            runs = [ci[sha] for sha in ci_shas if sha in ci]
             at = bisect_left(release_dates, merged_at)
             authors = sorted({c.payload["author_name"] for c in commits})
             payload: dict[str, Any] = {

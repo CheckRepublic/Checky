@@ -167,16 +167,17 @@ export async function driftItems(repo: string, pair: PairInfo): Promise<DriftIte
 export function driftCounts(manifest: Manifest | null, pair: PairInfo | null, items: readonly DriftItem[]) {
   const types = pair ? manifest?.drift_totals?.[pair.frame] : undefined;
   const directions = pair ? manifest?.drift_directions?.[pair.frame] : undefined;
+  const measured = items.filter((item) => item.type !== "api_path_unresolved");
   return {
     exact: types !== undefined,
     exactDirections: directions !== undefined,
-    total: types ? Object.values(types).reduce((sum, n) => sum + n, 0) : items.length,
+    total: types ? Object.values(types).reduce((sum, n) => sum + n, 0) - (types.api_path_unresolved ?? 0) : measured.length,
     count: (...wanted: string[]) => types
-      ? wanted.reduce((sum, type) => sum + (types[type] ?? 0), 0)
-      : items.filter((item) => wanted.includes(item.type)).length,
+      ? wanted.reduce((sum, type) => sum + (type === "api_path_unresolved" ? 0 : types[type] ?? 0), 0)
+      : measured.filter((item) => wanted.includes(item.type)).length,
     direction: (wanted: Direction) => directions
-      ? directions[wanted] ?? 0
-      : items.filter((item) => item.direction === wanted).length,
+      ? (directions[wanted] ?? 0) - (wanted === "neutral" ? types?.api_path_unresolved ?? 0 : 0)
+      : measured.filter((item) => item.direction === wanted).length,
   };
 }
 
@@ -497,7 +498,8 @@ export async function buildDiffGraph(repo: string, pair: PairInfo, wanted?: Diff
       // that left every cycle count as out of one.
       const grows = item.type === "cycle_added" || item.type === "cycle_merged";
       const members = strList(item.measures.modules);
-      const out = item.type === "cycle_split" ? new Set(strList(item.measures.left)) : null;
+      const left = item.measures.left;
+      const out = item.type === "cycle_split" || Array.isArray(left) ? new Set(strList(left)) : null;
       for (const name of members) {
         const target = node(name);
         target.items.push(item.note.id);

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from checky.board.model import Frame
+from checky.board.model import Frame, Note, subject
 from checky.views import (
     COMPONENTS,
     bind_view,
@@ -168,6 +168,12 @@ def test_a_text_names_only_numbers_of_the_notes_it_lists(shop_config, board):
     assert errors_of(board, callout) == []
     assert "states the number 0.99" in errors_of(board, {**callout, "text": "Its hotspot value is 0.99."})[0]
     assert check_text("PR #12 touches it.", [metric]) == "states the number 12, which no listed note contains"
+    # a pull request whose title names an issue vouches for no pull request of that number
+    pull = Note(kind="github.pull_request", summary='PR #13013 "Fix issue #42"', subject=[subject("pr", "13013")],
+                valid_from="2025-01-01T00:00:00Z", locator={"url": "u"},
+                payload={"number": 13013, "title": "Fix issue #42", "created_at": "2025-01-01", "body": "", "url": "u"})
+    assert "pull request #42" in check_text("Introduced in PR #42.", [pull])
+    assert check_text("Introduced in PR #13013.", [pull]) is None
 
 
 def test_a_replaced_note_is_refused(shop_config, board):

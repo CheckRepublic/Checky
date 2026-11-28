@@ -137,7 +137,9 @@ def resolve_frames(repo: RepoConfig, git: GitRepo) -> list[Frame]:
             month += 3
             if month > 12:
                 year, month = year + 1, 1
-    snaps.sort(key=lambda f: (f.date or "", f.label))
+    # by date. Two snapshots of the same moment keep the order of the repo file, so "before" stays before
+    # "after" whatever their labels are (the sort is stable, quarterly snapshots come after the named ones).
+    snaps.sort(key=lambda f: f.date or "")
     frames.extend(snaps)
     by_label = {f.label: f for f in snaps}
     pairs: list[tuple[Frame, Frame, bool]] = []

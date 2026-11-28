@@ -14,7 +14,7 @@ A changepoint is a period in which the module graph changed a lot. adr.retro wri
 
 ## Decision
 
-- A step is the pair of two neighbouring snapshots. Include it in the baseline only when both snapshots have a dependency graph. A measured step with no qualifying changes has a score of zero. Other pairs, for example t0..head, are only scored when used as a fallback.
+- A step is the pair of two neighbouring snapshots. Include it in the baseline only when both snapshots have a dependency graph and the drift comparison completed (0203). A measured step with no qualifying changes has a score of zero. Other pairs, for example t0..head, are only scored when used as a fallback.
 - Only items about the module graph count: `new_usage`, `edge_removed`, `edge_weight`, `edge_targets`, `cycle_added`, `cycle_removed`, `cycle_merged`, `cycle_split`, and `metric_delta` on `repo.modules`, `repo.module_edges`, `repo.cross_module_refs` and `repo.cycle_count`.
 - Only items at or above `drift_light_min_magnitude` count. A light step holds no smaller ones, so every step is measured the same way.
 - Score = sum of the magnitudes times 90 divided by the days of the step. A step shorter than 90 days is not scaled up.

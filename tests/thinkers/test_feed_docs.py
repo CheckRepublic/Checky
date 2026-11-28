@@ -105,6 +105,16 @@ def test_status_words():
         "accepted", "proposed", "superseded", "superseded", "rejected", "accepted"]
 
 
+def test_only_the_leading_word_sets_the_status():
+    assert normalise_status("Accepted. Supersedes 0001") == "accepted"
+    assert normalise_status("Accepted. Rejected options below") == "accepted"
+    assert normalise_status("Accepted. Superseded in part by 0005") == "accepted"
+    assert normalise_status("Supersedes 0001") == "accepted"
+    assert normalise_status("**Superseded** by 0004") == "superseded"
+    assert normalise_status("**Proposed**") == "proposed"
+    assert normalise_status("<strong>Rejected</strong>") == "rejected"
+
+
 def test_parse_spec():
     swagger = json.dumps({"swagger": "2.0", "paths": {"/b": {"post": {"operationId": "b"}, "parameters": []},
                                                       "/a": {"get": {}, "delete": {"operationId": "d"}}}}).encode()

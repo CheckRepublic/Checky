@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import os
+import subprocess
+
 from checky.thinkers import history_churn
 from tests.thinkers.stage2_support import (
     FEED,
@@ -11,6 +14,7 @@ from tests.thinkers.stage2_support import (
     STOCK_REPORT,
     clone_with_commit,
     config,
+    metric,
     one,
     run_stage2,
 )
@@ -89,7 +93,7 @@ def test_ownership_names_the_top_author(shop_board):
     assert note.payload["authors"] == 3
 
 
-def test_churn_keeps_only_the_new_path_and_ownership_follows_the_rename(shop, tmp_path):
+def test_churn_and_ownership_keep_only_the_current_path(shop, tmp_path):
     renamed = ORDER_EXPORT.replace("OrderExport", "OrderExporter")
     repo = clone_with_commit(shop, tmp_path / "repo", lambda git: git("mv", ORDER_EXPORT, renamed))
     board, runner = run_stage2(config(shop, path=repo), tmp_path / "b.sqlite", only=HISTORY)
@@ -98,8 +102,44 @@ def test_churn_keeps_only_the_new_path_and_ownership_follows_the_rename(shop, tm
     pairs = board.attachment(one(board, runner, "history.cochange", "head"))["pairs"]
     assert not any(ORDER_EXPORT in pair[:2] or renamed in pair[:2] for pair in pairs)
     owners = board.attachment(one(board, runner, "history.ownership", "head"))["files"]
-    assert ORDER_EXPORT not in owners and owners[renamed]["commits"] == 14 and owners[renamed]["authors"] > 1
+    assert ORDER_EXPORT not in owners and owners[renamed]["commits"] == owners[renamed]["authors"] == 1
     board.close()
+
+
+def test_ownership_after_a_rename_is_independent_of_merge_parent_order(shop, tmp_path):
+    renamed = ORDER_EXPORT.replace("OrderExport", "OrderExporter")
+    repo = clone_with_commit(shop, tmp_path / "repo", lambda git: git("mv", ORDER_EXPORT, renamed))
+    date = "2026-10-21T10:00:00+0000"
+    env = {**os.environ, "GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date}
+
+    def git(*args):
+        return subprocess.check_output(
+            ["git", "-C", str(repo), "-c", "user.name=Else Engel", "-c", "user.email=else@example.org",
+             "-c", "commit.gpgsign=false", *args], env=env, text=True,
+        ).strip()
+
+    rename = git("rev-parse", "HEAD")
+    git("checkout", "--quiet", "--detach", f"{rename}^")
+    with (repo / ORDER_EXPORT).open("a") as out:
+        out.write("// change on the other branch\n")
+    git("add", ORDER_EXPORT)
+    git("commit", "--quiet", "-m", "Edit the old path")
+    edit = git("rev-parse", "HEAD")
+    walks, rows = [], []
+    for i, (first, second) in enumerate(((rename, edit), (edit, rename))):
+        merge = git("commit-tree", f"{rename}^{{tree}}", "-p", first, "-p", second, "-m", "Merge the branches")
+        git("update-ref", "refs/heads/main", merge)
+        log = git("log", "--topo-order", "--no-merges", "--format=%H", merge).splitlines()
+        walks.append([sha for sha in log if sha in {rename, edit}])
+        board, runner = run_stage2(config(shop, path=repo), tmp_path / f"b{i}.sqlite", only=HISTORY)
+        rows.append(board.attachment(one(board, runner, "history.ownership", "head"))["files"][renamed])
+        assert git("log", "--no-renames", "--no-merges", "--format=%H", merge, "--", renamed) == rename
+        board.close()
+
+    assert walks[0] == walks[1][::-1]
+    assert rows[0] == rows[1]
+    assert rows[0]["commits"] == rows[0]["authors"] == 1
+    assert rows[0]["top_share"] == 1 and rows[0]["first_change"] == "2026-10-20T10:00:00Z"
 
 
 def test_commit_notes_are_prepared_once_for_all_snapshots(shop, tmp_path, monkeypatch):
@@ -118,8 +158,6 @@ def test_commit_notes_are_prepared_once_for_all_snapshots(shop, tmp_path, monkey
 
 
 def test_snapshot_before_window_gets_metrics_and_empty_history(shop, tmp_path):
-    from tests.thinkers.stage2_support import metric
-
     cfg = config(shop)
     cfg.history_since = "2026-01-01"
     board, runner = run_stage2(cfg, tmp_path / "b.sqlite", only=HISTORY | {"metric.change"})
@@ -131,6 +169,23 @@ def test_snapshot_before_window_gets_metrics_and_empty_history(shop, tmp_path):
     assert board.attachment(metric(board, runner, "t0", "file.loc"))["rows"][ORDER_SERVICE] > 0
     assert board.attachment(metric(board, runner, "t0", "file.complexity"))["rows"][ORDER_SERVICE] > 0
     assert board.attachment(metric(board, runner, "t0", "file.churn_12m"))["rows"][ORDER_SERVICE] == 0
+    board.close()
+
+
+def test_no_commit_notes_still_give_empty_history_and_code_metrics(shop, tmp_path):
+    cfg = config(shop)
+    cfg.history_since = "2027-01-01"
+    board, runner = run_stage2(cfg, tmp_path / "b.sqlite", only=HISTORY | {"metric.change"})
+    assert not board.notes("git.commit")
+    for label in ("t0", "head"):
+        churn = one(board, runner, "history.churn", label)
+        assert churn.payload["commits"] == 0
+        assert board.attachment(churn) == {"files": {}, "modules": {}}
+        assert board.attachment(one(board, runner, "history.cochange", label)) == {"pairs": []}
+        assert board.attachment(one(board, runner, "history.ownership", label)) == {"files": {}}
+        assert board.attachment(metric(board, runner, label, "file.loc"))["rows"][ORDER_SERVICE] > 0
+        assert board.attachment(metric(board, runner, label, "file.complexity"))["rows"][ORDER_SERVICE] > 0
+        assert board.attachment(metric(board, runner, label, "file.churn_12m"))["rows"][ORDER_SERVICE] == 0
     board.close()
 
 
@@ -171,4 +226,27 @@ def test_mailmap_unifies_two_emails_for_ownership(shop, tmp_path):
     board, runner = run_stage2(config(shop, path=repo), tmp_path / "b.sqlite", only=HISTORY)
     owner = board.attachment(one(board, runner, "history.ownership", "head"))["files"][ORDER_SERVICE]
     assert owner["top_author"] == "Ada Arslan" and owner["top_commits"] == 15 and owner["authors"] == 3
+    board.close()
+
+
+def test_same_name_with_a_different_email_counts_as_one_author(shop, tmp_path, monkeypatch):
+    repo = tmp_path / "repo"
+    monkeypatch.setenv("GIT_AUTHOR_NAME", "Ada Arslan")
+    monkeypatch.setenv("GIT_AUTHOR_EMAIL", "ada-alias@example.org")
+
+    def change(git):
+        with (repo / ORDER_SERVICE).open("a") as out:
+            out.write("// commit from another address\n")
+        git("add", ORDER_SERVICE)
+
+    clone_with_commit(shop, repo, change)
+    board, runner = run_stage2(config(shop, path=repo), tmp_path / "b.sqlite", only=HISTORY)
+    original_keys = {n.payload["author_key"] for n in board.notes("git.commit") if n.payload["author_name"] == "Ada Arslan"}
+    assert len(original_keys) == 2
+    churn = board.attachment(one(board, runner, "history.churn", "head"))["files"][ORDER_SERVICE]
+    ownership = one(board, runner, "history.ownership", "head")
+    owner = board.attachment(ownership)["files"][ORDER_SERVICE]
+    assert churn["authors"] == owner["authors"] == ownership.payload["authors"] == 3
+    assert owner["top_author"] == "Ada Arslan" and owner["top_commits"] == 15 and owner["commits"] == 17
+    assert owner["top_author_key"] == min(original_keys) and "@" not in str(owner)
     board.close()

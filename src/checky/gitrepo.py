@@ -58,6 +58,11 @@ class GitRepo:
     def commit_date(self, sha: str) -> str:
         return iso_utc(self._git("show", "-s", "--format=%ct", sha).strip())
 
+    def is_ancestor(self, sha: str, ref: str) -> bool:
+        result = subprocess.run(["git", "-C", str(self.path), "merge-base", "--is-ancestor", sha, ref],
+                                capture_output=True, timeout=300)
+        return result.returncode == 0
+
     def merged_commits(self, sha: str) -> list[str]:
         """Non-merge commits brought in by the second parent of a cached merge."""
         try:
