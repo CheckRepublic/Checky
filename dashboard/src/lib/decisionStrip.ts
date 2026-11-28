@@ -124,6 +124,8 @@ export function layoutStrip(
   windows: ReadonlyArray<{ from: string; to: string }> = [],
   width = 1000,
   range?: StripRange,
+  /** The least height of each lane. A zoomed strip gets the heights of the whole one, so it does not change its size. */
+  heights?: Partial<Record<StripLane, number>>,
 ): StripLayout {
   const all = decisions.filter((decision) => Number.isFinite(time(decision.date)));
   const { from: start, to: end } = range ?? fullRange(all);
@@ -168,7 +170,7 @@ export function layoutStrip(
     const row = placed.get(lane) ?? [];
     // a lane with a crowded column has one more row, for the counts
     const tallest = overfull.has(lane) ? MAX_ROWS : row.reduce((most, entry) => Math.max(most, entry.level), 0);
-    const height = Math.max(MIN_LANE, tallest * STACK_STEP + DOT_RADIUS * 2 + LANE_PAD * 2);
+    const height = Math.max(MIN_LANE, heights?.[lane] ?? 0, tallest * STACK_STEP + DOT_RADIUS * 2 + LANE_PAD * 2);
     lanes.push({ lane, top: cursor, bottom: cursor + height, baseline: cursor + height - LANE_PAD - DOT_RADIUS, count: counts.get(lane) ?? 0 });
     cursor += height;
   }

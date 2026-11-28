@@ -43,6 +43,10 @@ export function DecisionListControls({ scope }: DecisionListControlsProps) {
     const items = [...root.querySelectorAll<HTMLElement>("[data-decision]")];
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     const filtered = words.length > 0 || range !== null;
+    // A shorter list makes the page shorter, and a browser then moves what the reader looks at: the
+    // strip would jump while it is zoomed. So the list keeps the room it had while a filter is on.
+    if (!filtered) root.style.minHeight = "";
+    else if (!root.style.minHeight) root.style.minHeight = `${root.offsetHeight}px`;
 
     const byDate = (a: HTMLElement, b: HTMLElement) => (a.dataset.date ?? "").localeCompare(b.dataset.date ?? "") || (a.dataset.title ?? "").localeCompare(b.dataset.title ?? "");
     const ordered = [...items].sort(sort === "title" ? (a, b) => (a.dataset.title ?? "").localeCompare(b.dataset.title ?? "") : byDate);

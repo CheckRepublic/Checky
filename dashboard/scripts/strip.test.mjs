@@ -111,3 +111,17 @@ test("a column holds six decisions, the rest is counted above it until a zoom pu
   assert.equal(zoomed.more.length, 0);
   assert.equal(zoomed.dots.length, 20);
 });
+
+test("a zoomed strip keeps the height of the whole one, so nothing below it moves", () => {
+  const busy = Array.from({ length: 9 }, (_, index) => decision(`b${index}`, "2026-05-28"));
+  const all = [decision("early", "2023-01-05"), ...busy, decision("g", "2025-03-21", "guess"), decision("late", "2026-11-20")];
+  const whole = layoutStrip(all);
+  const heights = Object.fromEntries(whole.lanes.map((lane) => [lane.lane, lane.bottom - lane.top]));
+  const quiet = { from: Date.parse("2024-01-01T00:00:00Z"), to: Date.parse("2024-06-01T00:00:00Z") };
+  assert.ok(layoutStrip(all, [], 1000, quiet).height < whole.height, "without the heights an empty span is lower");
+  for (const range of [quiet, { from: Date.parse("2026-05-01T00:00:00Z"), to: Date.parse("2026-06-15T00:00:00Z") }]) {
+    const zoomed = layoutStrip(all, [], 1000, range, heights);
+    assert.equal(zoomed.height, whole.height);
+    assert.deepEqual(zoomed.lanes.map((lane) => lane.baseline), whole.lanes.map((lane) => lane.baseline), "every lane keeps its line");
+  }
+});

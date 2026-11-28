@@ -42,6 +42,8 @@ const ARC: Record<StripLink["type"], string> = { supersedes: "stroke-[2]", patch
 const LABEL_CHARS = 46;
 /** How much one unit of wheel or pinch movement changes the span. */
 const ZOOM_PER_STEP = 0.004;
+/** The list waits this long after the last zoom or move before it follows. */
+const LIST_FOLLOWS_AFTER_MS = 300;
 
 /**
  * The decisions on a true time axis, in three lanes by how far each can be trusted. Decisions close in
@@ -53,7 +55,13 @@ export function DecisionStrip({ decisions, windows, links }: DecisionStripProps)
   // null: the whole span. The reader zooms with the buttons, with Ctrl and the wheel, and pans by dragging.
   const [range, setRange] = useState<StripRange | null>(null);
   const full = useMemo(() => fullRange(decisions), [decisions]);
-  const layout = useMemo(() => layoutStrip(decisions, windows, 1000, range ?? undefined), [decisions, windows, range]);
+  // The lanes keep the height they have with every decision shown. So a zoom moves the marks and nothing
+  // else: the strip, the axis and the list below stay where they are.
+  const heights = useMemo(() => {
+    const whole = layoutStrip(decisions, windows, 1000);
+    return Object.fromEntries(whole.lanes.map((lane) => [lane.lane, lane.bottom - lane.top]));
+  }, [decisions, windows]);
+  const layout = useMemo(() => layoutStrip(decisions, windows, 1000, range ?? undefined, heights), [decisions, windows, range, heights]);
   const svg = useRef<SVGSVGElement>(null);
   const drag = useRef<{ x: number; range: StripRange } | null>(null);
   // fingers on the strip, and the pinch two of them make
@@ -64,10 +72,14 @@ export function DecisionStrip({ decisions, windows, links }: DecisionStripProps)
   const show = (next: StripRange) => setRange(next.from <= full.from && next.to >= full.to ? null : next);
   const zoom = (factor: number, anchor = 0.5) => show(zoomRange(range ?? full, full, factor, anchor));
 
-  // the list below shows the decisions of the span the strip shows
+  // The list below shows the decisions of the span the strip shows. It follows once the reader has
+  // stopped zooming: a list that changes under every step of a pinch would make the page jump.
   useEffect(() => {
     const day = (at: number) => new Date(at).toISOString().slice(0, 10);
-    window.dispatchEvent(new CustomEvent(RANGE_EVENT, { detail: range ? { from: day(range.from), to: day(range.to) } : null }));
+    const timer = window.setTimeout(() => {
+      window.dispatchEvent(new CustomEvent(RANGE_EVENT, { detail: range ? { from: day(range.from), to: day(range.to) } : null }));
+    }, LIST_FOLLOWS_AFTER_MS);
+    return () => window.clearTimeout(timer);
   }, [range]);
 
   /** Where a point of the screen lies on the time axis, as a share of its width from 0 to 1. */
@@ -84,7 +96,17 @@ export function DecisionStrip({ decisions, windows, links }: DecisionStripProps)
     const element = svg.current;
     if (!element) return;
     const onWheel = (event: WheelEvent) => {
-      if (!event.ctrlKey && !event.metaKey) return;
+      if (!event.ctrlKey && !event.metaKey) {
+        // A sideways swipe, or Shift with the wheel, moves a zoomed strip through time. Up and down is
+        // left to the page.
+        const sideways = event.shiftKey ? event.deltaY || event.deltaX : Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : 0;
+        if (!range || sideways === 0) return;
+        event.preventDefault();
+        const box = element.getBoundingClientRect();
+        const plot = ((layout.right - layout.left) / layout.width) * box.width;
+        show(panRange(range, full, (sideways / plot) * (range.to - range.from)));
+        return;
+      }
       event.preventDefault();
       // gentle on purpose: a pinch sends many small steps, a wheel notch one large one, and neither should
       // jump. One event changes the span by 15 % at most.
@@ -201,7 +223,7 @@ export function DecisionStrip({ decisions, windows, links }: DecisionStripProps)
             </span>
           </span>
         ) : (
-          <span className="mr-auto">Pinch to zoom into a busy period, or use the buttons. Drag to move.</span>
+          <span className="mr-auto">Pinch to zoom into a busy period, or use the buttons. Swipe sideways or drag to move.</span>
         )}
         <Button type="button" size="icon-xs" variant="secondary" aria-label="Zoom out" disabled={!zoomed} onClick={() => zoom(2)}>
           <MinusIcon />
@@ -307,15 +329,31 @@ export function DecisionStrip({ decisions, windows, links }: DecisionStripProps)
                 onFocus={() => setActive(entry.id)}
                 onBlur={() => setActive((current) => (current === entry.id ? null : current))}
               >
-                {/* a larger target than the mark, so a dense column is still easy to point at */}
-                <circle className="fill-transparent" cx={entry.x} cy={entry.y} r={DOT_RADIUS + 1.5} />
-                {entry.id === active ? <circle className="fill-none stroke-ring stroke-2" cx={entry.x} cy={entry.y} r={DOT_RADIUS + 3.5} /> : null}
-                <circle className={cn("stroke-[1.5] transition-opacity", MARKER[one.origin], dimmed && "opacity-35")} cx={entry.x} cy={entry.y} r={DOT_RADIUS} />
+                {/* Sideways the mark follows the finger at once. Up and down it glides, so a mark that
+                    changes its row while zooming does not hop. */}
+                <g style={{ transform: `translateX(${entry.x}px)` }}>
+                  <g style={{ transform: `translateY(${entry.y}px)`, transition: "transform 180ms ease-out" }}>
+                    {/* a larger target than the mark, so a dense column is still easy to point at */}
+                    <circle className="fill-transparent" r={DOT_RADIUS + 1.5} />
+                    {entry.id === active ? <circle className="fill-none stroke-ring stroke-2" r={DOT_RADIUS + 3.5} /> : null}
+                    <circle className={cn("stroke-[1.5] transition-opacity", MARKER[one.origin], dimmed && "opacity-35")} r={DOT_RADIUS} />
+                  </g>
+                </g>
               </a>
             );
           })}
           {label}
         </svg>
+      </div>
+      {/* Where the shown span lies in the whole history. Always there, so its row never appears or goes. */}
+      <div className="relative h-1 rounded-full bg-border" aria-hidden="true">
+        <i
+          className="absolute inset-y-0 rounded-full bg-muted-foreground"
+          style={{
+            left: `${(((range ?? full).from - full.from) / (full.to - full.from)) * 100}%`,
+            width: `${(((range ?? full).to - (range ?? full).from) / (full.to - full.from)) * 100}%`,
+          }}
+        />
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
