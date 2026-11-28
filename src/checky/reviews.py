@@ -18,7 +18,7 @@ from typing import Any
 VERDICTS = ("confirmed", "corrected", "rejected", "withdrawn")
 ACCEPTING = ("confirmed", "corrected")  # the decision holds: it is frozen and may stand behind a rule
 # Why a decision was rejected, when the reviewer says so. "not_architecture": the choice is real, but it is a
-# feature or product decision, so the sorting of changes was wrong here (docs/adr/0248).
+# feature or product decision, so the sorting of changes was wrong here (docs/adr/0264).
 GROUNDS = ("not_architecture",)
 
 

@@ -1,4 +1,4 @@
-# 0245. Every occasion is asked once, and a marker remembers the answer
+# 0261. Every occasion is asked once, and a marker remembers the answer
 
 ## Status
 Accepted. Refines 0056, 0231 and 0233.

@@ -41,7 +41,7 @@ later runs only new changes and new steps.
 There is no limit on the number of occasions. A run may use ``adr_budget_tokens`` tokens (the environment
 variable CHECKY_ADR_BUDGET_TOKENS wins, for the first run over a long history). When they are used up the
 run is partial, and the next run goes on where it stopped. One note of the kind ``adr.coverage`` says how far
-the record is. See docs/adr/0064, 0120, 0231 to 0234 and 0245 to 0247.
+the record is. See docs/adr/0064, 0120, 0231 to 0234 and 0261 to 0263.
 """
 
 from __future__ import annotations

@@ -1,13 +1,13 @@
-# 0247. Steps and batches are the occasions, and a draft names which kind of architecture decision it is
+# 0263. Steps and batches are the occasions, and a draft names which kind of architecture decision it is
 
 ## Status
-Accepted. Refines 0231, 0233 and 0245.
+Accepted. Refines 0231, 0233 and 0261.
 
 ## Date
 2026-11-28
 
 ## Context
-With a marker per occasion (0245) and a first sort of every change (0246) the occasions can cover the whole history. Two things were open. Which occasions: the changepoints are the three or four steps with the most restructuring, and a single change per request costs the fixed part of a request 891 times on Artemis. And what is an architecture decision: the drafts so far mixed structure with product choices, and nothing told a reader which is which.
+With a marker per occasion (0261) and a first sort of every change (0262) the occasions can cover the whole history. Two things were open. Which occasions: the changepoints are the three or four steps with the most restructuring, and a single change per request costs the fixed part of a request 891 times on Artemis. And what is an architecture decision: the drafts so far mixed structure with product choices, and nothing told a reader which is which.
 
 ## Decision
 - An occasion is a step or a batch.
@@ -33,7 +33,7 @@ With a marker per occasion (0245) and a first sort of every change (0246) the oc
 - Of the 891 changes read, 554 stand behind a decision, 81 are feature decisions and 256 none. With the first sort: 1,314 feature decisions and 4,424 changes without a decision.
 - 290 drafts is one per three passed changes. Nobody has reviewed them yet, so how many a reviewer would keep is not known.
 - `moved_graph` is generous for a wide change: it touches both modules of some new edge. It is a hint, and only "structure" depends on it.
-- The same decision can come from a step and from a batch with other first changes. Such a pair has two ids. `relate.adr` finds it (0248).
+- The same decision can come from a step and from a batch with other first changes. Such a pair has two ids. `relate.adr` finds it (0264).
 - A new version of `adr.retro` asks every occasion again.
 - `history_since` of Artemis stays at 2023-01-01. The years before were not fetched, see the pull request.
 

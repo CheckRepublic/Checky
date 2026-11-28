@@ -1,4 +1,4 @@
-# 0248. Two drafts can state the same decision, the page groups by year, and a rejection can say "not architecture"
+# 0264. Two drafts can state the same decision, the page groups by year, and a rejection can say "not architecture"
 
 ## Status
 Accepted. Refines 0121, 0234 and 0235.

@@ -1,4 +1,4 @@
-# 0246. A decision model sorts every change before a larger model reads any
+# 0262. A decision model sorts every change before a larger model reads any
 
 ## Status
 Accepted. Refines 0233.

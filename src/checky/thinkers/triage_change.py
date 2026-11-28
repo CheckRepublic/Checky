@@ -10,7 +10,7 @@ An answer is used only when its choice is one of the four and its confidence is 
 (``checky.llm.gateway.check_answers``). Any other answer is recorded as refused, and no note is written.
 
 Same input (the model is not asked again): the change note is unchanged, and the thinker has the same
-version and the same models. See docs/adr/0246.
+version and the same models. See docs/adr/0262.
 """
 
 from __future__ import annotations

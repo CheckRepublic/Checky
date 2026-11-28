@@ -154,7 +154,7 @@ behind a rule (`adr: derived-pr-12784` in a rule). A rejected one is not written
 line in `$CHECKY_DATA/reviews/<repo>.jsonl`, and the thinkers that read decisions run again, which may call a model.
 The page says how many changes were checked and what they were, groups the decisions by year with the documented,
 confirmed and reasoned ones first and the guesses in a fold, folds a draft that restates another decision into it,
-and lists the rejected ones. The records are `docs/adr/0231` to `0235` and `0245` to `0248`.
+and lists the rejected ones. The records are `docs/adr/0231` to `0235` and `0261` to `0264`.
 
 ## Dashboard
 
