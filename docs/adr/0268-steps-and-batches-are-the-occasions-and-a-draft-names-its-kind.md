@@ -25,6 +25,7 @@ With a marker per occasion (0266) and a first sort of every change (0267) the oc
 - A change that would lead a reviewed decision is not asked about. `adr.coverage` counts it by the verdict: architecture when confirmed, feature when rejected as no architecture topic, else none.
 - `checky review` sets the limit `adr_ask` to false: `adr.retro` then keeps and freezes and asks no open occasion. The run is partial, so the next `checky run` asks them.
 - `adr.coverage` is derived from one triage note, not from the markers: an export must not follow it to every change a model read.
+- A relative snapshot (0251) is no step, as for the changepoints: it moves with the head and would split a step in two, so the record would change with every new commit.
 
 ## Consequences
 - Measured on Artemis: 61 occasions, 11 steps and 50 batches for 891 passed changes, in two runs. The first run stopped at a spending limit after 10 steps: 338,717 tokens in, 19,909 out, 0.88 USD, 164 seconds, 24 drafts. The second run kept them and read one step and 50 batches: 1,500,916 tokens in, 176,959 out, 4.77 USD, 19 minutes 51 seconds, 266 drafts, one entry refused. Together 5.65 USD and 290 drafts. A third run asked nothing and kept all 290.

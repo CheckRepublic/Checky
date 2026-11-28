@@ -396,7 +396,17 @@ class AdrRetro(Thinker):
         return int(os.environ.get("CHECKY_ADR_BUDGET_TOKENS") or ctx.repo.limit("adr_budget_tokens", self.budget_tokens))
 
     def fingerprint(self, ctx: RunContext) -> Any:
-        return {"frames": [f.key for f in ctx.frames if f.type == "pair"]}  # a new snapshot closes a step
+        return {"frames": [f.key for f in self._steps(ctx)]}  # a new snapshot closes a step
+
+    @staticmethod
+    def _steps(ctx: RunContext) -> list[Frame]:
+        """The steps between neighbouring snapshots. A relative snapshot (30 days before the head, the commit
+        before it) is no step, as in drift.changepoint: it moves with the head and would split a step in two,
+        so the record of decisions would change with every new commit (docs/adr/0251)."""
+        pairs = {f.key: f for f in ctx.frames if f.type == "pair"}
+        snaps = [f for f in ctx.snapshot_frames() if not f.relative]
+        return [pairs[key] for a, b in zip(snaps, snaps[1:], strict=False)
+                if (key := f"pair:{a.commit[:12]}..{b.commit[:12]}") in pairs]
 
     def run(self, ctx: RunContext) -> None:
         changes = {c.payload["change_id"]: c for c in ctx.inputs("change")}
@@ -411,10 +421,7 @@ class AdrRetro(Thinker):
                      for _, review in sorted(reviews.items()) if review.payload["verdict"] in ACCEPTING)
 
         # the steps between neighbouring snapshots, with the differences of the module graph in each
-        pairs = {f.key: f for f in ctx.frames if f.type == "pair"}
-        snaps = ctx.snapshot_frames()
-        steps = [pairs[key] for a, b in zip(snaps, snaps[1:], strict=False)
-                 if (key := f"pair:{a.commit[:12]}..{b.commit[:12]}") in pairs]
+        steps = self._steps(ctx)
         items: dict[str, list[Note]] = {}
         compared = set()  # frames with any measured difference: there the two snapshots were compared
         for item in ctx.inputs("drift.item"):
