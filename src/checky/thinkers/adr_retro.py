@@ -28,7 +28,7 @@ import json
 from functools import partial
 from typing import Any
 
-from checky.board.gate import check_references
+from checky.board.gate import check_code_mentions, check_references
 from checky.board.model import Note, content_hash, subject
 from checky.llm.gateway import ModelRefused
 from checky.runner.manifest import RunContext, Thinker, needs
@@ -106,7 +106,8 @@ def answer_problem(pack: list[Note], answer: dict[str, Any]) -> str | None:
     outside = sorted(set(sources) - {n.id for n in pack})
     if outside:
         return f"cited note {outside[0]} is not in the evidence pack"
-    return check_references([str(answer.get(f) or "") for f in TEXT_FIELDS], pack)
+    texts = [str(answer.get(field) or "") for field in TEXT_FIELDS]
+    return check_references(texts, pack) or check_code_mentions(texts, pack)
 
 
 def changes_for(changepoint: Note, changes: list[Note]) -> list[Note]:
@@ -142,7 +143,7 @@ def _fake(changepoint: Note, changes: list[Note]) -> dict[str, Any]:
 
 class AdrRetro(Thinker):
     id = "adr.retro"
-    version = "1.1.0"
+    version = "1.2.0"
     type = "llm"
     level = 3
     stage = 3
@@ -158,6 +159,7 @@ class AdrRetro(Thinker):
         changepoints = sorted(ctx.inputs("drift.changepoint"), key=lambda n: (-float(n.payload["score"]), n.id))
         changes = ctx.inputs("change")
         asked = kept = refused = 0
+        pending = []
         for changepoint in changepoints[: ctx.repo.limit("adr_max_changepoints", 4)]:
             items = sorted(ctx.board.get_many(changepoint.payload.get("items", [])),
                            key=lambda n: (-float(n.payload.get("magnitude", 0.0)), n.id))[:MAX_ITEMS]
@@ -168,7 +170,8 @@ class AdrRetro(Thinker):
                 ctx.keep(old[0])
                 kept += 1
                 continue
-            used_changes = pack[1 + len(items):]
+            pending.append((changepoint, pack, key, pack[1 + len(items):]))
+        for changepoint, pack, key, used_changes in pending:
             user = json.dumps({"pack": [pack_entry(n) for n in pack], "pull_requests": pull_requests(pack),
                                "issues": issues(pack)}, ensure_ascii=False)
             ask = partial(self._ask, ctx, user, answer_schema(pack), partial(_fake, changepoint, used_changes))
