@@ -1169,6 +1169,48 @@ def test_the_gate_reads_lists_spellings_and_whole_names():
     assert "src/ghost.py:99" in check_code_mentions(["InvoiceMailer fails at src/ghost.py:99."], pack, names=False)
 
 
+def test_the_gate_passes_the_true_texts_it_refused_before_and_not_their_lookalikes():
+    """docs/adr/0245: the known limits of docs/adr/0199, each with the text that must stay refused."""
+    from checky.board.gate import check_code_mentions, check_references
+
+    pack = _pack_notes()
+    sha = "1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d"
+    # 1. a count behind a heading of a state of pull requests
+    for text in ("Merged PRs: 37.", "Open pull requests: 5", "**Merged PRs:** 37", "Merged PRs: 2, 1 of them automated.",
+                 "Closed PRs: 12\nOpen PRs: 3"):
+        assert check_references([text], pack) is None, text
+    for text, number in (("Fixing PR: 14", 14), ("Related PRs: 14 was the cache fix.", 14),
+                         ("Merged PRs: 14 was the cache fix.", 14), ("Merged PRs: 12, 14 and 15.", 12),
+                         ("Merged PRs: 13013, 14.", 14)):
+        assert f"pull request #{number}" in check_references([text], pack), text
+    # 2. a count of further pull requests, behind a word that says so
+    for text in ("PRs #13013, #13013, and 3 other PRs.", "PR #13013 and 2 more pull requests."):
+        assert check_references([text], pack) is None, text
+    for text, number in (("PRs 13013 and 14 pull requests from the retry queue.", 14), ("PRs 13013 and 2 PRs.", 2),
+                         ("PRs 13013 and 14 pull in the same dependency.", 14)):
+        assert f"pull request #{number}" in check_references([text], pack), text
+    # 5. a count of a noun that is not the form of a verb
+    assert check_references(["PRs #13013, #13013, and 2 services."], pack) is None
+    assert "pull request #1" in check_references(["PRs 13013 and 1 release the fix."], pack)
+    # 3. a whole address without lines in back-ticks, bold or italics; only the opening marks close it
+    link = f"https://github.com/example/shop/blob/{sha}/src/sched/Scheduler.java"
+    wide = Note(kind="code.span", summary="Scheduler.java as a whole", subject=[subject("file", "src/sched/Scheduler.java")],
+                valid_from="2025-01-02T00:00:00Z", locator={"commit": sha, "path": "src/sched/Scheduler.java", "url": link},
+                payload={})
+    whole = [*pack, wide]
+    for text in (f"See `{link}`.", f"See **{link}**.", f"See _{link}_.", f"See {link}."):
+        assert check_references([text], whole) is None and check_code_mentions([text], whole) is None, text
+    for text in (f"See https://docs.example/*{link.removeprefix('https://')}*", f"See {link}_ for it."):
+        assert "no note of the evidence pack shows" in (check_code_mentions([text], whole) or ""), text
+    # 4. a whole address with lines in back-ticks is an address, not a name of code, and is read exactly
+    assert check_references([f"See `{link}#L11`."], pack) is None
+    assert "no note of the evidence pack shows" in check_references([f"See `{link}!#L11`."], pack)
+    assert "no note of the evidence pack shows" in check_references([f"See `{link}#L99`."], pack)
+    # the revision of an address is a commit: a branch that starts with the hash is another revision
+    branch = "https://github.com/example/shop/blob/1a2b3c4-preview/src/sched/Scheduler.java#L11"
+    assert "no note of the evidence pack shows" in check_code_mentions([f"See {branch}."], pack)
+
+
 def test_the_gate_refuses_code_that_the_pack_does_not_show(board):
     pack = _pack_notes()
     submit(board, pack)
