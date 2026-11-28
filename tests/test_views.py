@@ -201,6 +201,15 @@ def test_a_text_names_only_numbers_of_the_notes_it_lists(shop_config, board):
     for words in ("The run cost $42.", "The run cost 42 USD.", "The run cost 42 dollars at 120Mbps."):
         assert check_text(words, [money]) is None, words
     assert check_text("The run cost EUR 42.", [money]) == "states the number 42EUR, which no listed note contains"
+    # digits grouped by thousands are one number, and a currency keeps its scale
+    grouped = Note(kind="metric.value", summary="The cycle has 11,152 file edges. The budget was $1,200, then $42k.",
+                   subject=[subject("repo", "shop")], valid_from="2025-01-02T00:00:00Z", payload={"file_edges": 11152})
+    for words in ("It has 11,152 file edges.", "It has 11152 file edges.", "The budget was $1,200.", "Then USD 42k."):
+        assert check_text(words, [grouped]) is None, words
+    for words, number in (("The budget was $9,200.", "9200USD"), ("The budget was €1,200.", "1200EUR"),
+                          ("Then €42k.", "42EUR k"), ("It has 11,153 file edges.", "11153"),
+                          ("The bundle size was 500000B.", "500000B")):
+        assert check_text(words, [grouped]) == f"states the number {number}, which no listed note contains", words
     from checky.views import numbers
     assert numbers("1234abc and 45fabcd are hashes, 120Mbps and £15 are not") == [("120", "Mbps"), ("15", "GBP")]
     assert numbers("1eee080c, v12, n_12ab, 2026-11-28T10:15:30Z, 42ms, 7 days and 23 commits") == [
