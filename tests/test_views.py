@@ -165,12 +165,19 @@ def test_a_text_names_only_numbers_of_the_notes_it_lists(shop_config, board):
     assert "states the number 75" in text("The instability is 75 percent.", [metric.id])[0]
     assert "states the number 12" in text("We found 12 problems.")[0]
     # a unit behind the number does not hide it, and the digits of a hash or a name are still no number
-    for words, number in (("Latency rose to 42ms.", "42"), ("Coupling grew 37x.", "37"), ("It has 120k lines.", "120"),
-                          ("The build takes 90s.", "90")):
+    for words, number in (("Latency rose to 42ms.", "42ms"), ("Coupling grew 37x.", "37x"), ("It has 120k lines.", "120k"),
+                          ("The build takes 90s.", "90s")):
         assert f"states the number {number}," in text(words, [metric.id])[0]
-    assert text("The instability of billing is 0.75x of the limit.", [metric.id]) == []
+    # the unit is part of the number: 0.75 in a note vouches for 0.75, not for 0.75x, and 42ms not for 42 seconds
+    assert "states the number 0.75x," in text("The instability of billing is 0.75x of the limit.", [metric.id])[0]
+    latency = Note(kind="metric.value", summary="Latency was 42ms at 120k requests.", subject=[subject("repo", "shop")],
+                   valid_from="2025-01-02T00:00:00Z", payload={})
+    assert check_text("Latency was 42ms at 120k requests.", [latency]) is None
+    assert check_text("Latency was 42 seconds.", [latency]) == "states the number 42, which no listed note contains"
+    assert check_text("Latency was 42s.", [latency]) == "states the number 42s, which no listed note contains"
     from checky.views import _NUMBER
-    assert _NUMBER.findall("1eee080c, v12, n_12ab, 2026-11-28T10:15:30Z and 42ms") == ["2026", "11", "15", "30", "42"]
+    assert [n for n, _ in _NUMBER.findall("1eee080c, v12, n_12ab, 2026-11-28T10:15:30Z and 42ms")] == [
+        "2026", "11", "15", "30", "42"]
     assert "`PaymentService`" in text("Look at `PaymentService`.", [metric.id])[0]
     callout = {"component": "MascotCallout", "note": hotspot.id, "text": "Its hotspot value is 0.97."}
     assert errors_of(board, callout) == []

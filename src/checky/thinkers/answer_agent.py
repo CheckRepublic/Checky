@@ -160,7 +160,7 @@ Stack and Tabs, at most three levels deep.
 
 class AnswerAgent(Thinker):
     id = "answer.agent"
-    version = "1.3.1"
+    version = "1.3.2"  # 1.3.2: answers kept under the weaker number rule are asked again
     type = "llm"
     level = 4
     stage = 4

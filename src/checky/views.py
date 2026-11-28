@@ -24,9 +24,9 @@ MARKS = ("line", "bar")
 BASE_FIELDS = ("summary", "valid_from", "status", "level", "confidence", "id", "subject", "subject.ref")
 QUERY_KEYS = ("kind", "where", "from", "to", "frame", "limit")
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}Z)?$")
-# A number, also with a unit of up to three letters behind it ("42ms", "120k", "37x"). Not the digits inside an
-# id, a hash or a name: "v2", "n_12ab", "1eee080c" (docs/adr/0222).
-_NUMBER = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)(?:[A-Za-z]{1,3})?(?!\w)")
+# A number and the unit of up to three letters that may stand behind it ("42ms", "120k", "37x"). Not the digits
+# inside an id, a hash or a name: "v2", "n_12ab", "1eee080c" (docs/adr/0222).
+_NUMBER = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)([A-Za-z]{1,3})?(?!\w)")
 
 
 @dataclass(frozen=True)
@@ -251,16 +251,17 @@ def _walk_ids(blocks: Any) -> Iterator[str]:
 def check_text(text: str, notes: list[Note], context: Iterable[Note] = ()) -> str | None:
     """A text selects, it does not calculate: its numbers and names must come from the notes it lists.
 
-    Every number with two or more digits must occur, with the same value, in the flattened text
-    of the listed notes. Pull request numbers, commit hashes and back-ticked names follow the
+    Every number with two or more digits must occur, with the same value and the same unit behind it,
+    in the flattened text of the listed notes: "42ms" in a note vouches for "42ms", not for "42" or "42s".
+    Pull request numbers, commit hashes and back-ticked names follow the
     rule of the write gate. Code references need listed evidence even if the question mentions them.
     """
     with_context = [*notes, *context]
     haystack = "\n".join(note_text(n) for n in with_context)
-    known = {float(number) for number in _NUMBER.findall(haystack)}
-    for number in _NUMBER.findall(text):
-        if sum(c.isdigit() for c in number) >= 2 and float(number) not in known:
-            return f"states the number {number}, which no listed note contains"
+    known = {(float(number), unit) for number, unit in _NUMBER.findall(haystack)}
+    for number, unit in _NUMBER.findall(text):
+        if sum(c.isdigit() for c in number) >= 2 and (float(number), unit) not in known:
+            return f"states the number {number}{unit}, which no listed note contains"
     return check_references([text], with_context) or check_code_mentions([text], notes)
 
 
