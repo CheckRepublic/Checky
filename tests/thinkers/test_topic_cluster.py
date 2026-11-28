@@ -50,6 +50,15 @@ def test_cluster_writes_topics_for_the_judgments_and_decisions_of_head(shop_conf
     assert run_record(board, "topic.cluster", head)["rejected"] == []
 
 
+def test_cluster_writes_topics_without_any_decision(shop_config, board):
+    gateway = Gateway()
+    runner = run_thinkers(shop_config, board, [Judgments(count=4), TopicCluster()], gateway)
+    sent = json.loads(gateway.calls[0]["text"])["notes"]
+    assert gateway.count("topic.cluster") == 1 and {e["kind"] for e in sent} == {"judgment"}
+    assert set(topics_by_title(board)) == {"Findings in billing", "Findings in orders"}
+    assert run_record(board, "topic.cluster", frame_key(runner, "head"))["status"] == "done"
+
+
 def test_cluster_writes_nothing_for_fewer_than_two_judgments(shop_config, board):
     gateway = Gateway()
     run_thinkers(shop_config, board, [Judgments(count=1), Decisions(ADR_BILLING), TopicCluster()], gateway)

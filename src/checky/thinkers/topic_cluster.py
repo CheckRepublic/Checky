@@ -11,6 +11,7 @@ are emitted the thinker runs the check of the write gate on title and descriptio
 reasons. A topic that fails again, or has an unknown dimension, is recorded as refused.
 
 On a snapshot that is not the newest, decisions dated after the snapshot are left out of the pack.
+Decisions are an optional input: a repository without any decision has topics of its judgments alone.
 
 Same input (the model is not asked again): the judgments and decisions of the pack are unchanged,
 and the thinker has the same version and the same models.
@@ -25,7 +26,7 @@ from typing import Any
 from checky.board.gate import check_code_mentions, check_references, pack_refs
 from checky.board.model import Note, subject
 from checky.llm.gateway import ModelRefused
-from checky.runner.manifest import RunContext, Thinker, needs
+from checky.runner.manifest import RunContext, Thinker, needs, optional
 from checky.thinkers.model_support import (
     ask_checked,
     compact,
@@ -143,12 +144,13 @@ def _fake(judgments: list[Note], decisions: list[Note]) -> dict[str, Any]:
 
 class TopicCluster(Thinker):
     id = "topic.cluster"
-    version = "1.1.0"
+    version = "1.2.0"
     type = "llm"
     level = 4
     stage = 5
     frame = "snapshot"
-    consumes = needs("judgment", "adr")
+    # A repository without any decision, documented or derived, still has topics of its judgments (docs/adr/0195).
+    consumes = needs("judgment") + optional("adr")
     produces = ("topic",)
     budget_tokens = 100_000
 
