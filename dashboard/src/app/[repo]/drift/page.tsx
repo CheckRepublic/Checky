@@ -15,6 +15,7 @@ import { RankNumeral } from "@/components/ScoreBadge";
 import { Segmented } from "@/components/Segmented";
 import { Tiles } from "@/components/Tiles";
 import { VerdictCell } from "@/components/VerdictCell";
+import { ChangeHabits } from "@/components/views/ChangeHabits";
 import { DiffGraph } from "@/components/views/DiffGraph";
 import { ToneBadge } from "@/components/views/ToneBadge";
 import { formatNumber } from "@/components/views/values";
@@ -744,6 +745,7 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
     { value: "over-time", label: "Over time", count: points.length > 0 ? points.length : undefined, content: timeTab },
     ...(groups.length > 0 ? [{ value: "all", label: "All changes", count: formatInt(total), content: <ChangeGroups groups={groups} defaultOpen={groups.some((group) => group.id === open) ? open : undefined} /> }] : []),
     ...(hasApi ? [{ value: "api-surface", label: "API surface", count: apiTotal > 0 ? formatInt(apiTotal) : undefined, content: apiTab }] : []),
+    ...((manifest?.kinds["cohort.report"] ?? 0) > 0 ? [{ value: "change-habits", label: "Change habits", content: <ChangeHabits repo={repo} /> }] : []),
   ];
   // The search params that expand something also pick the tab that holds it.
   const wanted = apiModule || open === "api" ? "api-surface" : groups.some((group) => group.id === open) ? "all" : scope ? "graph" : "largest";

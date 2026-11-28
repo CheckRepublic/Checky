@@ -32,7 +32,8 @@ export async function Footer({ repo }: { repo?: string }) {
             <h2 className="mb-3 text-base font-bold">{repo ? "Views" : "Repositories"}</h2>
             <ul className="m-0 flex list-none flex-wrap gap-x-6 gap-y-2 p-0">
               {repo
-                ? links.map((item) => (
+                ? // Runs and cost has no chip in the header, so the footer is one of its two ways in.
+                  [...links, { id: "runs", href: `/${repo}/runs`, label: "Runs and cost" }].map((item) => (
                     <li key={item.id}>
                       <AppLink href={item.href} className={link}>
                         {item.label}

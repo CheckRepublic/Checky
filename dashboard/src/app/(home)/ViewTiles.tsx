@@ -1,13 +1,10 @@
 import {
-  ActivityIcon,
-  CalendarClockIcon,
   ClipboardListIcon,
   GitCompareIcon,
   ListChecksIcon,
   MessageCircleQuestionIcon,
   NetworkIcon,
   ScaleIcon,
-  TagsIcon,
   type LucideIcon,
 } from "lucide-react";
 
@@ -24,9 +21,6 @@ const ICONS: Record<string, LucideIcon> = {
   map: NetworkIcon,
   adrs: ScaleIcon,
   ask: MessageCircleQuestionIcon,
-  topics: TagsIcon,
-  bonus: CalendarClockIcon,
-  runs: ActivityIcon,
 };
 
 /** Square tiles in the style of Check24's "Beliebteste Vergleiche": one per view of the repository that has data. */
@@ -39,7 +33,7 @@ export function ViewTiles({ repo, displayName, kinds }: { repo: string; displayN
       <h2 id="views-heading" className="text-[22px] leading-tight font-semibold sm:text-2xl">
         Start with a view of {displayName}
       </h2>
-      <ul className="grid grid-cols-3 gap-3 sm:gap-4 md:grid-cols-9">
+      <ul className="grid grid-cols-3 gap-3 sm:gap-4 md:grid-cols-6">
         {links.map((link) => {
           const Icon = ICONS[link.id] ?? ListChecksIcon;
           return (

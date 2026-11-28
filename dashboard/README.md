@@ -28,13 +28,13 @@ pnpm lint && pnpm typecheck
 | `/<repo>` | The briefing of the persona: what to fix first, then trend, modules or the map. Without a briefing: the overview. |
 | `/<repo>/map` | The module graph of one snapshot. Search params: `snapshot`, `highlight` (names, comma separated), `select`, `edge` (`a->b`), `cycles=1`, `min`, `group`, `q`. |
 | `/<repo>/map/<module>` | One module: neighbours, file dependencies in path order, metrics, findings. |
-| `/<repo>/findings` | The ranked findings of a snapshot, 50 per page, and what changed against the earlier snapshot of the comparison. Search params: `snapshot`, `detector`, `category`, `module`, `page`. |
+| `/<repo>/findings` | The ranked findings of a snapshot, 50 per page, and what changed against the earlier snapshot of the comparison, and a "By topic" tab with the topics and their member notes. Search params: `snapshot`, `detector`, `category`, `module`, `page`. |
 | `/<repo>/findings/<id>` | One finding from the statement down to the lines of code. `<id>` is the id of the ranked note or of the candidate. |
-| `/<repo>/drift` | What differs between two key snapshots: the ten largest differences, the module graph with the changes, the repo metrics at every snapshot with the changepoints, then all items by type. Search params: `pair` (label), `graph` (`changes` or `all`), `show` (id of the group that lists all its items: `better`, `worse`, `usages`, `removed`, `weights`, `targets`, `cycles`, `metrics`, `hotspots`, `api` for all modules of the endpoint table), `api` (module whose endpoints are listed). |
+| `/<repo>/drift` | What differs between two key snapshots: the ten largest differences, the module graph with the changes, the repo metrics at every snapshot with the changepoints, then all items by type, and a "Change habits" tab: the time before and after the cutoff date, and changes with and without a visible AI marker, from the `cohort.report` note of the pair that spans the cutoff. Search params: `pair` (label), `graph` (`changes` or `all`), `show` (id of the group that lists all its items: `better`, `worse`, `usages`, `removed`, `weights`, `targets`, `cycles`, `metrics`, `hotspots`, `api` for all modules of the endpoint table), `api` (module whose endpoints are listed). |
 | `/<repo>/adrs` | Decisions (documented, or drafts derived from the history), the rules with their violations per key snapshot, and drift against decisions. |
 | `/<repo>/ask` | A question field that runs `checky ask`, the answer as a view, and the saved and earlier questions. Search params: `answer` (id of an answer note). |
-| `/<repo>/bonus` | The time before and after the cutoff date, and changes with and without a visible AI marker, from the `cohort.report` note of the pair that spans the cutoff. |
-| `/<repo>/topics` | The topics with their member notes. |
+| `/<repo>/runs` | Runs, tokens and cost per thinker and per model. Linked from the footer and from "About this export", not from the header. |
+| `/<repo>/bonus`, `/<repo>/topics` | Redirect to the "Change habits" tab of the drift page and the "By topic" tab of the findings page. |
 | `/api/<repo>/stamp` | When the export was written (`generated_at` of the manifest), as JSON. An open page asks every 30 seconds and loads its data again after a change. |
 | `/api/<repo>/edge?src=&dst=&graph=&snapshot=` | One module edge with its sample references, as JSON. `graph` is the id of the graph note the map was drawn from. Status 400: `graph` is not a note id (`n_` and 16 hex characters). Status 409: the snapshot has another graph note now. |
 

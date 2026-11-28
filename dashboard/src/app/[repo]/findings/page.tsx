@@ -16,6 +16,7 @@ import { FilterSidebar, type FilterGroup } from "@/components/views/FilterSideba
 import { FindingList, type FindingLabel } from "@/components/views/FindingList";
 import { ParamSelect } from "@/components/views/ParamSelect";
 import { SnapshotSwitch } from "@/components/views/SnapshotSwitch";
+import { TopicList } from "@/components/views/TopicList";
 import { getManifest, getNotes } from "@/lib/board";
 import { compareFindings, findingsAnalysed, getFindings, type Finding } from "@/lib/findings";
 import { findingHref, findingsHref } from "@/lib/links";
@@ -423,7 +424,10 @@ export default async function FindingsPage(props: PageProps<"/[repo]/findings">)
         }
       : null;
 
-  const tabs = [rankedTab, goneTab, unrankedTab, notAnalysedTab].filter((tab): tab is HashTab => tab !== null);
+  const topicCount = manifest?.kinds.topic ?? 0;
+  const topicsTab: HashTab | null = topicCount > 0 ? { value: "topics", label: "By topic", count: topicCount, content: <TopicList repo={repo} /> } : null;
+
+  const tabs = [rankedTab, topicsTab, goneTab, unrankedTab, notAnalysedTab].filter((tab): tab is HashTab => tab !== null);
 
   const emptyState =
     total === 0 ? (
