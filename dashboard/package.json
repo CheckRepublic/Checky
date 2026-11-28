@@ -11,6 +11,7 @@
     "lint": "eslint",
     "test:findings": "node --conditions=react-server --test scripts/findings.test.mjs",
     "test:auth": "node --test scripts/auth.test.mjs",
+    "test:triage": "node --conditions=react-server --test scripts/triage.test.mjs",
     "typecheck": "NEXT_TELEMETRY_DISABLED=1 next typegen && tsc --noEmit",
     "sample": "node scripts/build-sample.mjs"
   },

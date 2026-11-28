@@ -1,4 +1,4 @@
-import { ArrowDownWideNarrow, TriangleAlert, X } from "lucide-react";
+import { ArrowDownWideNarrow, Square, SquareCheck, TriangleAlert, X } from "lucide-react";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
@@ -21,6 +21,7 @@ import { compareFindings, findingsAnalysed, getFindings, type Finding } from "@/
 import { findingHref, findingsHref } from "@/lib/links";
 import { parsePersona, personaInfo, type Persona } from "@/lib/persona";
 import { SNAPSHOT_PARAM, firstParam } from "@/lib/snapshots";
+import { getDismissals, triageKey } from "@/lib/triage";
 import type { Snapshot } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Findings" };
@@ -116,11 +117,14 @@ export default async function FindingsPage(props: PageProps<"/[repo]/findings">)
     module: firstParam(search.module) ?? "",
   };
   const pageParam = Number(firstParam(search.page));
+  const showDismissed = firstParam(search.dismissed) === "1";
+  const dismissals = getDismissals(repo);
+  const isDismissed = (finding: Finding) => triageKey(finding) in dismissals;
 
   const total = findings.ranked.length + findings.notAnalysed.length + findings.unranked.length;
   const snapshotParam = firstParam(search[SNAPSHOT_PARAM]) ? snapshot?.label : undefined;
-  const base = { snapshot: snapshotParam };
-  const hrefFor = (snapshotLabel: string) => findingsHref(repo, { snapshot: snapshotLabel, detector: chosen.detector || undefined, category: chosen.category || undefined, module: chosen.module || undefined });
+  const base = { snapshot: snapshotParam, dismissed: showDismissed ? "1" : undefined };
+  const hrefFor = (snapshotLabel: string) => findingsHref(repo, { snapshot: snapshotLabel, dismissed: base.dismissed, detector: chosen.detector || undefined, category: chosen.category || undefined, module: chosen.module || undefined });
   /** The page with one filter changed. A new filter starts again at page 1. */
   const filterHref = (param: FilterParam, value: string) =>
     findingsHref(repo, {
@@ -130,7 +134,9 @@ export default async function FindingsPage(props: PageProps<"/[repo]/findings">)
       module: (param === "module" ? value : chosen.module) || undefined,
     });
 
+  // Dismissed findings leave every list and every count unless the toggle brings them back.
   const matchesExcept = (finding: Finding, skip?: FilterParam) =>
+    (showDismissed || !isDismissed(finding)) &&
     (Object.keys(VALUES) as FilterParam[]).every((param) => param === skip || chosen[param] === "" || VALUES[param](finding).includes(chosen[param]));
   const matches = (finding: Finding) => matchesExcept(finding);
   const ranked = findings.ranked.filter(matches);
@@ -155,7 +161,9 @@ export default async function FindingsPage(props: PageProps<"/[repo]/findings">)
   // Every list of the page is filtered, so the counts cover all of them. A snapshot without findings
   // still has the gone ones of the comparison to filter.
   const pool = total > 0 ? [...findings.ranked, ...findings.unranked, ...findings.notAnalysed] : (comparison?.gone ?? []);
-  const detectorCount = new Set(findings.ranked.map((finding) => finding.detector).filter(Boolean)).size;
+  const listed = findings.ranked.filter((finding) => showDismissed || !isDismissed(finding));
+  const dismissedCount = pool.filter(isDismissed).length;
+  const detectorCount = new Set(listed.map((finding) => finding.detector).filter(Boolean)).size;
   const clearHref = findingsHref(repo, base);
 
   // An option lists its count among the findings that pass the other two filters, so a number says
@@ -199,16 +207,30 @@ export default async function FindingsPage(props: PageProps<"/[repo]/findings">)
     </span>
   );
 
+  const dismissedToggle =
+    dismissedCount > 0 || showDismissed ? (
+      <AppLink
+        href={findingsHref(repo, { ...base, dismissed: showDismissed ? undefined : "1", detector: chosen.detector || undefined, category: chosen.category || undefined, module: chosen.module || undefined })}
+        scroll={false}
+        role="checkbox"
+        aria-checked={showDismissed}
+        className="inline-flex h-9 shrink-0 items-center gap-1.5 self-start rounded-full border border-border bg-card px-3 text-xs whitespace-nowrap text-foreground no-underline hover:border-primary"
+      >
+        {showDismissed ? <SquareCheck className="size-4 text-primary" aria-hidden="true" /> : <Square className="size-4 text-muted-foreground" aria-hidden="true" />}
+        Show dismissed ({dismissedCount})
+      </AppLink>
+    ) : null;
+
   const summary =
     total > 0 ? (
       <p className="text-base text-foreground">
         {filtered ? (
           <>
-            <b className="tabular-nums">{ranked.length}</b> of {findings.ranked.length} ranked findings match these filters
+            <b className="tabular-nums">{ranked.length}</b> of {listed.length} ranked findings match these filters
           </>
         ) : (
           <>
-            <b className="tabular-nums">{findings.ranked.length}</b> ranked findings from <b className="tabular-nums">{detectorCount}</b> {detectorCount === 1 ? "detector" : "detectors"}
+            <b className="tabular-nums">{listed.length}</b> ranked findings from <b className="tabular-nums">{detectorCount}</b> {detectorCount === 1 ? "detector" : "detectors"}
             {findings.notAnalysed.length > 0 ? (
               <>
                 , <b className="tabular-nums">{findings.notAnalysed.length}</b> not analysed
@@ -421,7 +443,12 @@ export default async function FindingsPage(props: PageProps<"/[repo]/findings">)
       {summary ? (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
           {summary}
-          {total > 0 ? sortNote : null}
+          {total > 0 ? (
+            <div className="flex flex-wrap gap-2 sm:justify-end">
+              {dismissedToggle}
+              {sortNote}
+            </div>
+          ) : null}
         </div>
       ) : null}
       {emptyState}
