@@ -11,7 +11,7 @@ export interface NavItem {
   requires: readonly string[] | null;
   /** Label used while the required kinds are missing. Without it the link is hidden. */
   labelWithoutData?: string;
-  /** Drawn as the search field in the first header row instead of a chip in the second. */
+  /** No chip: one asks Checky himself, and his chip "All questions" opens this page (docs/adr/0291). */
   search?: true;
 }
 

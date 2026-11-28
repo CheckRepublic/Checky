@@ -1,19 +1,36 @@
 import { useEffect, useState } from "react";
 
+import { describeBox, findBoxes, mainBox } from "@/lib/checkyBoxes";
+import { PAGE_LINES, tourStops, type TourNav } from "@/lib/checkyGuide";
 import { MARK_BOARD, pickLine, type LineFacts } from "@/lib/checkyLines";
-import type { CheckyTourStop } from "@/lib/checkyTypes";
 
-import type { CheckyApi, CheckyPage } from "./types";
+import type { BubbleChip, CheckyApi, CheckyPage } from "./types";
 
 export interface CheckyTour {
-  /** Starts the tour "Show me around". */
+  /** Starts the tour "Show me around": every tab of the bar, one box each. */
   start: () => void;
-  /** Whether the tour runs. */
+  /** Starts the guided walk through the boxes of this page ("Show me" in the briefing hero), without the box of `from`. */
+  walk: (from?: HTMLElement) => void;
+  /** Whether a tour or a walk shows its stop now. false while it pauses (its bubble closed). */
   active: boolean;
 }
 
 /** How often the tour looks whether its bubble is still open, in milliseconds. */
 const WATCH_MS = 300;
+/** How long he looks for the box of a page that has just arrived; parts of a page mount late (the map). */
+const FIND_MS = 1000;
+/** Pixels a pointer moves before a press on him is a drag (useCheckyDrag). */
+const DRAG_AFTER = 6;
+/** Room above a box that is scrolled to, for his bubble. */
+const ROOM_ABOVE = 96;
+
+/** One stop: a tab he presses and the box of its page, or a box of this page (a walk). */
+interface Stop {
+  nav: TourNav | null;
+  /** What he says there. null: the line of the box (describeBox). */
+  line: string | null;
+  box: HTMLElement | null;
+}
 
 /** The navigation item of a view, or null when the page does not show it (a hidden navigation). */
 function navItem(id: string): HTMLElement | null {
@@ -21,13 +38,19 @@ function navItem(id: string): HTMLElement | null {
   return item && item.getClientRects().length > 0 ? item : null;
 }
 
+const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
 /**
- * The tour as one object outside of React, so it survives the page changes it makes. Only `active`
- * is React state, because the companion renders with it.
+ * The tour as one object outside of React, so it survives the page changes it makes and a drag. Only
+ * `active` is React state, because the companion renders with it. One machine for both: the tour
+ * "Show me around" (a stop per tab) and the walk "Show me" (a stop per box of the page).
  */
 function createTour(api: CheckyApi, setActive: (active: boolean) => void) {
-  let stops: CheckyTourStop[] = [];
+  let kind: "tour" | "walk" | null = null;
+  let stops: Stop[] = [];
   let running = false;
+  /** Its bubble was closed: the stop waits for a click on him. */
+  let paused = false;
   /** The stop he shows or walks to. */
   let index = 0;
   /** He pressed the item of the stop and its page has not arrived yet. */
@@ -49,122 +72,239 @@ function createTour(api: CheckyApi, setActive: (active: boolean) => void) {
     step += 1;
     window.clearInterval(watch);
     running = false;
+    paused = false;
     waiting = false;
+    kind = null;
     setActive(false);
   };
 
+  /** Ends early ("Stop"): the bubble closes, the light goes out, and he goes back to his seat. */
+  const quit = () => {
+    end();
+    api.spotlight(null);
+    api.closeBubble();
+    // As after Escape: the focus goes back to him, not to the top of the page.
+    api.element()?.focus({ preventScroll: true });
+    void api.walkTo("home");
+  };
+
+  /** The last stop is done: he goes back to his seat and says the last line there, with the question field. */
   const finish = () => {
     end();
-    // "Ask me anything": the focus goes to the field, so the user can type at once.
-    api.openBubble({ text: line("tourEnd"), chips: [], field: true }, { focus: true });
+    const mine = step;
+    api.spotlight(null);
+    api.closeBubble();
+    void api.walkTo("home").then(() => {
+      // "Ask me anything": the focus goes to the field, so the user can type at once.
+      if (step === mine) api.openBubble({ text: line("tourEnd"), chips: [], field: true }, { focus: true });
+    });
   };
 
-  const show = (at: number) => {
-    const stop = stops[at];
-    if (!stop) return;
+  /** Its bubble was closed (Escape, a click outside, a click on him): the stop waits, in the dark. */
+  const pause = () => {
+    step += 1;
+    window.clearInterval(watch);
+    paused = true;
+    waiting = false;
+    setActive(false);
+    api.spotlight(null);
+  };
+
+  /** Scrolls a box into the window when it is not in it, with room above it for his bubble. */
+  const bring = (box: HTMLElement) => {
+    const rect = box.getBoundingClientRect();
+    const height = window.innerHeight;
+    if (rect.top >= 0 && rect.bottom <= height) return;
+    const delta = rect.height > height - ROOM_ABOVE ? rect.top - ROOM_ABOVE : rect.top - (height - rect.height) / 2;
+    window.scrollTo({ top: window.scrollY + delta, behavior: api.still() ? "auto" : "smooth" });
+  };
+
+  /** The box of a tour stop on the page that just arrived: its named target, waited for a moment. */
+  async function pageBox(mine: number): Promise<HTMLElement | null> {
+    const until = performance.now() + FIND_MS;
+    for (;;) {
+      const box = mainBox();
+      if (box?.hasAttribute("data-checky-target") || performance.now() > until) return box;
+      await new Promise((resolve) => window.setTimeout(resolve, 80));
+      if (step !== mine) return null;
+    }
+  }
+
+  /** The box of a walk stop. A box the page drew anew is found again by its title. */
+  function walkBox(stop: Stop): HTMLElement | null {
+    if (stop.box?.isConnected) return stop.box;
+    const title = stop.box ? describeBox(stop.box).title : "";
+    return findBoxes().find((box) => title !== "" && describeBox(box).title === title) ?? null;
+  }
+
+  /** He is on the page of stop `at`: he walks to its box, lights it, and opens its scene. */
+  async function show(at: number) {
     step += 1;
     const mine = step;
+    const stop = stops[at];
+    if (!stop) return;
     index = at;
     waiting = false;
-    api.openBubble(
-      {
-        text: stop.line,
-        mark: MARK_BOARD,
-        field: false,
-        chips: [
-          {
-            id: "tour-next",
-            label: at === stops.length - 1 ? "Done" : "Next",
-            run: () => {
-              if (step === mine) go(at + 1, () => api.say(line("tourNext", { left: stops.length - at - 1 })));
-            },
-          },
-          {
-            id: "tour-stop",
-            label: "Stop",
-            run: () => {
-              if (step !== mine) return;
-              end();
-              api.closeBubble();
-              // As after Escape: the focus goes back to him, not to the top of the page.
-              api.element()?.focus({ preventScroll: true });
-            },
-          },
-        ],
-      },
-      // The focus goes to "Next", so the tour can be walked with the Enter key.
-      { focus: true },
-    );
-    // The bubble tells nobody when Escape or a click outside closes it, so the tour looks for itself.
-    // It may open a moment late: only a bubble that was open and is closed ends the tour.
-    let seen = false;
     window.clearInterval(watch);
+    // Next may still scroll the new page to its top: one frame later the boxes are where they stay.
+    if (stop.nav) await nextFrame();
+    const box = stop.nav ? await pageBox(mine) : walkBox(stop);
+    if (step !== mine) return;
+    if (box) {
+      bring(box);
+      api.spotlight(box);
+      await api.walkTo(box, { corner: true });
+      if (step !== mine) return;
+      // A route change clears the light; lit again after the walk, it stays on this page's box.
+      api.spotlight(box);
+    }
+    const last = at === stops.length - 1;
+    const chips: BubbleChip[] = [
+      {
+        id: "tour-next",
+        label: last ? "Done" : "Next",
+        run: () => {
+          if (step !== mine) return;
+          if (last) finish();
+          else go(at + 1, 1, () => api.say(line("tourNext", { left: stops.length - at - 1 })));
+        },
+      },
+    ];
+    if (at > 0) {
+      chips.push({
+        id: "tour-back",
+        label: "Back",
+        run: () => {
+          if (step === mine) go(at - 1, -1);
+        },
+      });
+    }
+    // Without a way out, a paused tour would take every later click on him.
+    if (!last) {
+      chips.push({
+        id: "tour-stop",
+        label: "Stop",
+        run: () => {
+          if (step === mine) quit();
+        },
+      });
+    }
+    const text = stop.line ?? (box ? describeBox(box).line : stop.nav ? PAGE_LINES[stop.nav] : "");
+    // The focus goes to "Next", so the tour can be walked with the Enter key. Only the counts of the route
+    // are from the board alone; the line of a box may quote its model text (a headline, a tile title).
+    api.openBubble({ text, mark: stop.line ? MARK_BOARD : undefined, field: false, chips }, { focus: true });
+    // The bubble tells nobody when Escape or a click outside closes it, so the tour looks for itself.
+    // It may open a moment late: only a bubble that was open and is closed pauses the tour.
+    let seen = false;
     watch = window.setInterval(() => {
       if (api.bubbleOpen()) seen = true;
-      else if (seen) end();
+      else if (seen && step === mine) pause();
     }, WATCH_MS);
-  };
+  }
 
-  /** Goes to the stop `from`, or to the first one after it whose item is in the page. */
-  function go(from: number, say: () => void) {
+  /** Goes to stop `from`, or on in `direction` to the first one whose item is in the page. */
+  function go(from: number, direction: 1 | -1, say?: () => void) {
     step += 1;
     window.clearInterval(watch);
-    visit = api.page().visit;
-    for (let at = from; at < stops.length; at += 1) {
-      const stop = stops[at];
-      if (!stop) continue;
-      // He is on this page already: a press of its item would lead nowhere.
-      if (api.page().view === stop.nav) {
-        say();
-        show(at);
+    paused = false;
+    setActive(true);
+    for (let at = from; at >= 0 && at < stops.length; at += direction) {
+      const next = stops[at];
+      if (!next) continue;
+      // A box of this page, or the page of the stop is open already: a press would lead nowhere.
+      if (!next.nav || api.page().view === next.nav) {
+        api.closeBubble();
+        say?.();
+        void show(at);
         return;
       }
-      const item = navItem(stop.nav);
+      const item = navItem(next.nav);
       if (!item) continue;
       index = at;
       waiting = true;
+      visit = api.page().visit;
       api.closeBubble();
-      say();
+      say?.();
       void api.press(item);
       return;
     }
-    finish();
+    if (direction === 1) finish();
+    else void show(index);
   }
 
+  /** A click on him while the tour pauses: the stop it paused at comes back. Says whether it did. */
+  const resume = (): boolean => {
+    if (!running || !paused) return false;
+    go(index, 1);
+    return true;
+  };
+
+  /**
+   * A second start while it runs: the stop it shows stays (bug: he jittered and said it all again). Only
+   * a bubble that is closed (paused, or closed by the click that started it again) comes back.
+   */
+  const again = () => {
+    if (paused || (!waiting && !api.bubbleOpen())) go(index, 1);
+  };
+
+  /** "Show me around": one stop per tab of the bar, in its order. */
   const start = () => {
+    if (running && kind === "tour") {
+      again();
+      return;
+    }
     end();
-    const found = (api.info()?.tour ?? []).filter((stop) => navItem(stop.nav) !== null);
+    const ids = Array.from(document.querySelectorAll<HTMLElement>("[data-checky-nav]"))
+      .filter((item) => item.getClientRects().length > 0)
+      .map((item) => item.dataset.checkyNav ?? "");
+    const found = tourStops(ids, api.info()?.tour ?? []);
     if (found.length === 0) {
       api.sayMoment("unknown");
       return;
     }
-    stops = found;
+    stops = found.map((entry) => ({ ...entry, box: null }));
+    kind = "tour";
     running = true;
-    setActive(true);
-    go(0, () => api.say(line("tourStart", { stops: found.length })));
+    visit = api.page().visit;
+    go(0, 1, () => api.say(line("tourStart", { stops: found.length })));
+  };
+
+  /** "Show me": one stop per box of this page, except the box of the control that started it. */
+  const walk = (from?: HTMLElement) => {
+    if (running && kind === "walk") {
+      again();
+      return;
+    }
+    const boxes = findBoxes().filter((box) => !from || !box.contains(from));
+    if (boxes.length === 0) return;
+    end();
+    stops = boxes.map((box) => ({ nav: null, line: null, box }));
+    kind = "walk";
+    running = true;
+    visit = api.page().visit;
+    go(0, 1, () => api.sayMoment("lead"));
   };
 
   /** A page arrived. The stop he pressed: he shows it. Any other page: the user went his own way. */
   const pageChanged = (page: CheckyPage) => {
     if (!running || page.visit === visit) return;
     visit = page.visit;
-    if (!waiting || page.view !== stops[index]?.nav) {
+    const at = stops[index];
+    if (paused || !waiting || !at || page.view !== at.nav) {
       end();
       return;
     }
-    waiting = false;
-    step += 1;
-    const mine = step;
-    const at = index;
-    void api.settled().then(() => {
-      if (step === mine) show(at);
-    });
+    // At once, not after his walk to the seat: he goes from the tab straight to the box.
+    void show(index);
   };
 
-  return { start, end, pageChanged };
+  return { start, walk, end, resume, pageChanged, paused: () => running && paused };
 }
 
-/** The tour "Show me around": he presses the item of each stop and says its line on arrival. */
+/**
+ * The tour "Show me around" and the walk "Show me": he presses the tab of each stop (or stays on the
+ * page), walks to its box, puts it in the spotlight and says its line, with Next, Back and Stop.
+ */
 export function useCheckyTour(api: CheckyApi, page: CheckyPage): CheckyTour {
   const [active, setActive] = useState(false);
   // `api` is one stable object (see types.ts), so the tour is built once.
@@ -174,8 +314,45 @@ export function useCheckyTour(api: CheckyApi, page: CheckyPage): CheckyTour {
     tour.pageChanged(page);
   }, [tour, page]);
 
+  // Clicks the tour takes over, in the capture phase of the window, before the page and the companion:
+  // a control with data-checky-show starts the walk, and a click on him while the tour pauses resumes it.
+  useEffect(() => {
+    let down: { x: number; y: number } | null = null;
+    const onDown = (event: PointerEvent) => {
+      const me = api.element();
+      down = me && event.target instanceof Node && me.contains(event.target) ? { x: event.clientX, y: event.clientY } : null;
+    };
+    const onClick = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const target = event.target instanceof Element ? event.target : null;
+      const me = api.element();
+      if (!target || !me) return;
+      const show = target.closest<HTMLElement>("[data-checky-show]");
+      if (show) {
+        // The link stays the way without him: here it would jump to the first box under his walk.
+        event.preventDefault();
+        event.stopPropagation();
+        tour.walk(show);
+        return;
+      }
+      // An open bubble is closed by the click as always: a drop on a box opens one of its own.
+      if (!me.contains(target) || !tour.paused() || api.bubbleOpen()) return;
+      // The click that ends a drag is no click (a key gives detail 0 and no position).
+      if (event.detail > 0 && down && Math.hypot(event.clientX - down.x, event.clientY - down.y) > DRAG_AFTER) return;
+      event.preventDefault();
+      event.stopPropagation();
+      tour.resume();
+    };
+    window.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("click", onClick, true);
+    return () => {
+      window.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("click", onClick, true);
+    };
+  }, [api, tour]);
+
   // Stops the watch timer when the companion goes away.
   useEffect(() => tour.end, [tour]);
 
-  return { start: tour.start, active };
+  return { start: tour.start, walk: tour.walk, active };
 }

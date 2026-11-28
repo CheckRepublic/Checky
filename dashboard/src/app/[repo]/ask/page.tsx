@@ -12,14 +12,14 @@ import { Panel } from "@/components/Panel";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
 import { ViewRenderer } from "@/components/views/ViewRenderer";
-import { askedQuestions, recallResult, type AskedQuestion } from "@/lib/ask";
-import { getManifest, getNote, getNotesById } from "@/lib/board";
+import { askedQuestions, type AskedQuestion } from "@/lib/ask";
+import { loadAnswer } from "@/lib/askRun";
+import { getManifest } from "@/lib/board";
 import { formatCost, formatDateTime, formatInt } from "@/lib/format";
-import { rec, recList, str, strList } from "@/lib/payload";
+import { str } from "@/lib/payload";
 import { PERSONAS, parsePersona, personaInfo, personaLabel } from "@/lib/persona";
-import type { Note } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { canAsk, currentViewer, questionVisible } from "@/lib/viewer";
+import { canAsk, currentViewer } from "@/lib/viewer";
 
 import { AskForm } from "./AskForm";
 
@@ -30,34 +30,6 @@ const single = (value: string | string[] | undefined) => (Array.isArray(value) ?
 /** The time of a note for a list. A question from the repo file has the fixed start date, which says nothing here. */
 function when(value: string): string {
   return Date.parse(value) === 0 ? "" : formatDateTime(value);
-}
-
-/** IDs explicitly cited by an answer, including literal query filters. */
-function citedIds(blocks: unknown): string[] {
-  return recList(blocks).flatMap((block) => {
-    switch (block.component) {
-      case "FindingList":
-      case "AdrTimeline":
-      case "Text":
-        return strList(block.notes);
-      case "CodeExcerpt":
-      case "MascotCallout":
-        return typeof block.note === "string" ? [block.note] : [];
-      case "Table":
-      case "Chart":
-      case "Graph":
-      case "Timeline": {
-        const id = rec(rec(block.query).where).id;
-        return typeof id === "string" ? [id] : [];
-      }
-      case "Stack":
-        return citedIds(block.blocks);
-      case "Tabs":
-        return recList(block.tabs).flatMap((tab) => citedIds(tab.blocks));
-      default:
-        return [];
-    }
-  });
 }
 
 function QuestionList({ repo, questions, active }: { repo: string; questions: readonly AskedQuestion[]; active: string | undefined }) {
@@ -111,25 +83,12 @@ export default async function AskPage(props: PageProps<"/[repo]/ask">) {
   const [manifest, questions] = await Promise.all([getManifest(repo), askedQuestions(repo)]);
   const name = manifest?.display_name ?? repo;
 
-  // The answer: from the export when the command has written it there, else from this server's last results.
-  // A result of this server process is shown only to the login that asked it (docs/adr/0228).
+  // The answer and what its view needs. Checky's board reads it the same way (src/lib/askRun.ts).
   const viewer = await currentViewer();
-  const recalled = answerId && questionVisible(viewer, answerId, false) ? recallResult(repo, answerId) : null;
-  const exported = answerId ? await getNote(repo, answerId) : null;
-  const answer: Note | null = exported?.kind === "answer" ? exported : (recalled?.answer ?? null);
-  const questionId = answer ? str(answer.payload.question) : "";
-  const questionNote = questionId ? ((await getNote(repo, questionId)) ?? (recalled?.question?.id === questionId ? recalled.question : null)) : null;
-  const questionText = questionNote && typeof questionNote.payload.text === "string" ? questionNote.payload.text : null;
+  const { answer, exported, recalled, questionText, decisionBounds, replaced } = answerId
+    ? await loadAnswer(repo, answerId, viewer)
+    : { answer: null, exported: null, recalled: null, questionText: null, decisionBounds: undefined, replaced: [] };
   const answerPersona = answer ? str(answer.payload.persona) : "";
-  const rawScope = str(questionNote?.payload.scope);
-  const separator = rawScope.indexOf(":");
-  const scope = separator >= 0 && separator < rawScope.length - 1 && rawScope.slice(0, separator) !== "repo"
-    ? rawScope
-    : undefined;
-  const asOf = str(questionNote?.payload.as_of) || undefined;
-  const decisionBounds = scope || asOf ? { scope, asOf } : undefined;
-  const cited = answer ? [...new Set(citedIds(answer.payload.blocks))] : [];
-  const replaced = cited.length > 0 ? (await getNotesById(repo, cited)).filter((note) => !note.current) : [];
 
   const saved = questions.filter((question) => question.saved);
   const earlier = questions.filter((question) => !question.saved);

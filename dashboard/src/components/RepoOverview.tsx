@@ -315,7 +315,7 @@ export async function RepoOverview({ repo, embedded = false }: { repo: string; e
 
       {tiles}
 
-      <section className="flex min-w-0 flex-col gap-3" aria-label="Top of the board">
+      <section data-checky-target="top" className="flex min-w-0 flex-col gap-3" aria-label="Top of the board">
         <h2 className="text-lg font-semibold">Top of the board</h2>
         {top.length === 0 ? (
           <EmptyState title="No note on E2 or above yet" mood="calm" />

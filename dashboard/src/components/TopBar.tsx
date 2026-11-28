@@ -8,7 +8,6 @@ import { cn } from "@/lib/utils";
 import { currentViewer } from "@/lib/viewer";
 
 import { AppLink } from "./AppLink";
-import { AskPill } from "./AskPill";
 import { AuthorLegend } from "./AuthorLegend";
 import { Logo } from "./Logo";
 import { MainNav } from "./MainNav";
@@ -18,7 +17,7 @@ import { brandFocus, brandGhost, headerItem, headerItemLabel, shellContainer } f
 import { ThemeToggle } from "./ThemeToggle";
 
 /**
- * The brand header. Row one: logo, the Ask field and the icon items. Row two,
+ * The brand header. Row one: logo, Checky's seat and the icon items. Row two,
  * only inside a repository: its views as chips and the snapshot.
  * Without a repository (the home routes) the page below continues the blue as
  * its hero, so the bar draws no closing hairline there. With login on, the
@@ -29,17 +28,19 @@ export async function TopBar({ repo }: { repo?: string }) {
   const role = authEnabled() ? viewer?.role : undefined;
   const snapshot = headSnapshot(manifest);
   const links = repo ? navFor(repo, manifest?.kinds ?? {}) : [];
-  const ask = links.find((link) => link.search);
-  const repoName = repos.find((entry) => entry.name === repo)?.display_name ?? repo ?? "";
 
   return (
     <header className={cn("bg-brand text-brand-foreground", repo && "border-b border-brand-foreground/20")}>
-      <div className={cn(shellContainer, "flex h-16 items-center sm:h-[84px] gap-2 sm:gap-4 lg:gap-8")}>
+      <div className={cn(shellContainer, "flex h-16 items-center sm:h-[84px] gap-1 min-[420px]:gap-2 sm:gap-4 lg:gap-8")}>
         <AppLink href="/" title="All repositories" className={cn("-ml-1 shrink-0 rounded-md p-1 text-brand-foreground hover:text-brand-foreground", brandFocus)}>
-          <Logo title="Checky, all repositories" className="h-7 sm:h-9 lg:h-11" />
+          <Logo title="Checky, all repositories" className="h-5 min-[375px]:h-6 min-[420px]:h-7 sm:h-9 lg:h-11" />
         </AppLink>
+        {/* Checky's seat: the companion draws him here, next to the logo (components/checky, docs/adr/0289).
+            Below 420px the logo and the gaps get a little smaller, so the seat fits beside the icon items.
+            There is no Ask field: to ask, one clicks Checky (docs/adr/0291). */}
+        <span data-checky-home="" aria-hidden="true" className="sm:-ml-2 lg:-ml-5" />
 
-        <div className="flex min-w-0 flex-1 items-center max-[900px]:justify-end">{ask ? <AskPill href={ask.href} repoName={repoName} /> : null}</div>
+        <div className="min-w-0 flex-1" />
 
         <div className="-mr-2 flex shrink-0 items-center gap-0.5 sm:gap-1 lg:gap-2">
           {repo ? <RepoSwitcher repos={repos} current={repo} /> : null}
