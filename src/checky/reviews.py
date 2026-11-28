@@ -6,7 +6,7 @@ force. "withdrawn" takes the earlier verdicts back.
 
 A line holds the decision as the reviewer saw it (``draft``), so a confirmed decision keeps that text when
 a later run would write another one, and ``refs``: the pull requests, issues and commits its sources stood
-for. ``checky review`` writes the lines, ``feed.reviews`` reads them. See docs/adr/0233.
+for. ``checky review`` writes the lines, ``feed.reviews`` reads them. See docs/adr/0234.
 """
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-# 0233. A human reviews a draft in the dashboard, and a confirmed draft is frozen
+# 0234. A human reviews a draft in the dashboard, and a confirmed draft is frozen
 
 ## Status
 Accepted. Refines 0120.
@@ -18,7 +18,7 @@ The origin "confirmed" was reserved (0120), and `detector.rules` lets a confirme
 - `checky review <repo> <adr id> --verdict ... --reviewer ...` appends the line, runs the thinkers that read reviews or decisions and writes the export. When the board does not show the verdict after the run (no model, a refused note), the command says so and ends with an error. The line stays, and the next run applies it.
 - The references a frozen decision may cite are those of the whole pack its draft was checked against, not only of the notes it lists as sources.
 - The dashboard calls the command from the decisions page, as it calls `checky ask`, with the same program (`CHECKY_ASK_CMD` with `review` in place of `ask`). Where the dashboard has a login (0228), only an admin gives a verdict. The page waits 90 seconds, then answers that the verdict is being applied, and the command runs on.
-- The decisions page shows three groups: the time line holds documented and confirmed decisions and drafts whose reason a pull request or issue states. Drafts without a stated reason are folded below as guesses. Rejected decisions are a folded list with reviewer and comment. The computed confidence (0230) is no longer on the card.
+- The decisions page shows three groups: the time line holds documented and confirmed decisions and drafts whose reason a pull request or issue states. Drafts without a stated reason are folded below as guesses. Rejected decisions are a folded list with reviewer and comment. The computed confidence (0231) is no longer on the card.
 
 ## Consequences
 - A verdict in the dashboard can call a model: `classify.drift`, the judgments and the topics run again when a decision changes. The run takes up to a few minutes.

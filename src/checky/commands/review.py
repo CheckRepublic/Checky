@@ -4,7 +4,7 @@ The dashboard calls this command with ``--json`` when a reviewer presses a butto
 is one more line in the review log of the repository (``checky.reviews``). Then the thinkers that read
 reviews or decisions run again, and the export is written, so a reload shows the result: ``feed.reviews``
 reads the log, ``adr.retro`` freezes or drops the decision, and what depends on decisions follows (rules,
-drift verdicts, topics). Those may call a model. See docs/adr/0233.
+drift verdicts, topics). Those may call a model. See docs/adr/0234.
 """
 
 from __future__ import annotations

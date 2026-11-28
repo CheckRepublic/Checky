@@ -102,7 +102,7 @@ A confirmed decision has the origin `confirmed`, keeps the text the reviewer saw
 behind a rule (`adr: derived-pr-12784` in a rule). A rejected one is not written again. Every verdict is one more
 line in `$CHECKY_DATA/reviews/<repo>.jsonl`, and the thinkers that read decisions run again, which may call a model.
 The page shows documented, confirmed and reasoned decisions on the time line, drafts without a stated reason as
-guesses below it, and the rejected ones in a list. The records are `docs/adr/0230` to `0234`.
+guesses below it, and the rejected ones in a list. The records are `docs/adr/0231` to `0235`.
 
 ## Dashboard
 
@@ -121,7 +121,7 @@ https://checky.rocks runs the dashboard for the presentation ([ADR 0227](docs/ad
 [ADR 0228](docs/adr/0228-a-password-per-role-and-a-24-hour-session-token.md)).
 
 - Nothing is served before a login. There are three passwords: `read` sees every page, `ask` may also ask,
-  `admin` may also save a question and sees every question. A login lasts 24 hours; "Log out" in the side bar ends it.
+  `admin` may also save a question and sees every question. A login lasts 24 hours; "Log out" in the top bar of every page ends it.
 - Each login sees its own typed questions and the saved ones. Asking is limited to one question per login every
   15 seconds and 12 per minute for all logins together; the model budget stops at 45 of 50 USD.
 - Every green CI run on `main` deploys: `.github/workflows/deploy.yml` builds `deploy/Dockerfile`, pushes it to
@@ -154,7 +154,7 @@ config is `deploy/models.yaml`, read through `CHECKY_CONFIG` ([ADR 0226](docs/ad
 The new decision drafts changed what Jev knows about the goals, so 27 drift items were classified again. For
 Kafka and Hadoop only `answer.agent` ran again with Opus, so the saved questions carry the answers the
 deployed dashboard gives. The table counts the current runs, questions typed on the Ask page included.
-These analyses are older than `docs/adr/0230` to `0234`: their decision drafts are one per step of the history.
+These analyses are older than `docs/adr/0231` to `0235`: their decision drafts are one per step of the history.
 A new run writes them again in the new form.
 
 | Repository | Snapshot before the cutoff (`t0`) | Newest snapshot (`head`) | Snapshots | Runs | Findings at `head` | Tokens in | Tokens out | Cost |

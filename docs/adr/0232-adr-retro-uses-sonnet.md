@@ -1,4 +1,4 @@
-# 0231. adr.retro uses Sonnet
+# 0232. adr.retro uses Sonnet
 
 ## Status
 Accepted. Extends 0196. Not measured yet.
@@ -7,7 +7,7 @@ Accepted. Extends 0196. Not measured yet.
 2026-11-28
 
 ## Context
-A draft now has to tell the choices of a window apart and to read whole pull request texts (0230). The drafts Haiku wrote for `results/` summed up a period in two of three cases. `results/` now holds two Artemis drafts by Opus at effort `xhigh` (from `deploy/models.yaml`) and one Kafka draft by Haiku.
+A draft now has to tell the choices of a window apart and to read whole pull request texts (0231). The drafts Haiku wrote for `results/` summed up a period in two of three cases. `results/` now holds two Artemis drafts by Opus at effort `xhigh` (from `deploy/models.yaml`) and one Kafka draft by Haiku.
 
 ## Decision
 `config/models.yaml` names `claude-sonnet-5-5` for `adr.retro`. `deploy/models.yaml` keeps Opus for it.

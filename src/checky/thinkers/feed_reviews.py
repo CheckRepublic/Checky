@@ -3,7 +3,7 @@
 One note per line of the log, so the history of a decision stays readable: who said what, and when.
 ``in_force`` marks the line whose verdict holds. The subject names the decision and the pull requests,
 issues and commits its sources stood for, so a decision frozen from this note can still cite them when
-the notes it was written from are gone. See ``checky.reviews`` and docs/adr/0233.
+the notes it was written from are gone. See ``checky.reviews`` and docs/adr/0234.
 """
 
 from __future__ import annotations

@@ -29,7 +29,7 @@ pass are written and the others are recorded as refused.
 
 Same input (the model is not asked again): the notes of the pack are unchanged, and the thinker has the
 same version and the same models. One exception: an answer that left no note (a change the model calls no
-decision, a window whose drafts all have reviewed ids) is asked again when the thinker runs with other inputs. See docs/adr/0064, 0120 and 0230 to 0233.
+decision, a window whose drafts all have reviewed ids) is asked again when the thinker runs with other inputs. See docs/adr/0064, 0120 and 0231 to 0234.
 """
 
 from __future__ import annotations
