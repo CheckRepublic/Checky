@@ -21,7 +21,7 @@ from typing import Any
 from checky import kinds
 from checky.board.caps import finding_caps
 from checky.board.lock import export_lock
-from checky.board.model import Frame, Note
+from checky.board.model import Frame, Note, content_hash
 from checky.board.store import Board
 from checky.config import RepoConfig, project_root
 from checky.llm.usage import budget_state
@@ -73,6 +73,22 @@ def results_dir() -> Path:
     import os
 
     return Path(os.environ.get("CHECKY_RESULTS_DIR", project_root() / "results"))
+
+
+def export_code() -> str:
+    """A fingerprint of what writes the export: this module and the catalogue of the thinkers. A board that did not
+    change still needs a new export when this changed, for example after a deploy that adds a field to the
+    manifest (docs/adr/0294)."""
+    order = check_catalog(discover(), strict=False)
+    return content_hash([Path(__file__).read_text(encoding="utf-8"), catalogue(order)], 16)
+
+
+def exported_with_other_code(manifest: Path) -> bool:
+    """True when the manifest is missing, cannot be read, or was written by other code than this one."""
+    try:
+        return json.loads(manifest.read_text(encoding="utf-8")).get("export_code") != export_code()
+    except (OSError, ValueError, AttributeError):
+        return True
 
 
 def board_backups(repo_name: str) -> list[dict[str, Any]]:
@@ -406,6 +422,8 @@ def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: d
         "cutoff": repo.cutoff,
         "limits": detector_limits(board),
         "generated_at": now_iso(),
+        # what wrote this export: a round that changed nothing writes it again when this differs
+        "export_code": export_code(),
         # verdicts on decisions that the rest of the analysis has not followed yet (docs/adr/0270)
         "reviews": waiting(board),
         "snapshots": [
