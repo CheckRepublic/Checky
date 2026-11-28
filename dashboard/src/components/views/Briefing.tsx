@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { getManifest, getNoteIndex, getNotes } from "@/lib/board";
+import { detectorNoun } from "@/lib/detectors";
 import { getFindingIndex, getFindings, type Finding } from "@/lib/findings";
 import { formatDate, thinkerTypes } from "@/lib/format";
 import { getModuleGraph } from "@/lib/graph";
@@ -37,29 +38,6 @@ import { ScoreFactors } from "./ScoreFactors";
 import { ToneBadge, type BadgeTone } from "./ToneBadge";
 
 const MAX_FIX_FIRST = 10;
-
-/** What one finding of a detector is called, singular and plural, for "and 12 more hotspots". */
-const DETECTOR_NOUN: Record<string, [string, string]> = {
-  "cycle.file": ["file cycle", "file cycles"],
-  "cycle.module": ["module cycle", "module cycles"],
-  duplicates: ["duplicate", "duplicates"],
-  hidden_coupling: ["hidden coupling", "hidden couplings"],
-  hotspot: ["hotspot", "hotspots"],
-  hub: ["hub", "hubs"],
-  knowledge_island: ["knowledge island", "knowledge islands"],
-  new_usage: ["new usage", "new usages"],
-  oversized_component: ["oversized component", "oversized components"],
-  rule_violation: ["rule violation", "rule violations"],
-  scanner: ["scanner finding", "scanner findings"],
-  unstable_dependency: ["unstable dependency", "unstable dependencies"],
-  untested_hotspot: ["untested hotspot", "untested hotspots"],
-};
-
-function detectorNoun(detector: string, count: number): string {
-  const noun = DETECTOR_NOUN[detector];
-  if (noun) return count === 1 ? noun[0] : noun[1];
-  return `${detector.replace(/[._]/g, " ")} ${count === 1 ? "finding" : "findings"}`;
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
