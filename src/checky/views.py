@@ -40,7 +40,7 @@ _UNITS = {
     "min": "min", "mins": "min", "minute": "min", "minutes": "min",
     "h": "h", "hr": "h", "hrs": "h", "hour": "h", "hours": "h",
     "d": "d", "day": "d", "days": "d", "week": "w", "weeks": "w", "month": "mo", "months": "mo",
-    "year": "y", "years": "y", "percent": "%", "pct": "%",
+    "year": "y", "years": "y", "percent": "%", "pct": "%", "x": "times", "times": "times",
     "usd": "USD", "dollar": "USD", "dollars": "USD", "eur": "EUR", "euro": "EUR", "euros": "EUR",
     "cent": "cent", "cents": "cent",
     "byte": "B", "bytes": "B", "kilobyte": "kB", "kilobytes": "kB", "megabyte": "MB", "megabytes": "MB",
@@ -60,6 +60,8 @@ def _unit(word: str, attached: bool) -> str:
     commits"). Letters directly behind the digits are a unit in any case, by their own spelling ("37x")."""
     if word in _SIZES:
         return _SIZES[word]
+    if attached and word.lower() in ("st", "nd", "rd", "th"):
+        return ""  # "22nd" and "99.4th" are the numbers 22 and 99.4
     return _UNITS.get(word.lower(), word if attached else "")
 
 
