@@ -211,20 +211,16 @@ class Runner:
                     executed += self._maybe_run(thinker, frame, attempted)
             if executed == 0:
                 break
-        if self.report:
-            self._record_limits()
         self.git.close()
         return self.report
 
-    def _record_limits(self) -> None:
-        """The limits behind the notes on the board, for the export. Only an invocation that ran a thinker
-        records them. When earlier runs used another cap, the smaller one is kept: with it a view never
-        takes a detector for complete that may have dropped findings."""
-        cap = self.repo.limit("max_candidates_per_detector", 40)
-        earlier = (self.board.get_meta("limits") or {}).get("max_candidates_per_detector")
-        if isinstance(earlier, int) and not isinstance(earlier, bool):
-            cap = min(cap, earlier)
-        self.board.set_meta("limits", {"max_candidates_per_detector": cap})
+    def _record_cap(self, thinker: Thinker, frame: Frame) -> None:
+        """The cap of findings per detector that a run worked with, kept with the thinker and the frame of the
+        run. The export reads it for the runs behind the findings it shows. A run that is skipped because
+        its input is unchanged keeps the cap of the run that wrote its findings (docs/adr/0224)."""
+        runs = dict((self.board.get_meta("limits") or {}).get("runs") or {})
+        runs[f"{thinker.id}|{frame.key}"] = self.repo.limit("max_candidates_per_detector", 40)
+        self.board.set_meta("limits", {"runs": runs})
 
     def _gather(self, thinker: Thinker, frame: Frame) -> dict[str, list[Note]] | None:
         visible = visible_frames(frame, self.frames)
@@ -318,6 +314,8 @@ class Runner:
             model=",".join(sorted(ctx.models_used)) or None,
             output_ids=sorted({n.id for n in accepted} | (set(ctx.kept) if shown else set())),
             rejected=[r.to_json() for r in rejected], error=error)
+        if shown and "finding.candidate" in thinker.produces:
+            self._record_cap(thinker, frame)
         line = {"thinker": thinker.id, "frame": frame.label, "status": status, "notes": len(accepted) + len(ctx.kept),
                 "rejected": len(rejected), "seconds": round(time.monotonic() - t0, 2),
                 "input_tokens": ctx.input_tokens, "output_tokens": ctx.output_tokens,
