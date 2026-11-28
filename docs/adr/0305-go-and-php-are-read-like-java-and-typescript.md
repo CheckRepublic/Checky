@@ -26,7 +26,7 @@ test files, and the routes of its web frameworks.
   `names` (what it declares for its package) and refs of the form `alias.Name`. The module paths
   come from every `go.mod` of the snapshot.
 - `test.map` knows `_test.go` and `Test.php` as names of test files.
-- `parse.treesitter` and `resolve.imports` are 1.1.0.
+- `parse.treesitter` and `resolve.imports` are 1.2.0.
 
 ## Consequences
 

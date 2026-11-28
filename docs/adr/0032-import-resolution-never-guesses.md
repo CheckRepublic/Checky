@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Refined by 0305.
+Accepted. Refined by 0237 and 0305.
 
 ## Date
 

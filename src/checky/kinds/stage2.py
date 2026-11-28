@@ -13,9 +13,14 @@ class HistoryChurn(Payload):
     """Attachment: {"files": {path: {"commits", "commits_12m", "added", "deleted", "authors", "last_change"}}}.
 
     commits counts the window, commits_12m the twelve months before the snapshot.
-    Only files that exist in the snapshot have a row. The attachment also holds
-    {"modules": {module: {"commits", "commits_12m"}}}: commits that touched production code of a module.
-    More payload fields: commit, files_12m, cut_commits (commits whose file list was cut at 300 files).
+    Only files that exist in the snapshot have a row. A rename is followed: the row also counts the
+    commits to the earlier paths of the file and lists the earlier paths that have a counted commit in
+    earlier_paths (absent without one).
+    commits_12m_earlier, next to it, is the part of commits_12m at these paths.
+    The attachment also holds {"modules": {module: {"commits", "commits_12m"}}}: commits that touched
+    production code of a module, at the current or an earlier path of its files.
+    More payload fields: commit, files_12m, cut_commits (commits whose file list was cut at 300 files),
+    files_with_earlier_paths.
     """
 
     window_from: str
@@ -50,8 +55,10 @@ class HistoryOwnership(Payload):
 
     Author keys with the same most-used name are grouped. Each row also has top_author_key
     (an e-mail hash), top_commits and commits.
-    first_change is the first counted change at the current path. Renames are not followed.
-    More payload fields: commit, authors (in the window), files_with_one_author.
+    A rename is followed, as in the churn row: the commits to the earlier paths of a file count.
+    first_change is the first counted change of the file in the window, at any of its paths.
+    More payload fields: commit, authors (in the window), files_with_one_author,
+    follows_renames (true since renames are followed).
     """
 
     window_from: str

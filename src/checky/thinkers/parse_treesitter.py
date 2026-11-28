@@ -12,7 +12,8 @@ Numbers, as this thinker defines them:
 - complexity of a file: number of functions + all decision points in the file.
 - line of an import: the line where the statement starts. A Java import that is split across
   lines also carries ``lines``, the line of each name segment, so the resolver can cite the
-  line that names the type.
+  line that names the type. A Java import whose type no code of the file names while a comment
+  does (a Javadoc link) carries ``comment_only``: the resolver writes no edge for it.
 - refs (Java only): capitalised names used as a type, as the target of a static call or field
   access, in a method reference or as an annotation, each with the first line. The resolver
   needs them for access inside a package, which has no import.
@@ -68,6 +69,9 @@ JAVA_QUERY = """
 (method_reference . (identifier) @ref)
 (marker_annotation name: (identifier) @ref)
 (annotation name: (identifier) @ref)
+(marker_annotation name: (scoped_identifier scope: (identifier) @ref))
+(annotation name: (scoped_identifier scope: (identifier) @ref))
+[(line_comment) (block_comment)] @comment
 """
 
 TYPESCRIPT_QUERY = """
@@ -217,6 +221,8 @@ def parse_source(grammar: str, data: bytes) -> dict[str, Any]:
             row = node.start_point[0] + 1
             if name not in refs or row < refs[name]:
                 refs[name] = row
+        if not tree.root_node.has_error:  # a syntax error may hide a use
+            _mark_comment_only(imports, refs, captures.get("comment", []), data, captures.get("import", []))
     elif grammar == "go":
         return _go_symbols(captures, data, types, functions, len(decisions), tree.root_node.has_error)
     elif grammar == "php":
@@ -316,6 +322,36 @@ def _php_names(captures: dict[str, list[Any]]) -> tuple[str, list[dict[str, Any]
     return package, imports, refs
 
 
+def _mark_comment_only(imports: list[dict[str, Any]], refs: dict[str, int], comments: list[Any], data: bytes,
+                       statements: list[Any]) -> None:
+    """Mark an import whose type no code of the file names while a comment does: a Javadoc link.
+    Such an import is no dependency. A static import names a member and a lower-case name is not
+    among the refs, so both stay unmarked, and so does a dead import that no comment names.
+    Code that writes the type with its full name uses it, although no ref holds the name: the refs
+    leave out the tail of a qualified name. Such an import stays unmarked too."""
+    open_imports = [imp for imp in imports if not imp["static"] and not imp["wildcard"]
+                    and (simple := imp["name"].rsplit(".", 1)[-1])[:1].isupper() and simple not in refs]
+    if not open_imports:
+        return
+    words = {m.group(0) for node in comments for m in _WORD.finditer(node.text.decode("utf-8", "replace"))}
+    named = [imp for imp in open_imports if imp["name"].rsplit(".", 1)[-1] in words]
+    if not named:
+        return
+    code = _blanked(data, [*comments, *statements])
+    for imp in named:
+        full = r"\s*\.\s*".join(re.escape(part) for part in imp["name"].split("."))
+        if not re.search(rf"(?<![\w$.]){full}(?![\w$])", code):
+            imp["comment_only"] = True
+
+
+def _blanked(data: bytes, nodes: list[Any]) -> str:
+    """The source with the given nodes replaced by spaces: what is left when comments and imports are gone."""
+    text = bytearray(data)
+    for node in nodes:
+        text[node.start_byte:node.end_byte] = b" " * (node.end_byte - node.start_byte)
+    return text.decode("utf-8", "replace")
+
+
 def _java_import(text: str, line: int) -> dict[str, Any]:
     """``import static a.b.C.member;`` -> name "a.b.C.member", static. ``import a.b.*;`` -> name "a.b", wildcard."""
     body = text.strip().removeprefix("import").rstrip(";").strip()
@@ -396,7 +432,7 @@ def parse_blobs(git: GitRepo, todo: list[tuple[str, str]]) -> None:
 
 class ParseTreesitter(Thinker):
     id = "parse.treesitter"
-    version = "1.1.0"  # 1.1: Go and PHP
+    version = "1.2.0"  # 1.2: Go and PHP. 1.1: an import that only a comment uses
     type = "deterministic"
     level = 1
     stage = 1

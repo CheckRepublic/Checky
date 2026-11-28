@@ -8,6 +8,8 @@ of a file falls into one class:
   import or access inside a package (both through the type names the file uses), and a
   TypeScript import that lands on an index file, where the real target is behind a re-export.
 - external: the import names nothing in the repo (a library).
+- comment_only: Java only. The import names a file of the repo, but only a comment of the
+  importing file uses the name (a Javadoc link). It is no dependency and gets no edge.
 - excluded: TypeScript only. The target is a file of the repo that is not analysed source
   (generated code, an asset, a file outside the source roots).
 - unresolved: the import points into the repo, but no file was found: a Java import into a
@@ -114,15 +116,15 @@ class Counts:
     def add(self, language: str, what: str, file: str = "", line: int = 0, name: str = "") -> None:
         stats = self.by_language.setdefault(
             language, {"resolved": 0, "heuristic": 0, "external": 0, "excluded": 0, "unresolved": 0})
-        stats[what] += 1
+        stats[what] = stats.get(what, 0) + 1  # comment_only is listed only where it occurs
         if what == "unresolved" and len(self.examples) < MAX_EXAMPLES:
             self.examples.append({"file": file, "line": line, "name": name})
 
     def result(self) -> dict[str, Any]:
         total = {"resolved": 0, "heuristic": 0, "external": 0, "excluded": 0, "unresolved": 0}
         for stats in self.by_language.values():
-            for key in total:
-                total[key] += stats[key]
+            for key, value in stats.items():
+                total[key] = total.get(key, 0) + value
             stats["rate"] = _rate(stats)
         return {**total, "rate": _rate(total), "ambiguous": self.ambiguous,
                 "by_language": dict(sorted(self.by_language.items())), "unresolved_examples": self.examples}
@@ -211,6 +213,9 @@ class JavaResolver:
                     shadowed.add(name.rsplit(".", 1)[-1])
                 found = self.type_file(name)
                 if found:
+                    if imp.get("comment_only"):
+                        counts.add("java", "comment_only")
+                        continue
                     candidates, segments = found
                     if "lines" in imp and segments <= len(imp["lines"]):  # a split import: the line of the type name
                         line = imp["lines"][segments - 1]
@@ -422,7 +427,7 @@ class TypeScriptResolver:
 
 class ResolveImports(Thinker):
     id = "resolve.imports"
-    version = "1.1.0"  # 1.1: Go and PHP
+    version = "1.2.0"  # 1.2: Go and PHP. 1.1: an import that only a comment uses
     type = "deterministic"
     level = 1
     stage = 1
