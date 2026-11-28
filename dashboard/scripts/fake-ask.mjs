@@ -13,6 +13,25 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+// "explain <repo> --title=... --text=... --page=... --persona=... --json": the line about a box (lib/explain.ts).
+// It answers after 300 ms, like a fast model. A title that contains "fail" exits with code 1 and no line.
+if (process.argv[2] === "explain") {
+  const option = (name) => {
+    const prefix = `--${name}=`;
+    return process.argv.slice(3).find((arg) => arg.startsWith(prefix))?.slice(prefix.length) ?? "";
+  };
+  const title = option("title");
+  const role = option("persona") === "engineer" ? "your module" : "your team";
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  if (/\bfail\b/i.test(title)) {
+    console.log(JSON.stringify({ line: null, model: "fake-explain", seconds: 0.3, cost_usd: 0, error: "planned failure of the test command" }));
+    process.exit(1);
+  }
+  const line = `Here you see what ${title.toLowerCase()} means for ${role}. Look at the first lines before you go on.`;
+  console.log(JSON.stringify({ line, model: "fake-explain", seconds: 0.3, cost_usd: 0 }));
+  process.exit(0);
+}
+
 const [repo = "", text = "", ...rest] = process.argv.slice(2);
 const personaAt = rest.indexOf("--persona");
 const persona = personaAt >= 0 ? (rest[personaAt + 1] ?? "cto") : "cto";
