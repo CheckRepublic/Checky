@@ -77,7 +77,12 @@ function QuestionList({ repo, questions, active }: { repo: string; questions: re
             ) : (
               <span className={styles.questionText}>{question.text ?? implicit ?? "Implicit question"}</span>
             )}
-            {question.answer ? (
+            {question.answer && str(question.answer.payload.error) ? (
+              <div className={styles.answerLine}>
+                <span className="muted">No answer yet: the last try failed.</span>
+                <span className={styles.when}>{when(question.answer.valid_from)}</span>
+              </div>
+            ) : question.answer ? (
               <div className={styles.answerLine}>
                 <ModelTag type="llm" model={str(question.answer.payload.model)} />
                 <span className={styles.answerTitle}>{str(question.answer.payload.title, question.answer.summary)}</span>
@@ -134,9 +139,11 @@ export default async function AskPage(props: PageProps<"/[repo]/ask">) {
                 <header className={styles.answerHead}>
                   {questionText ? <p className={styles.asked}>{questionText}</p> : null}
                   <h3 className={styles.answerHeading}>{str(answer.payload.title, answer.summary)}</h3>
-                  <div className={styles.answerMeta}>
-                    <ModelTag type="llm" model={str(answer.payload.model)} note="chose the blocks and wrote the title. Numbers, graphs and code come from the board." />
-                  </div>
+                  {str(answer.payload.error) ? null : (
+                    <div className={styles.answerMeta}>
+                      <ModelTag type="llm" model={str(answer.payload.model)} note="chose the blocks and wrote the title. Numbers, graphs and code come from the board." />
+                    </div>
+                  )}
                   <dl className={styles.facts}>
                     <div>
                       <dt>Answered</dt>
@@ -184,8 +191,15 @@ export default async function AskPage(props: PageProps<"/[repo]/ask">) {
                     </ul>
                   </div>
                 ) : null}
-                <ViewRenderer repo={repo} spec={{ title: answer.payload.title, blocks: answer.payload.blocks }}
-                  persona={persona} extraNotes={recalled?.notes} replacedNotes={replaced} />
+                {str(answer.payload.error) ? (
+                  <div className={styles.gone}>
+                    <p>No answer yet. The last try failed, and the question is asked again when the notes it found change.</p>
+                    <p>Reason: {str(answer.payload.error)}</p>
+                  </div>
+                ) : (
+                  <ViewRenderer repo={repo} spec={{ title: answer.payload.title, blocks: answer.payload.blocks }}
+                    persona={persona} extraNotes={recalled?.notes} replacedNotes={replaced} />
+                )}
               </>
             ) : (
               <p className={styles.gone}>

@@ -156,3 +156,21 @@ register(
         citation_fields=("basis",), reference_fields=("drift_item",),
     )
 )
+
+
+class RuleCheck(Payload):
+    """The result of checking one rule at one snapshot, with the true numbers.
+
+    detector.rules writes one finding per module pair that breaks the rule, and at most
+    max_candidates_per_detector of them per rule and snapshot. This note states what the cap may have
+    cut: ``module_pairs`` pairs break the rule with ``violations`` imports, and ``findings_written``
+    of the pairs are findings. A view reads the count of violations from here.
+    """
+
+    rule_id: str
+    violations: int  # violating imports
+    module_pairs: int  # one finding each, unless the cap cut it
+    findings_written: int
+
+
+register(KindSpec("rule.check", (2,), "state", RuleCheck, 3, "The true number of violations of one rule at one snapshot."))

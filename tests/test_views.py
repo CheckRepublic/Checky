@@ -4,8 +4,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from checky.board.model import Frame
 from checky.views import (
     COMPONENTS,
+    bind_view,
+    bounds_errors,
     catalogue_text,
     check_text,
     field_value,
@@ -13,7 +16,7 @@ from checky.views import (
     run_query,
     validate_view,
 )
-from reading_stubs import ORDER_SERVICE, run_stubs
+from reading_stubs import ORDER_SERVICE, question_note, run_stubs
 
 
 def ids(board, kind, frame=None):
@@ -219,3 +222,85 @@ def test_the_reference_names_every_component_and_query_key():
         assert f"`{name}`" in reference and f"- {name} " in catalogue_text()
     for key in ("kind", "where", "from", "to", "frame", "limit"):
         assert f"`{key}`" in reference
+
+
+def test_headings_follow_the_rule_of_a_text(shop_config, board):
+    run_stubs(shop_config, board)
+    metric = next(n for n in board.notes("metric.value") if n.payload["metric"] == "module.instability")
+    text = {"component": "Text", "text": "The instability of the module.", "notes": [metric.id]}
+    stated = str(metric.payload["value"])
+    assert validate_view({"title": f"Instability {stated}", "blocks": [text]}, board) == []
+    assert validate_view({"title": "Billing has 37 cycles", "blocks": [text]}, board) == [
+        "title: states the number 37, which no listed note contains"]
+    tabs = {"component": "Tabs", "tabs": [{"title": "Billing has 82 cycles", "blocks": [text]}]}
+    assert validate_view({"title": "Overview", "blocks": [tabs]}, board) == [
+        "blocks[0].tabs[0].title: states the number 82, which no listed note contains"]
+    # a number of the question may stand in the title
+    question = question_note("shop", "What happened in 2025?", "2026-11-01T09:00:00Z")
+    question.compute_id()
+    assert validate_view({"title": "The year 2025", "blocks": [text]}, board) != []
+    assert validate_view({"title": "The year 2025", "blocks": [text]}, board, context=[question]) == []
+
+
+def test_a_query_filter_on_id_names_the_note(shop_config, board):
+    run_stubs(shop_config, board)
+    metric = board.notes("metric.value")[0]
+    block = {"component": "Table", "query": {"kind": "metric.value", "where": {"id": metric.id}}, "columns": ["value"]}
+    spec = {"title": "One value", "blocks": [{"component": "Stack", "blocks": [block]}]}
+    assert named_notes(spec) == [metric.id] and validate_view(spec, board) == []
+    block["query"]["where"]["id"] = "n_0000000000000000"
+    assert validate_view(spec, board) == [
+        "blocks[0].blocks[0].query.where.id: n_0000000000000000 is not a current note on the board"]
+
+
+def test_graph_components_take_only_key_snapshots(shop_config, board):
+    runner = run_stubs(shop_config, board)
+    head = next(f for f in runner.frames if f.label == "head")
+    light = Frame(type="snapshot", key="snap:light", label="2025-Q1", commit="c" * 40, date="2025-03-31T00:00:00Z",
+                  key_frame=False)
+    frames = [*runner.frames, light]
+    assert errors_of(board, {"component": "ModuleMap", "snapshot": head.label}, frames=frames) == []
+    assert errors_of(board, {"component": "GraphFocus", "module": "orders", "snapshot": "2025-Q1"}, frames=frames) == [
+        "blocks[0].snapshot: 2025-Q1 is a light snapshot without a graph, use one of: t0, head"]
+
+
+def test_bind_view_writes_scope_and_cutoff_into_every_query(shop_config, board):
+    runner = run_stubs(shop_config, board)
+    t0 = next(f for f in runner.frames if f.label == "t0")
+    table = {"component": "Table", "query": {"kind": "metric.value", "where": {"metric": "module.instability"}},
+             "columns": ["subject.ref", "value"]}
+    later = {"component": "Chart", "mark": "line", "x": "valid_from", "y": "value",
+             "query": {"kind": "metric.value", "to": "2099-01-01"}}
+    spec = {"title": "Orders", "blocks": [{"component": "Tabs", "tabs": [{"title": "A", "blocks": [table, later]}]}]}
+    assert bind_view(spec, "module:orders", t0.date) == []
+    for block in (table, later):
+        assert block["query"]["where"]["subject"] == "module:orders" and block["query"]["to"] == t0.date
+        rows = run_query(board, block["query"], runner.frames)
+        assert rows and {n.frame for n in rows} == {t0.key}
+        assert all(field_value(n, "subject.ref") == ["orders"] for n in rows)
+    other = {"component": "Table", "query": {"kind": "metric.value", "where": {"subject": "module:billing"}},
+             "columns": ["value"]}
+    assert bind_view({"title": "x", "blocks": [other]}, "module:orders", None) == [
+        "blocks[0].query.where: the question is about module:orders, the query reads module:billing"]
+
+
+def test_bounds_errors_refuse_notes_and_graphs_outside_scope_or_cutoff(shop_config, board):
+    runner = run_stubs(shop_config, board)
+    t0, head = (next(f for f in runner.frames if f.label == label) for label in ("t0", "head"))
+    ranked_head = [n.id for n in board.notes("finding.ranked", frames=[head.key])]
+    billing = next(n for n in board.notes("metric.value", frames=[t0.key]) if n.subject[0]["ref"] == "billing")
+    spec = {"title": "x", "blocks": [
+        {"component": "FindingList", "notes": ranked_head[:1]},
+        {"component": "MascotCallout", "note": billing.id},
+        {"component": "ModuleMap"},
+        {"component": "GraphFocus", "module": "billing", "snapshot": t0.label},
+        {"component": "DiffGraph", "pair": "t0..head"},
+    ]}
+    errors = bounds_errors(spec, board, runner.frames, "module:orders", t0.date)
+    assert any(ranked_head[0] in e and "after the cutoff" in e for e in errors)
+    assert any(billing.id in e and "not about module:orders" in e for e in errors)
+    assert "blocks[2]: ModuleMap needs a snapshot that ends at the cutoff" in " ".join(errors)
+    assert "blocks[3]: the question is about the module orders, not billing" in errors
+    assert any(e.startswith("blocks[4]: t0..head is from") for e in errors)
+    assert bounds_errors({"title": "x", "blocks": [{"component": "GraphFocus", "module": "orders", "snapshot": "t0"}]},
+                         board, runner.frames, "module:orders", t0.date) == []

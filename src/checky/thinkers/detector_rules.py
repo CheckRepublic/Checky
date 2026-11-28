@@ -11,11 +11,19 @@ Two rule types (see the Rule schema):
 
 One finding per rule, source module and target module. The check works on the imports the
 resolver found, not on bytecode. Edges the resolver marked as heuristic count and are named as such.
+The subject starts with the source module, so rank.score takes reach and activity from the modules,
+and ``measures.file_edges`` and ``measures.heuristic_file_edges`` count the violating imports only, so
+the confidence of the ranking is the share of them the resolver found through an import.
+
+At most ``max_candidates_per_detector`` findings are written per rule and snapshot, the largest
+first. The true numbers stand in one rule.check note per checked rule and snapshot: violating
+imports, module pairs and findings written. A view reads the count from there. See docs/adr/0155
+for why this is not a metric.value note.
 
 A rule can rest on a decision: it names one in the field ``adr`` (a decision id), or its
 ``source_path`` is the file of a decision. Such a rule is checked only while a decision with origin
-"documented" or "confirmed" stands behind it. A derived decision is a draft and never causes a
-violation. See docs/adr/0061.
+"documented" or "confirmed" stands behind it that is neither superseded nor rejected. A derived
+decision is a draft and never causes a violation. See docs/adr/0061.
 """
 
 from __future__ import annotations
@@ -87,7 +95,8 @@ def decision_behind(rule: Note, decisions: list[Note]) -> tuple[bool, Note | Non
     named, path = rule.payload.get("adr"), rule.payload.get("source_path")
     behind = [d for d in decisions if (named and d.payload["adr_id"] == named)
               or (path and d.payload.get("path") == path)]
-    in_force = [d for d in behind if d.payload["origin"] in BINDING_ORIGINS and d.payload.get("adr_status") != "superseded"]
+    in_force = [d for d in behind if d.payload["origin"] in BINDING_ORIGINS
+                and d.payload.get("adr_status") not in ("superseded", "rejected")]
     if in_force:
         return True, in_force[0]
     return not (named or behind), None
@@ -95,13 +104,13 @@ def decision_behind(rule: Note, decisions: list[Note]) -> tuple[bool, Note | Non
 
 class DetectorRules(Thinker):
     id = "detector.rules"
-    version = "1.0.0"
+    version = "1.1.0"
     type = "deterministic"
     level = 2
     stage = 3
     frame = "snapshot"
     consumes = needs("code.dependency_graph", "rule") + optional("adr")
-    produces = ("finding.candidate",)
+    produces = ("finding.candidate", "rule.check")
 
     def fingerprint(self, ctx: RunContext) -> Any:
         return {"cap": ctx.repo.limit("max_candidates_per_detector", 40)}
@@ -128,8 +137,26 @@ class DetectorRules(Thinker):
             edges = sum(len(found[pair]) for pair in order)
             ctx.log(f"rule {p['rule_id']} at {ctx.frame.label}: {len(order)} module pairs with {edges} imports"
                     + (f", the {cap} largest are written" if len(order) > cap else ""))
+            self._check(ctx, graph_note, rule, decision, edges, len(order), min(len(order), cap))
             for pair in order[:cap]:
                 self._finding(ctx, graph_note, rule, decision, pair, sorted(found[pair]))
+
+    @staticmethod
+    def _check(ctx: RunContext, graph_note: Note, rule: Note, decision: Note | None, edges: int, pairs: int,
+               written: int) -> None:
+        """The true numbers of one rule at this snapshot, also when the cap cut the findings or there are none."""
+        rule_id = rule.payload["rule_id"]
+        if not pairs:
+            summary = f"At {ctx.frame.label} no import breaks the rule {rule_id}."
+        else:
+            summary = (f"At {ctx.frame.label} {edges} import{'' if edges == 1 else 's'} in {pairs} module "
+                       f"pair{'' if pairs == 1 else 's'} break{'s' if edges == 1 else ''} the rule {rule_id}"
+                       + (f"; the {written} largest pairs are findings." if written < pairs else "."))
+        ctx.emit(
+            ctx.note("rule.check", summary, [subject("rule", rule_id), subject("repo", ctx.repo.name)],
+                     {"rule_id": rule_id, "violations": edges, "module_pairs": pairs, "findings_written": written,
+                      "commit": ctx.frame.commit}),
+            sources=[graph_note, rule, *([decision] if decision else [])])
 
     @staticmethod
     def _finding(ctx: RunContext, graph_note: Note, rule: Note, decision: Note | None, pair: tuple[str, str],
@@ -159,7 +186,8 @@ class DetectorRules(Thinker):
         payload = {
             "commit": ctx.frame.commit, "detector": "rule_violation", "category": "architecture", "title": title,
             "measures": {"edges": len(edges), "files": len(sources), "target_files": len(targets),
-                         "heuristic_edges": heuristic, "heuristic_share": round(heuristic / len(edges), 4)},
+                         "heuristic_edges": heuristic, "heuristic_share": round(heuristic / len(edges), 4),
+                         "file_edges": len(edges), "heuristic_file_edges": heuristic},  # what rank.score reads
             "locations": [{"path": path, "start": line, "end": line,
                            "role": f"{'heuristic reference to' if flag else 'import of'} {PurePosixPath(dst).name}"}
                           for flag, path, line, dst in edges[:MAX_LOCATIONS]],
@@ -172,7 +200,7 @@ class DetectorRules(Thinker):
         }
         note = ctx.emit(
             ctx.note("finding.candidate", summary,
-                     [subject("rule", p["rule_id"]), subject("module", source), subject("module", target)], payload,
+                     [subject("module", source), subject("module", target), subject("rule", p["rule_id"])], payload,
                      finding_key=f"rule_violation:{p['rule_id']}|{source}|{target}"),
             sources=[graph_note, rule, *([decision] if decision else [])])
         if note is None:

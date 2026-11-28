@@ -1,7 +1,7 @@
 # 0059. Which context a drift verdict rests on
 
 ## Status
-Accepted
+Accepted. Refined by 0154.
 
 ## Date
 2026-11-28
@@ -11,10 +11,10 @@ Drift is not bad by itself. `classify.drift` can only say whether a difference w
 
 ## Decision
 - Changes: kind `change`, merged after the first and up to the second snapshot of the pair, with at least one module of the drift item. A change the item names in `payload.changes` always counts and comes first. Then: most shared modules, most files, id. The first 5 are used.
-- Decisions: kind `adr`, not superseded, whose subject holds a module of the item or whose title, context, decision or consequences name one as a whole word. Oldest first, at most 5.
+- Decisions: kind `adr`, not superseded or rejected, with a decision text, not dated after the end of the pair (0154), whose subject holds a module of the item or whose title, context, decision or consequences name one as a whole word. Oldest first, at most 5.
 - No change and no decision: the verdict is `goal_unknown`, written without a model call, with empty `basis` and empty `model`.
-- Otherwise one choice question. `basis` lists the note ids of the changes and decisions used, and they are also the sources of the verdict. The thinker passes the drift item and the basis as the evidence pack, and the write gate checks `basis` against it.
-- `against_derived_adr` is true when the verdict is `against_goal` and every decision in the basis has origin "derived". With one choice question the model does not say which decision is contradicted. A documented or confirmed decision in the basis therefore counts as the contradicted one.
+- Otherwise yes/no questions, one per change and per decision (0154). `basis` lists the contradicted notes for against_goal, else the changes and decisions used. All of them are the sources of the verdict. The thinker passes the drift item and the basis as the evidence pack, and the write gate checks `basis` against it.
+- `against_derived_adr` is true when the verdict is `against_goal` and every contradicted note is a decision with origin "derived" (0154).
 - Only the largest items by `magnitude` are classified (limit `classify_top_n`).
 
 ## Consequences

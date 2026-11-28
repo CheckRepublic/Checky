@@ -2,7 +2,7 @@ import "server-only";
 
 import { getManifest, getNoteIndex, getNotes, getRelations } from "./board";
 import type { DiffEdge, DiffGraphModel, DiffItemInfo, DiffNode, DiffScope } from "./diffGraph";
-import { githubUrl } from "./format";
+import { formatInt, githubUrl } from "./format";
 import { locations, num, rec, recList, str, strList, type CodeLocation, type Dict } from "./payload";
 import type { Manifest, Note, Snapshot } from "./types";
 
@@ -80,7 +80,7 @@ export const DRIFT_GROUPS: readonly { id: string; title: string; types: readonly
   { id: "removed", title: "Removed edges", types: ["edge_removed"] },
   { id: "weights", title: "Edge weights", types: ["edge_weight"] },
   { id: "targets", title: "Changed imports behind an edge", types: ["edge_targets"] },
-  { id: "cycles", title: "Cycles", types: ["cycle_added", "cycle_removed"] },
+  { id: "cycles", title: "Cycles", types: ["cycle_added", "cycle_removed", "cycle_merged", "cycle_split"] },
   { id: "metrics", title: "Metrics", types: ["metric_delta"] },
   { id: "hotspots", title: "Emerging hotspots", types: ["hotspot_emerging"] },
 ];
@@ -161,6 +161,27 @@ export async function driftItems(repo: string, pair: PairInfo): Promise<DriftIte
     .filter((note) => inPair(note, pair))
     .map(toItem)
     .sort((a, b) => b.magnitude - a.magnitude || a.note.id.localeCompare(b.note.id));
+}
+
+/** Counts before export limits. Older manifests can only describe the exported rows. */
+export function driftCounts(manifest: Manifest | null, pair: PairInfo | null, items: readonly DriftItem[]) {
+  const types = pair ? manifest?.drift_totals?.[pair.frame] : undefined;
+  const directions = pair ? manifest?.drift_directions?.[pair.frame] : undefined;
+  return {
+    exact: types !== undefined,
+    exactDirections: directions !== undefined,
+    total: types ? Object.values(types).reduce((sum, n) => sum + n, 0) : items.length,
+    count: (...wanted: string[]) => types
+      ? wanted.reduce((sum, type) => sum + (types[type] ?? 0), 0)
+      : items.filter((item) => wanted.includes(item.type)).length,
+    direction: (wanted: Direction) => directions
+      ? directions[wanted] ?? 0
+      : items.filter((item) => item.direction === wanted).length,
+  };
+}
+
+export function shownCount(shown: number, total: number): string {
+  return shown < total ? `${formatInt(shown)} of ${formatInt(total)} shown` : "";
 }
 
 /** The verdict of the decision model per drift item id. With several verdicts the newest one counts. */
@@ -471,15 +492,19 @@ export async function buildDiffGraph(repo: string, pair: PairInfo, wanted?: Diff
         if (item.type === "edge_targets") target.imports = { added: num(item.measures.added_count) ?? 0, removed: num(item.measures.removed_count) ?? 0 };
       }
       used = true;
-    } else if (item.type === "cycle_added" || item.type === "cycle_removed") {
+    } else if (item.type === "cycle_added" || item.type === "cycle_removed" || item.type === "cycle_merged" || item.type === "cycle_split") {
+      // a merged cycle is a new cycle of its modules. A split leaves cycles behind: only the modules
+      // that left every cycle count as out of one.
+      const grows = item.type === "cycle_added" || item.type === "cycle_merged";
       const members = strList(item.measures.modules);
+      const out = item.type === "cycle_split" ? new Set(strList(item.measures.left)) : null;
       for (const name of members) {
         const target = node(name);
         target.items.push(item.note.id);
-        if (item.type === "cycle_added") target.cycle = "added";
-        else if (target.cycle === null) target.cycle = "removed";
+        if (grows) target.cycle = "added";
+        else if (target.cycle === null && (out === null || out.has(name))) target.cycle = "removed";
       }
-      if (item.type === "cycle_added") cyclesAdded.push(members);
+      if (grows) cyclesAdded.push(members);
       used = members.length > 0;
     }
     if (!used) continue;
@@ -508,7 +533,7 @@ export async function buildDiffGraph(repo: string, pair: PairInfo, wanted?: Diff
       if (entry.status !== "removed" && set.has(entry.source) && set.has(entry.target)) {
         entry.inNewCycle = true;
         for (const item of items) {
-          if (item.type === "cycle_added" && strList(item.measures.modules).join("|") === members.join("|") && !entry.items.includes(item.note.id)) {
+          if ((item.type === "cycle_added" || item.type === "cycle_merged") && strList(item.measures.modules).join("|") === members.join("|") && !entry.items.includes(item.note.id)) {
             entry.items.push(item.note.id);
           }
         }

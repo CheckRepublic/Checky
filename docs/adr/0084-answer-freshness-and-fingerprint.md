@@ -1,7 +1,7 @@
 # 0084. An answer is fresh while every note it names is current
 
 ## Status
-Accepted. Refined by 0130 and 0131.
+Accepted. Refined by 0130, 0131, 0182 and 0183.
 
 ## Date
 2026-11-28

@@ -8,26 +8,40 @@ Same input, for the rule that saves model calls on a rerun: the same question no
 version of the thinker, the same models, and every note the answer shows is still current. Such
 an answer is kept and no model is asked. It may be an answer of an earlier run that a later answer
 had replaced: when the notes it shows are current again, it is current again.
+
+A question that gets no answer (a model refused, or the view failed the check twice) gets an answer
+note without blocks and with ``payload.error``. It is derived from the question and the candidates,
+and it follows the same rule: it is kept, and nothing is asked again, until the models, the version or
+one of these candidates change (docs/adr/0182). One refusal costs only its own question: the others
+are still answered. ``ModelUnavailable`` and ``BudgetExceeded`` pass to the runner, after the answers
+written so far.
+
+The scope and the cutoff (``as_of``) of a question bind the final view, also a reused one: they are
+written into every query, and a block that names a note outside them is refused (docs/adr/0183).
 """
 
 from __future__ import annotations
 
+import copy
 import json
 import re
 from functools import cache
 from typing import Any
 
-from checky.board.gate import check_model_text, note_text
 from checky.board.model import Note
 from checky.board.relevance import relevance
 from checky.kinds.stage2 import MetricValue
+from checky.llm.gateway import ModelRefused
 from checky.retrieve import find, in_scope, parse_scope
 from checky.runner.manifest import RunContext, Thinker, needs, optional
 from checky.thinkers.model_support import input_key
 from checky.views import (
     QUERY_GRAMMAR,
     CurrentNotes,
+    bind_view,
+    bounds_errors,
     catalogue_text,
+    check_text,
     named_notes,
     queryable_kinds_text,
     validate_view,
@@ -53,6 +67,7 @@ PERSONAS = {
 INTENT_KINDS = {
     "briefing": ("briefing", "finding.ranked"),
     "findings": ("finding.ranked",),
+    "module": ("finding.ranked",),  # a question about modules also finds the cycles and rule violations
     "drift": ("drift.item", "drift.changepoint"),
     "decisions": ("adr", "rule"),
     "history": ("drift.changepoint",),
@@ -69,6 +84,7 @@ ANSWER_SCHEMA = {
     "additionalProperties": False,
 }
 FAKE_TITLES = {intent: f"View for a question about {intent}" for intent in INTENTS}
+NO_ANSWER = "No answer could be built for this question"
 
 
 @cache
@@ -111,17 +127,23 @@ Stack and Tabs, at most three levels deep.
 
 ## Rules
 
-- Choose components, note ids and queries. Never compute a number and never state one yourself, not
-  in the title either. The components show the numbers. A Text or a MascotCallout may repeat a number
-  only when a note it lists contains exactly that number.
-- Use only note ids from the candidate list. Module names, snapshot labels and pair labels come from
-  the input too. Do not invent any of them.
-- A back-ticked name, a pull request number or a commit hash in the title or in a text must occur in
-  the notes: in the candidates for the title, in the listed notes for a text.
+- Choose components, note ids and queries. Never compute a number and never state one yourself. The
+  components show the numbers. A program checks every visible text: a Text or a MascotCallout may
+  repeat a number or a name only when a note it lists contains it, the title only when a note the
+  view names or the question contains it, and a tab title only when a note of that tab does.
+- Use only note ids from the candidate list, also in a query filter on "id". Module names, snapshot
+  labels and pair labels come from the input too. Do not invent any of them.
+- A back-ticked name, a pull request number or a commit hash in a text must occur in these notes too.
 - The candidates come from all snapshots. "frame" says which one a note belongs to, and "snapshots"
   lists them from the oldest to the latest. Show the latest snapshot, unless the question is about
-  the past or about a change. When the input has "as_of", show nothing that is later: take the
-  candidates as they are, and give every query a "to" bound.
+  the past or about a change.
+- ModuleMap and GraphFocus take a snapshot only from "graph_snapshots", DiffGraph a pair only from
+  "graph_pairs": only these have a module graph.
+- When the input has "scope", show only notes whose subject is that scope. The program adds the scope
+  to every query as where.subject. With a module scope, GraphFocus shows that module, ModuleMap
+  highlights only it, and DiffGraph is not allowed.
+- When the input has "as_of", show nothing that is later. The program gives every query the bound
+  "to": as_of. A graph component then needs a snapshot or pair that ends at as_of or before.
 - At most {MAX_BLOCKS} blocks on the top level. Fewer are better when they answer the question.
 - Prefer FindingList, GraphFocus, AdrTimeline and CodeExcerpt when they fit the question. Use the
   generic components for everything else.
@@ -134,7 +156,7 @@ Stack and Tabs, at most three levels deep.
 
 class AnswerAgent(Thinker):
     id = "answer.agent"
-    version = "1.0.0"
+    version = "1.2.0"
     type = "llm"
     level = 4
     stage = 4
@@ -182,39 +204,66 @@ class AnswerAgent(Thinker):
     def _answer(self, ctx: RunContext, answers: _Answers, question: Note) -> None:
         asked = question.payload
         text = asked.get("text") or _implicit_question(ctx, asked.get("persona") or "")
-        similar = [
-            a for a in ctx.board.search(text, limit=50, kinds=["answer"])
-            if a.id in answers.own and a.payload["question"] != question.id and _same_input(ctx, a)
-            and not answers.stale(a)
-        ][:REUSE_CANDIDATES]
-        intent, persona, reused = _route(ctx, asked, text, similar)
-        if reused is not None:
-            shown = answers.shown(reused)
-            self._emit(ctx, question, text, reused.payload["title"], reused.payload["blocks"], persona, intent,
-                       "reused", shown, [*shown, reused])
-            return
+        intent, persona, candidates = "", asked.get("persona") or "", []
+        try:
+            similar = [
+                a for a in ctx.board.search(text, limit=50, kinds=["answer"])
+                if a.id in answers.own and a.payload["question"] != question.id and not a.payload.get("error")
+                and _same_input(ctx, a) and not answers.stale(a)
+            ][:REUSE_CANDIDATES]
+            intent, persona, reused = _route(ctx, asked, text, similar)
+            if reused is not None:
+                spec = {"title": reused.payload["title"], "blocks": copy.deepcopy(reused.payload["blocks"])}
+                errors = _check_view(ctx, spec, question, None)
+                if not errors:  # the earlier view, bound to the scope and the cutoff of this question
+                    shown = ctx.board.get_many(named_notes(spec))
+                    self._emit(ctx, question, text, spec["title"], spec["blocks"], persona, intent, "reused", shown,
+                               [*shown, reused, question])
+                    return
+                ctx.log(f"the fitting earlier answer does not hold for this question: {errors[0]}")
 
-        candidates = _candidates(ctx, text, asked, intent)
-        by_id = {c.id: c for c in candidates}
-        user = _user_message(ctx, text, persona, asked, intent, candidates)
-        prompt, spec, errors, model = user, None, [], ""
-        for _attempt in range(2):  # the request and one retry with the list of errors
-            result = ctx.models.claude(system=system_prompt(), user=prompt, schema=ANSWER_SCHEMA, max_tokens=4000,
-                                       fake=lambda: fake_view(ctx, text, intent, candidates))
-            model = result.model
-            spec, errors = _read_view(ctx, result.data, by_id)
-            if not errors:
-                break
-            last = result.data.get("view")
-            prompt = (f"{user}\n\nYour last view was refused. Correct these errors and return the whole view again:\n"
-                      + "\n".join(f"- {e}" for e in errors)
-                      + f"\n\nYour last view:\n{last if isinstance(last, str) else json.dumps(last)}")
+            candidates = _candidates(ctx, text, asked, intent)
+            by_id = {c.id: c for c in candidates}
+            user = _user_message(ctx, text, persona, asked, intent, candidates)
+            prompt, spec, errors, model = user, None, [], ""
+            for _attempt in range(2):  # the request and one retry with the list of errors
+                result = ctx.models.claude(
+                    system=system_prompt(), user=prompt, schema=ANSWER_SCHEMA, max_tokens=4000,
+                    fake=lambda: fake_view(ctx, text, intent, candidates, asked, [question]))
+                model = result.model
+                spec, errors = _read_view(ctx, result.data, by_id, question)
+                if not errors:
+                    break
+                last = result.data.get("view")
+                prompt = (f"{user}\n\nYour last view was refused. Correct these errors and return the whole view again:\n"
+                          + "\n".join(f"- {e}" for e in errors)
+                          + f"\n\nYour last view:\n{last if isinstance(last, str) else json.dumps(last)}")
+        except ModelRefused as err:  # one unusable answer must not cost the others
+            self._fail(ctx, question, text, persona, intent, f"the model gave no usable answer: {err}", candidates)
+            return
         if errors:
-            ctx.reject("answer", "the view spec failed the check twice: " + "; ".join(errors)[:1500], "answer",
-                       f"Question: {text}")
+            self._fail(ctx, question, text, persona, intent,
+                       "the view spec failed the check twice: " + "; ".join(errors)[:1500], candidates)
             return
         shown = [by_id[i] for i in named_notes(spec)]
-        self._emit(ctx, question, text, spec["title"], spec["blocks"], persona, intent, model, shown, candidates)
+        self._emit(ctx, question, text, spec["title"], spec["blocks"], persona, intent, model, shown,
+                   [*candidates, question])
+
+    def _fail(self, ctx: RunContext, question: Note, text: str, persona: str, intent: str, reason: str,
+              candidates: list[Note]) -> None:
+        """Remember on the board that this question got no answer, so it is not asked again for nothing.
+
+        The note has no blocks and names the reason in ``error``. It is derived from the question and the
+        candidates: when one of them is replaced, or the models change, the question is asked again.
+        """
+        ctx.reject("answer", reason, "answer", f"Question: {text}")
+        payload = {"question": question.id, "title": NO_ANSWER, "blocks": [], "persona": persona, "intent": intent,
+                   "model": "", "error": reason, "input_key": input_key(ctx, [question])}
+        note = ctx.emit(ctx.note("answer", f'No answer to "{text[:160]}": {reason[:200]}', question.subject, payload,
+                                 valid_from=question.valid_from),
+                        sources=[question, *candidates], pack=[question])
+        if note is not None:
+            ctx.relate(note, question, "answers")
 
     def _emit(self, ctx: RunContext, question: Note, text: str, title: str, blocks: list[dict[str, Any]],
               persona: str, intent: str, model: str, shown: list[Note], pack: list[Note]) -> None:
@@ -257,8 +306,14 @@ class _Answers:
         return self.board.get_many(r.dst for r in relations)
 
     def stale(self, answer: Note) -> list[str]:
-        """Ids of the shown notes that are not current any more. Empty: the answer is fresh."""
-        return [n.id for n in self.shown(answer) if not self.current(n)]
+        """Ids of the shown notes that are not current any more. Empty: the answer is fresh.
+
+        An answer without blocks (``error``) shows nothing. It counts the candidates it was derived from."""
+        notes = self.shown(answer)
+        if answer.payload.get("error"):
+            relations = self.board.outgoing(answer.id, "derived_from", current_only=False)
+            notes = self.board.get_many(r.dst for r in relations if r.dst != answer.payload["question"])
+        return [n.id for n in notes if not self.current(n)]
 
 
 def _implicit_question(ctx: RunContext, persona: str) -> str:
@@ -335,13 +390,35 @@ def _user_message(ctx: RunContext, text: str, persona: str, asked: dict[str, Any
         "intent": intent,
         "snapshots": [f.label for f in ctx.frames if f.type == "snapshot"],  # oldest first
         "pairs": [f.label for f in ctx.frames if f.type == "pair"],
+        # only key frames have a module graph on the dashboard
+        "graph_snapshots": [f.label for f in ctx.frames if f.type == "snapshot" and f.key_frame],
+        "graph_pairs": [f.label for f in ctx.frames if f.type == "pair" and f.key_frame],
         "candidates": [{"id": c.id, "kind": c.kind, "level": c.level, "frame": labels.get(c.frame, c.frame),
                         "summary": c.summary, "subject": [f"{s['type']}:{s['ref']}" for s in c.subject]}
                        for c in candidates],
     }, ensure_ascii=False, indent=1)
 
 
-def _read_view(ctx: RunContext, data: dict[str, Any], candidates: dict[str, Note]) -> tuple[Any, list[str]]:
+def _check_view(ctx: RunContext, spec: Any, question: Note, candidates: dict[str, Note] | None) -> list[str]:
+    """Bind a spec to the scope and the cutoff of the question and check it. Returns the errors.
+
+    ``candidates``: the notes the spec may name, or None for a reused spec, which names notes of its own answer.
+    """
+    asked = question.payload
+    scope, as_of = asked.get("scope") or None, asked.get("as_of") or None
+    errors = bind_view(spec, scope, as_of)
+    errors += validate_view(spec, ctx.board, ctx.frames, context=[question])
+    if not isinstance(spec, dict) or not isinstance(spec.get("blocks"), list) or not isinstance(spec.get("title"), str):
+        return errors
+    if candidates is not None:
+        errors += [f"note {i} is not in the candidate list" for i in named_notes(spec) if i not in candidates]
+    if not 1 <= len(spec["blocks"]) <= MAX_BLOCKS:
+        errors.append(f"the view needs 1 to {MAX_BLOCKS} blocks on the top level")
+    return errors + bounds_errors(spec, ctx.board, ctx.frames, scope, as_of)
+
+
+def _read_view(ctx: RunContext, data: dict[str, Any], candidates: dict[str, Note],
+               question: Note) -> tuple[Any, list[str]]:
     """Parse and check what the model returned. Returns (spec, errors)."""
     spec = data.get("view")
     if isinstance(spec, str):
@@ -349,16 +426,7 @@ def _read_view(ctx: RunContext, data: dict[str, Any], candidates: dict[str, Note
             spec = json.loads(spec)
         except ValueError as err:
             return None, [f"the view is not valid JSON: {err}"]
-    errors = validate_view(spec, ctx.board, ctx.frames)
-    if not isinstance(spec, dict) or not isinstance(spec.get("blocks"), list) or not isinstance(spec.get("title"), str):
-        return spec, errors
-    errors += [f"note {i} is not in the candidate list" for i in named_notes(spec) if i not in candidates]
-    if not 1 <= len(spec["blocks"]) <= MAX_BLOCKS:
-        errors.append(f"the view needs 1 to {MAX_BLOCKS} blocks on the top level")
-    reason = check_model_text([spec["title"]], "\n".join(note_text(c) for c in candidates.values()))
-    if reason:
-        errors.append(f"title: {reason}")
-    return spec, errors
+    return spec, _check_view(ctx, spec, question, candidates)
 
 
 # ---- deterministic answers for tests and runs without a key ----
@@ -399,9 +467,13 @@ def fake_routing(mine: dict[str, Any], existing: list[dict[str, Any]],
     return out
 
 
-def fake_view(ctx: RunContext, text: str, intent: str, candidates: list[Note]) -> dict[str, Any]:
+def fake_view(ctx: RunContext, text: str, intent: str, candidates: list[Note], asked: dict[str, Any] | None = None,
+              context: list[Note] | None = None) -> dict[str, Any]:
     """The ranked findings of the newest snapshot among the candidates, the instability of the modules,
-    and a text without a number."""
+    and a text without a number. Only candidates inside the scope and the cutoff of the question."""
+    asked = asked or {}
+    scope, as_of = parse_scope(asked.get("scope") or None), asked.get("as_of")
+    candidates = [c for c in candidates if in_scope(c, scope) and not (as_of and c.valid_from[: len(as_of)] > as_of)]
     blocks: list[dict[str, Any]] = []
     ranked = _newest_by_rank([c for c in candidates if c.kind == "finding.ranked"])
     ranked = [n for n in ranked if n.valid_from == ranked[0].valid_from][:5]
@@ -416,6 +488,7 @@ def fake_view(ctx: RunContext, text: str, intent: str, candidates: list[Note]) -
     else:
         blocks.append({"component": "Text", "text": "No note on the board matches this question."})
     title = " ".join(text.replace("`", "").replace("#", "").split())[:80]
-    if not title or check_model_text([title], "\n".join(note_text(c) for c in candidates)):
+    shown = [c for c in candidates if c.id in {i for b in blocks for i in b.get("notes", [])}]
+    if not title or check_text(title, [*shown, *(context or [])]):
         title = FAKE_TITLES[intent]
     return {"view": json.dumps({"title": title, "blocks": blocks}, sort_keys=True)}

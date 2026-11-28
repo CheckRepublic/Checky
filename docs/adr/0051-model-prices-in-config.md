@@ -1,7 +1,7 @@
 # 0051. Model prices in config/models.yaml
 
 ## Status
-Accepted
+Accepted. Refined by 0153.
 
 ## Date
 2026-11-28

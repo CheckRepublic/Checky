@@ -1,7 +1,7 @@
 # 0058. How the thinkers phrase typed questions for the decision model
 
 ## Status
-Accepted
+Accepted. Refined by 0154 and 0175.
 
 ## Date
 2026-11-28
@@ -12,7 +12,7 @@ Three thinkers ask Jev through `ctx.models.jev`. The gateway passes the question
 ## Decision
 - `state` is one compact JSON text with sorted keys, built with `canonical`. Long lists and texts are cut first.
 - `triage.finding` asks two questions in one call: `plausible` (noul) and `severity` (score with five levels, from cosmetic to critical). The note stores `severity_score` as the answer plus 1, so it reads 1 to 5.
-- `classify.drift` and `relate.adr` ask one `choice` question each. The options with their descriptions are constants in the module.
+- `relate.adr` asks one `choice` question. The options with their descriptions are constants in the module. `classify.drift` asks `noul` questions, one per change and per decision (0154).
 - An answer that names no known option is recorded with `ctx.reject`. No note or relation is written for it.
 - The fake answers are built from the input alone: triage from the severity factor of the ranking, drift from the direction of the item and the context found, decisions from shared modules.
 

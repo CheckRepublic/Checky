@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from checky import kinds
-from checky.board.gate import check_model_text, note_text
+from checky.board.gate import check_references, note_text
 from checky.board.model import Frame, Note
 
 MAX_DEPTH = 3  # blocks inside Stack and Tabs count, the top level is depth 1
@@ -216,7 +216,10 @@ def run_query(board: Any, query: dict[str, Any], frames: Iterable[Frame] = ()) -
 
 
 def named_notes(spec: Any) -> list[str]:
-    """Every note id a view spec names, in the order of the blocks, each once."""
+    """Every note id a view spec names, in the order of the blocks, each once.
+
+    A query with an equality filter on "id" selects that one note, so it names it too (docs/adr/0183).
+    """
     return list(dict.fromkeys(_walk_ids(spec.get("blocks") if isinstance(spec, dict) else None)))
 
 
@@ -232,6 +235,9 @@ def _walk_ids(blocks: Any) -> Iterator[str]:
                 yield value
             elif prop.type == "notes" and isinstance(value, list):
                 yield from (v for v in value if isinstance(v, str))
+            elif prop.type == "query" and isinstance(value, dict) and isinstance(value.get("where"), dict):
+                if isinstance(value["where"].get("id"), str):
+                    yield value["where"]["id"]
             elif prop.type == "blocks":
                 yield from _walk_ids(value)
             elif prop.type == "tabs" and isinstance(value, list):
@@ -244,41 +250,130 @@ def check_text(text: str, notes: list[Note]) -> str | None:
 
     Every number with two or more digits must occur, with the same value, in the flattened text
     of the listed notes. Pull request numbers, commit hashes and back-ticked names follow the
-    rule of the write gate.
+    rule of the write gate (``check_references``).
     """
     haystack = "\n".join(note_text(n) for n in notes)
     known = {float(number) for number in _NUMBER.findall(haystack)}
     for number in _NUMBER.findall(text):
         if sum(c.isdigit() for c in number) >= 2 and float(number) not in known:
             return f"states the number {number}, which no listed note contains"
-    return check_model_text([text], haystack)
+    return check_references([text], notes)
 
 
-def validate_view(spec: Any, board: Any, frames: Iterable[Frame] | None = None) -> list[str]:
+def validate_view(spec: Any, board: Any, frames: Iterable[Frame] | None = None, context: Iterable[Note] = ()) -> list[str]:
     """Check a view spec against the catalogue, the kind schemas and the board. Returns the errors.
 
     ``board`` needs ``get``, ``get_many`` and ``notes``. With ``frames`` the snapshot, pair and
-    frame labels are checked too.
+    frame labels are checked too. A visible heading follows the rule of a Text: the title against the
+    notes the whole view names, a tab title against the notes its blocks name. ``context`` are notes
+    whose text every heading may use as well, for example the question.
     """
-    check = _Check(board, None if frames is None else list(frames))
+    check = _Check(board, None if frames is None else list(frames), list(context))
     if not isinstance(spec, dict):
         return ["the view spec must be an object with title and blocks"]
     for key in sorted(set(spec) - {"title", "blocks"}):
         check.error("view", f"unknown key {key}")
     if not isinstance(spec.get("title"), str) or not spec["title"].strip():
         check.error("title", "must be a text")
+    else:
+        check.heading(spec["title"], spec.get("blocks"), "title")
     check.blocks(spec.get("blocks"), "blocks", 1)
     return check.errors
 
 
+def bind_view(spec: Any, scope: str | None, as_of: str | None) -> list[str]:
+    """Write the scope and the cutoff of a question into every query of a spec. Returns the conflicts.
+
+    The scope "type:ref" becomes ``where.subject`` and ``as_of`` becomes the bound ``to`` (the earlier
+    one wins when the query has a bound). A query that names another subject is a conflict: it is
+    left as it is and named in the errors (docs/adr/0183).
+    """
+    from checky.retrieve import parse_scope  # retrieve reads this module
+
+    errors: list[str] = []
+    wanted = parse_scope(scope)
+    for path, block in _blocks(spec.get("blocks") if isinstance(spec, dict) else None, "blocks"):
+        query = block.get("query")
+        if not isinstance(query, dict):
+            continue
+        if wanted:
+            where = query.get("where") if isinstance(query.get("where"), dict) else {}
+            ref = f"{wanted[0]}:{wanted[1]}"
+            if where.get("subject", ref) != ref:
+                errors.append(f"{path}.query.where: the question is about {ref}, the query reads {where['subject']}")
+                continue
+            query["where"] = {**where, "subject": ref}
+        if as_of and not (isinstance(query.get("to"), str) and query["to"] <= as_of):
+            query["to"] = as_of
+    return errors
+
+
+def bounds_errors(spec: Any, board: Any, frames: Iterable[Frame], scope: str | None, as_of: str | None) -> list[str]:
+    """What a view shows outside the scope or after the cutoff of its question (docs/adr/0183).
+
+    Every named note must be about the subject of the scope and valid at ``as_of``. With ``as_of`` a graph
+    component needs a snapshot (or pair) that ends at the cutoff or before, because its default is the
+    latest. With a module scope GraphFocus shows that module, ModuleMap highlights only it, and DiffGraph,
+    which shows every module, is refused.
+    """
+    from checky.retrieve import in_scope, parse_scope  # retrieve reads this module
+
+    wanted, frames = parse_scope(scope), list(frames)
+    errors: list[str] = []
+    for note in board.get_many(named_notes(spec)):
+        if not in_scope(note, wanted):
+            errors.append(f"note {note.id} is not about {wanted[0]}:{wanted[1]}")  # type: ignore[index]
+        elif as_of and note.valid_from[: len(as_of)] > as_of:
+            errors.append(f"note {note.id} is from {note.valid_from[:10]}, after the cutoff {as_of}")
+    dates = {f.label: f.date for f in frames}
+    for path, block in _blocks(spec.get("blocks") if isinstance(spec, dict) else None, "blocks"):
+        name = block.get("component")
+        if as_of and name in ("ModuleMap", "GraphFocus", "DiffGraph"):
+            label = block.get("pair" if name == "DiffGraph" else "snapshot")
+            date = dates.get(label) if isinstance(label, str) else None
+            if date is None:
+                errors.append(f"{path}: {name} needs a {'pair' if name == 'DiffGraph' else 'snapshot'} that ends "
+                              f"at the cutoff {as_of} or before, its default is the latest")
+            elif date[: len(as_of)] > as_of:
+                errors.append(f"{path}: {label} is from {date[:10]}, after the cutoff {as_of}")
+        if wanted and wanted[0] == "module":
+            if name == "GraphFocus" and block.get("module") != wanted[1]:
+                errors.append(f"{path}: the question is about the module {wanted[1]}, not {block.get('module')}")
+            elif name == "ModuleMap" and block.get("highlight") != [wanted[1]]:
+                errors.append(f"{path}: ModuleMap must highlight only the module {wanted[1]} of the question")
+            elif name == "DiffGraph":
+                errors.append(f"{path}: DiffGraph shows every module, the question is about {wanted[1]} only")
+    return errors
+
+
+def _blocks(blocks: Any, path: str) -> Iterator[tuple[str, dict[str, Any]]]:
+    """Every block of a spec with its path, nested ones too."""
+    for index, block in enumerate(blocks if isinstance(blocks, list) else []):
+        if not isinstance(block, dict):
+            continue
+        here = f"{path}[{index}]"
+        yield here, block
+        yield from _blocks(block.get("blocks"), f"{here}.blocks")
+        for number, tab in enumerate(block.get("tabs") if isinstance(block.get("tabs"), list) else []):
+            if isinstance(tab, dict):
+                yield from _blocks(tab.get("blocks"), f"{here}.tabs[{number}].blocks")
+
+
 class _Check:
-    def __init__(self, board: Any, frames: list[Frame] | None):
-        self.board, self.frames = board, frames
+    def __init__(self, board: Any, frames: list[Frame] | None, context: list[Note] | None = None):
+        self.board, self.frames, self.context = board, frames, context or []
         self.current = CurrentNotes(board)
         self.errors: list[str] = []
 
     def error(self, path: str, message: str) -> None:
         self.errors.append(f"{path}: {message}")
+
+    def heading(self, text: str, blocks: Any, path: str) -> None:
+        """A title or tab title may state only what the notes below it, or the context, contain."""
+        ids = list(dict.fromkeys(_walk_ids(blocks)))
+        reason = check_text(text, [*self.board.get_many(ids), *self.context])
+        if reason:
+            self.error(path, reason)
 
     def blocks(self, value: Any, path: str, depth: int) -> None:
         if not isinstance(value, list):
@@ -349,6 +444,7 @@ class _Check:
             if not isinstance(tab, dict) or set(tab) != {"title", "blocks"} or not isinstance(tab["title"], str):
                 self.error(f"{path}[{index}]", "a tab is {title, blocks}")
             else:
+                self.heading(tab["title"], tab["blocks"], f"{path}[{index}].title")
                 self.blocks(tab["blocks"], f"{path}[{index}].blocks", depth + 1)
 
     def note(self, note_id: Any, kind: str | None, path: str) -> None:
@@ -363,6 +459,11 @@ class _Check:
             self.error(path, f"must be a {frame_type} label")
         elif self.frames is not None and not any(f.type == frame_type and f.label == value for f in self.frames):
             self.error(path, f"{value} is not a {frame_type} of this repository")
+        elif self.frames is not None and not any(f.type == frame_type and f.label == value and f.key_frame
+                                                 for f in self.frames):
+            # the dashboard draws graphs only for key snapshots and key pairs (docs/adr/0183)
+            keys = [f.label for f in self.frames if f.type == frame_type and f.key_frame]
+            self.error(path, f"{value} is a light {frame_type} without a graph, use one of: {', '.join(keys)}")
 
     def query(self, query: Any, path: str) -> str | None:
         """Check a query. Returns its kind when a view may query it, so the fields can be checked."""
@@ -387,6 +488,8 @@ class _Check:
             self.field(field, kind, f"{path}.where")
             if isinstance(value, dict | list):
                 self.error(f"{path}.where", f"the value of {field} must be text, a number, true, false or null")
+            elif field == "id":  # selects one note: it must exist and be current, like a note prop
+                self.note(value, kind, f"{path}.where.id")
         for bound in ("from", "to"):
             if bound in query and not (isinstance(query[bound], str) and _DATE.match(query[bound])):
                 self.error(f"{path}.{bound}", "must be YYYY-MM-DD or YYYY-MM-DDTHH:MM:SSZ")

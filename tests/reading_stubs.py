@@ -38,7 +38,8 @@ class StubFeed(Thinker):
     produces = ("module.map", "persona", "adr", "question")
 
     def __init__(self, questions=()):
-        self.questions = [tuple(q) for q in questions]
+        # (text, asked, persona) or (text, asked, persona, {payload fields such as scope and as_of})
+        self.questions = [tuple(q) if len(q) == 4 else (*q, {}) for q in questions]
 
     def fingerprint(self, ctx):
         return self.questions
@@ -56,8 +57,8 @@ class StubFeed(Thinker):
                       payload={"adr_id": "ADR-0001", "title": "Modules talk through api", "origin": "documented",
                                "date": "2024-03-01", "decision": "Other modules use only api, domain and dto.",
                                "path": "docs/adr/0001-modules-talk-through-api.md"}))
-        for text, asked, persona in self.questions:
-            ctx.emit(question_note(ctx.repo.name, text, asked, persona))
+        for text, asked, persona, extra in self.questions:
+            ctx.emit(question_note(ctx.repo.name, text, asked, persona, **extra))
 
 
 class StubSnapshot(Thinker):

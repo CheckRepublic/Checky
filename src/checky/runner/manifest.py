@@ -15,7 +15,7 @@ from checky.board.model import ALWAYS, Frame, Note, Rejection, Relation
 from checky.board.store import Board
 from checky.config import RepoConfig
 from checky.gitrepo import GitRepo
-from checky.llm.gateway import BudgetExceeded, ModelGateway, ModelRefused, ModelResult
+from checky.llm.gateway import BudgetExceeded, ModelError, ModelGateway, ModelResult
 
 THINKER_TYPES = ("feeder", "deterministic", "decision_model", "llm")
 FRAME_TYPES = ("repo", "snapshot", "pair")
@@ -103,19 +103,22 @@ class ReadOnlyBoard:
 class BoundModels:
     """The model gateway of one run. Adds usage to the run and enforces the thinker's token budget.
 
-    A call that ends in ``ModelRefused`` after a paid attempt counts too: the exception carries the usage.
+    A call that ends in an exception after a paid attempt counts too: the exception carries the usage,
+    whether the answer was refused, the service failed on a retry, or a spending limit stopped the retry.
     """
 
     def __init__(self, gateway: ModelGateway, ctx: RunContext):
         self._gateway, self._ctx = gateway, ctx
         self.mode = gateway.mode
-        self.identity = gateway.identity()  # mode and models: part of what "same input" means for a model
+        # The mode and the models this thinker gets: part of what "same input" means for a model. The runner
+        # hashes the same value into the input set and records it with the run, so ``run_identity`` is equal.
+        self.identity = self.run_identity = gateway.identity_for(ctx.thinker.id)
 
     def _account(self, call: Callable[[], ModelResult]) -> ModelResult:
         try:
             result = call()
-        except ModelRefused as err:
-            if err.result is not None:  # the answer was not usable, but it was paid for
+        except ModelError as err:
+            if err.result is not None:  # no answer came back, but an attempt was paid for
                 self._ctx.add_usage(err.result)
             raise
         self._ctx.add_usage(result)

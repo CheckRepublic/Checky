@@ -3,7 +3,17 @@
 # A model without a price here is not called.
 # Env CHECKY_PRICES picks the set: direct (default) or check24.
 
-cache_read_factor: 0.1     # cached input tokens cost this share of the input price
+# The Claude model per thinker (the "purpose" of a call). A thinker without a line uses "default".
+# Env CHECKY_CLAUDE_MODEL overrides all of these lines. Jev has one model for all thinkers (CHECKY_JEV_MODEL).
+# A changed line makes that thinker ask again, the others keep their answers (docs/models.md).
+claude_models:
+  default: claude-haiku-5-5
+  judge.finding: claude-haiku-5-5
+  adr.retro: claude-haiku-5-5
+  topic.cluster: claude-haiku-5-5
+  answer.agent: claude-haiku-5-5
+
+cache_read_factor: 0.1    # cached input tokens cost this share of the input price
 cache_write_factor: 1.25   # tokens written to the cache cost this multiple of the input price
 
 price_sets:

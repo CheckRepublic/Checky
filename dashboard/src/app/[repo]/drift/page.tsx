@@ -20,6 +20,7 @@ import {
   DRIFT_GROUPS,
   changepoints,
   codeLines,
+  driftCounts,
   driftItems,
   driftVerdicts,
   linkedChanges,
@@ -27,6 +28,7 @@ import {
   pickPair,
   pullRequestUrl,
   repoTrend,
+  shownCount,
   sourceLabel,
   sourceTitle,
   toItem,
@@ -62,6 +64,9 @@ const TYPE_LABEL: Record<string, string> = {
   edge_targets: "changed imports",
   cycle_added: "cycle grew or appeared",
   cycle_removed: "cycle shrank or went",
+  cycle_merged: "cycles merged",
+  cycle_split: "cycle split",
+  api_path_unresolved: "endpoint paths not resolved",
   metric_delta: "metric",
   hotspot_emerging: "emerging hotspot",
   api_added: "endpoint added",
@@ -90,10 +95,21 @@ function measureLine(item: DriftItem): string {
       const moved = strList(m.joined).length || strList(m.left).length;
       return `${strList(m.modules).length} modules${moved ? `, ${moved} ${item.type === "cycle_added" ? "joined" : "left"}` : ""}`;
     }
-    case "metric_delta": {
-      const relative = num(m.relative);
-      return `${str(m.metric)}: ${value("before")} to ${value("after")}${relative !== null ? ` (${relative > 0 ? "+" : ""}${Math.round(relative * 100)}%)` : ""}`;
+    case "cycle_merged":
+    case "cycle_split": {
+      // one list of modules per cycle on each side
+      const cycles = (key: string) => (Array.isArray(m[key]) ? (m[key] as unknown[]).length : 0);
+      const moved = item.type === "cycle_merged" ? strList(m.joined).length : strList(m.left).length;
+      return `${cycles("modules_before")} ${cycles("modules_before") === 1 ? "cycle" : "cycles"} before, ${cycles("modules_after")} now${moved ? `, ${moved} ${item.type === "cycle_merged" ? "joined" : "left all cycles"}` : ""}`;
     }
+    case "metric_delta": {
+      // a metric that is not defined at one snapshot has no value there and no change in percent
+      const side = (key: string) => (num(m[key]) === null ? "not defined" : value(key));
+      const relative = num(m.relative);
+      return `${str(m.metric)}: ${side("before")} to ${side("after")}${relative !== null ? ` (${relative > 0 ? "+" : ""}${Math.round(relative * 100)}%)` : ""}`;
+    }
+    case "api_path_unresolved":
+      return `${value("count_before")} entries before, ${value("count_after")} now`;
     case "hotspot_emerging":
       return `hotspot value ${value("before")} to ${value("after")}`;
     default:
@@ -159,7 +175,8 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
     return `/${repo}/drift?${params.toString()}#${anchor}`;
   };
 
-  const count = (...types: string[]) => items.filter((item) => types.includes(item.type)).length;
+  const { count, direction, exact, exactDirections, total } = driftCounts(manifest, pair, items);
+  const differenceCount = `${formatInt(total)} ${exact ? "measured" : "exported"} ${total === 1 ? "difference" : "differences"}`;
   const better = items.filter((item) => item.direction === "better");
   const worse = items.filter((item) => item.direction === "worse");
   const lead = items.slice(0, LEAD);
@@ -281,8 +298,12 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
     { id: "code", header: "Code", cell: (item) => <LocationList locations={item.locations} github={github} commit={commitOf(item)} max={1} /> },
   ];
 
-  // Endpoints come in hundreds. The page counts them per module and lists one module at a time.
+  // Per-module rows describe the endpoints for which the export has detail.
   const apiItems = items.filter((item) => API_TYPES.includes(item.type));
+  const apiTotal = count(...API_TYPES);
+  const apiCoverage = shownCount(apiItems.length, apiTotal);
+  // endpoints whose path could not be resolved are left out of the comparison: say how many
+  const unresolved = items.find((item) => item.type === "api_path_unresolved") ?? null;
   const moduleOf = (item: DriftItem) => item.modules[0] ?? NO_MODULE;
   const byModule = new Map<string, ApiModule>();
   for (const item of apiItems) {
@@ -297,6 +318,8 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
     else entry.moved++;
   }
   const apiModules = [...byModule.values()].sort((a, b) => b.added + b.removed + b.moved - (a.added + a.removed + a.moved) || a.module.localeCompare(b.module));
+  const apiModuleRows = open === "api" ? apiModules : apiModules.slice(0, API_MODULES);
+  const apiModuleCoverage = shownCount(apiModuleRows.length, apiModules.length);
   const apiRows = apiItems
     .filter((item) => moduleOf(item) === apiModule)
     .sort((a, b) => API_TYPES.indexOf(a.type) - API_TYPES.indexOf(b.type) || str(a.measures.path).localeCompare(str(b.measures.path)) || a.note.id.localeCompare(b.note.id));
@@ -371,10 +394,12 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
   const surfaceBefore = surfaceAt(pair.fromCommit, pair.from?.frame);
   const surfaceAfter = surfaceAt(pair.toCommit, pair.to?.frame);
 
-  const shortList = (list: readonly DriftItem[], id: string, empty: string) => {
-    if (list.length === 0) return <p className="muted">{empty}</p>;
+  const shortList = (list: readonly DriftItem[], id: "better" | "worse", empty: string) => {
+    const measured = direction(id);
+    if (measured === 0) return <p className="muted">{empty}</p>;
     const all = open === id;
     const rows = all ? list : list.slice(0, SHORT_ROWS);
+    const coverage = shownCount(rows.length, measured);
     return (
       <>
         <ul className={styles.shortList}>
@@ -393,9 +418,10 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
             </li>
           ))}
         </ul>
+        {coverage ? <p className={styles.measure}>{coverage}</p> : null}
         {list.length > SHORT_ROWS ? (
           <AppLink href={href({ show: all ? "" : id }, id)} scroll={false} className={styles.toggle}>
-            {all ? `Show the ${SHORT_ROWS} largest only` : `Show all ${list.length}`}
+            {all ? `Show the ${SHORT_ROWS} largest only` : `Show ${formatInt(list.length)} exported items`}
           </AppLink>
         ) : null}
       </>
@@ -419,7 +445,7 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
               {pair.toLabel} {shortCommit(pair.toCommit)} {formatDate(pair.to?.date)}
             </span>
             <span>
-              {formatInt(items.length)} measured {items.length === 1 ? "difference" : "differences"}
+              {differenceCount}
             </span>
           </>
         }
@@ -450,7 +476,7 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
         ) : (
           <Panel
             title={items.length > LEAD ? `The ${LEAD} largest differences` : "The differences"}
-            tag="by the share of the later system each one touches, measured, not judged"
+            tag={shownCount(lead.length, total) || "by the share of the later system each one touches"}
             id="largest"
           >
             <ol className={styles.lead}>
@@ -485,10 +511,14 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
             items={[
               { label: "Module edges", value: `${count("new_usage")} / ${count("edge_removed")}`, hint: "new / removed, between modules of both snapshots" },
               { label: "Edges that changed", value: `${count("edge_weight")} / ${count("edge_targets")}`, hint: "weight changed / other imports behind the edge" },
-              { label: "Cycles", value: `${count("cycle_added")} / ${count("cycle_removed")}`, hint: "grew or appeared / shrank or went" },
+              {
+                label: "Cycles",
+                value: `${count("cycle_added")} / ${count("cycle_removed")}`,
+                hint: `grew or appeared / shrank or went${count("cycle_merged", "cycle_split") > 0 ? `, ${count("cycle_merged")} merged, ${count("cycle_split")} split` : ""}`,
+              },
               { label: "Endpoints", value: `${formatInt(count("api_added"))} / ${formatInt(count("api_removed"))}`, hint: `added / removed, ${count("api_changed")} moved` },
               { label: "Emerging hotspots", value: formatInt(count("hotspot_emerging")), hint: "files with a rising hotspot value" },
-              { label: "Better / worse", value: `${better.length} / ${worse.length}`, hint: `${formatInt(items.length - better.length - worse.length)} without a direction` },
+              { label: "Better / worse", value: `${formatInt(direction("better"))} / ${formatInt(direction("worse"))}`, hint: `${formatInt(direction("neutral"))} without a direction${exactDirections ? "" : " in the export"}` },
             ]}
           />
         </div>
@@ -541,7 +571,7 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
                             </li>
                           ))}
                           {point.itemCount > Math.min(4, largest.length) ? (
-                            <li className="faint">and {point.itemCount - Math.min(4, largest.length)} more, listed in the changepoint note</li>
+                            <li className="faint">{shownCount(Math.min(4, largest.length), point.itemCount)}</li>
                           ) : null}
                         </ul>
                         {drafts.map((draft) => (
@@ -572,20 +602,21 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
 
             {DRIFT_GROUPS.map((group) => {
               const all = items.filter((item) => group.types.includes(item.type));
-              if (all.length === 0) return null;
+              const groupTotal = count(...group.types);
+              if (groupTotal === 0) return null;
               const expanded = open === group.id;
               const rows = expanded ? all : all.slice(0, GROUP_ROWS);
               return (
                 <Panel
                   key={group.id}
                   title={group.title}
-                  tag={`${all.length} ${all.length === 1 ? "item" : "items"}, largest first`}
+                  tag={shownCount(rows.length, groupTotal) || `${formatInt(groupTotal)} ${groupTotal === 1 ? "item" : "items"}, largest first`}
                   id={group.id}
                   flush
                   actions={
                     all.length > GROUP_ROWS ? (
                       <AppLink href={href({ show: expanded ? "" : group.id }, group.id)} scroll={false} className={styles.toggle}>
-                        {expanded ? `Show the ${GROUP_ROWS} largest only` : `Show all ${all.length}`}
+                        {expanded ? `Show the ${GROUP_ROWS} largest only` : `Show ${formatInt(all.length)} exported items`}
                       </AppLink>
                     ) : null
                   }
@@ -611,22 +642,23 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
         >
           {apiItems.length === 0 ? (
             <p className={styles.note}>
-              {surfaceBefore && surfaceAfter
+              {apiCoverage || (surfaceBefore && surfaceAfter
                 ? "No endpoint was added, removed or moved in this pair."
-                : "The export holds no list of endpoints for both snapshots, so endpoints are not compared."}
+                : "The export holds no list of endpoints for both snapshots, so endpoints are not compared.")}
             </p>
           ) : (
             <>
               <div className={styles.apiModules}>
                 <DataTable
                   columns={apiModuleColumns}
-                  rows={open === "api" ? apiModules : apiModules.slice(0, API_MODULES)}
+                  rows={apiModuleRows}
                   rowKey={(row) => row.module}
-                  caption={`${formatInt(apiItems.length)} endpoints differ by method and path, in ${apiModules.length} ${apiModules.length === 1 ? "module" : "modules"}. A renamed path counts as one removed and one added endpoint.`}
+                  caption={`${formatInt(apiTotal)} ${exact ? "endpoint differences" : "exported endpoint differences"} by method and path. ${apiCoverage ? `${apiCoverage}. Module counts use the exported endpoints. ` : ""}A renamed path counts as one removed and one added endpoint.`}
                 />
               </div>
               {apiModules.length > API_MODULES ? (
                 <p className={styles.more}>
+                  {apiModuleCoverage ? <span className={styles.measure}>Exported modules: {apiModuleCoverage}. </span> : null}
                   <AppLink href={href({ show: open === "api" ? "" : "api" }, "api")} scroll={false} className={styles.toggle}>
                     {open === "api" ? `Show the ${API_MODULES} modules with the most differences only` : `Show all ${apiModules.length} modules`}
                   </AppLink>
@@ -635,13 +667,20 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
               {apiModule ? (
                 <div id="api-endpoints" className={styles.apiEndpoints}>
                   <h3 className={styles.subhead}>
-                    Endpoints of <span className="mono">{apiModule}</span> <span>{apiRows.length}</span>
+                    {apiCoverage || !exact ? "Exported endpoints of" : "Endpoints of"} <span className="mono">{apiModule}</span> <span>{apiRows.length}</span>
                   </h3>
                   <DataTable columns={apiColumns} rows={apiRows} rowKey={(item) => item.note.id} empty={`No endpoint of ${apiModule} differs in this pair.`} />
                 </div>
               ) : null}
             </>
           )}
+          {unresolved ? (
+            <p className={styles.note}>
+              Not compared: {formatInt(num(unresolved.measures.count_before) ?? 0)} endpoint entries at {pair.fromLabel} and{" "}
+              {formatInt(num(unresolved.measures.count_after) ?? 0)} at {pair.toLabel} have a path that could not be resolved.{" "}
+              <NoteLink repo={repo} id={unresolved.note.id}>Open the note</NoteLink>
+            </p>
+          ) : null}
           {surfaceBefore || surfaceAfter ? (
             <p className={styles.surfaces}>
               <span className="faint">Compared:</span>

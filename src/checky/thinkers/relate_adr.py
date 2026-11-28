@@ -10,7 +10,8 @@ the three relations for the pair. The thinker states that relation again, with t
 confidence. The two notes belong to other thinkers, so a relation stays current only while the
 current run states it. Note ids are content hashes, so a changed decision is a new note and is asked
 again. A relation has no payload, so the board says which models stood behind it: every run records
-the model identity it worked with. After a switch to another model or mode every pair is asked again.
+the model identity it worked with (``ctx.models.run_identity``: the mode and the models this thinker
+uses, docs/adr/0153). After a switch to another model or mode for this thinker every pair is asked again.
 A pair that was answered "unrelated" leaves no trace and is asked again when the thinker reruns.
 """
 
@@ -93,7 +94,7 @@ class RelateAdr(Thinker):
         # first the pairs with an answer, which cost nothing: they stay when the token budget ends later
         for older, newer in decision_pairs(decisions):
             # also relations of replaced runs: the answer of the same models for two unchanged notes still holds
-            answered = [r for r in ctx.board.outgoing(newer.id, current_only=False, models=ctx.models.identity)
+            answered = [r for r in ctx.board.outgoing(newer.id, current_only=False, models=ctx.models.run_identity)
                         if r.dst == older.id and r.type in RELATIONS]
             for relation in answered:
                 ctx.relate(newer, older, relation.type, relation.selector, relation.confidence)

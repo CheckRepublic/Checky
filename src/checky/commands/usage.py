@@ -2,15 +2,21 @@
 
 from __future__ import annotations
 
+import os
+from collections.abc import Mapping
 from pathlib import Path
 
 import typer
 
-from checky.llm.usage import LIMIT_SHARE, PROVIDERS, UsageLog, budgets, usage_log_path
+from checky.llm.usage import LIMIT_SHARE, PROVIDERS, UsageLog, budgets, claude_models, usage_log_path
+
+WORST_CASE_STATUS = ("unknown", "usage_unreadable")  # sent, and nobody knows what it cost
 
 
 def usage_report(log: UsageLog) -> list[str]:
-    """The report as lines: one block per provider, then one row per provider, model and purpose."""
+    """The report as lines: one block per provider, then one row per provider, model and purpose.
+
+    A call is one request that was sent once. A request that the gateway sent again is a call of its own."""
     entries, reservations = log.entries(), log.open_reservations()
     lines = [f"usage log {log.path}"]
     for provider in PROVIDERS:
@@ -20,6 +26,13 @@ def usage_report(log: UsageLog) -> list[str]:
         limit = log.limit(provider)
         lines.append(f"{provider}: {len(mine)} calls, tokens in {sum(e.get('input_tokens') or 0 for e in mine)} "
                      f"out {sum(e.get('output_tokens') or 0 for e in mine)}, cost {logged:.6f} USD")
+        worst = [e for e in mine if e.get("status") in WORST_CASE_STATUS and e.get("cost_usd")]
+        if worst:
+            lines.append(f"  {len(worst)} calls without an answer or without readable usage count with their worst case: "
+                         f"{sum(e['cost_usd'] for e in worst):.6f} USD")
+        free = sum(1 for e in mine if not e.get("cost_usd"))
+        if free:
+            lines.append(f"  {free} calls were not billed (error answer or no connection)")
         lines.append(f"  budget {log.budgets[provider]:.2f} USD, limit {limit:.2f} USD ({LIMIT_SHARE:.0%}), "
                      f"open reservations {reserved:.6f} USD, left until the limit {max(limit - logged - reserved, 0.0):.6f} USD")
     rows: dict[tuple[str, str, str], list[float]] = {}
@@ -36,9 +49,18 @@ def usage_report(log: UsageLog) -> list[str]:
     return lines
 
 
+def model_lines(env: Mapping[str, str] = os.environ) -> list[str]:
+    """Which Claude model the next live run uses, per thinker, and how a request counts against the limit."""
+    default, per_thinker = claude_models(env)
+    source = "CHECKY_CLAUDE_MODEL" if env.get("CHECKY_CLAUDE_MODEL") else "config/models.yaml"
+    others = "".join(f", {thinker}: {model}" for thinker, model in sorted(per_thinker.items()))
+    return [f"claude model of the next run ({source}): {default}{others}",
+            "every request reserves its worst case first. A retry is a new call with a new reservation."]
+
+
 def register(app: typer.Typer) -> None:
     @app.command()
     def usage(log: Path | None = typer.Option(None, help="Usage log. Default: CHECKY_USAGE_LOG, else <data dir>/llm-usage.jsonl")) -> None:
         """Totals of the model calls per provider, model and purpose, and what is left until the limits."""
-        for line in usage_report(UsageLog(log or usage_log_path(), budgets())):
+        for line in usage_report(UsageLog(log or usage_log_path(), budgets())) + model_lines():
             typer.echo(line)
