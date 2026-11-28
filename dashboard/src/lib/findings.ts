@@ -149,7 +149,9 @@ export async function getFindingIndex(repo: string): Promise<FindingIndex> {
       if (isCandidate && candidate.payload_omitted) finding.detailOmitted = candidate;
       all.push(finding);
       byId.set(note.id, finding);
-      if (finding.candidate) byId.set(finding.candidate.id, finding);
+      // a link, a triage or a judgment may name the candidate, also when the export holds it without detail
+      const named = finding.candidate ?? finding.detailOmitted;
+      if (named) byId.set(named.id, finding);
     } else if (note.kind === "finding.candidate" && live(note)) {
       candidates.push(note);
     } else if (note.kind === "judgment" || note.kind === "finding.triage") {
@@ -212,6 +214,24 @@ export function findingsAnalysed(manifest: Manifest | null, snapshot: Snapshot |
     && (run.frame_key ? run.frame_key === snapshot.frame : run.frame === snapshot.label));
 }
 
+/** True when the thinker has a finished run at the snapshot. */
+function thinkerRan(manifest: Manifest, snapshot: Snapshot, thinker: string): boolean {
+  return thinker !== "" && manifest.runs.some((run) => run.current && run.status === "done" && !run.error && run.thinker === thinker
+    && (run.frame_key ? run.frame_key === snapshot.frame : run.frame === snapshot.label));
+}
+
+/** The thinker that wrote the candidate of a finding. Empty when the export does not say. */
+const writerOf = (finding: Finding): string => (finding.candidate ?? finding.detailOmitted)?.thinker ?? "";
+
+/** Every key a snapshot has, also of findings without a rank, and the detectors that only say "not analysed". */
+function keysOf(findings: SnapshotFindings): { keys: Set<string>; unchecked: Set<string> } {
+  const all = [...findings.ranked, ...findings.unranked, ...findings.notAnalysed];
+  return {
+    keys: new Set(all.map((finding) => finding.key).filter((key) => key.length > 0)),
+    unchecked: new Set(findings.notAnalysed.map((finding) => finding.detector)),
+  };
+}
+
 function hasAnalysis(manifest: Manifest, findings: SnapshotFindings): boolean {
   return findings.ranked.length > 0 || findings.unranked.length > 0 || findingsAnalysed(manifest, findings.snapshot);
 }
@@ -239,12 +259,18 @@ export async function compareFindings(repo: string, snapshotLabel?: string | nul
   if (!earlier) return null;
   const before = await getFindings(repo, earlier.label);
   if (!hasAnalysis(manifest, before)) return null;
-  const keysBefore = new Set(before.ranked.map((finding) => finding.key).filter((key) => key.length > 0));
-  const keysHere = new Set(here.ranked.map((finding) => finding.key).filter((key) => key.length > 0));
+  const [was, now] = [keysOf(before), keysOf(here)];
+  // A finding is new or gone only when the other snapshot was checked for it: the thinker that wrote it has a
+  // finished run there, and its detector does not say "not analysed" there. A key also counts as present when
+  // its finding has no rank.
+  const checked = (finding: Finding, at: Snapshot, other: { unchecked: Set<string> }): boolean =>
+    thinkerRan(manifest, at, writerOf(finding)) && !other.unchecked.has(finding.detector);
   return {
     earlier,
-    fresh: here.ranked.filter((finding) => finding.key.length > 0 && !keysBefore.has(finding.key)),
-    gone: before.ranked.filter((finding) => finding.key.length > 0 && !keysHere.has(finding.key)),
+    // the mark of the ranking says the same: it is set only when the earlier snapshot could answer
+    fresh: here.ranked.filter((finding) => finding.key.length > 0 && !was.keys.has(finding.key)
+      && finding.newSince === earlier.label && checked(finding, earlier, was)),
+    gone: before.ranked.filter((finding) => finding.key.length > 0 && !now.keys.has(finding.key) && checked(finding, snapshot, now)),
   };
 }
 

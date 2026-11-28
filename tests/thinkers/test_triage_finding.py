@@ -179,3 +179,28 @@ def test_triage_stops_at_the_token_budget_and_keeps_its_notes(shop_config, board
     assert len(board.notes("finding.triage")) == 3
     record = run_record(board, "triage.finding", frame_key(runner, "head"))
     assert record["status"] == "partial" and "stopped early" in record["error"] and record["input_tokens"] == 3000
+
+
+def test_a_retry_that_stops_early_keeps_the_triage_it_did_not_reach(shop_config, board):
+    from checky.llm.gateway import ModelUnavailable
+
+    shop_config.limits["triage_top_n"] = 3
+    runner = run_thinkers(shop_config, board, [Findings(count=3)])
+    head = frame_key(runner, "head")
+    first, second, third = (board.get(r.payload["finding"]) for r in ranked_by_rank(board, head))
+
+    def failing(error):
+        def answer(purpose, text, data):
+            if json.loads(text)["title"] == second.payload["title"]:
+                raise error
+            return data
+        return answer
+
+    run_thinkers(shop_config, board, [Findings(count=3), TriageFinding()], Gateway(answer=failing(ModelRefused("refused"))))
+    assert {n.payload["finding"] for n in board.notes("finding.triage")} == {first.id, third.id}
+    # the retry asks only for the second finding, and the service is down: the third answer stays current
+    down = Gateway(answer=failing(ModelUnavailable("the service is down")))
+    run_thinkers(shop_config, board, [Findings(count=3), TriageFinding()], down)
+    assert down.count("triage.finding") == 1
+    assert {n.payload["finding"] for n in board.notes("finding.triage")} == {first.id, third.id}
+    assert run_record(board, "triage.finding", head)["status"] == "partial"
