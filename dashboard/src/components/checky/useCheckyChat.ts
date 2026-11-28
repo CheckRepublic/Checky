@@ -227,9 +227,14 @@ export function useCheckyChat(repo: string | null, persona: Persona) {
     messages,
     /** A question of this repository runs. */
     thinking,
+    /** A question runs, of any repository: no other can be sent until it is done. */
+    busy: run !== null,
+    /** The repository whose question runs while another one is on screen, else null. */
+    elsewhere: run !== null && run.repo !== repo ? run.repo : null,
     /** The line of the typing row, changing every THINK_STEP_MS. null when he does not think. */
     thinkingLine: thinking ? (LINES.thinking[step % LINES.thinking.length] ?? "") : null,
-    startedAt: thinking ? (run?.startedAt ?? null) : null,
+    /** When the question that runs started, of any repository, for the seconds on his badge. */
+    startedAt: run?.startedAt ?? null,
     send,
     openSaved,
     reopen,

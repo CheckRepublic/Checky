@@ -382,8 +382,10 @@ export function createStage() {
     }
     if (how === "corner") {
       const edge = clamp(size, 40, 72);
-      // A wide box reaches under the open board: he stands at the part of it that shows.
-      const right = Math.max(Math.min(box.right, boardEdge()), box.left + edge + 12);
+      // A wide box reaches under the open board: he stands at the part of it that shows. A box all under it
+      // leaves him at the edge of the board, never on the answer.
+      const visible = boardEdge();
+      const right = Math.min(Math.max(Math.min(box.right, visible), box.left + edge + 12), visible);
       return { x: right - edge - 6, y: box.top + 6, size: edge };
     }
     if (how === "on") {
@@ -1361,6 +1363,15 @@ export function createStage() {
     /** The open bubble fits beside his open board. A window between a phone and about 940 px has no room. */
     roomBesideBoard: () => !bubble || phone() || boardEdge() - bubble.offsetWidth - 2 * EDGE >= 0,
     /**
+     * The board, open or opening, covers the element so far that he has no room at the part that shows
+     * (elementBox "corner"). Its width, not data-open: an answer opens the board one render later.
+     */
+    coveredByBoard: (element: HTMLElement) => {
+      const board = document.querySelector<HTMLElement>(".checky-board");
+      if (phone() || !board) return false;
+      return element.getBoundingClientRect().left + clamp(size, 40, 72) + 12 > root().clientWidth - board.offsetWidth;
+    },
+    /**
      * His board opened or closed beside the page. The bubble has another room, and the part of a box
      * that shows beside the board moved: he glides there.
      */
@@ -1382,6 +1393,8 @@ export function createStage() {
       touring = active;
       if (active) calmDown();
     },
+    /** The tour shows a stop now, for a reply that comes late. Never called while React renders. */
+    toursNow: () => touring,
     /** The time of an event. Never called while React renders. */
     now: () => Date.now(),
     count: () => {
