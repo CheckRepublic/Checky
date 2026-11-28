@@ -1,0 +1,372 @@
+"""The blackboard: one SQLite file per repo with the tables notes, relations and runs.
+
+Append only. A correction is a new note with a ``supersedes`` relation. Large
+structures live as gzip files next to the database, named by their content hash.
+"""
+
+from __future__ import annotations
+
+import gzip
+import json
+import sqlite3
+from collections.abc import Iterable
+from pathlib import Path
+from typing import Any
+
+from checky.board.model import Note, Relation, canonical
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS notes (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL,
+    schema_version INTEGER NOT NULL,
+    level INTEGER NOT NULL,
+    summary TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    time_model TEXT NOT NULL,
+    valid_from TEXT NOT NULL,
+    valid_to TEXT,
+    recorded_at TEXT NOT NULL,
+    status TEXT NOT NULL,
+    confidence REAL,
+    payload TEXT NOT NULL,
+    locator TEXT,
+    finding_key TEXT,
+    attachment_hash TEXT,
+    frame TEXT NOT NULL,
+    run_id TEXT NOT NULL,
+    thinker TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS notes_kind ON notes(kind, frame);
+CREATE INDEX IF NOT EXISTS notes_finding_key ON notes(finding_key);
+CREATE TABLE IF NOT EXISTS note_subjects (
+    note_id TEXT NOT NULL,
+    type TEXT NOT NULL,
+    ref TEXT NOT NULL,
+    PRIMARY KEY (note_id, type, ref)
+);
+CREATE INDEX IF NOT EXISTS note_subjects_ref ON note_subjects(type, ref);
+CREATE TABLE IF NOT EXISTS relations (
+    src TEXT NOT NULL,
+    dst TEXT NOT NULL,
+    type TEXT NOT NULL,
+    selector TEXT NOT NULL DEFAULT '',
+    confidence REAL,
+    run_id TEXT NOT NULL,
+    PRIMARY KEY (src, dst, type, selector)
+);
+CREATE INDEX IF NOT EXISTS relations_dst ON relations(dst, type);
+CREATE TABLE IF NOT EXISTS runs (
+    id TEXT PRIMARY KEY,
+    thinker TEXT NOT NULL,
+    version TEXT NOT NULL,
+    type TEXT NOT NULL,
+    frame TEXT NOT NULL,
+    frame_key TEXT NOT NULL,
+    input_hash TEXT NOT NULL,
+    input_count INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL,
+    started_at TEXT NOT NULL,
+    finished_at TEXT,
+    seq INTEGER NOT NULL DEFAULT 0,
+    input_tokens INTEGER NOT NULL DEFAULT 0,
+    output_tokens INTEGER NOT NULL DEFAULT 0,
+    cost_usd REAL NOT NULL DEFAULT 0,
+    model TEXT,
+    output_ids TEXT NOT NULL DEFAULT '[]',
+    rejected TEXT NOT NULL DEFAULT '[]',
+    error TEXT
+);
+CREATE INDEX IF NOT EXISTS runs_thinker ON runs(thinker, frame_key, status);
+CREATE VIRTUAL TABLE IF NOT EXISTS notes_fts USING fts5(id UNINDEXED, kind UNINDEXED, summary);
+"""
+
+_NOTE_COLUMNS = (
+    "id, kind, schema_version, level, summary, subject, time_model, valid_from, valid_to, "
+    "recorded_at, status, confidence, payload, locator, finding_key, attachment_hash, frame, run_id, thinker"
+)
+
+
+def _row_to_note(row: sqlite3.Row) -> Note:
+    return Note(
+        id=row["id"],
+        kind=row["kind"],
+        schema_version=row["schema_version"],
+        level=row["level"],
+        summary=row["summary"],
+        subject=json.loads(row["subject"]),
+        time_model=row["time_model"],
+        valid_from=row["valid_from"],
+        valid_to=row["valid_to"],
+        recorded_at=row["recorded_at"],
+        status=row["status"],
+        confidence=row["confidence"],
+        payload=json.loads(row["payload"]),
+        locator=json.loads(row["locator"]) if row["locator"] else None,
+        finding_key=row["finding_key"],
+        attachment_hash=row["attachment_hash"],
+        frame=row["frame"],
+        run_id=row["run_id"],
+        thinker=row["thinker"],
+    )
+
+
+class Board:
+    """Read and write access to one board file. Thinkers never get this object for writing."""
+
+    def __init__(self, path: str | Path):
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.attachment_dir = self.path.with_suffix(".att")
+        self.db = sqlite3.connect(self.path)
+        self.db.row_factory = sqlite3.Row
+        self.db.execute("PRAGMA journal_mode=WAL")
+        self.db.execute("PRAGMA synchronous=NORMAL")
+        self.db.executescript(SCHEMA)
+        self._attachment_cache: dict[str, Any] = {}
+        self._current_ids: set[str] | None = None
+
+    def close(self) -> None:
+        self.db.commit()
+        self.db.close()
+
+    # ---- writing (used by the write gate and the runner only) ----
+
+    def insert_note(self, note: Note) -> bool:
+        """Append a note. Returns False when a note with the same content already exists."""
+        cur = self.db.execute(
+            f"INSERT OR IGNORE INTO notes ({_NOTE_COLUMNS}) VALUES ({','.join('?' * 19)})",
+            (
+                note.id,
+                note.kind,
+                note.schema_version,
+                note.level,
+                note.summary,
+                canonical(note.subject),
+                note.time_model,
+                note.valid_from,
+                note.valid_to,
+                note.recorded_at,
+                note.status,
+                note.confidence,
+                canonical(note.payload),
+                canonical(note.locator) if note.locator else None,
+                note.finding_key,
+                note.attachment_hash,
+                note.frame,
+                note.run_id,
+                note.thinker,
+            ),
+        )
+        if cur.rowcount == 0:
+            return False
+        self.db.executemany(
+            "INSERT OR IGNORE INTO note_subjects (note_id, type, ref) VALUES (?, ?, ?)",
+            [(note.id, s["type"], s["ref"]) for s in note.subject],
+        )
+        self.db.execute(
+            "INSERT INTO notes_fts (id, kind, summary) VALUES (?, ?, ?)", (note.id, note.kind, note.summary)
+        )
+        return True
+
+    def insert_relation(self, rel: Relation, run_id: str) -> None:
+        self.db.execute(
+            "INSERT OR IGNORE INTO relations (src, dst, type, selector, confidence, run_id) VALUES (?, ?, ?, ?, ?, ?)",
+            (rel.src, rel.dst, rel.type, rel.selector, rel.confidence, run_id),
+        )
+
+    def put_attachment(self, content_hash: str, obj: Any) -> None:
+        self.attachment_dir.mkdir(parents=True, exist_ok=True)
+        target = self.attachment_dir / f"{content_hash}.json.gz"
+        if not target.exists():
+            with gzip.open(target, "wt", encoding="utf-8") as fh:
+                fh.write(canonical(obj))
+
+    def commit(self) -> None:
+        self.db.commit()
+
+    # ---- runs ----
+
+    def find_done_run(self, thinker: str, version: str, frame_key: str, input_hash: str) -> str | None:
+        row = self.db.execute(
+            "SELECT id FROM runs WHERE thinker=? AND version=? AND frame_key=? AND input_hash=? AND status='done'",
+            (thinker, version, frame_key, input_hash),
+        ).fetchone()
+        return row["id"] if row else None
+
+    def start_run(self, run: dict[str, Any]) -> None:
+        seq = self.db.execute("SELECT COALESCE(MAX(seq), 0) + 1 AS s FROM runs").fetchone()["s"]
+        self.db.execute(
+            "INSERT OR REPLACE INTO runs (id, thinker, version, type, frame, frame_key, input_hash, input_count, "
+            "status, started_at, seq) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'running', ?, ?)",
+            (
+                run["id"],
+                run["thinker"],
+                run["version"],
+                run["type"],
+                canonical(run["frame"]),
+                run["frame_key"],
+                run["input_hash"],
+                run["input_count"],
+                run["started_at"],
+                seq,
+            ),
+        )
+
+    def finish_run(self, run_id: str, **fields: Any) -> None:
+        for key in ("output_ids", "rejected"):
+            if key in fields and not isinstance(fields[key], str):
+                fields[key] = canonical(fields[key])
+        sets = ", ".join(f"{k}=?" for k in fields)
+        self.db.execute(f"UPDATE runs SET {sets} WHERE id=?", (*fields.values(), run_id))
+        self.db.commit()
+        self._current_ids = None
+
+    def runs(self) -> list[dict[str, Any]]:
+        rows = self.db.execute("SELECT * FROM runs ORDER BY seq").fetchall()
+        out = []
+        for row in rows:
+            item = dict(row)
+            item["frame"] = json.loads(item["frame"])
+            item["output_ids"] = json.loads(item["output_ids"])
+            item["rejected"] = json.loads(item["rejected"])
+            out.append(item)
+        return out
+
+    def current_run_ids(self) -> set[str]:
+        """The last completed run per thinker and frame. Their outputs are what a view shows."""
+        rows = self.db.execute(
+            "SELECT id FROM runs r WHERE status='done' AND seq = "
+            "(SELECT MAX(seq) FROM runs r2 WHERE r2.thinker=r.thinker AND r2.frame_key=r.frame_key AND r2.status='done')"
+        ).fetchall()
+        return {row["id"] for row in rows}
+
+    def current_note_ids(self) -> set[str]:
+        if self._current_ids is None:
+            current = self.current_run_ids()
+            ids: set[str] = set()
+            for row in self.db.execute("SELECT id, output_ids FROM runs WHERE status='done'"):
+                if row["id"] in current:
+                    ids.update(json.loads(row["output_ids"]))
+            self._current_ids = ids
+        return self._current_ids
+
+    # ---- reading ----
+
+    def has(self, note_id: str) -> bool:
+        return self.db.execute("SELECT 1 FROM notes WHERE id=?", (note_id,)).fetchone() is not None
+
+    def get(self, note_id: str) -> Note | None:
+        row = self.db.execute(f"SELECT {_NOTE_COLUMNS} FROM notes WHERE id=?", (note_id,)).fetchone()
+        return _row_to_note(row) if row else None
+
+    def get_many(self, ids: Iterable[str]) -> list[Note]:
+        ids = list(ids)
+        out: list[Note] = []
+        for start in range(0, len(ids), 500):
+            chunk = ids[start : start + 500]
+            rows = self.db.execute(
+                f"SELECT {_NOTE_COLUMNS} FROM notes WHERE id IN ({','.join('?' * len(chunk))})", chunk
+            ).fetchall()
+            out.extend(_row_to_note(r) for r in rows)
+        out.sort(key=lambda n: n.id)
+        return out
+
+    def notes(
+        self,
+        kind: str | None = None,
+        frames: Iterable[str] | None = None,
+        subject: tuple[str, str] | None = None,
+        current_only: bool = True,
+        valid_from: str | None = None,
+        valid_to: str | None = None,
+    ) -> list[Note]:
+        """Exact lookup by kind, frame, subject and time. Sorted by id, so the order is stable."""
+        where, args = [], []
+        if kind:
+            where.append("kind=?")
+            args.append(kind)
+        if frames is not None:
+            frames = list(frames)
+            where.append(f"frame IN ({','.join('?' * len(frames))})")
+            args.extend(frames)
+        if subject:
+            where.append("id IN (SELECT note_id FROM note_subjects WHERE type=? AND ref=?)")
+            args.extend(subject)
+        if valid_from:
+            where.append("valid_from>=?")
+            args.append(valid_from)
+        if valid_to:
+            where.append("valid_from<=?")
+            args.append(valid_to)
+        sql = f"SELECT {_NOTE_COLUMNS} FROM notes"
+        if where:
+            sql += " WHERE " + " AND ".join(where)
+        sql += " ORDER BY id"
+        notes = [_row_to_note(r) for r in self.db.execute(sql, args)]
+        if current_only:
+            current = self.current_note_ids()
+            notes = [n for n in notes if n.id in current]
+        return notes
+
+    def attachment(self, note: Note) -> Any:
+        if not note.attachment_hash:
+            return None
+        if note.attachment_hash not in self._attachment_cache:
+            if len(self._attachment_cache) > 12:
+                self._attachment_cache.clear()
+            with gzip.open(self.attachment_dir / f"{note.attachment_hash}.json.gz", "rt", encoding="utf-8") as fh:
+                self._attachment_cache[note.attachment_hash] = json.load(fh)
+        return self._attachment_cache[note.attachment_hash]
+
+    def outgoing(self, note_id: str, type_: str | None = None) -> list[Relation]:
+        sql, args = "SELECT * FROM relations WHERE src=?", [note_id]
+        if type_:
+            sql += " AND type=?"
+            args.append(type_)
+        return [self._rel(r) for r in self.db.execute(sql + " ORDER BY dst, type, selector", args)]
+
+    def incoming(self, note_id: str, type_: str | None = None) -> list[Relation]:
+        sql, args = "SELECT * FROM relations WHERE dst=?", [note_id]
+        if type_:
+            sql += " AND type=?"
+            args.append(type_)
+        return [self._rel(r) for r in self.db.execute(sql + " ORDER BY src, type, selector", args)]
+
+    def relations(self) -> list[Relation]:
+        return [self._rel(r) for r in self.db.execute("SELECT * FROM relations ORDER BY src, dst, type, selector")]
+
+    @staticmethod
+    def _rel(row: sqlite3.Row) -> Relation:
+        return Relation(row["src"], row["dst"], row["type"], row["selector"], row["confidence"])
+
+    def search(self, text: str, limit: int = 20, kinds: Iterable[str] | None = None) -> list[Note]:
+        """Full-text search over the summaries (SQLite FTS5), best match first."""
+        terms = [t for t in "".join(c if c.isalnum() else " " for c in text).split() if len(t) > 1]
+        if not terms:
+            return []
+        query = " OR ".join(f'"{t}"' for t in terms)
+        rows = self.db.execute(
+            "SELECT id FROM notes_fts WHERE notes_fts MATCH ? ORDER BY bm25(notes_fts), id LIMIT ?",
+            (query, limit * 5),
+        ).fetchall()
+        current = self.current_note_ids()
+        kinds = set(kinds) if kinds else None
+        out = []
+        for row in rows:
+            if row["id"] not in current:
+                continue
+            note = self.get(row["id"])
+            if note and (kinds is None or note.kind in kinds):
+                out.append(note)
+            if len(out) >= limit:
+                break
+        return out
+
+    def counts_by_kind(self, current_only: bool = True) -> dict[str, int]:
+        current = self.current_note_ids() if current_only else None
+        counts: dict[str, int] = {}
+        for row in self.db.execute("SELECT id, kind FROM notes"):
+            if current is None or row["id"] in current:
+                counts[row["kind"]] = counts.get(row["kind"], 0) + 1
+        return dict(sorted(counts.items()))

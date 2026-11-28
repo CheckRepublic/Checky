@@ -1,0 +1,36 @@
+# Order of the findings: score = severity x reach x activity x confidence.
+# No model takes part. Change the numbers here, or per repo under "ranking:" in config/repos/<repo>.yaml.
+
+severity:            # per detector, 0..1
+  rule_violation: 1.0
+  cycle.module: 0.9
+  hotspot: 0.7
+  cycle.file: 0.6
+  hidden_coupling: 0.6
+  untested_hotspot: 0.6
+  hub: 0.5
+  unstable_dependency: 0.5
+  new_usage: 0.5
+  scanner: 0.5
+  oversized_component: 0.4
+  duplicates: 0.4
+  knowledge_island: 0.4
+default_severity: 0.3
+
+# reach: percentile (0..1) of the number of files that depend on the place, directly or indirectly
+# activity: percentile (0..1) of the commits to the affected files in the twelve months before the snapshot
+# confidence: share of the edges involved that the resolver resolved through an import
+missing_value: 0.5   # used when a factor cannot be computed. The finding then shows a hint
+min_factor: 0.05     # floor for reach and activity, so one zero does not erase a finding
+tie_break: [severity, finding_key]
+
+# Detector thresholds are percentiles within the repo, not fixed numbers.
+thresholds:
+  hub_percentile: 0.95
+  hotspot_percentile: 0.98
+  oversized_percentile: 0.97
+  unstable_share: 0.3          # share of dependencies that are less stable than the component
+  cochange_min_shared: 8
+  cochange_min_share: 0.5
+  knowledge_island_top_share: 0.8
+  duplicate_min_tokens: 120

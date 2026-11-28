@@ -1,0 +1,156 @@
+"""Read access to a Git clone without a checkout: file trees, blobs and the commit log."""
+
+from __future__ import annotations
+
+import subprocess
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+
+
+def iso_utc(timestamp: int | str) -> str:
+    return datetime.fromtimestamp(int(timestamp), UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+@dataclass
+class TreeEntry:
+    path: str
+    blob: str
+    size: int
+
+
+@dataclass
+class LogEntry:
+    sha: str
+    parents: list[str]
+    author_name: str
+    author_email: str
+    author_ts: int
+    subject: str
+    body: str
+    files: list[tuple[str, int, int]] = field(default_factory=list)  # path, added, deleted
+
+
+class GitRepo:
+    def __init__(self, path: str | Path):
+        self.path = Path(path).expanduser()
+        if not (self.path / ".git").exists() and not (self.path / "HEAD").exists():
+            raise FileNotFoundError(f"not a Git repository: {self.path}")
+        self._cat: subprocess.Popen[bytes] | None = None
+
+    def _git(self, *args: str) -> str:
+        out = subprocess.run(
+            ["git", "-C", str(self.path), *args], check=True, capture_output=True, timeout=1800
+        )
+        return out.stdout.decode("utf-8", errors="replace")
+
+    def rev_parse(self, ref: str) -> str:
+        return self._git("rev-parse", "--verify", f"{ref}^{{commit}}").strip()
+
+    def commit_before(self, date: str, ref: str) -> str:
+        """The last commit on ``ref`` (first-parent line) before ``date`` (YYYY-MM-DD, UTC midnight)."""
+        sha = self._git("rev-list", "-1", "--first-parent", f"--before={date}T00:00:00Z", ref).strip()
+        if not sha:
+            raise ValueError(f"no commit before {date} on {ref}")
+        return sha
+
+    def commit_date(self, sha: str) -> str:
+        return iso_utc(self._git("show", "-s", "--format=%ct", sha).strip())
+
+    def ls_tree(self, commit: str) -> list[TreeEntry]:
+        out = subprocess.run(
+            ["git", "-C", str(self.path), "ls-tree", "-r", "-l", "-z", commit],
+            check=True, capture_output=True, timeout=600,
+        ).stdout
+        entries = []
+        for record in out.split(b"\0"):
+            if not record:
+                continue
+            meta, _, path = record.partition(b"\t")
+            mode, type_, blob, size = meta.split()
+            if type_ != b"blob" or mode == b"120000":
+                continue
+            entries.append(TreeEntry(path.decode("utf-8", errors="replace"), blob.decode(), int(size)))
+        entries.sort(key=lambda e: e.path)
+        return entries
+
+    def read_blob(self, blob: str) -> bytes:
+        """Content of one blob. Uses one long-lived ``git cat-file --batch`` process."""
+        if self._cat is None or self._cat.poll() is not None:
+            self._cat = subprocess.Popen(
+                ["git", "-C", str(self.path), "cat-file", "--batch"],
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            )
+        assert self._cat.stdin and self._cat.stdout
+        self._cat.stdin.write(blob.encode() + b"\n")
+        self._cat.stdin.flush()
+        header = self._cat.stdout.readline().split()
+        if len(header) < 3 or header[1] == b"missing":
+            raise KeyError(blob)
+        size = int(header[2])
+        data = self._cat.stdout.read(size)
+        self._cat.stdout.read(1)
+        return data
+
+    def read(self, commit: str, path: str) -> bytes:
+        return self.read_blob(f"{commit}:{path}")
+
+    def read_text(self, commit: str, path: str) -> str:
+        return self.read(commit, path).decode("utf-8", errors="replace")
+
+    def exists(self, commit: str, path: str) -> bool:
+        try:
+            self.read(commit, path)
+            return True
+        except KeyError:
+            return False
+
+    def log(self, ref: str, since: str | None = None, until_commit: str | None = None) -> Iterator[LogEntry]:
+        """Commits reachable from ``ref`` (or ``until_commit``), newest first, without merges, with numstat."""
+        sep, end = "\x1f", "\x1e"
+        fmt = sep.join(["%H", "%P", "%an", "%ae", "%at", "%s", "%b"]) + end
+        args = ["git", "-C", str(self.path), "log", "--no-merges", "--numstat", f"--format={end}{fmt}"]
+        if since:
+            args.append(f"--since={since}T00:00:00Z")
+        args.append(until_commit or ref)
+        proc = subprocess.Popen(args, stdout=subprocess.PIPE)
+        assert proc.stdout
+        data = proc.stdout.read().decode("utf-8", errors="replace")
+        proc.wait()
+        # layout: END header END numstat-lines END header END numstat-lines ...
+        chunks = data.split(end)
+        for i in range(1, len(chunks) - 1, 2):
+            fields = chunks[i].split(sep)
+            if len(fields) < 7:
+                continue
+            entry = LogEntry(
+                sha=fields[0].strip(), parents=fields[1].split(), author_name=fields[2],
+                author_email=fields[3], author_ts=int(fields[4]), subject=fields[5], body=fields[6].strip(),
+            )
+            for line in chunks[i + 1].splitlines():
+                parts = line.split("\t")
+                if len(parts) != 3:
+                    continue
+                added = int(parts[0]) if parts[0].isdigit() else 0
+                deleted = int(parts[1]) if parts[1].isdigit() else 0
+                entry.files.append((_rename_target(parts[2]), added, deleted))
+            yield entry
+
+    def close(self) -> None:
+        if self._cat and self._cat.poll() is None:
+            self._cat.stdin.close()  # type: ignore[union-attr]
+            self._cat.wait(timeout=10)
+        self._cat = None
+
+
+def _rename_target(path: str) -> str:
+    """numstat prints renames as "a/{old => new}/b" or "old => new". Return the new path."""
+    if " => " not in path:
+        return path
+    if "{" in path and "}" in path:
+        head, rest = path.split("{", 1)
+        middle, tail = rest.split("}", 1)
+        new = middle.split(" => ", 1)[1]
+        return (head + new + tail).replace("//", "/")
+    return path.split(" => ", 1)[1]

@@ -1,0 +1,26 @@
+# Reader roles and the question each of them asks without typing it.
+personas:
+  - persona_id: cto
+    title: CTO and management
+    implicit_question: What do I have to watch today? Is it getting better or worse?
+    levels: [4, 3]
+    top_n: 5
+    start_view: [fix_first, trend, module_lights]
+  - persona_id: developer
+    title: Developer
+    implicit_question: What is going on in my area? What did my changes cause? Who uses my module in a new way?
+    levels: [3, 2]
+    top_n: 10
+    start_view: [fix_first, new_usage, code]
+  - persona_id: newcomer
+    title: New to the team
+    implicit_question: How does the system hang together?
+    levels: [1]
+    top_n: 3
+    start_view: [module_map, hotspots]
+  - persona_id: architect
+    title: Architect
+    implicit_question: Where does the code deviate from the decisions?
+    levels: [3]
+    top_n: 10
+    start_view: [adr_timeline, drift_against_decisions, rule_violations]

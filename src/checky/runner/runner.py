@@ -1,0 +1,214 @@
+"""The runner: finds the thinkers, checks the catalogue, and runs one loop for all of them.
+
+Order is topological over the kinds each thinker reads and writes, ties broken by id.
+A thinker runs exactly once per input set. There is no cache: the board itself remembers
+in ``runs`` which input set a thinker has already processed.
+"""
+
+from __future__ import annotations
+
+import importlib
+import pkgutil
+import time
+import traceback
+from collections.abc import Callable
+from datetime import UTC, datetime
+from typing import Any
+
+from checky import kinds as kind_registry
+from checky.board.gate import WriteGate
+from checky.board.model import Frame, Note, content_hash
+from checky.board.store import Board
+from checky.config import RepoConfig, load_ranking
+from checky.gitrepo import GitRepo
+from checky.llm.gateway import BudgetExceeded, ModelGateway, ModelUnavailable, build_gateway
+from checky.runner.manifest import FRAME_TYPES, THINKER_TYPES, RunContext, Thinker
+
+
+class CatalogError(ValueError):
+    pass
+
+
+def discover() -> list[Thinker]:
+    """One instance of every Thinker subclass in the package ``checky.thinkers``."""
+    import checky.thinkers as package
+
+    found: dict[str, Thinker] = {}
+    for info in sorted(pkgutil.iter_modules(package.__path__), key=lambda i: i.name):
+        module = importlib.import_module(f"checky.thinkers.{info.name}")
+        for value in vars(module).values():
+            if isinstance(value, type) and issubclass(value, Thinker) and value is not Thinker and value.id:
+                if value.__module__ != module.__name__:
+                    continue
+                if value.id in found:
+                    raise CatalogError(f"thinker id {value.id} defined twice")
+                found[value.id] = value()
+    return [found[k] for k in sorted(found)]
+
+
+def check_catalog(thinkers: list[Thinker]) -> list[Thinker]:
+    """Validate the manifests and return the thinkers in run order. Raises on a cycle."""
+    producers: dict[str, list[str]] = {}
+    for t in thinkers:
+        if t.type not in THINKER_TYPES or t.frame not in FRAME_TYPES:
+            raise CatalogError(f"{t.id}: unknown type or frame")
+        for kind in t.produces:
+            if kind_registry.get(kind) is None:
+                raise CatalogError(f"{t.id} produces unknown kind {kind}")
+            producers.setdefault(kind, []).append(t.id)
+    by_id = {t.id: t for t in thinkers}
+    edges: dict[str, set[str]] = {t.id: set() for t in thinkers}
+    indegree = {t.id: 0 for t in thinkers}
+    for t in thinkers:
+        for c in t.consumes:
+            if kind_registry.get(c.kind) is None:
+                raise CatalogError(f"{t.id} consumes unknown kind {c.kind}")
+            if c.kind not in producers and not c.optional:
+                raise CatalogError(f"{t.id} needs kind {c.kind}, but no thinker writes it")
+            for p in producers.get(c.kind, []):
+                if p != t.id and t.id not in edges[p]:
+                    edges[p].add(t.id)
+                    indegree[t.id] += 1
+    order: list[Thinker] = []
+    ready = sorted(i for i, d in indegree.items() if d == 0)
+    while ready:
+        current = ready.pop(0)
+        order.append(by_id[current])
+        for nxt in sorted(edges[current]):
+            indegree[nxt] -= 1
+            if indegree[nxt] == 0:
+                ready.append(nxt)
+        ready.sort()
+    if len(order) != len(thinkers):
+        stuck = sorted(i for i, d in indegree.items() if d > 0)
+        raise CatalogError(f"the note kinds form a cycle between: {', '.join(stuck)}")
+    return order
+
+
+def resolve_frames(repo: RepoConfig, git: GitRepo) -> list[Frame]:
+    """The repo frame, one frame per configured snapshot (by date), and the pairs between them."""
+    frames = [Frame("repo", "repo", "repo")]
+    snaps: list[Frame] = []
+    for snap in repo.snapshots:
+        if snap.commit:
+            sha = git.rev_parse(snap.commit)
+        elif snap.before:
+            sha = git.commit_before(snap.before, repo.default_ref)
+        else:
+            sha = git.rev_parse(snap.ref or repo.default_ref)
+        snaps.append(Frame("snapshot", f"snap:{sha[:12]}", snap.label, commit=sha, date=git.commit_date(sha)))
+    snaps.sort(key=lambda f: (f.date or "", f.label))
+    frames.extend(snaps)
+    pairs = list(zip(snaps, snaps[1:], strict=False))
+    if len(snaps) > 2:
+        pairs.append((snaps[0], snaps[-1]))
+    for a, b in pairs:
+        if a.commit == b.commit:
+            continue
+        frames.append(
+            Frame("pair", f"pair:{a.commit[:12]}..{b.commit[:12]}", f"{a.label}..{b.label}", commit=b.commit,
+                  date=b.date, commit_from=a.commit, date_from=a.date, label_from=a.label, label_to=b.label)
+        )
+    return frames
+
+
+def visible_frames(frame: Frame, frames: list[Frame]) -> list[str] | None:
+    """Frame keys whose notes a run in ``frame`` may read. None means all."""
+    if frame.type == "repo":
+        return None
+    if frame.type == "snapshot":
+        return ["repo", frame.key] + [f.key for f in frames if f.type == "pair" and f.commit == frame.commit]
+    return ["repo", frame.key, f"snap:{frame.commit_from[:12]}", f"snap:{frame.commit[:12]}"]
+
+
+def now_iso() -> str:
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+class Runner:
+    def __init__(self, repo: RepoConfig, board: Board, *, gateway: ModelGateway | None = None,
+                 thinkers: list[Thinker] | None = None, max_stage: int = 5, only: set[str] | None = None,
+                 log: Callable[[str], None] = print):
+        self.repo, self.board, self.log = repo, board, log
+        self.git = GitRepo(repo.repo_path())
+        self.gateway = gateway or build_gateway()
+        self.gate = WriteGate(board)
+        self.order = check_catalog(thinkers if thinkers is not None else discover())
+        self.active = [t for t in self.order if t.stage <= max_stage and (only is None or t.id in only)]
+        self.frames = resolve_frames(repo, self.git)
+        self.settings: dict[str, Any] = {"ranking": load_ranking(repo)}
+        self.report: list[dict[str, Any]] = []
+
+    def run(self) -> list[dict[str, Any]]:
+        """Run until no thinker has a new input set. Returns one report line per executed run."""
+        attempted: set[str] = set()
+        for _ in range(10):
+            executed = 0
+            for thinker in self.active:
+                for frame in self.frames:
+                    if frame.type != thinker.frame:
+                        continue
+                    executed += self._maybe_run(thinker, frame, attempted)
+            if executed == 0:
+                break
+        self.git.close()
+        return self.report
+
+    def _gather(self, thinker: Thinker, frame: Frame) -> dict[str, list[Note]] | None:
+        visible = visible_frames(frame, self.frames)
+        inputs: dict[str, list[Note]] = {}
+        for c in thinker.consumes:
+            inputs[c.kind] = self.board.notes(c.kind, frames=visible)
+            if not inputs[c.kind] and not c.optional:
+                return None
+        return inputs
+
+    def _maybe_run(self, thinker: Thinker, frame: Frame, attempted: set[str]) -> int:
+        inputs = self._gather(thinker, frame)
+        if inputs is None:
+            return 0
+        ctx = RunContext(thinker=thinker, repo=self.repo, frame=frame, frames=self.frames, git=self.git,
+                         board=self.board, gate=self.gate, gateway=self.gateway, inputs=inputs,
+                         settings=self.settings, log=self.log)
+        input_ids = sorted(n.id for notes in inputs.values() for n in notes)
+        input_hash = content_hash(
+            {"thinker": thinker.id, "version": thinker.version, "frame": frame.key, "inputs": input_ids,
+             "fingerprint": thinker.fingerprint(ctx)}, 32)
+        run_id = "r_" + content_hash([thinker.id, thinker.version, frame.key, input_hash])
+        if run_id in attempted or self.board.find_done_run(thinker.id, thinker.version, frame.key, input_hash):
+            return 0
+        attempted.add(run_id)
+        started, t0 = now_iso(), time.monotonic()
+        self.board.start_run({"id": run_id, "thinker": thinker.id, "version": thinker.version, "type": thinker.type,
+                              "frame": frame.to_json(), "frame_key": frame.key, "input_hash": input_hash,
+                              "input_count": len(input_ids), "started_at": started})
+        status, error = "done", None
+        try:
+            thinker.run(ctx)
+        except ModelUnavailable as err:
+            status, error = "skipped", str(err)
+        except BudgetExceeded as err:
+            error = f"stopped early: {err}"  # what was produced so far still counts
+        except Exception as err:  # a failing thinker must not stop the others
+            status, error = "failed", f"{type(err).__name__}: {err}\n{traceback.format_exc(limit=6)}"
+        accepted: list[Note] = []
+        rejected = list(ctx.rejected)
+        if status == "done":
+            result = self.gate.submit(run_id=run_id, thinker_id=thinker.id, thinker_type=thinker.type,
+                                      thinker_level=thinker.level, frame_key=frame.key, recorded_at=started,
+                                      notes=ctx.notes, relations=ctx.relations, packs=ctx.packs)
+            accepted, rejected = result.accepted, rejected + result.rejected
+        self.board.finish_run(
+            run_id, status=status, finished_at=now_iso(), input_tokens=ctx.input_tokens,
+            output_tokens=ctx.output_tokens, cost_usd=round(ctx.cost_usd, 6),
+            model=",".join(sorted(ctx.models_used)) or None, output_ids=sorted(n.id for n in accepted),
+            rejected=[r.to_json() for r in rejected], error=error)
+        line = {"thinker": thinker.id, "frame": frame.label, "status": status, "notes": len(accepted),
+                "rejected": len(rejected), "seconds": round(time.monotonic() - t0, 2),
+                "input_tokens": ctx.input_tokens, "output_tokens": ctx.output_tokens,
+                "cost_usd": round(ctx.cost_usd, 6), "error": error}
+        self.report.append(line)
+        tail = f" ({error.splitlines()[0]})" if error else ""
+        self.log(f"{thinker.id:22} {frame.label:14} {status:8} {len(accepted):6} notes "
+                 f"{len(rejected):3} rejected {line['seconds']:8.2f}s{tail}")
+        return 1

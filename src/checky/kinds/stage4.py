@@ -1,0 +1,106 @@
+"""Kinds of build stage 4: CI and releases, scanner results, test map, API surface, answers."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from pydantic import Field
+
+from checky.kinds import KindSpec, Payload, register
+
+
+class CiRun(Payload):
+    run_id: int
+    workflow: str
+    conclusion: str  # success | failure | cancelled | ...
+    head_sha: str
+    created_at: str
+    event: str = ""
+    url: str = ""
+
+
+register(
+    KindSpec(
+        "ci.run", (0,), "event", CiRun, 4, "One CI run on the default branch.",
+        half_life_days=30, needs_locator=True, export=False,
+    )
+)
+
+
+class DeployEvent(Payload):
+    type: str  # release | deployment
+    name: str  # tag or environment
+    sha: str = ""
+    created_at: str
+    environment: str | None = None  # deployments only. A test environment is not production
+    url: str = ""
+
+
+register(
+    KindSpec(
+        "deploy.event", (0,), "event", DeployEvent, 4, "A release or an entry of the deployments API.",
+        half_life_days=90, needs_locator=True,
+    )
+)
+
+
+class ScanFinding(Payload):
+    tool: str
+    rule_id: str
+    severity: str = ""
+    message: str = ""
+    path: str = ""
+    line: int | None = None
+    package: str | None = None
+    advisory: str | None = None
+
+
+register(
+    KindSpec(
+        "scan.finding", (0,), "state", ScanFinding, 4, "One result of a third-party scanner (SARIF).",
+        needs_locator=True, export=False,
+    )
+)
+
+
+class CodeTestMap(Payload):
+    """Attachment: {"file_tests": {production path: [test paths]}}. A direct reference only:
+    a test file that imports or names the production file. No coverage measurement."""
+
+    tests: int
+    referenced_files: int
+    unreferenced_files: int
+
+
+register(KindSpec("code.test_map", (1,), "state", CodeTestMap, 4, "Which test refers to which file."))
+
+
+class ApiSurface(Payload):
+    """Attachment: {"endpoints": [{"method", "path", "file", "line", "handler", "module", "source"}]}.
+
+    source is annotation | spec.
+    """
+
+    commit: str
+    endpoints: int
+    by_module: dict[str, int] = Field(default_factory=dict)
+    by_source: dict[str, int] = Field(default_factory=dict)
+
+
+register(
+    KindSpec("api.surface", (1,), "state", ApiSurface, 4, "The HTTP endpoints at one snapshot.", export_attachment=True)
+)
+
+
+class Answer(Payload):
+    """The answer to a question: a view spec plus relations to every note it shows."""
+
+    question: str  # note id of the question
+    title: str
+    blocks: list[dict[str, Any]]
+    persona: str = ""
+    intent: str = ""
+    model: str = ""
+
+
+register(KindSpec("answer", (4,), "state", Answer, 4, "A view built for one question.", text_fields=("title",)))
