@@ -21,8 +21,9 @@ asleep is cute, but only after a long time.
 - A jump, a fright, a wave and a failure (happy, alarmed, waving, oops) play one cycle. Then he rests in a
   calmer drawing that loops: calm, attentive, calm, confused (`restingMood` in `lib/mascot.ts`). A sleepy
   place (an empty state) rests calm, so he looks asleep only when he sleeps.
-- Every 3 to 7 s (random) he does one small action of his own: a look (another drawing for 2 to 3 s,
-  sometimes to the other side), a turn, a weight shift, a small hop or squash.
+- Every 3 to 7 s (random) he does one small action of his own: a look (another drawing for 2 to 3.5 s,
+  sometimes to the other side) or a turn. A short motion of the body (a weight shift, a small hop or
+  squash) always comes with a look or a turn, so each action lasts a moment.
 - In his seat in the bar he mostly strolls: 60 to 120 px right of the seat, as far as the bar is free
   (16 px before the icon items), never left over the logo. He uses the walking drawing and faces where he
   goes, then pauses, looks, and strolls on or back. In a page place (the briefing hero), at a box and in the
