@@ -20,6 +20,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { VerdictCell } from "@/components/VerdictCell";
 import { applyingReviews } from "@/lib/applyReviews";
 import { detectorCap, getManifest, getNoteIndex, getNotes } from "@/lib/board";
+import { joinClauses, topList } from "@/lib/chartSummary";
 import { loadCoverage, loadDecisions, loadRejected, loadRules, ruleTotals, type Decision, type RuleInfo, type RuleTotals } from "@/lib/decisions";
 import { driftItems, driftVerdicts, listPairs, type DriftItem, type PairInfo, type Verdict } from "@/lib/drift";
 import { formatDate, formatInt, headSnapshot } from "@/lib/format";
@@ -61,7 +62,12 @@ function RuleSpark({ row }: { row: RuleRow }) {
   const last = checked.at(-1)?.totals;
   return (
     <span className="inline-flex items-center gap-3">
-      <span className="inline-flex h-8 items-end gap-1" role="img" aria-label={row.totals.map((entry) => `${entry.snapshot.label} ${entry.totals ? entry.totals.pairs : "not checked"}`).join(", ")}>
+      <span
+        className="inline-flex h-8 items-end gap-1"
+        role="img"
+        aria-label={row.totals.map((entry) => `${entry.snapshot.label} ${entry.totals ? entry.totals.pairs : "not checked"}`).join(", ")}
+        data-checky-data={joinClauses([`violations per snapshot: ${row.totals.map((entry) => `${entry.snapshot.label} ${entry.totals ? formatInt(entry.totals.pairs) : "not checked"}`).join(", ")}`])}
+      >
         {row.totals.map(({ snapshot, totals }) => (
           <i
             key={snapshot.frame}
@@ -91,8 +97,20 @@ function HistoryLine({ decisions, snapshots }: { decisions: readonly Decision[];
   const hi = Math.max(...times);
   const x = (date: string) => `${(((Date.parse(date) - lo) / Math.max(1, hi - lo)) * 92 + 4).toFixed(1)}%`;
   const labelled = dated.length <= MANY;
+  // What Checky reads of the line: how many decisions over which time, the busiest years, the drafts and the newest one.
+  const byDate = [...dated].sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+  const years = new Map<string, number>();
+  for (const decision of dated) years.set(decision.date.slice(0, 4), (years.get(decision.date.slice(0, 4)) ?? 0) + 1);
+  const drafts = dated.filter((decision) => decision.origin === "derived").length;
+  const newest = byDate.at(-1)!;
+  const data = joinClauses([
+    `${dated.length} ${dated.length === 1 ? "decision" : "decisions"} from ${monthOf(byDate[0]!.date)} to ${monthOf(newest.date)}`,
+    Math.max(...years.values()) > 1 ? `most in a year: ${topList([...years].map(([year, count]) => ({ name: year, value: count })), 2)}` : "",
+    `${drafts} of them drafts derived from the history`,
+    `newest: ${newest.title}`,
+  ]);
   return (
-    <div className={cn("relative", labelled ? "h-24" : "h-14")} aria-hidden="true">
+    <div className={cn("relative", labelled ? "h-24" : "h-14")} aria-hidden="true" data-checky-data={data}>
       <div className={cn("absolute inset-x-0 border-t border-border-strong", labelled ? "top-12" : "top-4")} />
       {snapshots.map((snapshot, index) => (
         <span

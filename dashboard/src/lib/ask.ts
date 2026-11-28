@@ -68,8 +68,9 @@ export function checkyRoot(): string {
  * Default: uv run checky ask <repo> <text> --persona <p> --json, in the repository root.
  * CHECKY_ASK_CMD replaces "uv run checky ask": a command line, or a JSON list of strings. The words
  * {repo}, {text} and {persona} are filled in; without {text} the default arguments are appended.
+ * `context` is what the user sees on the page (docs/adr/0300), passed as --context=<text>.
  */
-export function askCommand(repo: string, text: string, persona: Persona, save = false, owner = ""): Command {
+export function askCommand(repo: string, text: string, persona: Persona, save = false, owner = "", context = ""): Command {
   const root = checkyRoot();
   const custom = configured();
   const [program = "uv", ...rest] = custom ?? ["uv", "run", "checky", "ask"];
@@ -78,6 +79,8 @@ export function askCommand(repo: string, text: string, persona: Persona, save = 
   if (save) args.push("--save");
   // One word, so a login id that starts with a dash is not read as an option.
   if (owner) args.push(`--owner=${owner}`);
+  // One word as well: a page whose text starts with a dash stays the value of the option.
+  if (context) args.push(`--context=${context}`);
   return { program, args, cwd: root };
 }
 
@@ -138,16 +141,37 @@ function toResult(data: Record<string, unknown>): AskResult {
 
 const failure = (error: string): AskResult => ({ error, question: null, answer: null, notes: [], usage: null });
 
-/** Runs the command for one question. Never throws: a failure is a result with an error text. */
-export function runAsk(repo: string, text: string, persona: Persona, save = false, owner = ""): Promise<AskResult> {
-  const command = askCommand(repo, text, persona, save, owner);
+/**
+ * Runs the command for one question. Never throws: a failure is a result with an error text.
+ *
+ * The command prints its answer as one JSON line and then writes the export. The answer resolves as soon as
+ * that line is complete, so the asker does not wait for the export. The command keeps running until its
+ * export is written: the time limit stops only a command that has not answered yet (docs/adr/0299).
+ * `context` is what the user sees on the page (docs/adr/0300). `timeoutSeconds`: the Ask page waits
+ * ASK_TIMEOUT_SECONDS, Checky's chat less (docs/adr/0310).
+ */
+export function runAsk(repo: string, text: string, persona: Persona, save = false, owner = "", context = "", timeoutSeconds = ASK_TIMEOUT_SECONDS): Promise<AskResult> {
+  const command = askCommand(repo, text, persona, save, owner, context);
   return new Promise((resolve) => {
+    let answered = false;
+    let timedOut = false;
+    const stop = new AbortController();
+    const limit = setTimeout(() => {
+      timedOut = true;
+      stop.abort();
+    }, timeoutSeconds * 1000);
     // The program is named by the environment, so the bundler must not try to trace it.
-    execFile(
+    const child = execFile(
       /* turbopackIgnore: true */ command.program,
       command.args,
-      { cwd: command.cwd, env: askEnvironment(), timeout: ASK_TIMEOUT_SECONDS * 1000, maxBuffer: 32 * 1024 * 1024, shell: false, windowsHide: true },
+      { cwd: command.cwd, env: askEnvironment(), signal: stop.signal, maxBuffer: 32 * 1024 * 1024, shell: false, windowsHide: true },
       (error, stdout, stderr) => {
+        clearTimeout(limit);
+        if (answered) {
+          // The asker has the answer already. A failed export after it still belongs in the server log.
+          if (error) console.error(`[ask] "${command.program}" failed after its answer: ${firstLines(String(stderr)) || firstLines(error.message)}`);
+          return;
+        }
         const data = parseOutput(String(stdout));
         if (!error) {
           resolve(data ? toResult(data) : failure("The command finished, but it did not print a JSON object."));
@@ -156,8 +180,8 @@ export function runAsk(repo: string, text: string, persona: Persona, save = fals
         const code = (error as NodeJS.ErrnoException).code;
         if (code === "ENOENT") {
           resolve(failure(`The command "${command.program}" was not found, or its folder ${command.cwd} does not exist. Asking needs the Checky command line on this machine.`));
-        } else if (error.killed) {
-          resolve(failure(`The command gave no answer within ${ASK_TIMEOUT_SECONDS} seconds and was stopped.`));
+        } else if (timedOut) {
+          resolve(failure(`The command gave no answer within ${timeoutSeconds} seconds and was stopped.`));
         } else if (data && typeof data.error === "string" && data.error.length > 0) {
           resolve({ ...toResult(data), answer: null });
         } else {
@@ -166,6 +190,27 @@ export function runAsk(repo: string, text: string, persona: Persona, save = fals
         }
       },
     );
+    // An answer without an error resolves at once. Everything else waits for the end of the command, so an
+    // error keeps the meaning its exit code gives it.
+    let pending = "";
+    child.stdout?.on("data", (chunk: string | Buffer) => {
+      if (answered) return;
+      pending += String(chunk);
+      let end = pending.indexOf("\n");
+      while (end >= 0) {
+        const line = pending.slice(0, end).trim();
+        pending = pending.slice(end + 1);
+        const data = line.startsWith("{") ? parseOutput(line) : null;
+        const result = data ? toResult(data) : null;
+        if (result && result.error === null) {
+          answered = true;
+          clearTimeout(limit);
+          resolve(result);
+          return;
+        }
+        end = pending.indexOf("\n");
+      }
+    });
   });
 }
 

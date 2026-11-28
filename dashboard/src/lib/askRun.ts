@@ -5,10 +5,11 @@ import { randomBytes } from "node:crypto";
 import { headers } from "next/headers";
 
 import { recallResult, rememberResult, runAsk, type AskResult, type AskUsage } from "./ask";
-import { MAX_QUESTION_LENGTH, cleanQuestion, questionProblem } from "./askLimits";
+import { questionProblem } from "./askLimits";
 import { isBusy, limitAsk, MAX_ASKS_PER_REPO } from "./askThrottle";
 import { authEnabled, recordOwner, type Viewer } from "./auth";
 import { getNote, getNotesById, listRepos } from "./board";
+import { MAX_BOX_CONTEXT, MAX_PAGE_CONTEXT } from "./checkyPage";
 import type { DecisionBounds } from "./decisions";
 import { rec, recList, str, strList, type Dict } from "./payload";
 import type { Persona } from "./persona";
@@ -21,7 +22,17 @@ import { canAsk, currentViewer, questionVisible } from "./viewer";
 
 export type QuestionRun =
   | { ok: true; answer: Note; result: AskResult }
-  | { ok: false; error: string; usage: AskUsage | null };
+  | {
+      ok: false;
+      error: string;
+      usage: AskUsage | null;
+      /**
+       * Set when the command ran and gave no answer: a reason that is not the user's (no completed analysis,
+       * a time limit, a model or budget stop). The chat answers quickly instead (docs/adr/0310). Not set for
+       * a refusal the user should read: login, role, the text, a busy repository, a limit.
+       */
+      failed?: { ref: string; detail: string };
+    };
 
 // Limits of the public dashboard (docs/adr/0228). A login is one browser; anyone can make several
 // logins, so the limits for all logins together bound the cost, and the spending limit of the gateway
@@ -41,19 +52,23 @@ function seconds(ms: number): number {
 
 /**
  * Checks and runs one question: login, role, the text, the repository, a busy repository, the limits,
- * the command and the owner of its notes. `sent` is the text the command gets when it is not the typed
- * one (a question about a box); the typed text is checked first, so an error names what the user typed.
+ * the command and the owner of its notes. `context` is what the user sees on the page (questionContext),
+ * sent beside the question and not inside its 500 characters (docs/adr/0300).
  */
-export async function runQuestion(repo: string, typed: string, persona: Persona, options: { save?: boolean; sent?: string } = {}): Promise<QuestionRun> {
+export async function runQuestion(
+  repo: string,
+  typed: string,
+  persona: Persona,
+  options: { save?: boolean; context?: string; timeoutSeconds?: number } = {},
+): Promise<QuestionRun> {
   // The role is checked here, not only by hiding the form: an action can be called without the page.
   const viewer = await currentViewer();
   if (!viewer) return { ok: false, error: "Your login has expired. Log in again.", usage: null };
   if (!canAsk(viewer.role)) return { ok: false, error: "This login can read answers, but it cannot ask.", usage: null };
   const save = viewer.role === "admin" && options.save === true;
 
-  const problem = questionProblem(typed) ?? (options.sent === undefined ? null : questionProblem(options.sent));
+  const problem = questionProblem(typed);
   if (problem) return { ok: false, error: problem, usage: null };
-  const text = options.sent ?? typed;
   if (!(await listRepos()).some((entry) => entry.name === repo)) {
     return { ok: false, error: "This repository is not in the export.", usage: null };
   }
@@ -76,13 +91,16 @@ export async function runQuestion(repo: string, typed: string, persona: Persona,
     for (const [key, limit, windowMs] of checks) hit(key, limit, windowMs);
   }
 
-  const result = await limitAsk(repo, () => runAsk(repo, text, persona, save, authEnabled() ? viewer.sub : ""));
+  const result = await limitAsk(repo, () => runAsk(repo, typed, persona, save, authEnabled() ? viewer.sub : "", options.context ?? "", options.timeoutSeconds));
   if (typeof result === "string") return { ok: false, error: result, usage: null };
   // The question belongs to this login even when it got no answer, so the login sees it in its list.
   const owned = [result.question?.id, result.answer?.id].filter((id): id is string => Boolean(id));
   if (authEnabled() && owned.length > 0) recordOwner(viewer.sub, owned);
   if (result.error !== null || !result.answer) {
-    return { ok: false, error: publicError(viewer.role, result.error ?? "The command returned no answer."), usage: result.usage };
+    const detail = result.error ?? "The command returned no answer.";
+    const ref = randomBytes(4).toString("hex");
+    console.error(`[ask ${ref}] ${detail}`);
+    return { ok: false, error: publicError(viewer.role, detail, ref), usage: result.usage, failed: { ref, detail } };
   }
   rememberResult(repo, result);
   return { ok: true, answer: result.answer, result };
@@ -90,17 +108,15 @@ export async function runQuestion(repo: string, typed: string, persona: Persona,
 
 /**
  * The text of a failed question for the browser. On the public dashboard only admins see the details:
- * they can name paths, commands or limits of the server. The details go to the server log.
+ * they can name paths, commands or limits of the server. The details are in the server log under `ref`.
  */
-function publicError(role: string, detail: string): string {
+function publicError(role: string, detail: string, ref: string): string {
   if (!authEnabled() || role === "admin") return detail;
-  const ref = randomBytes(4).toString("hex");
-  console.error(`[ask ${ref}] ${detail}`);
   return `The question could not be answered right now (reference ${ref}). Try again in a minute.`;
 }
 
 // ---------------------------------------------------------------------------
-// A question about a box
+// What the user sees on the page
 // ---------------------------------------------------------------------------
 
 export interface BoxContext {
@@ -118,32 +134,39 @@ function cut(text: string, room: number): string {
 }
 
 /**
- * The text the command gets for a question about a box: the box first, then the question. It stays
- * within the length of a question. The context is cut first, then the title; the question never is.
+ * The first words of the box section. answer.agent searches with that section, up to its first blank
+ * line, as it searched with the box text when it was part of the question. Same text as BOX_MARK in
+ * src/checky/thinkers/answer_agent.py.
  */
-export function boxQuestion(question: string, box: BoxContext): string {
-  const title = cleanQuestion(box.title);
-  const context = cleanQuestion(box.context);
-  const page = cleanQuestion(box.page);
-  const where = page ? ` on the ${page} page` : "";
-  const tail = ` Question: ${question}`;
-  const shows = (text: string) => (text ? `, which shows: ${text}${/[.!?]$/.test(text) ? "" : "."}` : ".");
-  const build = (name: string, text: string) => `About the box "${name}"${where}${shows(text)}${tail}`;
-  if (!title) return question;
+const BOX_MARK = "The user asks about the box";
 
-  const full = build(title, context);
-  if (full.length <= MAX_QUESTION_LENGTH) return full;
-  // Room for the context once everything else is there; below 40 characters it says nothing useful.
-  const room = MAX_QUESTION_LENGTH - build(title, "").length - ", which shows: ".length;
-  const shorter = build(title, cut(context, room));
-  if (room >= 40 && shorter.length <= MAX_QUESTION_LENGTH) return shorter;
-  const bare = build(title, "");
-  if (bare.length <= MAX_QUESTION_LENGTH) return bare;
-  const titleRoom = MAX_QUESTION_LENGTH - build("", "").length;
-  return titleRoom >= 12 ? build(cut(title, titleRoom), "") : question;
+/** Text from the browser as lines: no control characters, no blank lines, at most `limit` characters. */
+function contextLines(value: unknown, limit: number): string {
+  if (typeof value !== "string") return "";
+  const lines = value
+    .replace(/[\u0000-\u0009\u000b-\u001f\u007f]+/g, " ")
+    .split("\n")
+    .map((line) => line.replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+  return cut(lines.join("\n"), limit);
 }
 
-/** The typed question inside a text built by boxQuestion, or null for any other text. */
+/**
+ * The context of a question: the box it is about first, when there is one, then the page. The box section
+ * ends at the first blank line. At most MAX_PAGE_CONTEXT characters; the page is cut, the box is not.
+ */
+export function questionContext(page: unknown, box: BoxContext | null): string {
+  const shown = box ? contextLines(box.context, MAX_BOX_CONTEXT) : "";
+  const head = box ? `${BOX_MARK} "${box.title}"${box.page ? ` on the page ${box.page}` : ""}.${shown ? ` It shows:\n${shown}` : ""}` : "";
+  const room = MAX_PAGE_CONTEXT - (head ? head.length + 2 : 0);
+  const rest = room >= 40 ? contextLines(page, room) : "";
+  return [head, rest].filter(Boolean).join("\n\n");
+}
+
+/**
+ * The typed question inside the text of an older question about a box, which carried the box in its text
+ * ('About the box "..." Question: ...'), or null for any other text.
+ */
 export function typedOfBox(text: string): string | null {
   if (!text.startsWith('About the box "')) return null;
   const at = text.lastIndexOf(" Question: ");

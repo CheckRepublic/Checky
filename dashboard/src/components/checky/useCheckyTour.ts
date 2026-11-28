@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 
 import { describeBox, findBoxes, mainBox } from "@/lib/checkyBoxes";
+import { THINKING_LINE } from "@/lib/checkyExplainClient";
 import { PAGE_LINES, tourStops, type TourNav } from "@/lib/checkyGuide";
-import { MARK_BOARD, pickLine, type LineFacts } from "@/lib/checkyLines";
+import { MARK_BOARD, MARK_WRITTEN, pickLine, type LineFacts } from "@/lib/checkyLines";
 
+import { askLine } from "./explainBox";
 import type { BubbleChip, CheckyApi, CheckyPage } from "./types";
 
 export interface CheckyTour {
@@ -23,11 +25,13 @@ const FIND_MS = 1000;
 const DRAG_AFTER = 6;
 /** Room above a box that is scrolled to, for his bubble. */
 const ROOM_ABOVE = 96;
+/** How many of the next walk stops get their line while he shows one, so Next is instant. */
+const AHEAD = 2;
 
 /** One stop: a tab he presses and the box of its page, or a box of this page (a walk). */
 interface Stop {
   nav: TourNav | null;
-  /** What he says there. null: the line of the box (describeBox). */
+  /** The count of the route for this stop, said before the model line. null: none (a walk, no count). */
   line: string | null;
   box: HTMLElement | null;
 }
@@ -60,6 +64,8 @@ function createTour(api: CheckyApi, setActive: (active: boolean) => void) {
   /** Counts every step of the tour, so a chip or an arrival of an older step does nothing. */
   let step = 0;
   let watch = 0;
+  /** He shows the thinking drawing while the line of a stop is on its way. */
+  let pondering = false;
   const said: { tourStart: string | null; tourNext: string | null; tourEnd: string | null } = { tourStart: null, tourNext: null, tourEnd: null };
 
   const line = (moment: "tourStart" | "tourNext" | "tourEnd", facts?: LineFacts): string => {
@@ -68,8 +74,21 @@ function createTour(api: CheckyApi, setActive: (active: boolean) => void) {
     return text;
   };
 
+  const think = () => {
+    pondering = true;
+    api.setMood("thinking");
+  };
+
+  /** Back to the mood of his place. A drawing set before a walk would come back after it. */
+  const calm = () => {
+    if (!pondering) return;
+    pondering = false;
+    api.setMood(null);
+  };
+
   const end = () => {
     step += 1;
+    calm();
     window.clearInterval(watch);
     running = false;
     paused = false;
@@ -103,6 +122,7 @@ function createTour(api: CheckyApi, setActive: (active: boolean) => void) {
   /** Its bubble was closed (Escape, a click outside, a click on him): the stop waits, in the dark. */
   const pause = () => {
     step += 1;
+    calm();
     window.clearInterval(watch);
     paused = true;
     waiting = false;
@@ -150,6 +170,14 @@ function createTour(api: CheckyApi, setActive: (active: boolean) => void) {
     if (stop.nav) await nextFrame();
     const box = stop.nav ? await pageBox(mine) : walkBox(stop);
     if (step !== mine) return;
+    // The line is asked now, so it is on its way while he walks; the next walk stops too.
+    if (box) askLine(box);
+    if (!stop.nav) {
+      for (const next of stops.slice(at + 1, at + 1 + AHEAD)) {
+        const element = walkBox(next);
+        if (element) askLine(element);
+      }
+    }
     if (box) {
       bring(box);
       api.spotlight(box);
@@ -189,10 +217,32 @@ function createTour(api: CheckyApi, setActive: (active: boolean) => void) {
         },
       });
     }
-    const text = stop.line ?? (box ? describeBox(box).line : stop.nav ? PAGE_LINES[stop.nav] : "");
-    // The focus goes to "Next", so the tour can be walked with the Enter key. Only the counts of the route
+    // Without a model line: the count of the route, else the line of the box. Only the counts of the route
     // are from the board alone; the line of a box may quote its model text (a headline, a tile title).
-    api.openBubble({ text, mark: stop.line ? MARK_BOARD : undefined, field: false, chips }, { focus: true });
+    const fallback = stop.line ?? (box ? describeBox(box).line : stop.nav ? PAGE_LINES[stop.nav] : "");
+    const fallbackMark = stop.line ? MARK_BOARD : undefined;
+    // The model says what the box means (docs/adr/0305); the count of the route stays in front, as it adds facts.
+    const explained = (model: string) => (stop.line ? `${stop.line} ${model}` : model);
+    const ask = box ? askLine(box) : null;
+    let text = fallback;
+    let mark = fallbackMark;
+    if (ask?.ready) {
+      text = explained(ask.ready);
+      mark = MARK_WRITTEN;
+    } else if (ask) {
+      text = stop.line ? `${stop.line} ${THINKING_LINE}` : THINKING_LINE;
+      think();
+    }
+    // The focus goes to "Next", so the tour can be walked with the Enter key.
+    api.openBubble({ text, mark, field: false, chips }, { focus: true });
+    if (ask && !ask.ready) {
+      void ask.line.then((model) => {
+        if (step !== mine) return;
+        calm();
+        // No line within WAIT_MS, or it failed: the line of the box, so he never goes silent.
+        api.sceneLine(model ? explained(model) : fallback, model ? MARK_WRITTEN : fallbackMark);
+      });
+    }
     // The bubble tells nobody when Escape or a click outside closes it, so the tour looks for itself.
     // It may open a moment late: only a bubble that was open and is closed pauses the tour.
     let seen = false;
@@ -205,6 +255,7 @@ function createTour(api: CheckyApi, setActive: (active: boolean) => void) {
   /** Goes to stop `from`, or on in `direction` to the first one whose item is in the page. */
   function go(from: number, direction: 1 | -1, say?: () => void) {
     step += 1;
+    calm();
     window.clearInterval(watch);
     paused = false;
     setActive(true);
@@ -279,6 +330,8 @@ function createTour(api: CheckyApi, setActive: (active: boolean) => void) {
     if (boxes.length === 0) return;
     end();
     stops = boxes.map((box) => ({ nav: null, line: null, box }));
+    // The first stops get their lines while he says the lead line and walks there.
+    for (const stop of stops.slice(0, AHEAD)) if (stop.box) askLine(stop.box);
     kind = "walk";
     running = true;
     visit = api.page().visit;

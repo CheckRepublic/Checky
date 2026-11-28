@@ -272,7 +272,32 @@ async function loadManifest(repo: string): Promise<Manifest | null> {
           .filter(isRecord)
           .map((item) => ({ what: asString(item.what), reason: asString(item.reason), kind: asString(item.kind), summary: asString(item.summary) })),
         current: run.current !== false,
+        started_at: asString(run.started_at),
+        finished_at: asString(run.finished_at),
+        round: typeof run.round === "string" ? run.round : null,
       })),
+    rounds: asArray(data.rounds)
+      .filter(isRecord)
+      .map((round) => ({ id: asString(round.id), source: asString(round.source), started_at: asString(round.started_at), finished_at: asString(round.finished_at) })),
+    levels: parseCatalogue(data).levels,
+    sources: parseCatalogue(data).sources,
+    backups: asArray(data.backups)
+      .filter(isRecord)
+      .map((item) => ({ id: asString(item.id), set_aside_at: asString(item.set_aside_at) })),
+    budget: Object.fromEntries(
+      Object.entries(isRecord(data.budget) ? data.budget : {})
+        .filter((entry): entry is [string, Record<string, unknown>] => isRecord(entry[1]))
+        .map(([provider, item]) => [
+          provider,
+          {
+            budget_usd: asNumber(item.budget_usd),
+            limit_usd: asNumber(item.limit_usd),
+            per_day_usd: typeof item.per_day_usd === "number" ? item.per_day_usd : null,
+            spent_usd: asNumber(item.spent_usd),
+            spent_today_usd: asNumber(item.spent_today_usd),
+          },
+        ]),
+    ),
     usage: {
       input_tokens: asNumber(usage.input_tokens),
       output_tokens: asNumber(usage.output_tokens),
@@ -314,6 +339,19 @@ function headSource(value: unknown): Manifest["head_source"] {
   };
 }
 
+/** The catalogue as the export or `checky catalog --pipeline` states it: thinkers, levels, first inputs. */
+export function parseCatalogue(data: Record<string, unknown>): Pick<Manifest, "levels" | "sources"> & { thinkers: NonNullable<Manifest["thinkers"]> } {
+  return {
+    thinkers: catalogThinkers(asArray(data.thinkers)),
+    levels: asArray(data.levels)
+      .filter(isRecord)
+      .map((level) => ({ level: asNumber(level.level), name: asString(level.name) })),
+    sources: asArray(data.sources)
+      .filter(isRecord)
+      .map((source) => ({ name: asString(source.name), thinkers: asArray(source.thinkers).filter((id): id is string => typeof id === "string") })),
+  };
+}
+
 function catalogThinkers(value: unknown[]): NonNullable<Manifest["thinkers"]> {
   return value
     .filter(isRecord)
@@ -322,6 +360,14 @@ function catalogThinkers(value: unknown[]): NonNullable<Manifest["thinkers"]> {
       id: item.id as string,
       type: item.type as NonNullable<Manifest["thinkers"]>[number]["type"],
       model_use: typeof item.model_use === "string" && item.model_use.length > 0 ? item.model_use : null,
+      level: asNumber(item.level),
+      frame: asString(item.frame),
+      detail: asString(item.detail),
+      version: asString(item.version),
+      consumes: asArray(item.consumes)
+        .filter(isRecord)
+        .map((need) => ({ kind: asString(need.kind), optional: need.optional === true })),
+      produces: asArray(item.produces).filter((kind): kind is string => typeof kind === "string"),
     }));
 }
 

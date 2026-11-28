@@ -7,9 +7,10 @@ on:
   workflow_dispatch:
 
 # A new push to a pull request stops the old run. On main a run is never stopped, so a deploy does not end
-# halfway, and the runs deploy in the order of their commits.
+# halfway. A manual run has a group of its own: the run of a merge neither delays it nor, while it waits,
+# cancels it (docs/adr/0304).
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -46,10 +47,10 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
-      - run: pnpm test:ask
+      - run: pnpm test:ask-regression
 
   # The image of deploy/Dockerfile is built once here. The smoke test runs this image, and on main the same
-  # image goes to GHCR and to the server (docs/adr/0271).
+  # image goes to GHCR, and in a manual run also to the server (docs/adr/0271, 0304).
   image:
     runs-on: ubuntu-latest
     permissions:
@@ -93,11 +94,12 @@ jobs:
           docker push "$IMAGE"
           docker logout ghcr.io
 
-  # After every job is green on main: the server pulls the image of this commit (docs/adr/0227). It gets only
-  # the commit and a read-only token valid for this job.
+  # Only a manual run of CI on main deploys, not a merge (docs/adr/0304): Actions, CI, "Run workflow" on main,
+  # or `gh workflow run ci.yml --ref main`. After every job is green, the server pulls the image of this commit
+  # (docs/adr/0227). It gets only the commit and a read-only token valid for this job.
   deploy:
     needs: [python, dashboard, image]
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     environment: production
     concurrency:

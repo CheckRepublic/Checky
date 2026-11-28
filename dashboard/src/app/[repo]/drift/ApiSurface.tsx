@@ -17,6 +17,7 @@ const NO_MODULE = "(no module)";
 const API_CHANGE = {
   api_added: "added",
   api_removed: "removed",
+  api_path_changed: "path changed",
   api_changed: "moved",
 } as const;
 
@@ -24,8 +25,11 @@ interface ApiModule {
   module: string;
   added: number;
   removed: number;
+  pathChanged: number;
   moved: number;
 }
+
+const differences = (row: ApiModule) => row.added + row.removed + row.pathChanged + row.moved;
 
 interface ApiSurfaceProps {
   state: DriftState;
@@ -42,7 +46,7 @@ interface ApiSurfaceProps {
   surfaceAfter?: Note;
 }
 
-/** Endpoints added, removed and moved between the two snapshots, by module and then one by one. */
+/** Endpoints added, removed, with another path and moved between the two snapshots, by module and then one by one. */
 export function ApiSurface({ state, pair, github, items, total, exact, unresolved, surfaceBefore, surfaceAfter }: ApiSurfaceProps) {
   const { repo, show: open, api: apiModule } = state;
   const coverage = shownCount(items.length, total);
@@ -52,14 +56,15 @@ export function ApiSurface({ state, pair, github, items, total, exact, unresolve
     const key = moduleOf(item);
     let entry = byModule.get(key);
     if (!entry) {
-      entry = { module: key, added: 0, removed: 0, moved: 0 };
+      entry = { module: key, added: 0, removed: 0, pathChanged: 0, moved: 0 };
       byModule.set(key, entry);
     }
     if (item.type === "api_added") entry.added++;
     else if (item.type === "api_removed") entry.removed++;
+    else if (item.type === "api_path_changed") entry.pathChanged++;
     else entry.moved++;
   }
-  const modules = [...byModule.values()].sort((a, b) => b.added + b.removed + b.moved - (a.added + a.removed + a.moved) || a.module.localeCompare(b.module));
+  const modules = [...byModule.values()].sort((a, b) => differences(b) - differences(a) || a.module.localeCompare(b.module));
   const moduleRows = open === "api" ? modules : modules.slice(0, API_MODULES);
   const moduleCoverage = shownCount(moduleRows.length, modules.length);
   const rows = items
@@ -71,6 +76,7 @@ export function ApiSurface({ state, pair, github, items, total, exact, unresolve
     { id: "module", header: "Module", headerClassName: "w-[34%]", cell: (row) => <span className="font-mono text-xs">{row.module}</span> },
     { id: "added", header: "Added", numeric: true, cell: (row) => (row.added ? formatInt(row.added) : zero) },
     { id: "removed", header: "Removed", numeric: true, cell: (row) => (row.removed ? formatInt(row.removed) : zero) },
+    { id: "pathChanged", header: "Path changed", numeric: true, cell: (row) => (row.pathChanged ? formatInt(row.pathChanged) : zero) },
     { id: "moved", header: "Moved", numeric: true, cell: (row) => (row.moved ? formatInt(row.moved) : zero) },
     {
       id: "open",
@@ -82,7 +88,7 @@ export function ApiSurface({ state, pair, github, items, total, exact, unresolve
           </AppLink>
         ) : (
           <AppLink href={driftHref(state, { api: row.module }, "api-endpoints")} className={linkSmall}>
-            Show {formatInt(row.added + row.removed + row.moved)}
+            Show {formatInt(differences(row))}
           </AppLink>
         ),
     },
@@ -98,21 +104,31 @@ export function ApiSurface({ state, pair, github, items, total, exact, unresolve
     {
       id: "endpoint",
       header: "Endpoint",
-      cell: (item) => (
-        <NoteLink repo={repo} id={item.note.id} className="font-mono text-xs [overflow-wrap:anywhere]">
-          <b className="font-semibold">{str(item.measures.method)}</b> {str(item.measures.path) || item.title}
-        </NoteLink>
-      ),
+      cell: (item) => {
+        const before = str(item.measures.path_before);
+        return (
+          <span className="flex min-w-0 flex-col items-start gap-0.5">
+            <NoteLink repo={repo} id={item.note.id} className="font-mono text-xs [overflow-wrap:anywhere]">
+              <b className="font-semibold">{str(item.measures.method)}</b> {str(item.measures.path) || item.title}
+            </NoteLink>
+            {before ? <span className={`${measureClass} [overflow-wrap:anywhere]`}>before: {before}</span> : null}
+          </span>
+        );
+      },
     },
     {
       id: "handler",
       header: "Handler",
       cell: (item) => {
         const before = str(item.measures.handler_before);
+        // an endpoint with another path keeps its handler: only the file can differ, when the class moved
+        const fileBefore = str(item.measures.file_before);
+        const movedFile = !before && fileBefore && fileBefore !== str(item.measures.file);
         return (
           <span className="flex min-w-0 flex-col items-start gap-0.5">
             <span className="font-mono text-xs">{str(item.measures.handler) || "unknown"}</span>
-            {before ? <span className={measureClass}>before: {before} in {tail(str(item.measures.file_before), 1)}</span> : null}
+            {before ? <span className={measureClass}>before: {before} in {tail(fileBefore, 1)}</span> : null}
+            {movedFile ? <span className={measureClass}>before in {tail(fileBefore, 3)}</span> : null}
           </span>
         );
       },
@@ -137,7 +153,7 @@ export function ApiSurface({ state, pair, github, items, total, exact, unresolve
           ? `${formatInt(num(surfaceBefore.payload.endpoints) ?? 0)} endpoints at ${pair.fromLabel}, ${formatInt(num(surfaceAfter.payload.endpoints) ?? 0)} at ${pair.toLabel}`
           : "Endpoints added, removed and moved"
       }
-      info="Endpoints are compared by method and path. A renamed path counts as one removed and one added endpoint."
+      info="Endpoints are compared by method and path. An endpoint whose path changed while its method and handler stayed is listed once, with the path before."
       id="api"
       flush
     >
@@ -145,7 +161,7 @@ export function ApiSurface({ state, pair, github, items, total, exact, unresolve
         <p className="px-5 pb-4 text-[13px] text-muted-foreground">
           {coverage ||
             (surfaceBefore && surfaceAfter
-              ? "No endpoints with resolved paths were added, removed or moved in this pair."
+              ? "No endpoints with resolved paths were added, removed, moved or given another path in this pair."
               : "The export holds no list of endpoints for both snapshots, so endpoints are not compared.")}
         </p>
       ) : (

@@ -20,11 +20,12 @@ from checky.board.store import Board
 from checky.commands.fetch import WHAT, Transport, make_transport, run_fetch
 from checky.commands.review import FIRST_STEP, apply_mode
 from checky.config import RepoConfig, board_path, load_repo
-from checky.export import export_board, results_dir
+from checky.export import export_board, exported_with_other_code, results_dir, status_path
 from checky.gitrepo import GitRepo
 from checky.llm.gateway import ModelGateway, ModelUnavailable, build_gateway
 from checky.reviews import affected, waiting
 from checky.runner.runner import Runner
+from checky.runner.status import StatusFile
 
 
 def clone_url(github: str) -> str:
@@ -75,23 +76,26 @@ def held_for_reviews(cfg: RepoConfig, store: Board, runner: Runner) -> set[str]:
 
 
 def cycle(cfg: RepoConfig, board_file: Path, gateway: ModelGateway, *, results: Path | None = None,
-          say: Callable[[str], None] = print) -> bool:
-    """Run every thinker that has new input. Returns True when the export was written."""
+          say: Callable[[str], None] = print, source: str = "watch", interval: int | None = None) -> bool:
+    """Run every thinker that has new input. Returns True when the export was written.
+
+    ``interval``: seconds until the next round, for the status file. None for a round that stands alone."""
+    told = {"source": source, "status": StatusFile(status_path(cfg.name, results), interval=interval)}
     with board_lock(board_file, lambda: say(f"Waiting for another command on {cfg.name}.")), \
             closing(Board(board_file)) as store:
-        runner = Runner(cfg, store, gateway=gateway, log=say)
+        runner = Runner(cfg, store, gateway=gateway, log=say, **told)
         held = held_for_reviews(cfg, store, runner)
         if held:
             # verdicts wait and the repository has not moved: what stands behind the decisions stays as it is
             # until someone asks for it or a new commit comes (docs/adr/0270)
             runner.git.close()
-            runner = Runner(cfg, store, gateway=gateway, log=say, only={t.id for t in runner.order} - held)
+            runner = Runner(cfg, store, gateway=gateway, log=say, only={t.id for t in runner.order} - held, **told)
             say(f"{waiting(store)['pending']} reviewed decisions wait: the thinkers behind them run with the next "
                 "commit, or with checky apply-reviews")
         store.set_meta("repo", cfg.name)
         report = runner.run()
         manifest = (results or results_dir()) / cfg.name / "manifest.json"
-        if not runner.changed and manifest.exists():
+        if not runner.changed and not exported_with_other_code(manifest):
             return False
         failed = sum(r["status"] == "failed" for r in report)
         say(f"{len(report)} runs, {failed} failed, cost {sum(r['cost_usd'] for r in report):.4f} USD, "
@@ -113,6 +117,7 @@ def register(app: typer.Typer) -> None:
                                             "history_since again, about 15 minutes on Kafka."),
         llm: str | None = typer.Option(None, help="off | fake | live. Default: live when a key is set, else off."),
         results: Path | None = typer.Option(None, help="Folder for the export. Default: ./results"),
+        once: bool = typer.Option(False, help="One round with a fetch of every source, then end."),
     ) -> None:
         """Keep the boards and the exports up to date until the command is stopped."""
         configs = [load_repo(repo) for repo in repos]
@@ -133,7 +138,10 @@ def register(app: typer.Typer) -> None:
                         if cfg.name not in last or time.monotonic() - last[cfg.name] >= every:
                             last[cfg.name] = time.monotonic()
                             fetch(cfg, typer.echo)
-                    cycle(cfg, board_path(cfg.name), gateway, results=results, say=typer.echo)
+                    cycle(cfg, board_path(cfg.name), gateway, results=results, say=typer.echo,
+                          source="once" if once else "watch", interval=None if once else interval)
                 except Exception as err:  # one bad round must not end the watch: the next one tries again
                     typer.echo(f"{cfg.name}: round failed: {type(err).__name__}: {err}", err=True)
+            if once:
+                return
             time.sleep(interval)

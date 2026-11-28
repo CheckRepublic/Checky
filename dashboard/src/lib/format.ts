@@ -105,3 +105,13 @@ const COMPACT = new Intl.NumberFormat("en-US", { notation: "compact", compactDis
 export function formatCompact(value: number): string {
   return COMPACT.format(value);
 }
+
+/** "0.4 s", "12 s", "3 min 20 s", "1 h 05 min". Empty when the time is not known. */
+export function formatSeconds(seconds: number | null): string {
+  if (seconds === null) return "";
+  if (seconds < 10) return `${seconds.toFixed(1)} s`;
+  if (seconds < 60) return `${Math.round(seconds)} s`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes} min ${String(Math.round(seconds % 60)).padStart(2, "0")} s`;
+  return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")} min`;
+}

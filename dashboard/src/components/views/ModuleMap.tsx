@@ -5,6 +5,7 @@ import { Chip } from "@/components/Chip";
 import { DataTable, type Column } from "@/components/DataTable";
 import { NoteLink } from "@/components/NoteLink";
 import { getManifest } from "@/lib/board";
+import { counted, joinClauses, topList } from "@/lib/chartSummary";
 import { formatInt } from "@/lib/format";
 import { getModuleGraph } from "@/lib/graph";
 import { findingsHref, moduleHref } from "@/lib/links";
@@ -102,8 +103,24 @@ export async function ModuleMap({ repo, snapshot, frame, highlight = [], initial
     },
   ];
 
+  // What Checky reads of the map: its cycles, its heaviest dependency, the most used modules and the ones with most findings.
+  const cycles = graph.cycles;
+  const heaviest = [...graph.edges].sort((a, b) => b.weight - a.weight || a.src.localeCompare(b.src))[0];
+  const withFindings = data.nodes.filter((node) => node.findings > 0);
+  const summary = joinClauses([
+    cycles.length === 0
+      ? `${counted(graph.modules.length, "module")}, no cycle`
+      : cycles.length === 1
+        ? `${cycles[0]!.length} of ${counted(graph.modules.length, "module")} in one cycle`
+        : `${cycles.length} cycles among ${counted(graph.modules.length, "module")}, the largest with ${cycles[0]!.length}`,
+    heaviest ? `heaviest use: ${heaviest.src} uses ${heaviest.dst}, ${counted(heaviest.weight, "reference")}` : "no dependency",
+    `${counted(graph.edges.length, "dependency", "dependencies")}`,
+    `used by most modules: ${topList(data.nodes.map((node) => ({ name: node.id, value: node.fanIn })), 3)}`,
+    withFindings.length > 0 ? `most findings: ${topList(withFindings.map((node) => ({ name: node.id, value: node.findings })), 3)}` : "no finding",
+  ]);
+
   return (
-    <div className="flex min-w-0 flex-col gap-3">
+    <div className="flex min-w-0 flex-col gap-3" data-checky-data={summary}>
       <Suspense fallback={<p className={MISSING}>Loading the map</p>}>
         <ModuleMapCanvas key={data.graphNote} data={data} highlight={highlight} initial={initial} syncUrl={syncUrl} />
       </Suspense>

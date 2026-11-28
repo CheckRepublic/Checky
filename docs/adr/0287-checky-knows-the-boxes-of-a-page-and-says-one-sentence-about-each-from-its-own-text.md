@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Extends 0263 and 0283.
+Accepted. Extends 0263 and 0283. Refined by 0305 (a model writes the line; `boxLine` stays the fallback).
 
 ## Date
 

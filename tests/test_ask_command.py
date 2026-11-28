@@ -388,6 +388,27 @@ def test_four_questions_at_once_answer_beside_a_command_that_holds_the_board(cli
             if n["current"] and n["payload"]["question"] in expected} == expected
 
 
+def test_the_answer_is_printed_before_the_export_is_written(cli):
+    """The dashboard shows the answer from the printed line and does not wait for the export (docs/adr/0299)."""
+    cli.results.mkdir(parents=True, exist_ok=True)
+    with ExitStack() as cleanup:
+        with (cli.results / ".shop.export.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)  # the export of the question waits here
+            asked = subprocess.Popen([*CLI, "ask", str(cli.repo_file), "Where are the hotspots?", "--board",
+                                      str(cli.board_file), "--llm", "fake", "--json"],
+                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            cleanup.callback(asked.wait)
+            cleanup.callback(asked.kill)
+            assert select.select([asked.stdout], [], [], 30)[0], "no answer line while the export waits"
+            out = json.loads(asked.stdout.readline())
+            assert out["error"] is None and out["answer"]["payload"]["question"] == out["question"]["id"]
+            assert asked.poll() is None  # the command still works on its export
+            assert not (cli.results / "shop").exists()
+        assert asked.wait(timeout=30) == 0, asked.stderr.read()
+    exported = json.loads((cli.results / "shop" / "notes" / "answer.json").read_text())["notes"]
+    assert out["answer"]["id"] in {n["id"] for n in exported if n["current"]}
+
+
 def test_a_question_answers_only_itself_and_leaves_the_other_answers_to_the_analysis(cli, shop_config):
     first = json.loads(cli("Which modules depend on each other in a cycle?", "--json", "--llm", "fake").stdout)
     store = Board(cli.board_file)
@@ -448,3 +469,89 @@ def test_on_the_public_dashboard_only_saved_questions_are_offered_for_reuse(monk
     assert _reusable(typed) and _reusable(saved)
     monkeypatch.setenv("CHECKY_REUSE_SAVED_ONLY", "1")
     assert not _reusable(typed) and _reusable(saved) and not _reusable(None)
+
+
+class _Recording(FakeGateway):
+    """The fake gateway, keeping what each call got: the prompts of claude and the states of jev."""
+
+    def __init__(self):
+        super().__init__()
+        self.users, self.states = [], []
+
+    def claude(self, **kwargs):
+        self.users.append(kwargs["user"])
+        return super().claude(**kwargs)
+
+    def jev(self, **kwargs):
+        self.states.append(kwargs["state"])
+        return super().jev(**kwargs)
+
+
+@pytest.fixture()
+def recording(monkeypatch):
+    gateway = _Recording()
+    monkeypatch.setattr("checky.commands.ask.build_gateway", lambda _mode: gateway)
+    return gateway
+
+
+PAGE = 'Page "briefing" at /shop\nIn view:\n- Ranked findings: orders cycle | 3 modules'
+
+
+def test_the_page_context_reaches_the_agent_in_a_section_of_its_own(cli, recording):
+    out = json.loads(cli("What does this chart show?", "--context", PAGE, "--json", "--llm", "fake").stdout)
+    assert out["error"] is None and out["question"]["payload"]["context"] == PAGE
+    assert out["question"]["payload"]["text"] == "What does this chart show?"
+    [user] = recording.users
+    head, section = user.split("\n\n## What the user sees on the page\n\n")
+    assert json.loads(head)["question"] == "What does this chart show?"  # the input before it is the JSON as always
+    assert section.endswith(PAGE) and '"this"' in section
+    assert recording.states[0]["question"]["page"] == " ".join(PAGE.split())
+
+
+def test_a_question_without_context_gets_the_prompt_it_always_got(cli, recording):
+    out = json.loads(cli("What should we fix first?", "--json", "--llm", "fake").stdout)
+    assert "context" not in out["question"]["payload"]
+    [user] = recording.users
+    assert json.loads(user)["question"] == "What should we fix first?"  # nothing after the JSON
+    assert "page" not in recording.states[0]["question"]
+
+
+def test_a_long_context_is_cut_and_keeps_its_lines(cli):
+    long = "line one\n" + "x" * 5000
+    out = json.loads(cli("What is on this page?", f"--context={long}", "--json", "--llm", "fake").stdout)
+    stored = out["question"]["payload"]["context"]
+    assert len(stored) == 4000 and stored.startswith("line one\nx")
+
+
+def test_a_question_about_a_box_searches_with_the_box_and_not_with_the_page(cli, monkeypatch):
+    from checky.thinkers import answer_agent
+
+    searched = []
+
+    def find(board, text, **kwargs):
+        searched.append(text)
+        return answer_agent_find(board, text, **kwargs)
+
+    answer_agent_find = answer_agent.find
+    monkeypatch.setattr(answer_agent, "find", find)
+    context = f'The user asks about the box "Hotspots" on this page. It shows:\nHotspots\norders churn\n\n{PAGE}'
+    assert cli("Why is this high?", "--context", context, "--json", "--llm", "fake").exit_code == 0
+    assert searched[-1].startswith("Why is this high? The user asks about the box \"Hotspots\"")
+    assert "orders churn" in searched[-1] and "Ranked findings" not in searched[-1]
+    assert cli("Why is this high?", "--context", PAGE, "--json", "--llm", "fake").exit_code == 0
+    assert searched[-1] == "Why is this high?"  # no box: the question alone, as before
+
+
+def test_a_question_without_context_is_not_offered_an_answer_built_for_a_page(cli, recording):
+    question = "What should we fix first?"
+    assert json.loads(cli(question, "--context", PAGE, "--json", "--llm", "fake").stdout)["error"] is None
+    assert json.loads(cli(question, "--json", "--llm", "fake").stdout)["error"] is None
+    assert recording.states[-1]["existing_answers"] == []
+    # two questions without context still reuse each other, as before ("--save" makes it another question note)
+    reused = json.loads(cli(question, "--save", "--json", "--llm", "fake").stdout)
+    assert [e.get("page") for e in recording.states[-1]["existing_answers"]] == [None]
+    assert reused["answer"]["payload"]["model"] == "reused"
+    # a question from the same page may reuse the answer of that page
+    again = json.loads(cli(question, "--context", PAGE, "--save", "--json", "--llm", "fake").stdout)
+    assert again["answer"]["payload"]["model"] == "reused"
+    assert sorted(e.get("page") or "" for e in recording.states[-1]["existing_answers"]) == ["", "", " ".join(PAGE.split())]
