@@ -21,7 +21,7 @@ def project_root() -> Path:
 
 def load_env(path: Path | None = None) -> None:
     """Read KEY=VALUE lines from .env into the environment. Existing variables win. Values are never printed."""
-    path = path or project_root() / ".env"
+    path = path or Path(os.environ.get("CHECKY_ENV_FILE", project_root() / ".env"))
     if not path.exists():
         return
     for line in path.read_text(encoding="utf-8").splitlines():
@@ -142,6 +142,8 @@ def _expand(value: str) -> str:
             return os.environ.get(key, str(data_dir() / "repos"))
         if key == "CHECKY_ROOT":
             return str(project_root())
+        if key == "CHECKY_DATA":
+            return str(data_dir())
         return os.environ.get(key, "")
 
     return re.sub(r"\$\{(\w+)\}", repl, value)
