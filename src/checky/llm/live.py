@@ -54,7 +54,7 @@ REFUSED_STATUS = (400, 413, 422)  # this request is not usable. Every other erro
 RETRY_STATUS = (408, 409, 429)  # and every 5xx: the service may answer the same request a moment later
 MAX_WAIT_SECONDS = 60.0
 # At these efforts the model thinks long, and thinking counts as output. A request gets this much room
-# for its output and this much time, whatever the thinker asked for (docs/adr/0225).
+# for its output and this much time, whatever the thinker asked for (docs/adr/0226).
 DEEP_EFFORTS = frozenset(("xhigh", "max"))
 DEEP_MAX_TOKENS = 32000
 DEEP_TIMEOUT_SECONDS = 900.0
