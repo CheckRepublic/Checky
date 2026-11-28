@@ -20,7 +20,8 @@ from checky.board.store import Board
 MODEL_TYPES = ("llm", "decision_model")
 _PR = re.compile(r"(?<![\w/&])#(\d{1,6})\b")
 # A label says that the numbers after it are pull requests, in any spelling, also for a list: "PRs #12, #13 and #14"
-_PR_LABEL = re.compile(r"\b(PRs?|pull\s+requests?)\s*(?=#?\d)", re.IGNORECASE)
+# A colon may stand behind the label: "Merged PRs: #12 and #14"
+_PR_LABEL = re.compile(r"\b(PRs?|pull\s+requests?)\s*:?\s*(?=#?\d)", re.IGNORECASE)
 _LIST_ITEM = re.compile(r"\s*(#?)(\d{1,6})\b")
 _LIST_SEP = re.compile(r"\s*(,\s*and|,\s*or|,|and|or|&|/)\s*(?=#?\d)", re.IGNORECASE)
 _SHA = re.compile(r"\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b")
@@ -226,7 +227,7 @@ def _named_pull_requests(text: str) -> list[tuple[int, int]]:
 # What a text counts next to pull requests. Only these words make a bare number a count: any other word may be
 # a verb ("PRs 12 and 99 address the same regression"), and then the number is a pull request and is checked.
 _COUNTED = frozenset((
-    "of", "more", "other", "others", "further", "commits", "files", "modules", "changes", "lines", "tests", "issues",
+    "others", "commits", "files", "modules", "changes", "lines", "tests", "issues",
     "classes", "packages", "edges", "findings", "imports", "reviews", "comments", "regressions", "bugs", "functions",
     "methods", "endpoints", "cycles", "authors", "days", "weeks", "months", "years", "times"))
 # The same in the singular. It reads as a count only behind the number 1: "change" and "test" are verbs too.
@@ -235,14 +236,21 @@ _ONE_OF = frozenset(("commit", "file", "module", "change", "line", "test", "issu
                      "cycle", "author", "day", "week", "month", "year", "time"))
 
 
+# Words that may stand between the count and what is counted: "2 more commits", "3 other files"
+_BETWEEN = frozenset(("more", "other", "further", "additional", "new", "small", "large", "later", "earlier"))
+
+
 def _counts(number: int, rest: str) -> bool:
     """True when the text after a bare number says that the number is a count: one of the listed words for
-    what is counted ("2 commits", "2 of them"), or its singular behind the number 1 ("1 file")."""
-    word = re.match(r"\s+([A-Za-z]+)", rest)
-    if not word:
-        return False
-    lower = word.group(1).lower()
-    return lower in _COUNTED or (number == 1 and lower in _ONE_OF)
+    what is counted ("2 commits"), its singular behind the number 1 ("1 file"), or "of them", "of these",
+    "of those", "of which". One word may stand between ("2 more commits"). Alone it says nothing: "PRs 12 and
+    99 further reduce latency"."""
+    words = [w.lower() for w in re.findall(r"[A-Za-z]+", re.match(r"(?:\s+[A-Za-z]+){0,2}", rest).group(0))]
+    if words[:2] in (["of", "them"], ["of", "these"], ["of", "those"], ["of", "which"]):
+        return True  # "2 of them". "PRs 12 and 14 of the series" names two pull requests
+    if words and words[0] in _BETWEEN:
+        words = words[1:]
+    return bool(words) and (words[0] in _COUNTED or (number == 1 and words[0] in _ONE_OF))
 
 
 def check_references(texts: list[str], pack: Any) -> str | None:

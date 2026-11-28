@@ -25,8 +25,10 @@ The typed check of 0180 still let unsupported claims pass:
 
 - A pull request label covers every number of its list, in any spelling and case. A number without "#" goes
   on the list only after a plural label. It is a count, and ends the list, when the word after it is one of
-  the listed words for what is counted ("2 commits", "3 regressions", "2 of them"), or the singular of one
-  behind the number 1 ("1 file"). In "PR #13013, 2 modules changed", "PRs #12, #13, and 2 commits" and "PRs
+  the listed words for what is counted ("2 commits", "3 regressions"), the singular of one behind the
+  number 1 ("1 file"), or "of them", "of these", "of those", "of which" ("2 of them"). "of" alone is no
+  count: "PRs 12 and 14 of the series" names two pull requests. One word such as "more" or "other" may stand between ("2 more commits"),
+  and alone it says nothing ("PRs 12 and 99 further reduce latency" checks 99). In "PR #13013, 2 modules changed", "PRs #12, #13, and 2 commits" and "PRs
   #12 and #13 and 2 commits" the 2 is a count. Before any other word it is a pull request, after a comma and
   after "and" alone: "PRs 12 and 99 changed billing", "PRs 12, 13, and 14 changed the build", "PRs 12 and 99
   address the same regression". The list is closed on purpose: a rule on the ending of the word took verbs
