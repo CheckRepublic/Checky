@@ -7,7 +7,7 @@ import { askEnvironment, checkyRoot, parseOutput } from "./ask";
 import { checkyCommand } from "./explain";
 import type { Persona } from "./persona";
 
-// The quick answer of Checky's chat (docs/adr/0307). When the full answer fails for a reason that is not
+// The quick answer of Checky's chat (docs/adr/0310). When the full answer fails for a reason that is not
 // the user's, "checky chat" answers from the page the user sees and a few facts of the export, without the
 // board: a rebuilt board or a busy analysis does not silence him. The question has passed the checks and
 // limits of the chat already (runQuestion), so this helper only bounds the processes and keeps the replies.

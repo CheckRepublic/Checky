@@ -20,9 +20,9 @@ import { currentViewer } from "@/lib/viewer";
 // reader stays where he is, and the Ask page keeps the answer at its address.
 // When the full answer fails for a reason that is not the user's, he answers quickly from the page
 // instead, and when that fails too he says so in a friendly line: the chat never shows a server failure
-// as an error (docs/adr/0307).
+// as an error (docs/adr/0310).
 
-/** A quick answer without the board (docs/adr/0307), or with `sorry` the line that no answer came. */
+/** A quick answer without the board (docs/adr/0310), or with `sorry` the line that no answer came. */
 export interface QuickReply {
   ok: true;
   quick: true;

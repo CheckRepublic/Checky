@@ -47,7 +47,7 @@ interface CheckyBubbleProps {
   /** Chips above the field while the chat is empty (saved questions, the tour, all questions). */
   chips: readonly BubbleChip[];
   onShowBoard: (message: ChatMessage) => void;
-  /** Asks the question of a quick answer once more, the full way (docs/adr/0307). */
+  /** Asks the question of a quick answer once more, the full way (docs/adr/0310). */
   onRetry: (message: ChatMessage) => void;
   /** Empties the chat, so the chips are back. null: nothing to clear. */
   onClear: (() => void) | null;

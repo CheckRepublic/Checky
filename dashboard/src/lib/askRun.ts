@@ -28,7 +28,7 @@ export type QuestionRun =
       usage: AskUsage | null;
       /**
        * Set when the command ran and gave no answer: a reason that is not the user's (no completed analysis,
-       * a time limit, a model or budget stop). The chat answers quickly instead (docs/adr/0307). Not set for
+       * a time limit, a model or budget stop). The chat answers quickly instead (docs/adr/0310). Not set for
        * a refusal the user should read: login, role, the text, a busy repository, a limit.
        */
       failed?: { ref: string; detail: string };

@@ -129,7 +129,7 @@ test("the stand-in command answers in chat mode from the page after a short wait
   assert.match(out.reply, /2 lines, starting with "Briefing"/);
   assert.match(out.reply, /2 earlier turns/);
   await assert.rejects(run(process.execPath, [script, "chat", "sample", "an outage", "--json"]), (error) => error.code === 1);
-  // the full answer while the board is rebuilt, as measured on production (docs/adr/0307)
+  // the full answer while the board is rebuilt, as measured on production (docs/adr/0310)
   await assert.rejects(run(process.execPath, [script, "artemis", "after the rebuild?", "--persona", "cto", "--json"]), (error) => {
     assert.equal(error.code, 3);
     assert.match(error.stderr, /^No completed analysis for artemis at \/data\/boards\/artemis\.sqlite\. Run checky run/);

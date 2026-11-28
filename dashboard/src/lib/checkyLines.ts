@@ -101,7 +101,7 @@ export const MARK_BOARD = "from the board, no model";
 export const MARK_MODEL = "a model chose the blocks, facts from the board";
 /** Under a line a model wrote about a box (docs/adr/0305), the words of the dashboard for model text (0109). */
 export const MARK_WRITTEN = "written by a model";
-/** A quick answer (docs/adr/0307): a model wrote it from the page and the export, without the board. */
+/** A quick answer (docs/adr/0310): a model wrote it from the page and the export, without the board. */
 export const MARK_QUICK = "quick answer from this page, a model wrote it";
 
 /** The chip under a quick answer: the same question once more, the full way. */
@@ -110,7 +110,7 @@ export const TRY_FULL = "Try the full answer";
 export const TRY_AGAIN = "Ask again";
 
 /**
- * What he says when neither the full nor the quick answer came (docs/adr/0307). Honest about the reason
+ * What he says when neither the full nor the quick answer came (docs/adr/0310). Honest about the reason
  * when it is known (the board is being rebuilt), and never the red error text: the failure is the server's.
  */
 export const SORRY_LINES = {

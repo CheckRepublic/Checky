@@ -20,7 +20,7 @@ export interface ChatMessage {
   about?: string;
   /** How Checky knows what he says (MARK_BOARD, MARK_MODEL or MARK_QUICK). */
   mark?: string;
-  /** A quick answer or the line that none came (docs/adr/0307): the question, for "Try the full answer". */
+  /** A quick answer or the line that none came (docs/adr/0310): the question, for "Try the full answer". */
   retry?: string;
   /** With `retry`: no answer came at all, so the chip asks again rather than for the full answer. */
   sorry?: boolean;
@@ -34,7 +34,7 @@ export interface ChatAbout {
   element: HTMLElement;
 }
 
-/** A full answer with its view. A quick answer has no view and no board (docs/adr/0307). */
+/** A full answer with its view. A quick answer has no view and no board (docs/adr/0310). */
 export type AnswerReply = Exclude<Extract<CheckyReply, { ok: true }>, { quick: true }>;
 
 export interface ChatBoard {

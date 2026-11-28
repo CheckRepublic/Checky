@@ -1,4 +1,4 @@
-"""``checky chat``: a quick answer from the page and the export, without the board (docs/adr/0307)."""
+"""``checky chat``: a quick answer from the page and the export, without the board (docs/adr/0310)."""
 
 from __future__ import annotations
 

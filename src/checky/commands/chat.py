@@ -2,7 +2,7 @@
 
 The dashboard calls this command with ``--json`` when the full answer (``checky ask``) fails for a reason
 that is not the user's: no completed analysis while the board is rebuilt, a time limit, a model or budget
-stop (docs/adr/0307). Checky answers from what the user sees on the page and from a few facts of the export
+stop (docs/adr/0310). Checky answers from what the user sees on the page and from a few facts of the export
 the dashboard reads anyway: the briefing headline and the titles of the top findings. One request to a
 cheap, fast model through the gateway, with its budget and its usage log. No board, no lock (docs/adr/0290).
 """

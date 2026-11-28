@@ -7,7 +7,7 @@
 // one that contains "bad spec" gets an answer whose blocks are broken in every way the renderer must survive.
 // With --context=<text> (what the user sees on the page, docs/adr/0300) the callout first says how many
 // characters of it came and which box came first, so a test sees it arrive in Checky's chat.
-// Failures as on production (docs/adr/0307): a question that contains "rebuild" exits with code 3 and the
+// Failures as on production (docs/adr/0310): a question that contains "rebuild" exits with code 3 and the
 // text of a missing board; "outage" does the same and fails the chat mode too; "slow" answers after 60 s,
 // later than the chat waits for a full answer.
 

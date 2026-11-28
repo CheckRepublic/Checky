@@ -421,7 +421,7 @@ function CheckyOnStage({ repos }: CompanionProps) {
       return;
     }
     // On a phone the bubble gives way to the sheet with the answer; a tap on him brings the chat back.
-    // A quick answer has no sheet: it stays in the bubble (docs/adr/0307).
+    // A quick answer has no sheet: it stays in the bubble (docs/adr/0310).
     if (sheet() && !reply.quick) {
       api.closeBubble();
       setLive(reply.reply);
@@ -458,7 +458,7 @@ function CheckyOnStage({ repos }: CompanionProps) {
     void api.press(item.element);
   };
 
-  /** "Try the full answer" under a quick answer: the same question once more (docs/adr/0307). */
+  /** "Try the full answer" under a quick answer: the same question once more (docs/adr/0310). */
   const retry = (message: ChatMessage) => {
     if (message.retry) sendQuestion(message.retry);
   };
