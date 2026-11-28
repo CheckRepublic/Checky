@@ -15,8 +15,9 @@ then had no findings for head.
 
 ## Decision
 
-Resolve reported revisions before sorting. Put findings from head first, then fill unused slots in
-severity order. Keep the same total cap.
+Resolve reported revisions before joining duplicates. Full and short hashes of the same commit
+share one set of findings. Put findings from head first, then fill unused slots in severity order.
+Keep the same total cap.
 
 ## Consequences
 
