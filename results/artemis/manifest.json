@@ -196,7 +196,7 @@
    "metric_delta": 5
   }
  },
- "generated_at": "2026-11-28T09:26:16Z",
+ "generated_at": "2026-11-28T11:59:07Z",
  "github": "ls1intum/Artemis",
  "kinds": {
   "adr": 2,
@@ -1101,7 +1101,7 @@
    "status": "done",
    "thinker": "feed.docs",
    "type": "feeder",
-   "version": "1.3.3"
+   "version": "1.3.4"
   },
   {
    "cost_usd": 0.0,
@@ -2855,7 +2855,7 @@
    "version": "1.2.0"
   },
   {
-   "cost_usd": 0.006468,
+   "cost_usd": 0.006521,
    "current": true,
    "error": null,
    "frame": "repo",
@@ -2863,7 +2863,7 @@
    "input_tokens": 44690,
    "model": "claude-haiku-5-5",
    "notes": 2,
-   "output_tokens": 3998,
+   "output_tokens": 4105,
    "rejected": 0,
    "rejections": [],
    "status": "done",
@@ -2872,15 +2872,15 @@
    "version": "1.2.0"
   },
   {
-   "cost_usd": 0.005144,
+   "cost_usd": 0.005498,
    "current": true,
    "error": null,
    "frame": "t0..head",
    "frame_key": "pair:93eba08f0530..d8fc4519563d",
-   "input_tokens": 122484,
+   "input_tokens": 130910,
    "model": "jev-1.14.0",
    "notes": 40,
-   "output_tokens": 4858,
+   "output_tokens": 5089,
    "rejected": 0,
    "rejections": [],
    "status": "done",
@@ -2974,12 +2974,12 @@
    "version": "1.1.0"
   },
   {
-   "cost_usd": 4.7e-05,
+   "cost_usd": 5.3e-05,
    "current": true,
    "error": null,
    "frame": "repo",
    "frame_key": "repo",
-   "input_tokens": 1122,
+   "input_tokens": 1263,
    "model": "jev-1.14.0",
    "notes": 0,
    "output_tokens": 53,
@@ -3158,7 +3158,7 @@
    "status": "done",
    "thinker": "cohort.ai",
    "type": "deterministic",
-   "version": "1.3.0"
+   "version": "1.4.0"
   },
   {
    "cost_usd": 0.0,
@@ -3175,7 +3175,7 @@
    "status": "done",
    "thinker": "cohort.ai",
    "type": "deterministic",
-   "version": "1.3.0"
+   "version": "1.4.0"
   },
   {
    "cost_usd": 0.0,
@@ -3328,7 +3328,7 @@
    "status": "done",
    "thinker": "triage.finding",
    "type": "decision_model",
-   "version": "1.1.1"
+   "version": "1.2.1"
   },
   {
    "cost_usd": 0.0,
@@ -3345,7 +3345,7 @@
    "status": "done",
    "thinker": "triage.finding",
    "type": "decision_model",
-   "version": "1.1.1"
+   "version": "1.2.1"
   },
   {
    "cost_usd": 0.0,
@@ -3362,7 +3362,7 @@
    "status": "done",
    "thinker": "triage.finding",
    "type": "decision_model",
-   "version": "1.1.1"
+   "version": "1.2.1"
   },
   {
    "cost_usd": 0.001282,
@@ -3379,7 +3379,7 @@
    "status": "done",
    "thinker": "triage.finding",
    "type": "decision_model",
-   "version": "1.1.1"
+   "version": "1.2.1"
   },
   {
    "cost_usd": 0.0,
@@ -3433,15 +3433,15 @@
    "version": "1.2.1"
   },
   {
-   "cost_usd": 0.178548,
+   "cost_usd": 0.17979,
    "current": true,
    "error": null,
    "frame": "head",
    "frame_key": "snap:d8fc4519563d",
-   "input_tokens": 68464,
+   "input_tokens": 69045,
    "model": "claude-sonnet-5-5",
    "notes": 10,
-   "output_tokens": 4162,
+   "output_tokens": 4170,
    "rejected": 0,
    "rejections": [],
    "status": "done",
@@ -3518,15 +3518,15 @@
    "version": "1.2.0"
   },
   {
-   "cost_usd": 0.04575,
+   "cost_usd": 0.026264,
    "current": true,
    "error": null,
    "frame": "head",
    "frame_key": "snap:d8fc4519563d",
-   "input_tokens": 7950,
+   "input_tokens": 3447,
    "model": "claude-sonnet-5-5",
    "notes": 5,
-   "output_tokens": 2985,
+   "output_tokens": 1937,
    "rejected": 0,
    "rejections": [],
    "status": "done",
@@ -3535,21 +3535,21 @@
    "version": "1.3.0"
   },
   {
-   "cost_usd": 0.003235,
+   "cost_usd": 0.004505,
    "current": true,
    "error": null,
    "frame": "repo",
    "frame_key": "repo",
-   "input_tokens": 20279,
+   "input_tokens": 30464,
    "model": "claude-haiku-5-5,jev-1.14.0",
    "notes": 2,
-   "output_tokens": 2671,
+   "output_tokens": 3173,
    "rejected": 0,
    "rejections": [],
    "status": "done",
    "thinker": "answer.agent",
    "type": "llm",
-   "version": "1.3.1"
+   "version": "1.3.11"
   }
  ],
  "snapshots": [
@@ -3648,41 +3648,41 @@
  "usage": {
   "by_model": {
    "claude-haiku-5-5": {
-    "cost_usd": 0.006468,
+    "cost_usd": 0.006521,
     "input_tokens": 44690,
-    "output_tokens": 3998,
+    "output_tokens": 4105,
     "runs": 1
    },
    "claude-haiku-5-5,jev-1.14.0": {
-    "cost_usd": 0.003235,
-    "input_tokens": 20279,
-    "output_tokens": 2671,
+    "cost_usd": 0.004505,
+    "input_tokens": 30464,
+    "output_tokens": 3173,
     "runs": 1
    },
    "claude-sonnet-5-5": {
-    "cost_usd": 0.224298,
-    "input_tokens": 76414,
-    "output_tokens": 7147,
+    "cost_usd": 0.206054,
+    "input_tokens": 72492,
+    "output_tokens": 6107,
     "runs": 2
    },
    "jev-1.14.0": {
-    "cost_usd": 0.006512,
-    "input_tokens": 155063,
-    "output_tokens": 6351,
+    "cost_usd": 0.006872,
+    "input_tokens": 163630,
+    "output_tokens": 6582,
     "runs": 4
    }
   },
   "by_thinker": {
    "adr.retro": {
-    "cost_usd": 0.006468,
+    "cost_usd": 0.006521,
     "input_tokens": 44690,
-    "output_tokens": 3998,
+    "output_tokens": 4105,
     "runs": 1
    },
    "answer.agent": {
-    "cost_usd": 0.003235,
-    "input_tokens": 20279,
-    "output_tokens": 2671,
+    "cost_usd": 0.004505,
+    "input_tokens": 30464,
+    "output_tokens": 3173,
     "runs": 1
    },
    "api.surface": {
@@ -3698,9 +3698,9 @@
     "runs": 4
    },
    "classify.drift": {
-    "cost_usd": 0.005183,
-    "input_tokens": 123419,
-    "output_tokens": 4898,
+    "cost_usd": 0.005537,
+    "input_tokens": 131845,
+    "output_tokens": 5129,
     "runs": 2
    },
    "cohort.ai": {
@@ -3806,9 +3806,9 @@
     "runs": 4
    },
    "judge.finding": {
-    "cost_usd": 0.178548,
-    "input_tokens": 68464,
-    "output_tokens": 4162,
+    "cost_usd": 0.17979,
+    "input_tokens": 69045,
+    "output_tokens": 4170,
     "runs": 4
    },
    "link.change": {
@@ -3842,8 +3842,8 @@
     "runs": 4
    },
    "relate.adr": {
-    "cost_usd": 4.7e-05,
-    "input_tokens": 1122,
+    "cost_usd": 5.3e-05,
+    "input_tokens": 1263,
     "output_tokens": 53,
     "runs": 1
    },
@@ -3866,9 +3866,9 @@
     "runs": 4
    },
    "topic.cluster": {
-    "cost_usd": 0.04575,
-    "input_tokens": 7950,
-    "output_tokens": 2985,
+    "cost_usd": 0.026264,
+    "input_tokens": 3447,
+    "output_tokens": 1937,
     "runs": 1
    },
    "triage.finding": {
@@ -3878,14 +3878,14 @@
     "runs": 4
    }
   },
-  "cost_usd": 0.240513,
-  "input_tokens": 296446,
-  "output_tokens": 20167
+  "cost_usd": 0.223952,
+  "input_tokens": 311276,
+  "output_tokens": 19967
  },
  "usage_analysis": {
-  "cost_usd": 0.240513,
-  "input_tokens": 296446,
-  "output_tokens": 20167,
+  "cost_usd": 0.223952,
+  "input_tokens": 311276,
+  "output_tokens": 19967,
   "runs": 147
  }
 }
