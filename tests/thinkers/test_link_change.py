@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import subprocess
+
 import pytest
 
 from checky.board.model import subject
@@ -14,7 +16,7 @@ from checky.thinkers.feed_ci import FeedCi
 from checky.thinkers.feed_git import FeedGit
 from checky.thinkers.feed_github import FeedGithub
 from checky.thinkers.link_change import INTENT_BODY, LinkChange, external_refs, intent_of, iso_utc
-from fixtures.build_fixture import JAVA, fixture_config_dict
+from fixtures.build_fixture import JAVA, build_fixture, fixture_config_dict
 from tests.conftest import run_pipeline
 
 
@@ -177,6 +179,84 @@ def test_a_clone_alone_gives_changes_with_external_tickets(shop_config, board):
     assert change.payload["external_refs"] == ["HADOOP-9", "HDFS-1", "KAFKA-1234"]
     assert change.payload["pr_number"] == 77 and change.payload["issue_numbers"] == []
     assert [board.get(r.dst).kind for r in board.outgoing(change.id, "relates_to")] == ["git.commit"]
+
+
+def test_cached_issue_and_unmerged_pull_keep_individual_commits(shop_config, board):
+    date = "2025-03-01T08:00:00Z"
+    commits = [commit("a", "Fix retry (#42)", date, pr=42),
+               commit("b", "Try another fix (#43)", date, pr=43),
+               commit("c", "Follow-up (#43)", date, pr=43)]
+    issues = [{"number": 42, "title": "Retry issue", "created_at": date}]
+    closed = {**pull(43, "Rejected fix", merge_commit="b"), "state": "closed"}
+    notes = run_source(shop_config, board, commits, [closed], issues)
+    assert set(notes) == {"commit:aaaaaaaaaaaa", "commit:bbbbbbbbbbbb", "commit:cccccccccccc"}
+    issue_change, *pull_changes = (notes[key] for key in sorted(notes))
+    assert issue_change.payload["issue_numbers"] == [42]
+    assert {board.get(r.dst).kind for r in board.outgoing(issue_change.id, "relates_to")} == {
+        "git.commit", "github.issue"}
+    for change in pull_changes:
+        assert change.payload["pr_number"] is None
+        assert change.summary.startswith("Commit ") and "was merged" not in change.summary
+        related = [board.get(r.dst) for r in board.outgoing(change.id, "relates_to")]
+        assert any(n.kind == "github.pull_request" and n.payload["number"] == 43 for n in related)
+
+
+@pytest.fixture
+def local_git(tmp_path):
+    repo = build_fixture(tmp_path)
+
+    def git(*args):
+        return subprocess.check_output(["git", "-C", str(repo), *args], text=True).strip()
+
+    return fixture_config_dict(repo, tmp_path / "github-cache"), repo, git
+
+
+def test_two_parent_merge_groups_incoming_git_commit_notes(local_git, tmp_path):
+    data, _repo, git = local_git
+    git("switch", "-q", "-c", "feature")
+    git("commit", "-q", "--allow-empty", "-m", "Fix retry without a pull request suffix")
+    incoming = git("rev-parse", "HEAD")
+    git("switch", "-q", "main")
+    git("commit", "-q", "--allow-empty", "-m", "Keep this main branch change separate")
+    base = git("rev-parse", "HEAD")
+    git("merge", "-q", "--no-ff", "-m", "Merge pull request #80", "feature")
+    merge = git("rev-parse", "HEAD")
+    cached = {**pull(80, "Preserve retry details", merged_at=git("show", "-s", "--format=%cI", merge)),
+              "merge_commit_sha": merge}
+    cfg = RepoConfig.model_validate(data)
+    board, runner = run_pipeline(cfg, tmp_path / "merge.sqlite", thinkers=[FeedGit(), Source([], [cached]), LinkChange()])
+    assert [r for r in runner.report if r["status"] != "done" or r["rejected"]] == []
+    assert merge not in {n.payload["sha"] for n in board.notes("git.commit")}
+    notes = by_id(board)
+    assert notes["pr:80"].payload["commits"] == [incoming]
+    assert notes["pr:80"].payload["intent"] == "Preserve retry details"
+    assert notes[f"commit:{base[:12]}"].payload["commits"] == [base]
+    assert f"commit:{incoming[:12]}" not in notes
+    board.close()
+
+
+def test_full_commit_paths_used_for_module_coverage_and_union(local_git, tmp_path):
+    data, repo, git = local_git
+    for module, files in (("billing", 301), ("orders", 1), ("shared", 1)):
+        folder = repo / JAVA / module / "extra"
+        folder.mkdir(parents=True)
+        for index in range(files):
+            (folder / f"F{index:03}.java").touch()
+        if module != "shared":
+            git("add", "--", str(folder))
+    git("commit", "-qm", "Move the production files (#81)")
+    first = git("rev-parse", "HEAD")
+    (repo / JAVA / "orders/extra/F000.java").write_text("class F000 {}\n")
+    git("add", "--", f"{JAVA}/orders/extra/F000.java", f"{JAVA}/shared/extra/F000.java")
+    git("commit", "-qm", "Finish the move (#81)")
+    board, runner = run_pipeline(RepoConfig.model_validate(data), tmp_path / "files.sqlite", thinkers=[FeedGit(), LinkChange()])
+    assert [r for r in runner.report if r["status"] != "done" or r["rejected"]] == []
+    truncated = next(n for n in board.notes("git.commit") if n.payload["sha"] == first)
+    assert truncated.payload["n_files"] == 302 and len(truncated.payload["files"]) == 300
+    change = by_id(board)["pr:81"]
+    assert change.payload["files"] == 303
+    assert change.payload["modules"] == ["billing", "orders", "shared"]
+    board.close()
 
 
 def test_helpers():

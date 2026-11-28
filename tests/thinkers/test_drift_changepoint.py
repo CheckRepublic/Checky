@@ -55,6 +55,23 @@ class Steps(Thinker):
             ctx.emit(ctx.note("drift.item", f"Item {index} of {ctx.frame.label}.", subjects, payload), sources=[root])
 
 
+class GraphPresence(Thinker):
+    id, type, level, stage, frame, detail = "stub.graph_presence", "feeder", 1, 1, "snapshot", "all"
+    produces = ("module.map", "code.dependency_graph")
+
+    def __init__(self, measured):
+        self.measured = measured
+
+    def fingerprint(self, ctx):
+        return self.measured is None or ctx.frame.label in self.measured
+
+    def run(self, ctx):
+        if self.fingerprint(ctx):
+            root = ctx.emit(root_note())
+            ctx.emit(ctx.note("code.dependency_graph", "Empty dependency graph.", [subject("repo", ctx.repo.name)],
+                              {"commit": ctx.frame.commit, "modules": [], "module_edges": []}), sources=[root])
+
+
 def quarterly(shop, **thresholds) -> RepoConfig:
     data = fixture_config_dict(shop["repo"], shop["cache"])
     data["quarterly_since"] = "2025-01-01"
@@ -62,8 +79,8 @@ def quarterly(shop, **thresholds) -> RepoConfig:
     return RepoConfig.model_validate(data)
 
 
-def run(cfg, path, series) -> tuple[Board, object]:
-    board, runner = run_pipeline(cfg, path, thinkers=[Steps(series), DriftChangepoint()])
+def run(cfg, path, series, measured=None, **kwargs) -> tuple[Board, object]:
+    board, runner = run_pipeline(cfg, path, thinkers=[GraphPresence(measured), Steps(series), DriftChangepoint()], **kwargs)
     assert [r for r in runner.report if r["status"] != "done" or r["rejected"]] == []
     return board, runner
 
@@ -123,6 +140,23 @@ def test_a_short_step_is_not_scaled_up_and_the_limits_come_from_the_configuratio
     # with a floor of 0.2 only three steps have a score, the median is zero and every score above zero is far from it
     board, _ = run(quarterly(shop, drift_light_min_magnitude=0.2), tmp_path / "floor.sqlite", series)
     assert [n.payload["label_from"] for n in by_score(board)] == ["t0", "2026-07", "2026-10"]
+    board.close()
+
+
+@pytest.mark.parametrize("clean_step", [False, True])
+def test_only_measured_steps_enter_the_changepoint_baseline(shop, tmp_path, clean_step):
+    measured = {"2025-01", "t0", "2026-01", "2026-04"}
+    if clean_step:
+        measured.add("2025-07")
+    lines = []
+    series = {"2025-01..t0": [("cycle_merged", 0.0025, ["orders"])],
+              "2026-01..2026-04": [("cycle_split", 0.003, ["billing"])]}
+    board, _ = run(quarterly(shop, changepoint_min_steps=2), tmp_path / "sparse.sqlite", series, measured, log=lines.append)
+    assert board.notes("drift.changepoint") == []
+    steps = 3 if clean_step else 2
+    median = "0.0023" if clean_step else "0.0026"
+    reported = [line.strip() for line in lines if "steps," in line]
+    assert reported == [f"drift.changepoint: {steps} steps, 0 changepoints, median score {median}"]
     board.close()
 
 

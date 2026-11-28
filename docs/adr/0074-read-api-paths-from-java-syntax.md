@@ -14,11 +14,15 @@ Java annotations may span lines and contain arrays or concatenations. Comments a
 
 ## Decision
 
-Check the blob bytes for route markers before parsing a production Java file. Read annotations from declarations and join class and method paths. Keep expressions that cannot be reduced to string literals and flag them as unresolved. Keep spec entries alongside annotation entries.
+Check the blob bytes for route markers before parsing a production Java file. Read annotations from declarations. Strip slashes from the class prefix before testing whether it is empty and joining it to the method path.
+
+Resolve static final strings declared in the class or an enclosing class, including concatenations of literals and other supported constants. Also resolve qualified references to other top-level classes in the file, or to a class in the snapshot when an explicit import, a package-qualified reference or the same package identifies one matching production Java file. When reading that class, use only its own constants. Wildcard imports, static imports, inheritance and computed expressions remain unresolved.
+
+Flag unresolved expressions so drift can count them separately from definite route changes. Keep spec entries alongside annotation entries.
 
 ## Consequences
 
-Annotation entries point to their annotation line. Spec entries use the endpoint line when supplied or the spec note's start line. Unrestricted Spring request mappings use `ANY`.
+Annotation entries point to their annotation line. Spec entries use the operation line when available and null otherwise. Unrestricted Spring request mappings use `ANY`.
 
 ## Alternatives rejected
 

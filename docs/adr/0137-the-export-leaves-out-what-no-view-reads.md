@@ -16,7 +16,7 @@ All rules are constants in one block at the top of `src/checky/export.py`. The b
 - `finding.candidate` and `code.span` (the detail of a finding): for every finding of the last key snapshot. At an earlier key snapshot for the first 20 findings of the ranking and for the findings a briefing names. Every other candidate there is an envelope (`payload_omitted`) without relations of its own. `finding.ranked` is always complete.
 - `code.span` of a drift item: not exported. The item keeps `locations` and gets `omitted_evidence`.
 - `metric.value` of a light snapshot: every repo value, and of the module values `module.instability` (with fan-in and fan-out in its details) and `module.loc`.
-- `drift.item` of a light step: `new_usage`, `edge_removed`, `cycle_added`, `cycle_removed`. Of a key pair: per type the 100 largest (magnitude, then title). An item with a verdict or in a changepoint always comes along.
+- `drift.item` of a light step: `new_usage`, `edge_removed`, `cycle_added`, `cycle_removed`, `cycle_merged`, `cycle_split`, and `api_path_unresolved`. Of a key pair: per type the 100 largest (magnitude, then title). An item with a verdict or in a changepoint always comes along.
 - `code.dependency_graph`: the attachment with the edges between files only for the last key snapshot. The module edges with their sample references are in the payload of every key snapshot.
 - `git.commit`: without the payload field `files`. The note names it in `payload_fields_omitted`. `n_files` stays.
 - The manifest has `not_exported`: per kind the number of notes, how many of them are envelopes, the numbers per frame, for drift items per type, the frames without a graph attachment, and the payload fields left out.

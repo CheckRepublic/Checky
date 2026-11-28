@@ -6,9 +6,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from checky.board.model import Note, subject
+from checky.board.model import Frame, Note, subject
 from checky.board.store import Board
 from checky.config import RepoConfig, load_ranking
+from checky.export import Rules
+from checky.llm.gateway import FakeGateway
+from checky.runner.runner import Runner
 from checky.thinkers.api_surface import ApiSurface
 from checky.thinkers.drift_diff import (
     DriftDiff,
@@ -179,6 +182,24 @@ def test_light_pairs_keep_only_items_above_the_floor(shop, tmp_path):
     board.close()
 
 
+def test_promoting_a_light_pair_recomputes_items_on_the_same_board(shop, tmp_path):
+    data = fixture_config_dict(shop["repo"], shop["cache"])
+    data["quarterly_since"] = "2025-01-01"
+    floor = data["ranking"]["thresholds"]["drift_light_min_magnitude"] = 0.2
+    board, runner = run_pipeline(RepoConfig.model_validate(data), tmp_path / "promote.sqlite", thinkers=thinkers())
+    label = "t0..2025-07"
+    before = items_of(board, runner, label)
+    assert before and all(n.payload["magnitude"] >= floor for n in before)
+    data["compare"] = [["t0", "head"], ["t0", "2025-07"]]
+    promoted = Runner(RepoConfig.model_validate(data), board, gateway=FakeGateway(), thinkers=thinkers(), log=lambda _: None)
+    promoted.run()
+    assert frame(runner, label).key == frame(promoted, label).key and frame(promoted, label).key_frame
+    after = items_of(board, promoted, label)
+    assert {n.id for n in before} < {n.id for n in after}
+    assert any(n.payload["magnitude"] < floor for n in after)
+    board.close()
+
+
 def test_without_metrics_and_endpoints_the_graph_items_are_still_written(shop_config, tmp_path):
     only_graph = [t for t in thinkers() if not isinstance(t, StubMetrics | ApiSurface)]
     board, runner = run_pipeline(shop_config, tmp_path / "graph.sqlite", thinkers=only_graph)
@@ -251,6 +272,14 @@ def test_edges_removed_reweighted_and_to_new_modules():
     assert less["a uses c less: 25 to 10 references"]["summary"] == "Between y and x the references from a to c fell from 25 to 10."
 
 
+def test_removing_the_last_dependency_keeps_its_magnitude_above_the_light_floor():
+    modules = {"a": 1, "b": 1}
+    old, new = side(modules, {("a", "b"): 3}), side(modules, {})
+    (item,) = edge_items(old, new, T, "Between x and y")
+    assert item["type"] == "edge_removed" and item["magnitude"] == 1.0
+    assert item["magnitude"] >= T["drift_light_min_magnitude"]
+
+
 def test_an_edge_that_points_to_other_files():
     modules = {"exercise": 1, "text": 1}
     old = side(modules, {("exercise", "text"): 2}, {("exercise", "text"): {
@@ -289,6 +318,37 @@ def test_cycles_added_grown_shrunk_and_removed():
     assert items["New module cycle between m and n"]["magnitude"] == 2 / 10
     assert items["Module cycle between x and y is gone"]["direction"] == "better"
     assert cycle_items(old, old, "") == []
+
+
+@pytest.mark.parametrize("left", [[], ["e"]])
+def test_module_cycles_merge_and_split_without_contradictory_count(left):
+    names = dict.fromkeys("abcde", 1)
+    two_cycles = {("a", "b"): 1, ("b", "a"): 1, ("c", "d"): 1, ("d", "c"): 1}
+    one_cycle = {**two_cycles, ("b", "c"): 1, ("d", "a"): 1}
+    if left:
+        one_cycle.update({("d", "e"): 1, ("e", "a"): 1})
+    old = with_metrics(side(names, two_cycles), {"repo.cycle_count": 2}, {})
+    new = with_metrics(side(names, one_cycle), {"repo.cycle_count": 1}, {})
+    merged = cycle_items(old, new, "Between x and y")
+    split = cycle_items(new, old, "Between y and x")
+    two, one = [["a", "b"], ["c", "d"]], [list("abcd") + left]
+    assert [(i["type"], i["direction"]) for i in merged] == [("cycle_merged", "worse")]
+    assert merged[0]["measures"] == {"modules": one[0], "modules_before": two, "modules_after": one, "joined": left}
+    assert [(i["type"], i["direction"]) for i in split] == [("cycle_split", "better" if left else "neutral")]
+    assert split[0]["measures"] == {"modules": one[0], "modules_before": one, "modules_after": two, "left": left}
+    (lower,) = metric_items(old, new, T, "Between x and y", merged)
+    assert lower["direction"] == "neutral" and lower["summary"].endswith("because module cycles merged.")
+    (higher,) = metric_items(new, old, T, "Between y and x", split)
+    assert higher["direction"] == "neutral" and "splitting" in higher["summary"]
+
+
+def test_cycle_topology_and_api_coverage_export_from_light_pairs(board):
+    light = Frame("pair", "pair:old..new", "old..new", key_frame=False)
+    rules = Rules(board, [light])
+    for kind in ("cycle_merged", "cycle_split", "api_path_unresolved"):
+        note = Note(kind="drift.item", summary=kind, subject=[subject("repo", "shop")],
+                    payload={"type": kind}, frame=light.key, valid_from="x")
+        assert rules.starts(note)
 
 
 def test_modules_of_one_snapshot_only_are_one_item():
@@ -348,6 +408,22 @@ def test_metric_deltas_relative_to_the_repo():
     assert items["Instability of a rose from 0.2 to 0.5"]["magnitude"] == pytest.approx(0.3 * 200 / 400)
     strict = metric_items(old, new, {**T, "drift_module_metric_min_relative": 5}, "")
     assert [i["title"] for i in strict] == ["Module cycles fell from 2 to 1", "Lines of code rose from 100 to 150"]
+
+
+@pytest.mark.parametrize("after", [0, 1])
+def test_instability_definition_is_not_a_numeric_change(after):
+    key = ("module.instability", "a")
+    old = with_metrics(side({"a": 1}, {}), {}, {key: 0})
+    new = with_metrics(side({"a": 1}, {}), {}, {key: after})
+    old.module[key].payload["details"] = {"defined": False}
+    (defined,) = metric_items(old, new, T, "Between x and y")
+    assert defined["title"] == "Instability of a became defined"
+    assert defined["direction"] == "neutral"
+    assert defined["measures"] == {"metric": key[0], "before": None, "after": after, "delta": None, "relative": None}
+    (undefined,) = metric_items(new, old, T, "Between y and x")
+    assert undefined["title"] == "Instability of a became undefined"
+    assert undefined["measures"]["before"] == after and undefined["measures"]["after"] is None
+    assert metric_items(old, old, T, "") == []
 
 
 def test_emerging_hotspots(shop_config):

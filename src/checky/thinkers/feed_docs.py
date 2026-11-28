@@ -37,7 +37,7 @@ _PEEK = re.compile(r'^\s*["\']?(openapi|swagger)["\']?\s*:', re.MULTILINE)
 
 class FeedDocs(Thinker):
     id = "feed.docs"
-    version = "1.0.0"
+    version = "1.1.0"
     type = "feeder"
     level = 0
     stage = 3
@@ -250,6 +250,32 @@ def normalise_status(text: str) -> str:
 # ---- reading an API description ----
 
 
+def _mapping_entries(node: yaml.Node | None):
+    if isinstance(node, yaml.MappingNode):
+        for key, value in node.value:
+            if isinstance(key, yaml.ScalarNode):
+                yield key, value
+
+
+def _operation_lines(raw: bytes) -> dict[tuple[str, str], int]:
+    """Source lines of operation keys in YAML mappings, including JSON flow mappings."""
+    try:
+        root = yaml.compose(raw, Loader=_YAML_LOADER)
+    except yaml.YAMLError:
+        return {}
+    lines: dict[tuple[str, str], int] = {}
+    paths = next((value for key, value in reversed(list(_mapping_entries(root))) if key.value == "paths"), None)
+    for route, item in _mapping_entries(paths):
+        for method, op in _mapping_entries(item):
+            if method.value in METHODS and isinstance(op, yaml.MappingNode):
+                key = (route.value, method.value)
+                if method.start_mark.index > route.start_mark.index:
+                    lines[key] = method.start_mark.line + 1
+                else:
+                    lines.pop(key, None)
+    return lines
+
+
 def parse_spec(raw: bytes, path: str) -> dict[str, Any] | None:
     """Endpoints of an OpenAPI or Swagger file, or None when the file is something else."""
     name = path.lower().rsplit("/", 1)[-1]
@@ -262,14 +288,17 @@ def parse_spec(raw: bytes, path: str) -> dict[str, Any] | None:
         return None
     if not isinstance(doc, dict) or not ("openapi" in doc or "swagger" in doc):
         return None
+    paths = doc.get("paths")
+    lines = _operation_lines(raw) if isinstance(paths, dict) and paths else {}
     endpoints = []
-    for route, item in (doc.get("paths") or {}).items():
+    for route, item in (paths.items() if isinstance(paths, dict) else ()):
         if not isinstance(item, dict):
             continue
         for method in METHODS:
             op = item.get(method)
             if isinstance(op, dict):
-                endpoints.append({"method": method.upper(), "path": str(route), "operation_id": str(op.get("operationId") or "")})
+                endpoints.append({"method": method.upper(), "path": str(route), "operation_id": str(op.get("operationId") or ""),
+                                  "line": lines.get((str(route), method))})
     endpoints.sort(key=lambda e: (e["path"], e["method"]))
     return {"version": str(doc.get("openapi") or doc.get("swagger")), "endpoints": endpoints,
             "lines": len(raw.splitlines())}

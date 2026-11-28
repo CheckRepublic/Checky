@@ -41,9 +41,10 @@ LIGHT_FRAME_KINDS = {"repo.snapshot", "metric.value", "drift.item", "api.surface
 # metric.value of a light snapshot: every value of the repo, and of the module values the two a trend chart
 # reads. The instability note holds fan-in and fan-out in its details. File tables are not exported.
 LIGHT_MODULE_METRICS = {"module.instability", "module.loc"}
-# drift.item of a light step: the events on the module graph. The other items of a step come along when a
-# changepoint names them.
-LIGHT_DRIFT_TYPES = {"new_usage", "edge_removed", "cycle_added", "cycle_removed"}
+# drift.item of a light step: module edge and cycle events, plus unresolved API coverage. The other items
+# of a step come along when a changepoint names them.
+LIGHT_DRIFT_TYPES = {"new_usage", "edge_removed", "cycle_added", "cycle_removed",
+                     "cycle_merged", "cycle_split", "api_path_unresolved"}
 # drift.item of a key pair: per type the largest DRIFT_ITEMS_PER_TYPE items (magnitude, then title). On Artemis
 # 1100 added and removed endpoints stand behind this limit. An item with a verdict or in a changepoint comes along.
 DRIFT_ITEMS_PER_TYPE = 100
