@@ -388,7 +388,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
         <Panel title={drafts ? "Drafts derived from the history" : "Timeline"} description="When the team decided what, by year. Zoom the strip, search and sort the list.">
           {/* one strip for every decision of the page: the lanes are the groups below */}
           {decisions.length > 1 ? <DecisionStripFor repo={repo} decisions={decisions} links={links.filter((link) => shownIds.has(link.from) && shownIds.has(link.to))} /> : null}
-          {decisions.length > 1 ? <DecisionListControls scope="decision-list" /> : null}
+          {decisions.length > 1 ? <DecisionListControls scope="decision-list" entries={shown.join(" ")} /> : null}
           <div id="decision-list" className="flex flex-col gap-4">
           {line.length === 0 ? <p className="text-[15px] font-medium">No decision is documented, confirmed or backed by a stated reason yet.</p> : null}
           {years.map((year) => {

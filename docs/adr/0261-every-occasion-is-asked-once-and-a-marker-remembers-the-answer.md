@@ -1,7 +1,7 @@
 # 0261. Every occasion is asked once, and a marker remembers the answer
 
 ## Status
-Accepted. Refines 0056, 0231 and 0233.
+Accepted. Refines 0056, 0231 and 0233. Refined by 0263: the occasions are steps and batches, and a marker is found by its kind and by who asked.
 
 ## Date
 2026-11-28

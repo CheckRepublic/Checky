@@ -12,8 +12,13 @@ import { askEnvironment, checkyRoot, configured, parseOutput } from "./ask";
 export const VERDICTS = ["confirmed", "corrected", "rejected", "withdrawn"] as const;
 export type Verdict = (typeof VERDICTS)[number];
 
-/** The thinkers behind a decision run again, some of them with a model. That takes longer than a question. */
-export const REVIEW_TIMEOUT_SECONDS = 600;
+/**
+ * How long a command may work on the board before it is stopped. The time counts from the moment it has
+ * the board ("applied"), not from its start: before that it waits for the commands ahead of it. It is
+ * longer than the longest single model request (15 minutes at the highest effort), so a paid request is
+ * not cut off.
+ */
+export const REVIEW_TIMEOUT_SECONDS = 1800;
 
 /**
  * Program and first arguments of "checky review". Default: uv run checky review, in the repository root.
@@ -76,7 +81,7 @@ export function runReview(repo: string, input: ReviewInput, onStep: (step: Revie
       windowsHide: true,
       stdio: ["ignore", "pipe", "pipe"],
     });
-    const timer = setTimeout(() => child.kill(), REVIEW_TIMEOUT_SECONDS * 1000);
+    let timer: ReturnType<typeof setTimeout> | undefined;
     // one JSON object per line, as each step ends
     child.stdout.on("data", (chunk: Buffer) => {
       pending += chunk.toString("utf8");
@@ -86,6 +91,7 @@ export function runReview(repo: string, input: ReviewInput, onStep: (step: Revie
         const data = parseOutput(line);
         if (!data || typeof data.phase !== "string") continue;
         const phase = data.phase === "recorded" || data.phase === "applied" ? data.phase : "done";
+        if (phase === "applied" && timer === undefined) timer = setTimeout(() => child.kill(), REVIEW_TIMEOUT_SECONDS * 1000);
         report({ phase, error: typeof data.error === "string" && data.error.length > 0 ? data.error : null });
       }
     });

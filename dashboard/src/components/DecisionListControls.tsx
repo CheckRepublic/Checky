@@ -17,6 +17,11 @@ const SORTS: Array<{ value: Sort; label: string }> = [
 interface DecisionListControlsProps {
   /** Id of the element that holds the lists. Every entry in it carries data-decision, data-date, data-title and data-search. */
   scope: string;
+  /**
+   * Changes when the entries change, for example their ids joined. A verdict replaces an entry by a new one
+   * while the page is open, and the new one has no place in the order and no filter until this runs again.
+   */
+  entries: string;
 }
 
 /**
@@ -24,7 +29,7 @@ interface DecisionListControlsProps {
  * they are: this only hides the ones that do not match and gives the others their place in the order.
  * When the time strip is zoomed, the list shows the decisions of the span the strip shows.
  */
-export function DecisionListControls({ scope }: DecisionListControlsProps) {
+export function DecisionListControls({ scope, entries }: DecisionListControlsProps) {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("oldest");
   const [range, setRange] = useState<{ from: string; to: string } | null>(null);
@@ -73,7 +78,7 @@ export function DecisionListControls({ scope }: DecisionListControlsProps) {
     }
     if (count.current) count.current.textContent = filtered ? `${shown} of ${items.length} decisions` : `${items.length} decisions`;
     if (empty.current) empty.current.hidden = shown > 0;
-  }, [query, sort, range, scope]);
+  }, [query, sort, range, scope, entries]);
 
   return (
     <div className="flex flex-col gap-2">

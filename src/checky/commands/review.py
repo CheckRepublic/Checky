@@ -161,7 +161,7 @@ def register(app: typer.Typer) -> None:
         alternatives: str = typer.Option("", help="With corrected: the options that were considered."),
         ground: str = typer.Option("", help="With rejected: not_architecture, when the choice is a feature or "
                                             "product decision."),
-        as_json: bool = typer.Option(False, "--json", help="Print one JSON object and nothing else."),
+        as_json: bool = typer.Option(False, "--json", help="Print one JSON object per step (recorded, applied, done), one per line, and nothing else."),
         llm: str | None = typer.Option(None, help="off | fake | live. Default: live when a key is set, else off."),
         board: Path | None = typer.Option(None, help="Board file. Default: <data dir>/boards/<repo>.sqlite"),
         export: bool = typer.Option(True, help="Write results/<repo>/ again, so a reload shows the verdict."),
