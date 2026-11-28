@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 
 import pytest
@@ -273,3 +274,63 @@ def test_two_runs_give_the_same_notes(shop, changes, tmp_path):
     assert [n.id for n in again.notes("change")] == [n.id for n in changes.notes("change")]
     assert again.relations() == changes.relations()
     again.close()
+
+
+def test_a_merge_into_a_feature_branch_does_not_claim_default_branch_commits(local_git, tmp_path):
+    data, _repo, git = local_git
+    git("branch", "feature")
+    git("commit", "-q", "--allow-empty", "-m", "Keep retry details (#81)")
+    default_commit = git("rev-parse", "HEAD")
+    git("switch", "-q", "feature")
+    git("commit", "-q", "--allow-empty", "-m", "Make a separate feature change")
+    git("merge", "-q", "--no-ff", "-m", "Merge main into feature", "main")
+    merge = git("rev-parse", "HEAD")
+    cached = {**pull(80, "Update feature", merged_at=git("show", "-s", "--format=%cI", merge)),
+              "merge_commit_sha": merge}
+    board, runner = run_pipeline(RepoConfig.model_validate(data), tmp_path / "feature.sqlite",
+                                 thinkers=[FeedGit(), Source([], [cached]), LinkChange()])
+    assert all(r["status"] == "done" and not r["rejected"] for r in runner.report)
+    notes = by_id(board)
+    assert notes["pr:81"].payload["commits"] == [default_commit]
+    assert "pr:80" not in notes
+    board.close()
+
+
+def test_changing_the_first_matching_module_pattern_rewrites_changes(shop_config, board):
+    source = [commit("a", "Touch billing", "2025-04-07T10:00:00Z", files=[f"{JAVA}/billing/Invoice.java"])]
+    pattern = {"pattern": f"{JAVA}/billing/**", "name": "payments"}
+    alternative = shop_config.model_copy(deep=True)
+    alternative.modules.insert(0, type(alternative.modules[0]).model_validate(pattern))
+
+    (before,) = run_source(shop_config, board, source).values()
+    (after,) = run_source(alternative, board, source).values()
+
+    assert before.payload["modules"] == ["billing"]
+    assert after.payload["modules"] == ["payments"]
+    assert before.payload["commits"] == after.payload["commits"]
+
+
+def test_ci_runs_on_the_merge_and_the_constituent_commit(local_git, tmp_path):
+    data, _repo, git = local_git
+    git("switch", "-q", "-c", "feature")
+    git("commit", "-q", "--allow-empty", "-m", "Fix retry")
+    incoming = git("rev-parse", "HEAD")
+    git("switch", "-q", "main")
+    git("merge", "-q", "--no-ff", "-m", "Merge pull request #80", "feature")
+    merge = git("rev-parse", "HEAD")
+    at = git("show", "-s", "--format=%cI", merge)
+    cached = {**pull(80, "Fix retry", merged_at=at), "merge_commit_sha": merge}
+    cfg = RepoConfig.model_validate(data)
+    folder = cfg.cache_path()
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "runs.jsonl").write_text("\n".join(
+        json.dumps({"head_sha": sha, "conclusion": conclusion, "run_id": index, "created_at": at})
+        for index, (sha, conclusion) in enumerate([(merge, "failure"), (incoming, "success")], 1)
+    ))
+    board, runner = run_pipeline(cfg, tmp_path / "ci.sqlite",
+                                 thinkers=[FeedGit(), Source([], [cached]), FeedCi(), LinkChange()])
+    assert all(r["status"] == "done" and not r["rejected"] for r in runner.report)
+    merged = by_id(board)["pr:80"]
+    assert merged.payload["commits"] == [incoming]
+    assert merged.payload["ci"] == {"runs": 2, "failed": 1}
+    board.close()
