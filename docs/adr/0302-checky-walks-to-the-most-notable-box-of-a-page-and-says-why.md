@@ -53,8 +53,9 @@ to him, to say he wants to say something; a click on him brings the yellow frame
 spotlight at once takes the attention away unasked. That is fine for a question and the tour, not for
 something he does by himself.
 
-- Unasked he is quiet. He walks to the box (after the same wait as before) and stands in its corner with
-  a "!" next to his head: a round badge in the yellow of the app (`--cta`) that bobs gently, still with
+- Unasked he is quiet. He walks to the box (after the same wait as before, and once a line of his own in
+  his small bubble is read, such as the mood lead of the briefing, at most 3.5 s more) and stands in its
+  corner with a "!" next to his head: a round badge in the yellow of the app (`--cta`) that bobs gently, still with
   reduced motion. His button is then named "Checky wants to show you something". No spotlight, no line,
   no focus change, and no scroll: a box whose top is out of the window, or less than 80 px above its
   bottom edge, has him wait with the "!" where he stands (on a phone at 390 px the ledger of the briefing
