@@ -25,6 +25,9 @@ CATALOGUE = {
     "adr.retro": ("llm", 3, 3, "repo", {"drift.changepoint", "change"}, set(), ("adr",)),
     "relate.adr": ("decision_model", 3, 3, "repo", {"adr"}, set(), ()),
     "topic.cluster": ("llm", 4, 5, "snapshot", {"judgment"}, {"adr"}, ("topic",)),
+    # the seventh model thinker reads the measured facts of a comparison, not the chain above: its run, its
+    # second run and its second board are in test_briefing_today.py
+    "briefing.today": ("llm", 4, 5, "pair", {"news.facts", "persona"}, set(), ("briefing.today",)),
 }
 
 

@@ -10,10 +10,17 @@ cutoff: "2025-03-01"
 snapshots:
   - {label: t0, before: "2025-03-01"}
   - {label: head, ref: origin/trunk}
+  # counted back from the day of the head commit (UTC): 30 days before, and the day before
+  - {label: d30, days_before_head: 30}
+  - {label: prev, days_before_head: 0}
+# 13 light snapshots, one per day before "prev": two weeks of metrics, day by day
+daily_light: 13
 # light snapshots at every quarter start: metrics and drift over time
 quarterly_since: "2024-01-01"
 compare:
   - [t0, head]
+  - [d30, head]
+  - [prev, head]
 
 languages: [java]
 source_roots:
@@ -103,5 +110,5 @@ rules:
      source_path: checkstyle/import-control-mirror-coordinator.xml, params: {from: mirror-coordinator, to: core}}
 
 questions:
-  - {text: "Which modules depend on each other in a cycle?", persona: architect, saved: true}
+  - {text: "Which modules depend on each other in a cycle?", persona: engineer, saved: true}
   - {text: "What changed in the architecture since March 2025?", persona: cto, saved: true}

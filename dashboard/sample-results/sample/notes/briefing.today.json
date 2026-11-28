@@ -1,0 +1,497 @@
+{
+ "kind": "briefing.today",
+ "notes": [
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:4c304557bde0..4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_2f3bac58ca78885c",
+   "kind": "briefing.today",
+   "level": 4,
+   "locator": null,
+   "payload": {
+    "compare": "prev",
+    "detail": "I compared the commit of Thursday with the newest one. #412 made exam use lecture, and #409 moved 212 files, among them both hotspot files.",
+    "facts": "n_1a4378be7b1a687d",
+    "headline": "exam and lecture form a cycle since Thursday. One finding is new.",
+    "input_key": "10e5ce49988269f2",
+    "model": "llm-large",
+    "mood": "attentive",
+    "mood_reason": "The module graph has 1 new cycle since Thursday.",
+    "role": "engineer",
+    "tiles": [
+     {
+      "candidates": [
+       "structure"
+      ],
+      "rows": [
+       {
+        "note": "n_de1ae411465a4757",
+        "tag": "watch",
+        "text": "exam started to use lecture at 3 places."
+       },
+       {
+        "note": "n_084e0b6c0c08a6fa",
+        "tag": "watch",
+        "text": "The two modules form 1 cycle. No module was in a cycle on Thursday."
+       },
+       {
+        "note": "n_dd7e467291f458ec",
+        "tag": "same",
+        "text": "#412 was merged the same day. It has 2 files in exam and lecture."
+       }
+      ],
+      "title": "exam and lecture now depend on each other",
+      "type": "structure",
+      "why": "Two modules in a cycle can no longer change apart."
+     },
+     {
+      "candidates": [
+       "large-change",
+       "hotspot-change"
+      ],
+      "rows": [
+       {
+        "note": "n_b8fa1031723155c8",
+        "tag": "watch",
+        "text": "#409 changed 212 files in 6 modules."
+       },
+       {
+        "note": null,
+        "tag": "watch",
+        "text": "2 of 6 merged changes touched a hotspot file."
+       },
+       {
+        "note": "n_dd7e467291f458ec",
+        "tag": "same",
+        "text": "Both touched ExamService.java."
+       }
+      ],
+      "title": "#409 touched both hotspot files",
+      "type": "large-change",
+      "why": "A rebase onto #409 will touch many open branches."
+     },
+     {
+      "candidates": [
+       "findings",
+       "endpoints"
+      ],
+      "rows": [
+       {
+        "note": "n_0b41531ff6fe8f04",
+        "tag": "watch",
+        "text": "Rank 9 is new: exam depends on lecture, which is less stable."
+       },
+       {
+        "note": null,
+        "tag": "same",
+        "text": "GET /api/exams/{id}/lecture is new in the module exam."
+       }
+      ],
+      "title": "One new finding and one new endpoint in exam",
+      "type": "findings",
+      "why": "Both come from the new use of lecture in exam."
+     }
+    ],
+    "usual": [
+     "bug-reports",
+     "decision"
+    ]
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "engineer",
+     "type": "persona"
+    },
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Briefing of the day for Engineer against prev: exam and lecture form a cycle since Thursday. One finding is new.",
+   "thinker": "briefing.today",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:b66311f18781..4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_363df2886e1d8b94",
+   "kind": "briefing.today",
+   "level": 4,
+   "locator": null,
+   "payload": {
+    "compare": "d30",
+    "detail": "I compared the commit of 20 Oct with the newest one. 3 findings are new, 2 endpoints were added, and 19 of 148 merged changes touched a hotspot file.",
+    "facts": "n_85e863958990e6d0",
+    "headline": "A written rule broke in the last 30 days, and exam joined a cycle with lecture.",
+    "input_key": "58ef83680c3c556a",
+    "model": "llm-large",
+    "mood": "alarmed",
+    "mood_reason": "1 dependency breaks a written rule that held 30 days ago.",
+    "role": "engineer",
+    "tiles": [
+     {
+      "candidates": [
+       "rule-break"
+      ],
+      "measured": true,
+      "rows": [
+       {
+        "note": null,
+        "tag": "watch",
+        "text": "admin depends on exam against the rule admin-not-on-exam: 4 references."
+       },
+       {
+        "note": null,
+        "tag": "watch",
+        "text": "The snapshot of 20 Oct has no break of this rule."
+       },
+       {
+        "note": null,
+        "tag": "watch",
+        "text": "1 rule checked."
+       }
+      ],
+      "title": "1 dependency breaks the rule admin-not-on-exam. It did not 30 days ago.",
+      "type": "rule-break",
+      "why": "A written rule is broken."
+     },
+     {
+      "candidates": [
+       "structure",
+       "endpoints"
+      ],
+      "rows": [
+       {
+        "note": "n_e86bcbb086cffdce",
+        "tag": "watch",
+        "text": "admin started to use exam: 4 references."
+       },
+       {
+        "note": "n_fc7ca7f90bf9a7b1",
+        "tag": "watch",
+        "text": "exam started to use lecture: 3 references."
+       },
+       {
+        "note": "n_7b1032af148ac9a8",
+        "tag": "watch",
+        "text": "exam and lecture now form 1 cycle of 2 modules."
+       },
+       {
+        "note": null,
+        "tag": "same",
+        "text": "2 endpoints were added and 1 changed in the last 30 days."
+       }
+      ],
+      "title": "Three new dependencies, one new cycle, three endpoints",
+      "type": "structure",
+      "why": "A new use of your module by another module shows up here first."
+     },
+     {
+      "candidates": [
+       "findings",
+       "hotspot-change"
+      ],
+      "rows": [
+       {
+        "note": "n_a50e9087f9fa47ee",
+        "tag": "watch",
+        "text": "Rank 3 is new: admin depends on exam against the rule admin-not-on-exam."
+       },
+       {
+        "note": "n_0b41531ff6fe8f04",
+        "tag": "watch",
+        "text": "Rank 9 is new: exam depends on lecture, which is less stable."
+       },
+       {
+        "note": null,
+        "tag": "better",
+        "text": "1 finding of 20 Oct is gone: a duplicate in the lecture module."
+       },
+       {
+        "note": null,
+        "tag": "same",
+        "text": "19 of 148 merged changes touched a hotspot file."
+       }
+      ],
+      "title": "Three new findings, one gone",
+      "type": "findings",
+      "why": "The new findings sit in exam, lecture and admin."
+     }
+    ],
+    "usual": [
+     "large-change",
+     "bug-reports",
+     "decision"
+    ]
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "engineer",
+     "type": "persona"
+    },
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Briefing of the day for Engineer against d30: A written rule broke in the last 30 days, and exam joined a cycle with lecture.",
+   "thinker": "briefing.today",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:b66311f18781..4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_5ed7e2b1b13e8691",
+   "kind": "briefing.today",
+   "level": 4,
+   "locator": null,
+   "payload": {
+    "compare": "d30",
+    "detail": "I compared the commit of 20 Oct with the newest one: 148 merged changes and 1 rule. 3 dependencies between modules are new, and exam forms a cycle with lecture.",
+    "facts": "n_85e863958990e6d0",
+    "headline": "One written rule broke in the last 30 days: admin now depends on exam.",
+    "input_key": "990df68d9c95581c",
+    "model": "llm-large",
+    "mood": "alarmed",
+    "mood_reason": "1 dependency breaks a written rule that held 30 days ago.",
+    "role": "cto",
+    "tiles": [
+     {
+      "candidates": [
+       "rule-break"
+      ],
+      "rows": [
+       {
+        "note": "n_144bf795aa373a9a",
+        "tag": "watch",
+        "text": "admin uses exam at 4 places. The rule admin-not-on-exam forbids it."
+       },
+       {
+        "note": null,
+        "tag": "watch",
+        "text": "The snapshot of 20 Oct has no break of this rule."
+       }
+      ],
+      "title": "admin depends on exam against a written rule",
+      "type": "rule-break",
+      "why": "A written rule is broken for the first time in this window."
+     },
+     {
+      "candidates": [
+       "structure"
+      ],
+      "rows": [
+       {
+        "note": "n_e86bcbb086cffdce",
+        "tag": "watch",
+        "text": "admin started to use exam: 4 references."
+       },
+       {
+        "note": "n_fc7ca7f90bf9a7b1",
+        "tag": "watch",
+        "text": "exam started to use lecture: 3 references."
+       },
+       {
+        "note": "n_7b1032af148ac9a8",
+        "tag": "watch",
+        "text": "exam and lecture now form 1 cycle of 2 modules."
+       },
+       {
+        "note": null,
+        "tag": "better",
+        "text": "lecture no longer uses assessment."
+       }
+      ],
+      "title": "Three new dependencies and one new cycle",
+      "type": "structure",
+      "why": "The module graph moved more than in the 30 days before."
+     },
+     {
+      "candidates": [
+       "ai-marker"
+      ],
+      "rows": [
+       {
+        "note": null,
+        "tag": "watch",
+        "text": "12 of 155 pull requests opened in the last 30 days carry a visible AI marker."
+       },
+       {
+        "note": null,
+        "tag": "same",
+        "text": "In the 31 days before it was 4 of 139."
+       },
+       {
+        "note": null,
+        "tag": "same",
+        "text": "7 of the 12 are merged."
+       }
+      ],
+      "title": "More pull requests carry an AI marker",
+      "type": "ai-marker",
+      "why": "The share is about three times the share before. A marker is a lower bound."
+     }
+    ],
+    "usual": [
+     "large-change",
+     "bug-reports",
+     "decision"
+    ]
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "cto",
+     "type": "persona"
+    },
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Briefing of the day for CTO against d30: One written rule broke in the last 30 days: admin now depends on exam.",
+   "thinker": "briefing.today",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:4c304557bde0..4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_646976a34837963d",
+   "kind": "briefing.today",
+   "level": 4,
+   "locator": null,
+   "payload": {
+    "compare": "prev",
+    "detail": "I compared the commit of Thursday with the newest one: 6 merged changes and 1 rule. One change is very large: #409 has 212 files.",
+    "facts": "n_1a4378be7b1a687d",
+    "headline": "No written rule broke since Thursday. exam and lecture now depend on each other.",
+    "input_key": "17fc757d27bc5725",
+    "model": "llm-large",
+    "mood": "attentive",
+    "mood_reason": "The module graph has 1 new cycle since Thursday.",
+    "role": "cto",
+    "tiles": [
+     {
+      "candidates": [
+       "structure"
+      ],
+      "rows": [
+       {
+        "note": "n_de1ae411465a4757",
+        "tag": "watch",
+        "text": "exam started to use lecture at 3 places."
+       },
+       {
+        "note": "n_084e0b6c0c08a6fa",
+        "tag": "watch",
+        "text": "The two modules form 1 cycle. No module was in a cycle on Thursday."
+       },
+       {
+        "note": "n_dd7e467291f458ec",
+        "tag": "same",
+        "text": "#412 was merged the same day. It has 2 files in exam and lecture."
+       }
+      ],
+      "title": "exam and lecture now depend on each other",
+      "type": "structure",
+      "why": "Two modules in a cycle can no longer change apart."
+     },
+     {
+      "candidates": [
+       "large-change"
+      ],
+      "rows": [
+       {
+        "note": "n_b8fa1031723155c8",
+        "tag": "watch",
+        "text": "#409 changed 212 files in 6 modules."
+       },
+       {
+        "note": null,
+        "tag": "watch",
+        "text": "It touched 2 of the 2 hotspot files."
+       },
+       {
+        "note": null,
+        "tag": "same",
+        "text": "It added no dependency between modules."
+       }
+      ],
+      "title": "#409 moved the export services in one step",
+      "type": "large-change",
+      "why": "99 of 100 changes of the last 90 days are smaller, so a review of this one takes longer."
+     },
+     {
+      "candidates": [
+       "ai-marker"
+      ],
+      "rows": [
+       {
+        "note": null,
+        "tag": "watch",
+        "text": "3 of 7 pull requests opened since Thursday carry a visible AI marker."
+       },
+       {
+        "note": null,
+        "tag": "same",
+        "text": "In the 30 days before it was 9 of 148."
+       },
+       {
+        "note": "n_43c3734a98ceba3b",
+        "tag": "same",
+        "text": "1 of the 3 is merged: #415."
+       }
+      ],
+      "title": "More new pull requests carry an AI marker",
+      "type": "ai-marker",
+      "why": "The share is higher than usual. A marker is a lower bound, so the real share can be higher."
+     }
+    ],
+    "usual": [
+     "bug-reports",
+     "decision"
+    ]
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "cto",
+     "type": "persona"
+    },
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Briefing of the day for CTO against prev: No written rule broke since Thursday. exam and lecture now depend on each other.",
+   "thinker": "briefing.today",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  }
+ ]
+}

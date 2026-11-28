@@ -222,3 +222,32 @@ def test_a_retried_empty_comparison_changes_the_baseline_without_new_items(shop,
     assert {n.id for n in board.notes("drift.item")} == before
     assert any("3 steps, 0 changepoints, median score 0.2000" in line for line in lines), lines
     board.close()
+
+
+def test_snapshots_counted_back_from_the_head_are_no_steps(shop, tmp_path):
+    plain, _ = run(quarterly(shop), tmp_path / "plain.sqlite", SERIES)
+    data = quarterly(shop).model_dump()
+    data["snapshots"] += [{"label": "d30", "days_before_head": 30}, {"label": "prev", "days_before_head": 0}]
+    data["daily_light"] = 13
+    data["compare"] = [["t0", "head"], ["d30", "head"], ["prev", "head"]]
+    # "d30" lies between two quarter starts. "prev" is the commit of the quarter start 2026-10 in the example, so
+    # the step from there to the head is the declared comparison and carries its label
+    series = {**SERIES, "d30..head": [("new_usage", 0.9, ["shared"])], "prev..head": SERIES["2026-10..head"]}
+    board, runner = run(RepoConfig.model_validate(data), tmp_path / "relative.sqlite", series)
+    assert [(f.label, f.key_frame) for f in runner.frames if f.type == "snapshot" and f.relative] == [
+        ("d30", True), ("prev", True)]
+    assert "2026-10..head" not in {f.label for f in runner.frames}
+    # the same steps, the same median, the same changepoints: the notes are equal
+    assert [n.id for n in by_score(board)] == [n.id for n in by_score(plain)]
+    assert {n.payload["steps"] for n in board.notes("drift.changepoint")} == {8}
+    plain.close()
+    board.close()
+
+    # with too few snapshots for steps, the comparison with a relative snapshot is not the one changepoint
+    data = fixture_config_dict(shop["repo"], shop["cache"])
+    data["snapshots"] += [{"label": "prev", "days_before_head": 0}]
+    data["compare"] = [["t0", "head"], ["prev", "head"]]
+    few = {"t0..head": [("new_usage", 0.2, ["orders"])], "prev..head": [("new_usage", 0.9, ["shared"])]}
+    board, _ = run(RepoConfig.model_validate(data), tmp_path / "few.sqlite", few)
+    assert [(n.payload["label_from"], n.payload["steps"]) for n in board.notes("drift.changepoint")] == [("t0", 1)]
+    board.close()
