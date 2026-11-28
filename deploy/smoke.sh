@@ -1,7 +1,8 @@
 #!/bin/bash
 # Proves that deploy/compose.local.yaml works: builds the image, starts the dashboard and `checky watch` on the
 # example repository of the tests, and checks that a new commit reaches the dashboard. CI runs it.
-# From the repository root: deploy/smoke.sh
+# From the repository root: deploy/smoke.sh. With CHECKY_SMOKE_BUILD=no it runs the image checky-local that
+# is already there: CI builds it once and pushes that image.
 set -euo pipefail
 
 data="$(mktemp -d)"
@@ -35,7 +36,8 @@ wait_for() {  # wait_for <seconds> <what> <command...>
   echo "ok: $what"
 }
 
-"${compose[@]}" up --build --detach --wait app
+build=(--build); [ "${CHECKY_SMOKE_BUILD:-yes}" = no ] && build=()
+"${compose[@]}" up ${build[@]+"${build[@]}"} --detach --wait app
 "${compose[@]}" up --detach watch
 wait_for 120 "the watcher wrote the export" test -f "$data/results/shop/manifest.json"
 wait_for 60 "the dashboard serves the repository" curl -fsS -o /dev/null "http://127.0.0.1:$CHECKY_PORT/shop"
