@@ -235,6 +235,10 @@ async function loadManifest(repo: string): Promise<Manifest | null> {
     detector_caps: isRecord(data.limits) && isRecord(data.limits.by_frame) ? detectorCaps(data.limits.by_frame) : null,
     idle: asArray(data.idle).filter(isRecord) as unknown as Manifest["idle"],
     generated_at: asString(data.generated_at),
+    reviews_waiting: {
+      pending: isRecord(data.reviews) ? asNumber(data.reviews.pending) : 0,
+      since: isRecord(data.reviews) && typeof data.reviews.since === "string" ? data.reviews.since : null,
+    },
     // Views switch between key snapshots and pairs. Light ones (key false) carry only metrics and
     // drift, so they are listed apart for charts over time.
     snapshots: (asArray(data.snapshots).filter(isRecord) as unknown as Manifest["snapshots"]).filter(

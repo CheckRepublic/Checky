@@ -47,3 +47,21 @@ echo "// one more line" >> "$file"
 git -C "$data/repos/shop" -c user.name=smoke -c user.email=smoke@example.org commit -qam "Touch the order service"
 changed() { [ "$(stamp)" != "$first" ]; }
 wait_for 120 "a new commit gave a new export" changed
+
+# A verdict in the running stack: the command of the image records it and makes the export show it.
+decision() {  # decision <field>: the id or the origin of the first current derived or confirmed decision of the export
+  uv run python - "$data/results/shop/notes/adr.json" "$1" <<'PY'
+import json
+import sys
+
+# a replaced note stays in the export while another note still points to it: only current ones count
+notes = [n["payload"] for n in json.load(open(sys.argv[1]))["notes"] if n["current"] and n["payload"]["origin"] != "documented"]
+print(sorted(notes, key=lambda p: p["adr_id"])[0][sys.argv[2]] if notes else "")
+PY
+}
+draft="$(decision adr_id)"
+[ -n "$draft" ] || { echo "FAILED: the export holds no derived decision to review"; exit 1; }
+"${compose[@]}" exec -T app /app/.venv/bin/checky review /data/shop.yaml "$draft" --verdict=confirmed --reviewer=smoke --json \
+  | tail -1 | grep -q '"error": null' || { echo "FAILED: checky review reported an error"; exit 1; }
+confirmed() { [ "$(decision origin)" = confirmed ]; }
+wait_for 60 "a verdict made the decision $draft confirmed in the export" confirmed

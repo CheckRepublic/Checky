@@ -47,3 +47,37 @@ def in_force(entries: list[dict[str, Any]]) -> dict[str, int]:
     """Decision id -> index of the line whose verdict holds. A withdrawn decision has none."""
     last = {entry["adr_id"]: index for index, entry in enumerate(entries)}
     return {adr_id: index for adr_id, index in last.items() if entries[index]["verdict"] != "withdrawn"}
+
+
+SOURCE = "adr.review"
+FOLLOWED = "reviews_followed"  # board meta: the line of the review log up to which a run covered everything behind
+
+
+def affected(thinkers: list[Any]) -> set[str]:
+    """The thinkers a new review can change: those that read reviews, and those that read what these write."""
+    kinds, found = {SOURCE}, {t.id for t in thinkers if SOURCE in t.produces}
+    grew = True
+    while grew:
+        grew = False
+        for thinker in thinkers:
+            if thinker.id not in found and kinds & {c.kind for c in thinker.consumes}:
+                found.add(thinker.id)
+                kinds.update(thinker.produces)
+                grew = True
+    return found
+
+
+def read_lines(board: Any) -> int:
+    """The last line of the review log that the board holds as a note. The log is only appended, so every
+    line up to this one is on the board."""
+    return max((int(n.payload.get("line") or 0) for n in board.notes(SOURCE)), default=0)
+
+
+def waiting(board: Any) -> dict[str, Any]:
+    """The verdicts the analysis has not followed yet: lines of the review log after the last one that a run
+    of everything behind decisions has covered (docs/adr/0265). ``pending`` counts the decisions, ``since``
+    is the time of the oldest of these verdicts. The board shows such a verdict already. Rules, drift
+    verdicts, judgments and topics still stand on the decisions as they were before it."""
+    followed = int(board.get_meta(FOLLOWED) or 0)
+    late = [n.payload for n in board.notes(SOURCE) if int(n.payload.get("line") or 0) > followed]
+    return {"pending": len({p["adr_id"] for p in late}), "since": min((str(p.get("at") or "") for p in late), default=None)}

@@ -9,15 +9,21 @@ slow part:
 2. applied: ``feed.reviews`` reads the log and ``adr.retro`` freezes or drops the decision, and the export
    is written. A review asks ``adr.retro`` nothing new (``adr_ask`` is off), so this step calls no model
    and a reload shows the verdict after a moment.
-3. done: the thinkers that depend on decisions follow (rules, drift verdicts, judgments, topics), and the
-   export is written again. These may call a model, and this can take minutes.
+3. done: the command has ended. By default nothing more ran: the thinkers that depend on decisions (rules,
+   drift verdicts, judgments, topics) wait, and the export says how many decisions wait (``reviews`` in
+   the manifest). They follow with ``checky apply-reviews <repo>``, with a ``checky run``, or with the
+   next commit that ``checky watch`` sees. With CHECKY_REVIEW_APPLY=now they run in this step instead,
+   which calls models and can take minutes.
 
-With ``--json`` each step prints one JSON object on a line of its own, with "phase". See docs/adr/0234.
+With ``--json`` each step prints one JSON object on a line of its own, with "phase". See docs/adr/0234
+and 0265.
 """
 
 from __future__ import annotations
 
 import json
+import os
+from collections.abc import Mapping, MutableMapping
 from contextlib import closing
 from pathlib import Path
 from typing import Any
@@ -31,28 +37,41 @@ from checky.commands.ask import _require_analysis
 from checky.config import RepoConfig, board_path, load_repo
 from checky.export import export_board
 from checky.llm.gateway import ModelUnavailable, build_gateway
-from checky.reviews import ACCEPTING, GROUNDS, VERDICTS, append_review, read_reviews
-from checky.runner.manifest import Thinker
+from checky.llm.usage import PROVIDERS
+from checky.reviews import ACCEPTING, GROUNDS, VERDICTS, affected, append_review, read_reviews, waiting
 from checky.runner.runner import CatalogError, Runner, discover, now_iso
 
 DRAFT_FIELDS = ("title", "context", "decision", "reason", "alternatives", "consequences", "date", "sources",
                 "reason_sources", "model", "changepoint", "change", "kind", "kind_reason", "signals", "kind_unsure")
-SOURCE = "adr.review"
 FIRST_STEP = ("feed.reviews", "adr.retro")  # what makes a verdict visible, without a model
+# When the analysis behind the decisions follows a verdict (docs/adr/0265). "later": a verdict is recorded and
+# shown, nothing more. The rest follows with ``checky apply-reviews`` or with the next regular run, and the
+# decisions page says how many verdicts wait. "now": every verdict runs the rest at once, which can take
+# minutes and calls models.
+APPLY_MODES = ("later", "now")
 
 
-def affected(thinkers: list[Thinker]) -> set[str]:
-    """The thinkers a new review can change: those that read reviews, and those that read what these write."""
-    kinds, found = {SOURCE}, {t.id for t in thinkers if SOURCE in t.produces}
-    grew = True
-    while grew:
-        grew = False
-        for thinker in thinkers:
-            if thinker.id not in found and kinds & {c.kind for c in thinker.consumes}:
-                found.add(thinker.id)
-                kinds.update(thinker.produces)
-                grew = True
-    return found
+def apply_mode(cfg: RepoConfig, env: Mapping[str, str] = os.environ) -> str:
+    """CHECKY_REVIEW_APPLY, else the limit ``review_apply`` of the repo, else "later"."""
+    mode = str(env.get("CHECKY_REVIEW_APPLY") or cfg.limit("review_apply", "later")).strip().lower()
+    if mode not in APPLY_MODES:
+        raise ValueError(f"CHECKY_REVIEW_APPLY and the limit review_apply are one of: {', '.join(APPLY_MODES)}, not {mode!r}")
+    return mode
+
+
+def own_budget(env: MutableMapping[str, str] = os.environ) -> None:
+    """Let the verdicts count against a usage log and a budget per day of their own.
+
+    The dashboard starts this command with the environment of the Ask page, so without these variables a
+    verdict spends from the budget of the questions. CHECKY_REVIEW_USAGE_LOG names the log of the verdicts,
+    CHECKY_REVIEW_BUDGET_ANTHROPIC_PER_DAY_USD and CHECKY_REVIEW_BUDGET_TYPESAFE_PER_DAY_USD their budget
+    per provider and UTC day (docs/adr/0240). Each one replaces its general variable for this command."""
+    if env.get("CHECKY_REVIEW_USAGE_LOG"):
+        env["CHECKY_USAGE_LOG"] = env["CHECKY_REVIEW_USAGE_LOG"]
+    for provider in PROVIDERS:
+        own = env.get(f"CHECKY_REVIEW_BUDGET_{provider.upper()}_PER_DAY_USD")
+        if own:
+            env[f"CHECKY_BUDGET_{provider.upper()}_PER_DAY_USD"] = own
 
 
 def draft_of(board: Board, adr_id: str, earlier: list[dict[str, Any]]) -> tuple[dict[str, Any], dict[str, list]] | None:
@@ -95,13 +114,15 @@ def record(cfg: RepoConfig, board: Board, adr_id: str, verdict: str, reviewer: s
 
 def apply(cfg: RepoConfig, board: Board, adr_id: str, verdict: str, *, llm: str | None = None, export: bool = True,
           say: Any = None) -> dict[str, Any]:
-    """Make the board and the export show the review log: first what needs no model, then the rest.
+    """Make the board and the export show the review log: first what needs no model, then, in mode "now",
+    the rest. In mode "later" the rest waits for ``follow`` or for the next regular run.
 
     ``say(result)`` is called after the first step with the state so far. Returns the final result."""
     out: dict[str, Any] = {"phase": "applied", "adr_id": adr_id, "verdict": verdict, "error": None, "runs": [],
                            "usage": {"input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0}}
     try:
         thinkers = discover()
+        mode = apply_mode(cfg)
         gateway = build_gateway(llm)
         # a verdict is applied, nothing more: adr.retro keeps and freezes, and asks no occasion that is open.
         # So the first step calls no model and is quick.
@@ -109,8 +130,8 @@ def apply(cfg: RepoConfig, board: Board, adr_id: str, verdict: str, *, llm: str 
         steps = [Runner(cfg, board, gateway=gateway, thinkers=thinkers, only=set(FIRST_STEP),
                         log=lambda _line: None, use_recorded_frames=True),
                  Runner(cfg, board, gateway=gateway, thinkers=thinkers, only=affected(thinkers),
-                        log=lambda _line: None, use_recorded_frames=True)]
-    except (CatalogError, ModelUnavailable, FileNotFoundError) as err:
+                        log=lambda _line: None, use_recorded_frames=True)][: 2 if mode == "now" else 1]
+    except (CatalogError, ModelUnavailable, FileNotFoundError, ValueError) as err:
         return out | {"phase": "done", "error": str(err)}
     lines: list[dict[str, Any]] = []
     for step, runner in enumerate(steps):
@@ -124,6 +145,35 @@ def apply(cfg: RepoConfig, board: Board, adr_id: str, verdict: str, *, llm: str 
         if step == 0 and say is not None:
             say(dict(out))
     return out | {"phase": "done"}
+
+
+def follow(cfg: RepoConfig, board: Board, *, llm: str | None = None, export: bool = True) -> dict[str, Any]:
+    """Run everything behind the decisions for the verdicts that wait, and write the export.
+
+    This is the step a verdict leaves out in mode "later". It asks ``adr.retro`` nothing new, like a verdict.
+    Returns the runs, what they used, and what still waits afterwards."""
+    out: dict[str, Any] = {"phase": "done", "error": None, "runs": [],
+                           "usage": {"input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0}}
+    try:
+        thinkers = discover()
+        cfg = cfg.model_copy(update={"limits": {**cfg.limits, "adr_ask": False}})
+        runner = Runner(cfg, board, gateway=build_gateway(llm), thinkers=thinkers, only=affected(thinkers),
+                        log=lambda _line: None, use_recorded_frames=True)
+    except (CatalogError, ModelUnavailable, FileNotFoundError) as err:
+        return out | {"error": str(err), "reviews": waiting(board)}
+    lines = runner.run()
+    if export:
+        export_board(cfg, board, runner.frames)
+    out["runs"] = [{"thinker": line["thinker"], "frame": line["frame"], "status": line["status"]} for line in lines]
+    for key in out["usage"]:
+        out["usage"][key] = round(sum(line[key] for line in lines), 6)
+    out["reviews"] = waiting(board)
+    stopped = [line for line in lines if line["status"] != "done"]
+    if stopped:
+        first = stopped[0]
+        out["error"] = (f"{first['thinker']} {first['status']}: {str(first.get('error') or '').splitlines()[0] if first.get('error') else 'see its run'}. "
+                        "The verdicts still wait, and the next run tries again.")
+    return out
 
 
 def not_applied(board: Board, adr_id: str, verdict: str, lines: list[dict[str, Any]]) -> str | None:
@@ -178,6 +228,11 @@ def register(app: typer.Typer) -> None:
             raise typer.BadParameter("a correction needs --reason or --alternatives")
         path = board or board_path(cfg.name)
         _require_analysis(cfg, path)
+        try:
+            apply_mode(cfg)  # a wrong setting stops the command before the verdict is recorded
+        except ValueError as err:
+            raise typer.BadParameter(str(err)) from err
+        own_budget()  # in mode "now" the last step calls models
 
         def say(result: dict[str, Any]) -> None:
             if as_json:  # one object per line, flushed, so a caller reads each step when it happens
@@ -204,5 +259,32 @@ def register(app: typer.Typer) -> None:
             else:
                 ran = ", ".join(sorted({run["thinker"] for run in out["runs"]})) or "nothing"
                 typer.echo(f"{reviewer} {verdict} {adr_id}. Ran again: {ran}.")
+        if out["error"]:
+            raise typer.Exit(1)
+
+    @app.command("apply-reviews")
+    def apply_reviews_command(
+        repo: str = typer.Argument(..., help="Name of a file in config/repos, or a path to a YAML file."),
+        as_json: bool = typer.Option(False, "--json", help="Print one JSON object and nothing else."),
+        llm: str | None = typer.Option(None, help="off | fake | live. Default: live when a key is set, else off."),
+        board: Path | None = typer.Option(None, help="Board file. Default: <data dir>/boards/<repo>.sqlite"),
+        export: bool = typer.Option(True, help="Write results/<repo>/ again."),
+    ) -> None:
+        """Let the analysis follow the verdicts that wait: rules, drift verdicts, judgments and topics run
+        again where a reviewed decision changed their input. A regular ``checky run`` does the same."""
+        cfg = load_repo(repo)
+        path = board or board_path(cfg.name)
+        _require_analysis(cfg, path)
+        own_budget()
+        with board_lock(path, lambda: typer.echo(f"Waiting for another command on {cfg.name}.", err=True)):
+            with closing(Board(path)) as store:
+                out = follow(cfg, store, llm=llm, export=export)
+        if as_json:
+            typer.echo(json.dumps(out, ensure_ascii=False))
+        elif out["error"]:
+            typer.echo(f"Not finished: {out['error']}")
+        else:
+            ran = ", ".join(sorted({run["thinker"] for run in out["runs"]})) or "nothing"
+            typer.echo(f"The analysis follows every verdict now. Ran again: {ran}.")
         if out["error"]:
             raise typer.Exit(1)

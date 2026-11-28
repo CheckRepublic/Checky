@@ -104,7 +104,7 @@ export function ReviewForm({ repo, adrId, reviewed, rejected = false, stamp }: R
       ) : null}
       {applying && !pending ? (
         <p className="m-0 basis-full text-xs text-muted-foreground" role="status">
-          <b>Recorded.</b> The decision changes here in a moment. Rules, drift and topics that depend on it follow in the background, you can go on.
+          <b>Recorded.</b> The decision changes here in a moment, you can go on. Rule checks, drift verdicts and topics follow when the analysis is applied: the notice at the top of the page says how many decisions wait.
         </p>
       ) : null}
       {state.error && !pending ? (

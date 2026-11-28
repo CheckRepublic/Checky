@@ -151,7 +151,10 @@ uv run checky review artemis derived-pr-12784 --verdict withdrawn --reviewer "Ad
 
 A confirmed decision has the origin `confirmed`, keeps the text the reviewer saw in every later run, and may stand
 behind a rule (`adr: derived-pr-12784` in a rule). A rejected one is not written again. Every verdict is one more
-line in `$CHECKY_DATA/reviews/<repo>.jsonl`, and the thinkers that read decisions run again, which may call a model.
+line in `$CHECKY_DATA/reviews/<repo>.jsonl`. A verdict is shown at once and calls no model. Rule checks, drift verdicts,
+judgments and topics follow with the next `checky run`, or when someone starts them: `uv run checky apply-reviews artemis`,
+or the button on the page, which warns while verdicts wait. `CHECKY_REVIEW_APPLY=now` runs them with every verdict
+([ADR 0265](docs/adr/0265-a-verdict-is-shown-at-once-and-the-analysis-follows-when-asked.md)).
 The page says how many changes were checked and what they were, groups the decisions by year with the documented,
 confirmed and reasoned ones first and the guesses in a fold, folds a draft that restates another decision into it,
 and lists the rejected ones. The records are `docs/adr/0231` to `0235` and `0261` to `0264`.

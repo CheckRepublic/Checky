@@ -155,6 +155,11 @@ export interface Manifest {
   /** Thinkers of the catalogue that never ran on this board, with the needed kinds that no note has. */
   idle: IdleThinker[];
   generated_at: string;
+  /**
+   * Verdicts on decisions that the rest of the analysis has not followed yet: how many decisions, and the
+   * time of the oldest such verdict. The decisions page shows the verdict itself already.
+   */
+  reviews_waiting: { pending: number; since: string | null };
   /** Key snapshots and pairs: the ones with full detail, which views switch between. */
   snapshots: Snapshot[];
   pairs: Pair[];

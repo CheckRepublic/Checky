@@ -1,7 +1,7 @@
 # 0234. A human reviews a draft in the dashboard, and a confirmed draft is frozen
 
 ## Status
-Accepted. Refines 0120. Refined by 0263 (steps and batches are the occasions) and 0264 (groups by year, the ground not_architecture).
+Accepted. Refines 0120. Refined by 0263 (steps and batches are the occasions), 0264 (groups by year, the ground not_architecture) and 0265 (the analysis behind a verdict follows later, not at once).
 
 ## Date
 2026-11-28

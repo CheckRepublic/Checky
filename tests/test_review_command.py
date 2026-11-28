@@ -12,7 +12,7 @@ from typer.testing import CliRunner
 
 from checky.board.store import Board
 from checky.cli import app
-from checky.commands.review import affected, draft_of, not_applied
+from checky.commands.review import affected, apply_mode, draft_of, not_applied, own_budget
 from checky.config import RepoConfig
 from checky.reviews import in_force, read_reviews
 from checky.runner.runner import discover
@@ -28,6 +28,8 @@ def cli(shop, tmp_path, monkeypatch):
     monkeypatch.setenv("CHECKY_DATA", str(tmp_path / "data"))
     for key in ("CHECKY_LLM_MODE", "ANTHROPIC_API_KEY", "TYPESAFE_API_KEY"):
         monkeypatch.delenv(key, raising=False)
+    # most tests here look at what runs behind a verdict, so the rest follows at once. The default is "later".
+    monkeypatch.setenv("CHECKY_REVIEW_APPLY", "now")
     config = fixture_config_dict(shop["repo"], shop["cache"]) | {"reviews": str(tmp_path / "reviews.jsonl")}
     board_file = tmp_path / "board.sqlite"
     store, _ = run_pipeline(RepoConfig.model_validate(config), board_file)
@@ -43,8 +45,19 @@ def cli(shop, tmp_path, monkeypatch):
         run.steps = steps
         return result, (steps[-1] if steps else None)
 
+    def follow():
+        result = CliRunner().invoke(app, ["apply-reviews", str(repo_file), "--json", "--llm", "fake", "--board",
+                                          str(board_file)])
+        return result, json.loads(result.output.splitlines()[-1])
+
     run.board_file, run.log, run.results = board_file, tmp_path / "reviews.jsonl", tmp_path / "results" / config["name"]
+    run.follow = follow
     return run
+
+
+def waits(cli):
+    """What the export says about verdicts the analysis has not followed."""
+    return json.loads((cli.results / "manifest.json").read_text())["reviews"]
 
 
 def decisions(board_file):
@@ -164,3 +177,86 @@ def test_a_review_says_recorded_then_applied_then_done_and_asks_no_model_before_
     after, _ = decisions(cli.board_file)
     assert after[draft].payload["origin"] == "confirmed"
 
+
+
+def test_by_default_a_verdict_is_shown_at_once_and_the_rest_waits_until_it_is_asked_for(cli, monkeypatch):
+    monkeypatch.delenv("CHECKY_REVIEW_APPLY")
+    before, _ = decisions(cli.board_file)
+    (draft,) = (i for i, n in before.items() if n.payload["origin"] == "derived")
+    result, out = cli(draft, "confirmed")
+    assert result.exit_code == 0 and out["error"] is None
+    # only what makes the verdict visible ran, and it called no model
+    assert {run["thinker"] for run in out["runs"]} <= {"feed.reviews", "adr.retro"}
+    assert out["usage"] == {"input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0}
+    after, _ = decisions(cli.board_file)
+    assert after[draft].payload["origin"] == "confirmed"
+    state = waits(cli)
+    assert state["pending"] == 1 and state["since"]
+    exported = json.loads((cli.results / "notes" / "adr.json").read_text())["notes"]
+    # the export shows the verdict, although the rest waits. It still holds the draft too, marked as replaced,
+    # because notes that have not followed yet point to it.
+    shown = {n["payload"]["adr_id"]: n["payload"]["origin"] for n in exported if n["current"]}
+    assert shown[draft] == "confirmed"
+    assert [n["payload"]["origin"] for n in exported if not n["current"]] == ["derived"]
+
+    # a second verdict on the same decision is still one decision that waits
+    cli(draft, "withdrawn")
+    assert waits(cli)["pending"] == 1
+
+    # asked for: everything behind the decisions runs, and nothing waits
+    result, out = cli.follow()
+    assert result.exit_code == 0 and out["error"] is None and out["reviews"]["pending"] == 0
+    assert {"feed.reviews", "relate.adr"} & {run["thinker"] for run in out["runs"]} or out["runs"] == []
+    assert waits(cli)["pending"] == 0
+
+
+def test_the_next_regular_run_follows_the_verdicts_too(cli, shop, monkeypatch):
+    monkeypatch.delenv("CHECKY_REVIEW_APPLY")
+    before, _ = decisions(cli.board_file)
+    (draft,) = (i for i, n in before.items() if n.payload["origin"] == "derived")
+    cli(draft, "confirmed")
+    assert waits(cli)["pending"] == 1
+    config = fixture_config_dict(shop["repo"], shop["cache"]) | {"reviews": str(cli.log)}
+    store, _ = run_pipeline(RepoConfig.model_validate(config), cli.board_file)
+    try:
+        from checky.reviews import waiting
+
+        assert waiting(store) == {"pending": 0, "since": None}
+    finally:
+        store.close()
+
+
+def test_a_run_of_a_part_of_the_thinkers_follows_no_verdict(cli, shop, monkeypatch):
+    monkeypatch.delenv("CHECKY_REVIEW_APPLY")
+    before, _ = decisions(cli.board_file)
+    (draft,) = (i for i, n in before.items() if n.payload["origin"] == "derived")
+    cli(draft, "confirmed")
+    config = fixture_config_dict(shop["repo"], shop["cache"]) | {"reviews": str(cli.log)}
+    store, _ = run_pipeline(RepoConfig.model_validate(config), cli.board_file, only={"feed.reviews", "adr.retro"})
+    try:
+        from checky.reviews import waiting
+
+        assert waiting(store)["pending"] == 1
+    finally:
+        store.close()
+
+
+def test_the_mode_of_a_verdict_comes_from_the_environment_or_the_repo_and_a_wrong_one_stops_it(cli, shop_config, monkeypatch):
+    assert apply_mode(shop_config, {}) == "later"
+    shop_config.limits["review_apply"] = "now"
+    assert apply_mode(shop_config, {}) == "now" and apply_mode(shop_config, {"CHECKY_REVIEW_APPLY": "later"}) == "later"
+    # a wrong value is refused before the verdict is in the log
+    monkeypatch.setenv("CHECKY_REVIEW_APPLY", "cheap")
+    result, _ = cli("derived-pr-1", "confirmed")
+    assert result.exit_code == 2 and "one of: later, now" in result.output and not cli.log.exists()
+
+
+def test_verdicts_can_have_a_usage_log_and_a_budget_per_day_of_their_own():
+    env = {"CHECKY_USAGE_LOG": "/data/llm-usage.jsonl", "CHECKY_BUDGET_ANTHROPIC_PER_DAY_USD": "20",
+           "CHECKY_REVIEW_USAGE_LOG": "/data/review-usage.jsonl", "CHECKY_REVIEW_BUDGET_ANTHROPIC_PER_DAY_USD": "2"}
+    own_budget(env)
+    assert env["CHECKY_USAGE_LOG"] == "/data/review-usage.jsonl" and env["CHECKY_BUDGET_ANTHROPIC_PER_DAY_USD"] == "2"
+    assert "CHECKY_BUDGET_TYPESAFE_PER_DAY_USD" not in env  # no own budget for Jev: its general one, here none
+    untouched = {"CHECKY_USAGE_LOG": "/data/llm-usage.jsonl"}
+    own_budget(untouched)
+    assert untouched == {"CHECKY_USAGE_LOG": "/data/llm-usage.jsonl"}

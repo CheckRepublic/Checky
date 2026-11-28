@@ -14,8 +14,10 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tiles } from "@/components/Tiles";
 import { VerdictCell } from "@/components/VerdictCell";
 import { DecisionListControls } from "@/components/DecisionListControls";
+import { ApplyReviews } from "@/components/ApplyReviews";
 import { ReviewForm } from "@/components/ReviewForm";
 import { AdrTimeline, DecisionStripFor } from "@/components/views/AdrTimeline";
+import { applyingReviews } from "@/lib/applyReviews";
 import { getManifest, getNoteIndex, getNotes } from "@/lib/board";
 import { detectorCap } from "@/lib/board";
 import { loadCoverage, loadDecisions, loadRejected, loadRules, ruleTotals, type RuleInfo } from "@/lib/decisions";
@@ -91,6 +93,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
   const restated = every.filter((decision) => decision.restates !== null);
   const decisions = every.filter((decision) => decision.restates === null);
   const reviewer = canReview((await currentViewer())?.role);
+  const waiting = manifest?.reviews_waiting ?? { pending: 0, since: null };
 
   if (decisions.length === 0 && rules.length === 0 && rejected.length === 0) {
     return (
@@ -495,6 +498,22 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader title="Decisions" description="Architecture decisions and rules, and what the code does against them." />
+
+      {waiting.pending > 0 ? (
+        <Alert variant="warning" role="status" className="max-w-[96ch]" id="reviews-waiting">
+          <AlertTitle>
+            {waiting.pending === 1 ? "1 reviewed decision is" : `${formatInt(waiting.pending)} reviewed decisions are`} not applied to the rest of the analysis yet.
+          </AlertTitle>
+          <AlertDescription>
+            <p className="m-0">
+              The verdicts are recorded and the decisions below show them{waiting.since ? `, the oldest since ${formatDate(waiting.since)}` : ""}. Rule checks, drift
+              verdicts, judgments and topics still stand on the decisions as they were before. They follow with the next run of the analysis
+              {reviewer ? ", or when you start it here. That takes a few minutes and calls models." : "."}
+            </p>
+            {reviewer ? <ApplyReviews repo={repo} running={applyingReviews(repo)} /> : null}
+          </AlertDescription>
+        </Alert>
+      ) : null}
 
       {documented === 0 ? (
         <Alert variant="info" role="note" className="max-w-[96ch]">

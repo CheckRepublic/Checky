@@ -22,6 +22,7 @@ from checky.board.store import Board
 from checky.config import RepoConfig, load_ranking
 from checky.gitrepo import GitRepo
 from checky.llm.gateway import BudgetExceeded, ModelGateway, ModelUnavailable, build_gateway
+from checky.reviews import FOLLOWED, affected, read_lines
 from checky.runner.manifest import FRAME_TYPES, THINKER_TYPES, RunContext, Thinker
 
 
@@ -223,8 +224,20 @@ class Runner:
             if executed == 0:
                 break
             self.changed = True
+        self._follow_reviews()
         self.git.close()
         return self.report
+
+    def _follow_reviews(self) -> None:
+        """Remember that this run took every verdict on the board into account: all thinkers behind the
+        reviews were part of it and none of them stopped early. ``checky review`` shows a verdict at once
+        and leaves the rest to such a run (docs/adr/0265)."""
+        behind = affected(self.order)
+        if not behind or not behind <= {t.id for t in self.active}:
+            return
+        if any(line["thinker"] in behind and line["status"] not in ("done", "retired") for line in self.report):
+            return
+        self.board.set_meta(FOLLOWED, read_lines(self.board))
 
     def _record_cap(self, run_id: str) -> None:
         """The cap of findings per detector that a run worked with, kept under the id of the run. The export

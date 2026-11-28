@@ -11,6 +11,8 @@ Thinkers reach paid models only through `ctx.models`. `CHECKY_LLM_MODE` or `chec
 | `CHECKY_JEV_MODEL`, `CHECKY_JEV_PATH` | Jev model and request path | `jev-latest`, `/v1/systemone` |
 | `CHECKY_BUDGET_ANTHROPIC_USD`, `CHECKY_BUDGET_TYPESAFE_USD` | budget per provider in USD | 50, 10 |
 | `CHECKY_BUDGET_ANTHROPIC_PER_DAY_USD`, `CHECKY_BUDGET_TYPESAFE_PER_DAY_USD` | budget per provider and UTC day in USD, for `checky watch` | no limit per day |
+| `CHECKY_REVIEW_APPLY` | when the analysis follows a verdict on a decision: `later` (with `checky apply-reviews`, the button on the page or the next run) or `now` | `later` |
+| `CHECKY_REVIEW_USAGE_LOG`, `CHECKY_REVIEW_BUDGET_ANTHROPIC_PER_DAY_USD`, `CHECKY_REVIEW_BUDGET_TYPESAFE_PER_DAY_USD` | usage log and budget per provider and UTC day for what follows a verdict (`checky review`, `checky apply-reviews`), instead of the general ones | the general log and budgets |
 | `CHECKY_USAGE_LOG`, `CHECKY_PRICES` | usage log, price set in `config/models.yaml` | `<data dir>/llm-usage.jsonl`, `direct` |
 
 Model per thinker: the section `claude_models` of `config/models.yaml` names the Claude model per thinker id, and `default` for every thinker without a line. The default is `claude-haiku-5-5`, and `judge.finding`, `topic.cluster` and `adr.retro` use `claude-sonnet-5-5` (the reasons are in `docs/adr/0196` and `docs/adr/0232`). To judge findings with another model, change that one line. Only that thinker then asks again, the others keep their runs and their notes. `CHECKY_CLAUDE_MODEL` overrides the whole section. Jev has one model for all thinkers (`CHECKY_JEV_MODEL`). `uv run checky usage` prints the models the next run uses.

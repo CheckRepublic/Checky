@@ -15,14 +15,8 @@ export function canAsk(role: Role | undefined): boolean {
   return role === "ask" || role === "admin";
 }
 
-/**
- * A verdict on a derived decision reruns a part of the analysis and may call a model, and it changes what
- * every reader sees. On a dashboard with a login only an admin gives one. Without a login every viewer is
- * the admin of a local dashboard.
- */
-export function canReview(role: Role | undefined): boolean {
-  return role === "admin";
-}
+// Who may give a verdict is a rule about roles only, so it lives next to the roles and a test can load it.
+export { canReview } from "./auth";
 
 /**
  * Typed questions and their answers are shown to the login that asked them and to admins.
