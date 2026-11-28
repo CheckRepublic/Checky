@@ -1,4 +1,5 @@
 import { AppLink } from "@/components/AppLink";
+import { joinClauses, topList } from "@/lib/chartSummary";
 import { detectorName } from "@/lib/detectors";
 import type { Finding } from "@/lib/findings";
 import { SCORE_BANDS, formatScore, scoreBand, type ScoreBand } from "@/lib/scoreBand";
@@ -105,9 +106,18 @@ export function ScoreChart(props: ScoreChartProps) {
   const selected: ScoreRange | null = range ?? (band ? { lo: Math.round(band.min * 100), hi: 100 } : null);
   const plot = { findings, glyphOf, index, band: range ? null : band, selected, counts, label, bandHref };
 
+  // What Checky reads of the dots: the finding with the highest score, the bands, the range and the largest categories.
+  const top = findings.filter((finding) => finding.score !== null).sort((a, b) => b.score! - a.score! || a.id.localeCompare(b.id))[0];
+  const data = joinClauses([
+    top ? `highest score ${formatScore(top.score!)}: ${top.title}` : "no finding has a score",
+    SCORE_BANDS.map((entry, at) => `${counts[at]} ${entry.label.toLowerCase()}`).join(", "),
+    `${plural(findings.length)}${span ? ` ${span}` : ""}`,
+    entries.length > 1 ? `most of a kind: ${topList(entries.map((entry) => ({ name: entry.label, value: entry.count })), 2)}` : "",
+  ]);
+
   return (
     <ChartState info={info} currentPage={currentPage}>
-      <section data-checky-target="score-chart" aria-labelledby="score-dots-title" className="flex min-w-0 flex-col gap-4 rounded-lg bg-card p-5 shadow-card sm:p-6">
+      <section data-checky-target="score-chart" data-checky-data={data} aria-labelledby="score-dots-title" className="flex min-w-0 flex-col gap-4 rounded-lg bg-card p-5 shadow-card sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3">
           <div className="flex min-w-0 flex-col gap-0.5">
             <h2 id="score-dots-title" className="text-lg leading-snug font-semibold text-foreground">

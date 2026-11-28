@@ -10,6 +10,8 @@ from typer.testing import CliRunner
 from checky import export
 from checky.cli import app
 from checky.commands import watch
+from checky.config import RepoConfig
+from checky.llm.gateway import FakeGateway
 from checky.llm.usage import UsageLog, budget_state, now_iso
 from checky.runner.runner import discover
 from checky.runner.status import StatusFile
@@ -157,3 +159,27 @@ def test_a_rebuild_sets_the_board_aside_and_a_restore_switches_back(shop, tmp_pa
 
     assert CliRunner().invoke(app, ["restore", str(repo_file), "20200101T000000Z"]).exit_code == 1
     assert CliRunner().invoke(app, ["restore", str(repo_file), "../../boards"]).exit_code == 1
+
+
+def test_a_round_without_change_writes_the_export_again_after_new_export_code(shop, tmp_path, monkeypatch):
+    cfg = RepoConfig.model_validate(fixture_config_dict(shop["repo"], shop["cache"]))
+    board_file, results = tmp_path / "shop.sqlite", tmp_path / "results"
+    manifest = results / "shop" / "manifest.json"
+    assert watch.cycle(cfg, board_file, FakeGateway(), results=results, say=lambda _line: None)
+    assert json.loads(manifest.read_text())["export_code"] == export.export_code()
+    # nothing new: the export stays
+    assert not watch.cycle(cfg, board_file, FakeGateway(), results=results, say=lambda _line: None)
+    # a deploy changed what the export holds: the same board is exported again, without a run
+    monkeypatch.setattr(export, "export_code", lambda: "other")
+    assert watch.cycle(cfg, board_file, FakeGateway(), results=results, say=lambda _line: None)
+    assert json.loads(manifest.read_text())["export_code"] == "other"
+
+
+def test_checky_catalog_pipeline_prints_what_the_manifest_states(shop_board, shop_config, tmp_path):
+    # the dashboard draws the pipeline from this command, so it must say the same as an export of this code
+    result = CliRunner().invoke(app, ["catalog", "--pipeline"])
+    assert result.exit_code == 0
+    printed = json.loads(result.output)
+    board, _runner = shop_board
+    manifest = json.loads((export.export_board(shop_config, board, None, tmp_path) / "manifest.json").read_text())
+    assert printed == {key: manifest[key] for key in ("thinkers", "levels", "sources")}

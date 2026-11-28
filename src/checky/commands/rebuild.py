@@ -104,12 +104,19 @@ def register(app: typer.Typer) -> None:
             typer.echo(f"{err}. Run with --llm off or --llm fake.")
             raise typer.Exit(2) from err
         path = board_path(cfg.name)
+        # Fetch first: it takes minutes for a long history, and the board stays in place meanwhile. A watcher
+        # that finds no board would start the analysis from zero itself, with its own budget.
+        if fetch:
+            for source in (fetch_clone, fetch_github):
+                try:
+                    source(cfg, typer.echo)
+                except Exception as err:  # a source that is away: build from what is there
+                    typer.echo(f"{source.__name__} failed, the rebuild goes on with what is there: "
+                               f"{type(err).__name__}: {err}", err=True)
         with board_lock(path, lambda: typer.echo(f"Waiting for another command on {cfg.name}.", err=True)):
             backup = set_aside(cfg.name, path)
         typer.echo(f"the board of {cfg.name} is set aside as {backup}" if backup else f"{cfg.name} had no board")
-        if fetch:
-            fetch_clone(cfg, typer.echo)
-            fetch_github(cfg, typer.echo)
+        typer.echo(f"rebuilding {cfg.name} with models {gateway.mode}")
         cycle(cfg, path, gateway, results=results, say=typer.echo, source="rebuild")
         if backup:
             typer.echo(f"to switch back: checky restore {repo} {backup}")

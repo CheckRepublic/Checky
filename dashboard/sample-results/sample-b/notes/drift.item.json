@@ -1195,6 +1195,60 @@
    "finding_key": null,
    "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
    "has_attachment": false,
+   "id": "n_b6d55211e33a5180",
+   "kind": "drift.item",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "changes": [],
+    "direction": "neutral",
+    "from_commit": "1c9e4b7a2f6d8053b1a4c7e9d2f5a8b3c6e0d1f4",
+    "graph_selectors": [],
+    "locations": [
+     {
+      "end": 103,
+      "path": "src/main/java/campus/auth/web/LoginResource.java",
+      "role": "handler method",
+      "start": 97
+     }
+    ],
+    "magnitude": 0.25,
+    "measures": {
+     "file": "src/main/java/campus/auth/web/LoginResource.java",
+     "file_before": "src/main/java/campus/auth/web/LoginResource.java",
+     "handler": "LoginResource.login",
+     "line": 97,
+     "method": "POST",
+     "path": "/api/auth/login",
+     "path_before": "/api/login"
+    },
+    "modules": [
+     "auth"
+    ],
+    "title": "Endpoint path changed: POST /api/login to /api/auth/login",
+    "to_commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "type": "api_path_changed"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "auth",
+     "type": "module"
+    }
+   ],
+   "summary": "Endpoint path changed: POST /api/login to /api/auth/login",
+   "thinker": "drift.diff",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
    "id": "n_c4dbfdb703273520",
    "kind": "drift.item",
    "level": 2,

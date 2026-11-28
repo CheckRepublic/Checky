@@ -103,12 +103,16 @@ paths:
     items = api_items(board, Side(api=old), Side(api=new), "Between t0 and head")
     by_title = {i["title"]: i for i in items}
     assert set(by_title) == {
-        "Endpoint path not resolved", "Endpoint removed: GET /reports/today", "New endpoint: GET /sales/today",
+        "Endpoint path not resolved", "Endpoint path changed: GET /reports/today to /sales/today",
         "New endpoint: POST /updates", "New endpoint: GET /imported",
         "Endpoint removed: GET /system/status", "New endpoint: POST /system/status",
         "Endpoint removed: GET /system/override", "New endpoint: POST /system/override",
         "Endpoint removed: GET /system/shortcut", "New endpoint: POST /system/shortcut",
     }
+    # report() kept its method and its file, only the constant behind its path changed
+    renamed = by_title["Endpoint path changed: GET /reports/today to /sales/today"]
+    assert renamed["type"] == "api_path_changed" and renamed["measures"]["handler"] == "report"
+    assert renamed["measures"]["path_before"] == "/reports/today" and renamed["measures"]["path"] == "/sales/today"
     unknown = by_title["Endpoint path not resolved"]
     assert unknown["type"] == "api_path_unresolved"
     assert unknown["measures"] == {"count_before": 1, "count_after": 1}

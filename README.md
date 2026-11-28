@@ -222,7 +222,9 @@ https://checky.rocks runs the dashboard for the presentation ([ADR 0227](docs/ad
   `admin` may also save a question and sees every question. A login lasts 24 hours; "Log out" in the top bar of every page ends it.
 - Each login sees its own typed questions and the saved ones. Asking is limited to one question per login every
   15 seconds and 12 per minute for all logins together; the model budget stops at 45 of 50 USD.
-- Every green CI run on `main` deploys ([ADR 0271](docs/adr/0271-ci-builds-the-image-once-and-deploys-it.md)): `.github/workflows/ci.yml` builds `deploy/Dockerfile` once, tests it, pushes it to
+- A merge to `main` does not deploy. Only a manual run of CI on `main` does: Actions, CI, "Run workflow" on `main`,
+  or `gh workflow run ci.yml --ref main` ([ADR 0304](docs/adr/0304-a-deploy-is-a-manual-run-of-ci-on-main.md)).
+  In that run ([ADR 0271](docs/adr/0271-ci-builds-the-image-once-and-deploys-it.md)) `.github/workflows/ci.yml` builds `deploy/Dockerfile` once, tests it, pushes it to
   `ghcr.io/checkrepublic/checky` and starts it on the server through the restricted user `checky-deploy`.
 - On the server, `/opt/checky` holds `compose.yaml` and `nginx.conf` from `deploy/`, the root-only `app.env`
   (keys, `CHECKY_JWT_SECRET`, `CHECKY_PASSWORD_HASHES` from `dashboard/scripts/hash-password.mjs`) and `data/`
@@ -247,9 +249,16 @@ CHECKY_PASSWORD_HASHES=read:<hash>,ask:<hash>,admin:<hash> pnpm start` in `dashb
 left out of the export), `notes/<kind>.json`, `relations.json`, `attachments/`. `uv run checky export <repo>` writes it again
 from the board. It holds what a view reads, not the whole board: see the rules in `docs/adr/0137`.
 
-### The three analyses in this repository
+### The analyses in this repository
 
-`results/` holds one analysis per repository. Each was run on 2026-11-28 from an empty board with
+`results/` is demo data: a dashboard that is started from a checkout shows it without a run. The image leaves
+the folder out (`.dockerignore`), so the server shows only what its own watcher computed into `/data/results`.
+
+`results/checky` is Checky on its own repository (`config/repos/checky.yaml`). Only the dashboard is parsed,
+because the analysis reads Java and TypeScript and the core is Python. The history, the pull requests and the
+decision records cover the whole repository.
+
+`results/` holds one analysis per repository. The three below were each run on 2026-11-28 from an empty board with
 `checky run <repo>` in mode `live`: `judge.finding` and `topic.cluster` with `claude-sonnet-5-5`, the other
 model thinkers with `claude-haiku-5-5`, and the decision model `jev-1.14.0`. No run failed. For Artemis and
 Hadoop the write gate refused no model answer. For Kafka it refused one decision draft of `adr.retro`, which
@@ -338,7 +347,7 @@ Write `config/repos/<name>.yaml`. `config/repos/hadoop.yaml` is the shortest exa
   snapshot per day before `prev`, with the date as its label. These snapshots move with the head. They are
   compared only through `compare`, so add `[d30, head]` and `[prev, head]` after the first pair
   ([ADR 0251](docs/adr/0251-relative-snapshots-are-counted-back-from-the-day-of-the-head-commit.md))
-- `languages` (`java`, `typescript`), `source_roots`, `test_patterns`, `generated`, `exclude`
+- `languages` (`java`, `typescript`, `go`, `php`), `source_roots`, `test_patterns`, `generated`, `exclude`
 - `modules`: path patterns, first match wins. `{module}` takes one path segment
 - optional: `rules` (architecture rules the repository states), `questions` (saved questions), `sarif`
   (scanner result files), `ranking` (other numbers than `config/ranking.yaml`), `limits`

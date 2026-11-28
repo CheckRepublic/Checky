@@ -1,4 +1,5 @@
 {
+ "backups": [],
  "board_kinds": {
   "answer": 3,
   "api.spec": 27,
@@ -277,6 +278,28 @@
   "scan.finding": 40,
   "topic": 3
  },
+ "levels": [
+  {
+   "level": 0,
+   "name": "observation"
+  },
+  {
+   "level": 1,
+   "name": "model"
+  },
+  {
+   "level": 2,
+   "name": "signal"
+  },
+  {
+   "level": 3,
+   "name": "insight"
+  },
+  {
+   "level": 4,
+   "name": "topic"
+  }
+ ],
  "limits": {
   "by_frame": {
    "snap:3b1dab90ea79": {
@@ -1147,6 +1170,7 @@
    ]
   }
  },
+ "rounds": [],
  "runs": [
   {
    "cost_usd": 0.0,
@@ -6127,196 +6151,1085 @@
    "relative": false
   }
  ],
+ "sources": [
+  {
+   "name": "GitHub cache",
+   "thinkers": [
+    "feed.ci",
+    "feed.github",
+    "feed.pull_review"
+   ]
+  },
+  {
+   "name": "git clone",
+   "thinkers": [
+    "feed.docs",
+    "feed.git"
+   ]
+  },
+  {
+   "name": "question of a user",
+   "thinkers": [
+    "answer.agent"
+   ]
+  },
+  {
+   "name": "repo config file",
+   "thinkers": [
+    "feed.config"
+   ]
+  },
+  {
+   "name": "review log",
+   "thinkers": [
+    "feed.reviews"
+   ]
+  },
+  {
+   "name": "scanner reports",
+   "thinkers": [
+    "feed.scan"
+   ]
+  }
+ ],
  "thinkers": [
   {
-   "id": "adr.retro",
-   "model_use": "Drafts the architecture decisions nobody wrote down, from the pull requests and issues of the time. What the team wanted is only in those texts, and a rule cannot read them.",
-   "type": "llm"
-  },
-  {
-   "id": "answer.agent",
-   "model_use": "Picks the views that answer a free question, and asks the decision model to route it. A question in plain words has no fixed form for a rule to parse. The numbers shown come from the analysis.",
-   "type": "llm"
-  },
-  {
-   "id": "api.surface",
-   "model_use": null,
-   "type": "deterministic"
-  },
-  {
-   "id": "briefing.persona",
-   "model_use": null,
-   "type": "deterministic"
-  },
-  {
-   "id": "briefing.today",
-   "model_use": "Picks up to three topics from the measured facts of a comparison and writes the briefing for one role. Choosing and wording is writing, and every number is checked against the facts.",
-   "type": "llm"
-  },
-  {
-   "id": "classify.drift",
-   "model_use": "Answers yes or no per large difference between two snapshots: did a merged change intend it, or go against a stated goal? That depends on what the texts mean, so a rule cannot decide it.",
-   "type": "decision_model"
-  },
-  {
-   "id": "cohort.ai",
-   "model_use": null,
-   "type": "deterministic"
-  },
-  {
-   "id": "detector.change",
-   "model_use": null,
-   "type": "deterministic"
-  },
-  {
-   "id": "detector.duplicates",
-   "model_use": null,
-   "type": "deterministic"
-  },
-  {
-   "id": "detector.rules",
-   "model_use": null,
-   "type": "deterministic"
-  },
-  {
-   "id": "detector.structure",
-   "model_use": null,
-   "type": "deterministic"
-  },
-  {
-   "id": "detector.untested",
-   "model_use": null,
-   "type": "deterministic"
-  },
-  {
-   "id": "drift.changepoint",
-   "model_use": null,
-   "type": "deterministic"
-  },
-  {
-   "id": "drift.diff",
-   "model_use": null,
-   "type": "deterministic"
-  },
-  {
-   "id": "evidence.spans",
-   "model_use": null,
-   "type": "deterministic"
-  },
-  {
+   "consumes": [],
+   "detail": "key",
+   "frame": "repo",
    "id": "feed.ci",
+   "level": 0,
    "model_use": null,
-   "type": "feeder"
+   "produces": [
+    "ci.run",
+    "deploy.event"
+   ],
+   "type": "feeder",
+   "version": "1.0.0"
   },
   {
+   "consumes": [],
+   "detail": "key",
+   "frame": "repo",
    "id": "feed.config",
+   "level": 0,
    "model_use": null,
-   "type": "feeder"
+   "produces": [
+    "module.map",
+    "rule",
+    "persona",
+    "question"
+   ],
+   "type": "feeder",
+   "version": "1.0.0"
   },
   {
+   "consumes": [],
+   "detail": "key",
+   "frame": "repo",
    "id": "feed.docs",
+   "level": 0,
    "model_use": null,
-   "type": "feeder"
+   "produces": [
+    "adr",
+    "api.spec"
+   ],
+   "type": "feeder",
+   "version": "1.4.0"
   },
   {
+   "consumes": [],
+   "detail": "key",
+   "frame": "repo",
    "id": "feed.git",
+   "level": 0,
    "model_use": null,
-   "type": "feeder"
+   "produces": [
+    "git.commit",
+    "repo.snapshot"
+   ],
+   "type": "feeder",
+   "version": "1.2.0"
   },
   {
+   "consumes": [
+    {
+     "kind": "repo.snapshot",
+     "optional": false
+    },
+    {
+     "kind": "api.spec",
+     "optional": true
+    }
+   ],
+   "detail": "key",
+   "frame": "snapshot",
+   "id": "api.surface",
+   "level": 1,
+   "model_use": null,
+   "produces": [
+    "api.surface"
+   ],
+   "type": "deterministic",
+   "version": "1.3.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "repo.snapshot",
+     "optional": false
+    }
+   ],
+   "detail": "key",
+   "frame": "snapshot",
+   "id": "detector.duplicates",
+   "level": 2,
+   "model_use": null,
+   "produces": [
+    "finding.candidate"
+   ],
+   "type": "deterministic",
+   "version": "1.2.2"
+  },
+  {
+   "consumes": [],
+   "detail": "key",
+   "frame": "repo",
    "id": "feed.github",
+   "level": 0,
    "model_use": null,
-   "type": "feeder"
+   "produces": [
+    "github.pull_request",
+    "github.issue"
+   ],
+   "type": "feeder",
+   "version": "1.2.0"
   },
   {
+   "consumes": [],
+   "detail": "key",
+   "frame": "repo",
+   "id": "feed.pull_review",
+   "level": 0,
+   "model_use": null,
+   "produces": [
+    "github.review"
+   ],
+   "type": "feeder",
+   "version": "1.0.0"
+  },
+  {
+   "consumes": [],
+   "detail": "key",
+   "frame": "repo",
    "id": "feed.reviews",
+   "level": 0,
    "model_use": null,
-   "type": "feeder"
+   "produces": [
+    "adr.review"
+   ],
+   "type": "feeder",
+   "version": "1.0.0"
   },
   {
+   "consumes": [],
+   "detail": "key",
+   "frame": "repo",
    "id": "feed.scan",
+   "level": 0,
    "model_use": null,
-   "type": "feeder"
+   "produces": [
+    "scan.finding"
+   ],
+   "type": "feeder",
+   "version": "1.2.1"
   },
   {
+   "consumes": [
+    {
+     "kind": "repo.snapshot",
+     "optional": false
+    },
+    {
+     "kind": "git.commit",
+     "optional": true
+    }
+   ],
+   "detail": "all",
+   "frame": "snapshot",
    "id": "history.churn",
+   "level": 1,
    "model_use": null,
-   "type": "deterministic"
+   "produces": [
+    "history.churn",
+    "history.cochange",
+    "history.ownership"
+   ],
+   "type": "deterministic",
+   "version": "1.5.1"
   },
   {
+   "consumes": [
+    {
+     "kind": "scan.finding",
+     "optional": true
+    }
+   ],
+   "detail": "key",
+   "frame": "snapshot",
    "id": "import.scan",
+   "level": 2,
    "model_use": null,
-   "type": "deterministic"
+   "produces": [
+    "finding.candidate"
+   ],
+   "type": "deterministic",
+   "version": "1.1.0"
   },
   {
-   "id": "judge.finding",
-   "model_use": "Reads the code and history behind each top finding and writes a judgment that quotes them. Whether a finding is a real problem cannot be counted, it takes reading the code.",
-   "type": "llm"
-  },
-  {
+   "consumes": [
+    {
+     "kind": "git.commit",
+     "optional": false
+    },
+    {
+     "kind": "github.pull_request",
+     "optional": true
+    },
+    {
+     "kind": "github.issue",
+     "optional": true
+    },
+    {
+     "kind": "ci.run",
+     "optional": true
+    },
+    {
+     "kind": "deploy.event",
+     "optional": true
+    }
+   ],
+   "detail": "key",
+   "frame": "repo",
    "id": "link.change",
+   "level": 1,
    "model_use": null,
-   "type": "deterministic"
+   "produces": [
+    "change"
+   ],
+   "type": "deterministic",
+   "version": "1.3.0"
   },
   {
-   "id": "metric.change",
-   "model_use": null,
-   "type": "deterministic"
-  },
-  {
-   "id": "metric.structure",
-   "model_use": null,
-   "type": "deterministic"
-  },
-  {
-   "id": "news.facts",
-   "model_use": null,
-   "type": "deterministic"
-  },
-  {
+   "consumes": [
+    {
+     "kind": "repo.snapshot",
+     "optional": false
+    }
+   ],
+   "detail": "all",
+   "frame": "snapshot",
    "id": "parse.treesitter",
+   "level": 1,
    "model_use": null,
-   "type": "deterministic"
+   "produces": [
+    "code.symbols"
+   ],
+   "type": "deterministic",
+   "version": "1.0.0"
   },
   {
-   "id": "rank.score",
+   "consumes": [
+    {
+     "kind": "history.churn",
+     "optional": false
+    },
+    {
+     "kind": "code.symbols",
+     "optional": false
+    }
+   ],
+   "detail": "all",
+   "frame": "snapshot",
+   "id": "metric.change",
+   "level": 2,
    "model_use": null,
-   "type": "deterministic"
+   "produces": [
+    "metric.value"
+   ],
+   "type": "deterministic",
+   "version": "1.0.0"
   },
   {
-   "id": "relate.adr",
-   "model_use": "Says whether a newer decision supersedes, patches or only relates to an older one. A rule pairs them, but only their texts say which.",
-   "type": "decision_model"
-  },
-  {
+   "consumes": [
+    {
+     "kind": "code.symbols",
+     "optional": false
+    },
+    {
+     "kind": "module.map",
+     "optional": false
+    }
+   ],
+   "detail": "all",
+   "frame": "snapshot",
    "id": "resolve.imports",
+   "level": 1,
    "model_use": null,
-   "type": "deterministic"
+   "produces": [
+    "code.dependency_graph"
+   ],
+   "type": "deterministic",
+   "version": "1.0.0"
   },
   {
+   "consumes": [
+    {
+     "kind": "code.dependency_graph",
+     "optional": false
+    }
+   ],
+   "detail": "all",
+   "frame": "snapshot",
+   "id": "metric.structure",
+   "level": 2,
+   "model_use": null,
+   "produces": [
+    "metric.value"
+   ],
+   "type": "deterministic",
+   "version": "1.0.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "history.churn",
+     "optional": false
+    },
+    {
+     "kind": "history.cochange",
+     "optional": false
+    },
+    {
+     "kind": "history.ownership",
+     "optional": false
+    },
+    {
+     "kind": "code.dependency_graph",
+     "optional": false
+    },
+    {
+     "kind": "metric.value",
+     "optional": false
+    }
+   ],
+   "detail": "key",
+   "frame": "snapshot",
+   "id": "detector.change",
+   "level": 2,
+   "model_use": null,
+   "produces": [
+    "finding.candidate"
+   ],
+   "type": "deterministic",
+   "version": "1.4.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "code.dependency_graph",
+     "optional": false
+    },
+    {
+     "kind": "metric.value",
+     "optional": false
+    }
+   ],
+   "detail": "key",
+   "frame": "snapshot",
+   "id": "detector.structure",
+   "level": 2,
+   "model_use": null,
+   "produces": [
+    "finding.candidate"
+   ],
+   "type": "deterministic",
+   "version": "1.1.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "code.dependency_graph",
+     "optional": false
+    },
+    {
+     "kind": "metric.value",
+     "optional": true
+    },
+    {
+     "kind": "api.surface",
+     "optional": true
+    }
+   ],
+   "detail": "all",
+   "frame": "pair",
+   "id": "drift.diff",
+   "level": 2,
+   "model_use": null,
+   "produces": [
+    "drift.item"
+   ],
+   "type": "deterministic",
+   "version": "1.2.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "drift.item",
+     "optional": true
+    },
+    {
+     "kind": "code.dependency_graph",
+     "optional": true
+    }
+   ],
+   "detail": "key",
+   "frame": "repo",
+   "id": "drift.changepoint",
+   "level": 2,
+   "model_use": null,
+   "produces": [
+    "drift.changepoint"
+   ],
+   "type": "deterministic",
+   "version": "1.2.1"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "change",
+     "optional": false
+    },
+    {
+     "kind": "github.review",
+     "optional": false
+    },
+    {
+     "kind": "github.pull_request",
+     "optional": true
+    },
+    {
+     "kind": "git.commit",
+     "optional": true
+    }
+   ],
+   "detail": "key",
+   "frame": "repo",
+   "id": "review.depth",
+   "level": 1,
+   "model_use": null,
+   "produces": [
+    "change.review"
+   ],
+   "type": "deterministic",
+   "version": "1.1.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "change.review",
+     "optional": false
+    },
+    {
+     "kind": "metric.value",
+     "optional": false
+    }
+   ],
+   "detail": "key",
+   "frame": "snapshot",
+   "id": "detector.review",
+   "level": 2,
+   "model_use": null,
+   "produces": [
+    "finding.candidate"
+   ],
+   "type": "deterministic",
+   "version": "1.1.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "git.commit",
+     "optional": false
+    },
+    {
+     "kind": "github.pull_request",
+     "optional": true
+    }
+   ],
+   "detail": "key",
+   "frame": "repo",
    "id": "signal.ai_marker",
+   "level": 1,
    "model_use": null,
-   "type": "deterministic"
+   "produces": [
+    "change.ai_signal"
+   ],
+   "type": "deterministic",
+   "version": "1.3.0"
   },
   {
+   "consumes": [
+    {
+     "kind": "code.symbols",
+     "optional": false
+    },
+    {
+     "kind": "code.dependency_graph",
+     "optional": false
+    }
+   ],
+   "detail": "key",
+   "frame": "snapshot",
    "id": "test.map",
+   "level": 1,
    "model_use": null,
-   "type": "deterministic"
+   "produces": [
+    "code.test_map"
+   ],
+   "type": "deterministic",
+   "version": "1.0.0"
   },
   {
-   "id": "topic.cluster",
-   "model_use": "Groups the judgments and decisions of a snapshot under at most six named headings. Grouping free text by meaning has no fixed rule.",
-   "type": "llm"
+   "consumes": [
+    {
+     "kind": "code.test_map",
+     "optional": false
+    },
+    {
+     "kind": "metric.value",
+     "optional": false
+    }
+   ],
+   "detail": "key",
+   "frame": "snapshot",
+   "id": "detector.untested",
+   "level": 2,
+   "model_use": null,
+   "produces": [
+    "finding.candidate"
+   ],
+   "type": "deterministic",
+   "version": "1.1.0"
   },
   {
+   "consumes": [
+    {
+     "kind": "change",
+     "optional": false
+    }
+   ],
+   "detail": "key",
+   "frame": "repo",
    "id": "triage.change",
+   "level": 2,
    "model_use": "Sorts every merged change with one choice question: architecture decision, feature decision, no decision or unclear. Keywords in the title missed decisions, so the pull request text has to be read.",
-   "type": "decision_model"
+   "produces": [
+    "change.triage"
+   ],
+   "type": "decision_model",
+   "version": "1.0.0"
   },
   {
+   "consumes": [
+    {
+     "kind": "change",
+     "optional": false
+    },
+    {
+     "kind": "change.triage",
+     "optional": false
+    },
+    {
+     "kind": "drift.item",
+     "optional": true
+    },
+    {
+     "kind": "drift.changepoint",
+     "optional": true
+    },
+    {
+     "kind": "git.commit",
+     "optional": true
+    },
+    {
+     "kind": "github.pull_request",
+     "optional": true
+    },
+    {
+     "kind": "github.issue",
+     "optional": true
+    },
+    {
+     "kind": "adr.review",
+     "optional": true
+    }
+   ],
+   "detail": "key",
+   "frame": "repo",
+   "id": "adr.retro",
+   "level": 3,
+   "model_use": "Drafts the architecture decisions nobody wrote down, from the pull requests and issues of the time. What the team wanted is only in those texts, and a rule cannot read them.",
+   "produces": [
+    "adr",
+    "adr.occasion",
+    "adr.coverage"
+   ],
+   "type": "llm",
+   "version": "3.0.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "drift.item",
+     "optional": false
+    },
+    {
+     "kind": "change",
+     "optional": true
+    },
+    {
+     "kind": "adr",
+     "optional": true
+    },
+    {
+     "kind": "metric.value",
+     "optional": true
+    }
+   ],
+   "detail": "key",
+   "frame": "pair",
+   "id": "classify.drift",
+   "level": 3,
+   "model_use": "Answers yes or no per large difference between two snapshots: did a merged change intend it, or go against a stated goal? That depends on what the texts mean, so a rule cannot decide it.",
+   "produces": [
+    "drift.verdict"
+   ],
+   "type": "decision_model",
+   "version": "2.5.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "code.dependency_graph",
+     "optional": false
+    },
+    {
+     "kind": "rule",
+     "optional": false
+    },
+    {
+     "kind": "adr",
+     "optional": true
+    }
+   ],
+   "detail": "key",
+   "frame": "snapshot",
+   "id": "detector.rules",
+   "level": 2,
+   "model_use": null,
+   "produces": [
+    "finding.candidate",
+    "rule.check"
+   ],
+   "type": "deterministic",
+   "version": "1.1.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "metric.value",
+     "optional": false
+    },
+    {
+     "kind": "change.ai_signal",
+     "optional": true
+    },
+    {
+     "kind": "change",
+     "optional": true
+    },
+    {
+     "kind": "finding.candidate",
+     "optional": true
+    },
+    {
+     "kind": "change.review",
+     "optional": true
+    }
+   ],
+   "detail": "key",
+   "frame": "pair",
+   "id": "cohort.ai",
+   "level": 2,
+   "model_use": null,
+   "produces": [
+    "cohort.report"
+   ],
+   "type": "deterministic",
+   "version": "1.5.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "finding.candidate",
+     "optional": false
+    },
+    {
+     "kind": "repo.snapshot",
+     "optional": false
+    },
+    {
+     "kind": "drift.item",
+     "optional": true
+    }
+   ],
+   "detail": "key",
+   "frame": "snapshot",
+   "id": "evidence.spans",
+   "level": 0,
+   "model_use": null,
+   "produces": [
+    "code.span"
+   ],
+   "type": "deterministic",
+   "version": "1.0.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "finding.candidate",
+     "optional": false
+    },
+    {
+     "kind": "metric.value",
+     "optional": false
+    },
+    {
+     "kind": "drift.item",
+     "optional": true
+    }
+   ],
+   "detail": "key",
+   "frame": "snapshot",
+   "id": "rank.score",
+   "level": 2,
+   "model_use": null,
+   "produces": [
+    "finding.ranked"
+   ],
+   "type": "deterministic",
+   "version": "1.2.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "change",
+     "optional": false
+    },
+    {
+     "kind": "github.issue",
+     "optional": true
+    },
+    {
+     "kind": "github.pull_request",
+     "optional": true
+    },
+    {
+     "kind": "change.ai_signal",
+     "optional": true
+    },
+    {
+     "kind": "git.commit",
+     "optional": true
+    },
+    {
+     "kind": "rule.check",
+     "optional": true
+    },
+    {
+     "kind": "finding.candidate",
+     "optional": true
+    },
+    {
+     "kind": "finding.ranked",
+     "optional": true
+    },
+    {
+     "kind": "metric.value",
+     "optional": true
+    },
+    {
+     "kind": "drift.item",
+     "optional": true
+    },
+    {
+     "kind": "adr",
+     "optional": true
+    }
+   ],
+   "detail": "key",
+   "frame": "pair",
+   "id": "news.facts",
+   "level": 3,
+   "model_use": null,
+   "produces": [
+    "news.facts"
+   ],
+   "type": "deterministic",
+   "version": "1.3.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "news.facts",
+     "optional": false
+    },
+    {
+     "kind": "persona",
+     "optional": false
+    }
+   ],
+   "detail": "key",
+   "frame": "pair",
+   "id": "briefing.today",
+   "level": 4,
+   "model_use": "Picks up to three topics from the measured facts of a comparison and writes the briefing for one role. Choosing and wording is writing, and every number is checked against the facts.",
+   "produces": [
+    "briefing.today"
+   ],
+   "type": "llm",
+   "version": "1.2.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "adr",
+     "optional": false
+    }
+   ],
+   "detail": "key",
+   "frame": "repo",
+   "id": "relate.adr",
+   "level": 3,
+   "model_use": "Says whether a newer decision supersedes, patches or only relates to an older one. A rule pairs them, but only their texts say which.",
+   "produces": [],
+   "type": "decision_model",
+   "version": "1.3.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "finding.ranked",
+     "optional": false
+    }
+   ],
+   "detail": "key",
+   "frame": "snapshot",
    "id": "triage.finding",
+   "level": 2,
    "model_use": "Answers two typed questions per top finding: is it a plausible problem, and how severe. That takes judgment, and the answer never moves the rank.",
-   "type": "decision_model"
+   "produces": [
+    "finding.triage"
+   ],
+   "type": "decision_model",
+   "version": "1.2.1"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "finding.ranked",
+     "optional": false
+    },
+    {
+     "kind": "code.span",
+     "optional": false
+    },
+    {
+     "kind": "finding.triage",
+     "optional": true
+    },
+    {
+     "kind": "drift.verdict",
+     "optional": true
+    }
+   ],
+   "detail": "key",
+   "frame": "snapshot",
+   "id": "judge.finding",
+   "level": 3,
+   "model_use": "Reads the code and history behind each top finding and writes a judgment that quotes them. Whether a finding is a real problem cannot be counted, it takes reading the code.",
+   "produces": [
+    "judgment"
+   ],
+   "type": "llm",
+   "version": "1.3.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "persona",
+     "optional": false
+    },
+    {
+     "kind": "metric.value",
+     "optional": false
+    },
+    {
+     "kind": "finding.ranked",
+     "optional": true
+    },
+    {
+     "kind": "judgment",
+     "optional": true
+    },
+    {
+     "kind": "drift.verdict",
+     "optional": true
+    }
+   ],
+   "detail": "key",
+   "frame": "snapshot",
+   "id": "briefing.persona",
+   "level": 4,
+   "model_use": null,
+   "produces": [
+    "briefing"
+   ],
+   "type": "deterministic",
+   "version": "1.4.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "judgment",
+     "optional": false
+    },
+    {
+     "kind": "adr",
+     "optional": true
+    }
+   ],
+   "detail": "key",
+   "frame": "snapshot",
+   "id": "topic.cluster",
+   "level": 4,
+   "model_use": "Groups the judgments and decisions of a snapshot under at most six named headings. Grouping free text by meaning has no fixed rule.",
+   "produces": [
+    "topic"
+   ],
+   "type": "llm",
+   "version": "1.3.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "question",
+     "optional": false
+    },
+    {
+     "kind": "briefing",
+     "optional": true
+    },
+    {
+     "kind": "topic",
+     "optional": true
+    },
+    {
+     "kind": "cohort.report",
+     "optional": true
+    },
+    {
+     "kind": "finding.ranked",
+     "optional": true
+    },
+    {
+     "kind": "judgment",
+     "optional": true
+    },
+    {
+     "kind": "drift.item",
+     "optional": true
+    },
+    {
+     "kind": "drift.verdict",
+     "optional": true
+    },
+    {
+     "kind": "drift.changepoint",
+     "optional": true
+    },
+    {
+     "kind": "adr",
+     "optional": true
+    },
+    {
+     "kind": "rule",
+     "optional": true
+    }
+   ],
+   "detail": "key",
+   "frame": "repo",
+   "id": "answer.agent",
+   "level": 4,
+   "model_use": "Picks the views that answer a free question, and asks the decision model to route it. A question in plain words has no fixed form for a rule to parse. The numbers shown come from the analysis.",
+   "produces": [
+    "answer"
+   ],
+   "type": "llm",
+   "version": "1.3.12"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "metric.value",
+     "optional": false
+    },
+    {
+     "kind": "rule",
+     "optional": true
+    },
+    {
+     "kind": "rule.check",
+     "optional": true
+    },
+    {
+     "kind": "finding.candidate",
+     "optional": true
+    },
+    {
+     "kind": "change",
+     "optional": true
+    },
+    {
+     "kind": "drift.item",
+     "optional": true
+    },
+    {
+     "kind": "drift.verdict",
+     "optional": true
+    }
+   ],
+   "detail": "key",
+   "frame": "pair",
+   "id": "verdict.balance",
+   "level": 3,
+   "model_use": null,
+   "produces": [
+    "verdict.balance"
+   ],
+   "type": "deterministic",
+   "version": "1.0.0"
   }
  ],
  "usage": {

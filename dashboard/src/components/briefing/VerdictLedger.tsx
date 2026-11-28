@@ -4,6 +4,7 @@ import { NoteLink } from "@/components/NoteLink";
 import { RESULT_LINK } from "@/components/ResultCard";
 import { Badge } from "@/components/ui/badge";
 import { getManifest, getNoteIndex, getNotes } from "@/lib/board";
+import { joinClauses } from "@/lib/chartSummary";
 import { VERDICT_LABEL } from "@/lib/drift";
 import { formatInt, formatPercent } from "@/lib/format";
 import { rec, str } from "@/lib/payload";
@@ -17,6 +18,9 @@ const PILL: Record<RowStatus, "success" | "neutral" | "warning" | "outline"> = {
   not_comparable: "outline",
   not_measured: "outline",
 };
+
+/** The tone Checky reads from a status pill (docs/adr/0302). A row that was not compared states none. */
+const CHECKY_TONE: Partial<Record<RowStatus, string>> = { better: "better", same: "same", worse: "worse" };
 
 function Value({ row, side, loc, at, head, first }: { row: LedgerRow; side: LedgerValue; loc: number | null; at: string; head: string; first: boolean }) {
   return (
@@ -133,7 +137,7 @@ function Row({ repo, row, ledger, links, known, reasonShown, heads }: RowProps) 
         )}
       </div>
       <div role="cell" className="flex justify-end max-sm:self-end">
-        <Badge variant={PILL[row.status]} className={cn("w-full min-w-[3.25rem]", open && "text-muted-foreground")} title={pillTitle}>
+        <Badge variant={PILL[row.status]} data-checky-tone={CHECKY_TONE[row.status]} className={cn("w-full min-w-[3.25rem]", open && "text-muted-foreground")} title={pillTitle}>
           {STATUS_WORD[row.status]}
         </Badge>
       </div>
@@ -167,9 +171,20 @@ export async function VerdictLedger({ repo, className }: { repo: string; classNa
     [...links.values()].some((entry) => entry.findings) ? "A measure marked › opens the findings behind its count." : "",
   ].filter(Boolean);
 
+  // What Checky reads of the table: the worse rows with their two values first, then the better ones, then the rest counted.
+  const step = (row: LedgerRow) => `${row.label} ${formatValue(row.basis, row.from.value) || "none"} to ${formatValue(row.basis, row.to.value) || "none"}${row.basis === "per_kloc" ? " per 1,000 lines" : ""}`;
+  const of = (status: RowStatus) => ledger.rows.filter((row) => row.status === status);
+  const data = joinClauses([
+    of("worse").length > 0 ? `worse: ${of("worse").map(step).join(", ")}` : "nothing worse",
+    of("better").length > 0 ? `better: ${of("better").map(step).join(", ")}` : "",
+    of("same").length > 0 ? `${of("same").length} the same` : "",
+    of("not_comparable").length + of("not_measured").length > 0 ? `${of("not_comparable").length + of("not_measured").length} not compared` : "",
+  ]);
+
   return (
     <section
       data-checky-target="ledger"
+      data-checky-data={data}
       aria-labelledby="verdict-ledger-title"
       className={cn("briefing-in grid min-w-0 gap-x-8 gap-y-4 rounded-lg bg-card px-5 py-4 shadow-card lg:grid-cols-12", className)}
     >
