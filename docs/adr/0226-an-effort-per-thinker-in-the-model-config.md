@@ -1,4 +1,4 @@
-# 0225. An effort per thinker in the model config
+# 0226. An effort per thinker in the model config
 
 ## Status
 

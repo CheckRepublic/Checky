@@ -14,8 +14,8 @@ interface EmptyStateProps {
   mood?: MascotMood;
 }
 
-/** Shown where a page has no data yet. Says what is missing and how to get it. */
-export function EmptyState({ title, children, command, mood = "calm" }: EmptyStateProps) {
+/** Shown where a page has no data yet. Says what is missing and how to get it. Checky sleeps by default. */
+export function EmptyState({ title, children, command, mood = "sleepy" }: EmptyStateProps) {
   return (
     <div className={styles.empty}>
       <Mascot mood={mood} size={72} />

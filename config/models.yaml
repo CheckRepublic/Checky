@@ -15,7 +15,7 @@ claude_models:
 
 # The effort per thinker. A line here wins over the effort a thinker names in its own call. Without a line
 # the thinker keeps its own effort, else CHECKY_CLAUDE_EFFORT, else the effort of the model. At xhigh and max
-# a request gets 32,000 output tokens and 15 minutes (docs/adr/0225).
+# a request gets 32,000 output tokens and 15 minutes (docs/adr/0226).
 claude_efforts: {}
 
 cache_read_factor: 0.1    # cached input tokens cost this share of the input price
