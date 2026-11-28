@@ -6,13 +6,15 @@ import { Suspense, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, 
 import type { CheckyReply } from "@/app/[repo]/ask/checkyActions";
 import { describeBox, matchBox } from "@/lib/checkyBoxes";
 import { PAGE_LINES, matchView, viewOf } from "@/lib/checkyGuide";
-import { ABOUT_ASK, ABOUT_QUESTIONS, MARK_BOARD } from "@/lib/checkyLines";
+import { WAIT_MS } from "@/lib/checkyExplainClient";
+import { ABOUT_ASK, ABOUT_QUESTIONS, MARK_BOARD, MARK_WRITTEN } from "@/lib/checkyLines";
 import type { CheckyInfo } from "@/lib/checkyTypes";
 import { PERSONA_PARAM, parsePersona, withPersona } from "@/lib/persona";
 
 import { CheckyBoard } from "./CheckyBoard";
 import { BUBBLE_ID, CheckyBubble } from "./CheckyBubble";
 import "./companion.css";
+import { askLine } from "./explainBox";
 import type { BubbleChip, BubbleScene, CheckyApi, CheckyPage } from "./types";
 import { useCheckyChat, type ChatAbout, type ChatMessage } from "./useCheckyChat";
 import { useCheckyDrag } from "./useCheckyDrag";
@@ -148,7 +150,10 @@ function CheckyOnStage({ repos }: CompanionProps) {
   const [about, setAbout] = useState<ChatAbout | null>(null);
   const figureRef = useRef<HTMLDivElement>(null);
   const openTimer = useRef(0);
-  const checkTimer = useRef(0);
+  /** Counts the drops, so the line of an older drop that comes late does nothing. */
+  const drops = useRef(0);
+  /** A drop waits for its line. */
+  const checking = useRef(false);
   // The small and the full bubble are never shown together, so one ref holds the open one.
   const bubbleRef = useRef<HTMLDivElement>(null);
   // The field of the top bar when it opened the bubble: Escape gives the focus back to it, not to Checky.
@@ -213,6 +218,13 @@ function CheckyOnStage({ repos }: CompanionProps) {
     openerRef.current = null;
   };
 
+  /** A stop of the tour gets its line late (the model line): its bubble stays, so the focus stays on Next. */
+  const sceneLine = (line: string, mark: string | undefined) => {
+    if (!full?.scene) return;
+    setFull((current) => (current?.scene ? { ...current, line, mark, scene: { ...current.scene, text: line, mark } } : current));
+    setLive(mark ? `${line} ${mark}` : line);
+  };
+
   const showLine = (line: string, mark: string | undefined, count: number) => {
     setLive(mark ? `${line} ${mark}` : line);
     // With the full bubble open the line is said there. A scene (a stop of the tour) keeps its own text.
@@ -238,6 +250,7 @@ function CheckyOnStage({ repos }: CompanionProps) {
       hideLine: () => setSmall(null),
       openFull,
       closeFull,
+      sceneLine,
       markLed: () => setLedNext(true),
     });
   });
@@ -288,7 +301,12 @@ function CheckyOnStage({ repos }: CompanionProps) {
     return () => window.clearInterval(timer);
   }, [startedAt]);
 
-  useEffect(() => () => window.clearTimeout(checkTimer.current), []);
+  useEffect(
+    () => () => {
+      drops.current += 1;
+    },
+    [],
+  );
 
   // He leads a click on a control with data-checky-go. In the capture phase of the window, so it runs before the link.
   useEffect(() => {
@@ -451,34 +469,53 @@ function CheckyOnStage({ repos }: CompanionProps) {
     void chat.reopen(message.answerId, message.title ?? "");
   };
 
-  // Dropped on a box: he checks it for a moment, says what it shows, and the next question is about it.
-  // During the tour the bubble belongs to its stop, so a drop there changes nothing.
+  // Dropped on a box: he checks it for a moment, says what it means (a model line, docs/adr/0305), and the
+  // next question is about it. During the tour the bubble belongs to its stop, so a drop there changes nothing.
   const onDrop = useEffectEvent((box: HTMLElement | null) => {
-    window.clearTimeout(checkTimer.current);
-    if (!box || tour.active || repo === null) return;
+    drops.current += 1;
+    const mine = drops.current;
+    if (!box || tour.active || repo === null) {
+      // Dragged away while he still looked at the last box: that one is over.
+      if (checking.current) {
+        checking.current = false;
+        api.setMood(null);
+        spot.clear("about");
+      }
+      return;
+    }
+    checking.current = true;
     const described = describeBox(box);
+    // A click on him while he showed what he noticed (useCheckyNotice): that sentence stays in front.
+    const noticed = box.dataset.checkyNoticed;
+    const ask = askLine(box);
     const at = route.visit;
     spot.show("about", box, true);
     api.setMood("thinking");
-    // After the line of the drop ("Good spot."), so his small bubble says he looks.
+    // After the line of the drop ("Good spot."), so his small bubble says he looks, until the line comes.
     window.setTimeout(() => {
-      if (api.page().visit === at && !api.bubbleOpen()) api.sayMoment("checking", { ms: CHECK_MS });
+      if (api.page().visit === at && !api.bubbleOpen()) api.sayMoment("checking", { ms: CHECK_MS + WAIT_MS });
     }, 0);
-    checkTimer.current = window.setTimeout(() => {
+    const looked = new Promise((resolve) => window.setTimeout(resolve, CHECK_MS));
+    void Promise.all([ask ? ask.line : null, looked]).then(([model]) => {
+      if (drops.current !== mine) return;
+      checking.current = false;
       api.setMood(null);
       if (api.page().visit !== at || !box.isConnected) {
         spot.clear("about");
         return;
       }
-      // No mark: the line can quote model text of the box (a headline), as the box lines of the tour.
-      chat.say(described.line, { about: described.title });
+      // Without a model line (none within WAIT_MS, or it failed): the line of the box, without a mark, as it
+      // can quote model text of the box (a headline).
+      const fallback = noticed ?? described.line;
+      const line = model ? (noticed ? `${noticed} ${model}` : model) : fallback;
+      chat.say(line, { about: described.title, mark: model ? MARK_WRITTEN : undefined });
       chat.say(ABOUT_ASK);
-      setLive(`${described.line} ${ABOUT_ASK}`);
+      setLive(`${line} ${ABOUT_ASK}`);
       api.openBubble(undefined, { focus: true });
       // After the bubble opened: its closing of the last one clears the box.
       setAbout({ title: described.title, context: described.context, page: pathname, element: box });
       spot.show("about", box, true);
-    }, CHECK_MS);
+    });
   });
   useEffect(() => api.onDrop((box) => onDrop(box)), [api]);
 

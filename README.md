@@ -346,7 +346,7 @@ Write `config/repos/<name>.yaml`. `config/repos/hadoop.yaml` is the shortest exa
   snapshot per day before `prev`, with the date as its label. These snapshots move with the head. They are
   compared only through `compare`, so add `[d30, head]` and `[prev, head]` after the first pair
   ([ADR 0251](docs/adr/0251-relative-snapshots-are-counted-back-from-the-day-of-the-head-commit.md))
-- `languages` (`java`, `typescript`), `source_roots`, `test_patterns`, `generated`, `exclude`
+- `languages` (`java`, `typescript`, `go`, `php`), `source_roots`, `test_patterns`, `generated`, `exclude`
 - `modules`: path patterns, first match wins. `{module}` takes one path segment
 - optional: `rules` (architecture rules the repository states), `questions` (saved questions), `sarif`
   (scanner result files), `ranking` (other numbers than `config/ranking.yaml`), `limits`

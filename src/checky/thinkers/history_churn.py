@@ -4,18 +4,24 @@ One run per snapshot writes three notes. The window is ``history_since`` up to t
 of the snapshot. A commit belongs to the window by its author date.
 
 Rules, as this thinker defines them:
-- Only files that exist in the snapshot have a row. All file counts are per path.
-  Ownership counts changes among the snapshot's ancestors.
+- Only files that exist in the snapshot have a row.
+- Churn and ownership follow a rename: the row of a file also counts the commits to its earlier paths.
+  The churn row names those with a counted commit in ``earlier_paths`` and says in ``commits_12m_earlier``
+  how many of its ``commits_12m`` were made there. A rename is a pair Git reports with ``--find-renames`` in a commit
+  among the snapshot's ancestors. A rename that left the content unchanged is no commit of the file.
+  The commits per module follow the file as well. See docs/adr/0274.
+- Co-change stays at the current path. Ownership counts changes among the snapshot's ancestors.
 - commits_12m counts the 365 days before the snapshot.
 - Large commits count all their files. The payload tracks the commit notes with overflow.
 - Authors with the same most-used name share one key. Blank names keep their commit author
   key, based on the Git mailmap when available.
 - Co-change counts pairs of production source files in the same commit. A commit with more than
   ``cochange_max_files`` files does not count, neither for the pair nor for the commits of a
-  file. share = shared commits / commits of the less often changed file. Only pairs with at
-  least ``thresholds.cochange_min_shared`` shared commits are kept, and of these the 5000
-  strongest are stored.
-- The churn attachment also has ``modules``: commits that touched production code of a module.
+  file. A renamed file is one file there, as ``git show`` lists it. share = shared commits /
+  commits of the less often changed file. Only pairs with at least
+  ``thresholds.cochange_min_shared`` shared commits are kept, and of these the 5000 strongest
+  are stored.
+- The churn attachment also has ``modules``: commits that touched a production file of a module.
 
 The commit notes are read once per run of the program (``_PREPARED``): every snapshot works on
 the same prepared list. See docs/adr/0040.
@@ -30,6 +36,7 @@ from typing import Any
 
 from checky.board.model import Note, content_hash, subject
 from checky.runner.manifest import RunContext, Thinker, needs, optional
+from checky.thinkers._stats import count
 
 MAX_PAIRS = 5000  # pairs stored in the co-change attachment
 _PREPARED: dict[str, Prepared] = {}
@@ -62,7 +69,18 @@ class Prepared:
                     self.module.append(cfg.module_of(path)[0])
                 files.append((number, added, deleted))
             commits.append((p["author_date"], p["sha"], note, p["author_key"], p["author_name"], cut, files))
-        commits.sort(key=lambda c: (c[0], c[1]))
+        # sha -> (earlier path, later path, content unchanged) of every pair of a deleted and an added file
+        # that Git takes for a rename
+        self.renames: dict[str, list[tuple[int, int, bool]]] = {}
+        walk: dict[str, int] = {}  # sha -> place in the walk of Git, which visits a commit before its parents
+        for sha, changes in ctx.git.path_history(cfg.default_ref, cfg.history_since):
+            walk[sha] = len(walk)
+            moved = [(self.index[old], self.index[new], code == "R100") for code, old, new in changes
+                     if code[0] == "R" and old in self.index and new in self.index]
+            if moved:
+                self.renames[sha] = moved
+        # two commits of the same second: the parent first, so a rename and a change of one second stay in order
+        commits.sort(key=lambda c: (c[0], -walk.get(c[1], 0), c[1]))
         self.commits = commits
 
 
@@ -75,6 +93,16 @@ def _layout(ctx: RunContext) -> str:
         "modules": [m.model_dump() for m in cfg.modules]})
 
 
+def _step_back(current: dict[int, int], renames: Any) -> None:
+    """Go back over the renames of one commit: before it, the file lived at the earlier path."""
+    moved = [(old, current.pop(new, None)) for old, new, _unchanged in renames]
+    for old, file in moved:
+        if file is None:
+            current.pop(old, None)  # what lived at the earlier path then is not the file that has the path now
+        else:
+            current[old] = file
+
+
 def prepared(ctx: RunContext, notes: list[Note]) -> Prepared:
     key = content_hash([_layout(ctx), [n.id for n in notes]])
     if key not in _PREPARED:
@@ -85,7 +113,7 @@ def prepared(ctx: RunContext, notes: list[Note]) -> Prepared:
 
 class HistoryChurn(Thinker):
     id = "history.churn"
-    version = "1.5.1"
+    version = "1.6.0"  # 1.6: churn and ownership follow a rename
     type = "deterministic"
     level = 1
     stage = 2
@@ -120,44 +148,64 @@ class HistoryChurn(Thinker):
         counted: Counter[int] = Counter()  # commits per file among the commits that count for co-change
         window: list[Note] = []
         cut_commits = 0
-        for date, sha, note, author, name, cut, files in data.commits:
+        # The walk goes from the newest commit to the oldest, so that it can follow a file back to its
+        # earlier paths: ``current`` maps a path at the time of a commit to the path of that file in the snapshot.
+        # shortcut: what is before a rename is decided by the author date, so a change of the earlier path that
+        # is dated after the rename is missed. Use the ancestry of the commits when a repository shows this.
+        current = {number: number for number in exists}
+        earlier: dict[int, set[int]] = {}
+        earlier_12m: Counter[int] = Counter()  # commits of the twelve months at an earlier path
+        for date, sha, note, author, name, cut, files in reversed(data.commits):
+            is_ancestor = sha in ancestors
+            renamed = data.renames.get(sha, ())
+            renames = renamed if is_ancestor else ()
             if date < window_from or date > window_to:
+                _step_back(current, renames)
                 continue
             window.append(note)
             recent = date >= year_ago
             names.setdefault(author, Counter())[name] += 1
-            is_ancestor = sha in ancestors
             cut_commits += cut
+            # Two halves of a rename are no change of a file: the deleted half, which a file that takes the
+            # path later would count, and the added half when the content moved unchanged.
+            no_change = ({old for old, _, _ in renames} - {new for _, new, _ in renames}) | {
+                new for _, new, unchanged in renames if unchanged}
             touched = set()
             together = []
             for number, added, deleted in files:
-                if number not in exists:
+                if number in exists and data.source[number]:  # co-change: the commits at the current path
+                    together.append(number)
+                file = current.get(number)
+                if file is None or number in no_change:
                     continue
-                row = rows.get(number)
+                row = rows.get(file)
                 if row is None:
-                    row = rows[number] = [0, 0, 0, 0, date]
-                    authors[number] = Counter()
+                    row = rows[file] = [0, 0, 0, 0, date]
+                    authors[file] = Counter()
                 row[0] += 1
                 row[1] += recent
                 row[2] += added
                 row[3] += deleted
-                row[4] = date
-                authors[number][author] += 1
+                authors[file][author] += 1
+                if file != number:
+                    earlier.setdefault(file, set()).add(number)
+                    earlier_12m[file] += recent
                 if is_ancestor:
-                    owners.setdefault(number, Counter())[author] += 1
-                    first_change.setdefault(number, date)
-                if data.source[number]:
-                    together.append(number)
-                    if data.module[number]:
-                        touched.add(data.module[number])
+                    owners.setdefault(file, Counter())[author] += 1
+                    first_change[file] = date
+                if data.source[file] and data.module[file]:
+                    touched.add(data.module[file])
+            _step_back(current, renames)
             for module in touched:
                 stats = modules.setdefault(module, [0, 0])
                 stats[0] += 1
                 stats[1] += recent
-            if len(files) <= max_files and together:
+            # a renamed file is two entries of the commit note, and one file
+            if len(files) - len(renamed) <= max_files and together:
                 together.sort()
                 counted.update(together)
                 pairs.update(combinations(together, 2))
+        window.reverse()
 
         paths = data.paths
         shown = {author: min(used, key=lambda n: (-used[n], n)) for author, used in names.items()}
@@ -171,6 +219,9 @@ class HistoryChurn(Thinker):
             churn_files[paths[number]] = {"commits": commits, "commits_12m": commits_12m, "added": added,
                                           "deleted": deleted, "authors": len({canonical[a] for a in authors[number]}),
                                           "last_change": last_change}
+            if number in earlier:
+                churn_files[paths[number]]["earlier_paths"] = sorted(paths[n] for n in earlier[number])
+                churn_files[paths[number]]["commits_12m_earlier"] = earlier_12m[number]
             if number in owners:
                 by_author: Counter[str] = Counter()
                 for author, changes in owners[number].items():
@@ -194,17 +245,19 @@ class HistoryChurn(Thinker):
         label, repo = ctx.frame.label, [subject("repo", cfg.name)]
         frame = {"window_from": window_from, "window_to": window_to, "commit": ctx.frame.commit}
         recent_files = sum(1 for f in churn_files.values() if f["commits_12m"])
+        renamed_files = sum(1 for f in churn_files.values() if "earlier_paths" in f)
         snapshot = ctx.one("repo.snapshot")
         sources = window or ([snapshot] if snapshot else [])
         churn_summary = (f"Between {window_from[:10]} and {window_to[:10]}, {len(window)} commits changed "
                          f"{len(churn_files)} of the files that exist at {label}; {recent_files} of these files "
-                         "changed in the last twelve months.")
+                         "changed in the last twelve months (renames are followed: the commits of "
+                         f"{count(renamed_files, 'file')} include commits at an earlier path).")
         if not window:
             churn_summary = f"No commits in the configured history window for {label}."
         churn = ctx.emit(ctx.note(
             "history.churn", churn_summary,
             repo, {**frame, "commits": len(window), "files": len(churn_files), "files_12m": recent_files,
-                   "cut_commits": cut_commits},
+                   "cut_commits": cut_commits, "files_with_earlier_paths": renamed_files},
             attachment={"files": churn_files,
                         "modules": {m: {"commits": s[0], "commits_12m": s[1]} for m, s in sorted(modules.items())}},
         ), sources=sources)
@@ -222,10 +275,11 @@ class HistoryChurn(Thinker):
         single = sum(1 for f in owner_files.values() if f["authors"] == 1)
         author_count = len(ownership_authors)
         window_summary = (f"At {label}, {author_count} authors changed {len(owner_files)} files in the recorded "
-                          f"history; {single} of these files were changed by one author only.")
+                          f"history (renames are followed); {single} of these files were changed by one author only.")
         ctx.emit(ctx.note(
             "history.ownership", window_summary,
-            repo, {**frame, "files": len(owner_files), "authors": author_count, "files_with_one_author": single},
+            repo, {**frame, "files": len(owner_files), "authors": author_count, "files_with_one_author": single,
+                   "follows_renames": True},
             attachment={"files": owner_files},
         ), sources=[churn])
         ctx.log(f"{label}: {len(window)} commits, {len(churn_files)} files, {len(strong)} co-change pairs")

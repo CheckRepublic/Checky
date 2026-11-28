@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-const { THINKING_LINE, explainLine, prefetch } = await import("../src/lib/checkyExplainClient.ts");
+const { THINKING_LINE, WAIT_MS, explainLine, explainWithin, knownLine, prefetch } = await import("../src/lib/checkyExplainClient.ts");
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 /** A fetch that answers every request with `reply` after a tick, and counts the boxes it was asked about. */
@@ -66,6 +66,34 @@ test("prefetch warms the next three stops, and a stop it warmed costs no second 
   assert.deepEqual(asked.map((entry) => entry.body.title), ["one", "two", "three"]);
   assert.equal(await explainLine("sample-b", stops[1], "cto", fetcher), "About two.");
   assert.equal(asked.length, 3);
+});
+
+test("a line that came is known at once, one on its way is not", async () => {
+  const { fetcher } = server(ok("Known now."));
+  const box = { title: "Known", text: "1 thing", page: "drift" };
+  assert.equal(knownLine("sample-k", box, "cto"), null);
+  const pending = explainLine("sample-k", box, "cto", fetcher);
+  assert.equal(knownLine("sample-k", box, "cto"), null);
+  await pending;
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(knownLine("sample-k", box, "cto"), "Known now.");
+  assert.equal(knownLine("sample-k", box, "engineer"), null);
+});
+
+test("he waits at most WAIT_MS for a line; it is known on the next visit", async () => {
+  assert.equal(WAIT_MS, 6000);
+  let answer;
+  const fetcher = () => new Promise((resolve) => (answer = resolve));
+  const box = { title: "Slow", text: "slow box" };
+  const started = Date.now();
+  assert.equal(await explainWithin("sample-w", box, "cto", 30, fetcher), null);
+  assert.ok(Date.now() - started < 1000);
+  answer(new Response(JSON.stringify({ ok: true, line: "Late but kept." })));
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.equal(knownLine("sample-w", box, "cto"), "Late but kept.");
+  // A line that comes in time wins over the limit, and the limit's timer does not hold the process.
+  const { fetcher: quick } = server(ok("In time."));
+  assert.equal(await explainWithin("sample-w", { title: "Quick", text: "q" }, "cto", 60_000, quick), "In time.");
 });
 
 test("the box text is cut to what the server takes", async () => {
