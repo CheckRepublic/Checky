@@ -39,7 +39,7 @@ export function MascotCallout({ repo, note, mood = "attentive", text, detail, hr
 
   return (
     <div className={cn("flex min-w-0 items-center gap-4 max-sm:items-start", framed && "rounded-lg bg-card px-5 py-4 shadow-card", className)}>
-      <Mascot mood={mood} variant={variant} size={size} />
+      <Mascot mood={mood} variant={variant} size={size} perch />
       {/* The tail is a rotated square in the bubble colour; it sits behind the bubble so only its tip shows. */}
       <div
         className={cn(
@@ -48,7 +48,8 @@ export function MascotCallout({ repo, note, mood = "attentive", text, detail, hr
         )}
       >
         {href ? (
-          <AppLink href={href} className={linkClass}>
+          // The companion leads this click: he presses the link before it opens (components/checky).
+          <AppLink href={href} className={linkClass} data-checky-go="">
             {sentence}
           </AppLink>
         ) : repo && id ? (

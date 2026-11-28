@@ -9,7 +9,7 @@ decision model picks one of: supersedes (the newer replaces the older), patches 
 a part of the older), relates_to, unrelated. When one of the two is a draft there is one more
 choice, same_decision: the draft restates the other decision, a record the team wrote or a draft that
 another occasion gave. It is written as relates_to with the selector "same decision", and a view folds
-the newer draft into the older decision (docs/adr/0235 and 0264). The thinker writes relations only, from the newer
+the newer draft into the older decision (docs/adr/0235 and 0269). The thinker writes relations only, from the newer
 decision to the older one, with the confidence of the model. It writes no notes.
 
 Already answered (the model is not asked again): an earlier run with the same models stated one of

@@ -72,7 +72,7 @@ def cycle(cfg: RepoConfig, board_file: Path, gateway: ModelGateway, *, results: 
         held = held_for_reviews(cfg, store, runner)
         if held:
             # verdicts wait and the repository has not moved: what stands behind the decisions stays as it is
-            # until someone asks for it or a new commit comes (docs/adr/0265)
+            # until someone asks for it or a new commit comes (docs/adr/0270)
             runner.git.close()
             runner = Runner(cfg, store, gateway=gateway, log=say, only={t.id for t in runner.order} - held)
             say(f"{waiting(store)['pending']} reviewed decisions wait: the thinkers behind them run with the next "

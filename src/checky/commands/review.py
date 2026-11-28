@@ -16,7 +16,7 @@ slow part:
    which calls models and can take minutes.
 
 With ``--json`` each step prints one JSON object on a line of its own, with "phase". See docs/adr/0234
-and 0265.
+and 0270.
 """
 
 from __future__ import annotations
@@ -44,7 +44,7 @@ from checky.runner.runner import CatalogError, Runner, discover, now_iso
 DRAFT_FIELDS = ("title", "context", "decision", "reason", "alternatives", "consequences", "date", "sources",
                 "reason_sources", "model", "changepoint", "change", "kind", "kind_reason", "signals", "kind_unsure")
 FIRST_STEP = ("feed.reviews", "adr.retro")  # what makes a verdict visible, without a model
-# When the analysis behind the decisions follows a verdict (docs/adr/0265). "later": a verdict is recorded and
+# When the analysis behind the decisions follows a verdict (docs/adr/0270). "later": a verdict is recorded and
 # shown, nothing more. The rest follows with ``checky apply-reviews`` or with the next regular run, and the
 # decisions page says how many verdicts wait. "now": every verdict runs the rest at once, which can take
 # minutes and calls models.

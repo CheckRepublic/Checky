@@ -1,7 +1,7 @@
 # 0235. feed.docs reads decision files the team removed, and relate.adr can say that a draft restates a record
 
 ## Status
-Accepted. Refines 0113 and 0121. Refined by 0264: up to 1,000 pairs, and same_decision between two drafts.
+Accepted. Refines 0113 and 0121. Refined by 0269: up to 1,000 pairs, and same_decision between two drafts.
 
 ## Date
 2026-11-28

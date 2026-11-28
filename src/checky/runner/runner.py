@@ -231,7 +231,7 @@ class Runner:
     def _follow_reviews(self) -> None:
         """Remember that this run took every verdict on the board into account: all thinkers behind the
         reviews were part of it and none of them stopped early. ``checky review`` shows a verdict at once
-        and leaves the rest to such a run (docs/adr/0265)."""
+        and leaves the rest to such a run (docs/adr/0270)."""
         behind = affected(self.order)
         if not behind or not behind <= {t.id for t in self.active}:
             return

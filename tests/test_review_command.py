@@ -248,7 +248,10 @@ def test_the_mode_of_a_verdict_comes_from_the_environment_or_the_repo_and_a_wron
     # a wrong value is refused before the verdict is in the log
     monkeypatch.setenv("CHECKY_REVIEW_APPLY", "cheap")
     result, _ = cli("derived-pr-1", "confirmed")
-    assert result.exit_code == 2 and "one of: later, now" in result.output and not cli.log.exists()
+    # the command line draws a box around an error and wraps the text to the width of the terminal:
+    # read the sentence without the border and the line breaks
+    said = " ".join(result.output.replace("│", " ").split())
+    assert result.exit_code == 2 and "one of: later, now" in said and not cli.log.exists()
 
 
 def test_verdicts_can_have_a_usage_log_and_a_budget_per_day_of_their_own():

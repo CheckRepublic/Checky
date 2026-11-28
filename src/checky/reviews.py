@@ -18,7 +18,7 @@ from typing import Any
 VERDICTS = ("confirmed", "corrected", "rejected", "withdrawn")
 ACCEPTING = ("confirmed", "corrected")  # the decision holds: it is frozen and may stand behind a rule
 # Why a decision was rejected, when the reviewer says so. "not_architecture": the choice is real, but it is a
-# feature or product decision, so the sorting of changes was wrong here (docs/adr/0264).
+# feature or product decision, so the sorting of changes was wrong here (docs/adr/0269).
 GROUNDS = ("not_architecture",)
 
 
@@ -75,7 +75,7 @@ def read_lines(board: Any) -> int:
 
 def waiting(board: Any) -> dict[str, Any]:
     """The verdicts the analysis has not followed yet: lines of the review log after the last one that a run
-    of everything behind decisions has covered (docs/adr/0265). ``pending`` counts the decisions, ``since``
+    of everything behind decisions has covered (docs/adr/0270). ``pending`` counts the decisions, ``since``
     is the time of the oldest of these verdicts. The board shows such a verdict already. Rules, drift
     verdicts, judgments and topics still stand on the decisions as they were before it."""
     followed = int(board.get_meta(FOLLOWED) or 0)

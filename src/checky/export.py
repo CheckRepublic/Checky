@@ -337,7 +337,7 @@ def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: d
         "cutoff": repo.cutoff,
         "limits": detector_limits(board),
         "generated_at": now_iso(),
-        # verdicts on decisions that the rest of the analysis has not followed yet (docs/adr/0265)
+        # verdicts on decisions that the rest of the analysis has not followed yet (docs/adr/0270)
         "reviews": waiting(board),
         "snapshots": [
             # key false: a light snapshot, exported with its metrics only (no graph, no findings)

@@ -42,7 +42,7 @@ COPY --from=web /app/dashboard/public /app/dashboard/public
 # The login page reads two font files at start, because nothing behind the login reaches it.
 COPY --from=web /app/dashboard/src/fonts /app/dashboard/src/fonts
 
-# What follows a verdict on a decision has a usage log and a budget per day of its own (docs/adr/0265).
+# What follows a verdict on a decision has a usage log and a budget per day of its own (docs/adr/0270).
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000 \

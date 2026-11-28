@@ -1,7 +1,7 @@
 # 0231. adr.retro writes one draft per decision, with the stated reason and a computed confidence
 
 ## Status
-Accepted. Refines 0120 and 0186. Refined by 0261 (the token budget is the limit adr_budget_tokens, 400,000) and 0263 (steps and batches, an answer may be empty, a draft names its kind).
+Accepted. Refines 0120 and 0186. Refined by 0266 (the token budget is the limit adr_budget_tokens, 400,000) and 0268 (steps and batches, an answer may be empty, a draft names its kind).
 
 ## Date
 2026-11-28

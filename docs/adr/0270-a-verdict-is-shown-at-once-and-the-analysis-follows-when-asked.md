@@ -1,4 +1,4 @@
-# 0265. A verdict is shown at once, and the analysis follows when asked or with the next run
+# 0270. A verdict is shown at once, and the analysis follows when asked or with the next run
 
 ## Status
 Accepted. Refines 0234.

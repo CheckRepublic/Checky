@@ -1,7 +1,7 @@
 # 0233. A change that reads like a decision gets a draft without a changepoint
 
 ## Status
-Accepted. Refines 0064 and 0120. Refined by 0261 (no limit of six, an empty answer is not paid twice), 0262 (triage.change picks the changes, not words of the title) and 0263 (batches, not one call per change).
+Accepted. Refines 0064 and 0120. Refined by 0266 (no limit of six, an empty answer is not paid twice), 0267 (triage.change picks the changes, not words of the title) and 0268 (batches, not one call per change).
 
 ## Date
 2026-11-28
