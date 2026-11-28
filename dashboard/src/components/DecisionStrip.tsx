@@ -40,6 +40,8 @@ const MARKER: Record<StripDecision["origin"], string> = {
 };
 const ARC: Record<StripLink["type"], string> = { supersedes: "stroke-[2]", patches: "[stroke-dasharray:6_4]" };
 const LABEL_CHARS = 46;
+/** How much one unit of wheel or pinch movement changes the span. */
+const ZOOM_PER_STEP = 0.004;
 
 /**
  * The decisions on a true time axis, in three lanes by how far each can be trusted. Decisions close in
@@ -54,6 +56,9 @@ export function DecisionStrip({ decisions, windows, links }: DecisionStripProps)
   const layout = useMemo(() => layoutStrip(decisions, windows, 1000, range ?? undefined), [decisions, windows, range]);
   const svg = useRef<SVGSVGElement>(null);
   const drag = useRef<{ x: number; range: StripRange } | null>(null);
+  // fingers on the strip, and the pinch two of them make
+  const fingers = useRef(new Map<number, number>());
+  const pinch = useRef<{ gap: number; range: StripRange; anchor: number } | null>(null);
   const zoomed = range !== null;
 
   const show = (next: StripRange) => setRange(next.from <= full.from && next.to >= full.to ? null : next);
@@ -65,35 +70,80 @@ export function DecisionStrip({ decisions, windows, links }: DecisionStripProps)
     window.dispatchEvent(new CustomEvent(RANGE_EVENT, { detail: range ? { from: day(range.from), to: day(range.to) } : null }));
   }, [range]);
 
-  // Ctrl or Cmd with the wheel zooms around the pointer. Without the key the page scrolls as always.
+  /** Where a point of the screen lies on the time axis, as a share of its width from 0 to 1. */
+  const anchorAt = (clientX: number, element: Element) => {
+    const box = element.getBoundingClientRect();
+    const at = ((clientX - box.left) / box.width) * layout.width;
+    return Math.min(1, Math.max(0, (at - layout.left) / (layout.right - layout.left)));
+  };
+
+  // A pinch on a trackpad reaches the page as a wheel event with the Ctrl key set, in Chrome, Edge and
+  // Firefox. Ctrl or Cmd with a real wheel is the same event. Both zoom around the pointer, by as much as
+  // the fingers or the wheel moved. Without the key the page scrolls as always.
   useEffect(() => {
     const element = svg.current;
     if (!element) return;
     const onWheel = (event: WheelEvent) => {
       if (!event.ctrlKey && !event.metaKey) return;
       event.preventDefault();
-      const box = element.getBoundingClientRect();
-      const at = ((event.clientX - box.left) / box.width) * layout.width;
-      const anchor = Math.min(1, Math.max(0, (at - layout.left) / (layout.right - layout.left)));
-      show(zoomRange(range ?? full, full, event.deltaY > 0 ? 1.25 : 0.8, anchor));
+      // gentle on purpose: a pinch sends many small steps, a wheel notch one large one, and neither should
+      // jump. One event changes the span by 15 % at most.
+      const step = Math.max(-35, Math.min(35, event.deltaY));
+      show(zoomRange(range ?? full, full, Math.exp(step * ZOOM_PER_STEP), anchorAt(event.clientX, element)));
+    };
+    // Safari on a Mac reports a trackpad pinch as a gesture with a scale, not as a wheel event.
+    let before: StripRange | null = null;
+    const onGestureStart = (event: Event) => {
+      event.preventDefault();
+      before = range ?? full;
+    };
+    const onGestureChange = (event: Event) => {
+      event.preventDefault();
+      const { scale, clientX } = event as Event & { scale: number; clientX: number };
+      if (before && scale > 0) show(zoomRange(before, full, 1 / scale, anchorAt(clientX, element)));
     };
     element.addEventListener("wheel", onWheel, { passive: false });
-    return () => element.removeEventListener("wheel", onWheel);
+    element.addEventListener("gesturestart", onGestureStart);
+    element.addEventListener("gesturechange", onGestureChange);
+    return () => {
+      element.removeEventListener("wheel", onWheel);
+      element.removeEventListener("gesturestart", onGestureStart);
+      element.removeEventListener("gesturechange", onGestureChange);
+    };
   });
 
   const onPointerDown = (event: ReactPointerEvent<SVGSVGElement>) => {
+    if (event.pointerType === "touch") {
+      fingers.current.set(event.pointerId, event.clientX);
+      if (fingers.current.size === 2) {
+        // two fingers: a pinch. It zooms around the point between them.
+        const [a = 0, b = 0] = [...fingers.current.values()];
+        pinch.current = { gap: Math.max(Math.abs(a - b), 1), range: range ?? full, anchor: anchorAt((a + b) / 2, event.currentTarget) };
+        drag.current = null;
+        return;
+      }
+    }
     if (!range || (event.target as Element).closest("a")) return;
     drag.current = { x: event.clientX, range };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
   const onPointerMove = (event: ReactPointerEvent<SVGSVGElement>) => {
+    if (fingers.current.has(event.pointerId)) fingers.current.set(event.pointerId, event.clientX);
+    const two = pinch.current;
+    if (two && fingers.current.size === 2) {
+      const [a = 0, b = 0] = [...fingers.current.values()];
+      show(zoomRange(two.range, full, two.gap / Math.max(Math.abs(a - b), 1), two.anchor));
+      return;
+    }
     const start = drag.current;
     if (!start) return;
     const box = event.currentTarget.getBoundingClientRect();
     const plot = ((layout.right - layout.left) / layout.width) * box.width;
     show(panRange(start.range, full, (-(event.clientX - start.x) / plot) * (start.range.to - start.range.from)));
   };
-  const onPointerUp = () => {
+  const onPointerUp = (event: ReactPointerEvent<SVGSVGElement>) => {
+    fingers.current.delete(event.pointerId);
+    pinch.current = null;
     drag.current = null;
   };
 
@@ -151,7 +201,7 @@ export function DecisionStrip({ decisions, windows, links }: DecisionStripProps)
             </span>
           </span>
         ) : (
-          <span className="mr-auto">Zoom in to pull a busy period apart. Drag to move, Ctrl and the wheel zoom too.</span>
+          <span className="mr-auto">Pinch to zoom into a busy period, or use the buttons. Drag to move.</span>
         )}
         <Button type="button" size="icon-xs" variant="secondary" aria-label="Zoom out" disabled={!zoomed} onClick={() => zoom(2)}>
           <MinusIcon />
