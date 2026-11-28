@@ -39,6 +39,7 @@ drift item and the context.
 from __future__ import annotations
 
 import re
+from datetime import UTC, datetime
 from functools import partial
 from typing import Any
 
@@ -85,13 +86,22 @@ def names_module(text: str, modules: list[str]) -> bool:
     return any(re.search(rf"(?<![\w-]){re.escape(m)}(?![\w-])", text, re.IGNORECASE) for m in modules)
 
 
+def item_modules(item: Note) -> set[str]:
+    modules = set(item.payload.get("modules", []))
+    measures = item.payload.get("measures", {})
+    if measures.get("metric") == "repo.modules":
+        modules.update(measures.get("added_modules", []))
+        modules.update(measures.get("removed_modules", []))
+    return modules
+
+
 def changes_for(item: Note, changes: list[Note], date_from: str, date_to: str) -> list[Note]:
     """Changes merged after the first and up to the second snapshot that touch the item's modules.
 
     A change the item names itself always counts. Order: named by the item, title or intent names a
     module of the item, most shared modules, most files, id. The first MAX_CHANGES are used.
     """
-    modules, named = set(item.payload.get("modules", [])), set(item.payload.get("changes", []))
+    modules, named = item_modules(item), set(item.payload.get("changes", []))
     found = []
     for change in changes:
         p = change.payload
@@ -104,40 +114,57 @@ def changes_for(item: Note, changes: list[Note], date_from: str, date_to: str) -
     return [entry[-1] for entry in sorted(found, key=lambda e: e[:-1])[:MAX_CHANGES]]
 
 
+def dated_after(date: str, end: str) -> bool:
+    if len(date) <= 10 or len(end) <= 10:
+        return date[:10] > end[:10]
+
+    def timestamp(value: str) -> datetime:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return parsed.replace(tzinfo=parsed.tzinfo or UTC)
+
+    return timestamp(date) > timestamp(end)
+
+
 def decisions_for(item: Note, decisions: list[Note], date_to: str = "") -> list[Note]:
     """Decisions in force at ``date_to`` that state a decision and whose text or subject names a module
     of the item, oldest first. Not in force: superseded, rejected, or dated after ``date_to``."""
-    modules = sorted(item.payload.get("modules", []))
+    modules = sorted(item_modules(item))
     found = []
     for adr in decisions:
         p = adr.payload
         if p.get("adr_status") in ("superseded", "rejected") or not str(p.get("decision") or "").strip():
             continue
-        if date_to and (p.get("date") or adr.valid_from)[:10] > date_to[:10]:
+        date = p.get("date") or adr.valid_from
+        if date_to and dated_after(date, date_to):
             continue
         text = " ".join(str(p.get(f, "")) for f in ("title", "context", "decision", "consequences"))
         if set(modules) & set(module_refs(adr)) or names_module(text, modules):
-            found.append((p.get("date") or adr.valid_from, adr.id, adr))
+            found.append((date, adr.id, adr))
     return [entry[-1] for entry in sorted(found, key=lambda e: e[:-1])[:MAX_DECISIONS]]
 
 
-def drift_state(item: Note, changes: list[Note], decisions: list[Note], date_from: str = "", date_to: str = "") -> str:
+def drift_state(item: Note, changes: list[Note], decisions: list[Note],
+                date_from: str, date_to: str, series: list[dict[str, Any]] | None = None) -> str:
     """What the decision model reads: the dates of the pair, the drift item, the change intents and the decision texts."""
     p = item.payload
-    return canonical(compact({
+    state = compact({
         "pair": {"from": date_from[:10], "to": date_to[:10]},
         "drift": {"type": p["type"], "title": p["title"], "direction": p.get("direction", "neutral"),
-                  "measures": p.get("measures", {}), "modules": p.get("modules", [])},
+                  "measures": p.get("measures", {}), "modules": sorted(item_modules(item))},
         "changes": [{"change": c.payload["change_id"], "title": c.payload["title"], "intent": c.payload.get("intent", ""),
+                     "merged": (c.payload.get("merged_at") or c.valid_from)[:10],
                      "modules": c.payload.get("modules", [])} for c in changes],
         "decisions": [{"adr": d.payload["adr_id"], "title": d.payload["title"], "origin": d.payload["origin"],
                        "date": d.payload.get("date"), "decision": d.payload.get("decision", ""),
                        "context": d.payload.get("context", "")}
                       for d in decisions],
-    }))
+    })
+    if series is not None:
+        state["drift"]["series"] = series
+    return canonical(state)
 
 
-def questions_for(changes: list[Note], decisions: list[Note]) -> dict[str, dict[str, Any]]:
+def questions_for(changes: list[Note], decisions: list[Note], has_series: bool = False) -> dict[str, dict[str, Any]]:
     """The yes/no questions of one item: whether a change wanted it, and one per change and per decision
     whether the difference goes against it."""
     questions: dict[str, dict[str, Any]] = {}
@@ -157,6 +184,10 @@ def questions_for(changes: list[Note], decisions: list[Note]) -> dict[str, dict[
                             f"{decision.payload['adr_id']} (decisions[{index}])?",
             "criteria": AGAINST_DECISION_CRITERIA,
         }
+    if has_series:
+        timing = " The drift series shows when the metric moved. Use the merge dates to match changes to those movements."
+        questions = {name: {**question, "instructions": question["instructions"] + timing}
+                     for name, question in questions.items()}
     return questions
 
 
@@ -181,40 +212,75 @@ def verdict_of(probabilities: dict[str, float], changes: list[Note],
 
 
 def _fake(item: Note, questions: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
-    """A difference for the worse goes against every decision read, another one was wanted by a change."""
+    """Leave every contradiction question below the threshold."""
     worse = item.payload.get("direction") == "worse"
     answers = {}
     for name in questions:
-        yes = worse if name.startswith("against_decision_") else (name == "intended" and not worse)
+        yes = name == "intended" and not worse
         answers[name] = {"noul": 0.7 if yes else 0.1}
     return answers
 
 
 class ClassifyDrift(Thinker):
     id = "classify.drift"
-    version = "2.1.0"
+    version = "2.3.0"
     type = "decision_model"
     level = 3
     stage = 3
     frame = "pair"
-    consumes = needs("drift.item") + optional("change", "adr")
+    consumes = needs("drift.item") + optional("change", "adr", "metric.value")
     produces = ("drift.verdict",)
     budget_tokens = 600_000
 
+    def _top_items(self, ctx: RunContext) -> list[Note]:
+        items = sorted((n for n in ctx.inputs("drift.item") if n.payload["type"] != "api_path_unresolved"),
+                       key=lambda n: (-float(n.payload.get("magnitude", 0.0)), n.id))
+        return items[:ctx.repo.limit("classify_top_n", 40)]
+
+    @staticmethod
+    def _metric_series(ctx: RunContext, items: list[Note]) -> dict[str, list[dict[str, Any]]]:
+        keys = {}
+        for item in items:
+            if item.payload["type"] == "metric_delta" and (metric := item.payload["measures"].get("metric")):
+                who = item.subject[0]
+                keys[item.id] = (metric, who["type"], who["ref"])
+        if not keys:
+            return {}
+        frames = [frame for frame in ctx.snapshot_frames() if ctx.frame.date_from <= frame.date <= ctx.frame.date]
+        frame_keys = [frame.key for frame in frames]
+        values = {}
+        wanted = set(keys.values())
+        for type_, ref in sorted({(type_, ref) for _, type_, ref in wanted}):
+            for note in ctx.board.notes("metric.value", frames=frame_keys, subject=(type_, ref)):
+                p = note.payload
+                key = (p["metric"], type_, ref)
+                if key in wanted and p.get("details", {}).get("defined") is not False:
+                    values[key, note.frame] = p.get("value")
+        return {item_id: [{"label": frame.label, "date": frame.date, "value": values.get((key, frame.key))}
+                          for frame in frames] for item_id, key in keys.items()}
+
     def fingerprint(self, ctx: RunContext) -> Any:
-        return {"top_n": ctx.repo.limit("classify_top_n", 40)}
+        return {"top_n": ctx.repo.limit("classify_top_n", 40),
+                "series": self._metric_series(ctx, self._top_items(ctx))}
 
     def run(self, ctx: RunContext) -> None:
-        items = sorted(ctx.inputs("drift.item"), key=lambda n: (-float(n.payload.get("magnitude", 0.0)), n.id))
+        items = self._top_items(ctx)
+        series_by_item = self._metric_series(ctx, items)
         changes, decisions = ctx.inputs("change"), ctx.inputs("adr")
         asked = kept = unknown = 0
         with_context = []
         # First the verdicts that need no model. They do not depend on the models in use, and mode off has them too.
-        for item in items[: ctx.repo.limit("classify_top_n", 40)]:
+        for item in items:
             used_changes = changes_for(item, changes, ctx.frame.date_from or "", ctx.frame.date or "")
             used_decisions = decisions_for(item, decisions, ctx.frame.date or "")
             if used_changes or used_decisions:
-                with_context.append((item, used_changes, used_decisions))
+                key = input_key(ctx, [item, *used_changes, *used_decisions], sent=series_by_item.get(item.id))
+                old = earlier(ctx, item, key)
+                if old:
+                    ctx.keep(old[0])
+                    kept += 1
+                else:
+                    with_context.append((item, used_changes, used_decisions, key))
                 continue
             unknown += 1
             self._emit(ctx, item, "goal_unknown", None, [], [], False, None, input_key(ctx, [item], model=False))
@@ -223,19 +289,14 @@ class ClassifyDrift(Thinker):
             ctx.reject("model", f"models are switched off: {missing}", "drift.verdict")
             ctx.log(f"{unknown} verdicts without context written, models are switched off: {missing}")
             return
-        for item, used_changes, used_decisions in with_context:
+        for item, used_changes, used_decisions, key in with_context:
             context = [*used_changes, *used_decisions]
             title = item.payload["title"]
-            key = input_key(ctx, [item, *context])
-            old = earlier(ctx, item, key)
-            if old:
-                ctx.keep(old[0])
-                kept += 1
-                continue
-            questions = questions_for(used_changes, used_decisions)
+            series = series_by_item.get(item.id)
+            questions = questions_for(used_changes, used_decisions, series is not None)
             try:
                 result = ctx.models.jev(state=drift_state(item, used_changes, used_decisions, ctx.frame.date_from or "",
-                                                          ctx.frame.date or ""),
+                                                          ctx.frame.date or "", series),
                                         questions=questions, fake=partial(_fake, item, questions))
             except ModelRefused as err:  # one unusable answer must not cost the others
                 ctx.reject("answer", str(err), "drift.verdict", title)

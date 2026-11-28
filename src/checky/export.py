@@ -282,7 +282,7 @@ def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: d
     drift_totals = {f.key: Counter() for f in frames if f.type == "pair"}
     drift_directions = {frame: Counter() for frame in drift_totals}
     for note in board.notes("drift.item"):
-        if note.frame in drift_totals:
+        if note.frame in drift_totals and note.payload["type"] != "api_path_unresolved":
             drift_totals[note.frame][note.payload["type"]] += 1
             drift_directions[note.frame][note.payload["direction"]] += 1
     return {
@@ -306,7 +306,7 @@ def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: d
         "board_kinds": board.counts_by_kind(),
         # what the export rules left out, per kind: see the top of checky/export.py
         "not_exported": left_out or {},
-        # All current drift items, before the detail limits, keyed by pair frame.
+        # Measured differences before the detail limits, keyed by pair frame.
         "drift_totals": drift_totals,
         "drift_directions": drift_directions,
         "runs": [
