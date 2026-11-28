@@ -14,6 +14,8 @@ export interface ViewContext {
   thinkerTypes: Record<string, ThinkerType>;
   /** Notes that the export does not hold yet, by id: the output of the ask command. */
   extra: ReadonlyMap<string, Note>;
+  /** Replaced notes explicitly cited by an answer, by id. */
+  replaced: ReadonlyMap<string, Note>;
   /** Nesting depth of Stack and Tabs. */
   depth: number;
   /** Renders a list of blocks one level deeper. Stack and Tabs use it. */

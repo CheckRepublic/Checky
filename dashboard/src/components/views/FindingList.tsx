@@ -4,6 +4,8 @@ import { NoteLink } from "@/components/NoteLink";
 import { getManifest } from "@/lib/board";
 import { getFindingsById, type Finding } from "@/lib/findings";
 import { findingHref, moduleHref } from "@/lib/links";
+import { num, str } from "@/lib/payload";
+import type { Note } from "@/lib/types";
 
 import styles from "./FindingList.module.css";
 import { ScoreFactors } from "./ScoreFactors";
@@ -14,6 +16,8 @@ interface FindingListProps {
   notes: string[];
   /** Reading role. Developer and architect also see the files of a finding. */
   persona?: string;
+  /** Only answers can show their historical evidence. */
+  replaced?: ReadonlyMap<string, Note>;
 }
 
 const MAX_MODULES = 4;
@@ -108,18 +112,38 @@ function Row({ repo, finding, showFiles, snapshot }: { repo: string; finding: Fi
  * Findings in a fixed order: rank, title, detector, category, the four score factors,
  * modules and files, and the claim of the model when a judgment exists. Each row opens the finding page.
  */
-export async function FindingList({ repo, notes, persona }: FindingListProps) {
+export async function FindingList({ repo, notes, persona, replaced }: FindingListProps) {
   const [findings, manifest] = await Promise.all([getFindingsById(repo, notes), getManifest(repo)]);
-  if (findings.length === 0) return <p className={styles.empty}>No finding in this list.</p>;
-
+  const byId = new Map<string, Finding>();
+  for (const finding of findings) {
+    byId.set(finding.id, finding);
+    if (finding.candidate) byId.set(finding.candidate.id, finding);
+  }
   const frames = new Map((manifest?.snapshots ?? []).map((snapshot) => [snapshot.frame, snapshot.label]));
   const showFiles = persona === "developer" || persona === "architect";
-
-  return (
-    <ol className={styles.list}>
-      {findings.map((finding) => (
-        <Row key={finding.id} repo={repo} finding={finding} showFiles={showFiles} snapshot={labelOf(frames, finding)} />
-      ))}
-    </ol>
-  );
+  const seen = new Set<string>();
+  const rows = notes.map((id) => {
+    const earlier = replaced?.get(id);
+    if (earlier) {
+      if (seen.has(id)) return null;
+      seen.add(id);
+      return (
+        <li key={id} className={`${styles.row} ${styles.notAnalysed}`}>
+          <span className={styles.rank}>{num(earlier.payload.rank) ?? "n/a"}</span>
+          <div className={styles.main}>
+            <NoteLink repo={repo} id={id} className={styles.title}>
+              {str(earlier.payload.title, earlier.summary)}
+            </NoteLink>
+            <div className={styles.meta}><Chip tone="out">replaced</Chip></div>
+          </div>
+        </li>
+      );
+    }
+    const finding = byId.get(id);
+    if (!finding || seen.has(finding.id)) return null;
+    seen.add(finding.id);
+    return <Row key={finding.id} repo={repo} finding={finding} showFiles={showFiles} snapshot={labelOf(frames, finding)} />;
+  });
+  if (!rows.some(Boolean)) return <p className={styles.empty}>No finding in this list.</p>;
+  return <ol className={styles.list}>{rows}</ol>;
 }

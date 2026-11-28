@@ -11,6 +11,7 @@ pnpm lint && pnpm typecheck
 ```
 
 - `CHECKY_RESULTS_DIR` sets the folder with `index.json` (default `../results`).
+- The ask server action accepts one running question per repository. `CHECKY_ASK_MIN_INTERVAL_MS` sets the minimum time between starts in the same server process (default 3000 ms). Set it to 0 to allow an immediate retry once the previous ask finishes.
 - Navigation: `src/lib/nav.ts`. Data access: `src/lib/board.ts`. Tokens: `src/app/globals.css`.
 - Mascot: `/checky` shows all drawings. The default is one constant in `src/lib/mascot.ts`.
 
@@ -30,3 +31,7 @@ The building blocks are in `src/components/views/`: `ModuleMap`, `GraphFocus`, `
 ## Sample data
 
 `sample-results/sample/` is written by `pnpm sample` (`scripts/build-sample.mjs`). The script has a fixed seed, so it writes the same files in every run. Change the script, run it, and check in the files.
+
+## Ask regression tests
+
+After `pnpm build`, run `pnpm exec node --experimental-strip-types --test scripts/test-ask.mjs`. The tests start a local server on a temporary copy of the sample export.

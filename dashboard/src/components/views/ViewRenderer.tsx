@@ -19,6 +19,8 @@ interface ViewRendererProps {
   persona?: Persona;
   /** Notes that are not in the export yet, for example from the output of the ask command. */
   extraNotes?: readonly Note[];
+  /** Replaced notes the answer still shows. Other views leave this empty. */
+  replacedNotes?: readonly Note[];
   /** Shows the title of the spec above the blocks. */
   showTitle?: boolean;
 }
@@ -66,7 +68,7 @@ function renderBlocks(blocks: unknown, ctx: ViewContext): ReactNode {
 }
 
 /** Renders a view spec with the components of the registry. A bad spec or block gives a visible box. */
-export async function ViewRenderer({ repo, spec, persona = DEFAULT_PERSONA, extraNotes = [], showTitle = false }: ViewRendererProps) {
+export async function ViewRenderer({ repo, spec, persona = DEFAULT_PERSONA, extraNotes = [], replacedNotes = [], showTitle = false }: ViewRendererProps) {
   const manifest = await getManifest(repo);
   const ctx: ViewContext = {
     repo,
@@ -74,6 +76,7 @@ export async function ViewRenderer({ repo, spec, persona = DEFAULT_PERSONA, extr
     github: manifest?.github ?? "",
     thinkerTypes: thinkerTypes(manifest),
     extra: new Map(extraNotes.map((note) => [note.id, note])),
+    replaced: new Map(replacedNotes.map((note) => [note.id, note])),
     depth: 0,
     render: (blocks, parent) => renderBlocks(blocks, { ...parent, depth: parent.depth + 1 }),
   };
