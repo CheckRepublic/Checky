@@ -33,13 +33,20 @@ class LogEntry:
 
 
 class GitRepo:
-    def __init__(self, path: str | Path):
+    def __init__(self, path: str | Path, *, check: bool = True):
+        """``check=False`` defers the check to the first Git call: a question answered from the recorded
+        snapshots needs no checkout, as on the public dashboard (docs/adr/0227)."""
         self.path = Path(path).expanduser()
-        if not (self.path / ".git").exists() and not (self.path / "HEAD").exists():
-            raise FileNotFoundError(f"not a Git repository: {self.path}")
+        if check:
+            self._require()
         self._cat: subprocess.Popen[bytes] | None = None
 
+    def _require(self) -> None:
+        if not (self.path / ".git").exists() and not (self.path / "HEAD").exists():
+            raise FileNotFoundError(f"not a Git repository: {self.path}")
+
     def _git(self, *args: str) -> str:
+        self._require()
         out = subprocess.run(
             ["git", "-C", str(self.path), *args], check=True, capture_output=True, timeout=1800
         )
@@ -98,6 +105,7 @@ class GitRepo:
     def read_blob(self, blob: str) -> bytes:
         """Content of one blob. Uses one long-lived ``git cat-file --batch`` process."""
         if self._cat is None or self._cat.poll() is not None:
+            self._require()
             self._cat = subprocess.Popen(
                 ["git", "-C", str(self.path), "cat-file", "--batch"],
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE,

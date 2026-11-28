@@ -19,6 +19,7 @@ import { rec, recList, str, strList } from "@/lib/payload";
 import { PERSONAS, parsePersona, personaInfo } from "@/lib/persona";
 import type { Note } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { canAsk, currentViewer, questionVisible } from "@/lib/viewer";
 
 import { AskForm } from "./AskForm";
 
@@ -115,7 +116,9 @@ export default async function AskPage(props: PageProps<"/[repo]/ask">) {
   const name = manifest?.display_name ?? repo;
 
   // The answer: from the export when the command has written it there, else from this server's last results.
-  const recalled = answerId ? recallResult(repo, answerId) : null;
+  // A result of this server process is shown only to the login that asked it (docs/adr/0228).
+  const viewer = await currentViewer();
+  const recalled = answerId && questionVisible(viewer, answerId, false) ? recallResult(repo, answerId) : null;
   const exported = answerId ? await getNote(repo, answerId) : null;
   const answer: Note | null = exported?.kind === "answer" ? exported : (recalled?.answer ?? null);
   const questionId = answer ? str(answer.payload.question) : "";
@@ -151,9 +154,13 @@ export default async function AskPage(props: PageProps<"/[repo]/ask">) {
             </p>
           </div>
         </div>
-        <Suspense fallback={null}>
-          <AskForm key={answerId ?? "new"} repo={repo} />
-        </Suspense>
+        {canAsk(viewer?.role) ? (
+          <Suspense fallback={null}>
+            <AskForm key={answerId ?? "new"} repo={repo} canSave={viewer?.role === "admin"} />
+          </Suspense>
+        ) : (
+          <p className="text-sm text-muted-foreground">This login can read every answer, but it cannot ask. Use the login for asking.</p>
+        )}
       </Card>
 
       {answerId ? (
@@ -211,7 +218,7 @@ export default async function AskPage(props: PageProps<"/[repo]/ask">) {
               {answerError ? (
                 <Alert variant="warning" role="note">
                   <AlertTitle className="font-medium">No answer yet. The last try failed, and the question is asked again when the notes it found change.</AlertTitle>
-                  <AlertDescription>Reason: {answerError}</AlertDescription>
+                  {viewer?.role === "admin" ? <AlertDescription>Reason: {answerError}</AlertDescription> : null}
                 </Alert>
               ) : (
                 <ViewRenderer repo={repo} spec={answer.payload}

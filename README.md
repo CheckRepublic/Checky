@@ -86,6 +86,24 @@ pnpm dev:sample      # the same with the sample data in dashboard/sample-results
 
 `dashboard/README.md` lists the pages. The dashboard reads only the export. Its Ask page runs `checky ask`.
 
+## Public deployment
+
+https://checky.rocks runs the dashboard for the presentation ([ADR 0227](docs/adr/0227-the-public-dashboard-runs-in-docker-behind-cloudflare.md),
+[ADR 0228](docs/adr/0228-a-password-per-role-and-a-24-hour-session-token.md)).
+
+- Nothing is served before a login. There are three passwords: `read` sees every page, `ask` may also ask,
+  `admin` may also save a question and sees every question. A login lasts 24 hours; "Log out" in the top bar of every page ends it.
+- Each login sees its own typed questions and the saved ones. Asking is limited to one question per login every
+  15 seconds and 12 per minute for all logins together; the model budget stops at 45 of 50 USD.
+- Every green CI run on `main` deploys: `.github/workflows/deploy.yml` builds `deploy/Dockerfile`, pushes it to
+  `ghcr.io/checkrepublic/checky` and starts it on the server through the restricted user `checky-deploy`.
+- On the server, `/opt/checky` holds `compose.yaml` and `nginx.conf` from `deploy/`, the root-only `app.env`
+  (keys, `CHECKY_JWT_SECRET`, `CHECKY_PASSWORD_HASHES` from `dashboard/scripts/hash-password.mjs`) and `data/`
+  (boards, export, usage log). Copy boards with `sqlite3 <board> ".backup <file>"`, not while a run writes.
+
+To try the login locally: `CHECKY_AUTH=on CHECKY_COOKIE_SECURE=off CHECKY_JWT_SECRET=<32+ characters>
+CHECKY_PASSWORD_HASHES=read:<hash>,ask:<hash>,admin:<hash> pnpm start` in `dashboard/`.
+
 ## Results
 
 `checky run` writes `results/<repo>/`: `manifest.json` (snapshots, pairs, runs, tokens and cost, drift totals, and what was
@@ -101,19 +119,26 @@ Hadoop the write gate refused no model answer. For Kafka it refused one decision
 named a class that is not in its evidence pack. That run ended as `partial`, and a second `checky run kafka` on
 the same board asked for the draft again and accepted it.
 
+Later the same day the model thinkers of Artemis ran again on the same board with `claude-opus-5-5` at effort
+`xhigh`: `judge.finding`, `topic.cluster`, `adr.retro` and `answer.agent` (15 runs, 0 failed, 1.54 USD). The
+config is `deploy/models.yaml`, read through `CHECKY_CONFIG` ([ADR 0226](docs/adr/0226-an-effort-per-thinker-in-the-model-config.md)).
+The new decision drafts changed what Jev knows about the goals, so 27 drift items were classified again. For
+Kafka and Hadoop only `answer.agent` ran again with Opus, so the saved questions carry the answers the
+deployed dashboard gives. The table counts the current runs, questions typed on the Ask page included.
+
 | Repository | Snapshot before the cutoff (`t0`) | Newest snapshot (`head`) | Snapshots | Runs | Findings at `head` | Tokens in | Tokens out | Cost |
 |---|---|---|---|---|---|---|---|---|
-| Artemis (`ls1intum/Artemis`) | `93eba08f0530`, 2025-02-28 | `d8fc4519563d`, 2026-11-27 | 13 | 147 | 153 | 311,276 | 19,967 | 0.224 USD |
-| Kafka (`apache/kafka`) | `45f932819e9c`, 2025-02-28 | `1eee080cdfbe`, 2026-11-27 | 14 | 125 | 204 | 225,504 | 12,646 | 0.212 USD |
-| Hadoop (`apache/hadoop`) | `e5615d89da64`, 2025-02-28 | `429bf2ee95ad`, 2026-11-27 | 14 | 121 | 220 | 213,708 | 12,943 | 0.226 USD |
+| Artemis (`ls1intum/Artemis`) | `93eba08f0530`, 2025-02-28 | `d8fc4519563d`, 2026-11-27 | 13 | 170 | 153 | 292,136 | 35,273 | 1.215 USD |
+| Kafka (`apache/kafka`) | `45f932819e9c`, 2025-02-28 | `1eee080cdfbe`, 2026-11-27 | 14 | 136 | 204 | 256,553 | 20,604 | 0.485 USD |
+| Hadoop (`apache/hadoop`) | `e5615d89da64`, 2025-02-28 | `429bf2ee95ad`, 2026-11-27 | 14 | 124 | 220 | 225,908 | 16,778 | 0.466 USD |
 
 Artemis has two more snapshots with the full analysis, the commits before and after pull request 13013
 (`3c318f8bfe64` and `f159eb7b90e7`). The other snapshots are quarter starts with metrics and drift only.
 
 The token use of an analysis is in its `manifest.json`: `usage_analysis` is the sum over the runs the export shows.
 `usage`, with `by_thinker` and `by_model`, is everything ever spent on the board, also by runs that a later run
-replaced. On a board that was run once, as for Artemis and Hadoop, both are the same. The Kafka board was run
-twice, so its table row states the runs that are current, and `usage` states 0.432 USD in all. Every entry of `runs` has its own tokens, cost
+replaced. The boards were run more than once, so the table states the runs that are current, and `usage`
+states 1.847 USD (Artemis), 0.707 USD (Kafka) and 0.471 USD (Hadoop) in all. Every entry of `runs` has its own tokens, cost
 and model. The page "Runs and cost" of the dashboard shows the same numbers. More than nine tenths of the cost are
 the ten judgments and the topics per repository that Sonnet writes. With Haiku for every thinker an analysis costs
 about 0.02 USD (`CHECKY_CLAUDE_MODEL=claude-haiku-5-5`, or the lines in `config/models.yaml`).

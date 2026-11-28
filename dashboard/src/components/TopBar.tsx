@@ -1,7 +1,11 @@
+import { LogOutIcon } from "lucide-react";
+
+import { authEnabled } from "@/lib/auth";
 import { getManifest, listRepos } from "@/lib/board";
 import { formatDate, headSnapshot, shortCommit } from "@/lib/format";
 import { navFor } from "@/lib/nav";
 import { cn } from "@/lib/utils";
+import { currentViewer } from "@/lib/viewer";
 
 import { AppLink } from "./AppLink";
 import { AskPill } from "./AskPill";
@@ -17,10 +21,12 @@ import { ThemeToggle } from "./ThemeToggle";
  * The brand header. Row one: logo, the Ask field and the icon items. Row two,
  * only inside a repository: its views as chips and the snapshot.
  * Without a repository (the home routes) the page below continues the blue as
- * its hero, so the bar draws no closing hairline there.
+ * its hero, so the bar draws no closing hairline there. With login on, the
+ * icon items end with the logout button.
  */
 export async function TopBar({ repo }: { repo?: string }) {
-  const [repos, manifest] = await Promise.all([listRepos(), repo ? getManifest(repo) : Promise.resolve(null)]);
+  const [repos, manifest, viewer] = await Promise.all([listRepos(), repo ? getManifest(repo) : Promise.resolve(null), currentViewer()]);
+  const role = authEnabled() ? viewer?.role : undefined;
   const snapshot = headSnapshot(manifest);
   const links = repo ? navFor(repo, manifest?.kinds ?? {}) : [];
   const ask = links.find((link) => link.search);
@@ -40,6 +46,14 @@ export async function TopBar({ repo }: { repo?: string }) {
           <PersonaSwitch />
           {repo ? <AuthorLegend /> : null}
           <ThemeToggle label="Theme" labelClassName={headerItemLabel} className={cn(headerItem, brandGhost, brandFocus)} />
+          {role ? (
+            <form method="post" action="/logout" className="contents">
+              <button type="submit" title={`Logged in as ${role}`} className={cn(headerItem, brandGhost, brandFocus)}>
+                <LogOutIcon aria-hidden="true" />
+                <span className={headerItemLabel}>Log out</span>
+              </button>
+            </form>
+          ) : null}
         </div>
       </div>
 

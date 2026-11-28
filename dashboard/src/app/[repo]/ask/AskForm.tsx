@@ -17,7 +17,8 @@ import { askQuestion, type AskState } from "./actions";
 const INITIAL: AskState = { error: null, text: "", usage: null };
 
 /** The question field. The persona comes from the search param and goes along as a hidden field. */
-export function AskForm({ repo }: { repo: string }) {
+/** `canSave`: an admin may mark the question as saved, so every login sees it and its answer. */
+export function AskForm({ repo, canSave = false }: { repo: string; canSave?: boolean }) {
   const persona = parsePersona(useSearchParams().get(PERSONA_PARAM));
   const [state, action, pending] = useActionState(askQuestion.bind(null, repo), INITIAL);
   const [text, setText] = useState("");
@@ -63,6 +64,12 @@ export function AskForm({ repo }: { repo: string }) {
           {pending ? "Asking" : "Ask"}
         </Button>
       </div>
+      {canSave ? (
+        <label className="flex items-center gap-2 px-5 text-xs text-muted-foreground">
+          <input type="checkbox" name="save" value="1" disabled={pending} className="size-3.5 accent-primary" />
+          Save this question, so every login sees it and its answer
+        </label>
+      ) : null}
       <p id="question-hint" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 text-xs text-muted-foreground">
         {pending ? (
           <span className="inline-flex items-center gap-1.5">

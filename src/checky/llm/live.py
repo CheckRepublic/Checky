@@ -36,6 +36,7 @@ from checky.llm.usage import (
     Price,
     UsageLog,
     budgets,
+    claude_efforts,
     claude_models,
     load_prices,
     now_iso,
@@ -52,6 +53,11 @@ CLAUDE_ATTEMPTS = 3  # tries of one Claude request when the service does not ans
 REFUSED_STATUS = (400, 413, 422)  # this request is not usable. Every other error means the service is not usable
 RETRY_STATUS = (408, 409, 429)  # and every 5xx: the service may answer the same request a moment later
 MAX_WAIT_SECONDS = 60.0
+# At these efforts the model thinks long, and thinking counts as output. A request gets this much room
+# for its output and this much time, whatever the thinker asked for (docs/adr/0226).
+DEEP_EFFORTS = frozenset(("xhigh", "max"))
+DEEP_MAX_TOKENS = 32000
+DEEP_TIMEOUT_SECONDS = 900.0
 
 
 class _TryAgain(ModelUnavailable):
@@ -70,6 +76,7 @@ class LiveSettings:
     claude_model: str = DEFAULT_CLAUDE_MODEL  # for every thinker without an entry in claude_models
     claude_models: dict[str, str] = field(default_factory=dict)  # thinker id -> Claude model
     claude_effort: str = ""
+    claude_efforts: dict[str, str] = field(default_factory=dict)  # thinker id -> effort, wins over the call
     typesafe_key: str = ""
     typesafe_base_url: str = "https://api.typesafe.ai"
     jev_path: str = DEFAULT_JEV_PATH
@@ -82,6 +89,10 @@ class LiveSettings:
         """The Claude model of one thinker (``purpose`` is its id)."""
         return self.claude_models.get(purpose) or self.claude_model
 
+    def claude_effort_for(self, purpose: str, own: str | None = None) -> str:
+        """The effort of one thinker: its line in ``claude_efforts``, else the effort of its call, else the default."""
+        return self.claude_efforts.get(purpose) or own or self.claude_effort
+
     @classmethod
     def from_env(cls, env: Mapping[str, str] = os.environ) -> LiveSettings:
         default_model, per_thinker = claude_models(env)
@@ -92,6 +103,7 @@ class LiveSettings:
             claude_model=default_model,
             claude_models=per_thinker,
             claude_effort=env.get("CHECKY_CLAUDE_EFFORT", ""),
+            claude_efforts=claude_efforts(),
             typesafe_key=env.get("TYPESAFE_API_KEY", ""),
             typesafe_base_url=env.get("TYPESAFE_BASE_URL") or "https://api.typesafe.ai",
             jev_path=env.get("CHECKY_JEV_PATH") or DEFAULT_JEV_PATH,
@@ -116,19 +128,22 @@ class LiveGateway(ModelGateway):
     def identity(self) -> str:
         """The mode, the default Claude model with its effort, and the Jev model, for example
         "live:claude-haiku-5-5:low:jev-latest". "default" stands for an effort that is not sent.
-        A thinker with another Claude model than the default is added: ":judge.finding=claude-sonnet-5-5".
+        A thinker with another Claude model than the default is added: ":judge.finding=claude-sonnet-5-5",
+        and with an effort of its own: ":judge.finding=claude-opus-5-5/xhigh".
         Runs and notes use ``identity_for``. This text describes the whole gateway."""
         s = self.settings
-        others = sorted((thinker, model) for thinker, model in s.claude_models.items() if model != s.claude_model)
-        return self._identity(s.claude_model) + "".join(f":{thinker}={model}" for thinker, model in others)
+        others = sorted(t for t in {*s.claude_models, *s.claude_efforts}
+                        if s.claude_model_for(t) != s.claude_model or s.claude_efforts.get(t))
+        return self._identity(s.claude_model, s.claude_effort) + "".join(
+            f":{t}={s.claude_model_for(t)}" + (f"/{s.claude_efforts[t]}" if s.claude_efforts.get(t) else "") for t in others)
 
     def identity_for(self, purpose: str) -> str:
         """The same with the Claude model of one thinker, and without the models of the others."""
-        return self._identity(self.settings.claude_model_for(purpose))
-
-    def _identity(self, claude_model: str) -> str:
         s = self.settings
-        return f"{self.mode}:{claude_model}:{s.claude_effort or 'default'}:{s.jev_model}"
+        return self._identity(s.claude_model_for(purpose), s.claude_effort_for(purpose))
+
+    def _identity(self, claude_model: str, effort: str) -> str:
+        return f"{self.mode}:{claude_model}:{effort or 'default'}:{self.settings.jev_model}"
 
     # ---- Claude ----
 
@@ -137,7 +152,9 @@ class LiveGateway(ModelGateway):
         if not s.anthropic_key:
             raise ModelUnavailable("ANTHROPIC_API_KEY is not set")
         model = model or s.claude_model_for(purpose)
-        effort = effort or s.claude_effort
+        effort = s.claude_effort_for(purpose, effort)
+        if effort in DEEP_EFFORTS:
+            max_tokens = max(max_tokens, DEEP_MAX_TOKENS)
         price = price_for(s.prices, "anthropic", model)
         output_config: dict[str, Any] = {"format": {"type": "json_schema", "schema": anthropic.transform_schema(schema)}}
         if effort:
@@ -341,15 +358,17 @@ class LiveGateway(ModelGateway):
 def _claude_send(client: anthropic.Anthropic, request: dict[str, Any], output_config: dict[str, Any],
                  schema: dict[str, Any]) -> anthropic.types.Message:
     """Send with the schema as output format. An endpoint that rejects ``output_config`` gets the schema in the prompt."""
+    # The client waits REQUEST_TIMEOUT_SECONDS. A deep effort gets more time for this one request.
+    more = {"timeout": DEEP_TIMEOUT_SECONDS} if output_config.get("effort") in DEEP_EFFORTS else {}
     try:
-        return client.messages.create(**request, output_config=output_config)
+        return client.messages.create(**request, output_config=output_config, **more)
     except anthropic.BadRequestError as err:
         if "output_config" not in str(err):
             raise
     user = request["messages"][0]["content"]
     in_prompt = (f"{user}\n\nAnswer with one JSON object and no other text. It must match this JSON schema:\n"
                  f"{json.dumps(schema, sort_keys=True)}")
-    return client.messages.create(**{**request, "messages": [{"role": "user", "content": in_prompt}]})
+    return client.messages.create(**{**request, "messages": [{"role": "user", "content": in_prompt}]}, **more)
 
 
 def _claude_usage(message: Any) -> tuple[int, int, int, int] | None:

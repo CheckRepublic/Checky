@@ -9,7 +9,7 @@ export const BRIEFING_MOODS = ["calm", "attentive", "alarmed", "happy"] as const
 export type BriefingMood = (typeof BRIEFING_MOODS)[number];
 
 /** The moods for the state of a page. Only the frontend picks these. */
-export const PAGE_MOODS = ["thinking", "confused", "sleepy", "oops"] as const;
+export const PAGE_MOODS = ["thinking", "confused", "sleepy", "oops", "walk", "shy"] as const;
 export type PageMood = (typeof PAGE_MOODS)[number];
 
 export const MASCOT_MOODS = [...BRIEFING_MOODS, ...PAGE_MOODS] as const;
@@ -35,6 +35,8 @@ export const MASCOT_MOOD_MEANING: Record<MascotMood, string> = {
   confused: "The page does not exist.",
   sleepy: "There is no data here yet.",
   oops: "Something failed.",
+  walk: "Checky walks around the login page.",
+  shy: "Checky covers its eyes while a password is typed.",
 };
 
 export function isBriefingMood(value: unknown): value is BriefingMood {

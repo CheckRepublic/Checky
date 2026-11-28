@@ -32,6 +32,7 @@ const plexMono = localFont({
 export const metadata: Metadata = {
   title: { default: "checky", template: "%s · checky" },
   description: "Notes about a codebase, each one traceable to a line of code.",
+  icons: { icon: "/checky/logo-icon.svg" },
 };
 
 // Every page reads the exported JSON files when it is requested, so a new export shows up without a rebuild.

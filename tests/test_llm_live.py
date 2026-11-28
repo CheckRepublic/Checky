@@ -816,3 +816,33 @@ def test_a_jev_answer_with_a_wrong_token_count_keeps_its_worst_case(tmp_path, to
     # never a credit and never zero: the reserved worst case stays spent
     assert line["status"] == "usage_unreadable" and line["cost_usd"] > 0
     assert caught.value.result.cost_usd == line["cost_usd"]
+
+
+def test_an_effort_per_thinker_wins_over_the_call_and_changes_only_its_identity(tmp_path):
+    ok = message('{"verdict": "confirmed", "confidence": 0.8}')
+    gateway, server, _, _ = make(tmp_path, claude=[ok, ok], claude_models={"judge.finding": "claude-opus-5-5"},
+                                 claude_efforts={"judge.finding": "xhigh"})
+    ask(gateway, effort="low", max_tokens=4000)  # judge.finding names low in its call: the config wins
+    gateway.claude(purpose="adr.retro", system="", user="u", schema=SCHEMA, fake=fail_fake, effort="low")
+    judged, other = server.body(0), server.body(1)
+    assert (judged["model"], judged["output_config"]["effort"], judged["max_tokens"]) == ("claude-opus-5-5", "xhigh", 32000)
+    assert (other["model"], other["output_config"]["effort"], other["max_tokens"]) == ("claude-haiku-5-5", "low", 2000)
+    assert gateway.identity_for("judge.finding") == "live:claude-opus-5-5:xhigh:jev-latest"
+    assert gateway.identity_for("triage.finding") == "live:claude-haiku-5-5:default:jev-latest"
+    assert gateway.identity() == "live:claude-haiku-5-5:default:jev-latest:judge.finding=claude-opus-5-5/xhigh"
+    # the answer is priced with the model of the thinker
+    assert read_entries(tmp_path / "usage.jsonl")[0]["cost_usd"] == pytest.approx((120 * 4.00 + 30 * 20.00) / 1_000_000)
+
+
+def test_the_effort_per_thinker_comes_from_the_config(tmp_path, monkeypatch):
+    from checky.config import config_dir, load_yaml
+
+    models = load_yaml(config_dir() / "models.yaml")
+    assert models["claude_efforts"] == {}  # the file in the repository
+    models["claude_efforts"] = {"judge.finding": "xhigh", "adr.retro": None}
+    (tmp_path / "models.yaml").write_text(json.dumps(models))
+    monkeypatch.setenv("CHECKY_CONFIG", str(tmp_path))
+    settings = LiveSettings.from_env({"CHECKY_CLAUDE_EFFORT": "low"})
+    assert settings.claude_efforts == {"judge.finding": "xhigh"}
+    assert settings.claude_effort_for("judge.finding", "low") == "xhigh"
+    assert settings.claude_effort_for("adr.retro", "medium") == "medium" and settings.claude_effort_for("adr.retro") == "low"

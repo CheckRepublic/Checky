@@ -5,6 +5,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { gunzip } from "node:zlib";
 
+import { authEnabled, ownedBy } from "./auth";
 import { LEVELS } from "./levels";
 import type {
   Level,
@@ -131,7 +132,33 @@ export async function listRepos(): Promise<RepoRef[]> {
     .filter((repo) => safe(repo.name));
 }
 
+/** Thinkers whose errors and refusals can quote a typed question. */
+const QUESTION_THINKERS = new Set(["answer.agent", "ask.cli"]);
+
+/**
+ * The manifest of a repo. On the public dashboard only admins see the error and refusal texts of the runs
+ * that answer questions: they can quote a typed question of another login (docs/adr/0228).
+ */
 export async function getManifest(repo: string): Promise<Manifest | null> {
+  const manifest = await loadManifest(repo);
+  if (!manifest || !authEnabled()) return manifest;
+  const { currentViewer } = await import("./viewer");
+  if ((await currentViewer())?.role === "admin") return manifest;
+  return {
+    ...manifest,
+    runs: manifest.runs.map((run) =>
+      QUESTION_THINKERS.has(run.thinker)
+        ? {
+            ...run,
+            error: run.error ? "failed (the details are shown to admins)" : null,
+            rejections: run.rejections.map((item) => ({ ...item, reason: "refused (the details are shown to admins)", summary: "" })),
+          }
+        : run,
+    ),
+  };
+}
+
+async function loadManifest(repo: string): Promise<Manifest | null> {
   if (!safe(repo)) return null;
   const data = await readJson(path.join(resultsDir(), repo, "manifest.json"));
   if (!isRecord(data)) return null;
@@ -261,8 +288,64 @@ export async function getNotes(repo: string, kind: string): Promise<Note[]> {
   return current;
 }
 
-/** Every exported note of one kind, replaced ones included. */
+/** Every exported note of one kind, replaced ones included. Typed questions of other logins are left out. */
 export async function getAllNotes(repo: string, kind: string): Promise<Note[]> {
+  const notes = await loadAllNotes(repo, kind);
+  if (kind !== "question" && kind !== "answer") return notes;
+  const viewer = await restrictedViewer();
+  if (viewer === undefined) return notes;
+  const questions = byId(kind === "question" ? notes : await loadAllNotes(repo, "question"));
+  return notes.filter((note) => visibleNote(viewer, note, questions)).map(redacted);
+}
+
+// ---------------------------------------------------------------------------
+// What one login may see (docs/adr/0228). Each note is judged from the records being returned, so a
+// note whose question cannot be found (for example while an export replaces the folder) stays hidden.
+// ---------------------------------------------------------------------------
+
+type Restricted = import("./auth").Viewer | null;
+
+/** The viewer when login is on and it is not an admin; undefined when everything may be shown. */
+async function restrictedViewer(): Promise<Restricted | undefined> {
+  if (!authEnabled()) return undefined;
+  const { currentViewer } = await import("./viewer");
+  const viewer = await currentViewer();
+  return viewer?.role === "admin" ? undefined : viewer;
+}
+
+function byId(notes: Iterable<Note>): Map<string, Note> {
+  const map = new Map<string, Note>();
+  for (const note of notes) if (note.kind === "question") map.set(note.id, note);
+  return map;
+}
+
+const ownerOf = (note: Note): string => (typeof note.payload.owner === "string" ? note.payload.owner : "");
+
+function visibleNote(viewer: Restricted, note: Note, questions: Map<string, Note>): boolean {
+  if (note.kind === "question") return mayAsk(viewer, note.id, note.payload.saved === true, ownerOf(note));
+  if (note.kind !== "answer") return true;
+  const asked = questions.get(typeof note.payload.question === "string" ? note.payload.question : "");
+  if (asked) return mayAsk(viewer, asked.id, asked.payload.saved === true, ownerOf(asked));
+  return mayAsk(viewer, note.id, false, "");
+}
+
+/** Saved questions for everyone, typed ones for the login that asked them. */
+function mayAsk(viewer: Restricted, id: string, saved: boolean, owner: string): boolean {
+  if (saved) return true;
+  if (!viewer) return false;
+  return (owner !== "" && owner === viewer.sub) || ownedBy(id, viewer.sub);
+}
+
+const REDACTED = "failed (the details are shown to admins)";
+
+/** A failed answer without its error text: the reason can name server details. */
+function redacted(note: Note): Note {
+  if (note.kind !== "answer" || !note.payload.error) return note;
+  return { ...note, summary: `Answer ${REDACTED}`, payload: { ...note.payload, error: REDACTED } };
+}
+
+/** Every exported note of one kind, for every viewer. Only this file uses it. */
+async function loadAllNotes(repo: string, kind: string): Promise<Note[]> {
   if (!safe(repo) || !safe(kind)) return [];
   const file = path.join(resultsDir(), repo, "notes", `${kind}.json`);
   const entry = await loadFile(file);
@@ -296,8 +379,19 @@ export async function listKinds(repo: string): Promise<string[]> {
 
 const indexCache = new Map<string, { stamp: string; index: Map<string, Note> }>();
 
-/** All notes of a repo by id. Rebuilt when a notes file changes. */
+/** All notes of a repo by id that the viewer of this request may see. */
 export async function getNoteIndex(repo: string): Promise<Map<string, Note>> {
+  const index = await loadNoteIndex(repo);
+  const viewer = await restrictedViewer();
+  if (viewer === undefined) return index;
+  const questions = byId(index.values());
+  const visible = new Map<string, Note>();
+  for (const [id, note] of index) if (visibleNote(viewer, note, questions)) visible.set(id, redacted(note));
+  return visible;
+}
+
+/** All notes of a repo by id. Rebuilt when a notes file changes. */
+async function loadNoteIndex(repo: string): Promise<Map<string, Note>> {
   const kinds = await listKinds(repo);
   if (kinds.length === 0) return new Map();
 
@@ -308,7 +402,7 @@ export async function getNoteIndex(repo: string): Promise<Map<string, Note>> {
   if (hit && hit.stamp === stamp) return hit.index;
 
   const index = new Map<string, Note>();
-  const lists = await Promise.all(kinds.map((kind) => getAllNotes(repo, kind)));
+  const lists = await Promise.all(kinds.map((kind) => loadAllNotes(repo, kind)));
   for (const notes of lists) {
     for (const note of notes) index.set(note.id, note);
   }
@@ -390,7 +484,24 @@ function buildRelationIndex(all: Relation[]): RelationIndex {
   };
 }
 
+/**
+ * Relations of a repo without those that touch a question or answer the viewer may not see. A relation
+ * whose end is not in the loaded notes is left out too, so nothing private shows while an export runs.
+ */
 export async function getRelations(repo: string): Promise<RelationIndex> {
+  const relations = await loadRelations(repo);
+  const viewer = await restrictedViewer();
+  if (viewer === undefined) return relations;
+  const [all, visible] = await Promise.all([loadNoteIndex(repo), getNoteIndex(repo)]);
+  const shown = (id: string) => {
+    const note = all.get(id);
+    if (!note) return false;
+    return (note.kind !== "question" && note.kind !== "answer") || visible.has(id);
+  };
+  return buildRelationIndex(relations.all.filter((relation) => shown(relation.from) && shown(relation.to)));
+}
+
+async function loadRelations(repo: string): Promise<RelationIndex> {
   if (!safe(repo)) return buildRelationIndex([]);
   const file = path.join(resultsDir(), repo, "relations.json");
   const entry = await loadFile(file);

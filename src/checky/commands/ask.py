@@ -36,7 +36,7 @@ AGENT = "answer.agent"
 
 
 def write_question(cfg: RepoConfig, board: Board, text: str, *, persona: str = "", scope: str = "",
-                   as_of: str | None = None, saved: bool = False) -> tuple[Note | None, str | None]:
+                   as_of: str | None = None, saved: bool = False, owner: str = "") -> tuple[Note | None, str | None]:
     """Write the question through the gate and record the run. Returns (note, reason it was refused).
 
     Current notes are the output of the last run per thinker. So each run of ``ask.cli`` keeps the
@@ -44,6 +44,8 @@ def write_question(cfg: RepoConfig, board: Board, text: str, *, persona: str = "
     """
     now = now_iso()  # a question is an event: it happens when it is asked
     payload = {"text": text, "persona": persona, "scope": scope, "as_of": as_of, "intent": "question", "saved": saved}
+    if owner:  # the login of the public dashboard that asked it (docs/adr/0228)
+        payload["owner"] = owner
     about = ([subject("persona", persona)] if persona else []) + [subject("repo", cfg.name)]
     note = Note(kind="question", summary=f"Question: {text}", subject=about, payload=payload, valid_from=now)
     frame = Frame("repo", "repo", "repo")
@@ -65,11 +67,12 @@ def write_question(cfg: RepoConfig, board: Board, text: str, *, persona: str = "
 
 
 def ask(cfg: RepoConfig, board: Board, text: str, *, persona: str = "", scope: str = "", as_of: str | None = None,
-        saved: bool = False, llm: str | None = None) -> tuple[dict[str, Any], list[Frame]]:
+        saved: bool = False, llm: str | None = None, owner: str = "") -> tuple[dict[str, Any], list[Frame]]:
     """Write the question, run answer.agent, and collect what the dashboard needs. Returns (result, frames)."""
     out: dict[str, Any] = {"question": None, "answer": None, "notes": [], "relations": [], "error": None,
                            "usage": {"input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0}}
-    question, refused = write_question(cfg, board, text, persona=persona, scope=scope, as_of=as_of, saved=saved)
+    question, refused = write_question(cfg, board, text, persona=persona, scope=scope, as_of=as_of, saved=saved,
+                                       owner=owner)
     if question is None:
         out["error"] = f"the question was refused: {refused}"
         return out, []
@@ -159,6 +162,7 @@ def register(app: typer.Typer) -> None:
         llm: str | None = typer.Option(None, help="off | fake | live. Default: live when a key is set, else off."),
         board: Path | None = typer.Option(None, help="Board file. Default: <data dir>/boards/<repo>.sqlite"),
         export: bool = typer.Option(True, help="Write results/<repo>/ again, so a reload shows the answer."),
+        owner: str = typer.Option("", help="Login id of the public dashboard that asks; stored with the question."),
     ) -> None:
         """Ask a question about a repository. The answer is a view built from notes on the board."""
         cfg = load_repo(repo)
@@ -182,7 +186,7 @@ def register(app: typer.Typer) -> None:
             _require_analysis(cfg, path)
             with closing(Board(path)) as store:
                 out, frames = ask(cfg, store, " ".join(text.split()), persona=persona or "", scope=scope, as_of=as_of,
-                                  saved=save, llm=llm)
+                                  saved=save, llm=llm, owner=owner)
                 if export and frames:
                     export_board(cfg, store, frames)
                 if as_json:

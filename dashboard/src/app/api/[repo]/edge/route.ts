@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { edgeDetail } from "@/components/views/mapData";
 import { getManifest } from "@/lib/board";
 import { getModuleGraph } from "@/lib/graph";
+import { currentViewer } from "@/lib/viewer";
 
 /** The form of a note id: the board writes "n_" and the first 16 hex characters of the content hash. */
 const NOTE_ID = /^n_[0-9a-f]{16}$/;
@@ -12,6 +13,8 @@ const NOTE_ID = /^n_[0-9a-f]{16}$/;
 // The map names the graph note it was drawn from. The answer comes from that note or not at all,
 // so a map that was open during a new export never shows the lines of another graph.
 export async function GET(request: NextRequest, context: RouteContext<"/api/[repo]/edge">) {
+  // The proxy lets no request without a login through; the route checks it again (docs/adr/0228).
+  if (!(await currentViewer())) return Response.json({ error: "login required" }, { status: 401 });
   const { repo } = await context.params;
   const params = request.nextUrl.searchParams;
   const src = params.get("src") ?? "";

@@ -65,6 +65,11 @@ const zed = (x, y, s, c) => {
   return `<g class="z ${c}"><path ${t} d="M-3-3.5h6l-6 7h6" ${S(4.2 / s)}/><path ${t} d="M-3-3.5h6l-6 7h6" stroke="#38bdf8" stroke-width="${2 / s}"/></g>`;
 };
 
+// A hand held flat over an eye, fingers up. side -1 is the left hand, 1 the right.
+const mitt = (x, y, side) =>
+  `<g transform="rotate(${side * 14} ${x} ${y})"><rect x="${x - 9}" y="${y - 11}" width="18" height="20" rx="8" fill="${u("l")}" ${S(3)}/>` +
+  `<path d="M${x - 3} ${y - 10.5}v6M${x + 3} ${y - 10.5}v6" ${S(2.2)}/><ellipse cx="${x - side * 4}" cy="${y + 2}" rx="2" ry="4" fill="#fff" opacity=".5"/></g>`;
+
 const DRAWINGS = {
   calm:
     shadow + feet + arm("aL", [21, 78, 12, 25, 70]) + arm("aR", [99, 78, -12, 95, 70]) +
@@ -118,6 +123,20 @@ const DRAWINGS = {
     `<path d="M54 92q3 2.5 6 0q3-2.5 6 0" ${S(3)}/>${blush(89, 34, 86, 1)}</g>` +
     arm("aR", [99, 78, -12, 95, 70]) +
     `<path class="drp" d="M100 44q5 7.5 0 10.5q-5-3 0-10.5z" fill="#dbeafe" ${S(2.3)}/>`,
+  walk:
+    shadow + foot(44, "fL") + foot(76, "fR") + arm("aL", [21, 78, 12, 25, 70]) + arm("aR", [99, 78, -12, 95, 70]) +
+    `<g class="hd">${hair}${body}<g class="fc" style="transform:translateX(2.5px)"><g class="bk fb">${eye(47, 79, 6.5)}</g><g class="bk fb">${eye(75, 79, 6.5)}</g>` +
+    `<path d="M55 87q6 7 12 0z" fill="${u("e")}" ${S(3)}/>${blush(88, 36, 86, 1)}</g></g>`,
+  shy:
+    shadow + feet +
+    `<g class="hd">${hair}${body}<g class="fc">${eye(46, 79, 6.5)}${eye(74, 79, 6.5)}` +
+    `<path d="M54 93q3-2.5 6 0q3 2.5 6 0" ${S(3)}/><g class="bls">${blush(89, 34, 86, 1.25)}</g>` +
+    `<g class="hL">${mitt(45, 78, -1)}</g><g class="hR"><g class="pk">${mitt(75, 78, 1)}</g></g></g></g>`,
+  waving:
+    shadow + feet + arm("aL", [21, 78, 12, 25, 70]) + arm("aR", [106, 50, 28, 99, 60]) +
+    `<g class="hd">${hair}${body}<g class="fc"><g class="bk fb">${eye(46, 78, 6.5)}</g><g class="bk fb">${eye(74, 78, 6.5)}</g>` +
+    `<path d="M53 87q7 9 14 0z" fill="${u("e")}" ${S(3)}/><path d="M56.5 91q3.5-2.2 7 0q-3.5 2.6-7 0z" fill="#fb7185"/>${blush(88, 34, 86, 1)}</g></g>` +
+    `<g class="dash"><path d="M101 33l-3-4M109 29v-6M117 33l3-4" ${S(3.5, "#38bdf8")}/></g>`,
 };
 
 // Motion. Parts move on their own: arms turn at the shoulder, eyes blink, the head breathes or tilts.
@@ -163,6 +182,16 @@ const RULES = {
   oops: `.oops .hd{animation:oBow 2.8s ease-in-out infinite}.oops .scr{animation:oScr .28s ease-in-out infinite alternate}
 .oops .aR{animation:swR 4s ease-in-out infinite alternate}.oops .hair{animation:oHair .56s ease-in-out infinite alternate}
 .oops .drp{animation:dr 2.8s ease-in infinite}`,
+  walk: `.walk .fL,.walk .fR{animation:wFt .56s linear infinite}.walk .fR{animation-delay:-.28s}
+.walk .hd{animation:wBob .28s ease-in-out infinite alternate}.walk .shd{animation:wSh .28s ease-in-out infinite alternate}
+.walk .aL,.walk .aR{animation:wArL .56s ease-in-out infinite}.walk .aR{animation-name:wArR}
+.walk .hair{animation:wHair .28s ease-in-out infinite alternate}`,
+  shy: `.shy .hd{animation:yTilt 1.8s ease-in-out infinite alternate}.shy .hair{animation:hsw 1.8s ease-in-out infinite alternate}
+.shy .hL,.shy .hR{animation:yHand .9s ease-in-out infinite alternate}.shy .hR{animation-delay:-.45s}
+.shy .pk{animation:yPeek 3.6s ease-in-out infinite}.shy .bls{animation:fade 1.8s ease-in-out infinite alternate}`,
+  waving: `.waving .aR{animation:wave 2.4s ease-in-out infinite}.waving .hd{animation:wHd 2.4s ease-in-out infinite}
+.waving .aL{animation:swL 4s ease-in-out infinite alternate}.waving .hair{animation:hsw 1.2s ease-in-out infinite alternate}
+.waving .dash{animation:wDash 2.4s ease-in-out infinite}`,
 };
 
 const KEYFRAMES = {
@@ -223,6 +252,18 @@ const KEYFRAMES = {
   oScr: "from{transform:rotate(-7deg)}to{transform:rotate(7deg)}",
   oHair: "from{transform:rotate(-8deg) scaleY(.95)}to{transform:rotate(8deg) scaleY(1.05)}",
   dr: "0%{transform:translateY(-2px);opacity:0}20%{opacity:1}100%{transform:translateY(9px);opacity:0}",
+  wFt: "0%{transform:translate(-3px,0)}25%{transform:translate(0,-5px)}50%{transform:translate(3px,0)}100%{transform:translate(-3px,0)}",
+  wBob: "from{transform:none}to{transform:translateY(-2.5px)}",
+  wSh: "from{transform:none}to{transform:scale(.93)}",
+  wArL: "0%,100%{transform:rotate(16deg)}50%{transform:rotate(-6deg)}",
+  wArR: "0%,100%{transform:rotate(6deg)}50%{transform:rotate(-16deg)}",
+  wHair: "from{transform:rotate(-5deg) scaleY(1.05)}to{transform:rotate(5deg) scaleY(.92)}",
+  yTilt: "from{transform:rotate(-2deg)}to{transform:rotate(2.5deg) translateY(.6px)}",
+  yHand: "from{transform:translateY(-.6px)}to{transform:translateY(.6px)}",
+  yPeek: "0%,50%,100%{transform:none}60%,84%{transform:translate(1.5px,9px) rotate(8deg)}",
+  wave: "0%,100%{transform:none}10%,30%,50%{transform:rotate(-18deg)}20%,40%{transform:rotate(12deg)}62%{transform:none}",
+  wHd: "0%,70%,100%{transform:none}12%,50%{transform:rotate(2.5deg)}",
+  wDash: "0%,62%,100%{opacity:0}10%,50%{opacity:1}",
 };
 
 function style(mood) {

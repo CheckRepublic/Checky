@@ -6,13 +6,15 @@ Thinkers reach paid models only through `ctx.models`. `CHECKY_LLM_MODE` or `chec
 |---|---|---|
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL` | key and endpoint for Claude | `https://api.anthropic.com` |
 | `CHECKY_CLAUDE_MODEL` | one Claude model for every thinker. Overrides `claude_models` in `config/models.yaml` | not set |
-| `CHECKY_CLAUDE_EFFORT` | effort when a thinker names none | the model's own effort |
+| `CHECKY_CLAUDE_EFFORT` | effort when a thinker names none and `claude_efforts` has no line for it | the model's own effort |
 | `TYPESAFE_API_KEY`, `TYPESAFE_BASE_URL` | key and endpoint for Jev | `https://api.typesafe.ai` |
 | `CHECKY_JEV_MODEL`, `CHECKY_JEV_PATH` | Jev model and request path | `jev-latest`, `/v1/systemone` |
 | `CHECKY_BUDGET_ANTHROPIC_USD`, `CHECKY_BUDGET_TYPESAFE_USD` | budget per provider in USD | 50, 10 |
 | `CHECKY_USAGE_LOG`, `CHECKY_PRICES` | usage log, price set in `config/models.yaml` | `<data dir>/llm-usage.jsonl`, `direct` |
 
 Model per thinker: the section `claude_models` of `config/models.yaml` names the Claude model per thinker id, and `default` for every thinker without a line. The default is `claude-haiku-5-5`, and `judge.finding` and `topic.cluster` use `claude-sonnet-5-5` (the reasons are in `docs/adr/0196`). To judge findings with another model, change that one line. Only that thinker then asks again, the others keep their runs and their notes. `CHECKY_CLAUDE_MODEL` overrides the whole section. Jev has one model for all thinkers (`CHECKY_JEV_MODEL`). `uv run checky usage` prints the models the next run uses.
+
+Effort per thinker: the section `claude_efforts` of `config/models.yaml` names an effort per thinker id, for example `judge.finding: xhigh`. A line wins over the effort the thinker names in its own call, and it is part of the model identity of that thinker only, so the other thinkers keep their answers. At `xhigh` and `max` a request gets at least 32,000 output tokens and 15 minutes, because thinking counts as output ([ADR 0226](adr/0226-an-effort-per-thinker-in-the-model-config.md)). To run one analysis with other models without changing the repository, copy `config/` and point `CHECKY_CONFIG` at the copy.
 
 Every request writes one JSON line to the usage log: time, provider, model, purpose (the thinker id), tokens, cost in USD, status. No prompt text and no key is logged. Prices per model are in `config/models.yaml`. A model without a price is not called.
 

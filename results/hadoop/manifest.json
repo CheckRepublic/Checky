@@ -1,6 +1,6 @@
 {
  "board_kinds": {
-  "answer": 2,
+  "answer": 3,
   "api.spec": 14,
   "api.surface": 2,
   "briefing": 8,
@@ -27,7 +27,7 @@
   "metric.value": 8396,
   "module.map": 1,
   "persona": 4,
-  "question": 2,
+  "question": 3,
   "repo.snapshot": 14,
   "scan.finding": 552,
   "topic": 5
@@ -158,10 +158,10 @@
    "metric_delta": 5
   }
  },
- "generated_at": "2026-11-28T12:05:02Z",
+ "generated_at": "2026-11-28T13:21:56Z",
  "github": "apache/hadoop",
  "kinds": {
-  "answer": 2,
+  "answer": 3,
   "api.spec": 14,
   "api.surface": 2,
   "briefing": 8,
@@ -186,7 +186,7 @@
   "metric.value": 3056,
   "module.map": 1,
   "persona": 4,
-  "question": 2,
+  "question": 3,
   "repo.snapshot": 14,
   "scan.finding": 40,
   "topic": 5
@@ -2732,7 +2732,7 @@
   },
   {
    "cost_usd": 0.003077,
-   "current": true,
+   "current": false,
    "error": null,
    "frame": "repo",
    "frame_key": "repo",
@@ -2740,6 +2740,57 @@
    "model": "claude-haiku-5-5,jev-1.14.0",
    "notes": 2,
    "output_tokens": 2200,
+   "rejected": 0,
+   "rejections": [],
+   "status": "done",
+   "thinker": "answer.agent",
+   "type": "llm",
+   "version": "1.3.11"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "frame": "repo",
+   "frame_key": "repo",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 1,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "status": "done",
+   "thinker": "ask.cli",
+   "type": "feeder",
+   "version": "1.0.0"
+  },
+  {
+   "cost_usd": 0.002003,
+   "current": false,
+   "error": null,
+   "frame": "repo",
+   "frame_key": "repo",
+   "input_tokens": 12479,
+   "model": "claude-haiku-5-5,jev-1.14.0",
+   "notes": 3,
+   "output_tokens": 1706,
+   "rejected": 0,
+   "rejections": [],
+   "status": "done",
+   "thinker": "answer.agent",
+   "type": "llm",
+   "version": "1.3.11"
+  },
+  {
+   "cost_usd": 0.243617,
+   "current": true,
+   "error": null,
+   "frame": "repo",
+   "frame_key": "repo",
+   "input_tokens": 33251,
+   "model": "claude-opus-5-5,jev-1.14.0",
+   "notes": 3,
+   "output_tokens": 6035,
    "rejected": 0,
    "rejections": [],
    "status": "done",
@@ -2851,9 +2902,15 @@
  "usage": {
   "by_model": {
    "claude-haiku-5-5,jev-1.14.0": {
-    "cost_usd": 0.003077,
-    "input_tokens": 21051,
-    "output_tokens": 2200,
+    "cost_usd": 0.00508,
+    "input_tokens": 33530,
+    "output_tokens": 3906,
+    "runs": 2
+   },
+   "claude-opus-5-5,jev-1.14.0": {
+    "cost_usd": 0.243617,
+    "input_tokens": 33251,
+    "output_tokens": 6035,
     "runs": 1
    },
    "claude-sonnet-5-5": {
@@ -2871,16 +2928,22 @@
   },
   "by_thinker": {
    "answer.agent": {
-    "cost_usd": 0.003077,
-    "input_tokens": 21051,
-    "output_tokens": 2200,
-    "runs": 1
+    "cost_usd": 0.248697,
+    "input_tokens": 66781,
+    "output_tokens": 9941,
+    "runs": 3
    },
    "api.surface": {
     "cost_usd": 0.0,
     "input_tokens": 0,
     "output_tokens": 0,
     "runs": 2
+   },
+   "ask.cli": {
+    "cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "runs": 1
    },
    "briefing.persona": {
     "cost_usd": 0.0,
@@ -3057,14 +3120,14 @@
     "runs": 2
    }
   },
-  "cost_usd": 0.225655,
-  "input_tokens": 213708,
-  "output_tokens": 12943
+  "cost_usd": 0.471275,
+  "input_tokens": 259438,
+  "output_tokens": 20684
  },
  "usage_analysis": {
-  "cost_usd": 0.225655,
-  "input_tokens": 213708,
-  "output_tokens": 12943,
-  "runs": 121
+  "cost_usd": 0.466195,
+  "input_tokens": 225908,
+  "output_tokens": 16778,
+  "runs": 122
  }
 }
