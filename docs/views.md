@@ -166,9 +166,10 @@ An answer with `error` and empty `blocks` says that no view could be built for t
 refused, stopped at `max_tokens`, or the view failed the check twice. Its title is "No answer could be
 built for this question". A view shows it as a short notice, "No answer yet" with the reason from
 `error`, and renders no block and no broken view. It has no `relates_to` relation. It goes stale like
-any answer, through the candidates it was derived from (`derived_from`), and then the question is
-asked again (docs/adr/0182). The note ID includes a hash of the candidate IDs, so a repeated
-refusal with new candidates has its own sources (docs/adr/0215).
+any answer, through the candidates it was derived from (`derived_from`). Then a saved question is
+asked again in the next run of the analysis (docs/adr/0182). A question that is not saved keeps the
+error answer until its login asks again (docs/adr/0295). The note ID includes a hash of the
+candidate IDs, so a repeated refusal with new candidates has its own sources (docs/adr/0215).
 
 Relations of an answer:
 
@@ -267,12 +268,15 @@ the field `current`: every note in this output is current.
 A saved question is a `question` note with `saved: true`. It comes from the list `questions` in
 the repo configuration (written by `feed.config`), or from `checky ask --save`.
 
-`answer.agent` has no special path for it. It answers every current question that has no fresh
-answer, whichever of the two sources wrote it.
+A run of the analysis answers a saved question again whenever its answer is stale, whichever of the
+two sources wrote it. A question that is not saved keeps its current answer, also a stale one, until
+its login asks again. The analysis answers it only when it has no answer at all, and then once
+(docs/adr/0295).
 
 - A question from the configuration is current while it is in the list. `feed.config` writes the
   whole list in every run of it. A question that is taken out of the list drops out, with its answer.
 - A typed question is current because every run of `ask.cli` keeps the questions typed before.
   No command removes a typed question.
 
-A stale answer is rebuilt in the next run of `answer.agent`. A fresh answer is kept and costs no model call.
+A stale answer to a saved question is rebuilt in the next run of the analysis. A fresh answer is kept and
+costs no model call.
