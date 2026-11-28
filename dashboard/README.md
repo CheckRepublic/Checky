@@ -13,6 +13,9 @@ pnpm lint && pnpm typecheck
 - `CHECKY_RESULTS_DIR` sets the folder with `index.json` (default `../results`).
 - The ask server action accepts one running question per repository. `CHECKY_ASK_MIN_INTERVAL_MS` sets the minimum time between starts in the same server process (default 3000 ms). Set it to 0 to allow an immediate retry once the previous ask finishes.
 - Navigation: `src/lib/nav.ts`. Data access: `src/lib/board.ts`. Tokens: `src/app/globals.css`.
+- View specs: `src/components/views/ViewRenderer.tsx` renders them with the components in `registry.ts`. The query of a block: `src/lib/viewQuery.ts`. It returns the same notes in the same order as `run_query` in `src/checky/views.py` (the contract is `docs/views.md`). A component may draw fewer notes than the query returns and then says so.
+- Ask: the page runs `uv run checky ask <repo> <text> --persona <p> --json` in the repository root (`CHECKY_ROOT` sets another folder). `CHECKY_ASK_CMD` replaces `uv run checky ask`, for example `CHECKY_ASK_CMD="node dashboard/scripts/fake-ask.mjs"` for a test without a model. See "Ask" below for the environment.
+- Sample data: `sample-results/sample-b` holds drift, decisions, questions and the cohort report. `node scripts/make-sample-b.mjs` writes it again.
 - Mascot: `/checky` shows all drawings. The default is one constant in `src/lib/mascot.ts`.
 
 ## Views
@@ -22,11 +25,42 @@ pnpm lint && pnpm typecheck
 | `/<repo>` | The briefing of the persona: what to fix first, then trend, modules or the map. Without a briefing: the overview. |
 | `/<repo>/map` | The module graph of one snapshot. Search params: `snapshot`, `highlight` (names, comma separated), `select`, `edge` (`a->b`), `cycles=1`, `min`, `group`, `q`. |
 | `/<repo>/map/<module>` | One module: neighbours, file dependencies in path order, metrics, findings. |
-| `/<repo>/findings` | All ranked findings of a snapshot. Search params: `snapshot`, `detector`, `category`, `module`, `show=all`. |
+| `/<repo>/findings` | The ranked findings of a snapshot, 50 per page, and what changed against the earlier snapshot of the comparison. Search params: `snapshot`, `detector`, `category`, `module`, `page`. |
 | `/<repo>/findings/<id>` | One finding from the statement down to the lines of code. `<id>` is the id of the ranked note or of the candidate. |
-| `/api/<repo>/edge?src=&dst=&graph=&snapshot=` | One module edge with its sample references, as JSON. `graph` is the id of the graph note the map was drawn from. Status 409: the snapshot has another graph note now. |
+| `/<repo>/drift` | What differs between two key snapshots: the ten largest differences, the module graph with the changes, the repo metrics at every snapshot with the changepoints, then all items by type. Search params: `pair` (label), `graph` (`changes` or `all`), `show` (id of the group that lists all its items: `better`, `worse`, `usages`, `removed`, `weights`, `targets`, `cycles`, `metrics`, `hotspots`, `api` for all modules of the endpoint table), `api` (module whose endpoints are listed). |
+| `/<repo>/adrs` | Decisions (documented, or drafts derived from the history), the rules with their violations per key snapshot, and drift against decisions. |
+| `/<repo>/ask` | A question field that runs `checky ask`, the answer as a view, and the saved and earlier questions. Search params: `answer` (id of an answer note). |
+| `/<repo>/bonus` | The time before and after the cutoff date, and changes with and without a visible AI marker, from the `cohort.report` note of the pair that spans the cutoff. |
+| `/<repo>/topics` | The topics with their member notes. |
+| `/api/<repo>/edge?src=&dst=&graph=&snapshot=` | One module edge with its sample references, as JSON. `graph` is the id of the graph note the map was drawn from. Status 400: `graph` is not a note id (`n_` and 16 hex characters). Status 409: the snapshot has another graph note now. |
 
 The building blocks are in `src/components/views/`: `ModuleMap`, `GraphFocus`, `FindingList`, and the pieces they share. The joins behind them are in `src/lib/graph.ts` and `src/lib/findings.ts`.
+
+## Ask
+
+The ask page starts the Python command on the machine of the server. The command writes the question to the board, runs `answer.agent`, writes the export again and prints one JSON object. The page shows the answer from that output, and after a reload from the export.
+
+The command gets the environment of the server. Set these variables where you start the dashboard:
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `CHECKY_RESULTS_DIR` | Folder of the export. The dashboard reads it, and the command writes the new export into it. The page always passes the folder it reads itself, as an absolute path. | `../results` |
+| `CHECKY_DATA` | Data folder of the Python side: boards, clones, caches. | `<repository root>/.checky` |
+| `CHECKY_BOARDS` | Folder with `<repo>.sqlite`. The board must be the one the export was written from. | `<CHECKY_DATA>/boards` |
+| `CHECKY_REPOS` | Folder with the clones. The command reads the clone to resolve the snapshots. | `<CHECKY_DATA>/repos` |
+| `CHECKY_LLM_MODE` | `off`, `fake` or `live`. The page adds no `--llm` option, so this variable decides. Without it the command uses a model when a key is set. | live with a key, else off |
+| `CHECKY_ROOT` | Repository root, where `uv run checky` works. | the folder above `dashboard/` |
+| `CHECKY_ASK_CMD` | Replaces `uv run checky ask`. | |
+
+A relative path in `CHECKY_RESULTS_DIR`, `CHECKY_DATA`, `CHECKY_BOARDS`, `CHECKY_REPOS` or `CHECKY_CONFIG` is relative to `dashboard/`. The page turns it into an absolute path before it starts the command, because the command runs in the repository root.
+
+A test without a paid model call:
+
+```sh
+CHECKY_RESULTS_DIR=/path/to/results CHECKY_BOARDS=/path/to/boards CHECKY_REPOS=/path/to/repos CHECKY_LLM_MODE=fake pnpm start
+```
+
+`fake` gives stand-in answers: the blocks are real notes of the board, the choice of the blocks is not a model's.
 
 ## Sample data
 

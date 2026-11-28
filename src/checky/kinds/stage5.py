@@ -13,7 +13,7 @@ class AiSignal(Payload):
     """A visible sign that an AI tool took part in a change. A lower bound: most use is unmarked."""
 
     change_ref: str  # "commit:<sha12>" or "pr:123"
-    tool: str  # claude | copilot | cursor | other
+    tool: str  # claude | copilot | cursor | codex | jules | devin | aider | gemini | other
     source: str  # commit_trailer | pr_body | bot_author | commit_message
     marker: str  # the matched text
     date: str = ""
@@ -31,8 +31,9 @@ class CohortReport(Payload):
     """Before and after the cutoff date, and marked against unmarked changes after it.
 
     Every group states its size. Small groups are a signal, never proof.
-    periods: {"before": {...}, "after": {...}} with changes, files_touched, new_module_edges, and more.
-    cohorts: {"marked": {"n", ...}, "unmarked": {"n", ...}} for the time after the cutoff.
+    periods: {"before": {...}, "after": {...}} with changes, structure metrics and detector coverage.
+    cohorts: marked, unmarked, and (when there are marked changes) unmarked_same_period.
+    Each group records its observed date range and the number with 14 days of rework follow-up.
     """
 
     cutoff: str

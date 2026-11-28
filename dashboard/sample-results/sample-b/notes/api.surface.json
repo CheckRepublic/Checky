@@ -76,7 +76,7 @@
    "summary": "API surface of t0: 12 endpoints in 6 modules",
    "thinker": "model.api",
    "time_model": "state",
-   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_from": "2025-02-28T08:00:00Z",
    "valid_to": null
   }
  ]

@@ -13,7 +13,7 @@ const out = path.resolve(here, "../sample-results/sample-b");
 const REPO = "sample-b";
 const GITHUB = "example/campus";
 const RECORDED = "2026-11-28T02:00:00Z";
-const T0 = { label: "t0", commit: "1c9e4b7a2f6d8053b1a4c7e9d2f5a8b3c6e0d1f4", date: "2025-03-01T08:00:00Z" };
+const T0 = { label: "t0", commit: "1c9e4b7a2f6d8053b1a4c7e9d2f5a8b3c6e0d1f4", date: "2025-02-28T08:00:00Z" };
 const HEAD = { label: "head", commit: "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3", date: "2026-11-20T15:20:00Z" };
 const frameOf = (snapshot) => `snap:${snapshot.commit.slice(0, 12)}`;
 const PAIR = { label: "t0..head", frame: `pair:${T0.commit.slice(0, 12)}..${HEAD.commit.slice(0, 12)}` };
@@ -653,42 +653,73 @@ for (const [type, method, route] of API_DRIFT) {
 // Cohort report
 // ---------------------------------------------------------------------------
 
+const cutoff = "2025-03-01";
+const windowFrom = "2023-07-01";
+const meanMonthMs = 365.2425 * 24 * 60 * 60 * 1000 / 12;
+function period(from, to, changes, medianFiles, multiModuleShare, metrics, findings, notAnalysed = []) {
+  return {
+    changes,
+    changes_per_month: changes * meanMonthMs / (Date.parse(to) - Date.parse(from)),
+    median_files_per_change: medianFiles,
+    share_multi_module: multiModuleShare,
+    metrics,
+    per_1000_files: Object.fromEntries(Object.entries(metrics).map(([name, value]) => [name, value * 1000 / metrics["repo.files"]])),
+    findings_by_detector: findings,
+    detectors_analysed: Object.keys(findings).filter((detector) => findings[detector] !== null).sort(),
+    detectors_not_analysed: notAnalysed,
+  };
+}
+
 const cohortNote = note(
   "cohort:report",
   "cohort.report",
   2,
-  "Before and after 2025-03-01: 1,902 changes before, 1,416 after, 38 of them with a visible marker",
+  "After the cutoff, 38 changes had a visible AI marker and 1378 had no visible marker.",
   [["repo", REPO]],
   {
-    cutoff: "2025-03-01",
-    window_from: "2023-07-01",
-    window_to: "2026-11-20",
+    cutoff,
+    window_from: windowFrom,
+    window_to: HEAD.date,
+    commit_from: T0.commit,
+    commit: HEAD.commit,
     periods: {
-      before: {
-        from: "2023-07-01", to: "2025-02-28", months: 20,
-        changes: 1902, changes_per_month: 95.1, files_touched: 11410, files_per_change: 6.0, multi_module_share: 0.21,
-        files: 1184, loc: 182800, modules: 9, module_edges: 19, cross_module_refs: 384, cycles: 1, new_module_edges: 3,
-        findings: { "cycle.module": 1, hotspot: 6, hub: 2, rule_violation: 1, hidden_coupling: 4 },
-      },
-      after: {
-        from: "2025-03-01", to: "2026-11-20", months: 20.7,
-        changes: 1416, changes_per_month: 68.4, files_touched: 12320, files_per_change: 8.7, multi_module_share: 0.34,
-        files: 1562, loc: 238100, modules: 9, module_edges: 22, cross_module_refs: 446, cycles: 1, new_module_edges: 7,
-        findings: { "cycle.module": 1, hotspot: 9, hub: 2, rule_violation: 3, hidden_coupling: 7 },
-      },
+      before: period(windowFrom, cutoff, 1902, 6, 0.21, {
+        "repo.files": 1184, "repo.loc": 182800, "repo.modules": 9, "repo.module_edges": 19,
+        "repo.cross_module_refs": 384, "repo.cycle_count": 1,
+      }, { "cycle.module": 1, hotspot: 6, hub: 2, rule_violation: 1, hidden_coupling: 4, knowledge_island: 4, scanner: null }),
+      after: period(cutoff, HEAD.date, 1416, 8, 0.34, {
+        "repo.files": 1562, "repo.loc": 238100, "repo.modules": 9, "repo.module_edges": 22,
+        "repo.cross_module_refs": 446, "repo.cycle_count": 1,
+      }, { "cycle.module": 1, hotspot: 9, hub: 2, rule_violation: 3, hidden_coupling: 7, knowledge_island: 0, scanner: null }, ["scanner"]),
     },
     cohorts: {
-      marked: { n: 38, files_per_change: 12.4, multi_module_share: 0.47, new_module_edges: 2, duplicate_blocks: 9, complexity_added: 3.1, rework_14d_share: 0.26 },
-      unmarked: { n: 1378, files_per_change: 8.6, multi_module_share: 0.34, new_module_edges: 5, duplicate_blocks: 61, complexity_added: 1.9, rework_14d_share: 0.17 },
+      marked: {
+        n: 38, share: 38 / 1416, first_change: "2025-09-02T10:00:00Z", last_change: "2026-11-16T10:00:00Z",
+        median_files_per_change: 12, share_multi_module: 18 / 38, share_hotspot: 14 / 38,
+        rework_share: 9 / 35, rework_eligible: 35,
+      },
+      unmarked: {
+        n: 1378, share: 1378 / 1416, first_change: "2025-03-01T09:00:00Z", last_change: HEAD.date,
+        median_files_per_change: 8, share_multi_module: 463 / 1378, share_hotspot: 400 / 1378,
+        rework_share: 227 / 1337, rework_eligible: 1337,
+      },
+      unmarked_same_period: {
+        n: 1010, share: 1010 / 1416, first_change: "2025-09-02T11:00:00Z", last_change: "2026-11-16T09:00:00Z",
+        median_files_per_change: 9, share_multi_module: 360 / 1010, share_hotspot: 320 / 1010,
+        rework_share: 193 / 980, rework_eligible: 980,
+      },
     },
     caveats: [
-      "The marker is a lower bound. Most use of AI tools leaves no trace in a commit or pull request.",
-      "38 changes carry a visible marker. A group this small is a signal, not proof.",
-      "Both groups come from the time after 2025-03-01, so they share the same code base and team.",
-      "The repository grew by 32% in files between the two snapshots. Per 1000 files is the fair comparison.",
+      "Visible AI markers give a lower bound on use.",
+      "A change without a visible marker can still involve an AI tool.",
+      "Group sizes are 38 marked and 1378 unmarked.",
+      "The full comparison is not adjusted for time. Hotspots are measured at the later snapshot.",
+      "File-based shares use the paths recorded in commit notes.",
+      "Rework shares include only changes with 14 days of follow-up by the later snapshot.",
+      "Detector counts require a completed check. Finding notes can also say that a check was unavailable.",
     ],
   },
-  { frame: "repo", thinker: "cohort.compare", valid_from: HEAD.date },
+  { frame: PAIR.frame, thinker: "cohort.ai", valid_from: HEAD.date },
 );
 relate(cohortNote, graphNote.t0, "derived_from");
 relate(cohortNote, graphNote.head, "derived_from");
@@ -826,7 +857,7 @@ const RUNS = [
   ["rank.findings", "deterministic", "head", frameOf(HEAD), 0, 0, 0, null],
   ["drift.diff", "deterministic", PAIR.label, PAIR.frame, 0, 0, 0, null],
   ["drift.changepoints", "deterministic", PAIR.label, PAIR.frame, 0, 0, 0, null],
-  ["cohort.compare", "deterministic", "repo", "repo", 0, 0, 0, null],
+  ["cohort.ai", "deterministic", PAIR.label, PAIR.frame, 0, 0, 0, null],
   ["classify.drift", "decision_model", PAIR.label, PAIR.frame, 5210, 10, 0.0052, "decision-small"],
   ["judge.findings", "llm", "head", frameOf(HEAD), 9840, 812, 0.0417, "llm-large"],
   ["adr.retro", "llm", "repo", "repo", 14220, 1130, 0.0596, "llm-large"],
@@ -851,11 +882,20 @@ const runs = RUNS.map(([thinker, type, frame, frameKey, input, output, cost, mod
     slot.cost_usd = Math.round((slot.cost_usd + cost) * 1e6) / 1e6;
   }
   return {
-    thinker, version: "1.0.0", type, frame, frame_key: frameKey, status: "done", input_tokens: input, output_tokens: output, cost_usd: cost, model,
+    thinker, version: thinker === "cohort.ai" ? "1.3.0" : "1.0.0", type, frame, frame_key: frameKey, status: "done", input_tokens: input, output_tokens: output, cost_usd: cost, model,
     notes: notes.filter((item) => item.thinker === thinker && (item.frame === frameKey || frameKey === "repo")).length,
     rejected: 0, rejections: [], error: null, current: true,
   };
 });
+
+const driftCounts = (field) => {
+  const counts = {};
+  for (const item of byKind["drift.item"]) {
+    const value = item.payload[field];
+    counts[value] = (counts[value] ?? 0) + 1;
+  }
+  return { [PAIR.frame]: counts };
+};
 
 const manifest = {
   repo: REPO,
@@ -867,6 +907,8 @@ const manifest = {
   snapshots: [T0, HEAD].map((snapshot) => ({ label: snapshot.label, commit: snapshot.commit, date: snapshot.date, frame: frameOf(snapshot) })),
   pairs: [{ label: PAIR.label, from: T0.commit, to: HEAD.commit, frame: PAIR.frame, from_label: T0.label, to_label: HEAD.label }],
   kinds,
+  drift_totals: driftCounts("type"),
+  drift_directions: driftCounts("direction"),
   board_kinds: { ...kinds, "git.commit": 3318, "github.pull_request": 2907, change: 3318, "code.symbols": 2, "change.ai_signal": 41 },
   runs,
   usage,

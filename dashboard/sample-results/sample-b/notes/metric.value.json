@@ -29,7 +29,7 @@
    "summary": "repo.cycle_count at t0: 1",
    "thinker": "model.metrics",
    "time_model": "state",
-   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_from": "2025-02-28T08:00:00Z",
    "valid_to": null
   },
   {
@@ -60,7 +60,7 @@
    "summary": "module.instability of legacy-report at t0: 0.67",
    "thinker": "model.metrics",
    "time_model": "state",
-   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_from": "2025-02-28T08:00:00Z",
    "valid_to": null
   },
   {
@@ -153,7 +153,7 @@
    "summary": "module.instability of search at t0: 0.67",
    "thinker": "model.metrics",
    "time_model": "state",
-   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_from": "2025-02-28T08:00:00Z",
    "valid_to": null
   },
   {
@@ -184,7 +184,7 @@
    "summary": "repo.modules at t0: 9",
    "thinker": "model.metrics",
    "time_model": "state",
-   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_from": "2025-02-28T08:00:00Z",
    "valid_to": null
   },
   {
@@ -215,7 +215,7 @@
    "summary": "module.instability of course at t0: 0.4",
    "thinker": "model.metrics",
    "time_model": "state",
-   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_from": "2025-02-28T08:00:00Z",
    "valid_to": null
   },
   {
@@ -246,7 +246,7 @@
    "summary": "module.fan_in of exam at t0: 3",
    "thinker": "model.metrics",
    "time_model": "state",
-   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_from": "2025-02-28T08:00:00Z",
    "valid_to": null
   },
   {
@@ -277,7 +277,7 @@
    "summary": "repo.files at t0: 1184",
    "thinker": "model.metrics",
    "time_model": "state",
-   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_from": "2025-02-28T08:00:00Z",
    "valid_to": null
   },
   {
@@ -401,7 +401,7 @@
    "summary": "module.instability of core at t0: 0.14",
    "thinker": "model.metrics",
    "time_model": "state",
-   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_from": "2025-02-28T08:00:00Z",
    "valid_to": null
   },
   {
@@ -556,7 +556,7 @@
    "summary": "repo.cross_module_refs at t0: 384",
    "thinker": "model.metrics",
    "time_model": "state",
-   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_from": "2025-02-28T08:00:00Z",
    "valid_to": null
   },
   {
@@ -587,7 +587,7 @@
    "summary": "module.instability of exam at t0: 0.5",
    "thinker": "model.metrics",
    "time_model": "state",
-   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_from": "2025-02-28T08:00:00Z",
    "valid_to": null
   },
   {
@@ -618,7 +618,7 @@
    "summary": "module.fan_in of notification at t0: 2",
    "thinker": "model.metrics",
    "time_model": "state",
-   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_from": "2025-02-28T08:00:00Z",
    "valid_to": null
   },
   {
@@ -680,7 +680,7 @@
    "summary": "module.fan_in of grading at t0: 1",
    "thinker": "model.metrics",
    "time_model": "state",
-   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_from": "2025-02-28T08:00:00Z",
    "valid_to": null
   },
   {
@@ -711,7 +711,7 @@
    "summary": "module.fan_in of web at t0: 0",
    "thinker": "model.metrics",
    "time_model": "state",
-   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_from": "2025-02-28T08:00:00Z",
    "valid_to": null
   },
   {
@@ -742,7 +742,7 @@
    "summary": "module.instability of grading at t0: 0.67",
    "thinker": "model.metrics",
    "time_model": "state",
-   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_from": "2025-02-28T08:00:00Z",
    "valid_to": null
   },
   {
@@ -773,7 +773,7 @@
    "summary": "repo.file_cycle_count at t0: 14",
    "thinker": "model.metrics",
    "time_model": "state",
-   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_from": "2025-02-28T08:00:00Z",
    "valid_to": null
   },
   {
@@ -804,7 +804,7 @@
    "summary": "module.fan_in of auth at t0: 2",
    "thinker": "model.metrics",
    "time_model": "state",
-   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_from": "2025-02-28T08:00:00Z",
    "valid_to": null
   },
   {
@@ -866,7 +866,7 @@
    "summary": "module.fan_in of core at t0: 6",
    "thinker": "model.metrics",
    "time_model": "state",
-   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_from": "2025-02-28T08:00:00Z",
    "valid_to": null
   },
   {
@@ -928,7 +928,7 @@
    "summary": "module.instability of web at t0: 1",
    "thinker": "model.metrics",
    "time_model": "state",
-   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_from": "2025-02-28T08:00:00Z",
    "valid_to": null
   },
   {
@@ -959,7 +959,7 @@
    "summary": "module.instability of notification at t0: 0.33",
    "thinker": "model.metrics",
    "time_model": "state",
-   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_from": "2025-02-28T08:00:00Z",
    "valid_to": null
   },
   {
@@ -990,7 +990,7 @@
    "summary": "module.fan_in of legacy-report at t0: 1",
    "thinker": "model.metrics",
    "time_model": "state",
-   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_from": "2025-02-28T08:00:00Z",
    "valid_to": null
   },
   {
@@ -1083,7 +1083,7 @@
    "summary": "module.fan_in of course at t0: 3",
    "thinker": "model.metrics",
    "time_model": "state",
-   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_from": "2025-02-28T08:00:00Z",
    "valid_to": null
   },
   {
@@ -1300,7 +1300,7 @@
    "summary": "module.instability of auth at t0: 0.33",
    "thinker": "model.metrics",
    "time_model": "state",
-   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_from": "2025-02-28T08:00:00Z",
    "valid_to": null
   },
   {
@@ -1393,7 +1393,7 @@
    "summary": "module.fan_in of search at t0: 1",
    "thinker": "model.metrics",
    "time_model": "state",
-   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_from": "2025-02-28T08:00:00Z",
    "valid_to": null
   },
   {
@@ -1424,7 +1424,7 @@
    "summary": "repo.module_edges at t0: 19",
    "thinker": "model.metrics",
    "time_model": "state",
-   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_from": "2025-02-28T08:00:00Z",
    "valid_to": null
   },
   {
