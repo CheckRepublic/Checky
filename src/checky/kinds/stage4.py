@@ -78,7 +78,8 @@ register(KindSpec("code.test_map", (1,), "state", CodeTestMap, 4, "Which test re
 class ApiSurface(Payload):
     """Attachment: {"endpoints": [{"method", "path", "file", "line", "handler", "module", "source"}]}.
 
-    source is annotation | spec.
+    source is annotation | spec. line is null when the source position is unknown.
+    A Java path expression that could not be resolved has "unresolved_path": true.
     """
 
     commit: str

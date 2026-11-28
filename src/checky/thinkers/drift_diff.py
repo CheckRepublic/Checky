@@ -6,29 +6,30 @@ Item types (see the DriftItem schema):
   weight clearly. Only edges between modules that exist at both snapshots.
 - edge_targets: a module edge that stayed, but with other imports behind it, for example a file
   that now imports the api of a module instead of a repository. Only the largest per pair.
-- cycle_added, cycle_removed: the module cycles (strongly connected components with two or more
-  modules) of both graphs compared. A cycle that gained modules counts as added with the field
-  ``joined``, one that lost modules as removed with the field ``left``.
+- cycle_added, cycle_removed: a cycle appeared, grew, shrank or disappeared. Cycles are matched by
+  overlapping membership. cycle_merged and cycle_split cover changes that join or separate cycles.
 - metric_delta: every repo metric that changed, and module metrics that changed clearly. Modules
   that exist at one snapshot only are named in one item on repo.modules (``added_modules``,
   ``removed_modules``), not edge by edge.
 - hotspot_emerging: files that are hotspots at the later snapshot and whose hotspot value rose
   clearly. A file that was renamed between the snapshots has no earlier value under its new
   path and is left out, like a new file.
-- api_added, api_removed, api_changed: endpoints by method and path, when both snapshots have an
-  api.surface note.
+- api_added, api_removed, api_changed: endpoints by method and resolved path, when both snapshots
+  have an api.surface note. api_path_unresolved counts entries that could not be compared.
 
 A module metric counts when it changed by ``drift_module_metric_min_relative``. A repo grows over
 time, so a count (lines, complexity) must also have moved that much against the repo: as the
 module's share of the total of all modules, and fan-in and fan-out as a share of the other
 modules. A module that grew as fast as the repo shows no drift. Instability is a ratio and is
-compared as it is.
+compared when defined at both snapshots.
 
 direction is read from the measurement alone: a new cycle is worse, a removed one better, a
-rising cycle count or fan-out is worse. Everything else is neutral.
+rising fan-out is worse. A split is better if modules leave all cycles. The cycle count is neutral
+when cycles merge or split.
 
 magnitude is the share of the later system an item touches, 0..1: changed references divided by
-all references between modules (a new or removed edge adds one divided by all module edges),
+all references between modules (a new or removed edge adds one divided by all module edges, using earlier totals when the later
+totals are zero),
 modules of a cycle divided by all modules, the relative change of a repo metric, the change of a
 module's share (fan-in and fan-out: the changed edges divided by all module edges), the rise of a
 hotspot value divided by the number of hotspots, one endpoint divided by all endpoints.
@@ -198,6 +199,7 @@ def edge_items(old: Side, new: Side, t: dict[str, Any], between: str) -> list[It
     both = set(old.modules) & set(new.modules)
     out: list[Item] = []
     retargeted: list[Item] = []
+    refs = new.refs or old.refs
     for src, dst in sorted(set(old.edges) | set(new.edges)):
         if src not in both or dst not in both:
             continue
@@ -205,9 +207,9 @@ def edge_items(old: Side, new: Side, t: dict[str, Any], between: str) -> list[It
         after = new.edges[src, dst]["weight"] if (src, dst) in new.edges else 0
         was, now = old.files.get((src, dst), {}), new.files.get((src, dst), {})
         base = {"modules": [src, dst], "graph_selectors": [f"{src}->{dst}"], "sources": [old.graph, new.graph],
-                "direction": "neutral", "magnitude": share(abs(after - before), new.refs), "evidence": new.graph}
+                "direction": "neutral", "magnitude": share(abs(after - before), refs), "evidence": new.graph}
         if not before or not after:  # the module graph itself changed: one edge of all edges, plus its references
-            base["magnitude"] = min(1.0, share(1, len(new.edges)) + base["magnitude"])
+            base["magnitude"] = min(1.0, share(1, len(new.edges) or len(old.edges)) + base["magnitude"])
         if not before:
             first = sorted((flag, a, b, line) for (a, b), (flag, line) in now.items())[:MAX_LOCATIONS]
             out.append({**base, "type": "new_usage", "title": f"New usage: {src} uses {dst}",
@@ -240,7 +242,7 @@ def edge_items(old: Side, new: Side, t: dict[str, Any], between: str) -> list[It
                 parts.append(f"{len(removed)} removed ({PurePosixPath(removed[0][0]).name} no longer imports "
                              f"{tail(removed[0][1])})")
             retargeted.append({
-                **base, "type": "edge_targets", "magnitude": share(len(added) + len(removed), new.refs),
+                **base, "type": "edge_targets", "magnitude": share(len(added) + len(removed), refs),
                 "title": f"{src} imports other files of {dst}: {len(added)} added, {len(removed)} removed",
                 "summary": f"{between} {src} changed which files of {dst} it imports: {', '.join(parts)}; "
                            f"{before} reference{'s' if before != 1 else ''} before, {after} now.",
@@ -257,45 +259,57 @@ def edge_items(old: Side, new: Side, t: dict[str, Any], between: str) -> list[It
 
 def cycle_items(old: Side, new: Side, between: str) -> list[Item]:
     before, after = cycles(set(old.modules), old.edges), cycles(set(new.modules), new.edges)
-    in_old = set().union(*before) if before else set()
-    in_new = set().union(*after) if after else set()
+    predecessors = {cycle: [c for c in before if c & cycle] for cycle in after}
+    successors = {cycle: [c for c in after if c & cycle] for cycle in before}
     out: list[Item] = []
 
-    def item(kind: str, side: Side, members: frozenset[str], moved: list[str], title: str, summary: str) -> Item:
+    def item(kind: str, side: Side, members: frozenset[str], direction: str,
+             title: str, summary: str, **measures: Any) -> Item:
         names = sorted(members)
         selectors = [f"{a}->{b}" for a, b in sorted(side.edges) if a in members and b in members][:MAX_SELECTORS]
-        measures: dict[str, Any] = {"modules": names}
-        if moved:
-            measures["joined" if kind == "cycle_added" else "left"] = moved
-        return {"type": kind, "title": title, "summary": summary, "measures": measures, "modules": names,
-                "direction": "worse" if kind == "cycle_added" else "better",
-                "magnitude": share(len(moved or names), len(new.modules)), "graph_selectors": selectors,
-                "sources": [old.graph, new.graph], "evidence": side.graph}
+        affected = {"cycle_added": measures.get("joined"), "cycle_removed": measures.get("left")}.get(kind)
+        return {"type": kind, "title": title, "summary": f"{between} {summary}.",
+                "measures": {"modules": names, **measures}, "modules": names, "direction": direction,
+                "magnitude": share(len(affected or names), len(new.modules) or len(old.modules)),
+                "graph_selectors": selectors, "sources": [old.graph, new.graph], "evidence": side.graph}
 
-    for cycle in after:
-        if cycle in before:
-            continue
-        names, joined = sorted(cycle), sorted(cycle - in_old)
-        if not cycle & in_old:
-            out.append(item("cycle_added", new, cycle, [], f"New module cycle between {listing(names)}",
-                            f"{between} a module cycle appeared between {listing(names)}."))
-        elif joined:
-            out.append(item("cycle_added", new, cycle, joined,
-                            f"Module cycle grew to {len(names)} modules: {listing(joined)} joined",
-                            f"{between} the module cycle around {listing(sorted(cycle - set(joined)))} grew to "
-                            f"{len(names)} modules: {listing(joined)} joined."))
-    for cycle in before:
-        if cycle in after:
-            continue
-        names, left = sorted(cycle), sorted((cycle - in_new) & set(new.modules))
-        if not cycle & in_new:
-            out.append(item("cycle_removed", old, cycle, [], f"Module cycle between {listing(names)} is gone",
-                            f"{between} the module cycle between {listing(names)} disappeared."))
-        elif left:
-            out.append(item("cycle_removed", old, cycle, left,
-                            f"Module cycle of {len(names)} modules lost {listing(left)}",
-                            f"{between} {listing(left)} left the module cycle of {len(names)} modules "
-                            f"around {listing(sorted(cycle - set(left)))}."))
+    for cycle, previous in predecessors.items():
+        names = sorted(cycle)
+        if not previous:
+            out.append(item("cycle_added", new, cycle, "worse", f"New module cycle between {listing(names)}",
+                            f"a module cycle appeared between {listing(names)}"))
+        elif len(previous) > 1:
+            joined = sorted(cycle - frozenset().union(*previous))
+            extra = f", with {listing(joined)} joining" if joined else ""
+            out.append(item("cycle_merged", new, cycle, "worse",
+                            f"{len(previous)} module cycles merged into one of {len(names)} modules",
+                            f"{len(previous)} module cycles merged into one of {len(names)} modules "
+                            f"({listing(names)}){extra}",
+                            modules_before=[sorted(c) for c in previous], modules_after=[names], joined=joined))
+        elif len(successors[previous[0]]) == 1 and (joined := sorted(cycle - previous[0])):
+            title = (f"Module cycle grew to {len(names)} modules: {listing(joined)} joined"
+                     if len(cycle) > len(previous[0]) else f"{listing(joined)} joined a module cycle")
+            out.append(item("cycle_added", new, cycle, "worse", title,
+                            f"the module cycle around {listing(sorted(cycle & previous[0]))} gained "
+                            f"{listing(joined)} and now has {len(names)} modules", joined=joined))
+
+    for cycle, later in successors.items():
+        names = sorted(cycle)
+        if not later:
+            out.append(item("cycle_removed", old, cycle, "better", f"Module cycle between {listing(names)} is gone",
+                            f"the module cycle between {listing(names)} disappeared"))
+        elif len(later) > 1:
+            left = sorted(cycle - frozenset().union(*later))
+            extra = f", with {listing(left)} leaving all cycles" if left else ""
+            out.append(item("cycle_split", old, cycle, "better" if left else "neutral",
+                            f"Module cycle of {len(names)} modules split into {len(later)} cycles",
+                            f"the module cycle of {len(names)} modules ({listing(names)}) split into {len(later)} "
+                            f"cycles{extra}",
+                            modules_before=[names], modules_after=[sorted(c) for c in later], left=left))
+        elif len(predecessors[later[0]]) == 1 and (left := sorted(cycle - later[0])):
+            out.append(item("cycle_removed", old, cycle, "better", f"Module cycle of {len(names)} modules lost {listing(left)}",
+                            f"{listing(left)} left the module cycle of {len(names)} modules "
+                            f"around {listing(sorted(cycle & later[0]))}", left=left))
     return out
 
 
@@ -316,7 +330,8 @@ def module_set_item(old: Side, new: Side, between: str) -> list[Item]:
              "sources": [old.graph, new.graph]}]
 
 
-def metric_items(old: Side, new: Side, t: dict[str, Any], between: str) -> list[Item]:
+def metric_items(old: Side, new: Side, t: dict[str, Any], between: str,
+                 cycle_changes: list[Item] | None = None) -> list[Item]:
     out: list[Item] = []
     for metric in sorted(set(old.repo) & set(new.repo)):
         first, second = old.repo[metric], new.repo[metric]
@@ -324,8 +339,21 @@ def metric_items(old: Side, new: Side, t: dict[str, Any], between: str) -> list[
         if metric in NOT_COMPARED or before is None or after is None or before == after:
             continue
         relative = (after - before) / abs(before) if before else None
-        out.append(_metric_item(metric, None, first, second, relative, {}, between,
-                                min(1.0, abs(relative)) if relative is not None else 1.0, ""))
+        item = _metric_item(metric, None, first, second, relative, {}, between,
+                            min(1.0, abs(relative)) if relative is not None else 1.0, "")
+        if metric == "repo.cycle_count" and cycle_changes:
+            kinds = {cycle["type"] for cycle in cycle_changes}
+            topology = []
+            for kind, action in (("cycle_merged", "merging"), ("cycle_split", "splitting")):
+                if kind in kinds:
+                    topology.append(action)
+            if topology:
+                item["direction"] = "neutral"
+                if kinds == {"cycle_merged"} and after < before:
+                    item["summary"] = item["summary"][:-1] + " because module cycles merged."
+                else:
+                    item["summary"] = item["summary"][:-1] + f", with module cycles {' and '.join(topology)}."
+        out.append(item)
 
     code = sum(m.get("loc", 0) for m in new.modules.values())
     totals: list[dict[str, float]] = [{}, {}]  # per side: metric -> sum over all modules
@@ -335,7 +363,22 @@ def metric_items(old: Side, new: Side, t: dict[str, Any], between: str) -> list[
     for metric, module in sorted(set(old.module) & set(new.module)):
         first, second = old.module[metric, module], new.module[metric, module]
         before, after = first.payload.get("value"), second.payload.get("value")
-        if metric in NOT_COMPARED or before is None or after is None or before == after:
+        if metric in NOT_COMPARED:
+            continue
+        defined_before, defined_after = (
+            note.payload.get("details", {}).get("defined") is not False for note in (first, second)
+        )
+        if not defined_before or not defined_after:
+            if defined_before != defined_after and before is not None and after is not None:
+                label = LABELS.get(metric, metric)
+                state = "defined" if defined_after else "undefined"
+                out.append({"type": "metric_delta", "title": f"{label} of {module} became {state}",
+                            "summary": f"{between} {label[0].lower()}{label[1:]} of {module} became {state}.",
+                            "measures": {"metric": metric, "before": before if defined_before else None,
+                                         "after": after if defined_after else None, "delta": None, "relative": None},
+                            "modules": [module], "direction": "neutral", "magnitude": 0.0, "sources": [first, second]})
+            continue
+        if before is None or after is None or before == after:
             continue
         relative = (after - before) / abs(before) if before else None
         if relative is not None and abs(relative) < t["drift_module_metric_min_relative"]:
@@ -416,16 +459,34 @@ def api_items(ctx: RunContext, old: Side, new: Side, between: str) -> list[Item]
     if old.api is None or new.api is None:
         return []
 
-    def by_route(note: Note) -> dict[tuple[str, str], dict[str, Any]]:
+    def routes_and_unknowns(note: Note):
         routes: dict[tuple[str, str], dict[str, Any]] = {}
+        unknown: list[dict[str, Any]] = []
         endpoints = sorted(ctx.attachment(note)["endpoints"],
                            key=lambda e: (e["source"] != "annotation", e["file"], e["line"] or 0, e["handler"]))
-        for endpoint in endpoints:  # an endpoint in the code comes before the same one in a description file
-            routes.setdefault((endpoint["method"], endpoint["path"]), endpoint)
-        return routes
+        for endpoint in endpoints:  # code comes before the same route in a description file
+            if endpoint.get("unresolved_path"):
+                unknown.append(endpoint)
+            else:
+                routes.setdefault((endpoint["method"], endpoint["path"]), endpoint)
+        return routes, unknown
 
-    before, after = by_route(old.api), by_route(new.api)
+    def handler_key(endpoint: dict[str, Any]) -> tuple[str, str, str]:
+        return endpoint["method"], endpoint["file"], endpoint["handler"]
+
+    before, unknown_before = routes_and_unknowns(old.api)
+    after, unknown_after = routes_and_unknowns(new.api)
+    unknown_handlers_before = {handler_key(e) for e in unknown_before}
+    unknown_handlers_after = {handler_key(e) for e in unknown_after}
     out: list[Item] = []
+    if unknown_before or unknown_after:
+        count_before, count_after = len(unknown_before), len(unknown_after)
+        out.append({"type": "api_path_unresolved", "title": "Endpoint path not resolved",
+                    "summary": f"{between} endpoint paths could not be resolved for {count_before} entries "
+                               f"at the earlier snapshot and {count_after} at the later snapshot.",
+                    "measures": {"count_before": count_before, "count_after": count_after},
+                    "modules": sorted({e["module"] for e in unknown_before + unknown_after if e.get("module")}),
+                    "direction": "neutral", "magnitude": 0.0, "sources": [old.api, new.api]})
     for method, path in sorted(set(before) | set(after)):
         was, now = before.get((method, path)), after.get((method, path))
         shown = now or was
@@ -433,9 +494,13 @@ def api_items(ctx: RunContext, old: Side, new: Side, between: str) -> list[Item]
                     "line": shown["line"]}
         where = f"{shown['handler'] or 'no handler name'} in {shown['file']}"
         if was is None:
+            if handler_key(now) in unknown_handlers_before:
+                continue
             kind, title = "api_added", f"New endpoint: {method} {path}"
             summary = f"{between} the endpoint {method} {path} was added ({where})."
         elif now is None:
+            if handler_key(was) in unknown_handlers_after:
+                continue
             kind, title = "api_removed", f"Endpoint removed: {method} {path}"
             summary = f"{between} the endpoint {method} {path} was removed (it was {where})."
         elif (was["handler"], was["file"]) != (now["handler"], now["file"]):
@@ -456,7 +521,7 @@ def api_items(ctx: RunContext, old: Side, new: Side, between: str) -> list[Item]
 
 class DriftDiff(Thinker):
     id = "drift.diff"
-    version = "1.0.0"
+    version = "1.1.0"
     type = "deterministic"
     level = 2
     stage = 3
@@ -467,7 +532,9 @@ class DriftDiff(Thinker):
 
     def fingerprint(self, ctx: RunContext) -> Any:
         thresholds = ctx.settings["ranking"]["thresholds"]
-        return {k: thresholds[k] for k in sorted(thresholds) if k.startswith("drift_") or k == "hotspot_percentile"}
+        return {"key_frame": ctx.frame.key_frame,
+                "thresholds": {k: v for k, v in sorted(thresholds.items())
+                               if k.startswith("drift_") or k == "hotspot_percentile"}}
 
     def run(self, ctx: RunContext) -> None:
         frame = ctx.frame
@@ -484,11 +551,13 @@ class DriftDiff(Thinker):
                         f"the items that rest on it are left out")
         t = ctx.settings["ranking"]["thresholds"]
         between = f"Between {frame.label_from} and {frame.label_to}"
-        items = (edge_items(old, new, t, between) + cycle_items(old, new, between) + module_set_item(old, new, between)
-                 + metric_items(old, new, t, between) + hotspot_items(ctx, old, new, t, between)
+        cycle_changes = cycle_items(old, new, between)
+        items = (edge_items(old, new, t, between) + cycle_changes + module_set_item(old, new, between)
+                 + metric_items(old, new, t, between, cycle_changes) + hotspot_items(ctx, old, new, t, between)
                  + api_items(ctx, old, new, between))
         floor = 0.0 if frame.key_frame else t["drift_light_min_magnitude"]
-        kept = [i for i in items if i["magnitude"] >= floor]
+        kept = [i for i in items if i["magnitude"] >= floor or i["type"] == "api_path_unresolved"
+                or (i["type"] == "metric_delta" and i["measures"].get("delta", 0) is None)]
         for item in sorted(kept, key=lambda i: (-i["magnitude"], i["type"], i["title"])):
             modules = item["modules"]
             subjects = [subject("module", m) for m in modules[:MAX_SUBJECT_MODULES]] or [subject("repo", ctx.repo.name)]
