@@ -16,7 +16,7 @@ import { PageGrid } from "@/components/PageGrid";
 import { PageHeader } from "@/components/PageHeader";
 import { Panel } from "@/components/Panel";
 import { PayloadView } from "@/components/PayloadView";
-import { RankNumeral, ScoreBadge } from "@/components/ScoreBadge";
+import { RankNumeral, ScoreCard } from "@/components/ScoreBadge";
 import { TraceChain } from "@/components/TraceChain";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
@@ -36,6 +36,7 @@ import { pickSnapshot } from "@/lib/snapshots";
 import type { Note, Relation } from "@/lib/types";
 
 import { Judgment, judgmentParts, verdictChip } from "./Judgment";
+import { Triage } from "./Triage";
 
 type Props = PageProps<"/[repo]/findings/[id]">;
 
@@ -726,6 +727,7 @@ export default async function FindingPage(props: Props) {
   return (
     <div className="flex min-w-0 flex-col gap-5">
       <PageHeader
+        className="md:flex-nowrap md:items-center"
         breadcrumb={
           <Breadcrumb>
             <BreadcrumbList>
@@ -790,7 +792,12 @@ export default async function FindingPage(props: Props) {
             ) : null}
           </span>
         }
-        actions={finding.score !== null && !finding.notAnalysed ? <ScoreBadge score={finding.score} /> : null}
+        actions={
+          <div className="flex items-center gap-4">
+            <Triage repo={repo} finding={finding} github={github} />
+            {finding.score !== null && !finding.notAnalysed ? <ScoreCard score={finding.score} /> : null}
+          </div>
+        }
       />
 
       {finding.notAnalysed ? (
