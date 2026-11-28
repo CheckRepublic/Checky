@@ -1,7 +1,7 @@
 # 0098. Map stays readable for dense graphs
 
 ## Status
-Superseded by 0307
+Superseded by 0312
 
 ## Date
 2026-11-28

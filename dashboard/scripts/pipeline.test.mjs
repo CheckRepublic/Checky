@@ -78,3 +78,11 @@ test("runs are summed per round, and runs from before rounds by day", () => {
   const day = { rounds: [], runs: [at("old", "08:00:00", "08:00:05"), at("a", "12:00:00", "12:05:00"), at("b", "12:06:00", "12:06:01")] };
   assert.deepEqual(replayRuns(day).runs.map((item) => item.thinker), ["a", "b"]);
 });
+
+test("a repo without a run gets every thinker of the catalogue, with nothing that ran", () => {
+  const states = thinkerStates({ thinkers, runs: [], all_snapshots: [], all_pairs: [], board_kinds: {} });
+  assert.deepEqual(states.map((state) => state.thinker.id), ["feed.moon", "weigh.rock", "dream.rock"]);
+  assert.deepEqual(states[0].dots.map((dot) => dot.status), ["never"], "a repo thinker has its one frame");
+  assert.deepEqual(states[1].dots, [], "no snapshot is known yet");
+  assert.deepEqual(states[1].produces, [{ kind: "rock.weight", notes: 0 }]);
+});

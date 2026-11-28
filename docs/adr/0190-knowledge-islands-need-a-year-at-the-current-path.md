@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Refines 0040 and 0047.
+Accepted. Refines 0040 and 0047. Superseded in part by 0274.
 
 ## Date
 

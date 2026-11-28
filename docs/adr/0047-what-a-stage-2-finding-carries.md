@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Refined by 0190.
+Accepted. Refined by 0190 and 0274.
 
 ## Date
 

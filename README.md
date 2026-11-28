@@ -50,6 +50,7 @@ uv run checky run kafka --llm off     # no model: the model thinkers are skipped
 uv run checky run kafka --llm fake    # model thinkers answer with the fixed answer each of them builds itself
 uv run checky run kafka               # live when a key is set, else off
 uv run checky status kafka            # notes per kind on the board. "checky usage": the cost of the models so far
+uv run checky doctor kafka            # check that the tables of the board agree. Reads only, code 1 on a broken rule
 ```
 
 The same for `artemis` and `hadoop`. A run from an empty board takes about one minute per repository on the
@@ -346,7 +347,7 @@ Write `config/repos/<name>.yaml`. `config/repos/hadoop.yaml` is the shortest exa
   snapshot per day before `prev`, with the date as its label. These snapshots move with the head. They are
   compared only through `compare`, so add `[d30, head]` and `[prev, head]` after the first pair
   ([ADR 0251](docs/adr/0251-relative-snapshots-are-counted-back-from-the-day-of-the-head-commit.md))
-- `languages` (`java`, `typescript`), `source_roots`, `test_patterns`, `generated`, `exclude`
+- `languages` (`java`, `typescript`, `go`, `php`), `source_roots`, `test_patterns`, `generated`, `exclude`
 - `modules`: path patterns, first match wins. `{module}` takes one path segment
 - optional: `rules` (architecture rules the repository states), `questions` (saved questions), `sarif`
   (scanner result files), `ranking` (other numbers than `config/ranking.yaml`), `limits`
