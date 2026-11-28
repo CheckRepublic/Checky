@@ -12,9 +12,9 @@ from typing import Any
 
 from checky.board.model import Note
 from checky.board.relevance import relevance, upper_bound
-from checky.views import CurrentNotes
+from checky.views import PRIVATE_KINDS, CurrentNotes
 
-EXCLUDED_KINDS = frozenset({"question", "answer", "persona"})  # who asks and what was answered is not evidence
+EXCLUDED_KINDS = PRIVATE_KINDS  # who asks and what was answered is not evidence
 SUBJECT_TYPES = ("module", "file", "persona", "adr", "rule")
 # words that say nothing about the topic. Without this list "is" and "the" would count as full-text hits
 STOP_WORDS = frozenset(

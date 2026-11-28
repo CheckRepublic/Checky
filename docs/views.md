@@ -129,6 +129,7 @@ list means the spec is valid.
 - a note id that is not a current note on the board, or a note of the wrong kind for the prop
 - a module name that is the subject of no current note
 - a kind that is not registered or not exported
+- a kind that holds what readers asked: `question`, `answer`, `persona`. They are not queryable (docs/adr/0298)
 - a field that is neither a base field, nor a field named in the payload schema of the kind,
   nor a path that at least one current note of the kind has (payload schemas allow extra fields)
 - a `from` or `to` that is not a date, a `limit` below 1, an unknown query key
