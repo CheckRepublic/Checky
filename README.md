@@ -247,9 +247,16 @@ CHECKY_PASSWORD_HASHES=read:<hash>,ask:<hash>,admin:<hash> pnpm start` in `dashb
 left out of the export), `notes/<kind>.json`, `relations.json`, `attachments/`. `uv run checky export <repo>` writes it again
 from the board. It holds what a view reads, not the whole board: see the rules in `docs/adr/0137`.
 
-### The three analyses in this repository
+### The analyses in this repository
 
-`results/` holds one analysis per repository. Each was run on 2026-11-28 from an empty board with
+`results/` is demo data: a dashboard that is started from a checkout shows it without a run. The image leaves
+the folder out (`.dockerignore`), so the server shows only what its own watcher computed into `/data/results`.
+
+`results/checky` is Checky on its own repository (`config/repos/checky.yaml`). Only the dashboard is parsed,
+because the analysis reads Java and TypeScript and the core is Python. The history, the pull requests and the
+decision records cover the whole repository.
+
+`results/` holds one analysis per repository. The three below were each run on 2026-11-28 from an empty board with
 `checky run <repo>` in mode `live`: `judge.finding` and `topic.cluster` with `claude-sonnet-5-5`, the other
 model thinkers with `claude-haiku-5-5`, and the decision model `jev-1.14.0`. No run failed. For Artemis and
 Hadoop the write gate refused no model answer. For Kafka it refused one decision draft of `adr.retro`, which

@@ -36,3 +36,22 @@ def test_artemis_test_alias_resolves_spec_helpers_as_heuristic():
     assert resolver.lookup(spec, "test/helpers/mocks/activated-route/mock-activated-route") == ("resolved", helper, True)
     without = TypeScriptResolver(files, set(files), {**cfg.typescript, "aliases": {}}, options)
     assert without.lookup(spec, "test/helpers/mocks/activated-route/mock-activated-route") == ("external", "", False)
+
+
+def test_checky_pages_and_component_folders_are_modules():
+    cfg = load_repo(str(REPOS / "checky.yaml"))
+    assert cfg.module_of("dashboard/src/app/[repo]/runs/cost/page.tsx")[0] == "page-runs"
+    assert cfg.module_of("dashboard/src/app/api/[repo]/status/route.ts")[0] == "api"
+    assert cfg.module_of("dashboard/src/app/layout.tsx")[0] == "app"
+    assert cfg.module_of("dashboard/src/components/views/PipelineCanvas.tsx")[0] == "components-views"
+    assert cfg.module_of("dashboard/src/components/Chip.tsx")[0] == "components"
+    assert cfg.module_of("dashboard/src/lib/pipeline.ts")[0] == "lib"
+    # the core is Python, which the analysis does not parse
+    assert cfg.module_of("src/checky/export.py")[0] is None
+
+
+def test_the_image_leaves_the_demo_exports_out():
+    # results/ is demo data for a local dashboard. The server computes its own into /data/results.
+    root = REPOS.parents[1]
+    assert "results" in (root / ".dockerignore").read_text(encoding="utf-8").split()
+    assert "CHECKY_RESULTS_DIR=/data/results" in (root / "deploy" / "Dockerfile").read_text(encoding="utf-8")
