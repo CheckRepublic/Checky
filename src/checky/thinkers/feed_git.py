@@ -23,6 +23,7 @@ from checky.runner.manifest import RunContext, Thinker
 
 MAX_FILES_PER_COMMIT = 300
 MAX_BODY = 2000
+MAX_BODY_REST = 20000  # what is kept of a longer message after the body, so a credit at its end is not lost
 # The last "(#123)" of the subject, when no double quote follows it. Hadoop subjects go on after the
 # number ("... (#9002). Contributed by X."). A quoted revert ('Revert "... (#123)"') names the pull
 # request of another commit and must not match.
@@ -51,7 +52,7 @@ def trailers(body: str) -> list[str]:
 
 class FeedGit(Thinker):
     id = "feed.git"
-    version = "1.0.0"
+    version = "1.1.0"
     type = "feeder"
     level = 0
     stage = 1
@@ -95,6 +96,7 @@ class FeedGit(Thinker):
             "author_date": date,
             "subject": entry.subject,
             "body": entry.body[:MAX_BODY],
+            "body_rest": entry.body[MAX_BODY:MAX_BODY + MAX_BODY_REST],
             "pr_number": int(pr.group(1)) if pr else None,
             "trailers": trailers(entry.body),
             "files": [{"path": p, "added": a, "deleted": d} for p, a, d in files[:MAX_FILES_PER_COMMIT]],

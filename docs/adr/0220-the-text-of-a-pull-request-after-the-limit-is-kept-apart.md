@@ -24,6 +24,9 @@ changes with and without a visible marker counted the missing ones as unmarked.
 - Readers of `body` do not change. A reader that needs the whole text joins both. `body_rest` is free text
   like `body`: it vouches for no name in a model text.
 
+- A commit note does the same for a long message: `body` keeps the first 2,000 characters, `body_rest` up to
+  20,000 more. Kafka commit 75e66426bf has its only tool credit at character 3,302 of the message.
+
 ## Consequences
 
 The cache of a repository must be fetched again to fill the new field. The board of Artemis grows by the

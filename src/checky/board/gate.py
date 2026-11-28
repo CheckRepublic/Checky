@@ -42,8 +42,8 @@ _CODE_NAME = re.compile(
     r"|\b[A-Za-z_][\w.]*\(\)"  # send()
 )
 # Free text a person wrote about a change. It may name anything, so it vouches for no name.
-FREE_TEXT_FIELDS = {"github.pull_request": ("body", "body_rest"), "github.issue": ("body", "body_rest"), "git.commit": ("body", "trailers"),
-                    "change": ("intent",)}
+FREE_TEXT_FIELDS = {"github.pull_request": ("body", "body_rest"), "github.issue": ("body", "body_rest"),
+                    "git.commit": ("body", "body_rest", "trailers"), "change": ("intent",)}
 # Payload fields that hold commit hashes as data, not as text
 COMMIT_FIELDS = ("sha", "commit", "commits", "from_commit", "to_commit", "commit_from", "head_sha", "merge_commit_sha")
 # Kinds whose model text may name code only from the pack, also without back-ticks (docs/adr/0181, 0199)
