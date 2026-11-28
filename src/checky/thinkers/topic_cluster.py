@@ -20,6 +20,7 @@ and the thinker has the same version and the same models.
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from functools import partial
 from typing import Any
 
@@ -56,11 +57,29 @@ Rules. A program checks them, and a topic that breaks one is discarded:
 - Name modules and kinds of problems, not code. Name no file, line, class or function, unless it is spelled
   exactly so in the list. Back-ticks are only for such a name. Put nothing else in back-ticks.
 - Cite no pull request number and no commit hash that is not in the list.
-- Numbers: copy them from the list as they stand. Do not count or compute new ones."""
+- Numbers: copy them from the list as they stand. Do not count or compute new ones.
+
+Say only what the notes say:
+- Keep apart what the notes keep apart. Two cycles are two cycles, also when both are members of one topic:
+  do not write that they form one cycle or that their modules reach each other.
+- Add no word of degree that no note has, such as "nearly every", "most", "all" or "the largest".
+- A decision with the origin "derived" is a draft written from the history. Call it a draft decision, and do
+  not write that the team decided it."""
 
 RETRY_ADVICE = ("Name modules, not code: no file, line, class or function that is not spelled so in the list. Use "
                 "back-ticks only for names of the list, and cite no pull request or commit that is not in it. Change "
                 "nothing else without need.")
+
+
+def _later(when: str, snapshot: str) -> bool:
+    """True when a decision dated ``when`` came after the snapshot. A date without a time counts by the day,
+    a full timestamp by the instant: two snapshots of one day may lie minutes apart."""
+    if len(when) <= 10:
+        return when > snapshot[:10]
+    try:
+        return datetime.fromisoformat(when.replace("Z", "+00:00")) > datetime.fromisoformat(snapshot.replace("Z", "+00:00"))
+    except (ValueError, TypeError):  # a time without a zone against one with a zone, or no date at all: by the day
+        return when[:10] > snapshot[:10]
 
 
 def answer_schema(pack: list[Note]) -> dict[str, Any]:
@@ -144,7 +163,7 @@ def _fake(judgments: list[Note], decisions: list[Note]) -> dict[str, Any]:
 
 class TopicCluster(Thinker):
     id = "topic.cluster"
-    version = "1.2.0"
+    version = "1.3.0"
     type = "llm"
     level = 4
     stage = 5
@@ -167,7 +186,7 @@ class TopicCluster(Thinker):
         snapshots = sorted((f for f in ctx.frames if f.type == "snapshot"), key=lambda f: f.date)
         if snapshots and ctx.frame.key != snapshots[-1].key and ctx.frame.date:
             # an earlier snapshot: a decision taken later cannot be part of its picture
-            decisions = [d for d in decisions if (d.payload.get("date") or d.valid_from)[:10] <= ctx.frame.date[:10]]
+            decisions = [d for d in decisions if not _later(d.payload.get("date") or d.valid_from, ctx.frame.date)]
         pack = [*judgments, *decisions]
         by_id = {n.id: n for n in pack}
         key = input_key(ctx, pack)

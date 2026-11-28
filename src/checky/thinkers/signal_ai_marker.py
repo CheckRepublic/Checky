@@ -34,7 +34,8 @@ _TOOLS = (
     ("devin", r"Devin(?:[ \t]+AI)?", r"devin(?:-ai-integration)?", None),
     ("aider", r"aider", r"aider", r"[\w.+-]+@aider\.chat"),
     ("gemini", r"(?:Google[ \t]+)?Gemini(?:[ \t]+(?:CLI|Code[ \t]+Assist))?", r"gemini-code-assist", None),
-    ("other", r"Grok|CodeRabbit|(?:OpenAI[ \t]+)?(?:Chat)?GPT(?:-[\w.]+)?", r"coderabbitai", r"grok@x\.ai"),
+    ("other", r"Grok|CodeRabbit|OpenCode|GLM|(?:OpenAI[ \t]+)?(?:Chat)?GPT(?:-[\w.]+)?|OpenAI", r"coderabbitai",
+     r"grok@x\.ai"),
 )
 # what may follow a name in a credit: a version and a remark in brackets, as in "Claude Opus 5.5 (1M context)"
 _TAIL = r"(?:[ \t]+v?\d[\w.]*)?(?:[ \t]*\([^)\r\n]*\))?"
@@ -102,9 +103,7 @@ def _credits(text: str):
         if key.startswith("co-authored"):
             tool = _co_author(value)
         else:
-            tool = _tool(value)
-            if tool is None and re.match(r"[A-Za-z]", value):
-                tool = "other"  # an explicit credit for a tool outside the table
+            tool = _tool(value)  # only a tool of the table: "Generated-by: Protobuf" names no AI tool
         if tool:
             yield match.start(), tool, match[1]
 
@@ -135,7 +134,7 @@ def _bot(author: str, author_type: str) -> tuple[str, str] | None:
 
 class SignalAiMarker(Thinker):
     id = "signal.ai_marker"
-    version = "1.2.0"
+    version = "1.3.0"
     stage = 5
     frame = "repo"
     consumes = needs("git.commit") + optional("github.pull_request")
@@ -146,7 +145,8 @@ class SignalAiMarker(Thinker):
             payload = commit.payload
             sha = payload["sha"]
             trailer = _marker("\n".join(payload["trailers"]), phrases=False)
-            message = _marker(f"{payload['subject']}\n{payload['body']}")
+            # the whole message: a credit may stand after the first 2,000 characters (docs/adr/0220)
+            message = _marker(f"{payload['subject']}\n{payload['body']}{payload.get('body_rest', '')}")
             match = trailer or message or _bot(payload["author_name"], "User")
             if match:
                 self._emit(ctx, f"commit:{sha[:12]}", subject("commit", sha), payload["author_date"],

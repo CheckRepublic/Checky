@@ -114,6 +114,22 @@ def test_an_earlier_snapshot_leaves_out_later_decisions(shop_config, board):
     assert later_id in by_frame[frame_key(runner, "head")] and later_id not in by_frame[frame_key(runner, "t0")]
 
 
+def test_a_decision_later_on_the_day_of_the_snapshot_is_later():
+    from checky.thinkers.topic_cluster import _later
+
+    snapshot = "2026-06-28T19:18:44Z"
+    assert _later("2026-06-28T19:21:06Z", snapshot) and not _later("2026-06-28T19:18:44Z", snapshot)
+    assert not _later("2026-06-28T21:00:00+02:00", snapshot)  # 19:00 UTC
+    # a date without a time counts by the day
+    assert not _later("2026-06-28", snapshot) and _later("2026-06-29", snapshot)
+
+
+def test_the_prompt_keeps_separate_things_apart():
+    from checky.thinkers.topic_cluster import SYSTEM
+
+    assert "Two cycles are two cycles" in SYSTEM and "draft decision" in SYSTEM
+
+
 def test_cluster_takes_at_most_six_topics(shop_config, board):
     def answer(purpose, text, data):
         member = json.loads(text)["notes"][0]["id"]
