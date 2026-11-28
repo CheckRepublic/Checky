@@ -221,12 +221,12 @@ class Runner:
         self.git.close()
         return self.report
 
-    def _record_cap(self, thinker: Thinker, frame: Frame) -> None:
-        """The cap of findings per detector that a run worked with, kept with the thinker and the frame of the
-        run. The export reads it for the runs behind the findings it shows. A run that is skipped because
-        its input is unchanged keeps the cap of the run that wrote its findings (docs/adr/0224)."""
+    def _record_cap(self, run_id: str) -> None:
+        """The cap of findings per detector that a run worked with, kept under the id of the run. The export
+        reads it for the runs behind the findings it shows. A run that is selected again because its input
+        came back has its own entry, and a run that is skipped keeps the one it has (docs/adr/0224)."""
         runs = dict((self.board.get_meta("limits") or {}).get("runs") or {})
-        runs[f"{thinker.id}|{frame.key}"] = self.repo.limit("max_candidates_per_detector", 40)
+        runs[run_id] = self.repo.limit("max_candidates_per_detector", 40)
         self.board.set_meta("limits", {"runs": runs})
 
     def _gather(self, thinker: Thinker, frame: Frame) -> dict[str, list[Note]] | None:
@@ -322,7 +322,7 @@ class Runner:
             output_ids=sorted({n.id for n in accepted} | (set(ctx.kept) if shown else set())),
             rejected=[r.to_json() for r in rejected], error=error)
         if shown and "finding.candidate" in thinker.produces:
-            self._record_cap(thinker, frame)
+            self._record_cap(run_id)
         line = {"thinker": thinker.id, "frame": frame.label, "status": status, "notes": len(accepted) + len(ctx.kept),
                 "rejected": len(rejected), "seconds": round(time.monotonic() - t0, 2),
                 "input_tokens": ctx.input_tokens, "output_tokens": ctx.output_tokens,
