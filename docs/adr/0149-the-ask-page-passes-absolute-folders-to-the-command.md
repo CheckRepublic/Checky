@@ -10,7 +10,7 @@ Accepted. Refines 0108.
 
 ## Context
 
-The ask page starts `uv run checky ask` in the repository root (0108). The dashboard itself runs in `dashboard/`. A relative `CHECKY_RESULTS_DIR`, for example `./sample-results`, names one folder for the dashboard and another for the command, so the command would write the answer where the page does not read. The first run against a real board also failed with "not a Git repository": the command resolves the snapshots from the clone and needs `CHECKY_REPOS` or `CHECKY_DATA`.
+The ask page starts `uv run checky ask` in the repository root (0108). The dashboard itself runs in `dashboard/`. A relative `CHECKY_RESULTS_DIR`, for example `./sample-results`, names one folder for the dashboard and another for the command, so the command would write the answer where the page does not read. The first run against a real board also failed with "not a Git repository": the runner still opens the clone and needs `CHECKY_REPOS` or `CHECKY_DATA`.
 
 ## Decision
 

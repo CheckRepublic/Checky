@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import { rememberResult, runAsk, type AskUsage } from "@/lib/ask";
 import { cleanQuestion, questionProblem } from "@/lib/askLimits";
+import { limitAsk } from "@/lib/askThrottle";
 import { listRepos } from "@/lib/board";
 import { parsePersona, withPersona } from "@/lib/persona";
 
@@ -31,7 +32,8 @@ export async function askQuestion(repo: string, _previous: AskState, form: FormD
     return { error: "This repository is not in the export.", text, usage: null };
   }
 
-  const result = await runAsk(repo, text, persona);
+  const result = await limitAsk(repo, () => runAsk(repo, text, persona));
+  if (typeof result === "string") return { error: result, text, usage: null };
   if (result.error !== null || !result.answer) {
     return { error: result.error ?? "The command returned no answer.", text, usage: result.usage };
   }

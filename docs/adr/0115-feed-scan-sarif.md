@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. Revised by 0162.
 
 ## Date
 
@@ -25,17 +25,13 @@ It writes no line numbers for lock files.
   The level mapping is a convention of ours, not part of SARIF.
 - Package and advisory: the `Package '<name>' is vulnerable to` message of osv-scanner gives `package`, and the rule id is
   then the `advisory`; other tools give them through the result or rule properties `package` and `advisory`, or not at all.
-- Path: a `file://` URI is made relative to the repo root, so no local path reaches the board or the export.
-- Order and cap: findings are deduplicated on tool, rule, path, line and package, sorted by severity, path, rule, line,
-  and only then cut to 2000. The log line says how many were dropped.
-- Locator: `{path, commit of the head snapshot, start, end}`; `start` and `end` only when the tool gives a line.
-  `valid_from` is the head snapshot date. The summary names the tool, rule, severity, package and path.
+- Paths, revisions, result filtering and duplicate selection follow 0162. Findings are sorted by severity before
+  the cap of 2000. The log states how many were dropped.
 - A file that is not JSON is recorded as refused.
 
 ## Consequences
 
-- The scan describes the clone's working tree, which may differ from the head commit. The locator says head.
-- Findings without a path (rare) have the repo as subject.
+- Findings without a verified path have the repo as subject.
 
 ## Alternatives rejected
 

@@ -22,16 +22,19 @@ def relevance(note: Note, as_of: str) -> float:
     """How much a note counts at ``as_of``, 0..weight.
 
     Events fade with the half-life of their kind. States and decisions do not fade: they hold
-    until something supersedes them. A note that only becomes valid after ``as_of`` counts 0.
+    until something supersedes them. A note outside the validity period or with an invalid time counts 0.
     """
     spec = kinds.get(note.kind)
     weight = spec.weight if spec else 1.0
     if note.status in ("superseded", "rejected"):
         return 0.0
-    age_days = (_parse(as_of) - _parse(note.valid_from)).total_seconds() / 86400
-    if age_days < 0:
+    try:
+        moment = _parse(as_of)
+        age_days = (moment - _parse(note.valid_from)).total_seconds() / 86400
+        expired = note.time_model != "event" and note.valid_to and _parse(note.valid_to) < moment
+    except ValueError:
         return 0.0
-    if note.valid_to and _parse(note.valid_to) < _parse(as_of) and note.time_model != "event":
+    if age_days < 0 or expired:
         return 0.0
     if spec is None or spec.time_model != "event" or not spec.half_life_days:
         return weight

@@ -61,7 +61,7 @@ export function AskForm({ repo }: { repo: string }) {
           <span>{state.error}</span>
           {state.usage && state.usage.input_tokens + state.usage.output_tokens > 0 ? (
             <span className={styles.errorUsage}>
-              The attempt used {formatInt(state.usage.input_tokens)} input and {formatInt(state.usage.output_tokens)} output tokens, {formatCost(state.usage.cost_usd)}.
+              The whole ask run used {formatInt(state.usage.input_tokens)} input and {formatInt(state.usage.output_tokens)} output tokens, {formatCost(state.usage.cost_usd)}. It may have rebuilt earlier answers.
             </span>
           ) : null}
           <span className={styles.errorNext}>Earlier answers below can still be read.</span>

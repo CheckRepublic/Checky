@@ -169,7 +169,7 @@ is always up to date. An answer is **fresh** while every note it shows is curren
 them is replaced, the answer is **stale**, and the next run of `answer.agent` builds a new one.
 The old answer stays on the board but is not current any more. When the notes it shows are current
 again, it is kept again and no model is asked. In the export an answer is stale
-when a note it names has `"current": false`.
+when a note it names has `"current": false`. The ask page links to replaced evidence and marks historical finding rows.
 
 An answer is kept or reused only when the same version of the thinker wrote it with the same models
 (`input_key`). After a switch from `fake` to `live`, or to another model, every question is answered again.
@@ -189,7 +189,7 @@ How `answer.agent` works, for every question without a fresh answer, newest ques
 Retrieval (`retrieve.find`) uses no model and no embeddings. The order is fixed: notes whose
 subject is a module, file, persona, decision or rule named in the question, then full-text hits
 on the summaries, then notes one or two relations away. Inside each group: relevance at `as_of`,
-then the newer note, then the id.
+then the newer note, then the id. Exact matches put ranked findings first, newest snapshot and best rank first.
 
 ## `checky ask`
 
@@ -200,7 +200,10 @@ uv run checky ask <repo> "<text>" [--persona cto|developer|newcomer|architect] [
 
 The command writes the question as a note of kind `question` (thinker `ask.cli`, `valid_from` is
 the time of asking), runs `answer.agent`, writes the export again unless `--no-export`, and prints.
-The exit code is 0 also when no answer could be built. Then `error` says why.
+The command requires an existing board with a completed analysis of this repository. It reads that
+analysis's recorded frames and waits for any other writer of the board to finish. Exit code 3 means
+the analysis is missing. An invalid date exits with code 2 before writing. Exit code 0 also covers
+a question that was recorded but could not be answered. The output's `error` says why.
 
 Current notes are the output of the last run per thinker. So every run of `ask.cli` keeps the
 questions typed before: its output is the earlier typed questions plus the new one.

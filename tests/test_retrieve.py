@@ -17,7 +17,8 @@ def test_finds_by_module_name_first(shop_config, board):
     found = find(board, "What is wrong in Billing?")
     exact = [n for n in found if about(n, "module", "billing")]
     assert len(exact) == 8 and found[:8] == exact  # per snapshot: two metrics, the cycle and its rank
-    assert [n.valid_from for n in exact] == [HEAD] * 4 + [T0] * 4  # equal relevance: the newer snapshot first
+    assert [n.kind for n in exact[:2]] == ["finding.ranked"] * 2
+    assert [n.valid_from for n in exact] == [HEAD, T0, *([HEAD] * 3), *([T0] * 3)]
     rest = found[8:]
     assert rest and not any(about(n, "module", "billing") for n in rest)  # reached over relations
     assert [n.level for n in rest] == sorted((n.level for n in rest), reverse=True)  # E2 before E0
@@ -80,3 +81,12 @@ def test_the_order_is_stable(shop_config, board, tmp_path):
     assert len(find(board, "billing", limit=5)) == 5
     assert find(board, "billing", limit=5) == find(board, "billing")[:5]
     other.close()
+
+def test_named_module_keeps_its_top_ranked_findings_when_direct_hits_fill_the_limit(shop_config, board):
+    run_stubs(shop_config, board)
+    for scope in (None, "module:orders"):
+        found = find(board, "What does the orders module depend on?", scope=scope, limit=2)
+        assert [(n.kind, n.valid_from, n.payload.get("rank")) for n in found] == [
+            ("finding.ranked", HEAD, 1), ("finding.ranked", HEAD, 2),
+        ]
+        assert all(about(n, "module", "orders") for n in found)
