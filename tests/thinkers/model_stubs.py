@@ -127,12 +127,13 @@ class Drift(Thinker):
         self.changepoints = changepoints
 
     def fingerprint(self, ctx):
-        return self.changepoints
+        return [DRIFT_ITEMS, CHANGEPOINTS if self.changepoints else []]
 
     def run(self, ctx):
         root = ctx.emit(root_note())
         commits = {"from_commit": ctx.frame.commit_from, "to_commit": ctx.frame.commit}
-        items = [ctx.emit(ctx.note("drift.item", item["title"] + ".", [subject("module", m) for m in item["modules"]],
+        items = [ctx.emit(ctx.note("drift.item", item["title"] + ".",
+                                   [subject("module", m) for m in item["modules"]] or [subject("repo", ctx.repo.name)],
                                    {**item, **commits}), sources=[root]) for item in DRIFT_ITEMS]
         for cp in CHANGEPOINTS if self.changepoints else []:
             ctx.emit(ctx.note("drift.changepoint", f"Changepoint: {cp['title']}.",

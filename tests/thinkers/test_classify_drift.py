@@ -2,8 +2,13 @@ from __future__ import annotations
 
 import json
 
-from checky.thinkers.classify_drift import ClassifyDrift, names_module
+from checky.board.model import Note, subject
+from checky.export import build_manifest
+from checky.llm.gateway import ModelUnavailable
+from checky.runner.manifest import Thinker
+from checky.thinkers.classify_drift import ClassifyDrift, decisions_for, names_module
 
+from . import model_stubs
 from .model_stubs import (
     ADR_API,
     ADR_BILLING,
@@ -14,10 +19,12 @@ from .model_stubs import (
     Gateway,
     adr,
     frame_key,
+    root_note,
     run_record,
     run_thinkers,
     sources_of,
 )
+from .test_drift_changepoint import quarterly
 
 
 def verdicts_by_title(board):
@@ -64,9 +71,15 @@ def test_other_models_ask_again_but_a_verdict_without_a_model_stays_the_same_not
     assert run_record(board, "classify.drift", board.notes("drift.verdict")[0].frame)["rejected"] == []
 
 
+def oppose_cycle(purpose, text, data):
+    if "cycle between billing and orders" in text:
+        return {**data, "against_decision_0": {"noul": 0.7}}
+    return data
+
+
 def test_classify_asks_with_the_changes_and_decisions_of_the_modules(shop_config, board):
     shop_config.limits["classify_top_n"] = 3
-    gateway = Gateway()
+    gateway = Gateway(answer=oppose_cycle)
     run_thinkers(shop_config, board, [Drift(), Changes(), Decisions(ADR_API, ADR_BILLING), ClassifyDrift()], gateway)
     assert gateway.count("classify.drift") == 3  # the three largest items
     verdicts = verdicts_by_title(board)
@@ -99,7 +112,7 @@ def test_classify_asks_with_the_changes_and_decisions_of_the_modules(shop_config
 
 
 def test_drift_against_a_draft_decision_is_marked(shop_config, board):
-    run_thinkers(shop_config, board, [Drift(), Decisions(ADR_DRAFT), ClassifyDrift()])
+    run_thinkers(shop_config, board, [Drift(), Decisions(ADR_DRAFT), ClassifyDrift()], Gateway(answer=oppose_cycle))
     cycle = verdicts_by_title(board)["New module cycle between billing and orders"]
     assert cycle.payload["verdict"] == "against_goal" and cycle.payload["against_derived_adr"] is True
     # an item no decision names stays without a model call
@@ -192,3 +205,131 @@ def test_against_needs_a_clear_answer_above_intended(shop_config, board):
     verdicts = verdicts_by_title(board)
     assert verdicts["New module cycle between billing and orders"].payload["verdict"] == "intended"
     assert verdicts["New usage: billing uses orders"].payload["verdict"] != "against_goal"
+
+
+def test_decisions_respect_time_on_the_end_day():
+    item = Note(kind="drift.item", summary="Billing cycle", subject=[subject("module", "billing")],
+                payload={"type": "cycle_added", "modules": ["billing"]}, valid_from="2026-10-05")
+
+    def decision(date, origin="derived"):
+        return Note(kind="adr", summary=date, subject=[subject("module", "billing")],
+                    payload=adr(date, "Billing", date, "Keep billing independent.", origin=origin), valid_from=date)
+
+    documented = decision("2026-10-05", "documented")
+    past = decision("2026-10-05T08:00:00Z")
+    future = decision("2026-10-05T18:00:00Z")
+
+    assert decisions_for(item, [future, documented, past], "2026-10-05T09:00:00Z") == [documented, past]
+
+
+def test_classify_keeps_a_lower_ranked_verdict_when_the_first_call_stops(shop_config, board, monkeypatch):
+    new, old = model_stubs.DRIFT_ITEMS[:2]
+    unknown = {**model_stubs.DRIFT_ITEMS[-1], "modules": ["unrelated"]}
+    monkeypatch.setattr(model_stubs, "DRIFT_ITEMS", [old])
+    thinkers = [Drift(), Changes(), ClassifyDrift()]
+    run_thinkers(shop_config, board, thinkers)
+    (earlier,) = board.notes("drift.verdict")
+
+    def unavailable(purpose, text, data):
+        assert json.loads(text)["drift"]["title"] == new["title"]
+        raise ModelUnavailable("service stopped")
+
+    monkeypatch.setattr(model_stubs, "DRIFT_ITEMS", [new, old, unknown])
+    gateway = Gateway(answer=unavailable)
+    runner = run_thinkers(shop_config, board, [Drift(), Changes(extra=True), ClassifyDrift()], gateway)
+    assert gateway.count("classify.drift") == 1
+    assert run_record(board, "classify.drift", frame_key(runner, "t0..head"))["status"] == "partial"
+    verdicts = verdicts_by_title(board)
+    assert verdicts[old["title"]].id == earlier.id
+    assert verdicts[unknown["title"]].payload["verdict"] == "goal_unknown"
+
+
+def test_module_rename_uses_old_and_new_modules_for_context(shop_config, board, monkeypatch):
+    rename = {"type": "metric_delta", "title": "Modules renamed", "magnitude": 1.0, "modules": [],
+              "measures": {"metric": "repo.modules", "added_modules": ["payments"], "removed_modules": ["billing"]}}
+    change = {**model_stubs.CHANGES[0], "title": "Rename billing to payments", "modules": ["billing", "payments"]}
+    monkeypatch.setattr(model_stubs, "DRIFT_ITEMS", [rename])
+    monkeypatch.setattr(model_stubs, "CHANGES", [change])
+    gateway = Gateway()
+    run_thinkers(shop_config, board, [Drift(), Changes(), ClassifyDrift()], gateway)
+    (call,) = gateway.calls
+    state = json.loads(call["text"])
+    assert state["changes"][0]["title"] == change["title"]
+    assert state["drift"]["modules"] == ["billing", "payments"]
+    assert verdicts_by_title(board)["Modules renamed"].payload["verdict"] == "intended"
+
+
+def test_api_coverage_is_neither_classified_nor_counted(shop_config, board, monkeypatch):
+    coverage = {"type": "api_path_unresolved", "title": "Endpoint path not resolved", "direction": "neutral",
+                "magnitude": 0, "modules": ["orders"], "measures": {"count_before": 2, "count_after": 2}}
+    monkeypatch.setattr(model_stubs, "DRIFT_ITEMS", [*model_stubs.DRIFT_ITEMS, coverage])
+
+    gateway = Gateway()
+    runner = run_thinkers(shop_config, board, [Drift(), Changes(), ClassifyDrift()], gateway)
+
+    assert gateway.count("classify.drift") == 4
+    assert coverage["title"] not in verdicts_by_title(board)
+    items = board.notes("drift.item")
+    assert any(n.payload["type"] == coverage["type"] for n in items)
+    manifest = build_manifest(shop_config, board, runner.frames, {n.id: n for n in items})
+    pair = frame_key(runner, "t0..head")
+    assert manifest["drift_totals"][pair] == {"new_usage": 2, "cycle_added": 1, "metric_delta": 1}
+    assert manifest["drift_directions"][pair] == {"neutral": 2, "worse": 1, "better": 1}
+
+
+def test_fake_does_not_claim_a_cycle_breaks_an_unrelated_decision(shop_config, board):
+    timestamps = adr("0008", "Billing time zone", "2024-09-01", "Billing timestamps must be UTC.", ("billing",))
+    run_thinkers(shop_config, board, [Drift(), Decisions(timestamps), ClassifyDrift()])
+    cycle = verdicts_by_title(board)["New module cycle between billing and orders"]
+    assert cycle.payload["verdict"] == "goal_unknown"
+    assert cycle.payload["probabilities"]["against_decision_0"] < 0.7
+
+
+def test_metric_state_shows_when_values_moved_and_changes_merged(shop, board):
+    class Metrics(Thinker):
+        id, type, level, stage, frame, detail = "stub.metrics", "feeder", 1, 2, "snapshot", "all"
+        produces = ("module.map", "metric.value")
+
+        def __init__(self, value):
+            self.value = value
+
+        def fingerprint(self, ctx):
+            return self.value if ctx.frame.label == "2025-07" else None
+
+        def run(self, ctx):
+            values = {"t0": 2, "2025-07": self.value, "head": 1}
+            if ctx.frame.label not in values:
+                return
+            root = ctx.emit(root_note())
+            for metric, module, value in (("module.fan_out", "inventory", values[ctx.frame.label]),
+                                          ("module.fan_in", "inventory", 50),
+                                          ("module.fan_out", "orders", 60)):
+                ctx.emit(ctx.note("metric.value", f"{metric} of {module}.", [subject("module", module)],
+                                  {"metric": metric, "scope": "module", "value": value,
+                                   "commit": ctx.frame.commit}), sources=[root])
+
+    cfg = quarterly(shop)
+    gateway = Gateway()
+    runner = run_thinkers(cfg, board, [Metrics(5), Changes(), Drift(), ClassifyDrift()], gateway)
+    title = "Fan-out of inventory fell from 2 to 1"
+    (call,) = [call for call in gateway.calls if title in call["text"]]
+    state = json.loads(call["text"])
+    pair = next(frame for frame in runner.frames if frame.label == "t0..head")
+    dates = {"t0": 2, "2025-07": 5, "head": 1}
+    assert state["drift"]["series"] == [
+        {"label": frame.label, "date": frame.date, "value": dates.get(frame.label)}
+        for frame in runner.frames if frame.type == "snapshot" and pair.date_from <= frame.date <= pair.date
+    ]
+    assert [change["merged"] for change in state["changes"]] == ["2025-06-16"]
+    assert "shows when the metric moved" in call["questions"]["intended"]["instructions"]
+
+    before = verdicts_by_title(board)
+    gateway.calls.clear()
+    run_thinkers(cfg, board, [Metrics(8), Changes(), Drift(), ClassifyDrift()], gateway)
+    (retry,) = gateway.calls
+    assert json.loads(retry["text"])["drift"]["title"] == title
+    after = verdicts_by_title(board)
+    assert before[title].payload["verdict"] == after[title].payload["verdict"] == "intended"
+    assert {key: note.id for key, note in before.items() if key != title} == {
+        key: note.id for key, note in after.items() if key != title
+    }

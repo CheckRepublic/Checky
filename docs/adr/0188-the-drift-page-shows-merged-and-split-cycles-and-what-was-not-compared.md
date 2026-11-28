@@ -17,10 +17,9 @@ side was printed as "?".
 ## Decision
 
 - Merged and split cycles are rows of the cycle table, with the number of cycles before and after. In the
-  module graph a merged cycle marks its modules like a new cycle. A split marks only the modules that left
-  every cycle.
+  module graph a merged cycle marks its modules like a new cycle. A split or shrink marks only the modules that left (0209).
 - `api_path_unresolved` is one sentence under the endpoint table: how many entries of each snapshot were left
-  out of the comparison, with a link to the note.
+  out of the comparison, with a link to the note. It is absent from the ranked differences and their totals (0205).
 - A side without a value reads "not defined".
 
 ## Consequences

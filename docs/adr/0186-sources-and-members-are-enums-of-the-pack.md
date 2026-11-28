@@ -19,7 +19,7 @@ outside the pack afterwards. The pull request numbers a draft may cite were not 
   (adr.retro) and `members` (topic.cluster), with at least one item. Structured output then cannot name another note.
 - adr.retro lists the pull request numbers (`pull_requests`) and the issue numbers (`issues`) of its pack in
   the request, and asks for "PR #123" and "issue #123".
-- Before emitting, both run the check of the gate (`check_references`, 0180; for topics also 0181) and ask once
+- Before emitting, both run the check of the gate (`check_references`, 0180; also 0181 for topics and 0200 for drafts) and ask once
   more with the reason when it fails. A second failure is recorded with `ctx.reject`. A refused call costs only
   its own changepoint or snapshot.
 - The thinkers still check membership themselves, because a gateway without structured output (fake, proxy)

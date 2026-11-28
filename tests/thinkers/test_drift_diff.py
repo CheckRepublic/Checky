@@ -280,6 +280,19 @@ def test_removing_the_last_dependency_keeps_its_magnitude_above_the_light_floor(
     assert item["magnitude"] >= T["drift_light_min_magnitude"]
 
 
+def test_fan_in_and_fan_out_keep_the_size_of_the_last_edge():
+    modules = {"a": 1, "b": 1}
+    counts = {("module.fan_out", "a"): 1, ("module.fan_in", "b"): 1}
+    old = with_metrics(side(modules, {("a", "b"): 3}), {}, counts)
+    new = with_metrics(side(modules, {}), {}, dict.fromkeys(counts, 0))
+
+    items = metric_items(old, new, T, "Between x and y")
+
+    assert {item["measures"]["metric"]: item["magnitude"] for item in items} == {
+        "module.fan_in": 1.0, "module.fan_out": 1.0,
+    }
+
+
 def test_an_edge_that_points_to_other_files():
     modules = {"exercise": 1, "text": 1}
     old = side(modules, {("exercise", "text"): 2}, {("exercise", "text"): {

@@ -37,7 +37,7 @@ _PEEK = re.compile(r'^\s*["\']?(openapi|swagger)["\']?\s*:', re.MULTILINE)
 
 class FeedDocs(Thinker):
     id = "feed.docs"
-    version = "1.1.0"
+    version = "1.2.0"
     type = "feeder"
     level = 0
     stage = 3
@@ -238,12 +238,14 @@ def _clean_title(title: str) -> str:
 
 
 def normalise_status(text: str) -> str:
-    low = re.sub(r"[^a-z ]", " ", text.lower())
-    for word, status in (("supersed", "superseded"), ("deprecat", "superseded"), ("obsolete", "superseded"),
-                         ("reject", "rejected"), ("propos", "proposed"), ("draft", "proposed"), ("pending", "proposed"),
-                         ("discussion", "proposed")):
-        if word in low:
-            return status
+    leading = re.search(r"[a-z]+", re.sub(r"<[^>]*>", "", text.lower()))
+    first = leading.group() if leading else ""
+    if first in {"superseded", "deprecated", "obsolete"}:
+        return "superseded"
+    if first == "rejected":
+        return "rejected"
+    if first in {"proposed", "draft", "pending", "discussion"}:
+        return "proposed"
     return "accepted"
 
 

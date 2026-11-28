@@ -15,7 +15,7 @@ the measured drift, especially for endpoint changes.
 
 ## Decision
 
-Count all current drift items in the manifest before detail limits apply. Use the pair frame key
+Count measured drift items in the manifest before detail limits apply. Leave coverage notes out (0205). Use the pair frame key
 for `drift_totals` by item type and `drift_directions` by direction. Keep the detail selection and
 `not_exported` rules. The Drift and Bonus pages use the manifest counts and state how many rows
 are shown when lists are shorter. Per-module endpoint counts describe the exported items.
