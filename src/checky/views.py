@@ -9,13 +9,17 @@ docs/views.md is the reference. The dashboard implements the same queries in Typ
 
 from __future__ import annotations
 
+import dataclasses
+import functools
+import inspect
 import re
+import typing
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from typing import Any
 
 from checky import kinds
-from checky.board.gate import check_code_mentions, check_references, note_text
+from checky.board.gate import _COUNTED, check_code_mentions, check_references, note_text
 from checky.board.model import Frame, Note
 from checky.board.relevance import upper_bound
 
@@ -65,6 +69,49 @@ def _unit(word: str, attached: bool) -> str:
     return _UNITS.get(word.lower(), word if attached else "")
 
 
+# "N times" is a multiplier ("44.9 times the median", "22 times as many") only before one of these words. Before the
+# end of a clause or a word of frequency ("22 times a day", "22 times, at t0") it is a count without a unit. Before
+# any other word it is "times", which only the same wording vouches for (docs/adr/0245).
+_COMPARE = frozenset(("the", "as", "more", "larger", "bigger", "higher", "greater", "smaller", "lower", "less",
+                      "fewer", "faster", "slower", "longer", "shorter", "that", "what", "its", "their", "a", "an"))
+_FREQUENCY = frozenset(("per", "each", "every", "in", "at", "on", "over", "during", "since", "before",
+                        "after", "across", "within", "between", "by", "and", "or", "from", "to",
+                        "for", "so", "until", "while", "when", "out", "of"))
+_ADVERBS = frozenset(("altogether", "overall", "already", "now", "today", "since", "so", "total", "again", "too",
+                      "alone", "together", "then", "there", "here", "still", "yet", "ago"))
+_AS_COMPARE = frozenset(("many", "much", "often", "large", "big", "high", "long", "fast", "slow", "few", "little",
+                         "frequently", "likely", "complex", "deep", "wide", "old", "costly", "expensive", "heavy"))
+_POINTING = frozenset(("previous", "last", "next", "same", "following", "first", "whole", "entire", "single",
+                       "preceding", "prior"))
+# Words of a period: "22 times a day" and "22 times the previous day" count, "22 times the median" compares
+_PERIOD = frozenset(("day", "days", "week", "weeks", "month", "months", "year", "years", "hour", "hours", "minute",
+                     "minutes", "quarter", "quarters", "night", "morning", "evening", "sprint", "release", "run",
+                     "build", "deploy", "time"))
+
+
+def _times_unit(text: str, end: int) -> str | None:
+    """The unit of "N times" after the digits ending at ``end``, or None when no "times" follows.
+
+    "x" before a comparison ("the median", "as many", "a typical module"), "" for a count (the end of a clause,
+    a word of frequency, or a period within the next words: "a day", "the previous day"), else "times"."""
+    found = re.match(r"[ \u00a0]times\b((?:[ \u00a0]+[A-Za-z']+){0,3})", text[end:], re.IGNORECASE)
+    if not found:
+        return None
+    following = [w.lower().removesuffix("'s") for w in found.group(1).split()]
+    if not following or following[0] in _FREQUENCY:
+        return ""
+    if following[0] == "as" and not (following[1:2] and following[1] in _AS_COMPARE) and "as" not in following[2:3]:
+        return ""  # "22 times as the queue grew": "as" starts a clause of time
+    if following[0] in _COMPARE:
+        # "a day", "the previous day": a period right after the article, or after a word that points at one
+        period = following[1:2] and following[1] in _PERIOD or (
+            following[1:2] and following[1] in _POINTING and following[2:3] and following[2] in _PERIOD)
+        return "" if period else "x"
+    if following[0].endswith("ly") or following[0] in _ADVERBS:
+        return ""  # "changed 29 times recently"
+    return "times"
+
+
 def numbers(text: str) -> list[tuple[str, str]]:
     """Every number of a text with its unit, or "" when it has none.
 
@@ -74,7 +121,7 @@ def numbers(text: str) -> list[tuple[str, str]]:
     unit of measure ("23 commits") is no unit. A commit hash that starts with digits is no number. Digits
     grouped by thousands are one number, returned without the commas ("1,200" as "1200"). A sign directly
     before the quantity stays in front of the value ("-1200", "+5")."""
-    return [(value, unit) for _, value, unit in _quantities(text)]
+    return [(value, unit) for _, value, unit, _ in _quantities(text)]
 
 
 # A change that a note recorded with its direction: the payload field "delta", as the flattened text holds it
@@ -82,40 +129,354 @@ _DELTA = re.compile(r"^\w*delta\w*:(-?\d+(?:\.\d+)?)$", re.MULTILINE | re.IGNORE
 _RISE = r"increas(?:e|ed|es|ing)|rose|ris(?:e|es|en|ing)|grew|grow(?:s|n|ing)?|climb(?:ed|s)?|gain(?:ed|s)?|up|higher"
 _FALL = (r"decreas(?:e|ed|es|ing)|fell|fall(?:s|en|ing)?|drop(?:ped|s)?|shrank|shrink(?:s)?|declin(?:e|ed|es)|"
          r"reduc(?:e|ed|es)|lost|down|lower")
-_DIRECTION = re.compile(rf"\b(?:({_RISE})|({_FALL}))\s+by\s+(?:about\s+|around\s+|roughly\s+|nearly\s+)?$", re.IGNORECASE)
+_APPROX = r"(?:about\s+|around\s+|roughly\s+|nearly\s+|almost\s+)?"
+# "rose by 12", "a rise of 12", "an increase of 12": the number that follows is the size of the change
+_DIRECTION = re.compile(rf"\b(?:({_RISE})|({_FALL}))\s+(?:\w+ly\s+)?by\s+{_APPROX}$|\ba[n]?\s+(?:(rise|increase|gain|growth)|"
+                        rf"(drop|fall|decline|decrease|reduction|loss))\s+of\s+{_APPROX}$", re.IGNORECASE)
+# "fell 38%", "rose 5 percent": a verb of direction directly before a percentage
+_DIRECTION_SHORT = re.compile(rf"\b(?:({_RISE})|({_FALL}))\s+{_APPROX}$", re.IGNORECASE)
+# "rose from 32 to 20": a verb of change directly before "from"
+_CHANGE_VERB = re.compile(rf"\b(?:({_RISE})|({_FALL}|cut)|went|moved|changed|shifted|goes|go|grown)\s+(?:\w+ly\s+)?$",
+                          re.IGNORECASE)
+# Words of a clause that name no measure
+_STOP = frozenset((
+    "the", "a", "an", "of", "in", "at", "on", "for", "to", "from", "between", "and", "or", "its", "their", "this",
+    "that", "these", "those", "number", "count", "total", "amount", "it", "they", "there", "which", "while", "since",
+    "by", "with", "as", "has", "have", "had", "overall", "repo", "repository", "so", "then", "also", "both", "all",
+    "is", "was", "were", "are", "been", "be", "here", "now", "over", "time", "period", "head", "snapshot", "saw",
+    "we", "our", "you", "your", "much", "many", "some", "who", "what", "where", "how", "measured", "value",
+    "however", "though", "also", "still", "only", "just", "even", "sharply", "slightly", "strongly", "clearly"))
+_PREPOSITIONS = frozenset(("of", "between", "in", "at", "for", "from", "across", "inside", "within", "among", "into"))
+# The words that name a metric of Checky (kinds/stage2.py, MetricValue), by the name after its scope. Each set is
+# one word the text must use. A metric that is not listed needs every word of its name.
+_METRIC_WORDS: dict[str, tuple[frozenset[str], ...]] = {
+    "fan_in": (frozenset(("fanin", "incoming", "dependent")),),
+    "fan_out": (frozenset(("fanout", "outgoing")),),
+    "instability": (frozenset(("instability", "unstable", "stability")),),
+    "loc": (frozenset(("loc", "line", "code", "codebase")),),
+    "files": (frozenset(("file",)),),
+    "in_cycle": (frozenset(("cycle",)),),
+    "complexity": (frozenset(("complexity", "decision")),),
+    "churn_12m": (frozenset(("churn",)),),
+    "modules": (frozenset(("module",)),),
+    "module_edges": (frozenset(("edge", "dependency")),),
+    "cross_module_refs": (frozenset(("reference", "ref", "import", "coupling")),),
+    "cycle_count": (frozenset(("cycle",)),),
+    "file_cycle_count": (frozenset(("file",)), frozenset(("cycle",))),
+    "resolution_rate": (frozenset(("resolution",)),),
+}
+# The counted thing of a metric: "23" of repo.module_edges is 23 edges, not 23 modules
+_METRIC_NOUN = {"fan_in": "module", "fan_out": "module", "loc": "line", "files": "file", "churn_12m": "commit",
+                "modules": "module", "module_edges": "edge", "cross_module_refs": "reference", "cycle_count": "cycle",
+                "file_cycle_count": "cycle"}
 
 
-def direction_problem(text: str, haystack: str) -> str | None:
-    """A text that says "rose by N" or "fell by N" needs one change of that size and direction in its notes.
+def _stem(word: str) -> str:
+    word = word.lower()
+    if word in ("prs", "pr"):
+        return "pr"
+    if word.endswith("ies") and len(word) > 4:
+        return word[:-3] + "y"
+    if word.endswith("sses") or word.endswith("xes"):
+        return word[:-2]
+    return word[:-1] if word.endswith("s") and not word.endswith("ss") and len(word) > 3 else word
 
-    A change is what a note records with a sign: the payload field ``delta`` and every quantity written with
-    "+" or "-" ("-38%", "+2%"). A value before or after a change is no change: "20" in "fell from 32 to 20"
-    does not vouch for "by 20". When the notes hold a rise and a fall of the same size, the sentence could
-    mean either, and it is refused too. Only the wording with "by" is read."""
-    changes = {(float(value), unit) for value, unit in numbers(haystack) if value[0] in "+-"}
-    changes |= {(float(value), "") for value in _DELTA.findall(haystack)}
-    for start, number, unit in _quantities(text):
-        said = _DIRECTION.search(text[max(0, start - 40):start])
+
+def _tokens(text: str) -> list[str]:
+    """The words of a text in one form: "fan-in", "fan in" and "fan_in" are "fanin"; "Module edges" are
+    "module", "edge"."""
+    text = re.sub(r"\bfan[-_ ]?(in|out)\b", r"fan\1", text, flags=re.IGNORECASE).replace("_", " ")
+    return [_stem(word) for word in re.findall(r"[A-Za-z]+", text)]
+
+
+def _words(text: str) -> set[str]:
+    return {w for w in _tokens(text) if w not in _STOP and len(w) > 1}
+
+
+def _metric_groups(metric: str) -> tuple[frozenset[str], ...]:
+    name = metric.split(".")[-1]
+    return _METRIC_WORDS.get(name) or tuple(frozenset((w,)) for w in _words(name))
+
+
+@dataclass(frozen=True)
+class _Change:
+    """A change that a note records: its size and unit, the metric it belongs to (the word sets of the metric, or
+    empty), the subjects of its note, the words of the measurement it belongs to (its sentence, or the key of a
+    payload pair: "commits" of "commits_before"), and its values before and after, if it has them."""
+
+    value: float
+    unit: str
+    metric: tuple[frozenset[str], ...]
+    subjects: frozenset[str]
+    words: frozenset[str]
+    pair: tuple[float, str, float, str] | None = None
+    keyed: bool = False  # a pair under keys that name its measurement ("commits_before")
+    edge: tuple[str, str] | None = None  # the dependency a drift item measures, from src to dst
+
+
+def _decimals(text: str, start: int) -> tuple[int, int]:
+    """The decimal places of the two values of the "from A to B" at ``start``."""
+    found = re.search(r"from\s+\S*?([-+]?\d[\d,]*(?:\.(\d+))?)\S*\s+(?:[A-Za-z%]+\s+)?to\s+\D{0,4}\d[\d,]*(?:\.(\d+))?",
+                      text[start:])
+    return (len(found.group(2) or ""), len(found.group(3) or "")) if found else (6, 6)
+
+
+def _from_to(text: str) -> list[tuple[int, float, str, float, str, str]]:
+    """Every "from A to B" of a text: position, the two values with their units, and the direction a verb right
+    before "from" states ("rise", "fall", "" for "went" and the like, "-" when no verb of change stands there)."""
+    found = []
+    quantities = _quantities(text)
+    for (start, a, unit_a, end), (next_start, b, unit_b, _) in zip(quantities, quantities[1:], strict=False):
+        before = re.search(rf"\bfrom\s+{_APPROX}$", text[max(0, start - 30):start], re.IGNORECASE)
+        # between the two quantities only a unit word and "to": a sign or a currency belongs to the second one
+        between = re.fullmatch(r"\s*(?:[A-Za-z%]+\s+)?to\s+", text[end:next_start])
+        if not before or not between:
+            continue
+        at = max(0, start - 30) + before.start()
+        verb = _CHANGE_VERB.search(text[max(0, at - 30):at])
+        direction = "-" if not verb else "rise" if verb.group(1) else "fall" if verb.group(2) else ""
+        found.append((at if not verb else max(0, at - 30) + verb.start(), float(a), unit_a, float(b), unit_b, direction))
+    return found
+
+
+_GENERIC_KEYS = frozenset(("weight", "value", "count", "score", "share", "level", "size", "total", "amount"))
+
+
+def _before_after(holder: dict[str, Any]) -> list[tuple[str, float, float]]:
+    """The values before and after that a payload holds, with the words of their key: "before"/"after" (no
+    words), and "<x>_before"/"<x>_after" or "before_<x>"/"after_<x>" ("weight_before": 262, "weight_after": 268)."""
+    def number(value: Any) -> bool:
+        return isinstance(value, int | float) and not isinstance(value, bool)
+
+    found = []
+    for key, value in holder.items():
+        parts = key.split("_")
+        if not number(value) or "before" not in parts:
+            continue
+        partner = "_".join("after" if part == "before" else part for part in parts)
+        if number(holder.get(partner)):
+            found.append((" ".join(p for p in parts if p != "before"), float(value), float(holder[partner])))
+    return found
+
+
+def _changes(notes: Iterable[Note]) -> list[_Change]:
+    """Every recorded change of the notes. A note that names its metric (payload "metric", also inside "measures")
+    binds the changes of its own measurement to that metric and its subjects. A pair under keys of their own
+    ("commits_before") belongs to the words of its key, and a quantity with a sign or a change from A to B in a
+    sentence to the words of that sentence."""
+    found: list[_Change] = []
+    for note in notes:
+        first = len(found)
+        text = note_text(note)
+        measures = note.payload.get("measures") if isinstance(note.payload.get("measures"), dict) else {}
+        metric = note.payload.get("metric") or measures.get("metric")
+        groups = _metric_groups(metric) if isinstance(metric, str) and metric else ()
+        subjects = frozenset(str(s.get("ref", "")).lower() for s in note.subject)
+        unit = _unit(str(note.payload.get("unit") or ""), attached=False)
+        # a dependency that a drift item adds or removes has no value on the other side: it is 0 there
+        edge = {"edge_removed": ("weight_before", "weight_after"), "new_usage": ("weight_after", "weight_before")}
+        held, missing = edge.get(str(note.payload.get("type")), ("", ""))
+        if held in measures and missing not in measures:
+            measures = {**measures, missing: 0}
+        for holder in (note.payload, measures):
+            for key, a, b in _before_after(holder):
+                own = groups if not key else ()  # "before"/"after" is the measurement of the note's metric
+                # a key that names its measurement ("commits_before") keeps to it; a generic one ("weight") is
+                # the measurement the summary of the note names
+                specific = bool(_words(key) - _GENERIC_KEYS)
+                said = key if specific else f"{key} {note.summary}"
+                found.append(_Change(b - a, unit, own, subjects, frozenset(_words(said or text)), (a, unit, b, unit),
+                                     keyed=specific))
+        for sentence in re.split(r"(?<=[.;!?])\s+|\n", text):
+            words = frozenset(_words(sentence))
+            for _, value, unit_of, _ in _quantities(sentence):
+                if value[0] in "+-":
+                    found.append(_Change(float(value), unit_of, groups, subjects, words))
+            for _, a, ua, b, ub, said in _from_to(sentence):
+                if said != "-":  # "rose from 6 to 11"; "lines from 120 to 134" is a range, not a change
+                    found.append(_Change(b - a if ua == ub else float("nan"), ua, groups, subjects, words, (a, ua, b, ub)))
+        for value in _DELTA.findall(text):
+            found.append(_Change(float(value), "", groups, subjects, frozenset(_words(text))))
+        if isinstance(measures.get("src"), str) and isinstance(measures.get("dst"), str):
+            edge = (measures["src"].lower(), measures["dst"].lower())
+            found[first:] = [dataclasses.replace(c, edge=edge) for c in found[first:]]
+    return found
+
+
+def _measure(text: str, start: int, end: int, noun_form: bool) -> tuple[set[str], list[str], int, str]:
+    """The measure a statement of change names: the words of its clause, its tokens in order, how many of them
+    come before the first preposition (the head part), and the clause in lower case. The clause is the text
+    before the statement ("Module edges rose by 14"), or for "a rise of 14 in module edges" the words after the
+    number."""
+    if noun_form:
+        after = re.match(r"\S*\s+(?:in|of)\s+([^.;:!?,]*)", text[end:])
+        clause = after.group(1) if after else ""
+    else:
+        before = text[:start]
+        # " and its", " and the" start a new clause; "Between 2026-04 and pre-13013" does not
+        cut = max(before.rfind(sign) for sign in (". ", ";", ": ", "!", "?", "\n", " while ", " but ", ", and ",
+                                                  " and its ", " and the ", " and their ", " and his ", " and her "))
+        clause = before[cut + 1:] if cut >= 0 else before
+    tokens = _tokens(clause)
+    head = next((i for i, t in enumerate(tokens) if t in _PREPOSITIONS and i), len(tokens))
+    return {t for t in tokens if t not in _STOP and len(t) > 1}, tokens, head, clause.lower()
+
+
+def _scope(clause: str, modules: set[str]) -> list[str]:
+    """The modules and other units a clause names: the names of modules of the notes, as whole names, every
+    name with a hyphen ("client-shared"), and the word after "of" that names no measure ("Fan-in of lecture"), in
+    the order they stand. Frame labels ("pre-13013", "2026-04") are no names."""
+    text = re.sub(r"\b[\w]+-\d[\w.-]*|\b\d[\w.:-]*", " ", clause)
+    text = re.sub(r"\bfan[-_ ](in|out)\b", r"fan\1", text)
+    found: list[tuple[int, str]] = []
+    for module in modules:
+        for hit in re.finditer(rf"(?<![\w-]){re.escape(module)}(?![\w-])", text):
+            found.append((hit.start(), module))
+    for hit in re.finditer(r"(?<![\w-])([a-z][a-z0-9]*(?:-[a-z0-9]+)+)(?![\w-])", text):
+        found.append((hit.start(), hit.group(1)))
+    of_names = [(hit.start(1), hit.group(1)) for hit in re.finditer(r"\bof\s+(?:the\s+)?([a-z][\w-]*)", text)]
+    owners = [(hit.start(1), hit.group(1)) for hit in re.finditer(r"\b([a-z][\w-]*)'s\b", text)]  # "lecture's"
+    for start, word in of_names + owners:
+        if _stem(word) not in _STOP and not any(_stem(word) in group for groups in _METRIC_WORDS.values()
+                                                for group in groups) and _stem(word) not in _GENERIC_SCOPE:
+            found.append((start, word))
+    return list(dict.fromkeys(name for _, name in sorted(found)))
+
+
+# Words that say where without naming a unit: "module edges", "production code"
+_GENERIC_SCOPE = frozenset(("module", "repo", "repository", "code", "production", "project", "system", "app",
+                            "application", "whole", "codebase", "file", "line", "class", "package"))
+
+
+def _direction_of(clause: str) -> tuple[str, str] | None:
+    """The dependency a clause states with "from" and "to", in either order: (source, target)."""
+    name = r"([a-z][\w-]*)"
+    forward = re.search(rf"\bfrom\s+{name}\s+to\s+{name}", clause)
+    if forward:
+        return forward.group(1), forward.group(2)
+    backward = re.search(rf"\bto\s+{name}\s+from\s+{name}", clause)
+    return (backward.group(2), backward.group(1)) if backward else None
+
+
+def _claimed_metric(tokens: list[str], head: int, words: set[str]) -> str | None:
+    """The metric of Checky a clause names, if any: of the metrics whose word sets all have a word of the clause,
+    the one whose word stands last in the head part, then the one with more word sets ("File cycles" is
+    file_cycle_count, not cycle_count; "Module edges" is module_edges, not modules)."""
+    def rank(groups: tuple[frozenset[str], ...]) -> tuple[int, int]:
+        hits = [i for i, t in enumerate(tokens) if any(t in group for group in groups)]
+        return max((i + (len(tokens) if i < head else 0) for i in hits), default=-1), len(groups)
+
+    named = [(rank(groups), name) for name, groups in _METRIC_WORDS.items() if all(group & words for group in groups)]
+    # "outgoing dependencies" are the fan-out of a module, not the module edges of the repository
+    fan = [entry for entry in named if entry[1] in ("fan_in", "fan_out")]
+    return max(fan or named)[1] if named else None
+
+
+def _bound(changes: list[_Change], measure: tuple[set[str], list[str], int, str],
+           modules: set[str]) -> list[_Change] | None:
+    """The changes of the measure a clause names.
+
+    The clause names a metric of Checky ("File cycles", "Fan-in"): only the changes of that metric count. It
+    names modules or a dependency ("client-shared", "Fan-in of lecture", "from client-a to client-b"): only the
+    changes of notes about them count, a dependency in its direction. A change without a metric belongs to the
+    clause whose words its measurement shares most. All changes for a clause that names nothing ("It rose by
+    14"); None when it names a measure that no note records a change of."""
+    words, tokens, head, clause = measure
+    if not words:
+        return changes
+    clause = clause.replace("`", "")  # a module name in back-ticks is the same name
+    scope = _scope(clause, modules)
+    named = words - {w for m in scope for w in _words(m)} or words
+
+    stated = _direction_of(clause)
+
+    def about(change: _Change) -> bool:
+        if stated and change.edge:
+            return change.edge == stated  # "from a to b" and "to b from a" name exactly this dependency
+        if change.edge and change.edge[0] in scope and change.edge[1] in scope:
+            return scope.index(change.edge[0]) < scope.index(change.edge[1])  # the order of the names
+        return all(name in change.subjects or (change.edge and name in change.edge)
+                   or (not change.edge and _words(name) <= change.words) for name in scope)
+
+    metric = _claimed_metric(tokens, head, named)
+    if metric is not None:
+        groups = _METRIC_WORDS[metric]
+        found = [c for c in changes if c.metric == groups and about(c)]
+        if found:
+            return found
+        changes = [c for c in changes if not c.metric]  # the change of another metric never vouches for it
+    keyed = [c for c in changes if c.keyed and c.words and c.words <= named and about(c)]
+    if keyed:
+        return keyed  # "its commits rose from 1 to 8": the pair under "commits_before" and "commits_after"
+    scores = [len(named & c.words) if about(c) else 0 for c in changes]
+    top = max(scores, default=0)
+    return [c for c, score in zip(changes, scores, strict=True) if score == top] if top else None
+
+
+def _same_pair(claim: tuple[float, str, float, str], pairs: Iterable[tuple[float, str, float, str]],
+               decimals: tuple[int, int]) -> bool:
+    """True when a note records the claimed values before and after, rounded as the text writes them: "0.999" is
+    the recorded 0.99874."""
+    first, unit_a, last, unit_b = claim
+    return any(unit_a == ua and unit_b == ub and round(a, decimals[0]) == first and round(b, decimals[1]) == last
+               for a, ua, b, ub in pairs)
+
+
+def direction_problem(text: str, notes: Iterable[Note]) -> str | None:
+    """A text that states a change needs one change of that size and direction in its notes, of the measure it names.
+
+    The forms read: "rose by N", "fell by N", "a rise of N", "a drop of N", a verb of direction before a
+    percentage ("fell 38%"), and "rose from A to B". A change is what a note records with a sign: the payload
+    field ``delta``, every quantity written with "+" or "-" ("-38%"), and values before and after with their
+    units. A value before or after a change is no change: "20" in "fell from 32 to 20" does not vouch for "by 20".
+    The clause names the measure ("Module edges rose by 14"), and only the changes of that metric count, so the
+    change of the files does not vouch for the edges and fan-in not for fan-out. When the notes hold a rise and a
+    fall of the same size of that measure, the sentence could mean either, and it is refused too (docs/adr/0222,
+    0245)."""
+    notes = list(notes)
+    changes = _changes(notes)
+    modules = {str(s.get("ref", "")).lower() for n in notes for s in n.subject if s.get("type") == "module"}
+    for start, number, unit, end in _quantities(text):
+        window = text[max(0, start - 60):start]
+        said = _DIRECTION.search(window) or (_DIRECTION_SHORT.search(window) if unit == "%" else None)
         value = abs(float(number))  # the word states the direction, also before a number with a sign ("by +20")
         if not said or not value:
             continue
-        rise, fall = (value, unit) in changes, (-value, unit) in changes
+        noun_form = bool(said.lastindex and said.lastindex >= 3)
+        rises = bool(said.group(1) or (noun_form and said.group(3)))
         stated = f"{number.lstrip('+-')}{unit}"
+        bound = _bound(changes, _measure(text, max(0, start - 60) + said.start(), end, noun_form), modules)
+        if bound is None:
+            return (f"states a change by {stated} of a measure that no listed note records a change of: name the "
+                    "measure as the notes name it, or state the values before and after")
+        rise = any(c.value == value and c.unit == unit for c in bound)
+        fall = any(c.value == -value and c.unit == unit for c in bound)
         if not rise and not fall:
             return (f"states a change by {stated}, and no listed note records a change of that size: "
                     "state the values before and after instead")
         if rise and fall:
             return (f"states a change by {stated}, and the listed notes record a rise and a fall of that size: "
                     "state the values before and after instead")
-        if said.group(1) and not rise:
+        if rises and not rise:
             return f"states a rise by {stated}, and the listed notes record a fall by that amount"
-        if said.group(2) and not fall:
+        if not rises and not fall:
             return f"states a fall by {stated}, and the listed notes record a rise by that amount"
+    for start, first, unit_a, last, unit_b, direction in _from_to(text):
+        if direction == "-":
+            continue  # no verb of change: "from 2025 to 2026" may be a period
+        said = f"{first:g}{unit_a} to {last:g}{unit_b}"
+        if (direction == "rise" and last < first) or (direction == "fall" and last > first):
+            return f"states a {direction} from {said}, which is the other direction"
+        bound = _bound(changes, _measure(text, start, start, False), modules)
+        decimals = _decimals(text, start)
+        if not _same_pair((first, unit_a, last, unit_b), [c.pair for c in bound or [] if c.pair], decimals):
+            return (f"states a change from {said}, and no listed note records these values before and after for "
+                    "that measure")
     return None
 
 
-def _quantities(text: str) -> list[tuple[int, str, str]]:
-    """Position, value and unit of every number of a text (see ``numbers``)."""
+def _quantities(text: str) -> list[tuple[int, str, str, int]]:
+    """Position, value, unit and end of every number of a text (see ``numbers``)."""
     found = []
     for match in _NUMBER.finditer(text):
         sign, code, symbol, value, attached = match.groups()
@@ -124,13 +485,19 @@ def _quantities(text: str) -> list[tuple[int, str, str]]:
             continue  # "1234abc" is a hash, and the write gate checks hashes
         value = {"+": "+", "-": "-", "\u2212": "-"}.get(sign or "", "") + value.replace(",", "")
         unit = _unit(attached, attached=True) if attached else ""
+        if not unit and text[match.end():match.end() + 1] == "\u00d7":
+            unit = "x"  # "37×"
         if not unit:
-            word = _UNIT_WORD.match(text, match.end())
-            if word:
+            times = _times_unit(text, match.end())
+            word = _UNIT_WORD.match(text, match.end()) if times is None else None
+            if times is not None:
+                unit = times
+            elif word:
                 unit = "%" if word.group(1) else _unit(word.group(2), attached=False)
         # a currency before the number and a scale behind it belong together: "$42k" is not "€42k"
         money = _MONEY.get(code or symbol or "", "")
-        found.append((match.start(), value, f"{money} {unit}" if money and unit and unit != money else unit or money))
+        found.append((match.start(), value, f"{money} {unit}" if money and unit and unit != money else unit or money,
+                      match.end()))
     return found
 
 
@@ -295,6 +662,29 @@ def _payload_value(payload: dict[str, Any], field: str) -> tuple[bool, Any]:
     return True, value
 
 
+@functools.cache
+def _allowed(kind: str, field: str) -> tuple[str, ...]:
+    """The values that the schema of a kind names for a field: a Literal, or the list in the comment of a text
+    field ("verdict: str  # confirmed | disputed | needs_context"). A view may ask for one of them."""
+    payload = kinds.get(kind).payload
+    name = field.removeprefix("payload.")
+    info = payload.model_fields.get(name)
+    if info is None:
+        return ()
+    if typing.get_origin(info.annotation) is typing.Literal:
+        return tuple(a for a in typing.get_args(info.annotation) if isinstance(a, str))
+    try:
+        source = inspect.getsource(payload)
+    except (OSError, TypeError):
+        return ()
+    listed = re.search(rf"^\s*{re.escape(name)}: str\s*#\s*([\w.]+(?:\s*\|\s*[\w.]+)+)\s*$", source, re.MULTILINE)
+    return tuple(v.strip() for v in listed.group(1).split("|")) if listed else ()
+
+
+def _listed(value: Any) -> list[Any]:
+    return value if isinstance(value, list) else [] if value is None else [value]
+
+
 def _same(a: Any, b: Any) -> bool:
     return a == b and isinstance(a, bool) == isinstance(b, bool)  # true is not 1
 
@@ -353,26 +743,139 @@ def _walk_ids(blocks: Any) -> Iterator[str]:
                     yield from _walk_ids(tab.get("blocks") if isinstance(tab, dict) else None)
 
 
+# Counted things that a number in a text may name: "23 files" (docs/adr/0245). The singular is the same thing.
+_NOUNS = frozenset(_stem(w) for w in _COUNTED if w not in ("others", "times", "days", "weeks", "months", "years")) | {"pr"}
+_SAME_NOUN = {"dependency": "edge", "ref": "reference"}
+_NOT_NOUN = frozenset(("and", "or", "but", "of", "in", "at", "to", "by", "from", "was", "were", "is", "are", "with"))
+# Units of measure that a payload key names at its end: "duration_seconds", "size_bytes"
+_KEY_UNITS = {"ms": "ms", "seconds": "s", "secs": "s", "minutes": "min", "hours": "h", "days": "d", "weeks": "w",
+              "months": "mo", "years": "y", "pct": "%", "percent": "%", "usd": "USD", "eur": "EUR", "bytes": "B"}
+
+
+def _noun(word: str) -> str:
+    stem = _stem(word)
+    return _SAME_NOUN.get(stem, stem)
+
+
+def _noun_after(text: str, end: int) -> str:
+    """The counted thing that a number names: the last of the counted nouns in a row within the next three words,
+    so the head of a compound ("680 module edges" counts edges, "23 recently changed files" files). "PRs" and
+    "pull requests" are "pr". "" when a word such as "and" or "of" comes first ("23 and files", "23 of the
+    files")."""
+    phrase = re.split(r"[.,;:!?()\n]", text[end:end + 60], maxsplit=1)[0]  # the words up to the end of the clause
+    words = re.findall(r"[A-Za-z]+", phrase)[:4] if re.match(r"[ \u00a0]", text[end:end + 1]) else []
+    found = ""
+    for i, word in enumerate(words[:3]):
+        lower = word.lower()
+        if lower in _NOT_NOUN:
+            break
+        if lower == "pull" and i + 1 < len(words) and words[i + 1].lower().startswith("request"):
+            return "pr"
+        if _stem(word) in _NOUNS:
+            found = _noun(word)
+        elif found:
+            break  # the compound ends: "23 files changed"
+    return found
+
+
+def _metric_noun(metric: Any) -> str:
+    name = str(metric or "").split(".")[-1]
+    if name in _METRIC_NOUN:
+        return _METRIC_NOUN[name]
+    tokens = [t for t in _tokens(name) if t in _NOUNS]
+    return _noun(tokens[-1]) if tokens else ""
+
+
+def _typed(notes: Iterable[Note]) -> dict[float, set[str]]:
+    """For every number of the notes, the counted things it is written with: the head noun right after it, the
+    last noun of the key of its payload field ("commits": 23, "file_edges": 11152 counts edges), the unit and the
+    metric of a metric.value note, and the metric of the values before and after of a drift item."""
+    typed: dict[float, set[str]] = {}
+    for note in notes:
+        text = note_text(note)
+        for _, value, _, end in _quantities(text):
+            noun = _noun_after(text, end)
+            line = text[:end].rsplit("\n", 1)[-1]
+            key = re.fullmatch(r"([\w.]+):[-+]?[\d.]+", line + text[end:].split("\n", 1)[0])
+            names = {noun} if noun else set()
+            if key:
+                tokens = [t for t in _tokens(key.group(1)) if t in _NOUNS]
+                names |= {_noun(tokens[-1])} if tokens else set()
+            typed.setdefault(abs(float(value)), set()).update(names)
+        measures = note.payload.get("measures") if isinstance(note.payload.get("measures"), dict) else {}
+        metric_noun = _metric_noun(note.payload.get("metric") or measures.get("metric"))
+        value, unit = note.payload.get("value"), note.payload.get("unit")
+        if isinstance(value, int | float) and not isinstance(value, bool) and note.payload.get("scope") != "file_table":
+            unit_noun = _noun(str(unit)) if isinstance(unit, str) and _stem(unit) in _NOUNS else ""
+            typed.setdefault(abs(float(value)), set()).update({n for n in (unit_noun or metric_noun,) if n})
+        for _, a, b in _before_after(measures):
+            for number in (a, b):
+                typed.setdefault(abs(number), set()).update({metric_noun} if metric_noun else set())
+    return typed
+
+
+def _key_units(notes: Iterable[Note]) -> set[tuple[float, str]]:
+    """Numbers whose payload key names a unit of measure ("duration_seconds": 42 vouches for "42 seconds"), and
+    the value of a metric.value note with a unit of measure."""
+    found: set[tuple[float, str]] = set()
+
+    def walk(value: Any, key: str = "") -> None:
+        if isinstance(value, dict):
+            for k, v in value.items():
+                walk(v, k)
+        elif isinstance(value, list):
+            for v in value:
+                walk(v, key)
+        elif isinstance(value, int | float) and not isinstance(value, bool):
+            parts = key.lower().split("_")
+            # "commits_last_30_days" counts commits in a window of days: a key with a window names no unit
+            window = any(p.isdigit() or p in ("per", "last", "since", "window", "in") for p in parts)
+            if len(parts) > 1 and not window and parts[-1] in _KEY_UNITS:
+                found.add((float(value), _KEY_UNITS[parts[-1]]))
+
+    for note in notes:
+        walk(note.payload)
+        value, unit = note.payload.get("value"), note.payload.get("unit")
+        if isinstance(value, int | float) and isinstance(unit, str) and note.payload.get("scope") != "file_table":
+            measure = _unit(unit, attached=False) or ("%" if unit == "%" else "")
+            if measure:
+                found.add((float(value), measure))
+    return found
+
+
 def check_text(text: str, notes: list[Note], context: Iterable[Note] = ()) -> str | None:
     """A text selects, it does not calculate: its numbers and names must come from the notes it lists.
 
     Every number with two or more digits must occur, with the same value and the same unit, in the
     flattened text of the listed notes: "42ms" in a note vouches for "42ms" and "42 ms", not for "42",
-    "42s" or "42 seconds" (``numbers``).
+    "42s" or "42 seconds" (``numbers``). A payload key that names a unit vouches for it too
+    ("duration_seconds": 42 for "42 seconds"). A number that names a counted thing ("23 files") needs that
+    thing next to the number in a note, or in the key of its field (docs/adr/0245).
     Pull request numbers, commit hashes and back-ticked names follow the
     rule of the write gate. Code references need listed evidence even if the question mentions them.
     """
     with_context = [*notes, *context]
     haystack = "\n".join(note_text(n) for n in with_context)
-    known = {(float(number), unit) for number, unit in numbers(haystack)}
-    for number, unit in numbers(text):
+    known = {(float(number), unit) for number, unit in numbers(haystack)} | _key_units(with_context)
+    typed: dict[float, set[str]] | None = None
+    for _, number, unit, end in _quantities(text):
         value = float(number)
         # a number without a sign may state the size of a negative value of a note ("fell by 0.12" for -0.12).
         # A number with a sign must have that sign in a note: "+$1,200" is not "-$1,200".
         wanted = {value} if number[0] in "+-" else {value, -value}
-        if sum(c.isdigit() for c in number) >= 2 and not any((v, unit) in known for v in wanted):
+        if sum(c.isdigit() for c in number) < 2:
+            continue
+        if not any((v, unit) in known for v in wanted):
             return f"states the number {number}{unit}, which no listed note contains"
-    return (direction_problem(text, haystack) or check_references([text], with_context)
+        noun = _noun_after(text, end) if not unit else ""
+        if noun:
+            typed = _typed(with_context) if typed is None else typed
+            things = typed.get(abs(value), set())
+            # a number that the notes hold only as other things: "23 files" for "23 commits". A number the notes
+            # hold without a thing says nothing about it, so it passes
+            if things and noun not in things:
+                return f"states {number} as {noun}, and the listed notes hold {number} as {', '.join(sorted(things))}"
+    return (direction_problem(text, with_context) or check_references([text], with_context)
             or check_code_mentions([text], notes))
 
 
@@ -636,6 +1139,15 @@ class _Check:
                 self.error(f"{path}.where", f"the value of {field} must be text, a number, true, false or null")
             elif field == "id":  # selects one note: it must exist and be current, like a note prop
                 self.note(value, kind, f"{path}.where.id")
+            elif isinstance(value, str) and isinstance(field, str) and field not in ("subject", "subject.ref"):
+                # a text value that no note of the kind has, and that its schema does not name, is a guess
+                # ("category": "hotspot"): the block would show an empty table. A number or a subject may well
+                # match nothing (docs/adr/0245)
+                notes = self.current.of_kind(kind)
+                if not any(_matches(field_value(n, field), value) for n in notes) and value not in _allowed(kind, field):
+                    seen = sorted({str(v) for n in notes for v in _listed(field_value(n, field))})
+                    values = ", ".join(seen[:8]) + (", ..." if len(seen) > 8 else "") if seen else "none"
+                    self.error(f"{path}.where", f"no {kind} note has {field} = {value!r}; its values are: {values}")
         for bound in ("from", "to"):
             if bound not in query:
                 continue
