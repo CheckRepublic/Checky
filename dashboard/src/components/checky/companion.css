@@ -133,8 +133,19 @@ html[data-checky="on"] [data-checky-perch]:not([data-checky-extra]) img {
   display: block;
 }
 
+/* He turns round: through a narrow middle, not in one jump. */
+.checky-face {
+  transition: transform 180ms ease-in-out;
+}
+
 .checky-face[data-flip] {
   transform: scaleX(-1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .checky-face {
+    transition: none;
+  }
 }
 
 /* Two stacked drawings: the new one fades in over the old one, which is hidden only afterwards.
@@ -173,6 +184,12 @@ html[data-checky="on"] [data-checky-perch]:not([data-checky-extra]) img {
   animation: checky-squash 300ms ease-out;
 }
 
+/* He shifts his weight from one foot to the other: a small action of his own (docs/adr/0306). */
+.checky-body[data-effect="sway"] {
+  transform-origin: 50% 92%;
+  animation: checky-sway 1400ms ease-in-out;
+}
+
 .checky-body[data-effect="wiggle"] {
   transform-origin: 50% 18%;
   animation: checky-wiggle 420ms ease-in-out infinite;
@@ -209,6 +226,19 @@ html[data-checky="on"] [data-checky-perch]:not([data-checky-extra]) img {
   }
   70% {
     transform: scale(0.96, 1.05);
+  }
+}
+
+@keyframes checky-sway {
+  0%,
+  100% {
+    transform: none;
+  }
+  30% {
+    transform: translateX(-2px) rotate(-4deg);
+  }
+  70% {
+    transform: translateX(2px) rotate(3deg);
   }
 }
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 
 import { MOOD_LEADS, pickOf } from "@/lib/checkyLines";
-import { isBriefingMood } from "@/lib/mascot";
+import { isBriefingMood, restingMood } from "@/lib/mascot";
 import type { MascotMood } from "@/lib/mascot";
 
 import type { CheckyApi, CheckyPage } from "./types";
@@ -13,8 +13,8 @@ export interface CheckyLife {
   onDoubleClick: () => void;
 }
 
-/** Without pointer or key input for this long he falls asleep. */
-const IDLE_MS = 90_000;
+/** Without pointer, key or scroll input for this long he falls asleep. */
+const IDLE_MS = 120_000;
 /** The pointer wakes him from this distance to his box. */
 const WAKE_PX = 120;
 /** He reacts to the pointer over him at most once in this time. */
@@ -23,6 +23,14 @@ const HOVER_GAP_MS = 20_000;
 const LINE_MS = 3_500;
 /** One cycle of a drawing, plus a margin so the companion has ended its own `once` before. */
 const CYCLE_MS = 2_400 + 100;
+/** A small action of his own comes every 3 to 7 s while nothing real happens (docs/adr/0306). */
+const ACT_MIN_MS = 3_000;
+const ACT_MAX_MS = 7_000;
+/** A stroll goes 60 to 120 px right of his seat, as far as the bar is free. */
+const STROLL_FROM_PX = 60;
+const STROLL_TO_PX = 120;
+
+const between = (min: number, max: number) => min + Math.random() * (max - min);
 
 interface LifeState {
   asleep: boolean;
@@ -36,7 +44,7 @@ interface LifeState {
   lastLead: string | null;
 }
 
-/** Sleep and wake, hover, petting, the reaction on arrival. It draws nothing itself. */
+/** Sleep and wake, his small actions of his own, hover, petting, the reaction on arrival. It draws nothing itself. */
 export function useCheckyLife(api: CheckyApi, page: CheckyPage): CheckyLife {
   // Refs, not state: nothing here is drawn by this hook, so nothing here may cause a render.
   const state = useRef<LifeState>({ asleep: false, lastInput: 0, hoverFrom: 0, rest: null, restTimer: undefined, lastLead: null });
@@ -61,7 +69,8 @@ export function useCheckyLife(api: CheckyApi, page: CheckyPage): CheckyLife {
     [api],
   );
 
-  // Sleep after 90 s without input, wake on a key or when the pointer comes near.
+  // Sleep after 2 min without input. Any input wakes him with a little start; he speaks when the pointer
+  // comes near or on a key.
   useEffect(() => {
     const s = state.current;
     s.lastInput = performance.now();
@@ -77,7 +86,9 @@ export function useCheckyLife(api: CheckyApi, page: CheckyPage): CheckyLife {
       // A walk, a drag or a question has the drawing now. He stays asleep for the next input.
       if (api.busy() || api.asking()) return;
       s.asleep = false;
-      api.setMood(s.rest);
+      // The little start: a hop and wide eyes for one cycle, then the drawing he rests in.
+      flash("attentive");
+      api.effect("hop");
       // With the full bubble open the user reads or types there: no line on top of it.
       if (!aloud || api.bubbleOpen()) return;
       api.sayMoment("wake");
@@ -86,7 +97,7 @@ export function useCheckyLife(api: CheckyApi, page: CheckyPage): CheckyLife {
 
     const onMove = (event: PointerEvent) => {
       s.lastInput = performance.now();
-      if (s.asleep && near(event)) wake(true);
+      if (s.asleep) wake(near(event));
     };
     // A press far from him wakes him without a word, so he is awake before a click makes him lead.
     const onDown = (event: PointerEvent) => {
@@ -97,9 +108,10 @@ export function useCheckyLife(api: CheckyApi, page: CheckyPage): CheckyLife {
       s.lastInput = performance.now();
       if (s.asleep) wake(true);
     };
-    // Who scrolls with the wheel reads, and is not idle. It does not wake him.
-    const onWheel = () => {
+    // Who scrolls reads, and is not idle: it wakes him without a word.
+    const onScroll = () => {
       s.lastInput = performance.now();
+      if (s.asleep) wake(false);
     };
 
     // One timer, armed again only when it fires: an input only notes its time.
@@ -109,7 +121,10 @@ export function useCheckyLife(api: CheckyApi, page: CheckyPage): CheckyLife {
       timer = window.setTimeout(check, idle < IDLE_MS ? IDLE_MS - idle : IDLE_MS);
       if (idle < IDLE_MS || s.asleep || api.busy() || api.asking() || api.bubbleOpen()) return;
       s.asleep = true;
-      api.setMood("sleepy");
+      // Out in the bar he strolls back to his seat first, and sleeps there.
+      void api.stroll(0).then(() => {
+        if (s.asleep && !api.busy() && !api.asking()) api.setMood("sleepy");
+      });
     };
     timer = window.setTimeout(check, IDLE_MS);
 
@@ -117,15 +132,73 @@ export function useCheckyLife(api: CheckyApi, page: CheckyPage): CheckyLife {
     window.addEventListener("pointermove", onMove, passive);
     window.addEventListener("pointerdown", onDown, passive);
     window.addEventListener("keydown", onKey, passive);
-    window.addEventListener("wheel", onWheel, passive);
+    window.addEventListener("wheel", onScroll, passive);
+    // Capture: a scroll inside a box does not bubble. A scroll by key or finger has no wheel.
+    window.addEventListener("scroll", onScroll, { passive: true, capture: true });
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerdown", onDown);
       window.removeEventListener("keydown", onKey);
-      window.removeEventListener("wheel", onWheel);
+      window.removeEventListener("wheel", onScroll);
+      window.removeEventListener("scroll", onScroll, { capture: true });
     };
-  }, [api, hush]);
+  }, [api, flash, hush]);
+
+  // His small actions of his own, so he never stands frozen: every 3 to 7 s he looks around, turns,
+  // shifts his weight or hops; in his seat in the bar he also strolls a little and back. Calm, not
+  // busy: one action at a time, and none while anything real happens (api.idle).
+  useEffect(() => {
+    const s = state.current;
+    let timer = 0;
+    const act = () => {
+      timer = window.setTimeout(act, between(ACT_MIN_MS, ACT_MAX_MS));
+      if (s.asleep) return;
+      const where = api.idle();
+      if (!where) return;
+      const roll = Math.random();
+      if (where === "seat") {
+        const out = api.strolled();
+        const room = api.strollRoom();
+        // In the bar the stroll is his main action. Out there he goes back more often than on, so he
+        // stays near his seat; else he strolls on a bit, either way.
+        if (out === 0 && roll < 0.6) {
+          void api.stroll(Math.min(room, between(STROLL_FROM_PX, STROLL_TO_PX)));
+          return;
+        }
+        if (out > 0 && roll < 0.45) {
+          void api.stroll(0);
+          return;
+        }
+        if (out > 0 && roll < 0.65) {
+          void api.stroll(out > room / 2 ? between(room * 0.2, out - 30) : between(out + 30, room));
+          return;
+        }
+      }
+      // A look is another drawing than the one he rests in, or nobody would see it. A happy place has him
+      // look happy more often; the jump of "happy" is a treat, not the rule.
+      const place = api.placeMood();
+      const resting = restingMood(place ?? "calm", true);
+      const happy = Math.random() < (place === "happy" ? 0.4 : 0.2);
+      const glance = happy ? "happy" : resting === "attentive" ? "calm" : "attentive";
+      // A phone gets the looks only: no hop or sway in the narrow bar (api.effect does nothing there).
+      // A short motion of the body comes with a look or a turn, so each action lasts a moment.
+      const pick = where === "small" ? Math.random() * 0.6 : Math.random();
+      if (pick < 0.42) api.look(glance, { flip: Math.random() < 0.5, ms: between(2_200, 3_600) });
+      else if (pick < 0.6) {
+        api.look(null, { flip: "other" });
+        api.effect("sway");
+      } else if (pick < 0.82) {
+        api.effect("sway");
+        api.look(glance, { ms: 1_800 });
+      } else {
+        api.effect(Math.random() < 0.6 ? "hop" : "squash");
+        api.look(null, { flip: "other" });
+      }
+    };
+    timer = window.setTimeout(act, between(ACT_MIN_MS, ACT_MAX_MS));
+    return () => window.clearTimeout(timer);
+  }, [api]);
 
   // The reaction on arrival. The fields, not the page object: it must run once per route change.
   const { visit, first, led, view } = page;
