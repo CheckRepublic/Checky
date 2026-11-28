@@ -1,12 +1,14 @@
+import { Fold } from "@/components/Fold";
 import { NoteLink } from "@/components/NoteLink";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDate } from "@/lib/format";
 import type { Note } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { fieldValue, firstValue, runQuery, type ViewQuery } from "@/lib/viewQuery";
 
 import { BlockCaption } from "./BlockCaption";
-import styles from "./Chart.module.css";
+import { BlockEmpty, blockFrame } from "./blocks";
 import { fieldLabel, formatNumber, isIsoDate, niceTicks, plainValue } from "./values";
-import shared from "./views.module.css";
 
 interface ChartProps {
   repo: string;
@@ -31,6 +33,11 @@ interface Point {
 type XKind = "time" | "number" | "category";
 
 const MAX_FACETS = 12;
+
+const TICK = "fill-faint font-mono text-[10.5px] tabular-nums";
+const VALUE = "text-right font-mono text-xs text-foreground tabular-nums";
+const NOTE = "text-xs text-muted-foreground";
+const FACETS = "grid grid-cols-[repeat(auto-fill,minmax(min(100%,230px),1fr))] gap-x-6 gap-y-4";
 const MAX_BARS = 30;
 const MAX_TABLE_ROWS = 100;
 
@@ -98,11 +105,11 @@ function LinePanel({ points, scale, yTicks, small, label }: PanelProps) {
   const ticks = small && scale.ticks.length > 2 ? [scale.ticks[0], scale.ticks.at(-1)].filter((tick) => tick !== undefined) : scale.ticks;
 
   return (
-    <svg className={styles.svg} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label} preserveAspectRatio="xMidYMid meet">
+    <svg className="block h-auto w-full max-w-[760px] overflow-visible" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label} preserveAspectRatio="xMidYMid meet">
       {yTicks.map((tick) => (
         <g key={tick}>
-          <line className={tick === 0 ? styles.baseline : styles.grid} x1={margin.left} x2={width - margin.right} y1={py(tick)} y2={py(tick)} />
-          <text className={styles.tick} x={margin.left - 7} y={py(tick) + 3.5} textAnchor="end">
+          <line className={tick === 0 ? "stroke-border-strong" : "stroke-border"} x1={margin.left} x2={width - margin.right} y1={py(tick)} y2={py(tick)} />
+          <text className={TICK} x={margin.left - 7} y={py(tick) + 3.5} textAnchor="end">
             {formatNumber(tick)}
           </text>
         </g>
@@ -110,7 +117,7 @@ function LinePanel({ points, scale, yTicks, small, label }: PanelProps) {
       {ticks.map((tick, index) => (
         <text
           key={`${tick.value}:${index}`}
-          className={styles.tick}
+          className={TICK}
           x={px(tick.value)}
           y={height - 8}
           textAnchor={ticks.length === 1 ? "middle" : index === 0 ? "start" : index === ticks.length - 1 ? "end" : "middle"}
@@ -118,17 +125,17 @@ function LinePanel({ points, scale, yTicks, small, label }: PanelProps) {
           {tick.label}
         </text>
       ))}
-      {sorted.length > 1 ? <path className={styles.line} d={path} /> : null}
+      {sorted.length > 1 ? <path className="fill-none stroke-chart-1 stroke-2 [stroke-linecap:round] [stroke-linejoin:round]" d={path} /> : null}
       {sorted.length <= 24
-        ? sorted.map((point) => <circle key={point.note.id} className={styles.marker} cx={px(scale.position(point))} cy={py(point.y)} r={4} />)
+        ? sorted.map((point) => <circle key={point.note.id} className="fill-chart-1 stroke-card stroke-2" cx={px(scale.position(point))} cy={py(point.y)} r={4} />)
         : null}
       {last ? (
-        <text className={styles.end} x={px(scale.position(last)) + 8} y={py(last.y) + 4}>
+        <text className="fill-foreground font-mono text-[11px] font-semibold tabular-nums" x={px(scale.position(last)) + 8} y={py(last.y) + 4}>
           {formatNumber(last.y)}
         </text>
       ) : null}
       {sorted.map((point) => (
-        <circle key={`hit:${point.note.id}`} className={styles.hit} cx={px(scale.position(point))} cy={py(point.y)} r={10}>
+        <circle key={`hit:${point.note.id}`} className="fill-transparent stroke-none hover:stroke-chart-1 hover:stroke-[1.5]" cx={px(scale.position(point))} cy={py(point.y)} r={10}>
           <title>{`${point.xText}: ${formatNumber(point.y)}${point.series ? ` (${point.series})` : ""}`}</title>
         </circle>
       ))}
@@ -141,29 +148,34 @@ function Bars({ repo, points, min, max }: { repo: string; points: readonly Point
   const zero = (0 - min) / span;
   const signed = min < 0;
   return (
-    <ul className={`${styles.bars} ${signed ? styles.signed : ""}`}>
+    <ul
+      className={cn(
+        "m-0 grid max-w-[760px] list-none items-center gap-x-3 gap-y-1.5 p-0",
+        signed ? "grid-cols-[minmax(90px,max-content)_minmax(80px,1fr)_max-content]" : "grid-cols-[minmax(90px,max-content)_minmax(120px,1fr)]",
+      )}
+    >
       {points.map((point) => {
         const at = (point.y - min) / span;
         return (
-          <li key={point.note.id} className={styles.bar}>
-            <NoteLink repo={repo} id={point.note.id} className={styles.barLabel} title={`${point.xText}: open the note with its trace`}>
+          <li key={point.note.id} className="contents">
+            <NoteLink repo={repo} id={point.note.id} className="max-w-[44ch] truncate text-[13px]" title={`${point.xText}: open the note with its trace`}>
               {point.xText || point.note.id}
             </NoteLink>
             {signed ? (
               <>
-                <span className={styles.barTrack} title={`${point.xText}: ${formatNumber(point.y)}`}>
+                <span className="relative h-3.5 rounded-sm bg-muted" title={`${point.xText}: ${formatNumber(point.y)}`}>
                   <i
-                    className={point.y < 0 ? styles.negative : undefined}
+                    className={cn("absolute inset-y-0 min-w-0.5 bg-chart-1", point.y < 0 ? "rounded-l-sm" : "rounded-r-sm")}
                     style={{ left: `${(Math.min(zero, at) * 100).toFixed(2)}%`, width: `${(Math.abs(at - zero) * 100).toFixed(2)}%` }}
                   />
                 </span>
-                <span className={styles.barValue}>{formatNumber(point.y)}</span>
+                <span className={VALUE}>{formatNumber(point.y)}</span>
               </>
             ) : (
               // The value stands at the tip of its bar. The bar leaves room for it at the end of the row.
-              <span className={styles.barRow} title={`${point.xText}: ${formatNumber(point.y)}`}>
-                <i style={{ width: `calc((100% - 64px) * ${at.toFixed(4)})` }} />
-                <span className={styles.barValue}>{formatNumber(point.y)}</span>
+              <span className="flex min-w-0 items-center gap-2 border-l border-border-strong" title={`${point.xText}: ${formatNumber(point.y)}`}>
+                <i className="block h-3.5 min-w-0.5 flex-none rounded-r-sm bg-chart-1" style={{ width: `calc((100% - 64px) * ${at.toFixed(4)})` }} />
+                <span className={VALUE}>{formatNumber(point.y)}</span>
               </span>
             )}
           </li>
@@ -192,11 +204,11 @@ export async function Chart({ repo, query, mark, x, y, color }: ChartProps) {
   const caption = <BlockCaption name={mark === "bar" ? "Bar chart" : "Line chart"} query={query} result={result} detail={detail} />;
   if (points.length === 0) {
     return (
-      <figure className={shared.block}>
+      <figure className={blockFrame}>
         {caption}
-        <p className={shared.emptyBlock}>
+        <BlockEmpty>
           {result.total === 0 ? "No note matches this query." : `None of the ${result.notes.length} notes has a number in the field "${y}".`}
-        </p>
+        </BlockEmpty>
       </figure>
     );
   }
@@ -227,10 +239,10 @@ export async function Chart({ repo, query, mark, x, y, color }: ChartProps) {
     const min = Math.min(0, ...values);
     const max = Math.max(0, ...values);
     body = faceted ? (
-      <div className={styles.facets}>
+      <div className={FACETS}>
         {displayed.map((entry) => (
-          <section key={entry.name} className={styles.facet}>
-            <h4 className={styles.facetTitle}>{entry.name}</h4>
+          <section key={entry.name} className="min-w-0">
+            <h4 className="mb-1 truncate text-[13px] font-semibold">{entry.name}</h4>
             <Bars repo={repo} points={entry.rows} min={min} max={max} />
           </section>
         ))}
@@ -244,10 +256,10 @@ export async function Chart({ repo, query, mark, x, y, color }: ChartProps) {
     const high = Math.max(...shown.map((point) => point.y));
     const yTicks = niceTicks(low >= 0 ? 0 : low, high <= 0 ? 0 : high, 4);
     body = faceted ? (
-      <div className={styles.facets}>
+      <div className={FACETS}>
         {series.map((name) => (
-          <section key={name} className={styles.facet}>
-            <h4 className={styles.facetTitle}>{name}</h4>
+          <section key={name} className="min-w-0">
+            <h4 className="mb-1 truncate text-[13px] font-semibold">{name}</h4>
             <LinePanel points={shown.filter((point) => point.series === name)} scale={scale} yTicks={yTicks} small label={`${detail}: ${name}`} />
           </section>
         ))}
@@ -258,40 +270,39 @@ export async function Chart({ repo, query, mark, x, y, color }: ChartProps) {
   }
 
   return (
-    <figure className={shared.block}>
+    <figure className={blockFrame}>
       {caption}
-      <div className={styles.chart}>{body}</div>
+      <div className="min-w-0">{body}</div>
       {notes.map((text) => (
-        <p key={text} className={styles.note}>
+        <p key={text} className={NOTE}>
           {text}
         </p>
       ))}
-      <details className={styles.data}>
-        <summary>Data of this chart</summary>
-        <table>
-          <thead>
-            <tr>
-              <th>{fieldLabel(x)}</th>
-              {color ? <th>{fieldLabel(color)}</th> : null}
-              <th className={styles.right}>{fieldLabel(y)}</th>
-              <th>Note</th>
-            </tr>
-          </thead>
-          <tbody>
+      <Fold summary="Data of this chart" className="text-[13px]" contentClassName="mt-1">
+        <Table className="text-[13px]">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="h-8 pl-0">{fieldLabel(x)}</TableHead>
+              {color ? <TableHead className="h-8">{fieldLabel(color)}</TableHead> : null}
+              <TableHead className="h-8 text-right">{fieldLabel(y)}</TableHead>
+              <TableHead className="h-8 pr-0">Note</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {points.slice(0, MAX_TABLE_ROWS).map((point) => (
-              <tr key={point.note.id}>
-                <td>{point.xText}</td>
-                {color ? <td>{point.series}</td> : null}
-                <td className={styles.right}>{formatNumber(point.y)}</td>
-                <td>
+              <TableRow key={point.note.id}>
+                <TableCell className="py-1.5 pl-0 whitespace-normal">{point.xText}</TableCell>
+                {color ? <TableCell className="py-1.5 whitespace-normal">{point.series}</TableCell> : null}
+                <TableCell className="py-1.5 text-right font-mono tabular-nums">{formatNumber(point.y)}</TableCell>
+                <TableCell className="py-1.5 pr-0 text-faint">
                   <NoteLink repo={repo} id={point.note.id} />
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
-        {points.length > MAX_TABLE_ROWS ? <p className={styles.note}>First {MAX_TABLE_ROWS} of {points.length} rows.</p> : null}
-      </details>
+          </TableBody>
+        </Table>
+        {points.length > MAX_TABLE_ROWS ? <p className={cn(NOTE, "mt-1")}>First {MAX_TABLE_ROWS} of {points.length} rows.</p> : null}
+      </Fold>
     </figure>
   );
 }

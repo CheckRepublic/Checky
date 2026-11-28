@@ -1,8 +1,9 @@
 import { AppLink } from "@/components/AppLink";
+import { EdgeSwatch, LegendItem, LegendRow } from "@/components/flow/Legend";
+import { ARROW_FILL, EDGE_LABEL, EDGE_STROKE } from "@/components/flow/marks";
 import type { ModuleGraph } from "@/lib/graph";
 import { moduleHref } from "@/lib/links";
-
-import styles from "./MiniGraph.module.css";
+import { cn } from "@/lib/utils";
 
 interface MiniGraphProps {
   repo: string;
@@ -17,7 +18,7 @@ interface MiniGraphProps {
 const MAX_NODES = 12;
 const WIDTH = 760;
 const CHAR = 7.4;
-const NODE_HEIGHT = 30;
+const NODE_HEIGHT = 32;
 
 interface Box {
   name: string;
@@ -40,6 +41,17 @@ function leave(box: Box, tx: number, ty: number): [number, number] {
 }
 
 const fixed = (value: number): string => value.toFixed(1);
+
+/** The red border and tint of NODE_CYCLE (flow/marks.ts), as SVG classes. */
+const SVG_CYCLE = "fill-danger-bg stroke-destructive stroke-[1.5]";
+
+// The same marks as the canvases (flow/marks.ts): navy for what the finding names, red for a cycle,
+// grey for the rest. The picture stays a server-drawn SVG; only its vocabulary is shared.
+const EDGE_TONE = {
+  plain: { tone: "plain", width: 1.5 },
+  hot: { tone: "named", width: 2.25 },
+  hotCycle: { tone: "cycle", width: 2.25 },
+} as const;
 
 /**
  * A small picture of a few modules and the edges between them, drawn on the server as SVG.
@@ -81,8 +93,8 @@ export function MiniGraph({ repo, graph, modules, highlight, snapshot }: MiniGra
   const summary = `${count} modules, ${edges.length} edges between them, ${edges.filter((item) => item.hot).length} of them named by the finding`;
 
   return (
-    <figure className={styles.figure}>
-      <svg viewBox={`0 0 ${WIDTH} ${height}`} className={styles.svg} role="img" aria-label={summary}>
+    <figure className="m-0 min-w-0">
+      <svg viewBox={`0 0 ${WIDTH} ${height}`} className="mx-auto block h-auto w-full max-w-[760px]" role="img" aria-label={summary}>
         {edges.map(({ edge, hot: isHot }) => {
           const a = boxOf.get(edge.src)!;
           const b = boxOf.get(edge.dst)!;
@@ -96,36 +108,49 @@ export function MiniGraph({ repo, graph, modules, highlight, snapshot }: MiniGra
           const [sx, sy] = leave(a, mx, my);
           const [ex, ey] = leave(b, mx, my);
           const angle = Math.atan2(ey - my, ex - mx);
-          const size = isHot ? 9 : 7;
+          const size = isHot ? 9 : 8;
           const wing = (offset: number) => `${fixed(ex - size * Math.cos(angle + offset))},${fixed(ey - size * Math.sin(angle + offset))}`;
-          const tone = isHot ? (edge.inCycle ? styles.hotCycle : styles.hot) : styles.plain;
-          // Point of the curve at its middle, for the weight.
-          const lx = 0.25 * sx + 0.5 * mx + 0.25 * ex + (dy / length) * 11;
-          const ly = 0.25 * sy + 0.5 * my + 0.25 * ey - (dx / length) * 11;
+          const { tone, width } = EDGE_TONE[isHot ? (edge.inCycle ? "hotCycle" : "hot") : "plain"];
+          // The middle of the curve, for the weight pill.
+          const lx = 0.25 * sx + 0.5 * mx + 0.25 * ex;
+          const ly = 0.25 * sy + 0.5 * my + 0.25 * ey;
+          const label = String(edge.weight);
+          const pill = label.length * 7.2 + 12;
           return (
-            <g key={`${edge.src}->${edge.dst}`} className={tone}>
+            <g key={`${edge.src}->${edge.dst}`}>
               <title>{`${edge.src} uses ${edge.dst}: ${edge.weight} references`}</title>
-              <path d={`M${fixed(sx)},${fixed(sy)} Q${fixed(mx)},${fixed(my)} ${fixed(ex)},${fixed(ey)}`} className={styles.line} />
-              <polygon points={`${fixed(ex)},${fixed(ey)} ${wing(0.42)} ${wing(-0.42)}`} className={styles.head} />
+              <path d={`M${fixed(sx)},${fixed(sy)} Q${fixed(mx)},${fixed(my)} ${fixed(ex)},${fixed(ey)}`} className={cn("fill-none [stroke-linecap:round]", EDGE_STROKE[tone])} style={{ strokeWidth: width }} />
+              <polygon points={`${fixed(ex)},${fixed(ey)} ${wing(0.4)} ${wing(-0.4)}`} className={ARROW_FILL[tone]} />
               {isHot ? (
-                <text x={fixed(lx)} y={fixed(ly + 4)} className={styles.weight} textAnchor="middle">
-                  {edge.weight}
-                </text>
+                <g className={EDGE_LABEL[tone]}>
+                  <rect x={fixed(lx - pill / 2)} y={fixed(ly - 9)} width={fixed(pill)} height={18} rx={9} className="fill-card stroke-border" />
+                  <text x={fixed(lx)} y={fixed(ly + 4)} className="fill-current font-mono text-[11px] font-semibold" textAnchor="middle">
+                    {label}
+                  </text>
+                </g>
               ) : null}
             </g>
           );
         })}
         {boxes.map((box) => {
           const shape = (
-            <g className={`${styles.node} ${box.cycle ? styles.cycle : ""} ${box.known ? "" : styles.unknown}`}>
-              <rect x={fixed(box.x - box.w / 2)} y={fixed(box.y - NODE_HEIGHT / 2)} width={fixed(box.w)} height={NODE_HEIGHT} rx={6} />
-              <text x={fixed(box.x)} y={fixed(box.y + 4)} textAnchor="middle">
+            <g>
+              {/* A module card as on the canvas: white, 1px border, soft shadow; red border and tint in a cycle. */}
+              <rect x={fixed(box.x - box.w / 2)} y={fixed(box.y - NODE_HEIGHT / 2)} width={fixed(box.w)} height={NODE_HEIGHT}
+                rx={8}
+                className={cn(
+                  "fill-card stroke-border drop-shadow-xs transition-colors group-hover:stroke-primary group-focus-visible:stroke-primary group-focus-visible:stroke-2",
+                  box.cycle && SVG_CYCLE,
+                  !box.known && "fill-muted stroke-faint [stroke-dasharray:4_3]",
+                )}
+              />
+              <text x={fixed(box.x)} y={fixed(box.y + 4)} textAnchor="middle" className="fill-foreground font-mono text-[12.5px] font-semibold">
                 {box.name}
               </text>
             </g>
           );
           return box.known ? (
-            <AppLink key={box.name} href={moduleHref(repo, box.name, snapshot)} aria-label={`Open the module ${box.name}`}>
+            <AppLink key={box.name} href={moduleHref(repo, box.name, snapshot)} aria-label={`Open the module ${box.name}`} className="group outline-none">
               {shape}
             </AppLink>
           ) : (
@@ -136,16 +161,12 @@ export function MiniGraph({ repo, graph, modules, highlight, snapshot }: MiniGra
           );
         })}
       </svg>
-      <figcaption className={styles.caption}>
-        <span>
-          <i className={styles.keyHot} /> thick, with its number of references: an edge the finding names
-        </span>
-        <span>
-          <i className={styles.keyCycle} /> red: inside a cycle
-        </span>
-        <span>
-          <i className={styles.keyPlain} /> other edges between these modules
-        </span>
+      <figcaption className="mt-1 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <LegendRow className="justify-center">
+          <LegendItem mark={<EdgeSwatch tone="named" width={2.25} />}>named by the finding, with its references</LegendItem>
+          <LegendItem mark={<EdgeSwatch tone="cycle" width={2.25} />}>inside a cycle</LegendItem>
+          <LegendItem mark={<EdgeSwatch tone="plain" />}>other edges</LegendItem>
+        </LegendRow>
         {modules.length > names.length ? <span>{modules.length - names.length} more modules are not drawn</span> : null}
       </figcaption>
     </figure>

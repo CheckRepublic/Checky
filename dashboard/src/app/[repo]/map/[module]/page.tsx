@@ -3,10 +3,10 @@ import type { Metadata } from "next";
 import { AppLink } from "@/components/AppLink";
 import { Chip } from "@/components/Chip";
 import { PageHeader } from "@/components/PageHeader";
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { GraphFocus } from "@/components/views/GraphFocus";
 import { SnapshotSwitch } from "@/components/views/SnapshotSwitch";
 import { getManifest } from "@/lib/board";
-import { formatDate, shortCommit } from "@/lib/format";
 import { getModuleGraph } from "@/lib/graph";
 import { mapHref, moduleHref } from "@/lib/links";
 import { SNAPSHOT_PARAM, firstParam, pickSnapshot } from "@/lib/snapshots";
@@ -41,33 +41,38 @@ export default async function ModulePage(props: Props) {
   const info = graph?.byName.get(name);
 
   return (
-    <div className="stack">
+    <div className="flex flex-col gap-4">
       <PageHeader
-        eyebrow={
-          <>
-            <AppLink href={mapHref(repo, { snapshot: snapshot?.label })}>Map</AppLink>
-            <span>Module</span>
-            {info && info.cycle !== -1 ? <Chip tone="out">in a cycle</Chip> : null}
-          </>
+        breadcrumb={
+          <Breadcrumb>
+            <BreadcrumbList>
+              <BreadcrumbItem>
+                <BreadcrumbLink asChild>
+                  <AppLink href={mapHref(repo, { snapshot: snapshot?.label })} className="text-primary">
+                    Map
+                  </AppLink>
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem>
+                <BreadcrumbPage>Module</BreadcrumbPage>
+              </BreadcrumbItem>
+            </BreadcrumbList>
+          </Breadcrumb>
         }
-        title={name}
+        eyebrow={info && info.cycle !== -1 ? <Chip tone="danger">in a cycle</Chip> : undefined}
+        title={<span className="font-mono">{name}</span>}
         meta={
           info ? (
             <>
               {info.group ? <span>group {info.group}</span> : null}
               <span>used by {info.fanIn}</span>
               <span>uses {info.fanOut}</span>
-              {snapshot ? (
-                <span>
-                  {snapshot.label} {shortCommit(snapshot.commit)} {formatDate(snapshot.date)}
-                </span>
-              ) : null}
             </>
           ) : undefined
         }
-      >
-        <SnapshotSwitch snapshots={manifest?.snapshots ?? []} current={snapshot?.label} hrefFor={(label) => moduleHref(repo, name, label)} />
-      </PageHeader>
+        actions={<SnapshotSwitch snapshots={manifest?.snapshots ?? []} current={snapshot?.label} hrefFor={(label) => moduleHref(repo, name, label)} />}
+      />
 
       <GraphFocus repo={repo} module={name} snapshot={snapshot?.label} />
     </div>

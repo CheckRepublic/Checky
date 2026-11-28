@@ -14,18 +14,23 @@ interface ThinkerChipProps {
   thinker: string;
   /** Type from the runs of the manifest. Unknown thinkers are drawn neutral. */
   type?: ThinkerType;
+  className?: string;
 }
 
-/** Who wrote a note. Blue: deterministic. Amber: LLM. Grey dashed: decision model. */
-export function ThinkerChip({ thinker, type }: ThinkerChipProps) {
+/** Who wrote a note. Grey: deterministic. Amber: LLM. Slate dashed: decision model. */
+export function ThinkerChip({ thinker, type, className }: ThinkerChipProps) {
   return (
-    <Chip tone={type ? TONE[type] : "neutral"} title={type ? `Written by a ${THINKER_TYPE_LABEL[type]} thinker` : "Thinker"}>
+    <Chip tone={type ? TONE[type] : "neutral"} mono className={className} title={type ? `Written by a ${THINKER_TYPE_LABEL[type]} thinker` : "Thinker"}>
       {thinker}
     </Chip>
   );
 }
 
 /** The thinker type without a name, for tables and legends. */
-export function ThinkerTypeChip({ type }: { type: ThinkerType }) {
-  return <Chip tone={TONE[type]}>{THINKER_TYPE_LABEL[type]}</Chip>;
+export function ThinkerTypeChip({ type, className }: { type: ThinkerType; className?: string }) {
+  return (
+    <Chip tone={TONE[type]} className={className}>
+      {THINKER_TYPE_LABEL[type]}
+    </Chip>
+  );
 }
