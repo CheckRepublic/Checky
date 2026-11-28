@@ -12,9 +12,10 @@ Accepted. Refines 0110 and 0112.
 
 `checky fetch` cut the text of a pull request to 4,000 characters. In Artemis the text starts with a long
 template, and a credit such as "Generated with [Claude Code]" stands after the words of the author. 4,521 of
-the 6,585 cached Artemis pull requests were at the limit. Among the texts below the limit 1.7 percent show a
-marker, among the cut ones 0.1 percent: the cut hid most of them, and the comparison of changes with and
-without a visible marker counted these changes as unmarked.
+the 6,585 cached Artemis pull requests were at the limit. Measured on the pull requests merged after the
+cutoff of 2025-03-01, with the marker rules of signal.ai_marker: the first 4,000 characters show a marker in
+15 Artemis pull requests, the whole text in 37. Kafka: 99 and 100. Hadoop: 122 and 134. The comparison of
+changes with and without a visible marker counted the missing ones as unmarked.
 
 ## Decision
 
