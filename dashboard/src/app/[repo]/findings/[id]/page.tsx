@@ -36,6 +36,7 @@ import { pickSnapshot } from "@/lib/snapshots";
 import type { Note, Relation } from "@/lib/types";
 
 import { Judgment, judgmentParts, verdictChip } from "./Judgment";
+import { Triage } from "./Triage";
 
 type Props = PageProps<"/[repo]/findings/[id]">;
 
@@ -790,7 +791,12 @@ export default async function FindingPage(props: Props) {
             ) : null}
           </span>
         }
-        actions={finding.score !== null && !finding.notAnalysed ? <ScoreBadge score={finding.score} /> : null}
+        actions={
+          <div className="flex flex-wrap items-center gap-3">
+            <Triage repo={repo} finding={finding} github={github} />
+            {finding.score !== null && !finding.notAnalysed ? <ScoreBadge score={finding.score} /> : null}
+          </div>
+        }
       />
 
       {finding.notAnalysed ? (

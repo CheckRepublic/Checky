@@ -9,6 +9,7 @@ import { getManifest } from "@/lib/board";
 import { FACTORS, getFindingsById, type Finding } from "@/lib/findings";
 import { findingHref, mapHref, moduleHref } from "@/lib/links";
 import { num, str } from "@/lib/payload";
+import { getDismissals, getOpenIssues, triageKey, type Dismissal, type IssueRef } from "@/lib/triage";
 import type { Note } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -77,7 +78,12 @@ function labelled(label: FindingLabel | undefined, finding: Finding): boolean {
   return [finding.id, finding.ranked?.id, finding.candidate?.id, finding.detailOmitted?.id].some((id) => id !== undefined && label.ids.has(id));
 }
 
-function Row({ repo, finding, showFiles, snapshot, layout, label }: { repo: string; finding: Finding; showFiles: boolean; snapshot?: string; layout: "rows" | "cards"; label?: FindingLabel }) {
+interface Triaged {
+  dismissal?: Dismissal;
+  issues: IssueRef[];
+}
+
+function Row({ repo, finding, showFiles, snapshot, layout, label, triaged }: { repo: string; finding: Finding; showFiles: boolean; snapshot?: string; layout: "rows" | "cards"; label?: FindingLabel; triaged: Triaged }) {
   const claim = finding.judgment ? (typeof finding.judgment.payload.claim === "string" ? finding.judgment.payload.claim : finding.judgment.summary) : "";
   const unranked = finding.notAnalysed || finding.rank === null;
   const noteId = (finding.ranked ?? finding.candidate)?.id ?? finding.id;
@@ -98,9 +104,19 @@ function Row({ repo, finding, showFiles, snapshot, layout, label }: { repo: stri
         not analysed
       </Chip>
     ) : null,
+    ...triaged.issues.map((issue) => (
+      <a key={`issue-${issue.number}`} href={issue.url} target="_blank" rel="noreferrer" title={`Open issue: ${issue.title}`} className="no-underline">
+        <Chip tone="info">issue #{issue.number}</Chip>
+      </a>
+    )),
+    triaged.dismissal ? (
+      <Chip key="dismissed" tone="neutral" title={triaged.dismissal.reason || "Dismissed"}>
+        dismissed
+      </Chip>
+    ) : null,
   ].filter(Boolean);
   return (
-    <li className={ITEM[layout]}>
+    <li className={cn(ITEM[layout], triaged.dismissal && "opacity-60")}>
       {unranked ? (
         <span className={NA} title={finding.notAnalysed ? "Not analysed, so it has no rank" : "This finding has no rank"}>
           n/a
@@ -216,6 +232,8 @@ function Row({ repo, finding, showFiles, snapshot, layout, label }: { repo: stri
  */
 export async function FindingList({ repo, notes, persona, replaced, layout = "rows", label }: FindingListProps) {
   const [findings, manifest] = await Promise.all([getFindingsById(repo, notes), getManifest(repo)]);
+  const issues = await getOpenIssues(manifest?.github);
+  const dismissals = getDismissals(repo);
   const byId = new Map<string, Finding>();
   for (const finding of findings) {
     byId.set(finding.id, finding);
@@ -247,7 +265,7 @@ export async function FindingList({ repo, notes, persona, replaced, layout = "ro
     const finding = byId.get(id);
     if (!finding || seen.has(finding.id)) return null;
     seen.add(finding.id);
-    return <Row key={finding.id} repo={repo} finding={finding} showFiles={showFiles} snapshot={labelOf(frames, finding)} layout={layout} label={label} />;
+    return <Row key={finding.id} repo={repo} finding={finding} showFiles={showFiles} snapshot={labelOf(frames, finding)} layout={layout} label={label} triaged={{ dismissal: dismissals[triageKey(finding)], issues: issues.byKey.get(triageKey(finding)) ?? [] }} />;
   });
   if (!rows.some(Boolean)) return <p className="px-5 py-4 text-sm text-muted-foreground">No finding in this list.</p>;
   return <ol className={cn("m-0 flex list-none flex-col p-0", layout === "cards" ? "gap-4" : "divide-y divide-border")}>{rows}</ol>;
