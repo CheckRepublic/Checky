@@ -388,6 +388,27 @@ def test_four_questions_at_once_answer_beside_a_command_that_holds_the_board(cli
             if n["current"] and n["payload"]["question"] in expected} == expected
 
 
+def test_the_answer_is_printed_before_the_export_is_written(cli):
+    """The dashboard shows the answer from the printed line and does not wait for the export (docs/adr/0299)."""
+    cli.results.mkdir(parents=True, exist_ok=True)
+    with ExitStack() as cleanup:
+        with (cli.results / ".shop.export.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)  # the export of the question waits here
+            asked = subprocess.Popen([*CLI, "ask", str(cli.repo_file), "Where are the hotspots?", "--board",
+                                      str(cli.board_file), "--llm", "fake", "--json"],
+                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            cleanup.callback(asked.wait)
+            cleanup.callback(asked.kill)
+            assert select.select([asked.stdout], [], [], 30)[0], "no answer line while the export waits"
+            out = json.loads(asked.stdout.readline())
+            assert out["error"] is None and out["answer"]["payload"]["question"] == out["question"]["id"]
+            assert asked.poll() is None  # the command still works on its export
+            assert not (cli.results / "shop").exists()
+        assert asked.wait(timeout=30) == 0, asked.stderr.read()
+    exported = json.loads((cli.results / "shop" / "notes" / "answer.json").read_text())["notes"]
+    assert out["answer"]["id"] in {n["id"] for n in exported if n["current"]}
+
+
 def test_a_question_answers_only_itself_and_leaves_the_other_answers_to_the_analysis(cli, shop_config):
     first = json.loads(cli("Which modules depend on each other in a cycle?", "--save", "--json", "--llm", "fake").stdout)
     store = Board(cli.board_file)
