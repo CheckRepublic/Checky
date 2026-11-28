@@ -186,9 +186,15 @@ class GitRepo:
         return set(self._git("rev-list", "--no-merges", f"--since={since}T00:00:00Z", commit).splitlines())
 
     def path_history(self, ref: str, since: str) -> Iterator[tuple[str, list[tuple[str, str, str]]]]:
-        """Changed paths in reverse topological order. A rename gives both paths."""
-        data = self._git("log", "--topo-order", "--no-merges", "--find-renames", "--name-status", "-z",
-                         "--format=%x00%H", f"--since={since}T00:00:00Z", ref)
+        """Changed paths in reverse topological order, each as (status, path, path).
+
+        A rename is a deleted and an added file of one commit with at least half of the content in common.
+        It gives both paths, and its status holds the similarity: R100 is a file that moved unchanged.
+        The similarity and the limit of the search are the defaults of Git, stated here so that a setting
+        of the user cannot change the result.
+        """
+        data = self._git("log", "--topo-order", "--no-merges", "--find-renames=50%", "-l1000", "--name-status",
+                         "-z", "--format=%x00%H", f"--since={since}T00:00:00Z", ref)
         fields = iter(data.split("\0"))
         next(fields)  # initial separator before the first commit
         while sha := next(fields, ""):
@@ -196,9 +202,9 @@ class GitRepo:
             for status in fields:
                 if not status:
                     break
-                code = status.lstrip("\n")[0]
+                code = status.lstrip("\n")
                 path = next(fields)
-                changes.append((code, path, next(fields) if code == "R" else path))
+                changes.append((code, path, next(fields) if code[0] == "R" else path))
             yield sha, changes
 
     def close(self) -> None:
