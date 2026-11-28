@@ -20,6 +20,8 @@ interface GraphFocusProps {
   module: string;
   /** Label of the snapshot. Default: the newest. */
   snapshot?: string;
+  /** Frame named by a saved answer. */
+  frame?: string;
 }
 
 const FILE_EDGES = 30;
@@ -79,8 +81,8 @@ function Neighbours({
  * One module with its direct neighbours, its file dependencies in and out,
  * its metrics and its findings.
  */
-export async function GraphFocus({ repo, module, snapshot }: GraphFocusProps) {
-  const [manifest, graph] = await Promise.all([getManifest(repo), getModuleGraph(repo, snapshot)]);
+export async function GraphFocus({ repo, module, snapshot, frame }: GraphFocusProps) {
+  const [manifest, graph] = await Promise.all([getManifest(repo), getModuleGraph(repo, snapshot, frame)]);
   const info = graph?.byName.get(module);
   if (!graph || !info) {
     return (
@@ -90,7 +92,7 @@ export async function GraphFocus({ repo, module, snapshot }: GraphFocusProps) {
             The dependency graph of {graph.snapshot?.label ?? "this snapshot"} has no module named <code>{module}</code>.{" "}
             <AppLink href={mapHref(repo, { snapshot: graph.snapshot?.label })}>Open the map</AppLink>
           </>
-        ) : (
+        ) : frame ? "The graph of the recorded snapshot is no longer in the export." : (
           <>The export holds no dependency graph{snapshot ? ` for the snapshot ${snapshot}` : ""}.</>
         )}
       </p>
@@ -105,7 +107,7 @@ export async function GraphFocus({ repo, module, snapshot }: GraphFocusProps) {
 
   const [fileEdges, findings, metricNotes] = await Promise.all([
     getModuleFileEdges(repo, graph, module, FILE_EDGES),
-    getFindings(repo, label),
+    getFindings(repo, graph.snapshot),
     query(repo, { kind: "metric.value", where: { subject: `module:${module}` }, frame: graph.note.frame }),
   ]);
   const own = [...findings.ranked, ...findings.unranked, ...findings.notAnalysed].filter((finding) => finding.modules.includes(module));

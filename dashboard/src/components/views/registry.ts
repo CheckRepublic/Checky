@@ -40,6 +40,10 @@ async function resolve(ctx: ViewContext, id: string): Promise<Note | null> {
 
 const optional = (value: unknown): string | undefined => (typeof value === "string" && value.length > 0 ? value : undefined);
 
+function graphFrame(ctx: ViewContext, kind: "snapshot" | "pair", label?: string): string | undefined {
+  return label ? optional(ctx.graphFrames[`${kind}:${label}`]) : undefined;
+}
+
 export const REGISTRY: Record<string, BlockRenderer> = {
   // Domain components
   FindingList: (block, ctx) => {
@@ -47,13 +51,22 @@ export const REGISTRY: Record<string, BlockRenderer> = {
     need(notes.length > 0, 'It needs the ids of ranked findings in "notes".');
     return createElement(FindingList, { repo: ctx.repo, notes, persona: ctx.persona, replaced: ctx.replaced });
   },
-  ModuleMap: (block, ctx) => createElement(ModuleMap, { repo: ctx.repo, snapshot: optional(block.snapshot), highlight: strList(block.highlight) }),
+  ModuleMap: (block, ctx) => {
+    const snapshot = optional(block.snapshot);
+    return createElement(ModuleMap, {
+      repo: ctx.repo, snapshot, frame: graphFrame(ctx, "snapshot", snapshot), highlight: strList(block.highlight),
+    });
+  },
   GraphFocus: (block, ctx) => {
     const name = str(block.module);
     need(name, 'It needs the name of a module in "module".');
-    return createElement(GraphFocus, { repo: ctx.repo, module: name, snapshot: optional(block.snapshot) });
+    const snapshot = optional(block.snapshot);
+    return createElement(GraphFocus, { repo: ctx.repo, module: name, snapshot, frame: graphFrame(ctx, "snapshot", snapshot) });
   },
-  DiffGraph: (block, ctx) => createElement(DiffGraph, { repo: ctx.repo, pair: optional(block.pair) }),
+  DiffGraph: (block, ctx) => {
+    const pair = optional(block.pair);
+    return createElement(DiffGraph, { repo: ctx.repo, pair, frame: graphFrame(ctx, "pair", pair) });
+  },
   AdrTimeline: (block, ctx) => createElement(AdrTimeline, {
     repo: ctx.repo, notes: Array.isArray(block.notes) ? strList(block.notes) : undefined, bounds: ctx.decisionBounds,
   }),

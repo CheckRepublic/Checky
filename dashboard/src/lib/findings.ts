@@ -194,10 +194,12 @@ export interface SnapshotFindings {
   unranked: Finding[];
 }
 
-/** The findings of the snapshot with the given label. Default: the newest snapshot. */
-export async function getFindings(repo: string, snapshotLabel?: string | null): Promise<SnapshotFindings> {
-  const [manifest, index] = await Promise.all([getManifest(repo), getFindingIndex(repo)]);
-  const snapshot = pickSnapshot(manifest, snapshotLabel);
+/** The findings of a snapshot or its label. Default: the newest snapshot. */
+export async function getFindings(repo: string, snapshotRef?: Snapshot | string | null): Promise<SnapshotFindings> {
+  const [snapshot, index] = await Promise.all([
+    snapshotRef && typeof snapshotRef === "object" ? snapshotRef : getManifest(repo).then((manifest) => pickSnapshot(manifest, snapshotRef)),
+    getFindingIndex(repo),
+  ]);
   const inFrame = snapshot ? index.all.filter((finding) => finding.frame === snapshot.frame) : index.all;
   return {
     snapshot,

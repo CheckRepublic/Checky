@@ -20,6 +20,7 @@ export interface ViewContext {
   /** Nesting depth of Stack and Tabs. */
   depth: number;
   decisionBounds?: DecisionBounds;
+  graphFrames: Dict;
   /** Renders a list of blocks one level deeper. Stack and Tabs use it. */
   render: (blocks: unknown, ctx: ViewContext) => ReactNode;
 }

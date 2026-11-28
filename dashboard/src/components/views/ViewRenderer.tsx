@@ -3,7 +3,7 @@ import { Suspense, type ReactNode } from "react";
 import { getManifest } from "@/lib/board";
 import type { DecisionBounds } from "@/lib/decisions";
 import { thinkerTypes } from "@/lib/format";
-import { isRecord, str } from "@/lib/payload";
+import { isRecord, rec, str } from "@/lib/payload";
 import { DEFAULT_PERSONA, type Persona } from "@/lib/persona";
 import type { Note } from "@/lib/types";
 
@@ -72,6 +72,7 @@ function renderBlocks(blocks: unknown, ctx: ViewContext): ReactNode {
 /** Renders a view spec with the components of the registry. A bad spec or block gives a visible box. */
 export async function ViewRenderer({ repo, spec, persona = DEFAULT_PERSONA, extraNotes = [], replacedNotes = [], decisionBounds, showTitle = false }: ViewRendererProps) {
   const manifest = await getManifest(repo);
+  const view = isRecord(spec) ? spec : null;
   const ctx: ViewContext = {
     repo,
     persona,
@@ -81,9 +82,9 @@ export async function ViewRenderer({ repo, spec, persona = DEFAULT_PERSONA, extr
     replaced: new Map(replacedNotes.map((note) => [note.id, note])),
     depth: 0,
     decisionBounds,
+    graphFrames: rec(view?.graph_frames),
     render: (blocks, parent) => renderBlocks(blocks, { ...parent, depth: parent.depth + 1 }),
   };
-  const view = isRecord(spec) ? spec : null;
   const title = view ? str(view.title) : "";
 
   return (

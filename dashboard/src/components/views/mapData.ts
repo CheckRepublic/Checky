@@ -2,6 +2,7 @@ import "server-only";
 
 import { findingsPerModule, getFindings, type ModuleFindings } from "@/lib/findings";
 import { edgeKey, fileUrl, type ModuleGraph } from "@/lib/graph";
+import type { Snapshot } from "@/lib/types";
 
 import type { EdgeDetail, MapData } from "./mapTypes";
 
@@ -60,8 +61,8 @@ export function toMapData(repo: string, graph: ModuleGraph, perModule: Map<strin
   };
 }
 
-export async function moduleFindings(repo: string, snapshotLabel?: string | null): Promise<Map<string, ModuleFindings>> {
-  return findingsPerModule(await getFindings(repo, snapshotLabel));
+export async function moduleFindings(repo: string, snapshot: Snapshot | null): Promise<Map<string, ModuleFindings>> {
+  return findingsPerModule(await getFindings(repo, snapshot));
 }
 
 /** One module edge with its sample references and their links to GitHub. */

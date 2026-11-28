@@ -189,7 +189,9 @@ the notes is replaced or a graph label moves, the answer is **stale**, and the n
 The old answer stays on the board but is not current any more. When the notes it shows are current
 again, it is kept again and no model is asked. In the export an answer is stale
 when a note it names has `"current": false`. The ask page links to replaced evidence, including
-literal query IDs, and marks historical finding rows.
+literal query IDs, and marks historical finding rows. If an export moves a graph label before
+the answer is checked again, the block still uses its recorded frame. It shows a notice if that
+frame is no longer a key snapshot or pair in the export.
 
 An answer is kept or reused only when the same version of the thinker wrote it with the same models
 (`input_key`). After a switch from `fake` to `live`, or to another model, every question is answered again.

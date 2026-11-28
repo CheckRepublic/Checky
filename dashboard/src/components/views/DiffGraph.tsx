@@ -10,6 +10,8 @@ interface DiffGraphProps {
   repo: string;
   /** Label of the pair of snapshots. Default: the pair that ends at head. */
   pair?: string;
+  /** Frame named by a saved answer. */
+  frame?: string;
   /** "all": every module. "changes": only modules that a change touches. Default: by the size of the graph. */
   scope?: DiffScope;
   /** Name of the search param that switches the scope. Without it the switch is not shown. */
@@ -20,10 +22,12 @@ interface DiffGraphProps {
  * The module graph of the later snapshot with what changed since the earlier one.
  * The server computes the model from module edges and drift items; the browser only draws it.
  */
-export async function DiffGraph({ repo, pair, scope, scopeParam }: DiffGraphProps) {
+export async function DiffGraph({ repo, pair, frame, scope, scopeParam }: DiffGraphProps) {
   const pairs = await listPairs(repo);
-  const chosen = pickPair(pairs, pair);
-  if (!chosen) return <p className={shared.emptyBlock}>The export holds no pair of snapshots, so there is nothing to compare.</p>;
+  const chosen = frame ? pairs.find((entry) => entry.frame === frame) : pickPair(pairs, pair);
+  if (!chosen) {
+    return <p className={shared.emptyBlock}>{frame ? "The graph of the recorded pair is no longer in the export." : "The export holds no pair of snapshots, so there is nothing to compare."}</p>;
+  }
 
   const model = await buildDiffGraph(repo, chosen, scope);
   if (!model || model.totals.modules === 0) {
@@ -32,7 +36,7 @@ export async function DiffGraph({ repo, pair, scope, scopeParam }: DiffGraphProp
 
   return (
     <div className={styles.diff}>
-      {pair && pair !== chosen.label ? (
+      {!frame && pair && pair !== chosen.label ? (
         <p className={styles.basis}>
           The pair {pair} is not in the export. This is {chosen.label}.
         </p>
