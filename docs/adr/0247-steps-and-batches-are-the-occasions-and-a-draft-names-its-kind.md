@@ -27,8 +27,11 @@ With a marker per occasion (0245) and a first sort of every change (0246) the oc
 - `adr.coverage` is derived from one triage note, not from the markers: an export must not follow it to every change a model read.
 
 ## Consequences
-- Measured on Artemis: 61 occasions, 11 steps and 50 batches for 891 passed changes. The first run under the limit of 3 USD read 10 steps: 338,717 tokens in, 19,909 out, 0.88 USD, 164 seconds, 24 drafts, none refused, every one with a stated reason. Of 67 changes read, 39 stand behind a decision, 10 are feature decisions, 18 none.
-- The rest, one step and 50 batches, is estimated at 5 USD. The estimate is not measured.
+- Measured on Artemis: 61 occasions, 11 steps and 50 batches for 891 passed changes, in two runs. The first run stopped at a spending limit after 10 steps: 338,717 tokens in, 19,909 out, 0.88 USD, 164 seconds, 24 drafts. The second run kept them and read one step and 50 batches: 1,500,916 tokens in, 176,959 out, 4.77 USD, 19 minutes 51 seconds, 266 drafts, one entry refused. Together 5.65 USD and 290 drafts. A third run asked nothing and kept all 290.
+- A batch costs about 30,000 tokens in and 3,700 out, 0.10 USD and 24 seconds.
+- Of the 290 drafts 285 name a reason that a pull request or issue states. 82 are conventions, 85 cross-cutting, 74 technology, 49 structure, and 27 of the 49 are marked as unsure. By year: 25, 50, 70, 145.
+- Of the 891 changes read, 554 stand behind a decision, 81 are feature decisions and 256 none. With the first sort: 1,314 feature decisions and 4,424 changes without a decision.
+- 290 drafts is one per three passed changes. Nobody has reviewed them yet, so how many a reviewer would keep is not known.
 - `moved_graph` is generous for a wide change: it touches both modules of some new edge. It is a hint, and only "structure" depends on it.
 - The same decision can come from a step and from a batch with other first changes. Such a pair has two ids. `relate.adr` finds it (0248).
 - A new version of `adr.retro` asks every occasion again.

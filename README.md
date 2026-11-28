@@ -131,7 +131,9 @@ CHECKY_ADR_BUDGET_TOKENS=4000000 uv run checky run artemis --llm live
 ```
 
 Measured on Artemis (6,292 changes since 2023): the first sort costs 0.18 USD and takes 19 minutes, and passes 891
-changes on, in 61 occasions. The first ten of them cost 0.88 USD and gave 24 drafts. The rest is estimated at 5 USD.
+changes on, in 61 occasions. They cost 5.65 USD in 23 minutes and gave 290 drafts, 285 with a reason that a pull
+request or issue states. 1,314 changes are feature decisions and 4,424 hold no decision. Five drafts restate
+another one. A run after that asks nothing and keeps every draft.
 
 A draft names what was decided, the reason a pull request or issue states (or none), the alternatives it discusses,
 and its sources. Its date is the merge date of the first change it cites and its id names that change

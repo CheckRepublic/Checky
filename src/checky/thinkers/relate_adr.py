@@ -3,7 +3,7 @@
 Two decisions form a pair when they share a module, a keyword of the title or a cited source, or when
 a draft derived from the history and a decision the team wrote are dated within 45 days of each other.
 Pairs that share more of these come first, and a pair from the same period (dated within 120 days) comes
-before one that shares as much across years. So with many drafts the limit ``relate_max_pairs`` (200) keeps
+before one that shares as much across years. So with many drafts the limit ``relate_max_pairs`` (1000) keeps
 the pairs within the same module and period and cuts the weakest. For each pair the
 decision model picks one of: supersedes (the newer replaces the older), patches (the newer changes
 a part of the older), relates_to, unrelated. When one of the two is a draft there is one more
@@ -34,7 +34,7 @@ from checky.llm.gateway import ModelRefused
 from checky.runner.manifest import RunContext, Thinker, needs
 from checky.thinkers.model_support import answer_of, compact, module_refs
 
-MAX_PAIRS = 200  # the default of the limit relate_max_pairs
+MAX_PAIRS = 1000  # the default of the limit relate_max_pairs
 PERIOD_DAYS = 120  # two decisions this close in time are from the same period
 OPTIONS = {
     "supersedes": "The newer decision replaces the older one as a whole.",
@@ -128,7 +128,7 @@ class RelateAdr(Thinker):
     frame = "repo"
     consumes = needs("adr")
     produces = ()
-    budget_tokens = 200_000
+    budget_tokens = 1_000_000  # a pair is about 800 tokens
 
     def fingerprint(self, ctx: RunContext) -> Any:
         return {"max_pairs": ctx.repo.limit("relate_max_pairs", MAX_PAIRS)}
