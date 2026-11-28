@@ -128,57 +128,32 @@ The roles are `cto` and `engineer`; `docs/roles.md` defines them by the question
 
 ## Decisions nobody wrote down
 
-`feed.docs` reads the decision records a repository holds, also one the team removed since an earlier snapshot.
-`adr.retro` writes drafts for the decisions it does not find there. The record is built once and then follows the
-repository, with one mechanism: every occasion is asked once, and a marker note remembers the answer.
+Most repositories hold no record of their architecture decisions. Checky reads the history, writes a draft for
+each decision it finds, and lets the people who know the code confirm or reject it. **`docs/decisions.md` explains
+all of it**: the words, how a draft comes to be, what is checked, how to review, the settings, and what it cannot do.
 
-1. `triage.change` sorts every change with the decision model, from its title and the start of its pull request
-   text: architecture decision, feature or product decision, no decision, unclear. Only "architecture" and
-   "unclear" go on.
-2. `adr.retro` asks a larger model about two sorts of occasions. A step: the time between two snapshots in which
-   the module graph changed, with the measured differences and the changes of that time. A batch: up to 20 passed
-   changes of one quarter with the texts of their pull requests and issues. Before the first snapshot there is no
-   module graph, so there the drafts rest on these texts only.
-3. The model writes a draft only for a choice about structure, technology, a convention or a property of the whole
-   system, and says which and why. A feature decision gets no draft and is counted. A draft of the kind "structure"
-   without a measured change of the module graph is marked as unsure.
-4. `relate.adr` relates the decisions and finds two drafts that state the same decision.
+In short:
 
-A run of `adr.retro` may use `adr_budget_tokens` tokens (400,000). When they are used up the run is partial and the
-next `checky run` or round of `checky watch` goes on. For the first run over a long history set the budget once:
+1. `triage.change` sorts every change with the decision model: architecture decision, feature decision, none,
+   unclear.
+2. `adr.retro` reads only the changes that may hold an architecture decision, with the texts of their pull
+   requests and issues, and writes drafts. A draft says what was decided, which kind of decision it is (structure,
+   technology, convention, cross-cutting), the reason a pull request or issue states, and its sources.
+3. A program checks each draft against what the model was shown. A draft never causes a rule violation.
+4. A person reviews a draft on the page "Decisions", or with `checky review`. A confirmed decision keeps its text
+   in every later run and may stand behind a rule. A rejected one is not written again.
+
+Every occasion is asked once, so the first run reads the whole history and later runs only what is new:
 
 ```sh
-CHECKY_ADR_BUDGET_TOKENS=4000000 uv run checky run artemis --llm live
+uv run checky run artemis                                              # goes on where the last run stopped
+CHECKY_ADR_BUDGET_TOKENS=4000000 uv run checky run artemis --llm live  # the first run over a long history, in one go
+uv run checky review artemis derived-pr-11666 --verdict confirmed --reviewer "Ada Example"
+uv run checky apply-reviews artemis                                    # let rules, drift verdicts and topics follow the verdicts
 ```
 
-Measured on Artemis (6,292 changes since 2023): the first sort costs 0.18 USD and takes 19 minutes, and passes 891
-changes on, in 61 occasions. They cost 5.65 USD in 23 minutes and gave 290 drafts, 285 with a reason that a pull
-request or issue states. 1,314 changes are feature decisions and 4,424 hold no decision. Five drafts restate
-another one. A run after that asks nothing and keeps every draft.
-
-A draft names what was decided, the reason a pull request or issue states (or none), the alternatives it discusses,
-and its sources. Its date is the merge date of the first change it cites and its id names that change
-(`derived-pr-12784`). A draft never causes a rule violation.
-
-A developer or architect reviews a draft on the page "Decisions" of the dashboard, or on the command line:
-
-```sh
-uv run checky review artemis derived-pr-12784 --verdict confirmed --reviewer "Ada Example"
-uv run checky review artemis derived-pr-12784 --verdict corrected --reviewer "Ada Example" --reason "Core took ten minutes to build."
-uv run checky review artemis derived-pr-12784 --verdict rejected --reviewer "Ada Example" --comment "Only a clean-up."
-uv run checky review artemis derived-pr-12784 --verdict rejected --reviewer "Ada Example" --ground not_architecture
-uv run checky review artemis derived-pr-12784 --verdict withdrawn --reviewer "Ada Example"
-```
-
-A confirmed decision has the origin `confirmed`, keeps the text the reviewer saw in every later run, and may stand
-behind a rule (`adr: derived-pr-12784` in a rule). A rejected one is not written again. Every verdict is one more
-line in `$CHECKY_DATA/reviews/<repo>.jsonl`. A verdict is shown at once and calls no model. Rule checks, drift verdicts,
-judgments and topics follow with the next `checky run`, or when someone starts them: `uv run checky apply-reviews artemis`,
-or the button on the page, which warns while verdicts wait. `CHECKY_REVIEW_APPLY=now` runs them with every verdict
-([ADR 0270](docs/adr/0270-a-verdict-is-shown-at-once-and-the-analysis-follows-when-asked.md)).
-The page says how many changes were checked and what they were, groups the decisions by year with the documented,
-confirmed and reasoned ones first and the guesses in a fold, folds a draft that restates another decision into it,
-and lists the rejected ones. The records are `docs/adr/0231` to `0235` and `0266` to `0270`.
+Measured on Artemis (6,292 changes since 2023): the first sort costs 0.18 USD, the drafts 5.65 USD, and they gave
+290 drafts, 285 with a reason that a pull request or issue states. A run after that asks nothing.
 
 ## Dashboard
 
@@ -377,5 +352,5 @@ One module in `src/checky/thinkers/` with one `Thinker` subclass, and one test m
 | `src/checky/export.py`, `views.py`, `retrieve.py` | The export, view specs and queries, finding notes for a question |
 | `config` | `repos/` (one file per repository), `ranking.yaml`, `personas.yaml`, `models.yaml` |
 | `dashboard`, `results` | The Next.js dashboard, and the export per repository that it reads |
-| `docs` | `thinkers.md`, `views.md`, `models.md`, and one record per decision in `adr/` |
+| `docs` | `thinkers.md`, `views.md`, `models.md`, `decisions.md`, and one record per decision in `adr/` |
 | `tests` | Tests, and the example repository in `fixtures/build_fixture.py` |
