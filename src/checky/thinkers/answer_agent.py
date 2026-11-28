@@ -219,12 +219,16 @@ class AnswerAgent(Thinker):
             fresh = next((a for a in written if _same_input(ctx, a) and answers.fresh(a, question)), None)
             if fresh:
                 ctx.keep(fresh)
-            elif own and question.id != own:
-                # checky ask answers only its own question. Another one is answered by the command that asked
-                # it or by the next run of the analysis; until then its current answer stays, also a stale one.
+            elif (own and question.id != own) or (not own and not question.payload.get("saved")):
+                # checky ask answers only its own question. A run of the analysis answers only saved questions
+                # again: a typed question belongs to one login, and its answer is rebuilt when that login asks
+                # again (docs/adr/0294). Until then its current answer stays, also a stale one.
                 current = next((a for a in written if a.id in answers.own), None)
                 if current:
                     ctx.keep(current)
+                elif not own:
+                    # a typed question nobody answered yet, for example because its command was stopped: once
+                    open_questions.append(question)
             else:
                 open_questions.append(question)
         # newest first: when the token budget ends, the question just asked has its answer

@@ -185,7 +185,8 @@ Queries are not part of the relations. A query block reads the board when it is 
 is always up to date. An answer is **fresh** while every note it shows is current and, for a question
 with a cutoff, each graph label still points to its recorded frame (docs/adr/0214). When one of
 the notes is replaced or a graph label moves, the answer is **stale**, and the next run of
-`answer.agent` checks and rebuilds it.
+`answer.agent` rebuilds it for a saved question. A typed question keeps its stale answer until its login
+asks again (docs/adr/0294).
 The old answer stays on the board but is not current any more. When the notes it shows are current
 again, it is kept again and no model is asked. In the export an answer is stale
 when a note it names has `"current": false`. The ask page links to replaced evidence, including
@@ -194,7 +195,8 @@ the answer is checked again, the block still uses its recorded frame. It shows a
 frame is no longer a key snapshot or pair in the export.
 
 An answer is kept or reused only when the same version of the thinker wrote it with the same models
-(`input_key`). After a switch from `fake` to `live`, or to another model, every question is answered again.
+(`input_key`). After a switch from `fake` to `live`, or to another model, every saved question is answered
+again, and every typed question when its login asks again.
 
 How `answer.agent` works, for every question without a fresh answer, newest question first:
 
