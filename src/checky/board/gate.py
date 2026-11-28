@@ -146,7 +146,9 @@ def pack_refs(notes: Any) -> PackRefs:
         locator = note.locator or {}
         commit = _text(locator.get("commit")) or _text(p.get("commit"))
         repository = _repository(locator.get("url")) or _repository(p.get("url"))
-        _collect_places(locator, commit, repository, refs.places)
+        # a locator without lines shows a file as a whole. A path inside a payload does not: the file list of a
+        # commit names also the files the commit deleted
+        _collect_places(locator, commit, repository, refs.places, whole=True)
         _collect_places(p, commit, repository, refs.places)
     refs.commits = {c.lower() for c in refs.commits if len(c) >= 7}
     refs.names = "\n".join(names)
@@ -163,23 +165,23 @@ def _repository(url: Any) -> str:
     return found.group(1).lower() if found else ""
 
 
-def _collect_places(value: Any, commit: str, repository: str, places: list[Place]) -> None:
-    """Every {path, start[, end]} or {path, line} inside a locator or a payload, and every {path} without
-    lines: the locator of a file as a whole, such as an API description."""
+def _collect_places(value: Any, commit: str, repository: str, places: list[Place], whole: bool = False) -> None:
+    """Every {path, start[, end]} or {path, line} inside a locator or a payload. With ``whole`` also a
+    {path} without lines: the locator of a file as a whole, such as an API description."""
     if isinstance(value, dict):
         path, start = value.get("path"), value.get("start", value.get("line"))
-        if isinstance(path, str) and path:
-            lines = isinstance(start, int) and not isinstance(start, bool)
+        lines = isinstance(start, int) and not isinstance(start, bool)
+        if isinstance(path, str) and path and (lines or whole):
             end = value.get("end") if lines and isinstance(value.get("end"), int) else start
             place = Place(path, start if lines else 0, end if lines else 0, _text(value.get("commit")) or commit,
                           _repository(value.get("url")) or repository)
             if place not in places:
                 places.append(place)
         for v in value.values():
-            _collect_places(v, commit, repository, places)
+            _collect_places(v, commit, repository, places, whole)
     elif isinstance(value, list):
         for v in value:
-            _collect_places(v, commit, repository, places)
+            _collect_places(v, commit, repository, places, whole)
 
 
 def _known_commit(sha: str, commits: set[str]) -> bool:
@@ -200,10 +202,10 @@ def _named_pull_requests(text: str) -> list[tuple[int, int]]:
     """Position and value of every number that a label calls a pull request.
 
     "PR #12", "pr 12", "PR #1 and #2" and every number of "PRs 12, 13 and 14". A number without "#" goes on the
-    list only after a plural label. It is a count, and ends the list, when the word after it names what is
-    counted: in "PR #13013, 2 modules changed", "PRs #12 and #13, 2 of them large", "PRs #12, #13, and 2 commits"
-    and "PRs #12 and #13 and 2 commits" the 2 is a count. Before any other word it is a pull request:
-    "PRs 12 and 99 changed billing", "PRs 12, 13, and 14 changed the build".
+    list only after a plural label. It is a count, and ends the list, when the word after it is one of the
+    listed words for what is counted: in "PR #13013, 2 modules changed", "PRs #12 and #13, 2 of them large",
+    "PRs #12, #13, and 2 commits" and "PRs #12 and #13 and 2 commits" the 2 is a count. Before any other word
+    it is a pull request: "PRs 12 and 99 changed billing", "PRs 12 and 99 address the same regression".
     """
     found: list[tuple[int, int]] = []
     for label in _PR_LABEL.finditer(text):
@@ -221,27 +223,26 @@ def _named_pull_requests(text: str) -> list[tuple[int, int]]:
     return found
 
 
-# Words that end in "s" and name nothing that is counted
-_NO_NOUN = frozenset(("is", "was", "has", "does", "this", "its", "as", "thus", "across", "perhaps", "always",
-                      "sometimes", "towards", "besides", "unless", "plus", "minus", "versus", "less"))
-# Words that say that the number before them is a count
-_COUNTED = frozenset(("of", "more", "other", "further"))
-# What is counted, in the singular. It reads as a count only behind the number 1: "change" and "test" are verbs too.
+# What a text counts next to pull requests. Only these words make a bare number a count: any other word may be
+# a verb ("PRs 12 and 99 address the same regression"), and then the number is a pull request and is checked.
+_COUNTED = frozenset((
+    "of", "more", "other", "others", "further", "commits", "files", "modules", "changes", "lines", "tests", "issues",
+    "classes", "packages", "edges", "findings", "imports", "reviews", "comments", "regressions", "bugs", "functions",
+    "methods", "endpoints", "cycles", "authors", "days", "weeks", "months", "years", "times"))
+# The same in the singular. It reads as a count only behind the number 1: "change" and "test" are verbs too.
 _ONE_OF = frozenset(("commit", "file", "module", "change", "line", "test", "issue", "class", "package", "edge",
-                     "finding", "import"))
+                     "finding", "import", "review", "comment", "regression", "bug", "function", "method", "endpoint",
+                     "cycle", "author", "day", "week", "month", "year", "time"))
 
 
 def _counts(number: int, rest: str) -> bool:
-    """True when the text after a bare number says that the number is a count: a plural noun ("2 commits",
-    "3 regressions"), a singular noun behind the number 1 ("1 file") or one of a few fixed words ("2 of
-    them"). A verb after a plural subject has no "s" ("PRs 12 and 14 change the build"), so the ending tells
-    a verb from a plural noun."""
+    """True when the text after a bare number says that the number is a count: one of the listed words for
+    what is counted ("2 commits", "2 of them"), or its singular behind the number 1 ("1 file")."""
     word = re.match(r"\s+([A-Za-z]+)", rest)
     if not word:
         return False
     lower = word.group(1).lower()
-    return (lower in _COUNTED or (number == 1 and lower in _ONE_OF)
-            or (lower.endswith("s") and lower not in _NO_NOUN))
+    return lower in _COUNTED or (number == 1 and lower in _ONE_OF)
 
 
 def check_references(texts: list[str], pack: Any) -> str | None:
@@ -307,7 +308,8 @@ def _address_problem(text: str, refs: PackRefs) -> str | None:
                 return False
             if not (place.commit.startswith(revision) or revision.startswith(place.commit)):
                 return False
-            return first is None or (first <= final and place.start <= first and final <= place.end)
+            # a cited line is 1 or more: a place without lines (0 to 0) shows no line, also not "line 0"
+            return first is None or (1 <= first <= final and place.start <= first and final <= place.end)
 
         if not any(shows(place) for place in refs.places):
             what = "that file at that commit" if first is None else ("these lines" if last else "that line")
@@ -335,7 +337,7 @@ def check_code_mentions(texts: list[str], pack: Any, names: bool = True) -> str 
             first, final = int(line), int(last or line)
             # one place of the pack must show the whole range, from the first to the last cited line. A range
             # that runs backwards names no lines.
-            covered = first <= final and any(
+            covered = 1 <= first <= final and any(
                 place.start <= first and final <= place.end for place in refs.places if _same_file(place.path, path))
             if not covered:
                 cited = f"{path}:{line}" + (f"-{last}" if last else "")
