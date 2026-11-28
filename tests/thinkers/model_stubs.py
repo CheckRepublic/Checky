@@ -41,11 +41,12 @@ class Findings(Thinker):
     produces = ("module.map", "code.dependency_graph", "code.span", "finding.candidate", "finding.ranked")
 
     def __init__(self, count: int = 3, revision: int = 0, not_analysed: int | None = None,
-                 selector: str = "billing->orders"):
+                 selector: str = "billing->orders", shift: int = 0):
         self.count, self.revision, self.not_analysed, self.selector = count, revision, not_analysed, selector
+        self.shift = shift  # moves every finding down by this many ranks, and changes no candidate
 
     def fingerprint(self, ctx):
-        return [self.count, self.revision, self.not_analysed, self.selector]
+        return [self.count, self.revision, self.not_analysed, self.selector, self.shift]
 
     def run(self, ctx):
         root = ctx.emit(root_note())
@@ -89,9 +90,9 @@ class Findings(Thinker):
             if i == 0:
                 ctx.relate(candidate, graph, "evidence", selector=self.selector)
             ctx.emit(ctx.note(
-                "finding.ranked", f"Rank {i + 1}: {payload['title']}.", subj,
+                "finding.ranked", f"Rank {i + 1 + self.shift}: {payload['title']}.", subj,
                 {"finding": candidate.id, "finding_key": key, "detector": payload["detector"], "title": payload["title"],
-                 "rank": i + 1, "score": round(0.9 - 0.05 * i, 3),
+                 "rank": i + 1 + self.shift, "score": round(0.9 - 0.05 * i, 3),
                  "factors": {"severity": 0.9 if i == 0 else 0.5, "reach": 0.8, "activity": 0.7, "confidence": 1.0}}),
                 sources=[candidate])
 
