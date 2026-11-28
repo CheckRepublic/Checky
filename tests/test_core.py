@@ -142,9 +142,12 @@ def test_runner_runs_once_per_input_set(shop_config, board, tmp_path):
     assert [s["label"] for s in manifest["snapshots"]] == ["t0", "head"]
     assert manifest["limits"] == {"max_candidates_per_detector": shop_config.limit("max_candidates_per_detector", 40)}
     # the export states the limit of the analysis, not the one the configuration has later
-    later = shop_config.model_copy(update={"limits": {**shop_config.limits, "max_candidates_per_detector": 7}})
+    later = shop_config.model_copy(update={"limits": {**shop_config.limits, "max_candidates_per_detector": 700}})
     assert json.loads((export_board(later, board, again.frames, tmp_path / "later") / "manifest.json").read_text())[
         "limits"] == manifest["limits"]
+    # an invocation that runs nothing records nothing, also with another limit in the configuration
+    assert Runner(later, board, gateway=FakeGateway(), thinkers=[CountPersonas(), FeedPersona()], log=lambda _m: None).run() == []
+    assert board.get_meta("limits") == manifest["limits"]
     assert json.loads((out / "notes" / "persona.json").read_text())["notes"][0]["thinker"] == "t.feed"
 
 
@@ -957,7 +960,8 @@ def _pack_notes():
                            "author_date": "2025-01-02", "subject": "Fix the scheduler", "body": "Touches `ShadowJob`."})
     span = Note(kind="code.span", summary="Lines 10 to 12 of src/sched/Scheduler.java", subject=[subject("file", "src/sched/Scheduler.java")],
                 valid_from="2025-01-02T00:00:00Z",
-                locator={"commit": "1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d", "path": "src/sched/Scheduler.java", "start": 10, "end": 12},
+                locator={"commit": "1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d", "path": "src/sched/Scheduler.java", "start": 10, "end": 12,
+                         "url": "https://github.com/example/shop/blob/1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d/src/sched/Scheduler.java#L10-L12"},
                 payload={"path": "src/sched/Scheduler.java", "start": 10, "end": 12, "text": "class Scheduler { void runJob() {} }",
                          "commit": "1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d"})
     return [pull, commit, span]
@@ -1059,11 +1063,16 @@ def test_the_gate_reads_lists_spellings_and_whole_names():
     assert "pull request #42" in check_references(["PR #13013 and #42 moved it."], change_pack)
     assert "pull request #14" in check_references(["PRs 13013, 13013 and 14."], change_pack)
     assert check_references(["I reviewed PRs #13013, #13013, and 2 commits."], change_pack) is None
+    # after "and" alone a number is a pull request, also before a verb, and an issue is no pull request
+    assert "pull request #99" in check_references(["PRs 13013 and 99 changed billing."], change_pack)
+    assert "pull request #42" in check_references(["PRs 13013 and 42 changed the build."], change_pack)
     # a range must be shown as a whole, also in the form of a link, and a long file ending is a file too
     link = "https://github.com/example/shop/blob/1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d/src/sched/Scheduler.java"
     for cited in ("src/sched/Scheduler.java:10-90", "src/sched/Scheduler.java#L99", "src/sched/Scheduler.java#L10-L90",
                   "src/main/resources/application.properties:991", "src/sched/Scheduler.java:10\u201390",
-                  "src/sched/Scheduler.java:12-10", f"{link}#L10-L90"):
+                  "src/sched/Scheduler.java:12-10", f"{link}#L10-L90", "legacy/src/sched/Scheduler.java#L10-L12",
+                  f"{link.replace('/src/', '/legacy/src/')}#L10-L12", f"{link.replace('example/shop', 'other/repo')}#L10-L12",
+                  f"{link.replace('1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d', 'ffffffffffffffffffffffffffffffffffffffff')}#L10-L12"):
         problem = check_code_mentions([f"See {cited}."], pack, names=False)
         assert problem and "no note of the evidence pack shows" in problem, cited
     for cited in ("src/sched/Scheduler.java:10-12", "src/sched/Scheduler.java#L11", "Scheduler.java#L10-L12",

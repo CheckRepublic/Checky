@@ -201,8 +201,6 @@ class Runner:
             # The board remembers the frames and thinkers of this analysis. Only their runs are current, and the
             # export describes these frames. "--only" and "--max-stage" do not hide the other thinkers.
             self.board.set_meta("frames", [f.to_json() for f in self.frames])
-            # the limits this analysis ran with: the export states them, also when the configuration changes later
-            self.board.set_meta("limits", {"max_candidates_per_detector": self.repo.limit("max_candidates_per_detector", 40)})
             # A thinker that was left out because an input kind lost its writer is not live: its old output must go.
             self.board.set_meta("thinkers", sorted({t.id for t in self.order} | EXTERNAL_WRITERS))
         elif any(t.id == "answer.agent" for t in self.active):
@@ -220,8 +218,20 @@ class Runner:
                     executed += self._maybe_run(thinker, frame, attempted)
             if executed == 0:
                 break
+        if self.report and not self.use_recorded_frames:  # a question changes nothing about the analysis
+            self._record_limits()
         self.git.close()
         return self.report
+
+    def _record_limits(self) -> None:
+        """The limits behind the notes on the board, for the export. Only an invocation that ran a thinker
+        records them. When earlier runs used another cap, the smaller one is kept: with it a view never
+        takes a detector for complete that may have dropped findings."""
+        cap = self.repo.limit("max_candidates_per_detector", 40)
+        earlier = (self.board.get_meta("limits") or {}).get("max_candidates_per_detector")
+        if isinstance(earlier, int) and not isinstance(earlier, bool):
+            cap = min(cap, earlier)
+        self.board.set_meta("limits", {"max_candidates_per_detector": cap})
 
     def _gather(self, thinker: Thinker, frame: Frame) -> dict[str, list[Note]] | None:
         visible = visible_frames(frame, self.frames)
