@@ -67,15 +67,16 @@ line kept on the server and fetched ahead of the stop removes most of that wait.
   worse, 0 to 0.02."), the line as the second sentence when it comes. It is asked when he picks the box,
   before he walks. A click on him then puts both into the chat.
 - The box for the model (`components/checky/explainBox.ts`): the title, the box context of `describeBox`
-  with every chart summary whole, the page view and the role of the address. The box text of a prefetch is
-  kept for a minute, so the stop asks with the same text and gets the same line.
+  with every chart summary whole, the page view and the role of the address. It is read anew at every
+  ask: after the period switch of the briefing the same box sends its new numbers and gets a new line.
 - Without a line within 6 s (`WAIT_MS`), or with a failure: the line of the box (`boxLine`), without a
   word to the user. The request goes on, so the next visit has the line. A model line carries the mark
   "written by a model" (`MARK_WRITTEN`), also after a first sentence from the board. `MARK_MODEL` says that
   a model chose blocks, which is not true here.
 - Measured on the dev server with the real model on the sample data: the first stop of the walk showed
-  "Let me look…" and its line 1.8 s later; the third stop had its line on arrival. The notice added its
-  second sentence 1.1 s after the first.
+  "Let me look…" and its line 1.8 s later. Next pressed the moment that line came reached stop 2 while its
+  prefetch still ran (0.1 s of "Let me look…"); stop 3 and Back had their lines on arrival. The notice
+  added its second sentence 1.1 s after the first.
 
 ## Alternatives rejected
 

@@ -13,20 +13,16 @@ export interface BoxAsk {
   line: Promise<string | null>;
 }
 
-/** A box read for a prefetch is sent the same way on arrival, so both hit one cached line. */
-const READ_MS = 60_000;
-const read = new WeakMap<HTMLElement, { box: ExplainBox; at: number }>();
-
-/** The box as the model gets it: the title, the box context of describeBox with every chart summary whole, and the page. */
+/**
+ * The box as the model gets it: the title, the box context of describeBox with every chart summary whole,
+ * and the page. Read anew every time: a period switch or a tab in the box changes its text, and the line
+ * of the old text would be wrong.
+ */
 function boxOf(element: HTMLElement, page: string): ExplainBox {
-  const known = read.get(element);
-  if (known && known.box.page === page && performance.now() - known.at < READ_MS) return known.box;
   const { title, context, charts } = describeBox(element);
   // The context shortens the second chart on; the model gets each summary whole.
   const missing = charts.filter((summary) => !context.includes(summary)).map((summary) => `Chart: ${summary}`);
-  const box = { title, text: [context, ...missing].join("\n"), page };
-  read.set(element, { box, at: performance.now() });
-  return box;
+  return { title, text: [context, ...missing].join("\n"), page };
 }
 
 /**
