@@ -122,6 +122,8 @@ An open page asks every 30 seconds when the export was written and loads its dat
 Checky, the small blue figure, is on every page of the dashboard
 ([ADR 0261](docs/adr/0261-checky-is-one-companion-in-the-root-layout-and-a-page-offers-him-a-place.md)).
 
+![Checky greets, leads from the briefing to the finding and opens its graph and its code](docs/checky-leads.gif)
+
 - He greets you on the first page of a visit.
 - He leads you to the proof. On the briefing, "Show me" takes you to the finding to fix first. He gets
   there by pressing the links and the tabs of the page
