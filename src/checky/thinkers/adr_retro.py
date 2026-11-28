@@ -27,14 +27,20 @@ A draft can name only notes of its pack as sources: the answer schema lists the 
 When a check fails the model is asked once more with the reason. Of the second answer the drafts that
 pass are written and the others are recorded as refused.
 
-Same input (the model is not asked again): the notes of the pack are unchanged, and the thinker has the
-same version and the same models. One exception: an answer that left no note (a change the model calls no
-decision, a window whose drafts all have reviewed ids) is asked again when the thinker runs with other inputs. See docs/adr/0064, 0120 and 0231 to 0234.
+Every occasion is asked once. The answer leaves a marker (kind ``adr.occasion``): which occasion, with which
+pack (``input_key``), and how many decisions it gave, also when it gave none. An occasion with a marker for
+the same pack, thinker version and models is not asked again: its marker and its drafts are kept. So the
+first run finds many occasions without a marker and later runs only new ones.
+
+There is no limit on the number of occasions. A run may use ``adr_budget_tokens`` tokens (the environment
+variable CHECKY_ADR_BUDGET_TOKENS wins, for the first run over a long history). When they are used up the
+run is partial, and the next run goes on where it stopped. See docs/adr/0064, 0120, 0231 to 0234 and 0244.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import re
 from functools import partial
 from typing import Any
@@ -233,7 +239,7 @@ def changes_for(changepoint: Note, changes: list[Note]) -> list[Note]:
     return [entry[-1] for entry in sorted(found, key=lambda e: e[:-1])[:MAX_CHANGES]]
 
 
-def decision_changes(changes: list[Note], taken: set[str], limit: int) -> list[Note]:
+def decision_changes(changes: list[Note], taken: set[str]) -> list[Note]:
     """Changes that read like a decision of their own: a pull request with a text whose title has a word
     like "migrate", "replace" or "introduce". No reverts, no changes of a dependency bot, none in ``taken``.
 
@@ -249,7 +255,7 @@ def decision_changes(changes: list[Note], taken: set[str], limit: int) -> list[N
             continue
         files = int(p.get("files", 0))
         found.append((-((len(p.get("modules", [])) >= 3) + (files >= 20)), -files, change.id, change))
-    return [entry[-1] for entry in sorted(found, key=lambda e: e[:-1])[:limit]]
+    return [entry[-1] for entry in sorted(found, key=lambda e: e[:-1])]
 
 
 def texts_of(ctx: RunContext, changes: list[Note]) -> list[Note]:
@@ -293,19 +299,18 @@ def _fake(anchor: Note, changes: list[Note]) -> dict[str, Any]:
 
 class AdrRetro(Thinker):
     id = "adr.retro"
-    version = "2.1.0"
+    version = "2.2.0"
     type = "llm"
     level = 3
     stage = 3
     frame = "repo"
     consumes = needs("change") + optional("drift.changepoint", "github.pull_request", "github.issue", "adr.review")
-    produces = ("adr",)
-    # ten occasions with the texts of their pull requests: on Artemis three changepoints alone used 200,000
-    budget_tokens = 800_000
+    produces = ("adr", "adr.occasion")
+    budget_tokens = 400_000  # the default of the limit adr_budget_tokens
 
-    def fingerprint(self, ctx: RunContext) -> Any:
-        return {"max_changepoints": ctx.repo.limit("adr_max_changepoints", 4),
-                "max_candidates": ctx.repo.limit("adr_max_candidates", 6)}
+    def token_budget(self, ctx: RunContext) -> int:
+        # no part of the fingerprint: another budget is no other input, it only moves where a run stops
+        return int(os.environ.get("CHECKY_ADR_BUDGET_TOKENS") or ctx.repo.limit("adr_budget_tokens", self.budget_tokens))
 
     def run(self, ctx: RunContext) -> None:
         changepoints = sorted(ctx.inputs("drift.changepoint"), key=lambda n: (-float(n.payload["score"]), n.id))
@@ -318,7 +323,7 @@ class AdrRetro(Thinker):
                      for _, review in sorted(reviews.items()) if review.payload["verdict"] in ACCEPTING)
         occasions: list[tuple[Note, list[Note], list[Note]]] = []  # anchor, pack, changes of the pack
         taken: set[str] = set()
-        for changepoint in changepoints[: ctx.repo.limit("adr_max_changepoints", 4)]:
+        for changepoint in changepoints:
             items = sorted(ctx.board.get_many(changepoint.payload.get("items", [])),
                            key=lambda n: (-float(n.payload.get("magnitude", 0.0)), n.id))[:MAX_ITEMS]
             used = changes_for(changepoint, changes)
@@ -326,9 +331,8 @@ class AdrRetro(Thinker):
             if used and all(draft_id(c) in settled for c in used):
                 continue  # every change of the window leads a reviewed decision: an answer could add nothing
             occasions.append((changepoint, [changepoint, *items, *used, *texts_of(ctx, used)], used))
-        # a reviewed change takes no place among the candidates, so a verdict makes room for the next one
-        taken.update(c.id for c in changes if draft_id(c) in settled)
-        for change in decision_changes(changes, taken, ctx.repo.limit("adr_max_candidates", 6)):
+        taken.update(c.id for c in changes if draft_id(c) in settled)  # a human said it: nothing to ask
+        for change in decision_changes(changes, taken):
             occasions.append((change, [change, *texts_of(ctx, [change])], [change]))
 
         asked = kept = refused = 0
@@ -337,12 +341,16 @@ class AdrRetro(Thinker):
         for anchor, pack, used in occasions:  # keep first, then ask: a run that stops early loses nothing
             key = input_key(ctx, pack)
             old = earlier(ctx, anchor, key)
-            if not old:
+            marker = next((n for n in old if n.kind == "adr.occasion"), None)
+            if marker is None:
                 pending.append((anchor, pack, key, used))
-            for adr_id in sorted({n.payload["adr_id"] for n in old} - written):
-                ctx.keep(next(n for n in old if n.payload["adr_id"] == adr_id))
-                written.add(adr_id)
-                kept += 1
+                continue
+            ctx.keep(marker)  # asked before, whatever the answer was
+            for draft in old:
+                if draft.kind == "adr" and draft.payload["adr_id"] not in written:
+                    ctx.keep(draft)
+                    written.add(draft.payload["adr_id"])
+                    kept += 1
         for anchor, pack, key, used in pending:
             single = anchor.kind == "change"
             user = json.dumps({"pack": [sent(n) for n in pack], "pull_requests": pull_requests(pack),
@@ -362,9 +370,11 @@ class AdrRetro(Thinker):
             if not single and not good and not bad:
                 ctx.reject("note", "refused after one more request: the answer names no decision", "adr", anchor.summary)
                 refused += 1
+            adr_ids = []
             for entry in good:
                 lead = lead_change(pack, entry)
                 adr_id = draft_id(lead) if lead is not None else "derived-" + content_hash(anchor.id, 8)
+                adr_ids.append(adr_id)
                 if adr_id in written:
                     ctx.log(f"{adr_id} is reviewed or already written from another occasion, this draft is left out")
                     continue
@@ -392,6 +402,18 @@ class AdrRetro(Thinker):
                 written.add(adr_id)
                 for cited in sorted(set(payload["sources"]) | set(payload["reason_sources"])):
                     ctx.relate(note, cited, "evidence")
+            # the marker comes last: it says this occasion is answered, so it is not paid again
+            count = f"{len(good)} decision{'' if len(good) == 1 else 's'}"
+            what = (f"change {anchor.payload['change_id']}" if single else
+                    f"the changepoint from {anchor.payload['window_from'][:10]} to {anchor.payload['window_to'][:10]}")
+            ctx.emit(ctx.note("adr.occasion", f"A model was asked once for decisions about {what}: {count}.",
+                              anchor.subject,
+                              {"occasion": "change" if single else "changepoint", "anchor": anchor.id,
+                               "changes": [c.payload["change_id"] for c in used], "decisions": len(good),
+                               "adr_ids": sorted(adr_ids), "refused": len(bad), "model": result.model,
+                               "input_key": key},
+                              valid_from=merged(anchor) if single else anchor.payload["window_to"]),
+                     sources=[anchor])
         ctx.log(f"{asked} occasions asked, {len(written) - kept - len(settled)} drafts written, {kept} kept from an "
                 f"earlier run, {frozen} confirmed by a human, {refused} answers refused before the gate")
 

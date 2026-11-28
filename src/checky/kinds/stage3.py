@@ -67,6 +67,25 @@ class AdrReview(Payload):
 register(KindSpec("adr.review", (0,), "event", AdrReview, 3, "A verdict a human gave on a derived decision."))
 
 
+class AdrOccasion(Payload):
+    """One occasion adr.retro asked a model about, and what came back. It is the memory of the thinker:
+    an occasion with a marker is not asked again, whatever the answer was, also when it held no decision.
+    """
+
+    occasion: str  # changepoint | change
+    anchor: str  # id of the note the occasion starts from
+    changes: list[str] = Field(default_factory=list)  # change ids ("pr:123") the model read
+    decisions: int = 0  # entries of the answer that became a draft or restate a reviewed decision
+    adr_ids: list[str] = Field(default_factory=list)  # the decisions of the answer
+    refused: int = 0  # entries of the answer that failed a check after one more request
+    model: str = ""
+    input_key: str = ""
+
+
+register(KindSpec("adr.occasion", (3,), "state", AdrOccasion, 3,
+                  "An occasion a model was asked about for decisions, with the number it gave."))
+
+
 class ApiSpec(Payload):
     """Attachment: {"endpoints": [{"method", "path", "operation_id", "line"}]}.
 

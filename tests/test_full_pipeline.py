@@ -26,7 +26,7 @@ THINKERS = (
 )
 # every kind a thinker of the catalogue produces
 KINDS = (
-    "adr", "adr.review", "answer", "api.spec", "api.surface", "briefing", "change", "change.ai_signal", "ci.run",
+    "adr", "adr.occasion", "adr.review", "answer", "api.spec", "api.surface", "briefing", "change", "change.ai_signal", "ci.run",
     "code.dependency_graph", "code.span", "code.symbols", "code.test_map", "cohort.report", "deploy.event",
     "drift.changepoint", "drift.item", "drift.verdict", "finding.candidate", "finding.ranked", "finding.triage",
     "git.commit", "github.issue", "github.pull_request", "history.churn", "history.cochange", "history.ownership",

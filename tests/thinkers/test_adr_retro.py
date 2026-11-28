@@ -39,8 +39,8 @@ def pack_of(text):
     return json.loads(text.split("\n\nYour previous answer was refused")[0])["pack"]
 
 
-def test_retro_writes_a_draft_for_the_changepoint_with_the_highest_score(shop_config, board):
-    shop_config.limits["adr_max_changepoints"] = 1
+def test_retro_writes_a_draft_for_the_changepoint_with_the_highest_score(shop_config, board, monkeypatch):
+    monkeypatch.setattr(model_stubs, "CHANGEPOINTS", model_stubs.CHANGEPOINTS[:1])
     gateway = Gateway()
     run_thinkers(shop_config, board, [Drift(changepoints=True), Changes(), AdrRetro()], gateway)
     assert gateway.count("adr.retro") == 1
@@ -126,16 +126,27 @@ def test_retro_keeps_a_draft_while_its_pack_is_the_same(shop_config, board):
     assert gateway.count("adr.retro") == 2 and {n.id for n in board.notes("adr")} == first
 
 
-def test_retro_stops_at_the_token_budget_and_keeps_the_first_draft(shop_config, board, monkeypatch):
-    monkeypatch.setattr(AdrRetro, "budget_tokens", 500)
+def test_retro_stops_at_the_token_budget_and_the_next_run_goes_on(shop_config, board, monkeypatch):
+    shop_config.limits["adr_budget_tokens"] = 500
     gateway = Gateway(tokens=1000)
-    run_thinkers(shop_config, board, [Drift(changepoints=True), Changes(), AdrRetro()], gateway)
+    thinkers = [Drift(changepoints=True), Changes(decision=True), AdrRetro()]
+    run_thinkers(shop_config, board, thinkers, gateway)
     assert gateway.count("adr.retro") == 1 and list(drafts(board)) == [FIRST]
-    assert "stopped early" in run_record(board, "adr.retro", "repo")["error"]
+    record = run_record(board, "adr.retro", "repo")
+    assert record["status"] == "partial" and "stopped early" in record["error"]
+    # the same input again: one more occasion per run, and what is answered stays
+    run_thinkers(shop_config, board, thinkers, gateway)
+    assert gateway.count("adr.retro") == 2 and sorted(drafts(board)) == [FIRST, SECOND]
+    # the environment variable is the budget of a first run over a long history
+    monkeypatch.setenv("CHECKY_ADR_BUDGET_TOKENS", "100000")
+    run_thinkers(shop_config, board, thinkers, gateway)
+    assert gateway.count("adr.retro") == 3 and len(drafts(board)) == 3
+    assert run_record(board, "adr.retro", "repo")["status"] == "done"
+    assert [m.payload["decisions"] for m in board.notes("adr.occasion")] == [1, 1, 1]
 
 
-def test_retro_retries_when_a_line_is_outside_the_pack(shop_config, board):
-    shop_config.limits["adr_max_changepoints"] = 1
+def test_retro_retries_when_a_line_is_outside_the_pack(shop_config, board, monkeypatch):
+    monkeypatch.setattr(model_stubs, "CHANGEPOINTS", model_stubs.CHANGEPOINTS[:1])
     bad = "The entry moved from src/billing/InvoiceAdapter.java:100."
 
     def answer(purpose, text, data):
@@ -169,8 +180,8 @@ def test_retro_keeps_a_lower_scoring_draft_when_the_first_call_stops(shop_config
     assert {r.dst for r in board.outgoing(draft.id, "evidence")} == set(draft.payload["sources"])
 
 
-def test_a_window_with_two_unrelated_restructurings_gives_two_drafts(shop_config, board):
-    shop_config.limits["adr_max_changepoints"] = 1
+def test_a_window_with_two_unrelated_restructurings_gives_two_drafts(shop_config, board, monkeypatch):
+    monkeypatch.setattr(model_stubs, "CHANGEPOINTS", model_stubs.CHANGEPOINTS[:1])
 
     def answer(purpose, text, data):
         point, items, (pull, commit) = ids_of(text, "drift.changepoint"), ids_of(text, "drift.item"), ids_of(text, "change")
@@ -209,8 +220,8 @@ def test_two_decisions_from_the_same_change_and_a_reason_without_a_source_are_re
     assert rejections(board)[1].endswith('a decision gives a reason and names no note in "reason_sources"')
 
 
-def test_a_measured_difference_states_no_reason(shop_config, board):
-    shop_config.limits["adr_max_changepoints"] = 1
+def test_a_measured_difference_states_no_reason(shop_config, board, monkeypatch):
+    monkeypatch.setattr(model_stubs, "CHANGEPOINTS", model_stubs.CHANGEPOINTS[:1])
 
     def answer(purpose, text, data):
         return edit(data, reason="The cycle was not wanted.", reason_sources=ids_of(text, "drift.item")[:1])
@@ -246,6 +257,11 @@ def test_a_change_the_model_calls_no_decision_and_one_a_window_uses_give_no_draf
     gateway = Gateway(answer=lambda purpose, text, data: {"decisions": []})
     run_thinkers(shop_config, board, [Changes(decision=True), AdrRetro()], gateway)
     assert gateway.count("adr.retro") == 1 and board.notes("adr") == [] and rejections(board) == []
+    # the empty answer left a marker, so the change is not paid again when the thinker runs with other inputs
+    (marker,) = board.notes("adr.occasion")
+    assert (marker.payload["occasion"], marker.payload["changes"], marker.payload["decisions"]) == ("change", ["pr:30"], 0)
+    run_thinkers(shop_config, board, [Changes(decision=True, extra=True), AdrRetro()], gateway)
+    assert gateway.count("adr.retro") == 1 and [n.id for n in board.notes("adr.occasion")] == [marker.id]
     # the same change inside a window belongs to the changepoint: it is not asked about a second time
     inside = {**model_stubs.CHANGEPOINTS[1], "window_from": "2026-01-01", "modules": ["billing"]}
     monkeypatch.setattr(model_stubs, "CHANGEPOINTS", [inside])
@@ -296,7 +312,7 @@ def test_a_confirmed_draft_is_frozen_and_no_model_is_asked_about_it_again(shop_c
     assert again.payload["changepoint"] == p["changepoint"]  # as the reviewer saw it
 
 
-def test_reviewed_decisions_cost_no_call_and_no_place_among_the_candidates(shop_config, board, monkeypatch):
+def test_a_window_whose_changes_all_lead_reviewed_decisions_costs_no_call(shop_config, board, monkeypatch):
     # a window whose only change leads a rejected decision is not asked: an answer could add nothing
     first, second = model_stubs.CHANGEPOINTS
     monkeypatch.setattr(model_stubs, "CHANGEPOINTS", [second])  # its window holds pr:20 alone
@@ -310,23 +326,10 @@ def test_reviewed_decisions_cost_no_call_and_no_place_among_the_candidates(shop_
         run_thinkers(shop_config, board, [Drift(changepoints=True), Changes(extra=extra), Reviews(no), AdrRetro()], gateway)
         assert gateway.count("adr.retro") == 1 and board.notes("adr") == []
 
-    # with one place for candidates, a verdict on the widest change makes room for the next one
-    shop_config.limits["adr_max_candidates"] = 1
-    narrow = {**model_stubs.DECISION_CHANGE, "change_id": "pr:31", "pr_number": 31, "files": 2, "modules": ["shared"],
-              "title": "Replace the string helper", "intent": "Replace the string helper. The old one was slow."}
-    monkeypatch.setattr(model_stubs, "CHANGES", [*model_stubs.CHANGES, narrow])
-    fresh = Gateway()
-    with closing(Board(board.path.parent / "candidates.sqlite")) as other:
-        run_thinkers(shop_config, other, [Changes(decision=True), AdrRetro()], fresh)
-        assert sorted(drafts(other)) == ["derived-pr-30"]
-        verdict = review_of(drafts(other)["derived-pr-30"], "rejected")
-        run_thinkers(shop_config, other, [Changes(decision=True), Reviews(verdict), AdrRetro()], fresh)
-        assert sorted(drafts(other)) == ["derived-pr-31"] and fresh.count("adr.retro") == 2
-
 
 def test_a_window_without_changes_gets_one_decision(shop_config, board, monkeypatch):
     monkeypatch.setattr(model_stubs, "CHANGES", [model_stubs.CHANGES[2]])  # only the change before every window
-    shop_config.limits["adr_max_changepoints"] = 1
+    monkeypatch.setattr(model_stubs, "CHANGEPOINTS", model_stubs.CHANGEPOINTS[:1])
     gateway = Gateway()
     run_thinkers(shop_config, board, [Drift(changepoints=True), Changes(), AdrRetro()], gateway)
     decisions = gateway.calls[0]["schema"]["properties"]["decisions"]
