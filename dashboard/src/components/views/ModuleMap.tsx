@@ -19,6 +19,8 @@ interface ModuleMapProps {
   repo: string;
   /** Label of the snapshot. Default: the newest. */
   snapshot?: string;
+  /** Frame named by a saved answer. */
+  frame?: string;
   /** Names of modules to mark. */
   highlight?: string[];
   /** State of the controls, from the search params of a page. */
@@ -39,12 +41,14 @@ const TONE_TITLE = {
  * The module graph of one snapshot: modules as nodes, references between modules as weighted edges.
  * The table below the canvas lists the same modules, so the view also works without the canvas.
  */
-export async function ModuleMap({ repo, snapshot, highlight = [], initial, syncUrl = false, hideTable = false }: ModuleMapProps) {
-  const [manifest, graph] = await Promise.all([getManifest(repo), getModuleGraph(repo, snapshot)]);
+export async function ModuleMap({ repo, snapshot, frame, highlight = [], initial, syncUrl = false, hideTable = false }: ModuleMapProps) {
+  const [manifest, graph] = await Promise.all([getManifest(repo), getModuleGraph(repo, snapshot, frame)]);
   if (!graph) {
     return (
       <p className={styles.missing}>
-        The export holds no dependency graph{snapshot ? ` for the snapshot ${snapshot}` : ""}. The map needs a note of the kind <code>code.dependency_graph</code>.
+        {frame ? "The graph of the recorded snapshot is no longer in the export." : (
+          <>The export holds no dependency graph{snapshot ? ` for the snapshot ${snapshot}` : ""}. The map needs a note of the kind <code>code.dependency_graph</code>.</>
+        )}
       </p>
     );
   }
@@ -57,7 +61,7 @@ export async function ModuleMap({ repo, snapshot, highlight = [], initial, syncU
   }
 
   const label = graph.snapshot?.label;
-  const data = toMapData(repo, graph, await moduleFindings(repo, label));
+  const data = toMapData(repo, graph, await moduleFindings(repo, graph.snapshot));
   const resolution = graph.note.payload.resolution;
   const rate = typeof resolution === "object" && resolution !== null ? (resolution as Record<string, unknown>).rate : undefined;
 

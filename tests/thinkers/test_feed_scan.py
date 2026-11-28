@@ -86,6 +86,25 @@ def test_cap_keeps_the_worst_and_reports_the_rest(shop_config, tmp_path):
     assert [n.id for n in again.notes("scan.finding")] == [n.id for n in kept]  # the same ones are dropped
 
 
+def test_full_and_short_head_revisions_share_the_cap(shop_config, tmp_path):
+    head = revision(shop_config)
+    errors = [{"ruleId": f"E{i:04d}", "level": "error", "message": {"text": "error"}} for i in range(1000)]
+    warning = {"ruleId": "W0001", "level": "warning", "message": {"text": "warning"}}
+
+    def sarif(results):
+        return {"version": "2.1.0", "runs": [{"tool": {"driver": {"name": "t"}}, "results": results}]}
+
+    full = report(tmp_path, sarif(errors), commit=head, name="full.sarif")
+    short = report(tmp_path, sarif([*errors, warning]), commit=head[:12], name="short.sarif")
+    lines: list[str] = []
+    board, _ = feed(with_sarif(shop_config, full, short), tmp_path, log=lines.append)
+    kept = board.notes("scan.finding")
+    assert {n.payload["rule_id"] for n in kept} == {"W0001", *(f"E{i:04d}" for i in range(1000))}
+    assert len(kept) == 1001
+    assert {n.payload["revision"] for n in kept} == {head}
+    assert any("1001 findings" in line and "0 dropped" in line for line in lines)
+
+
 def test_no_file_emits_nothing(shop_config, tmp_path, monkeypatch):
     monkeypatch.setenv("CHECKY_DATA", str(tmp_path / "data"))
     lines: list[str] = []

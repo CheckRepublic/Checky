@@ -27,7 +27,7 @@ _PACKAGE = re.compile(r"^Package '([^']+)' is vulnerable to")
 
 class FeedScan(Thinker):
     id = "feed.scan"
-    version = "1.2.0"
+    version = "1.2.1"
     type = "feeder"
     level = 0
     stage = 4
@@ -47,6 +47,7 @@ class FeedScan(Thinker):
         snaps = ctx.snapshot_frames()
         head = snaps[-1].commit if snaps else None
         found: dict[tuple, dict[str, Any]] = {}
+        commits: dict[str, str | None] = {}
         for file in files:
             try:
                 doc = json.loads(file.read_text(encoding="utf-8"))
@@ -55,12 +56,14 @@ class FeedScan(Thinker):
                 ctx.reject("scan.finding", f"{file.name}: {err}")
                 continue
             for finding in read_sarif(doc, ctx.repo.repo_path(), fallback):
-                key = tuple(finding[k] for k in ("revision", "tool", "rule_id", "path", "line", "package"))
+                revision = finding["revision"]
+                if revision and revision not in commits:
+                    commits[revision] = _revision_commit(ctx, revision)
+                key = (commits.get(revision) or revision, finding["tool"], finding["rule_id"],
+                       finding["path"], finding["line"], finding["package"])
                 previous = found.get(key)
                 if previous is None or _duplicate_order(finding) < _duplicate_order(previous):
                     found[key] = finding
-        commits = {revision: _revision_commit(ctx, revision)
-                   for revision in sorted({f["revision"] for f in found.values() if f["revision"]})}
         ordered = sorted(found.values(), key=lambda f: (
             not head or commits.get(f["revision"]) != head, RANK[f["severity"]], f["path"], f["rule_id"],
             f["line"] or 0, f["package"] or "", f["tool"], f["revision"] or "", canonical(f),
