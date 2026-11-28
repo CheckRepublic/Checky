@@ -1,3 +1,4 @@
+import { seriesSummary } from "@/lib/chartSummary";
 import { shortDay } from "@/lib/today";
 import { cn } from "@/lib/utils";
 
@@ -27,8 +28,17 @@ export function Spark({ points, label, className }: SparkProps) {
   const last = points.at(-1)!;
   // The points are days for a key figure and snapshots for a structure line, so the text names the two dates only.
   const title = `${label}: ${formatCount(first.value)} on ${shortDay(first.date)}, ${formatCount(last.value)} on ${shortDay(last.date)}, lowest ${formatCount(low)}, highest ${formatCount(high)}`;
+  // What Checky reads of the line: its peak with the day, the two ends, the low and the average.
+  const data = seriesSummary(label, points.map((point) => ({ at: shortDay(point.date), value: point.value })), formatCount);
   return (
-    <svg className={cn("briefing-draw block h-7 w-full", className)} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" role="img" aria-label={title}>
+    <svg
+      className={cn("briefing-draw block h-7 w-full", className)}
+      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+      preserveAspectRatio="none"
+      role="img"
+      aria-label={title}
+      data-checky-data={data}
+    >
       <title>{title}</title>
       <polyline
         className="fill-none stroke-chart-1 [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.5] [vector-effect:non-scaling-stroke]"

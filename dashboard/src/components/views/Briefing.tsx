@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { getManifest, getNoteIndex, getNotes } from "@/lib/board";
+import { seriesSummary } from "@/lib/chartSummary";
 import { detectorNoun } from "@/lib/detectors";
 import { getFindingIndex, getFindings, type Finding } from "@/lib/findings";
 import { formatDate, thinkerTypes } from "@/lib/format";
@@ -260,7 +261,15 @@ function Sparkline({ points }: { points: TrendPoint[] }) {
   const last = points.at(-1)!;
   const title = `${formatMeasure(first.value)} at ${first.label} (${formatDate(first.date)}) to ${formatMeasure(last.value)} at ${last.label} (${formatDate(last.date)}), ${points.length} snapshots, lowest ${formatMeasure(low)}, highest ${formatMeasure(high)}`;
   return (
-    <svg className="block overflow-visible" width={SPARK_WIDTH} height={SPARK_HEIGHT} viewBox={`0 0 ${SPARK_WIDTH} ${SPARK_HEIGHT}`} role="img" aria-label={title}>
+    <svg
+      className="block overflow-visible"
+      width={SPARK_WIDTH}
+      height={SPARK_HEIGHT}
+      viewBox={`0 0 ${SPARK_WIDTH} ${SPARK_HEIGHT}`}
+      role="img"
+      aria-label={title}
+      data-checky-data={seriesSummary("", points.map((point) => ({ at: `${point.label} (${formatDate(point.date)})`, value: point.value })), formatMeasure, "at")}
+    >
       <title>{title}</title>
       <polyline className="fill-none stroke-chart-1 [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.5]" points={points.map((point, index) => `${x(index).toFixed(1)},${y(point.value).toFixed(1)}`).join(" ")} />
       {points.map((point, index) =>

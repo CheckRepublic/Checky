@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { askChecky, openAnswer, type CheckyReply } from "@/app/[repo]/ask/checkyActions";
 import { LINES, MARK_MODEL, THINK_STEP_MS } from "@/lib/checkyLines";
+import { boxText, pageContext } from "@/lib/checkyPage";
 import type { Persona } from "@/lib/persona";
 
 /** One line of the chat in the bubble. Only text: the view of an answer stays in memory (see `replies`). */
@@ -143,13 +144,16 @@ export function useCheckyChat(repo: string | null, persona: Persona) {
     return reply;
   };
 
-  /** Sends a typed question to the answer agent. `about` is the box he was dropped on. */
-  const send = (question: string, about: ChatAbout | null) =>
-    answer(
-      (to) => askChecky(to, { question, persona, box: about ? { title: about.title, context: about.context, page: about.page } : undefined }),
-      question,
-      about?.title,
-    );
+  /**
+   * Sends a typed question to the answer agent, with what he sees on the page (docs/adr/0300). `about` is
+   * the box he was dropped on: read again now, as the page may have changed since, and sent first.
+   */
+  const send = (question: string, about: ChatAbout | null) => {
+    const element = about?.element.isConnected ? about.element : null;
+    const box = about ? { title: about.title, context: element ? boxText(element) : about.context, page: about.page } : undefined;
+    const page = pageContext(element);
+    return answer((to) => askChecky(to, { question, persona, box, page }), question, about?.title);
+  };
 
   /** A saved question: its stored answer, without the model. */
   const openSaved = (saved: { text: string; answerId: string }) => {

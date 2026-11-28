@@ -9,6 +9,9 @@ import { formatCount, usualText } from "./words";
 /** One key figure. A figure that was not measured is drawn dashed and shows only why. */
 function FigureCard({ figure, index }: { figure: Figure; index: number }) {
   const usual = usualText(figure.usual);
+  // What Checky reads as notable (docs/adr/0302): a new rule break, or a value marked against its usual one.
+  // The hint of the rule breaks names the rules checked, not why the count is marked.
+  const newBreaks = figure.id === "rule_breaks" && figure.value !== null && figure.value > 0;
   const delay = { animationDelay: `${index * 60}ms` };
   const frame = "briefing-in flex min-w-0 flex-col gap-1 rounded-lg bg-card px-4 py-3 max-sm:last:odd:col-span-2";
 
@@ -21,16 +24,24 @@ function FigureCard({ figure, index }: { figure: Figure; index: number }) {
     );
   }
 
+  // Each card is a box of its own, so a drop on "Merged changes" is about that figure and its line, not
+  // about the whole row (docs/adr/0301). The tour still takes the row as one box: it walks outer boxes.
   return (
-    <dl className={cn(frame, "shadow-card")} style={delay}>
+    <dl className={cn(frame, "shadow-card")} style={delay} data-checky-box="" data-checky-title={figure.label}>
       <dt className="text-sm leading-snug text-muted-foreground">{figure.label}</dt>
       <dd className="flex flex-wrap items-baseline gap-x-2 text-[26px] leading-tight font-semibold text-chart-1 tabular-nums sm:text-[28px]">
         <span>
-          <span data-briefing-count={figure.value}>{formatCount(figure.value)}</span>
+          <span data-briefing-count={figure.value} data-checky-tone={newBreaks ? "new" : undefined}>
+            {formatCount(figure.value)}
+          </span>
           {figure.of !== null ? <span className="text-sm font-medium text-muted-foreground"> of {formatCount(figure.of)}</span> : null}
         </span>
         {usual ? (
-          <span className={cn("text-[13px]", figure.state === "watch" ? "font-semibold text-warning" : "font-normal text-muted-foreground")} title={figure.usual?.basis || undefined}>
+          <span
+            className={cn("text-[13px]", figure.state === "watch" ? "font-semibold text-warning" : "font-normal text-muted-foreground")}
+            title={figure.usual?.basis || undefined}
+            data-checky-tone={figure.state === "watch" ? "alert" : undefined}
+          >
             {usual}
           </span>
         ) : null}
@@ -41,7 +52,14 @@ function FigureCard({ figure, index }: { figure: Figure; index: number }) {
         </dd>
       ) : null}
       {/* Without a usual value next to the number, the hint carries the colour of a figure to watch. */}
-      {figure.hint ? <dd className={cn("text-[13px]", figure.state === "watch" && !usual ? "font-semibold text-warning" : "text-muted-foreground")}>{figure.hint}</dd> : null}
+      {figure.hint ? (
+        <dd
+          className={cn("text-[13px]", figure.state === "watch" && !usual ? "font-semibold text-warning" : "text-muted-foreground")}
+          data-checky-tone={figure.state === "watch" && !usual && !newBreaks ? "alert" : undefined}
+        >
+          {figure.hint}
+        </dd>
+      ) : null}
     </dl>
   );
 }
