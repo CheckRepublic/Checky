@@ -40,6 +40,13 @@ def budgets(env: Mapping[str, str] = os.environ) -> dict[str, float]:
     return {p: float(env.get(f"CHECKY_BUDGET_{p.upper()}_USD") or DEFAULT_BUDGET_USD[p]) for p in PROVIDERS}
 
 
+def budgets_per_day(env: Mapping[str, str] = os.environ) -> dict[str, float]:
+    """The budget per provider and UTC day in USD, from CHECKY_BUDGET_ANTHROPIC_PER_DAY_USD and
+    CHECKY_BUDGET_TYPESAFE_PER_DAY_USD. A provider without the variable has no limit per day."""
+    found = {p: env.get(f"CHECKY_BUDGET_{p.upper()}_PER_DAY_USD") for p in PROVIDERS}
+    return {p: float(value) for p, value in found.items() if value}
+
+
 def now_iso() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -136,10 +143,11 @@ def _cost(entries: list[dict[str, Any]], provider: str) -> float:
 class UsageLog:
     """The log file, the open reservations next to it, and the limit per provider."""
 
-    def __init__(self, path: Path, budgets_usd: Mapping[str, float]):
+    def __init__(self, path: Path, budgets_usd: Mapping[str, float], per_day_usd: Mapping[str, float] | None = None):
         self.path = path
         self.open_path = path.with_name(path.name + ".open")
         self.budgets = dict(budgets_usd)
+        self.per_day = dict(per_day_usd or {})
 
     def limit(self, provider: str) -> float:
         return self.budgets[provider] * LIMIT_SHARE
@@ -154,6 +162,13 @@ class UsageLog:
         """Logged cost plus open reservations."""
         return _cost(self.entries(), provider) + _cost(self.open_reservations(), provider)
 
+    def spent_today(self, provider: str, entries: list[dict[str, Any]] | None = None) -> float:
+        """Logged cost of the current UTC day plus every open reservation."""
+        today = now_iso()[:10]
+        entries = self.entries() if entries is None else entries
+        return (_cost([e for e in entries if str(e.get("timestamp", "")).startswith(today)], provider)
+                + _cost(self.open_reservations(), provider))
+
     def reserve(self, provider: str, model: str, purpose: str, worst_case_usd: float) -> str:
         """Check the limit and reserve the worst case of one call. Returns the reservation id.
 
@@ -162,7 +177,8 @@ class UsageLog:
         with self._locked() as fh:
             fh.seek(0)
             reservations = self.open_reservations()
-            spent = _cost(_parse_lines(fh.read()), provider) + _cost(reservations, provider)
+            entries = _parse_lines(fh.read())
+            spent = _cost(entries, provider) + _cost(reservations, provider)
             limit, budget = self.limit(provider), self.budgets[provider]
             if spent >= limit:
                 raise BudgetExceeded(f"{provider}: {spent:.4f} USD are spent or reserved, the limit is "
@@ -170,6 +186,12 @@ class UsageLog:
             if spent + worst_case_usd > limit:
                 raise BudgetExceeded(f"{provider}: this request could cost up to {worst_case_usd:.4f} USD, with "
                                      f"{spent:.4f} USD spent or reserved it would cross the limit of {limit:.2f} USD")
+            if provider in self.per_day:
+                today = self.spent_today(provider, entries)
+                if today + worst_case_usd > self.per_day[provider]:
+                    raise BudgetExceeded(f"{provider}: {today:.4f} USD are spent or reserved today, this request could "
+                                         f"cost up to {worst_case_usd:.4f} USD, the limit per day is "
+                                         f"{self.per_day[provider]:.2f} USD")
             reservation = {"id": uuid.uuid4().hex, "timestamp": now_iso(), "provider": provider, "model": model,
                            "purpose": purpose, "cost_usd": worst_case_usd}
             self._write_open(reservations + [reservation])

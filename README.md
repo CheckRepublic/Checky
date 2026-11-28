@@ -66,6 +66,25 @@ a file `.env` in the repository root. It is not checked in and never printed.
 | `CHECKY_RESULTS_DIR` | export folder as an absolute path, also read by the dashboard | `./results` |
 | `CHECKY_LLM_MODE` | `off`, `fake` or `live` | `live` with a key, else `off` |
 
+## Keep it up to date
+
+```sh
+uv run checky watch kafka                        # a round every 60 s, the sources every hour
+uv run checky watch kafka hadoop                 # several repositories, one after the other
+uv run checky watch kafka --fetch-interval 120   # `git fetch` every two minutes, for a demonstration
+```
+
+`checky watch` is `checky run` in a loop: one process, no server and nothing else to install
+([ADR 0230](docs/adr/0230-checky-watch-is-checky-run-in-a-loop.md)). A round runs every thinker that has new
+input and writes the export when something changed. The sources are fetched at the start and then at most
+once per interval: `git fetch` on the clone every `--fetch-interval` seconds, `checky fetch` every
+`--github-interval` seconds, both 3600 by default
+([ADR 0231](docs/adr/0231-the-sources-are-fetched-at-most-once-per-fetch-interval.md)). A new commit on the
+default branch gives a new `head` snapshot, and every model thinker asks again for it (about 0.25 USD per
+repository in the three analyses here), so set `CHECKY_BUDGET_ANTHROPIC_PER_DAY_USD` for a long run. A clone that is
+missing is made from GitHub first. Without a network the rounds go on with the last state. Stop with Ctrl+C. An open dashboard page shows a new export
+within 30 seconds. To feed another source, see "Add a source".
+
 ## Ask a question
 
 ```sh
@@ -85,6 +104,7 @@ pnpm dev:sample      # the same with the sample data in dashboard/sample-results
 ```
 
 `dashboard/README.md` lists the pages. The dashboard reads only the export. Its Ask page runs `checky ask`.
+An open page asks every 30 seconds when the export was written and loads its data again after a change.
 
 ## Public deployment
 
@@ -100,6 +120,14 @@ https://checky.rocks runs the dashboard for the presentation ([ADR 0227](docs/ad
 - On the server, `/opt/checky` holds `compose.yaml` and `nginx.conf` from `deploy/`, the root-only `app.env`
   (keys, `CHECKY_JWT_SECRET`, `CHECKY_PASSWORD_HASHES` from `dashboard/scripts/hash-password.mjs`) and `data/`
   (boards, export, usage log). Copy boards with `sqlite3 <board> ".backup <file>"`, not while a run writes.
+
+- The container `watch` runs `checky watch artemis --fetch-interval 120` from the same image
+  ([ADR 0235](docs/adr/0235-the-watcher-is-a-container-of-the-same-image.md)): a new commit on the default branch
+  of Artemis shows on the dashboard a few minutes later. It clones Artemis into `data/repos/artemis` on its
+  first start; `data/repos` must be writable for uid 10001. Its model calls have a usage log of their own (`data/watch-usage.jsonl`) with 30 USD in all and
+  10 USD per day, apart from the budget of the Ask page. A `GITHUB_TOKEN` in `app.env` lets it read pull
+  requests and issues; without one the GitHub cache stays as it is. The new `compose.yaml` must be copied to the
+  server by hand once.
 
 To try the login locally: `CHECKY_AUTH=on CHECKY_COOKIE_SECURE=off CHECKY_JWT_SECRET=<32+ characters>
 CHECKY_PASSWORD_HASHES=read:<hash>,ask:<hash>,admin:<hash> pnpm start` in `dashboard/`.
@@ -170,6 +198,13 @@ Write `config/repos/<name>.yaml`. `config/repos/hadoop.yaml` is the shortest exa
 
 Then clone it to `$CHECKY_REPOS/<name>`, run `checky fetch <name>` and `checky run <name>`.
 
+## Add a source
+
+A new source of events is a file and a feeder ([ADR 0234](docs/adr/0234-a-new-source-is-a-file-in-the-cache-folder-and-a-feeder.md)):
+whatever knows the events writes JSON lines into a file of its own in the cache folder of the repository
+(`$CHECKY_DATA/github-cache/<repo>/`, whole file, then rename), and one feeder reads that file. `checky watch`
+runs the feeder in the next round after the file changed. `docs/thinkers.md` has the steps.
+
 ## Add a thinker
 
 One module in `src/checky/thinkers/` with one `Thinker` subclass, and one test module. The runner finds it.
@@ -182,7 +217,7 @@ One module in `src/checky/thinkers/` with one `Thinker` subclass, and one test m
 | `src/checky/board`, `runner` | The board (notes, relations, runs, write gate), the thinker contract and the run loop |
 | `src/checky/kinds`, `thinkers` | One schema per note kind, one module per feeder or thinker |
 | `src/checky/llm` | The one door to the models: off, fake, live, budget and usage log |
-| `src/checky/commands` | `fetch`, `ask`, `usage` |
+| `src/checky/commands` | `fetch`, `ask`, `usage`, `watch` |
 | `src/checky/export.py`, `views.py`, `retrieve.py` | The export, view specs and queries, finding notes for a question |
 | `config` | `repos/` (one file per repository), `ranking.yaml`, `personas.yaml`, `models.yaml` |
 | `dashboard`, `results` | The Next.js dashboard, and the export per repository that it reads |

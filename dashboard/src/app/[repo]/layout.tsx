@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 
+import { LiveReload } from "@/components/LiveReload";
 import { SideNav } from "@/components/SideNav";
 import { TopBar } from "@/components/TopBar";
 import { getManifest, listRepos } from "@/lib/board";
@@ -17,6 +18,7 @@ export default async function RepoLayout(props: LayoutProps<"/[repo]">) {
 
   return (
     <>
+      <LiveReload repo={repo} stamp={manifest?.generated_at ?? null} />
       <TopBar repo={repo} />
       <div className={shell.shell}>
         <SideNav root={`/${repo}`} links={navFor(repo, manifest?.kinds ?? {})} session={authEnabled() ? (viewer?.role ?? null) : null} />

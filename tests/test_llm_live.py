@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import threading
+from datetime import UTC, datetime
 
 import anthropic
 import httpx
@@ -16,7 +17,7 @@ from checky.commands.usage import usage_report
 from checky.llm.gateway import BudgetExceeded, ModelRefused, ModelUnavailable, build_gateway, check_answers
 from checky.llm.live import LiveGateway, LiveSettings
 from checky.llm.schema import validate
-from checky.llm.usage import Price, UsageLog, load_prices, price_for, read_entries
+from checky.llm.usage import Price, UsageLog, budgets_per_day, load_prices, price_for, read_entries
 from checky.runner.manifest import Thinker
 from checky.runner.runner import Runner
 
@@ -188,6 +189,28 @@ def test_budget_is_per_provider(tmp_path):
     assert not jev_server.requests
     ask(gateway)
     assert len(claude_server.requests) == 1
+
+
+def test_budget_per_day_counts_only_today(tmp_path):
+    today = datetime.now(UTC).strftime("%Y-%m-%dT00:00:01Z")
+    lines = [{"timestamp": "2020-01-01T00:00:00Z", "provider": "anthropic", "cost_usd": 5.0},
+             {"timestamp": today, "provider": "anthropic", "cost_usd": 0.4}]
+    (tmp_path / "usage.jsonl").write_text("".join(json.dumps(line) + "\n" for line in lines))
+    answer = message('{"verdict": "confirmed", "confidence": 0.8}')
+    gateway, server, _, _ = make(tmp_path, claude=[answer], per_day_usd={"anthropic": 1.0})
+    assert ask(gateway).data["verdict"] == "confirmed"  # 5 USD of an earlier day do not count
+    report = "\n".join(usage_report(gateway.log))
+    assert "USD of 1.00 USD per day" in report
+
+    (tmp_path / "usage.jsonl").write_text(json.dumps({**lines[1], "cost_usd": 1.0}) + "\n")
+    with pytest.raises(BudgetExceeded, match="limit per day is 1.00 USD"):
+        ask(gateway)
+    assert len(server.requests) == 1  # the second request was not sent
+
+
+def test_budget_per_day_comes_from_the_environment():
+    assert budgets_per_day({"CHECKY_BUDGET_ANTHROPIC_PER_DAY_USD": "6"}) == {"anthropic": 6.0}
+    assert budgets_per_day({}) == {}
 
 
 def test_a_request_whose_worst_case_crosses_the_limit_is_refused(tmp_path):
