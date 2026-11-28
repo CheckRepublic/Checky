@@ -72,6 +72,37 @@ def numbers(text: str) -> list[tuple[str, str]]:
     unit of measure ("23 commits") is no unit. A commit hash that starts with digits is no number. Digits
     grouped by thousands are one number, returned without the commas ("1,200" as "1200"). A sign directly
     before the quantity stays in front of the value ("-1200", "+5")."""
+    return [(value, unit) for _, value, unit in _quantities(text)]
+
+
+# A change that a note recorded with its direction: the payload field "delta", as the flattened text holds it
+_DELTA = re.compile(r"^\w*delta\w*:(-?\d+(?:\.\d+)?)$", re.MULTILINE | re.IGNORECASE)
+_RISE = r"increas(?:e|ed|es|ing)|rose|ris(?:e|es|en|ing)|grew|grow(?:s|n|ing)?|climb(?:ed|s)?|gain(?:ed|s)?|up|higher"
+_FALL = (r"decreas(?:e|ed|es|ing)|fell|fall(?:s|en|ing)?|drop(?:ped|s)?|shrank|shrink(?:s)?|declin(?:e|ed|es)|"
+         r"reduc(?:e|ed|es)|lost|down|lower")
+_DIRECTION = re.compile(rf"\b(?:({_RISE})|({_FALL}))\s+by\s+(?:about\s+|around\s+|roughly\s+|nearly\s+)?$", re.IGNORECASE)
+
+
+def direction_problem(text: str, haystack: str) -> str | None:
+    """A text must not turn a recorded change around: "increased by 12" for a note whose delta is -12.
+
+    Only the wording "<rose, fell, ...> by <number>" is read, and only against the deltas the notes record
+    with a sign. A number that no delta holds is left to the number rule."""
+    deltas = {float(value) for value in _DELTA.findall(haystack)}
+    for start, number, _unit_name in _quantities(text):
+        said = _DIRECTION.search(text[max(0, start - 40):start])
+        if not said or number[0] in "+-":
+            continue
+        value = float(number)
+        if said.group(1) and -value in deltas and value not in deltas and value:
+            return f"states a rise by {number}, and the listed notes record a fall by that amount"
+        if said.group(2) and value in deltas and -value not in deltas and value:
+            return f"states a fall by {number}, and the listed notes record a rise by that amount"
+    return None
+
+
+def _quantities(text: str) -> list[tuple[int, str, str]]:
+    """Position, value and unit of every number of a text (see ``numbers``)."""
     found = []
     for match in _NUMBER.finditer(text):
         sign, code, symbol, value, attached = match.groups()
@@ -86,7 +117,7 @@ def numbers(text: str) -> list[tuple[str, str]]:
                 unit = "%" if word.group(1) else _unit(word.group(2), attached=False)
         # a currency before the number and a scale behind it belong together: "$42k" is not "€42k"
         money = _MONEY.get(code or symbol or "", "")
-        found.append((value, f"{money} {unit}" if money and unit and unit != money else unit or money))
+        found.append((match.start(), value, f"{money} {unit}" if money and unit and unit != money else unit or money))
     return found
 
 
@@ -328,7 +359,8 @@ def check_text(text: str, notes: list[Note], context: Iterable[Note] = ()) -> st
         wanted = {value} if number[0] in "+-" else {value, -value}
         if sum(c.isdigit() for c in number) >= 2 and not any((v, unit) in known for v in wanted):
             return f"states the number {number}{unit}, which no listed note contains"
-    return check_references([text], with_context) or check_code_mentions([text], notes)
+    return (direction_problem(text, haystack) or check_references([text], with_context)
+            or check_code_mentions([text], notes))
 
 
 def validate_view(spec: Any, board: Any, frames: Iterable[Frame] | None = None, context: Iterable[Note] = ()) -> list[str]:

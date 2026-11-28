@@ -40,6 +40,12 @@ final code.
   that are all hexadecimal in lower case are a commit hash ("1234abc"), which the write gate checks. A
   known unit behind the digits is never part of a hash ("500000B").
 
+- A text must not turn a recorded change around. The wording "rose by", "fell by" and the like before a
+  number is read against the changes the notes record with a sign (the payload field `delta`): "increased
+  by 12" is refused when a note holds the delta -12 and none holds 12, and the other way round. Any other
+  wording of a direction is not read. The blocks of a view show the recorded values themselves, and the
+  dashboard marks a text as written by a model (0109).
+
 ## Consequences
 
 - An ordinal such as "10th" counts as the number 10 with the unit "th" and needs a note that writes it so.

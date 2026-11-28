@@ -23,7 +23,9 @@ The typed check of 0180 still let unsupported claims pass:
 
 ## Decision
 
-- A pull request label covers every number of its list, in any spelling and case. A number without "#" goes
+- A pull request label covers every number of its list, in any spelling and case, also with a colon or the
+  marks of Markdown emphasis behind the label ("**Merged PRs:** #12 and #14") and with a short note in
+  brackets behind an item ("#12 (implementation) and #14 (tests)"). A number without "#" goes
   on the list only after a plural label. It is a count, and ends the list, when the word after it is one of
   the listed words for what is counted ("2 commits", "3 regressions"), the singular of one behind the
   number 1 ("1 file"), or "of them", "of these", "of those", "of which" ("2 of them"). "of" alone is no

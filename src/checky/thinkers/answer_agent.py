@@ -160,7 +160,7 @@ Stack and Tabs, at most three levels deep.
 
 class AnswerAgent(Thinker):
     id = "answer.agent"
-    version = "1.3.6"  # raised with every change of the text rules, so kept answers are checked again
+    version = "1.3.7"  # raised with every change of the text rules, so kept answers are checked again
     type = "llm"
     level = 4
     stage = 4
