@@ -280,14 +280,20 @@ class Runner:
         runs[run_id] = self.repo.limit("max_candidates_per_detector", 40)
         self.board.set_meta("limits", {"runs": runs})
 
-    def _gather(self, thinker: Thinker, frame: Frame) -> dict[str, list[Note]] | None:
+    def _gather(self, thinker: Thinker, frame: Frame) -> tuple[dict[str, list[Note]], list[str]] | None:
+        """The input notes of a run and the ids of its input set. Of a kind the thinker does not read, only the ids."""
         visible = visible_frames(frame, self.frames)
         inputs: dict[str, list[Note]] = {}
+        ids: dict[str, list[str]] = {}
         for c in thinker.consumes:
-            inputs[c.kind] = self.board.notes(c.kind, frames=visible)
-            if not inputs[c.kind] and not c.optional:
+            if c.read:
+                inputs[c.kind] = self.board.notes(c.kind, frames=visible)
+                ids[c.kind] = [n.id for n in inputs[c.kind]]
+            else:
+                ids[c.kind] = self.board.note_ids(c.kind, frames=visible)
+            if not ids[c.kind] and not c.optional:
                 return None
-        return inputs
+        return inputs, sorted(i for found in ids.values() for i in found)
 
     def _retire(self, thinker: Thinker, frame: Frame, attempted: set[str]) -> int:
         """A required input is gone. What the thinker wrote for this frame before must not stay current:
@@ -313,13 +319,13 @@ class Runner:
         return 1
 
     def _maybe_run(self, thinker: Thinker, frame: Frame, attempted: set[str]) -> int:
-        inputs = self._gather(thinker, frame)
-        if inputs is None:
+        gathered = self._gather(thinker, frame)
+        if gathered is None:
             return self._retire(thinker, frame, attempted)
+        inputs, input_ids = gathered
         ctx = RunContext(thinker=thinker, repo=self.repo, frame=frame, frames=self.frames, git=self.git,
                          board=self.board, gate=self.gate, gateway=self.gateway, inputs=inputs,
                          settings=self.settings, log=self.log)
-        input_ids = sorted(n.id for notes in inputs.values() for n in notes)
         # the mode and the models this thinker would get: another model for another thinker is no new input
         models = self.gateway.identity_for(thinker.id) if thinker.type in MODEL_TYPES else None
         input_hash = content_hash(

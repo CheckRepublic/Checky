@@ -7,7 +7,8 @@ records who wrote it. Then the runner runs answer.agent for this question.
 A question never waits for the analysis (docs/adr/0290). It does not take the board lock that
 run, export, review and watch share: it writes through short SQLite transactions beside them, and
 several questions run at once. It writes the export only when that lock is free, because an export
-in the middle of a round would show half an analysis.
+in the middle of a round would show half an analysis, and only after it has printed the answer, so the
+asker does not wait for the export (docs/adr/0299).
 """
 
 from __future__ import annotations
@@ -205,12 +206,14 @@ def register(app: typer.Typer) -> None:
         with closing(Board(path)) as store:
             out, frames = ask(cfg, store, " ".join(text.split()), persona=persona or "", scope=scope, as_of=as_of,
                               saved=save, llm=llm, owner=owner)
-            if export and frames:
-                _export_unless_busy(cfg, store, frames, path)
+            # The answer first, then the export: the dashboard shows the answer from this line while the
+            # export is written (docs/adr/0299). echo flushes the line.
             if as_json:
                 typer.echo(json.dumps(out, ensure_ascii=False))
             else:
                 _print_text(store, out, frames)
+            if export and frames:
+                _export_unless_busy(cfg, store, frames, path)
 
 
 def _export_unless_busy(cfg: RepoConfig, store: Board, frames: list[Frame], path: Path) -> None:
