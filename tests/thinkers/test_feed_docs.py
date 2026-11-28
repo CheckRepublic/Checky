@@ -52,8 +52,8 @@ def test_api_description_at_each_snapshot(shop_config, tmp_path):
         assert spec.subject == [{"type": "file", "ref": "docs/openapi.yaml"}]
         assert spec.locator["commit"] == frame.commit and spec.locator["path"] == "docs/openapi.yaml"
         assert board.attachment(spec) == {"endpoints": [
-            {"method": "POST", "path": "/api/orders", "operation_id": "createOrder"},
-            {"method": "GET", "path": "/api/orders/{id}", "operation_id": "getOrder"}]}
+            {"method": "POST", "path": "/api/orders", "operation_id": "createOrder", "line": 10},
+            {"method": "GET", "path": "/api/orders/{id}", "operation_id": "getOrder", "line": 7}]}
     assert len({s.id for s in specs}) == 2
 
 
@@ -110,9 +110,9 @@ def test_parse_spec():
                                                       "/a": {"get": {}, "delete": {"operationId": "d"}}}}).encode()
     spec = parse_spec(swagger, "api/swagger.json")
     assert spec["version"] == "2.0"
-    assert spec["endpoints"] == [{"method": "DELETE", "path": "/a", "operation_id": "d"},
-                                 {"method": "GET", "path": "/a", "operation_id": ""},
-                                 {"method": "POST", "path": "/b", "operation_id": "b"}]
+    assert spec["endpoints"] == [{"method": "DELETE", "path": "/a", "operation_id": "d", "line": 1},
+                                 {"method": "GET", "path": "/a", "operation_id": "", "line": 1},
+                                 {"method": "POST", "path": "/b", "operation_id": "b", "line": 1}]
     # found by its top-level key, not by its name
     assert parse_spec(b"openapi: 3.1.0\npaths: {}\n", "api/shop.yaml") == {"version": "3.1.0", "endpoints": [], "lines": 2}
     assert parse_spec(b'{"name": "x", "version": "1"}', "package.json") is None

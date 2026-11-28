@@ -1,7 +1,8 @@
 """link.change: one note per change as the team saw it, a pull request with its commits or a lone commit.
 
-A commit belongs to a pull request when the pull request names it as its merge commit, or when
-its subject ends in "(#N)". Every other commit is a change of its own. Pull requests, issues, CI
+A commit belongs to a pull request when the merge names or introduces it, or when its subject
+names a merged or uncached pull request. A reference to an issue or an unmerged pull request
+keeps the commit as its own change. Pull requests, issues, CI
 runs and releases are optional: a clone alone gives changes from the commit messages.
 
 What the fields mean:
@@ -22,8 +23,10 @@ See docs/adr/0060.
 from __future__ import annotations
 
 import re
+import subprocess
 from bisect import bisect_left
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from checky.board.model import Note, subject
@@ -84,9 +87,18 @@ def external_refs(text: str) -> list[str]:
     return sorted(found, key=lambda ref: (ref.rsplit("-", 1)[0], int(ref.rsplit("-", 1)[1])))
 
 
+def changed_paths(clone: Path, sha: str) -> list[str]:
+    """Full paths for a commit whose note stores only the first page."""
+    out = subprocess.run(
+        ["git", "-C", str(clone), "show", "--name-only", "--no-renames", "--format=", "-z", sha, "--"],
+        check=True, capture_output=True, timeout=300,
+    ).stdout.decode("utf-8", errors="replace")
+    return out.rstrip("\0").split("\0") if out else []
+
+
 class LinkChange(Thinker):
     id = "link.change"
-    version = "1.0.0"
+    version = "1.1.0"
     type = "deterministic"
     level = 1
     stage = 3
@@ -113,10 +125,25 @@ class LinkChange(Thinker):
                           if n.payload["type"] == "release")
         release_dates = [date for date, _name in releases]
 
+        commits = ctx.inputs("git.commit")
+        commit_shas = {c.payload["sha"] for c in commits}
+        introduced: dict[str, int] = {}
+        # An inner pull request gets its own commits before a roll-up merge can claim them.
+        ordered_merges = sorted(merge_commits.items(),
+                                key=lambda pair: (iso_utc(pulls[pair[1]].payload["merged_at"]), pair[1]))
+        for sha, number in ordered_merges:
+            if sha not in commit_shas:
+                for incoming in ctx.git.merged_commits(sha):
+                    if incoming in commit_shas:
+                        introduced.setdefault(incoming, number)
+
         groups: dict[str, list[Note]] = {}
-        for commit in ctx.inputs("git.commit"):
+        for commit in commits:
             p = commit.payload
-            number = merge_commits.get(p["sha"]) or p.get("pr_number")
+            number = merge_commits.get(p["sha"]) or introduced.get(p["sha"])
+            if number is None and (suffix := p.get("pr_number")) is not None:
+                if suffix not in issues and (suffix not in pulls or pulls[suffix].payload.get("merged_at")):
+                    number = suffix
             groups.setdefault(f"pr:{number}" if number else f"commit:{p['sha'][:12]}", []).append(commit)
 
         module_cache: dict[str, str | None] = {}
@@ -136,13 +163,20 @@ class LinkChange(Thinker):
             linked = {int(m) for m in _CLOSES.findall(text) if int(m) not in pulls}
             linked.update(int(m) for m in _NUMBER.findall(text) if int(m) in issues)
             linked.update(named_by_issue.get(number, []) if number else [])
+            suffix = first.get("pr_number") if number is None else None
+            if suffix in issues:
+                linked.add(suffix)
             linked.discard(number)
+            related_pull = pull or pulls.get(suffix)
 
             touched: dict[str, int] = {}  # module -> changed files
             paths: set[str] = set()
             for commit in commits:
-                for file in commit.payload["files"]:
-                    path = file["path"]
+                p = commit.payload
+                stored = p["files"]
+                names = (changed_paths(ctx.git.path, p["sha"]) if p.get("n_files", 0) > len(stored)
+                         else [file["path"] for file in stored])
+                for path in names:
                     if path in paths:
                         continue
                     paths.add(path)
@@ -150,7 +184,7 @@ class LinkChange(Thinker):
                         module_cache[path] = ctx.repo.module_of(path)[0]
                     if module_cache[path]:
                         touched[module_cache[path]] = touched.get(module_cache[path], 0) + 1
-            files = max(len(paths), *(c.payload.get("n_files", 0) for c in commits))
+            files = len(paths)
             runs = [ci[c.payload["sha"]] for c in commits if c.payload["sha"] in ci]
             at = bisect_left(release_dates, merged_at)
             authors = sorted({c.payload["author_name"] for c in commits})
@@ -174,7 +208,7 @@ class LinkChange(Thinker):
                            f"{len(commits)} commit{'s' if len(commits) != 1 else ''}, {size}.")
             else:
                 summary = f"Commit {first['sha'][:10]} \"{short(title)}\" by {by} on {merged_at[:10]}: {size}."
-            related = ([pull] if pull is not None else []) + [issues[i] for i in sorted(linked) if i in issues]
+            related = ([related_pull] if related_pull is not None else []) + [issues[i] for i in sorted(linked) if i in issues]
             changes.append((merged_at, change_id, summary, [ref, *(subject("module", m) for m in main_modules)],
                             payload, commits, related))
             with_pr += number is not None
