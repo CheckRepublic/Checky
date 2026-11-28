@@ -42,6 +42,7 @@ interface SnapshotCount {
   snapshot: Snapshot;
   /** Rule violations at the snapshot: module pairs that break a rule, as the detector states them. */
   count: number;
+  unchecked: number;
   /** True when the export states no totals and a rule reached the cap of the detector: the count is a lower bound. */
   capped: boolean;
   /** Imports behind these violations. */
@@ -54,6 +55,10 @@ interface SnapshotCount {
 
 /** "at least 40" for a lower bound, else the number. */
 const countText = (count: number, exact: boolean) => (exact ? formatInt(count) : `at least ${formatInt(count)}`);
+
+function snapshotCountText(entry: SnapshotCount, rules: number): string {
+  return entry.unchecked === rules ? "not checked" : countText(entry.count, !entry.capped && entry.unchecked === 0);
+}
 
 /** How a count moved from the first to the last snapshot, as one sentence. */
 function movement(first: SnapshotCount, last: SnapshotCount): string {
@@ -115,9 +120,10 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
   // A violation is a module pair that breaks a rule at one snapshot. The detector states the true numbers per
   // rule and snapshot, because it writes only the largest pairs as findings.
   const perSnapshot: SnapshotCount[] = snapshots.map((snapshot) => {
-    const totals = rules.map((rule) => ruleTotals(rule, snapshot.frame));
+    const totals = rules.map((rule) => ruleTotals(rule, snapshot.frame)).filter((entry) => entry !== null);
     return {
       snapshot,
+      unchecked: rules.length - totals.length,
       count: totals.reduce((sum, entry) => sum + entry.pairs, 0),
       capped: totals.some((entry) => !entry.exact),
       imports: totals.reduce((sum, entry) => sum + entry.imports, 0),
@@ -128,9 +134,10 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
   const highest = Math.max(1, ...perSnapshot.map((entry) => entry.count));
   const first = perSnapshot[0];
   const last = perSnapshot.at(-1);
-  const atHead = head ? (perSnapshot.find((entry) => entry.snapshot.frame === head.frame)?.count ?? 0) : 0;
+  const atHead = perSnapshot.find((entry) => entry.snapshot.frame === head?.frame);
   const anyViolation = perSnapshot.some((entry) => entry.count > 0);
   const anyCapped = perSnapshot.some((entry) => entry.capped);
+  const anyUnchecked = perSnapshot.some((entry) => entry.unchecked > 0);
   const cut = perSnapshot.filter((entry) => entry.written < entry.count);
 
   const ruleColumns: Column<RuleInfo>[] = [
@@ -188,6 +195,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
             <span className={styles.counts}>
               {snapshots.map((snapshot) => {
                 const totals = ruleTotals(rule, snapshot.frame);
+                if (!totals) return <span key={snapshot.frame} className="faint">{snapshot.label} <b>not checked</b></span>;
                 const title = `${countText(totals.pairs, totals.exact)} ${totals.pairs === 1 ? "violation" : "violations"} with ${totals.importsExact ? "" : "at least "}${plural(totals.imports, "import", "imports")} at ${snapshot.label} (${formatDate(snapshot.date)})`;
                 return (
                   <span key={snapshot.frame} className={totals.pairs > 0 ? styles.broken : styles.kept} title={title}>
@@ -300,11 +308,11 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
         items={[
           { label: "Documented", value: formatInt(documented), hint: "stated by a file in the repository" },
           { label: "Derived drafts", value: formatInt(derived), hint: confirmed > 0 ? `not confirmed, ${confirmed} more confirmed` : "written from history, not confirmed" },
-          { label: "Rules", value: formatInt(rules.length), hint: "checked at every key snapshot" },
+          { label: "Rules", value: formatInt(rules.length), hint: "see checks by snapshot" },
           {
             label: `Violations at ${head?.label ?? "head"}`,
-            value: formatInt(atHead),
-            hint: first && last && first !== last ? `${countText(first.count, !first.capped)} at ${first.snapshot.label}` : "of rules and documented decisions",
+            value: atHead && rules.length ? snapshotCountText(atHead, rules.length) : "0",
+            hint: first && last && first !== last ? `${snapshotCountText(first, rules.length)} at ${first.snapshot.label}` : "of rules and documented decisions",
           },
           { label: "Drift against decisions", value: formatInt(against.length), hint: `${against.filter((row) => row.verdict.againstDerivedAdr).length} of them signals only` },
         ]}
@@ -313,9 +321,13 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
       <div className="grid">
         {rules.length > 0 && perSnapshot.length > 0 ? (
           <Panel title="Rule violations per snapshot" tag="module pairs that break a rule, as the detector rule_violation counts them at each key snapshot" id="violations">
-            {anyViolation && first && last ? (
+            {(anyViolation || anyUnchecked) && first && last ? (
               <>
-                <p className={styles.lead}>{first === last ? `${plural(first.count, "rule violation", "rule violations")} at ${first.snapshot.label}.` : movement(first, last)}</p>
+                <p className={styles.lead}>
+                  {anyUnchecked
+                    ? "Some rules were not checked. Counts cover the rules checked at each snapshot."
+                    : first === last ? `${plural(first.count, "rule violation", "rule violations")} at ${first.snapshot.label}.` : movement(first, last)}
+                </p>
                 <ol className={styles.bars}>
                   {perSnapshot.map((entry) => (
                     <li key={entry.snapshot.frame}>
@@ -326,13 +338,17 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
                       <span className={styles.barTrack}>
                         {/* the bar has a lane of its own, so its length is linear in the count */}
                         <span className={styles.barLane}>{entry.count > 0 ? <i style={{ width: `${((entry.count / highest) * 100).toFixed(2)}%` }} /> : null}</span>
-                        <AppLink
-                          href={findingsHref(repo, { snapshot: entry.snapshot.label, detector: "rule_violation" })}
-                          className={styles.barValue}
-                          title={`Open the rule violations at ${entry.snapshot.label}`}
-                        >
-                          {countText(entry.count, !entry.capped)}
-                        </AppLink>
+                        {entry.unchecked === rules.length ? (
+                          <span className={styles.barValue}>not checked</span>
+                        ) : (
+                          <AppLink
+                            href={findingsHref(repo, { snapshot: entry.snapshot.label, detector: "rule_violation" })}
+                            className={styles.barValue}
+                            title={`Open the rule violations at ${entry.snapshot.label}`}
+                          >
+                            {snapshotCountText(entry, rules.length)}
+                          </AppLink>
+                        )}
                         <span className={styles.barImports}>
                           {entry.count > 0 ? `${entry.importsExact ? "" : "at least "}${plural(entry.imports, "import", "imports")}` : ""}
                         </span>
@@ -352,7 +368,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
               </>
             ) : (
               <p className={styles.lead}>
-                {rules.length === 1 ? "The rule is" : `None of the ${rules.length} rules is`} violated at {perSnapshot.map((entry) => entry.snapshot.label).join(" or ")}.
+                {rules.length === 1 ? "The rule has no violations" : `None of the ${rules.length} rules is violated`} at {perSnapshot.map((entry) => entry.snapshot.label).join(" or ")}.
               </p>
             )}
           </Panel>
