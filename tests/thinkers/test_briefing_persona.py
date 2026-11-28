@@ -269,3 +269,40 @@ def test_trend_stops_at_current_snapshot_when_timestamps_match(shop_config, tmp_
     assert first["after"] == first["series"][0]["value"]
     assert [point["label"] for point in last["series"]] == ["t0", "head"]
     board.close()
+
+
+def test_a_snapshot_whose_detectors_found_nothing_gets_a_calm_briefing(shop_config, board):
+    """docs/adr/0246: "the detectors ran and found nothing" gets a calm briefing; "they did not run" gets none."""
+    from checky.runner.manifest import Thinker
+    from tests.thinkers.model_stubs import frame_key as key_of
+    from tests.thinkers.model_stubs import root_note, run_thinkers
+
+    class Feed(Thinker):
+        id, type, level, stage, frame = "t.feed", "feeder", 0, 1, "snapshot"
+        produces = ("module.map", "persona", "metric.value")
+
+        def run(self, ctx):
+            root = ctx.emit(root_note())
+            ctx.emit(ctx.note("persona", "The CTO", [subject("persona", "cto")],
+                              {"persona_id": "cto", "title": "CTO", "implicit_question": "What needs attention?"},
+                              valid_from="2025-01-01T00:00:00Z"), sources=[root])
+            ctx.emit(ctx.note("metric.value", "billing has 2 files", [subject("module", "billing")],
+                              {"metric": "module.files", "scope": "module", "value": 2, "unit": "files"}), sources=[root])
+
+    class Structure(Thinker):  # the structure detector, finding nothing
+        id, type, level, stage, frame = "detector.structure", "deterministic", 1, 2, "snapshot"
+        produces = ("finding.candidate",)
+
+        def run(self, ctx):
+            pass
+
+    runner = run_thinkers(shop_config, board, [Feed(), BriefingPersona()])
+    assert not board.notes("briefing")  # the detectors did not run: no briefing, the start page shows the overview
+    runner = run_thinkers(shop_config, board, [Feed(), Structure(), BriefingPersona()])
+    head = board.notes("briefing", frames=[key_of(runner, "head")])
+    assert len(head) == 1
+    payload = head[0].payload
+    assert payload["mood"] == "calm" and payload["fix_first"] == [] and payload["findings"] == 0
+    assert payload["detectors"]["detector.structure"] is True and payload["detectors"]["detector.rules"] is False
+    assert "Not checked here: " in payload["mood_reason"] and "detector.rules" in payload["mood_reason"]
+    assert payload["view"]["blocks"][-1] == {"component": "Text", "text": "No findings at this snapshot."}
