@@ -178,3 +178,17 @@ def test_typescript_distinguishes_regex_literals_from_division():
     assert len(tokenize("ratio = get() / b / c;", "typescript")[0]) == 10
     assert len(tokenize("ratio = obj.return / b / c;", "typescript")[0]) == 10
     assert len(tokenize("x = /=/; x /= 2;", "typescript")[0]) == 8
+
+
+def test_a_slash_after_a_closing_brace_divides_unless_the_brace_closed_a_block():
+    """docs/adr/0246: "{a:1} / 2 / 3" divides; "if (a) { } /re/.test(x)" starts a regex."""
+    def words(text):
+        tokens = _typescript_tokens(text)
+        return [word for skipped, word in tokens if word]
+
+    from checky.thinkers.detector_duplicates import _typescript_tokens
+    for text in ("const r = {a: 1}.a + {b: 2} / 2 / 3;", "x = {a: {b: 1}} / k / 2;", "y = c ? {a: 1} / 2 / 3 : 0;"):
+        assert not any(w.startswith("/") and len(w) > 2 for w in words(text)), text
+    for text in ("if (a) { run(); } /x y/.test(s);", "function f() { return 1; }\n/x y/.test(s);",
+                 "class A { }\n/x y/.test(s);", "try { a(); } finally { b(); }\n/x y/.test(s);"):
+        assert "/x y/" in words(text), text
