@@ -1082,6 +1082,7 @@ def test_the_gate_reads_lists_spellings_and_whole_names():
     assert check_references(["**Merged PRs:** #13013 and #13013."], change_pack) is None
     # a label in back-ticks is no name of code, and the marks of emphasis may stand around a number
     assert check_references(["`PRs`: #13013 and #13013."], change_pack) is None
+    assert "`pr`" in check_references(["The scheduler reads the `pr` field."], [pack[2]])  # no label: a name of code
     for text in ("Merged PRs: **#13013** and **#42**.", "PRs _#13013_ and _42_.", "PRs `#13013`, `#42`"):
         assert "pull request #42" in check_references([text], change_pack), text
     assert check_references(["Merged PRs: **#13013** and **#13013**, and 2 commits."], change_pack) is None
