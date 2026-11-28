@@ -10,7 +10,6 @@ import { ReviewForm } from "@/components/ReviewForm";
 import { getManifest } from "@/lib/board";
 import { loadDecisions, violationsByTarget, type Decision, type DecisionBounds, type DecisionLink } from "@/lib/decisions";
 import { groupSources, sourceSummary, type SourceRow } from "@/lib/decisionSources";
-import { layoutStrip } from "@/lib/decisionStrip";
 import { changepoints, sourceLabel, sourceTitle } from "@/lib/drift";
 import { githubUrl, headSnapshot } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -45,14 +44,17 @@ const DOT: Record<Decision["origin"], string> = {
  */
 export async function DecisionStripFor({ repo, decisions, links }: { repo: string; decisions: readonly Decision[]; links: readonly DecisionLink[] }) {
   const windows = (await changepoints(repo)).map((point) => ({ from: point.windowFrom, to: point.windowTo }));
-  const layout = layoutStrip(
-    decisions.map((decision) => ({ id: decision.note.id, date: decision.date, lane: decision.tier })),
-    windows,
-  );
   return (
     <DecisionStrip
-      layout={layout}
-      decisions={decisions.map((decision) => ({ id: decision.note.id, adrId: decision.adrId, title: decision.title, date: decision.date, origin: decision.origin }))}
+      windows={windows}
+      decisions={decisions.map((decision) => ({
+        id: decision.note.id,
+        adrId: decision.adrId,
+        title: decision.title,
+        date: decision.date,
+        origin: decision.origin,
+        lane: decision.tier,
+      }))}
       links={links.filter((link): link is DecisionLink & { type: "supersedes" | "patches" } => link.type !== "relates_to").map(({ from, to, type }) => ({ from, to, type }))}
     />
   );
@@ -179,7 +181,18 @@ export async function AdrTimeline({ repo, notes, bounds, review = false, linkabl
           const evidence = sourceSummary(groups);
           const relationCount = relations.reduce((sum, group) => sum + group.others.length, 0);
           return (
-            <li key={decision.note.id} id={`adr-${decision.note.id}`} className="group/adr relative scroll-mt-24 pl-7">
+            <li
+              key={decision.note.id}
+              id={`adr-${decision.note.id}`}
+              className="group/adr relative scroll-mt-24 pl-7"
+              // what the search and the sort order above the list read
+              data-decision={decision.note.id}
+              data-date={decision.date}
+              data-title={decision.title}
+              data-search={[decision.title, decision.adrId, decision.decision, decision.reason, decision.alternatives, ...groups.pulls.map((row) => row.label), ...groups.issues.map((row) => row.label)]
+                .join(" ")
+                .toLowerCase()}
+            >
               <span className={cn("absolute top-[15px] left-0 size-[11px] rounded-full ring-4 ring-card", DOT[decision.origin])} aria-hidden="true" />
               <details className="group/card rounded-lg px-3 py-2.5 transition-colors group-target/adr:bg-accent">
                 <summary className="flex cursor-pointer list-none flex-col gap-1.5 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/40 [&::-webkit-details-marker]:hidden">

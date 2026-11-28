@@ -13,6 +13,7 @@ import { Panel } from "@/components/Panel";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tiles } from "@/components/Tiles";
 import { VerdictCell } from "@/components/VerdictCell";
+import { DecisionListControls } from "@/components/DecisionListControls";
 import { ReviewForm } from "@/components/ReviewForm";
 import { AdrTimeline, DecisionStripFor } from "@/components/views/AdrTimeline";
 import { getManifest, getNoteIndex, getNotes } from "@/lib/board";
@@ -366,16 +367,18 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
       label: drafts ? "Drafts" : "Timeline",
       count: formatInt(decisions.length),
       content: (
-        <Panel title={drafts ? "Drafts derived from the history" : "Timeline"} description="Oldest first">
+        <Panel title={drafts ? "Drafts derived from the history" : "Timeline"} description="When the team decided what. Zoom the strip, search and sort the list.">
           {/* one strip for every decision of the page: the lanes are the groups below */}
           {decisions.length > 1 ? <DecisionStripFor repo={repo} decisions={decisions} links={links} /> : null}
+          {decisions.length > 1 ? <DecisionListControls scope="decision-list" /> : null}
+          <div id="decision-list" className="flex flex-col gap-4">
           {line.length > 0 ? (
             <AdrTimeline repo={repo} notes={line} review={reviewer} linkable={guesses} strip={false} />
           ) : (
             <p className="text-[15px] font-medium">No decision is documented, confirmed or backed by a stated reason yet.</p>
           )}
           {guesses.length > 0 ? (
-            <details className={fold} id="guesses">
+            <details className={fold} id="guesses" data-fold>
               <summary>
                 {plural(guesses.length, "guess", "guesses")}: drafts for which no pull request or issue states a reason
               </summary>
@@ -385,6 +388,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
               <AdrTimeline repo={repo} notes={guesses} review={reviewer} linkable={line} strip={false} />
             </details>
           ) : null}
+          </div>
           {rejected.length > 0 ? (
             <details className={fold} id="rejected">
               <summary>Rejected: {rejected.length}</summary>
