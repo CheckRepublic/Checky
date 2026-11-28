@@ -251,26 +251,40 @@ Since then `adr.retro` asks Sonnet in `deploy/models.yaml`, because the watcher 
 decisions ([ADR 0232](docs/adr/0232-adr-retro-uses-sonnet.md)), and `answer.agent` asks Opus at effort `low`, because a person waits for its
 answer ([ADR 0260](docs/adr/0260-the-answer-agent-asks-opus-at-low-effort.md)); the answers in `results/`
 are still the ones written at `xhigh` until the next run.
-These analyses are older than `docs/adr/0231` to `0235`: their decision drafts are one per step of the history.
-A new run writes them again in the new form.
+The analyses of Kafka and Hadoop are older than `docs/adr/0231` to `0235`: their decision drafts are one per step
+of the history. A new run writes them again in the new form.
+
+The analysis of Artemis was replaced after that by the export of another board, the one on which the record of
+decisions was built (`docs/adr/0266` to `0270`). It ran with `config/models.yaml`: `adr.retro`, `judge.finding`,
+`topic.cluster` and `briefing.today` with `claude-sonnet-5-5`, `answer.agent` with `claude-haiku-5-5`, the decision
+model `jev-1.14.0`. What differs from the analysis it replaced:
+- It holds 292 derived decisions instead of 2: 287 drafts and 5 that a reviewer confirmed. 285 name a reason that a
+  pull request or issue states. `triage.change` sorted all 6,292 changes for it.
+- The judgments, the topics and the answers to the saved questions are written by Sonnet and Haiku, not by Opus at
+  effort `xhigh`.
+- Its head is one day newer, and it has the relative snapshots `d30` and `prev` with the full analysis.
+- It has no scanner findings. The earlier analysis read three findings of `osv-scanner` from a SARIF file that the
+  machine of this run does not have, so `import.scan` reports the repository as not analysed by a scanner.
 
 | Repository | Snapshot before the cutoff (`t0`) | Newest snapshot (`head`) | Snapshots | Runs | Findings at `head` | Tokens in | Tokens out | Cost |
 |---|---|---|---|---|---|---|---|---|
-| Artemis (`ls1intum/Artemis`) | `93eba08f0530`, 2025-02-28 | `d8fc4519563d`, 2026-11-27 | 13 | 170 | 153 | 292,136 | 35,273 | 1.215 USD |
+| Artemis (`ls1intum/Artemis`) | `93eba08f0530`, 2025-02-28 | `dc9713efd8bf`, 2026-11-28 | 28 | 267 | 154 | 5,314,786 | 366,617 | 0.967 USD |
 | Kafka (`apache/kafka`) | `45f932819e9c`, 2025-02-28 | `1eee080cdfbe`, 2026-11-27 | 14 | 136 | 204 | 256,553 | 20,604 | 0.485 USD |
 | Hadoop (`apache/hadoop`) | `e5615d89da64`, 2025-02-28 | `429bf2ee95ad`, 2026-11-27 | 14 | 124 | 220 | 225,908 | 16,778 | 0.466 USD |
 
-Artemis has two more snapshots with the full analysis, the commits before and after pull request 13013
-(`3c318f8bfe64` and `f159eb7b90e7`). The other snapshots are quarter starts with metrics and drift only.
+Artemis has four more snapshots with the full analysis: the commits before and after pull request 13013
+(`3c318f8bfe64` and `f159eb7b90e7`), and the relative ones 30 days before the head and the day before it. The other
+snapshots are quarter starts and the 13 days before the head, with metrics and drift only. Most of the tokens of
+Artemis are the first sort of every change by the decision model, which costs 0.18 USD.
 
 The token use of an analysis is in its `manifest.json`: `usage_analysis` is the sum over the runs the export shows.
 `usage`, with `by_thinker` and `by_model`, is everything ever spent on the board, also by runs that a later run
 replaced. The boards were run more than once, so the table states the runs that are current, and `usage`
-states 1.847 USD (Artemis), 0.707 USD (Kafka) and 0.471 USD (Hadoop) in all. Every entry of `runs` has its own tokens, cost
+states 8.703 USD (Artemis, of which 6.64 USD built the record of decisions), 0.707 USD (Kafka) and 0.471 USD (Hadoop) in all. Every entry of `runs` has its own tokens, cost
 and model. The page "Runs and cost" of the dashboard shows the same numbers, and next to them the source at `head`
 in estimated tokens (bytes over four): Checky sends a few percent of what putting every source file into a
-model would (`head_source` in the manifest, docs/adr/0264). More than nine tenths of the cost are
-the ten judgments and the topics per repository that Sonnet writes. With Haiku for every thinker an analysis costs
+model would (`head_source` in the manifest, docs/adr/0264). For Kafka and Hadoop more than nine tenths of the
+cost are the ten judgments and the topics that Sonnet writes. With Haiku for every thinker an analysis costs
 about 0.02 USD (`CHECKY_CLAUDE_MODEL=claude-haiku-5-5`, or the lines in `config/models.yaml`).
 
 To look at the results: `cd dashboard && pnpm install && pnpm dev`, then open http://localhost:3000.
