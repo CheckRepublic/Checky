@@ -30,7 +30,7 @@ uv run checky status artemis                        # the notes per kind on the 
 ```
 
 Each repository has one file in `config/repos`. Clones somewhere else: set `CHECKY_REPOS` to their folder.
-A stage 1 run needs no model and takes 8 to 13 seconds per repository on the development machine (18 cores).
+A stage 1 run needs no model and takes 30 to 50 seconds per repository on the development machine (18 cores).
 
 ## Layout
 
