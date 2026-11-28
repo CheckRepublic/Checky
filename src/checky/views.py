@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from checky import kinds
-from checky.board.gate import check_model_text, note_text
+from checky.board.gate import check_references, note_text
 from checky.board.model import Frame, Note
 
 MAX_DEPTH = 3  # blocks inside Stack and Tabs count, the top level is depth 1
@@ -244,14 +244,14 @@ def check_text(text: str, notes: list[Note]) -> str | None:
 
     Every number with two or more digits must occur, with the same value, in the flattened text
     of the listed notes. Pull request numbers, commit hashes and back-ticked names follow the
-    rule of the write gate.
+    rule of the write gate (``check_references``).
     """
     haystack = "\n".join(note_text(n) for n in notes)
     known = {float(number) for number in _NUMBER.findall(haystack)}
     for number in _NUMBER.findall(text):
         if sum(c.isdigit() for c in number) >= 2 and float(number) not in known:
             return f"states the number {number}, which no listed note contains"
-    return check_model_text([text], haystack)
+    return check_references([text], notes)
 
 
 def validate_view(spec: Any, board: Any, frames: Iterable[Frame] | None = None) -> list[str]:
