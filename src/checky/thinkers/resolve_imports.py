@@ -40,7 +40,7 @@ variants declare it more than once, and for a blank import to the files with an 
 import of a folder of the repo whose names are used only through methods and fields is unresolved. A
 used name that another file of the own folder declares is a heuristic edge.
 
-The module, role and TypeScript settings come from the module.map note. See docs/adr/0032 and 0305.
+The module, role and TypeScript settings come from the module.map note. See docs/adr/0032 and 0307.
 """
 
 from __future__ import annotations
