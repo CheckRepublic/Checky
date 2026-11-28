@@ -164,6 +164,13 @@ def test_a_text_names_only_numbers_of_the_notes_it_lists(shop_config, board):
     assert "states the number 0.8" in text("The instability of billing is about 0.8.", [metric.id])[0]
     assert "states the number 75" in text("The instability is 75 percent.", [metric.id])[0]
     assert "states the number 12" in text("We found 12 problems.")[0]
+    # a unit behind the number does not hide it, and the digits of a hash or a name are still no number
+    for words, number in (("Latency rose to 42ms.", "42"), ("Coupling grew 37x.", "37"), ("It has 120k lines.", "120"),
+                          ("The build takes 90s.", "90")):
+        assert f"states the number {number}," in text(words, [metric.id])[0]
+    assert text("The instability of billing is 0.75x of the limit.", [metric.id]) == []
+    from checky.views import _NUMBER
+    assert _NUMBER.findall("1eee080c, v12, n_12ab, 2026-11-28T10:15:30Z and 42ms") == ["2026", "11", "15", "30", "42"]
     assert "`PaymentService`" in text("Look at `PaymentService`.", [metric.id])[0]
     callout = {"component": "MascotCallout", "note": hotspot.id, "text": "Its hotspot value is 0.97."}
     assert errors_of(board, callout) == []
