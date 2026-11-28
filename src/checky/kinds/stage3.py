@@ -213,7 +213,11 @@ class DriftItem(Payload):
       hotspot_emerging: a file whose hotspot value rose strongly. {"path", "before", "after"}, and with
         the churn table also "commits_before" and "commits_after" (commits in the twelve months before)
       api_added / api_removed / api_changed: {"method", "path", "handler", "file", "line"}.
-        The line is null when the source position is unknown.
+        The line is null when the source position is unknown. api_changed is the same method and path with
+        another handler or file and also has {"handler_before", "file_before"}. Two paths that differ only
+        in the names of their variables are the same path, and the item shows the later one.
+      api_path_changed: an endpoint that kept its method and handler and has another path. The same fields
+        for the later snapshot, and {"path_before", "file_before"} for the earlier one.
       api_path_unresolved: {"count_before", "count_after"}: numbers of unresolved endpoint entries.
         This describes comparison coverage, with neutral direction and zero magnitude.
     direction: worse | better | neutral, read from the measurement alone (a new cycle is "worse",

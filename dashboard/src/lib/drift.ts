@@ -85,7 +85,7 @@ export const DRIFT_GROUPS: readonly { id: string; title: string; types: readonly
   { id: "hotspots", title: "Emerging hotspots", types: ["hotspot_emerging"] },
 ];
 
-export const API_TYPES: readonly string[] = ["api_added", "api_removed", "api_changed"];
+export const API_TYPES: readonly string[] = ["api_added", "api_removed", "api_path_changed", "api_changed"];
 
 /**
  * `light` also resolves endpoints among the light snapshots. listPairs keeps it off: its callers have

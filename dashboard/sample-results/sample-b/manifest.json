@@ -10,7 +10,7 @@
   "code.symbols": 2,
   "cohort.report": 1,
   "drift.changepoint": 2,
-  "drift.item": 27,
+  "drift.item": 28,
   "drift.verdict": 10,
   "finding.candidate": 5,
   "finding.ranked": 5,
@@ -29,7 +29,7 @@
  "drift_directions": {
   "pair:1c9e4b7a2f6d..e7a3d05c9b1f": {
    "better": 4,
-   "neutral": 18,
+   "neutral": 19,
    "worse": 5
   }
  },
@@ -37,6 +37,7 @@
   "pair:1c9e4b7a2f6d..e7a3d05c9b1f": {
    "api_added": 3,
    "api_changed": 1,
+   "api_path_changed": 1,
    "api_removed": 2,
    "cycle_added": 1,
    "cycle_removed": 1,
@@ -75,7 +76,7 @@
   "code.span": 5,
   "cohort.report": 1,
   "drift.changepoint": 2,
-  "drift.item": 27,
+  "drift.item": 28,
   "drift.verdict": 10,
   "finding.candidate": 5,
   "finding.ranked": 5,
@@ -394,7 +395,7 @@
    "frame_key": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
    "input_tokens": 0,
    "model": null,
-   "notes": 27,
+   "notes": 28,
    "output_tokens": 0,
    "rejected": 0,
    "rejections": [],

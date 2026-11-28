@@ -50,7 +50,8 @@ LIGHT_MODULE_METRICS = {"module.instability", "module.loc"}
 LIGHT_DRIFT_TYPES = {"new_usage", "edge_removed", "cycle_added", "cycle_removed",
                      "cycle_merged", "cycle_split", "api_path_unresolved"}
 # drift.item of a key pair: per type the largest DRIFT_ITEMS_PER_TYPE items (magnitude, then title). On Artemis
-# 1100 added and removed endpoints stand behind this limit. An item with a verdict or in a changepoint comes along.
+# 840 endpoints that were added, removed or got another path stand behind this limit. An item with a verdict or in
+# a changepoint comes along.
 DRIFT_ITEMS_PER_TYPE = 100
 # finding.candidate and code.span, the detail of a finding (measures, locations, lines of code): for every
 # finding of the last key snapshot. At an earlier key snapshot for the first FINDINGS_IN_DETAIL findings of the
