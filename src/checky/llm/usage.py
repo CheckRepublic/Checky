@@ -130,14 +130,26 @@ def read_entries(path: Path) -> list[dict[str, Any]]:
 
 
 def _parse_lines(text: str) -> list[dict[str, Any]]:
-    entries = []
+    """The JSON objects of the lines. Of several lines for one reservation only one counts: the line of the
+    settled request, else the abandoned one. A request that settles after it was taken for abandoned, or a
+    stop between writing an abandoned line and dropping the reservation, so costs nothing twice."""
+    entries: list[dict[str, Any]] = []
+    settled: dict[str, int] = {}
     for line in text.splitlines():
         try:
             entry = json.loads(line)
         except ValueError:
             continue
-        if isinstance(entry, dict):
-            entries.append(entry)
+        if not isinstance(entry, dict):
+            continue
+        key = entry.get("reservation")
+        if isinstance(key, str) and key in settled:
+            if entry.get("status") != "abandoned":
+                entries[settled[key]] = entry
+            continue
+        if isinstance(key, str):
+            settled[key] = len(entries)
+        entries.append(entry)
     return entries
 
 
@@ -163,16 +175,22 @@ class UsageLog:
     def open_reservations(self) -> list[dict[str, Any]]:
         return read_entries(self.open_path)
 
+    def open_beside(self, entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """The open reservations that have no line in the log yet."""
+        done = {e.get("reservation") for e in entries}
+        return [r for r in self.open_reservations() if r.get("id") not in done]
+
     def spent(self, provider: str) -> float:
         """Logged cost plus open reservations."""
-        return _cost(self.entries(), provider) + _cost(self.open_reservations(), provider)
+        entries = self.entries()
+        return _cost(entries, provider) + _cost(self.open_beside(entries), provider)
 
     def spent_today(self, provider: str, entries: list[dict[str, Any]] | None = None) -> float:
         """Logged cost of the current UTC day plus every open reservation."""
         today = now_iso()[:10]
         entries = self.entries() if entries is None else entries
         return (_cost([e for e in entries if str(e.get("timestamp", "")).startswith(today)], provider)
-                + _cost(self.open_reservations(), provider))
+                + _cost(self.open_beside(entries), provider))
 
     def reserve(self, provider: str, model: str, purpose: str, worst_case_usd: float) -> str:
         """Check the limit and reserve the worst case of one call. Returns the reservation id.
@@ -205,7 +223,7 @@ class UsageLog:
     def settle(self, reservation_id: str, entry: dict[str, Any]) -> None:
         """Append the line of a finished call and drop its reservation."""
         with self._locked() as fh:
-            fh.write(json.dumps(entry) + "\n")
+            fh.write(json.dumps({**entry, "reservation": reservation_id}) + "\n")
             fh.flush()
             os.fsync(fh.fileno())
             self._write_open([r for r in self.open_reservations() if r.get("id") != reservation_id])
@@ -214,16 +232,20 @@ class UsageLog:
         """Write the reservations older than OPEN_FOR_SECONDS as lines with their worst case. Returns the rest.
         Call it with the lock held; ``entries`` gets the new lines too."""
         now, still_open, closed = datetime.now(UTC), [], []
+        done = {e.get("reservation") for e in entries}  # written already, also when a stop came before the drop
         for reservation in self.open_reservations():
+            if reservation.get("id") in done:
+                continue
             try:
                 age = (now - datetime.fromisoformat(str(reservation.get("timestamp", "")).replace("Z", "+00:00")))
                 old = age.total_seconds() > OPEN_FOR_SECONDS
             except ValueError:
                 old = True  # a reservation without a readable time cannot be told from an abandoned one
             (closed if old else still_open).append(reservation)
-        if closed:
+        if closed or len(still_open) != len(self.open_reservations()):
             for reservation in closed:
-                line = {k: v for k, v in reservation.items() if k != "id"} | {"status": "abandoned"}
+                line = {k: v for k, v in reservation.items() if k != "id"} | {"status": "abandoned",
+                                                                                 "reservation": reservation.get("id")}
                 fh.write(json.dumps(line) + "\n")
                 entries.append(line)
             fh.flush()

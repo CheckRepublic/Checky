@@ -27,6 +27,10 @@ Two small gaps of the public dashboard, both accepted in the review of 0227:
   belongs to a process that died without a chance to clean up. The next reservation writes it as a line of
   its own with its worst case and the status `abandoned`, dated when it was made. It still counts for the
   overall limit, and for the limit per day only on its own day. `checky usage` lists it with the worst cases.
+- Every line of the log names its reservation. Of several lines for one reservation only one counts: the line
+  of the settled request, else the abandoned one. An open reservation that already has a line counts no more.
+  So a request that answers after it was taken for abandoned, or a stop between writing the abandoned line and
+  dropping the reservation, costs nothing twice.
 - The dashboard reads a file of a repo again when it is missing, or when the read fails because it went
   missing after the check, once the new folder is there (at most about half a second). The list of note
   files is read again the same way.

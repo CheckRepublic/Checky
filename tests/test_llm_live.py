@@ -888,7 +888,7 @@ def test_an_abandoned_reservation_becomes_a_line_of_its_own_day(tmp_path):
     log.reserve("anthropic", "m", "p", 0.3)  # today: 0.1 open + 0.3 fit under 0.5; yesterday's 0.7 does not count
     lines = read_entries(tmp_path / "usage.jsonl")
     assert lines == [{"timestamp": yesterday, "provider": "anthropic", "model": "m", "purpose": "p", "cost_usd": 0.7,
-                      "status": "abandoned"}]
+                      "status": "abandoned", "reservation": "old"}]
     assert "old" not in {r["id"] for r in log.open_reservations()} and len(log.open_reservations()) == 2
     assert log.spent("anthropic") == pytest.approx(1.1)  # the overall limit still counts its worst case
     assert log.spent_today("anthropic") == pytest.approx(0.4)
@@ -912,3 +912,22 @@ def test_sigterm_lets_an_open_request_settle(tmp_path):
     proc.send_signal(signal.SIGTERM)
     assert proc.wait(timeout=10) == 128 + signal.SIGTERM
     assert (tmp_path / "settled").read_text() == "yes"
+
+
+def test_a_reservation_is_counted_once_also_after_a_stop_or_a_late_answer(tmp_path):
+    old = (datetime.now(UTC) - timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    reservation = {"id": "r1", "timestamp": old, "provider": "anthropic", "model": "m", "purpose": "p", "cost_usd": 0.7}
+    log_path = tmp_path / "usage.jsonl"
+    # a stop came after the abandoned line was written and before the reservation was dropped
+    log_path.write_text(json.dumps({**{k: v for k, v in reservation.items() if k != "id"}, "status": "abandoned",
+                                    "reservation": "r1"}) + "\n")
+    (tmp_path / "usage.jsonl.open").write_text(json.dumps(reservation) + "\n")
+    log = UsageLog(log_path, {"anthropic": 50.0, "typesafe": 10.0})
+    assert log.spent("anthropic") == pytest.approx(0.7)
+    log.reserve("anthropic", "m", "p", 0.1)
+    assert len(read_entries(log_path)) == 1 and log.spent("anthropic") == pytest.approx(0.8)
+    # the request was not dead: it answers late and settles with its real cost, which replaces the worst case
+    log.settle("r1", {"timestamp": old, "provider": "anthropic", "model": "m", "purpose": "p", "cost_usd": 0.05,
+                      "status": "end_turn"})
+    assert [e["status"] for e in read_entries(log_path)] == ["end_turn"]
+    assert log.spent("anthropic") == pytest.approx(0.15)
