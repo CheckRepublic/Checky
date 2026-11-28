@@ -46,6 +46,7 @@ jobs:
       - run: pnpm test:auth
       - run: pnpm test:decisions
       - run: pnpm test:checky
+      - run: pnpm test:pipeline
       - run: pnpm build
 
   # The image of deploy/Dockerfile is built once here. The smoke test runs this image, and on main the same

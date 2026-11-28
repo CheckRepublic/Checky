@@ -15,12 +15,14 @@ interface ThinkerChipProps {
   /** Type from the runs of the manifest. Unknown thinkers are drawn neutral. */
   type?: ThinkerType;
   className?: string;
+  /** Replaces the tooltip that names the type. */
+  title?: string;
 }
 
 /** Who wrote a note. Grey: deterministic. Amber: LLM. Slate dashed: decision model. */
-export function ThinkerChip({ thinker, type, className }: ThinkerChipProps) {
+export function ThinkerChip({ thinker, type, className, title }: ThinkerChipProps) {
   return (
-    <Chip tone={type ? TONE[type] : "neutral"} mono className={className} title={type ? `Written by a ${THINKER_TYPE_LABEL[type]} thinker` : "Thinker"}>
+    <Chip tone={type ? TONE[type] : "neutral"} mono className={className} title={title ?? (type ? `Written by a ${THINKER_TYPE_LABEL[type]} thinker` : "Thinker")}>
       {thinker}
     </Chip>
   );
