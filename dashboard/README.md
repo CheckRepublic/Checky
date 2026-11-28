@@ -11,7 +11,7 @@ pnpm lint && pnpm typecheck
 ```
 
 - `CHECKY_RESULTS_DIR` sets the folder with `index.json` (default `../results`).
-- The ask server action accepts one running question per repository. `CHECKY_ASK_MIN_INTERVAL_MS` sets the minimum time between starts in the same server process (default 3000 ms). Set it to 0 to allow an immediate retry once the previous ask finishes.
+- The ask server action accepts up to four running questions per repository; a fifth one gets a message to try again. Each one runs in a command of its own and none waits for another one or for the analysis ([ADR 0290](../docs/adr/0290-a-question-never-waits-for-the-analysis.md)). `CHECKY_ASK_MIN_INTERVAL_MS` sets a minimum time between two starts for the same repository in the same server process (default 0: no minimum).
 - Navigation: `src/lib/nav.ts` defines the header links. The entry marked `search` becomes the Ask field, the others chips in the second row. Data access: `src/lib/board.ts`.
 - Styling: Tailwind v4 and shadcn/ui. The components are in `src/components/ui`; add one with `pnpm dlx shadcn@latest add <name>`. The tokens are CSS variables in `src/app/globals.css`, used as Tailwind colours (`bg-card`, `text-muted-foreground`). Light and dark theme, switched in the header (`next-themes`). Fonts are Inter and IBM Plex Mono from `src/fonts`.
 - Colour rule: blue is for interactive things only (links, buttons, focus). The author of a note is grey for deterministic, amber for LLM, dashed slate for the decision model. Data marks (bars, sparklines, score badges) are navy, `chart-1`.
@@ -36,7 +36,7 @@ pnpm lint && pnpm typecheck
 | `/<repo>/drift` | What differs between two snapshots: a ribbon over all snapshots with two handles to pick the period, the largest differences as before and after, whether they were planned, then the module graph with the changes, all items by type, the API surface and the repo metrics at every snapshot with the changepoints. Search params: `pair` (the label of an exported pair, or `<from>..<to>` with two snapshot labels: without an exported pair for them the steps in between are added up), `graph` (`changes` or `all`), `show` (id of the group that lists all its items: `better`, `worse`, `usages`, `removed`, `weights`, `targets`, `cycles`, `metrics`, `hotspots`, `api` for all modules of the endpoint table), `api` (module whose endpoints are listed). |
 | `/<repo>/adrs` | Decisions on a time line (documented, confirmed by a human, or drafts with a stated reason), guesses and rejected drafts folded below, a form for a verdict on every derived decision, the rules with their violations per key snapshot, and drift against decisions. |
 | `/<repo>/ask` | A question field that runs `checky ask`, the answer as a view, and the saved and earlier questions. Search params: `answer` (id of an answer note). |
-| `/<repo>/bonus` | The time before and after the cutoff date, and changes with and without a visible AI marker, from the `cohort.report` note of the pair that spans the cutoff. |
+| `/<repo>/bonus` | The time before and after the cutoff date, changes with and without a visible AI marker, and the review of merged pull requests per quarter with thinly reviewed changes against the rest (no marker needed), from the `cohort.report` note of the pair that spans the cutoff. Without review data in the export the review section says how to fetch it. |
 | `/<repo>/topics` | The topics with their member notes. |
 | `/api/<repo>/stamp` | When the export was written (`generated_at` of the manifest), as JSON. An open page asks every 30 seconds and loads its data again after a change. |
 | `/api/<repo>/checky?persona=` | What the bubble of the companion offers, as JSON and read-only: whether this login may ask, whether the start page shows a briefing, the finding the briefing names first, up to three saved questions with the ids of their answers, and the stops of the tour. Status 404: unknown repository. |
@@ -61,7 +61,7 @@ The companion sets `data-checky="on"` on `<html>` while it runs, `data-checky-ex
 
 ## Ask
 
-The ask page starts the Python command on the machine of the server. The command writes the question to the board, runs `answer.agent`, writes the export again and prints one JSON object. The page shows the answer from that output, and after a reload from the export.
+The ask page starts the Python command on the machine of the server. The command writes the question to the board, runs `answer.agent` for it, writes the export again and prints one JSON object. While another command holds the board (a round of the watcher, a run, a review, or another question that writes the export), the command does not wait and skips the export; a later export holds the answer, and the next round of the watcher writes one. The page shows the answer from that output, and after a reload from the export once an export holds it.
 
 The command gets the environment of the server. Set these variables where you start the dashboard:
 

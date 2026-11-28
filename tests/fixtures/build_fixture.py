@@ -14,6 +14,9 @@ What is planted, on purpose:
 - HTTP endpoints (Spring annotations), one added after the cutoff, plus docs/openapi.yaml
 - a documented decision in docs/adr/, commits with an AI co-author trailer, PR numbers in subjects
 - in the cache: every pull request, one issue, six CI runs, two releases and one deployment to a test environment
+- reviews in the cache (reviews.jsonl): #10 discussed with a change request, #12 and #14 to #17 thinly reviewed
+  (#15 merged by its author without approval), #21 a small self-merge, #20 without a row. The orders module
+  takes the thinly reviewed lines of the year before the head snapshot
 - a saved question in the repo configuration
 - a scanner result file (sample.sarif next to this module) with a vulnerable package and two rule hits. Only
   ``complete_config_dict`` names it: without it the example is the case "no scanner result was imported"
@@ -214,6 +217,44 @@ def github_cache() -> dict[str, list[dict]]:
     return {"pulls": pulls, "issues": issues}
 
 
+# number -> (approvers, changes requested, review comments, merged by); a pull request not named here was approved
+# by the two other people and drew three inline comments. #20 has no row: the cache lacks it.
+REVIEWS = {
+    10: (["ada"], 1, 6, "ada"),
+    12: (["ben"], 0, 0, "ben"),
+    14: (["ada"], 0, 0, "ada"),
+    15: ([], 0, 0, "ada"),
+    16: (["ben"], 0, 0, "ben"),
+    17: (["cem"], 0, 0, "cem"),
+    19: (["ben"], 0, 3, "ben"),
+    21: ([], 0, 0, "ben"),
+}
+NO_REVIEW_ROW = {20}
+
+
+def review_rows(pulls: list[dict], numstat: dict[int, tuple[int, int, int]]) -> list[dict]:
+    rows = []
+    for pull in pulls:
+        number, author = pull["number"], pull["author"]
+        if number in NO_REVIEW_ROW:
+            continue
+        others = sorted(set(AUTHORS) - {author})
+        approvers, requested, comments, merged_by = REVIEWS.get(number, (others, 0, 3, others[0]))
+        added, deleted, files = numstat[number]
+        opened = pull["created_at"].replace("T10:00:00", "T08:30:00").replace("T09:00:00", "T07:30:00")
+        rows.append({
+            "number": number, "author": author, "author_type": "User", "merged_by": merged_by,
+            "merged_by_type": "User", "created_at": opened, "merged_at": pull["merged_at"],
+            "additions": added, "deletions": deleted, "changed_files": files,
+            "approvals": len(approvers), "approvers": approvers, "changes_requested": requested,
+            "reviewers": sorted(set(approvers) | ({"cem"} if requested else set())),
+            "review_comments": comments, "bot_review_comments": 1 if number == 17 else 0,
+            "review_threads": (comments + 1) // 2, "comments": 2 if comments else 0,
+            "reviews": len(approvers) + requested, "reviews_complete": True,
+        })
+    return rows
+
+
 def build_fixture(target: Path) -> Path:
     """Create the repository under ``target/shop`` and the GitHub cache under ``target/github-cache``."""
     repo = target / "shop"
@@ -243,8 +284,13 @@ def build_fixture(target: Path) -> Path:
     cache = target / "github-cache"
     cache.mkdir(parents=True, exist_ok=True)
     data = github_cache()
+    numstat = {}
     for pull in data["pulls"]:
-        pull["merge_commit_sha"] = shas[pull.pop("position")]
+        sha = shas[pull.pop("position")]
+        pull["merge_commit_sha"] = sha
+        counts = [line.split("\t")[:2] for line in git("show", "--numstat", "--format=", sha).splitlines() if line]
+        numstat[pull["number"]] = (sum(int(a) for a, _ in counts), sum(int(d) for _, d in counts), len(counts))
+    data["reviews"] = review_rows(data["pulls"], numstat)
     for name, rows in data.items():
         (cache / f"{name}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
     (cache / "runs.jsonl").write_text("".join(
@@ -288,7 +334,11 @@ def fixture_config_dict(repo: Path, cache: Path) -> dict:
         "questions": [{"text": "Which modules depend on each other in a cycle?", "persona": "engineer", "saved": True}],
         "github_cache": str(cache),
         "ranking": {"thresholds": {"cochange_min_shared": 4, "hub_percentile": 0.8, "hotspot_percentile": 0.9,
-                                   "oversized_percentile": 0.9, "duplicate_min_tokens": 60}},
+                                   "oversized_percentile": 0.9, "duplicate_min_tokens": 60,
+                                   # the changes of the example are a tenth of real ones, and with eight modules
+                                   # orders shares its fan-in with two others
+                                   "review_thin_min_lines": 20, "review_thin_min_module_lines": 60,
+                                   "review_thin_reach_percentile": 0.5}},
         "limits": {"judge_top_n": 5, "triage_top_n": 10},
     }
 

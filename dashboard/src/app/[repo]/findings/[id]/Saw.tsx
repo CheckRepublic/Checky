@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { AppLink } from "@/components/AppLink";
 import { Fold } from "@/components/Fold";
-import { formatMeasure, isStructured, measureLabel } from "@/components/views/Measures";
+import { formatMeasure, isStructured, measureLabel, measureRows } from "@/components/views/Measures";
 import { MiniGraph } from "@/components/views/MiniGraph";
 import { capitalize } from "@/lib/detectors";
 import { formatPercent } from "@/lib/format";
@@ -73,6 +73,11 @@ const KEY_MEASURES: Record<string, KeyMeasure[]> = {
   scanner: [
     { key: "severity", label: "severity", format: "text" },
     { key: "occurrences", label: "occurrences" },
+  ],
+  thin_review: [
+    { key: "thin_lines", label: "lines from thinly reviewed pull requests" },
+    { key: "thin_pull_requests", label: "thinly reviewed pull requests" },
+    { key: "thin_share", label: "of the lines added with a review record", format: "percent" },
   ],
   rule_violation: [
     { key: "edges", label: "dependencies break the rule" },
@@ -195,10 +200,10 @@ export function Saw({ repo, finding, statement, graph, parts, snapshotLabel, hot
 
       {rest.length > 0 ? (
         <dl className="m-0 grid max-w-xl grid-cols-[minmax(0,max-content)_minmax(0,1fr)] gap-x-6 gap-y-1 text-[13px]">
-          {rest.map(([key, value]) => (
-            <div key={key} className="col-span-full grid grid-cols-subgrid items-baseline">
-              <dt className="text-muted-foreground">{measureLabel(key)}</dt>
-              <dd className="m-0 min-w-0 text-foreground tabular-nums [overflow-wrap:anywhere]">{formatMeasure(value)}</dd>
+          {measureRows(Object.fromEntries(rest), finding.detector).map((row) => (
+            <div key={row.key} className="col-span-full grid grid-cols-subgrid items-baseline">
+              <dt className="text-muted-foreground">{row.label}</dt>
+              <dd className="m-0 min-w-0 text-foreground tabular-nums [overflow-wrap:anywhere]">{row.value}</dd>
             </div>
           ))}
         </dl>
