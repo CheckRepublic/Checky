@@ -20,6 +20,8 @@ from checky.llm.gateway import BudgetExceeded, ModelError, ModelGateway, ModelRe
 
 THINKER_TYPES = ("feeder", "deterministic", "decision_model", "llm")
 FRAME_TYPES = ("repo", "snapshot", "pair")
+# the name of a level, for a view that draws the thinkers by level
+LEVELS = {0: "observation", 1: "model", 2: "signal", 3: "insight", 4: "topic"}
 AUTO_SOURCE_LIMIT = 50  # inputs of a kind with more notes than this become sources only when named
 
 
@@ -27,6 +29,7 @@ AUTO_SOURCE_LIMIT = 50  # inputs of a kind with more notes than this become sour
 class Consumes:
     kind: str
     optional: bool = False
+    read: bool = True  # False: the thinker never reads these notes, the runner loads only their ids
 
 
 def needs(*kinds: str) -> tuple[Consumes, ...]:
@@ -35,6 +38,12 @@ def needs(*kinds: str) -> tuple[Consumes, ...]:
 
 def optional(*kinds: str) -> tuple[Consumes, ...]:
     return tuple(Consumes(k, optional=True) for k in kinds)
+
+
+def after(*kinds: str) -> tuple[Consumes, ...]:
+    """Optional kinds that a thinker does not read. They place it behind their writers in a run, and a change
+    in them makes it run again, as with ``optional``; ``ctx.inputs`` does not give them."""
+    return tuple(Consumes(k, optional=True, read=False) for k in kinds)
 
 
 class Thinker:
@@ -54,6 +63,9 @@ class Thinker:
     detail: ClassVar[str] = "key"  # "key": only key snapshots and pairs. "all": also the light ones in between
     consumes: ClassVar[tuple[Consumes, ...]] = ()
     produces: ClassVar[tuple[str, ...]] = ()
+    # A thinker that reads no note names what it reads instead: "git clone", "GitHub cache". A view draws
+    # these as the first inputs of the pipeline (docs/adr/0294).
+    sources: ClassVar[tuple[str, ...]] = ()
     trigger: ClassVar[str] = "on_new_input"  # on_new_input | schedule | on_question
     budget_tokens: ClassVar[int] = 0  # model thinkers: tokens one run may use
     # model thinkers only: what the model does here and why a rule cannot do that job, in one or two plain
@@ -88,6 +100,9 @@ class ReadOnlyBoard:
 
     def notes(self, kind: str | None = None, **kw: Any) -> list[Note]:
         return self._board.notes(kind, **kw)
+
+    def is_current(self, note_id: str) -> bool:
+        return self._board.is_current(note_id)
 
     def analysis_completed(self, thinker: str, frame_key: str) -> bool:
         return self._board.analysis_completed(thinker, frame_key)
@@ -177,13 +192,19 @@ class RunContext:
         self.input_tokens = self.output_tokens = 0
         self.cost_usd = 0.0
         self.models_used: set[str] = set()
+        self.on_progress: Callable[[int, int], None] | None = None  # set by the runner
+
+    def progress(self, done: int, total: int) -> None:
+        """Say how far a long run is: ``done`` of ``total`` pieces of work. Only for a reader who waits."""
+        if self.on_progress is not None:
+            self.on_progress(done, total)
 
     # ---- reading ----
 
     def inputs(self, kind: str, frame: str | None = None) -> list[Note]:
         """The current notes of a consumed kind that this frame can see, sorted by id."""
         if kind not in self._inputs:
-            raise KeyError(f"{self.thinker.id} does not declare {kind} in its manifest")
+            raise KeyError(f"{self.thinker.id} does not declare {kind} in its manifest, or only to run after it")
         notes = self._inputs[kind]
         return [n for n in notes if n.frame == frame] if frame else notes
 

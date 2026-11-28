@@ -1,4 +1,5 @@
 import { NoteLink } from "@/components/NoteLink";
+import { joinClauses } from "@/lib/chartSummary";
 import type { DiffScope } from "@/lib/diffGraph";
 import { buildDiffGraph, listAllPairs, listPairs, pickPair } from "@/lib/drift";
 
@@ -34,8 +35,18 @@ export async function DiffGraph({ repo, pair, frame, scope, scopeParam, withLigh
     return <p className="rounded-lg bg-muted px-4 py-3 text-[13px] text-muted-foreground">The export holds neither a dependency graph nor a drift item for the pair {chosen.label}.</p>;
   }
 
+  // What Checky reads of the picture: the largest change of an edge, the counts of the whole graph, new cycles.
+  const largest = model.edges.filter((edge) => edge.status !== "same").sort((a, b) => b.size - a.size)[0];
+  const cycled = model.edges.filter((edge) => edge.inNewCycle).length;
+  const { totals } = model;
+  const data = joinClauses([
+    largest ? `largest change: ${largest.source} uses ${largest.target}, ${largest.before ?? 0} to ${largest.after ?? 0} references (${largest.status})` : "no dependency changed",
+    `from ${model.pair.fromLabel} to ${model.pair.toLabel}: ${totals.added} new, ${totals.removed} removed, ${totals.changed} changed, ${totals.retargeted} retargeted, ${totals.same} the same, ${totals.modules} modules`,
+    cycled > 0 ? `${cycled} ${cycled === 1 ? "edge" : "edges"} in a new cycle` : "",
+  ]);
+
   return (
-    <div className="flex min-w-0 flex-col gap-2">
+    <div className="flex min-w-0 flex-col gap-2" data-checky-data={data}>
       {!frame && pair && pair !== chosen.label ? (
         <p className="text-xs text-muted-foreground">
           The pair {pair} is not in the export. This is {chosen.label}.

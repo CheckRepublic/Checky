@@ -15,7 +15,11 @@ Item types (see the DriftItem schema):
   clearly. A file that was renamed between the snapshots has no earlier value under its new
   path and is left out, like a new file.
 - api_added, api_removed, api_changed: endpoints by method and resolved path, when both snapshots
-  have an api.surface note. api_path_unresolved counts entries that could not be compared.
+  have an api.surface note. api_changed is the same method and path with another handler or file.
+  A path is compared without the names of its variables: ``/users/{id}`` and ``/users/{userId}`` are
+  one address. api_path_unresolved counts entries that could not be compared.
+- api_path_changed: an endpoint that kept its method and its handler and has another path. It is one
+  item with both paths, not a removed and an added endpoint (``path_changes`` has the rule).
 
 A module metric counts when it changed by ``drift_module_metric_min_relative``. A repo grows over
 time, so a count (lines, complexity) must also have moved that much against the repo: as the
@@ -40,11 +44,12 @@ A light pair (a step between two quarterly snapshots) keeps only items at or abo
 Only the two dependency graphs are needed. Without metric notes or without an api.surface note
 at both snapshots, the items that rest on them are missing and the others are still written.
 When only one of the two snapshots has such a note, the log names it.
-See docs/adr/0062.
+See docs/adr/0062 and 0275.
 """
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 from typing import Any
@@ -74,6 +79,7 @@ OF_OTHER_MODULES = ("module.fan_in", "module.fan_out")  # compared as a share of
 # every other module metric is a count and is compared as the module's share of the total of all modules
 Item = dict[str, Any]
 FileEdges = dict[tuple[str, str], dict[tuple[str, str], tuple[int, int]]]
+Routes = dict[tuple[str, str], dict[str, Any]]  # (method, path without variable names) -> endpoint
 
 
 def number(value: float) -> str:
@@ -456,12 +462,70 @@ def hotspot_items(ctx: RunContext, old: Side, new: Side, t: dict[str, Any], betw
     return out
 
 
+def route_path(path: str) -> str:
+    """A path as a client addresses it: without the names of its variables. A pattern behind a colon stays."""
+    return re.sub(r"\{[^}:]*", "{", path)
+
+
+def path_end(path: str) -> str:
+    """A path from its last fixed segment on: "/api/core/courses/{courseId}" gives "courses/{}"."""
+    parts = route_path(path).split("/")
+    fixed = [index for index, part in enumerate(parts) if part and "{" not in part and "*" not in part]
+    return "/".join(parts[fixed[-1] if fixed else 0:])
+
+
+def path_changes(removed: Routes, added: Routes, files_before: set[str], files_after: set[str]) -> Routes:
+    """The added endpoints that are a removed endpoint with another path: later route -> earlier endpoint.
+
+    A removed and an added endpoint are one endpoint when they have the same method and the same handler name
+    and their class is the same. Three steps, each over what the step before left:
+
+    1. The same file.
+    2. The class moved: a file of the same name. Only an earlier file that serves no endpoint at the later
+       snapshot and a later file that served none at the earlier one take part, so a class of the same name
+       that is still there is another class.
+    3. The class was split or renamed: any file, with the same condition for the two files. A handler name
+       alone says little (get, list, update), so the path must also end the same from its last fixed segment
+       on, and a second candidate in any file refuses the pair.
+
+    Only a pair without a second candidate counts. Two handlers of one name in a file that both got another
+    path (overloads), or one removed endpoint and two added ones, stay removed and added: nothing here says
+    which belongs to which. A handler without a name is never paired. An entry of a description file is paired
+    within its file only: such files share their name (openapi.yaml) and their operation ids by convention.
+    """
+    removed, added, pairs = dict(removed), dict(added), {}
+    # shortcut: whether a file is gone or new is read from the endpoint lists, so a class that stays in the
+    # code without endpoints counts as gone. Ask ctx.git for the files once that pairs two classes wrongly.
+    served_elsewhere = (files_after, files_before)
+    same_class = (lambda e: e["file"], lambda e: PurePosixPath(e["file"]).name, lambda e: "")
+    for step, where in enumerate(same_class, start=1):
+        candidates: dict[tuple[str, str, str], tuple[list, list]] = {}
+        for side, routes in enumerate((removed, added)):
+            for route, endpoint in routes.items():
+                if not endpoint["handler"] or (step > 1 and endpoint["source"] != "annotation"):
+                    continue
+                if step == 2 and endpoint["file"] in served_elsewhere[side]:
+                    continue
+                key = endpoint["method"], endpoint["handler"], where(endpoint)
+                candidates.setdefault(key, ([], []))[side].append(route)
+        for was, now in candidates.values():
+            if len(was) != 1 or len(now) != 1:
+                continue
+            earlier, later = removed[was[0]], added[now[0]]
+            if step == 3 and (earlier["file"] in files_after or later["file"] in files_before
+                              or path_end(earlier["path"]) != path_end(later["path"])):
+                continue
+            pairs[now[0]] = removed.pop(was[0])
+            del added[now[0]]
+    return pairs
+
+
 def api_items(ctx: RunContext, old: Side, new: Side, between: str) -> list[Item]:
     if old.api is None or new.api is None:
         return []
 
     def routes_and_unknowns(note: Note):
-        routes: dict[tuple[str, str], dict[str, Any]] = {}
+        routes: Routes = {}
         unknown: list[dict[str, Any]] = []
         endpoints = sorted(ctx.attachment(note)["endpoints"],
                            key=lambda e: (e["source"] != "annotation", e["file"], e["line"] or 0, e["handler"]))
@@ -469,16 +533,23 @@ def api_items(ctx: RunContext, old: Side, new: Side, between: str) -> list[Item]
             if endpoint.get("unresolved_path"):
                 unknown.append(endpoint)
             else:
-                routes.setdefault((endpoint["method"], endpoint["path"]), endpoint)
-        return routes, unknown
+                routes.setdefault((endpoint["method"], route_path(endpoint["path"])), endpoint)
+        return routes, unknown, {endpoint["file"] for endpoint in endpoints}
 
     def handler_key(endpoint: dict[str, Any]) -> tuple[str, str, str]:
         return endpoint["method"], endpoint["file"], endpoint["handler"]
 
-    before, unknown_before = routes_and_unknowns(old.api)
-    after, unknown_after = routes_and_unknowns(new.api)
+    before, unknown_before, files_before = routes_and_unknowns(old.api)
+    after, unknown_after, files_after = routes_and_unknowns(new.api)
     unknown_handlers_before = {handler_key(e) for e in unknown_before}
     unknown_handlers_after = {handler_key(e) for e in unknown_after}
+    # an endpoint whose handler has an unresolved path on the other side is not known to be removed or added
+    removed = {route: e for route, e in before.items()
+               if route not in after and handler_key(e) not in unknown_handlers_after}
+    added = {route: e for route, e in after.items()
+             if route not in before and handler_key(e) not in unknown_handlers_before}
+    earlier_of = path_changes(removed, added, files_before, files_after)
+    paired = {(e["method"], route_path(e["path"])) for e in earlier_of.values()}
     out: list[Item] = []
     if unknown_before or unknown_after:
         count_before, count_after = len(unknown_before), len(unknown_after)
@@ -488,19 +559,27 @@ def api_items(ctx: RunContext, old: Side, new: Side, between: str) -> list[Item]
                     "measures": {"count_before": count_before, "count_after": count_after},
                     "modules": sorted({e["module"] for e in unknown_before + unknown_after if e.get("module")}),
                     "direction": "neutral", "magnitude": 0.0, "sources": [old.api, new.api]})
-    for method, path in sorted(set(before) | set(after)):
-        was, now = before.get((method, path)), after.get((method, path))
+    for route in sorted(set(before) | set(after)):
+        was, now = before.get(route), after.get(route)
         shown = now or was
+        method, path = shown["method"], shown["path"]
         measures = {"method": method, "path": path, "handler": shown["handler"], "file": shown["file"],
                     "line": shown["line"]}
         where = f"{shown['handler'] or 'no handler name'} in {shown['file']}"
-        if was is None:
-            if handler_key(now) in unknown_handlers_before:
+        if route in earlier_of:
+            earlier = earlier_of[route]
+            kind, title = "api_path_changed", f"Endpoint path changed: {method} {earlier['path']} to {path}"
+            if earlier["file"] != now["file"]:
+                where += f", before in {earlier['file']}"
+            summary = f"{between} the path of the endpoint {method} {earlier['path']} changed to {path} ({where})."
+            measures |= {"path_before": earlier["path"], "file_before": earlier["file"]}
+        elif was is None:
+            if route not in added:
                 continue
             kind, title = "api_added", f"New endpoint: {method} {path}"
             summary = f"{between} the endpoint {method} {path} was added ({where})."
         elif now is None:
-            if handler_key(was) in unknown_handlers_after:
+            if route not in removed or route in paired:
                 continue
             kind, title = "api_removed", f"Endpoint removed: {method} {path}"
             summary = f"{between} the endpoint {method} {path} was removed (it was {where})."
@@ -522,7 +601,7 @@ def api_items(ctx: RunContext, old: Side, new: Side, between: str) -> list[Item]
 
 class DriftDiff(Thinker):
     id = "drift.diff"
-    version = "1.2.0"
+    version = "1.4.0"
     type = "deterministic"
     level = 2
     stage = 3

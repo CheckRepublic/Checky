@@ -3,35 +3,43 @@
   win over the Tailwind utilities of the pages.
 */
 
-/* One Checky: with the companion running he sits in his seat at the logo (docs/adr/0289), so a place of
-   the page gives way: no second Checky and no hole. Any depth: the hero of the briefing of the day puts
-   the place on a box around <Mascot>. The place still names the mood; the stage reads it. */
-html[data-checky="on"] [data-checky-perch] {
-  display: none !important;
+/* One Checky: a page that offers a place (data-checky-perch, at any depth: the hero of the briefing puts
+   it on a box around <Mascot>) has him there, so its own drawing hides. Without a place he sits in his seat
+   next to the logo (docs/adr/0303). */
+html[data-checky="on"] [data-checky-perch]:not([data-checky-extra]) img {
+  visibility: hidden;
 }
 
-/* A callout without its Checky: the tail of its speech box would point at nothing. */
-html[data-checky="on"] [data-checky-perch] + *::before {
-  display: none;
-}
-
-/* An empty state without its Checky: the frame of the drawing would stay as a gap above the title. */
-html[data-checky="on"] [data-slot="empty-icon"]:has(> [data-checky-perch]) {
-  display: none;
-}
-
-/* His seat in the bar, next to the logo. Empty: he is drawn over it. */
+/* His seat in the bar, next to the logo. Empty: he is drawn over it, 1.2 times as tall as the letters, so
+   the seat is as wide as his body at that size. The logo heights are those of TopBar.tsx. */
 [data-checky-home] {
   display: block;
   flex: none;
-  width: 32px;
-  height: 32px;
+  width: 25px;
+  height: 1px;
+}
+
+@media (min-width: 375px) {
+  [data-checky-home] {
+    width: 30px;
+  }
+}
+
+@media (min-width: 420px) {
+  [data-checky-home] {
+    width: 34px;
+  }
 }
 
 @media (min-width: 640px) {
   [data-checky-home] {
-    width: 48px;
-    height: 48px;
+    width: 44px;
+  }
+}
+
+@media (min-width: 1024px) {
+  [data-checky-home] {
+    width: 54px;
   }
 }
 
@@ -125,8 +133,19 @@ html[data-checky="on"] [data-slot="empty-icon"]:has(> [data-checky-perch]) {
   display: block;
 }
 
+/* He turns round: through a narrow middle, not in one jump. */
+.checky-face {
+  transition: transform 180ms ease-in-out;
+}
+
 .checky-face[data-flip] {
   transform: scaleX(-1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .checky-face {
+    transition: none;
+  }
 }
 
 /* Two stacked drawings: the new one fades in over the old one, which is hidden only afterwards.
@@ -163,6 +182,12 @@ html[data-checky="on"] [data-slot="empty-icon"]:has(> [data-checky-perch]) {
 .checky-body[data-effect="squash"] {
   transform-origin: 50% 100%;
   animation: checky-squash 300ms ease-out;
+}
+
+/* He shifts his weight from one foot to the other: a small action of his own (docs/adr/0306). */
+.checky-body[data-effect="sway"] {
+  transform-origin: 50% 92%;
+  animation: checky-sway 1400ms ease-in-out;
 }
 
 .checky-body[data-effect="wiggle"] {
@@ -204,6 +229,19 @@ html[data-checky="on"] [data-slot="empty-icon"]:has(> [data-checky-perch]) {
   }
 }
 
+@keyframes checky-sway {
+  0%,
+  100% {
+    transform: none;
+  }
+  30% {
+    transform: translateX(-2px) rotate(-4deg);
+  }
+  70% {
+    transform: translateX(2px) rotate(3deg);
+  }
+}
+
 @keyframes checky-wiggle {
   0%,
   100% {
@@ -231,6 +269,44 @@ html[data-checky="on"] [data-slot="empty-icon"]:has(> [data-checky-perch]) {
   text-align: center;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
+}
+
+/* His "!" next to his head: he noticed a box by himself and waits for a click (docs/adr/0302). It bobs
+   gently; the halo in the card colour keeps it apart from the page and from his drawing. A click on it
+   is a click on him. */
+.checky-hint {
+  position: absolute;
+  top: -6px;
+  right: -4px;
+  z-index: 2;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--cta);
+  box-shadow: 0 0 0 2px var(--card);
+  color: #181818;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 20px;
+  text-align: center;
+  pointer-events: auto;
+  animation: checky-hint 1600ms ease-in-out infinite;
+}
+
+@keyframes checky-hint {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-3px) scale(1.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .checky-hint {
+    animation: none;
+  }
 }
 
 /* A control Checky presses: the brand yellow for 0.4 s. The outline needs no motion, the tint fades. */

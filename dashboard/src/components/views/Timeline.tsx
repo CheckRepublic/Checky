@@ -1,5 +1,6 @@
 import { NoteLink } from "@/components/NoteLink";
 import type { Note, ThinkerType } from "@/lib/types";
+import { joinClauses, topList } from "@/lib/chartSummary";
 import { cn } from "@/lib/utils";
 import { fieldValue, firstValue, runQuery, type ViewQuery } from "@/lib/viewQuery";
 
@@ -97,9 +98,17 @@ export async function Timeline({ repo, query, at, thinkerTypes = {} }: TimelineP
   const x = (time: number) => (span === 0 ? STRIP.width / 2 : STRIP.left + ((time - min) / span) * (STRIP.width - STRIP.left - STRIP.right));
   const ticks = span === 0 ? [] : axisTicks(min, max);
   const shown = entries.slice(0, MAX_ROWS);
+  // What Checky reads of the strip: how many notes over which time, the busiest months and the newest note.
+  const months = new Map<string, number>();
+  for (const entry of entries) months.set(entry.date.slice(0, 7), (months.get(entry.date.slice(0, 7)) ?? 0) + 1);
+  const data = joinClauses([
+    `${entries.length} ${entries.length === 1 ? "note" : "notes"} from ${entries[0]?.date} to ${entries.at(-1)?.date}`,
+    months.size > 1 ? `most in a month: ${topList([...months].map(([month, count]) => ({ name: month, value: count })), 2)}` : "",
+    `newest: ${entries.at(-1)?.note.summary ?? ""}`,
+  ]);
 
   return (
-    <figure className={blockFrame}>
+    <figure className={blockFrame} data-checky-data={data}>
       {caption}
       <svg className="block h-auto w-full max-w-[760px]" viewBox={`0 0 ${STRIP.width} ${STRIP.height}`} role="img" aria-label={`${entries.length} notes from ${entries[0]?.date} to ${entries.at(-1)?.date}`}>
         <line className="stroke-border-strong" x1={4} x2={STRIP.width - 4} y1={STRIP.axis} y2={STRIP.axis} />

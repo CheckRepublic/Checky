@@ -25,6 +25,7 @@ class FeedReviews(Thinker):
     level = 0
     stage = 3
     frame = "repo"
+    sources = ("review log",)
     produces = ("adr.review",)
 
     def fingerprint(self, ctx: RunContext) -> Any:

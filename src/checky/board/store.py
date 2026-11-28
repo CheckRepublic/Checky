@@ -448,6 +448,10 @@ class Board:
             self._current_ids = ids
         return self._current_ids
 
+    def is_current(self, note_id: str) -> bool:
+        """Whether a note is the output of a current run, without reading the notes of its kind."""
+        return note_id in self.current_note_ids()
+
     # ---- reading ----
 
     def has(self, note_id: str) -> bool:
@@ -506,6 +510,16 @@ class Board:
             notes = [n for n in notes if n.id in current]
         return notes
 
+    def note_ids(self, kind: str, frames: Iterable[str] | None = None) -> list[str]:
+        """The ids of the current notes that ``notes(kind, frames)`` gives, without reading the notes."""
+        frames = list(frames) if frames is not None else None
+        sql = "SELECT id FROM notes WHERE kind=?"
+        if frames is not None:
+            sql += f" AND frame IN ({','.join('?' * len(frames))})"
+        current = self.current_note_ids()
+        return [row["id"] for row in self.db.execute(sql + " ORDER BY id", [kind, *(frames or [])])
+                if row["id"] in current]
+
     def attachment(self, note: Note) -> Any:
         if not note.attachment_hash:
             return None
@@ -553,8 +567,15 @@ class Board:
         clauses = [c for c in (where, "r.type=?" if type_ else "", "m.run_id=?" if run_id else "",
                                "m.run_id IN (SELECT id FROM runs WHERE models=?)" if models else "") if c]
         args = args + ([type_] if type_ else []) + ([run_id] if run_id else []) + ([models] if models else [])
-        sql = self._REL_SQL + (" WHERE " + " AND ".join(clauses) if clauses else "")
         current = self.current_run_ids() if current_only and not run_id else None
+        if current is None and not run_id and not models:
+            # Every relation, whichever run stated it. A run that keeps a note states its relations again, so the
+            # rows per run grow with every run: an answer kept by the runs of 150 later questions has 150 rows
+            # per relation. The relations table holds each one once, with the confidence its last statement gave.
+            sql = "SELECT src, dst, type, selector, confidence FROM relations r"
+            rows = self.db.execute(sql + (" WHERE " + " AND ".join(clauses) if clauses else ""), args)
+            return sorted((self._rel(row) for row in rows), key=lambda rel: (rel.src, rel.dst, rel.type, rel.selector))
+        sql = self._REL_SQL + (" WHERE " + " AND ".join(clauses) if clauses else "")
         found: dict[tuple[str, str, str, str], Relation] = {}
         for row in self.db.execute(sql, args):
             if current is None or row["member"] in current:
@@ -571,18 +592,21 @@ class Board:
         if not terms:
             return []
         query = " OR ".join(f'"{t}"' for t in terms)
-        # no SQL limit: the filters for kind and current notes apply first, the loop stops when it has enough
+        # No SQL limit: the filters for kind and current notes apply first, the loop stops when it has enough.
+        # The index holds the kind of each note, so SQLite ranks only the notes of the wanted kinds; the ranks do
+        # not change, bm25 counts over the whole index.
+        kinds = sorted(set(kinds)) if kinds else []
+        by_kind = f" AND kind IN ({','.join('?' * len(kinds))})" if kinds else ""
         rows = self.db.execute(
-            "SELECT id FROM notes_fts WHERE notes_fts MATCH ? ORDER BY bm25(notes_fts), id", (query,)
+            f"SELECT id FROM notes_fts WHERE notes_fts MATCH ?{by_kind} ORDER BY bm25(notes_fts), id", (query, *kinds)
         )
         current = self.current_note_ids()
-        kinds = set(kinds) if kinds else None
         out = []
         for row in rows:
             if row["id"] not in current:
                 continue
             note = self.get(row["id"])
-            if note and (kinds is None or note.kind in kinds):
+            if note:
                 out.append(note)
             if len(out) >= limit:
                 break
