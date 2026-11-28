@@ -588,6 +588,58 @@ def test_the_lookalikes_of_the_review_and_the_attack_round():
     assert check_text("The branch is 12 days old.", [text_note("Activity.", commits_last_30_days=12)]) is not None
 
 
+def test_the_lookalikes_of_the_second_review():
+    """docs/adr/0245: the more specific metric, whole module names, one pair per measurement, signs, periods."""
+    def drift(summary, metric, before, after, module=None):
+        subj = [subject("module", module)] if module else [subject("repo", "shop")]
+        return Note(kind="drift.item", summary=summary, subject=subj, valid_from="2025-01-02T00:00:00Z",
+                    payload={"measures": {"metric": metric, "before": before, "after": after, "delta": after - before}})
+
+    module_cycles = drift("Module cycles rose from 10 to 24.", "repo.cycle_count", 10, 24)
+    file_cycles = drift("File cycles fell from 35 to 32.", "repo.file_cycle_count", 35, 32)
+    assert check_text("File cycles rose from 10 to 24.", [module_cycles, file_cycles]) is not None
+    assert check_text("File cycles fell from 35 to 32.", [module_cycles, file_cycles]) is None
+    assert check_text("Module cycles rose from 10 to 24.", [module_cycles, file_cycles]) is None
+    fan_in = drift("Fan-in of client-exercise rose from 10 to 24.", "module.fan_in", 10, 24, "client-exercise")
+    shared = Note(kind="metric.value", summary="client-shared at head.", subject=[subject("module", "client-shared")],
+                  valid_from="2025-01-02T00:00:00Z", payload={"metric": "module.files", "scope": "module", "value": 3})
+    assert check_text("Fan-in of client-shared rose by 14.", [fan_in, shared]) is not None
+    assert check_text("Fan-in of client-exercise rose by 14.", [fan_in, shared]) is None
+    hotspot = Note(kind="drift.item", summary="File A.java became a hotspot.", subject=[subject("repo", "shop")],
+                   valid_from="2025-01-02T00:00:00Z",
+                   payload={"score_before": 102, "score_after": 140, "commits_before": 10, "commits_after": 24})
+    assert check_text("The hotspot value rose from 10 to 24.", [hotspot]) is not None
+    assert check_text("Its commits rose from 10 to 24.", [hotspot]) is None
+    files = drift("Files grew from 17 to 31.", "repo.files", 17, 31)
+    assert check_text("Files fell from 17 to +31.", [files]) is not None
+    cost = Note(kind="metric.value", summary="Build cost fell from $42 to $30.", subject=[subject("repo", "shop")],
+                valid_from="2025-01-02T00:00:00Z", payload={})
+    assert check_text("Build cost rose from $42 to $30.", [cost]) is not None
+    runs = Note(kind="metric.value", summary="The job ran 22 times a day.", subject=[subject("repo", "shop")],
+                valid_from="2025-01-02T00:00:00Z", payload={})
+    assert check_text("Build latency was 22 times the average build duration.", [runs]) is not None
+    commits = Note(kind="metric.value", summary="23 commits in all.", subject=[subject("repo", "shop")],
+                   valid_from="2025-01-02T00:00:00Z", payload={})
+    assert "hold 23 as commit" in check_text("There were 23 PRs.", [commits])
+    # the second attack round: "as" of time, an adverb before "by", one sentence per change, a removed dependency
+    failed = Note(kind="metric.value", summary="The job failed 22 times as the queue grew.", subject=[subject("repo", "shop")],
+                  valid_from="2025-01-02T00:00:00Z", payload={})
+    assert check_text("The job failed 22x as often as the median.", [failed]) is not None
+    edges = drift("Module edges fell from 32 to 20.", "repo.module_edges", 32, 20)
+    assert check_text("Module edges rose sharply by 14.", [edges, files]) is not None
+    two = Note(kind="drift.item", summary="Edges went from 3 to 5. Files went from 9 to 2.", subject=[subject("repo", "shop")],
+               valid_from="2025-01-02T00:00:00Z", payload={})
+    assert check_text("Edges fell by 7.", [two]) is not None and check_text("Edges rose by 2.", [two]) is None
+    removed = Note(kind="drift.item", summary="client-a stopped using client-b: 199 references before, none now.",
+                   subject=[subject("module", "client-a")], valid_from="2025-01-02T00:00:00Z",
+                   payload={"type": "edge_removed", "measures": {"src": "client-a", "dst": "client-b", "weight_before": 199}})
+    assert check_text("The references from client-a to client-b fell from 199 to 0.", [removed]) is None
+    hot = Note(kind="drift.item", summary="A.java became a hotspot: its hotspot value rose from 0.186 to 0.946.",
+               subject=[subject("repo", "shop")], valid_from="2025-01-02T00:00:00Z",
+               payload={"measures": {"before": 0.1864, "after": 0.9456, "commits_before": 1, "commits_after": 8}})
+    assert check_text("Its commits rose from 1 to 8 and its hotspot value rose from 0.186 to 0.946.", [hot]) is None
+
+
 def test_a_query_value_that_no_note_has_is_refused(shop_config, board):
     run_stubs(shop_config, board)
     table = {"component": "Table", "query": {"kind": "metric.value", "where": {"metric": "module.hotspots"}},

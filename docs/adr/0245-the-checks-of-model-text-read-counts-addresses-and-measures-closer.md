@@ -53,10 +53,11 @@ View texts (`views.py`):
   with it. A clause that names a measure no note records a change of is refused; a pronoun ("It rose by 14")
   counts every change. "A rise of 14 in module edges" reads the measure after the number.
 - **More wordings of a change.** "a rise of N", "a drop of N", a verb before a percentage ("fell 38%") and
-  "rose from A to B", also with an adverb ("dropped sharply from"). From and to must agree with the verb and
+  "rose from A to B", also with an adverb ("dropped sharply from", "rose sharply by"). From and to must agree with the verb and
   must be values before and after, with their units, that one note records for that measure: "before"/"after",
   "weight_before"/"weight_after" and the like, or "rose from A to B" in its text, rounded as the text writes
-  them. A range without a verb of change ("lines from 120 to 134") is no change.
+  them. A pair under keys that name it ("commits_before") belongs to that measurement only; a dependency that
+  a drift item removes has 0 after it. A range without a verb of change ("lines from 120 to 134") is no change.
 - **A counted thing.** "23 files" is refused when the notes hold 23 only as other things: as the head noun
   right after it ("680 module edges" counts edges), as the last noun of its key ("file_edges"), or by the unit
   or metric of its note. A number that the notes hold without a counted thing says nothing about it.
@@ -74,6 +75,22 @@ View texts (`views.py`):
   every note of the main kinds, as a text about that note, they refuse nothing that was accepted before.
 - A model that writes "23 files" for a count that a note holds without a thing, or "rose by" for a measure
   that no note names, is asked once more with the reason.
+
+## Known limits
+
+Three review rounds and two rounds of an adversarial search found these. Each is accepted as rare or as the
+price of a rule that refuses true texts otherwise:
+
+- A count of a listed noun ends a list of pull requests, so a number after it is not read: "PRs 13013, 2
+  services, and 99 changed the scheduler". The same was true before for "2 commits".
+- A missing comma makes the noun of the next clause a counted thing: "After PRs 13013 and 99 errors are logged
+  once" reads 99 as a count of errors.
+- A state heading with one number is a count, also when the next line speaks of it as one pull request
+  ("Merged PRs: 99" and then "It fixed the cache"), and also when it lists one pull request ("**Merged PRs:**
+  13014").
+- "Dependencies" is a word for edges: "client-account has 12 dependencies on other modules" is refused for a
+  fan-out of 12 modules, and "its dependency count rose 83%" names no metric. The reason tells the model what
+  the notes say, and it is asked once more.
 
 ## Alternatives rejected
 
