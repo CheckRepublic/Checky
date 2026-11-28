@@ -94,12 +94,14 @@ def test_fetch_writes_the_cache_files(cfg, tmp_path, monkeypatch):
 
     pulls = read(cache, "pulls.jsonl")
     assert [p["number"] for p in pulls] == [4, 5, 6]  # sorted by number, the older ones are left out
-    assert pulls[1] == {"number": 5, "title": "PR 5", "body": "x" * 4000, "author": "ada", "author_type": "User",
+    # a text of 5000 characters: 4000 as the body, the rest apart, nothing lost
+    assert pulls[1] == {"number": 5, "title": "PR 5", "body": "x" * 4000, "body_rest": "x" * 1000,
+                        "author": "ada", "author_type": "User",
                         "labels": ["a", "b"], "state": "closed", "created_at": "2025-02-01T00:00:00Z",
                         "closed_at": "2025-02-01T00:00:00Z", "merged_at": "2025-02-01T00:00:00Z", "merge_commit_sha": SHA,
                         "url": "https://github.com/example/shop/pull/5"}
     assert pulls[0]["author_type"] == "Bot" and pulls[0]["merge_commit_sha"] is None  # open: no real merge commit
-    assert pulls[2]["body"] == ""
+    assert pulls[2]["body"] == "" and pulls[2]["body_rest"] == ""
     pulls_calls = [p for path, p in transport.calls if path.endswith("/pulls")]
     assert [p["page"] for p in pulls_calls] == [1, 2]  # stopped at the first page with an old item
     assert all(p["state"] == "all" and p["sort"] == "created" and p["direction"] == "desc" for p in pulls_calls)

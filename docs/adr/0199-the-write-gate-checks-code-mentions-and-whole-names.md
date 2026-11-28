@@ -30,7 +30,8 @@ The typed check of 0180 still let unsupported claims pass:
 - The gate runs the check of code mentions on every model text: a file with a line needs a place of the pack
   that covers the line, and a file path must stand in the pack. For the kinds `adr` and `topic`, whose packs
   hold no code of their own, a code name without back-ticks must stand in the pack too.
-- File names may have several dots.
+- File names may have several dots. A file name without a folder counts as a file when it has a code ending
+  such as `.java` or `.ts`. Endings that are also product names (`.js`, `.md`) are left out.
 
 ## Consequences
 

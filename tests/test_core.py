@@ -1035,6 +1035,9 @@ def test_the_gate_reads_lists_spellings_and_whole_names():
     # a file name with several dots
     assert "src/ghost.component.ts:991" in check_code_mentions(["See src/ghost.component.ts:991."], pack)
     assert "src/app/ghost.component.ts" in check_code_mentions(["See src/app/ghost.component.ts."], pack)
+    # a file name without a folder
+    assert "Ghost.java" in check_code_mentions(["The class in Ghost.java grows."], pack, names=False)
+    assert check_code_mentions(["Scheduler.java runs on Node.js, see README.md."], pack, names=False) is None
     # without the name check only files and lines count
     assert check_code_mentions(["InvoiceMailer fails often."], pack, names=False) is None
     assert "src/ghost.py:99" in check_code_mentions(["InvoiceMailer fails at src/ghost.py:99."], pack, names=False)

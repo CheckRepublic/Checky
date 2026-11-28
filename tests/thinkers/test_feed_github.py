@@ -54,6 +54,7 @@ def test_rows_without_author_or_date(shop_config, tmp_path):
     cache.mkdir()
     rows = [{"number": 1, "title": "Ghost PR", "author": "", "created_at": "2025-01-01T00:00:00Z", "body": None},
             {"number": 2, "title": "No date"}, {"number": 3, "title": "Long", "author": "a", "body": "x" * 5000,
+                                                "body_rest": "Generated with a tool",
                                                 "created_at": "2025-01-02T00:00:00Z", "state": "open"},
             # U+2028 and U+0085 are line breaks for str.splitlines but sit inside a JSON string
             {"number": 4, "title": "Odd title\u0085", "author": "a", "created_at": "2025-01-03T00:00:00Z"}]
@@ -64,6 +65,8 @@ def test_rows_without_author_or_date(shop_config, tmp_path):
     assert notes[4].payload["title"] == "Odd title\u0085"
     assert [s["type"] for s in notes[1].subject] == ["pr"]  # no person without an author
     assert len(notes[3].payload["body"]) == 4000 and "opened on 2025-01-02" in notes[3].summary
+    # the text after the limit is kept apart, so a credit at the end of a long text is not lost
+    assert notes[3].payload["body_rest"] == "Generated with a tool" and notes[1].payload["body_rest"] == ""
     assert notes[1].locator["url"] == "https://github.com/example/shop/pull/1"
     assert runner.report[0]["rejected"] == 1  # the row without a date is recorded as refused
 

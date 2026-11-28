@@ -28,6 +28,9 @@ _TICK = re.compile(r"`([^`\n]*)`")  # every pair of back-ticks, so a short name 
 # The file name may have several dots: "ghost.component.ts"
 _FILE_LINE = re.compile(r"(?<![\w/.-])((?:[\w.-]+/)*[\w-]+(?:\.[\w-]+)*\.[A-Za-z][A-Za-z0-9]{0,5}):(\d+)\b")
 _PATH = re.compile(r"(?<![\w/.-])((?:[\w.-]+/)+[\w-]+(?:\.[\w-]+)*\.[A-Za-z][A-Za-z0-9]{0,5})\b")
+# A file name without a folder, for the endings that are no product names ("Node.js" and "README.md" are left out)
+_FILE_NAME = re.compile(r"(?<![\w/.-])([A-Za-z_][\w-]*(?:\.[\w-]+)*\.(?:java|kt|scala|ts|tsx|py|go|rb|cs|cpp|xml|ya?ml|gradle"
+                        r"|properties|sql|scss))(?![\w/.-]|:\d)")
 _CODE_NAME = re.compile(
     r"\b(?:[A-Z][a-z0-9]+(?:[A-Z][A-Za-z0-9]*)+"  # InvoiceMailer: a capital inside the word
     r"|[a-z][a-z0-9]*[A-Z][A-Za-z0-9]*"  # getInvoice
@@ -35,7 +38,7 @@ _CODE_NAME = re.compile(
     r"|\b[A-Za-z_][\w.]*\(\)"  # send()
 )
 # Free text a person wrote about a change. It may name anything, so it vouches for no name.
-FREE_TEXT_FIELDS = {"github.pull_request": ("body",), "github.issue": ("body",), "git.commit": ("body", "trailers"),
+FREE_TEXT_FIELDS = {"github.pull_request": ("body", "body_rest"), "github.issue": ("body", "body_rest"), "git.commit": ("body", "trailers"),
                     "change": ("intent",)}
 # Payload fields that hold commit hashes as data, not as text
 COMMIT_FIELDS = ("sha", "commit", "commits", "from_commit", "to_commit", "commit_from", "head_sha", "merge_commit_sha")
@@ -182,8 +185,8 @@ def check_references(texts: list[str], pack: Any) -> str | None:
 def check_code_mentions(texts: list[str], pack: Any, names: bool = True) -> str | None:
     """Code citations in plain prose, also without back-ticks, must come from the pack.
 
-    A file with a line ("src/a.py:99") needs a place of the pack that covers the line. A file path must
-    occur in the pack. With ``names`` a name that only code has (a capital inside the word, an underscore,
+    A file with a line ("src/a.py:99") needs a place of the pack that covers the line. A file path and a
+    file name with a code ending ("Ghost.java") must occur in the pack. With ``names`` a name that only code has (a capital inside the word, an underscore,
     "name()") must occur in the pack too.
     """
     refs = pack if isinstance(pack, PackRefs) else pack_refs(pack)
@@ -193,7 +196,7 @@ def check_code_mentions(texts: list[str], pack: Any, names: bool = True) -> str 
                           if known == path or known.endswith("/" + path) for start, end in places)
             if not covered:
                 return f"cites {path}:{line}, and no note of the evidence pack shows that line"
-        for path in _PATH.findall(text):
+        for path in [*_PATH.findall(text), *_FILE_NAME.findall(text)]:
             if not _has_name(path, refs.names):
                 return f"names the file {path}, which is not in the evidence pack"
         for name in _CODE_NAME.findall(text) if names else ():
