@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 import json
+import subprocess
 
+import pytest
+
+from checky.config import RepoConfig
 from checky.gitrepo import GitRepo
 from checky.thinkers.feed_docs import (
     first_commit_date,
@@ -13,6 +17,7 @@ from checky.thinkers.feed_docs import (
     parse_spec,
 )
 from conftest import run_pipeline
+from fixtures.build_fixture import build_fixture, fixture_config_dict
 
 ADR_PATH = "docs/adr/0001-modules-talk-through-api.md"
 
@@ -38,6 +43,27 @@ def test_documented_decision(shop_config, tmp_path):
     assert adr.locator["commit"] == head.commit and adr.locator["path"] == ADR_PATH
     assert adr.locator["start"] == 1 and adr.locator["end"] > 10
     assert adr.locator["url"] == f"https://github.com/example/shop/blob/{head.commit}/{ADR_PATH}"
+
+
+def test_documented_decision_preserves_timestamp_in_the_note(tmp_path):
+    repo = build_fixture(tmp_path)
+    timestamp = "2026-06-28T19:21:06Z"
+    path = repo / ADR_PATH
+    path.write_text(path.read_text().replace("Date: 2024-06-03", f"Date: {timestamp}"))
+    subprocess.run(["git", "-C", str(repo), "commit", "-qam", "Set the decision time"], check=True)
+    cfg = RepoConfig.model_validate(fixture_config_dict(repo, tmp_path / "cache"))
+    board, _ = feed(cfg, tmp_path)
+    adr, = board.notes("adr")
+    assert (adr.payload["date"], adr.valid_from) == (timestamp, timestamp)
+    board.close()
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("---\ndate: 2026-06-28T21:21:06+02:00\n---\n", "2026-06-28T19:21:06Z"),
+    ("## Date\n\n**2026-06-28T19:21:06.250000Z**\n", "2026-06-28T19:21:06.250000Z"),
+])
+def test_parse_timestamp_from_front_matter_and_date_heading(text, expected):
+    assert parse_decision(text, "decision")["date"] == expected
 
 
 def test_api_description_at_each_snapshot(shop_config, tmp_path):
@@ -66,7 +92,7 @@ def test_same_input_same_ids(shop_config, tmp_path):
 
 def test_first_commit_date_from_history(shop):
     git = GitRepo(shop["repo"])
-    assert first_commit_date(git.path, git.rev_parse("main"), ADR_PATH) == "2024-06-03"
+    assert first_commit_date(git.path, git.rev_parse("main"), ADR_PATH) == "2024-06-03T09:00:00Z"
     assert first_commit_date(git.path, git.rev_parse("main"), "docs/nothing.md") is None
     git.close()
 
@@ -113,6 +139,11 @@ def test_only_the_leading_word_sets_the_status():
     assert normalise_status("**Superseded** by 0004") == "superseded"
     assert normalise_status("**Proposed**") == "proposed"
     assert normalise_status("<strong>Rejected</strong>") == "rejected"
+
+
+@pytest.mark.parametrize("line, status", [("- [x] Rejected", "rejected"), ("* [ ] Proposed", "proposed")])
+def test_status_after_a_markdown_task_marker(line, status):
+    assert parse_decision(f"# Use queues\n\n## Status\n\n{line}\n", "queues")["status"] == status
 
 
 def test_parse_spec():

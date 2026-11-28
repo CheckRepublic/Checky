@@ -22,7 +22,7 @@ Flag unresolved expressions so drift can count them separately from definite rou
 
 ## Consequences
 
-Annotation entries point to their annotation line. Spec entries use the operation line when available and null otherwise. Unrestricted Spring request mappings use `ANY`.
+Annotation entries point to their annotation line. Spec entries use the operation line when available and null otherwise. Spring request mappings combine the methods declared by the controller and handler (0206). If neither declares a method, use `ANY`.
 
 ## Alternatives rejected
 

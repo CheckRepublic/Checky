@@ -1,6 +1,6 @@
 """link.change: one note per change as the team saw it, a pull request with its commits or a lone commit.
 
-A commit belongs to a pull request when the merge names or introduces it, or when its subject
+A commit belongs to a pull request when its merge first brings it to the default branch, or when its subject
 names a merged or uncached pull request. A reference to an issue or an unmerged pull request
 keeps the commit as its own change. Pull requests, issues, CI
 runs and releases are optional: a clone alone gives changes from the commit messages.
@@ -98,7 +98,7 @@ def changed_paths(clone: Path, sha: str) -> list[str]:
 
 class LinkChange(Thinker):
     id = "link.change"
-    version = "1.2.0"
+    version = "1.3.0"
     type = "deterministic"
     level = 1
     stage = 3
@@ -135,11 +135,21 @@ class LinkChange(Thinker):
         # An inner pull request gets its own commits before a roll-up merge can claim them.
         ordered_merges = sorted(merge_commits.items(),
                                 key=lambda pair: (iso_utc(pulls[pair[1]].payload["merged_at"]), pair[1]))
+        mainline = ctx.git.first_parent_history(ctx.repo.default_ref) if ordered_merges else []
+        mainline_shas = set(mainline)
         for sha, number in ordered_merges:
-            if sha not in commit_shas and ctx.git.is_ancestor(sha, ctx.repo.default_ref):
-                for incoming in ctx.git.merged_commits(sha):
-                    if incoming in commit_shas:
-                        introduced.setdefault(incoming, number)
+            if sha in commit_shas:
+                continue
+            exclude = None
+            if sha not in mainline_shas:
+                if not ctx.git.is_ancestor(sha, mainline[-1]):
+                    continue
+                # A nested merge can claim only commits new to the default branch at its roll-up.
+                enclosing = bisect_left(mainline, True, key=lambda entry: ctx.git.is_ancestor(sha, entry))
+                exclude = mainline[enclosing - 1]
+            for incoming in ctx.git.merged_commits(sha, exclude=exclude):
+                if incoming in commit_shas:
+                    introduced.setdefault(incoming, number)
 
         groups: dict[str, list[Note]] = {}
         for commit in commits:

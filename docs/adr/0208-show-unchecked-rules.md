@@ -14,7 +14,7 @@ Later words in a status note could override the stated status. A rule without a 
 
 ## Decision
 
-Read only the leading status word after markup. In an export that supports rule.check, show “not checked” when the check is absent. Use the ranking fallback for legacy exports. Use a separate sentence for a single rule with zero violations.
+Read only the leading status word after markup, including after a Markdown task marker. In an export that supports rule.check, show “not checked” when the check is absent. Use the ranking fallback for legacy exports. Use a separate sentence for a single rule with zero violations.
 
 ## Consequences
 
