@@ -29,6 +29,10 @@ class CatalogError(ValueError):
     pass
 
 
+# run records that are written by a command, not by a thinker of the catalogue
+EXTERNAL_WRITERS = {"ask.cli"}
+
+
 def discover() -> list[Thinker]:
     """One instance of every Thinker subclass in the package ``checky.thinkers``."""
     import checky.thinkers as package
@@ -189,8 +193,10 @@ class Runner:
     def run(self) -> list[dict[str, Any]]:
         """Run until no thinker has a new input set. Returns one report line per executed run."""
         attempted: set[str] = set()
-        # the export describes this analysis, so it needs the frames as they were resolved now
+        # The board remembers the frames and thinkers of this analysis. Only their runs are current, and the
+        # export describes these frames. "--only" and "--max-stage" do not hide the other thinkers.
         self.board.set_meta("frames", [f.to_json() for f in self.frames])
+        self.board.set_meta("thinkers", sorted({t.id for t in self.order} | set(self.dropped) | EXTERNAL_WRITERS))
         for _ in range(10):
             executed = 0
             for thinker in self.active:

@@ -90,6 +90,7 @@ class FakeGateway(ModelGateway):
 
 def build_gateway(mode: str | None = None) -> ModelGateway:
     mode = (mode or os.environ.get("CHECKY_LLM_MODE") or "").lower()
+    asked = bool(mode)
     if not mode:
         mode = "live" if os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("TYPESAFE_API_KEY") else "off"
     if mode == "fake":
@@ -98,6 +99,8 @@ def build_gateway(mode: str | None = None) -> ModelGateway:
         try:
             from checky.llm.live import build_live
         except ImportError as err:  # the live gateway arrives with build stage 2
+            if not asked:  # live was only derived from a key in the environment: run without models
+                return ModelGateway()
             raise ModelUnavailable(f"live models are not available: {err}") from err
         return build_live()
     return ModelGateway()

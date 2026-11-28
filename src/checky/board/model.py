@@ -70,7 +70,8 @@ class Note:
     attachment_hash: str | None = None
 
     def compute_id(self) -> str:
-        """Content hash of kind, subject, time, content and frame. Same input, same id.
+        """Content hash of everything a reader sees: kind, summary, status, confidence, subject, time,
+        payload, locator and frame. Same input, same id; any visible change is a new note.
 
         The frame is part of the id, so the same statement about two snapshots is two notes.
         """
@@ -79,6 +80,9 @@ class Note:
         self.id = "n_" + content_hash(
             {
                 "kind": self.kind,
+                "summary": self.summary,
+                "status": self.status,
+                "confidence": self.confidence,
                 "subject": self.subject,
                 "valid_from": self.valid_from,
                 "valid_to": self.valid_to,

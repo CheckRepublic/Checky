@@ -19,7 +19,7 @@ from checky.board.store import Board
 MODEL_TYPES = ("llm", "decision_model")
 _PR = re.compile(r"(?<![\w/])#(\d{1,6})\b")
 _SHA = re.compile(r"\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b")
-_TICK = re.compile(r"`([^`\n]{2,200})`")
+_TICK = re.compile(r"`([^`\n]*)`")  # every pair of back-ticks, so a short name cannot shift the pairing
 
 
 def note_text(note: Note) -> str:
@@ -50,13 +50,13 @@ def check_model_text(texts: list[str], haystack: str) -> str | None:
     """Every PR number, commit and back-ticked name in a model's text must occur in its evidence pack."""
     for text in texts:
         for number in _PR.findall(text):
-            if not re.search(rf"(?:#|number:|pr:){number}(?!\d)", haystack):
+            if not re.search(rf"(?:#|numbers?:|pr:){number}(?!\d)", haystack):
                 return f"cites pull request #{number}, which is not in the evidence pack"
         for sha in _SHA.findall(text):
             if sha not in haystack:
                 return f"cites commit {sha}, which is not in the evidence pack"
         for name in _TICK.findall(text):
-            if name not in haystack:
+            if len(name) >= 2 and name not in haystack:
                 return f"names `{name}`, which is not in the evidence pack"
     return None
 

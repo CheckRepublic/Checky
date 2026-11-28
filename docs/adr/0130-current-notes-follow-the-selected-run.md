@@ -19,7 +19,16 @@ current; a switch of the model mode reused output of the other mode.
 
 ## Decision
 
-- The frame is part of the note id. The same statement about two frames is two notes.
+- The note id covers everything a reader sees: kind, summary, status, confidence, subject, time,
+  payload, locator and frame. The same statement about two frames is two notes, and a changed
+  summary is a new note.
+- Only the frames and thinkers of the last analysis count. The board stores both (table `meta`).
+  The run of an old head, of a snapshot that is no longer configured, or of a thinker that is gone
+  stays on the board as history and leaves every view. `--only` and `--max-stage` do not hide
+  the thinkers they skip.
+- A failed or skipped attempt stays as its own run row when the run is tried again, because its
+  tokens and cost were spent. The manifest states both sums: `usage` is everything spent on the
+  board, `usage_analysis` is the runs whose output is shown.
 - A relation is stored once, and the table `run_relations` records every run that stated it. Reads
   follow only relations that a current run stated. When an earlier run is selected again, all its
   relations are back. Notes a thinker keeps take along the relations the earlier run stated to or

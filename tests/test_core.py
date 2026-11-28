@@ -494,3 +494,119 @@ def test_export_keeps_the_chain_through_light_frames_and_replaced_notes(shop_con
                   if n["frame"] == light[0].key)
     assert {"from": metric["id"], "to": stub["id"]} in [{"from": r["from"], "to": r["to"]} for r in relations]
     assert manifest["kinds"]["code.symbols"] == len([n for n in symbols if not n.get("payload_omitted")])
+
+
+def test_notes_of_a_frame_that_is_no_longer_configured_drop_out(shop, shop_config, board, tmp_path):
+    class PerSnapshot(Thinker):
+        id, type, level, stage, frame, produces = "t.per", "feeder", 0, 1, "snapshot", ("repo.snapshot",)
+
+        def run(self, ctx):
+            ctx.emit(ctx.note("repo.snapshot", f"Snapshot {ctx.frame.label}", [subject("repo", "shop")],
+                              {"label": ctx.frame.label, "commit": ctx.frame.commit, "date": ctx.frame.date, "files": 1},
+                              locator={"commit": ctx.frame.commit}))
+
+    def go(head):
+        cfg = shop_config.model_copy(update={"snapshots": [
+            shop_config.snapshots[0], shop_config.snapshots[1].model_copy(update={"ref": head})]})
+        runner = Runner(cfg, board, gateway=FakeGateway(), thinkers=[PerSnapshot()], log=lambda _m: None)
+        runner.run()
+        return runner
+
+    go("main~1")  # the head as it was one commit ago
+    runner = go("main")
+    live = {f.key for f in runner.frames if f.type == "snapshot"}
+    assert {n.frame for n in board.notes("repo.snapshot")} == live and len(live) == 2
+    assert len(board.notes("repo.snapshot", current_only=False)) == 3  # the old head stays as history
+    out = export_board(shop_config, board, None, tmp_path / "results")
+    manifest = json.loads((out / "manifest.json").read_text())
+    assert manifest["kinds"]["repo.snapshot"] == 2 and len(manifest["snapshots"]) == 2
+    # a thinker that is no longer in the catalogue takes its notes out of the view too
+    Runner(shop_config, board, gateway=FakeGateway(), thinkers=[FeedPersona()], log=lambda _m: None).run()
+    assert board.notes("repo.snapshot") == [] and len(board.notes("persona")) == 2
+
+
+def test_a_changed_summary_is_a_new_note(board):
+    a, b = persona_note(), persona_note()
+    b.summary = "Persona cto, reworded"
+    result = submit(board, [a, b])
+    assert len(result.accepted) == 2 and a.id != b.id
+
+
+def test_back_ticks_pair_up_and_plural_number_fields_match():
+    hay = "OrderService\nissue_numbers:100"
+    assert check_model_text(["A `x` b `OrderService` c"], hay) is None
+    assert "`Missing`" in check_model_text(["A `x` b `Missing` c"], hay)
+    assert check_model_text(["Fixes #100."], hay) is None
+
+
+def test_live_mode_from_a_key_falls_back_to_off_without_the_live_gateway(monkeypatch):
+    import builtins
+
+    from checky.llm import gateway
+
+    real_import = builtins.__import__
+
+    def no_live(name, *args, **kw):
+        if name == "checky.llm.live":
+            raise ImportError("no live gateway in this build")
+        return real_import(name, *args, **kw)
+
+    monkeypatch.setattr(builtins, "__import__", no_live)
+    monkeypatch.delenv("CHECKY_LLM_MODE", raising=False)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+    assert gateway.build_gateway().mode == "off"
+    with pytest.raises(gateway.ModelUnavailable):
+        gateway.build_gateway("live")
+
+
+def test_a_failed_attempt_stays_on_record_when_the_run_is_tried_again(shop_config, board):
+    class Flaky(Thinker):
+        id, type, level, stage, frame = "t.flaky", "llm", 2, 1, "repo"
+        consumes, produces = needs("persona"), ("metric.value",)
+        fail = True
+
+        def run(self, ctx):
+            ctx.models.claude(system="s", user="u", schema={"type": "object"}, fake=lambda: {"v": 1})
+            ctx.input_tokens += 100  # what the attempt cost
+            if Flaky.fail:
+                raise RuntimeError("boom")
+            ctx.emit(Note(kind="metric.value", summary="Done", subject=[subject("repo", "shop")], valid_from=ALWAYS,
+                          payload={"metric": "repo.files", "scope": "repo", "value": 1}))
+
+    def go():
+        Runner(shop_config, board, gateway=FakeGateway(), thinkers=[FeedPersona(), Flaky()], log=lambda _m: None).run()
+
+    go()
+    Flaky.fail = False
+    go()
+    attempts = [(r["status"], r["input_tokens"]) for r in board.runs() if r["thinker"] == "t.flaky"]
+    assert attempts == [("failed", 100), ("done", 100)]
+
+
+def test_omitted_sources_count_only_what_is_not_exported(shop_config, board, tmp_path):
+    class ManyCommits(Thinker):
+        id, type, level, stage, frame, produces = "t.commits", "feeder", 0, 1, "repo", ("git.commit",)
+
+        def run(self, ctx):
+            for i in range(60):
+                sha = f"{i:040x}"
+                ctx.emit(Note(kind="git.commit", summary=f"Commit {i}", subject=[subject("commit", sha)],
+                              valid_from=f"2026-01-01T00:00:{i:02d}Z", locator={"commit": sha},
+                              payload={"sha": sha, "author_name": "a", "author_key": "k",
+                                       "author_date": "2026-01-01T00:00:00Z", "subject": f"Commit {i}"}))
+
+    class Sum(Thinker):
+        id, level, stage, frame = "t.sum", 2, 1, "repo"
+        consumes, produces = needs("git.commit"), ("metric.value", "rule")
+
+        def run(self, ctx):
+            commits = ctx.inputs("git.commit")
+            metric = ctx.emit(Note(kind="metric.value", summary="60 commits", subject=[subject("repo", "shop")],
+                                   valid_from=ALWAYS, payload={"metric": "repo.files", "scope": "repo", "value": 60}))
+            ctx.relate(metric, commits[0], "evidence")  # one commit is pulled into the export as evidence
+
+    Runner(shop_config, board, gateway=FakeGateway(), thinkers=[ManyCommits(), Sum()], log=lambda _m: None).run()
+    out = export_board(shop_config, board, None, tmp_path / "results")
+    metric = json.loads((out / "notes" / "metric.value.json").read_text())["notes"][0]
+    assert metric["omitted_sources"] == {"git.commit": 59}
+    assert len(json.loads((out / "notes" / "git.commit.json").read_text())["notes"]) == 1

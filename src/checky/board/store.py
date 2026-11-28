@@ -219,7 +219,10 @@ class Board:
 
     def start_run(self, run: dict[str, Any]) -> None:
         seq = self.db.execute("SELECT COALESCE(MAX(seq), 0) + 1 AS s FROM runs").fetchone()["s"]
-        self.db.execute("DELETE FROM run_relations WHERE run_id=?", (run["id"],))  # a retry starts clean
+        # A retry of a failed or skipped run starts clean. The earlier attempt stays as its own row,
+        # because its tokens and cost were spent.
+        self.db.execute("DELETE FROM run_relations WHERE run_id=?", (run["id"],))
+        self.db.execute("UPDATE runs SET id = id || '~' || seq WHERE id=?", (run["id"],))
         self.db.execute(
             "INSERT OR REPLACE INTO runs (id, thinker, version, type, frame, frame_key, input_hash, input_count, "
             "status, started_at, seq) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'running', ?, ?)",
@@ -279,6 +282,7 @@ class Board:
     def set_meta(self, key: str, value: Any) -> None:
         self.db.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", (key, canonical(value)))
         self.db.commit()
+        self._current_ids = self._current_runs = None
 
     def get_meta(self, key: str) -> Any:
         row = self.db.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
@@ -302,11 +306,20 @@ class Board:
         return self._current_runs
 
     def _query_current_runs(self) -> set[str]:
+        """Only frames and thinkers of the last analysis count. The run of an old head, of a snapshot
+        that is no longer configured, or of a thinker that is gone stays on the board as history."""
+        frames, thinkers = self.get_meta("frames"), self.get_meta("thinkers")
+        live_frames = {f["key"] for f in frames} if frames else None
+        live_thinkers = set(thinkers) if thinkers else None
         rows = self.db.execute(
-            "SELECT id FROM runs r WHERE status='done' AND seq = "
+            "SELECT id, thinker, frame_key FROM runs r WHERE status='done' AND seq = "
             "(SELECT MAX(seq) FROM runs r2 WHERE r2.thinker=r.thinker AND r2.frame_key=r.frame_key AND r2.status='done')"
         ).fetchall()
-        return {row["id"] for row in rows}
+        return {
+            row["id"] for row in rows
+            if (live_frames is None or row["frame_key"] in live_frames)
+            and (live_thinkers is None or row["thinker"] in live_thinkers)
+        }
 
     def current_note_ids(self) -> set[str]:
         if self._current_ids is None:

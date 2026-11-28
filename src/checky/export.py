@@ -66,7 +66,7 @@ def select_notes(board: Board, light_frames: set[str] | None = None,
                 if not _light_detail(note, light_frames):
                     selected[note.id] = note
     stubs: set[str] = set()
-    omitted: dict[str, dict[str, int]] = {}
+    left_out: dict[str, list[tuple[str, str]]] = {}
     relations: list[dict[str, Any]] = []
     queue = sorted(selected)
     seen_rel: set[tuple[str, str, str, str]] = set()
@@ -83,8 +83,7 @@ def select_notes(board: Board, light_frames: set[str] | None = None,
                 if target is None:
                     continue
                 if rel.type == "derived_from" and skip_mass and not specs[target.kind].export:
-                    counts = omitted.setdefault(note_id, {})
-                    counts[target.kind] = counts.get(target.kind, 0) + 1
+                    left_out.setdefault(note_id, []).append((target.kind, target.id))
                     continue
                 selected[target.id] = target
                 if _light_detail(target, light_frames):
@@ -101,6 +100,13 @@ def select_notes(board: Board, light_frames: set[str] | None = None,
             seen_rel.add(key)
             relations.append(rel.to_json())
     relations.sort(key=lambda r: (r["from"], r["to"], r["type"], r["selector"]))
+    # count as omitted only what really is not in the export (another note may have pulled a source in)
+    omitted: dict[str, dict[str, int]] = {}
+    for note_id, targets in left_out.items():
+        for kind, target_id in targets:
+            if target_id not in selected:
+                counts = omitted.setdefault(note_id, {})
+                counts[kind] = counts.get(kind, 0) + 1
     return selected, stubs, relations, omitted
 
 
@@ -110,7 +116,13 @@ def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: d
     by_thinker: dict[str, dict[str, Any]] = {}
     by_model: dict[str, dict[str, Any]] = {}
     total = {"input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0}
+    analysis = {"input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0, "runs": 0}
     for run in runs:
+        if run["id"] in current:  # what the analysis that is shown cost, without replaced runs and failed attempts
+            analysis["runs"] += 1
+            analysis["input_tokens"] += run["input_tokens"]
+            analysis["output_tokens"] += run["output_tokens"]
+            analysis["cost_usd"] = round(analysis["cost_usd"] + run["cost_usd"], 6)
         for bucket, key in ((by_thinker, run["thinker"]), (by_model, run["model"] or "")):
             if not key or (bucket is by_model and not (run["input_tokens"] or run["output_tokens"])):
                 continue
@@ -154,7 +166,9 @@ def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: d
              "error": (r["error"] or "").splitlines()[0] if r["error"] else None, "current": r["id"] in current}
             for r in runs
         ],
+        # usage: everything ever spent on this board. usage_analysis: only the runs whose output is shown.
         "usage": {**total, "by_thinker": dict(sorted(by_thinker.items())), "by_model": dict(sorted(by_model.items()))},
+        "usage_analysis": analysis,
         "resolution": resolution,
     }
 
@@ -212,7 +226,7 @@ def export_board(repo: RepoConfig, board: Board, frames: list[Frame] | None = No
     for kind, items in by_kind.items():
         _dump_lines(out / "notes" / f"{kind}.json", '{"kind":' + json.dumps(kind) + ',"notes":[', items, "]}")
     _dump_lines(out / "relations.json", "[", relations, "]")
-    listed = {i: n for i, n in notes.items() if i not in stubs}
+    listed = {i: n for i, n in notes.items() if i not in stubs and i in current}  # the manifest counts current notes
     _dump(out / "manifest.json", build_manifest(repo, board, frames, listed))
     old = out_root / f".{repo.name}.old"
     if old.exists():

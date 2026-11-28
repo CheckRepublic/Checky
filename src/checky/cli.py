@@ -16,7 +16,7 @@ from checky import kinds
 from checky.board.store import Board
 from checky.config import board_path, load_env, load_repo
 from checky.export import export_board
-from checky.llm.gateway import build_gateway
+from checky.llm.gateway import ModelUnavailable, build_gateway
 from checky.runner.runner import Runner, check_catalog, discover
 
 app = typer.Typer(add_completion=False, no_args_is_help=True, help="Checky: visualise and judge a codebase.")
@@ -39,8 +39,14 @@ def run(
 ) -> None:
     """Feed the board from the repo and run every thinker that has new input."""
     cfg = load_repo(repo)
+    try:
+        gateway = build_gateway(llm)
+    except ModelUnavailable as err:
+        typer.echo(f"{err}. Run with --llm off or --llm fake.")
+        raise typer.Exit(2) from err
+    typer.echo(f"models: {gateway.mode}")
     store = Board(board or board_path(cfg.name))
-    runner = Runner(cfg, store, gateway=build_gateway(llm), max_stage=max_stage,
+    runner = Runner(cfg, store, gateway=gateway, max_stage=max_stage,
                     only=set(only.split(",")) if only else None, log=typer.echo)
     report = runner.run()
     failed = [r for r in report if r["status"] == "failed"]
