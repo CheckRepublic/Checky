@@ -245,11 +245,11 @@ def _counts(number: int, rest: str) -> bool:
     what is counted ("2 commits"), its singular behind the number 1 ("1 file"), or "of them", "of these",
     "of those", "of which". One word may stand between ("2 more commits"). Alone it says nothing: "PRs 12 and
     99 further reduce latency"."""
-    words = [w.lower() for w in re.findall(r"[A-Za-z]+", re.match(r"(?:\s+[A-Za-z]+){0,2}", rest).group(0))]
+    words = [w.lower() for w in re.findall(r"[A-Za-z]+", re.match(r"(?:\s+[A-Za-z]+){0,3}", rest).group(0))]
+    if words and words[0] in _BETWEEN:
+        words = words[1:]  # "2 more commits", "2 more of those"
     if words[:2] in (["of", "them"], ["of", "these"], ["of", "those"], ["of", "which"]):
         return True  # "2 of them". "PRs 12 and 14 of the series" names two pull requests
-    if words and words[0] in _BETWEEN:
-        words = words[1:]
     return bool(words) and (words[0] in _COUNTED or (number == 1 and words[0] in _ONE_OF))
 
 
