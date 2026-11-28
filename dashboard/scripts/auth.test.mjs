@@ -36,6 +36,14 @@ test("at most two password checks run at once, and a check does not block the th
   assert.equal(await auth.checkPassword("admin-password-333"), "admin"); // free again
 });
 
+test("other work runs while a password is checked", async () => {
+  // A hash off the main thread lets the event loop turn, so the immediate runs before the check ends.
+  let ran = false;
+  setImmediate(() => { ran = true; });
+  assert.equal(await auth.checkPassword("admin-password-333"), "admin");
+  assert.equal(ran, true);
+});
+
 test("a token of the server is accepted with its role", () => {
   const { token, viewer } = auth.issueToken("ask");
   assert.deepEqual(auth.verifyToken(token), viewer);
