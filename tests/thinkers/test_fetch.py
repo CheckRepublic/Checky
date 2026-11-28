@@ -18,12 +18,27 @@ SHA = "a" * 40
 
 
 class FakeTransport:
-    """Answers from a table. A list is paged by the ``page`` and ``per_page`` parameters."""
+    """Answers from a table. A list is paged by the ``page`` and ``per_page`` parameters. GraphQL queries answer
+    from the route "graphql": a list of pull request nodes, paged by ``first`` and the cursor, or a Response."""
 
     name = "fake"
 
     def __init__(self, routes: dict):
-        self.routes, self.calls = routes, []
+        self.routes, self.calls, self.queries = routes, [], []
+
+    def graphql(self, query, variables):
+        self.queries.append(dict(variables))
+        answer = self.routes.get("graphql", [])
+        if isinstance(answer, fetch.Response):
+            return answer
+        if callable(answer):
+            return answer(variables)
+        start = int(variables.get("cursor") or 0)
+        nodes = answer[start:start + variables["first"]]
+        more = start + variables["first"] < len(answer)
+        page = {"pageInfo": {"hasNextPage": more, "endCursor": str(start + variables["first"])}, "nodes": nodes}
+        return fetch.Response(200, {}, {"data": {"rateLimit": {"cost": 1, "remaining": 4000, "resetAt": "x"},
+                                                 "repository": {"pullRequests": page}}})
 
     def get(self, path, params=None):
         params = dict(params or {})
@@ -49,12 +64,48 @@ def raw_pull(number, created, merged=False, user="ada", bot=False):
             "html_url": f"https://github.com/example/shop/pull/{number}", "comments": 4}
 
 
+BOTS = {"coderabbitai", "renovate"}
+
+
+def actor(login, bot=False):
+    return {"__typename": "Bot" if bot or login in BOTS else "User", "login": login}
+
+
+def raw_review_pr(number, created, author="ada", merger="ben", opinions=(), reviews=(), more_reviews=0, bot=False,
+                  threads=0, comments=0):
+    """A node of the GraphQL pull request list. opinions: (login, state). reviews: (login, inline comments)."""
+    shown = [{"state": "COMMENTED", "author": actor(login), "comments": {"totalCount": n}}
+             for login, n in reviews]
+    return {
+        "number": number, "createdAt": created, "mergedAt": created.replace("T00", "T05"),
+        "additions": 120, "deletions": 30, "changedFiles": 4, "author": actor(author, bot),
+        "mergedBy": actor(merger) if merger else None, "comments": {"totalCount": comments},
+        "reviewThreads": {"totalCount": threads},
+        "latestOpinionatedReviews": {"nodes": [{"state": state, "author": actor(login)}
+                                               for login, state in opinions]},
+        "reviews": {"totalCount": len(shown) + more_reviews, "nodes": shown},
+    }
+
+
+def graphql_pulls():
+    return [
+        raw_review_pr(9, "2025-03-05T00:00:00Z", opinions=[("ben", "APPROVED"), ("cem", "CHANGES_REQUESTED")],
+                      reviews=[("ben", 2), ("cem", 3), ("ada", 4), ("coderabbitai", 7)], threads=5, comments=3),
+        raw_review_pr(8, "2025-03-04T00:00:00Z", merger="ada", reviews=[("ada", 1)], more_reviews=60),
+        raw_review_pr(7, "2025-03-03T00:00:00Z", author="dependabot", bot=True, merger=None,
+                      opinions=[("ada", "APPROVED"), ("renovate", "APPROVED")]),
+        raw_review_pr(6, "2023-12-31T00:00:00Z"),  # older than the walk wants: the walk ends here
+        raw_review_pr(5, "2023-11-01T00:00:00Z"),
+    ]
+
+
 def review(state, at):
     return {"state": state, "submitted_at": at, "user": {"login": "rita"}, "body": ""}
 
 
 def routes():
     return {
+        "graphql": graphql_pulls(),
         "repos/example/shop": {"default_branch": "main", "has_issues": True},
         "repos/example/shop/pulls": [raw_pull(6, "2025-03-01T00:00:00Z"), raw_pull(5, "2025-02-01T00:00:00Z", merged=True),
                                      raw_pull(4, "2025-01-01T00:00:00Z", user="dependabot[bot]", bot=True),
@@ -95,6 +146,7 @@ def read(folder, name):
 
 def test_fetch_writes_the_cache_files(cfg, tmp_path, monkeypatch):
     monkeypatch.setattr(fetch, "PER_PAGE", 2)
+    monkeypatch.setattr(fetch, "REVIEW_PAGE", 2)
     transport, lines = FakeTransport(routes()), []
     assert fetch.run_fetch(cfg, list(fetch.WHAT), "2024-01-01", transport, lines.append) == 0
     cache = tmp_path / "cache"
@@ -133,6 +185,21 @@ def test_fetch_writes_the_cache_files(cfg, tmp_path, monkeypatch):
     assert deployments == [{"type": "deployment", "name": "playwright-e2e-tests", "sha": SHA, "environment": "playwright-e2e-tests",
                             "created_at": "2025-03-01T00:00:00Z", "url": "https://api.github.com/repos/example/shop/deployments/9"}]
 
+    reviews = read(cache, "reviews.jsonl")
+    assert [r["number"] for r in reviews] == [7, 8, 9]
+    # people only: the author's replies and the review bot do not count, the bot's comments are kept apart
+    assert reviews[2] == {"number": 9, "author": "ada", "author_type": "User", "merged_by": "ben", "merged_by_type": "User",
+                          "created_at": "2025-03-05T00:00:00Z", "merged_at": "2025-03-05T05:00:00Z",
+                          "additions": 120, "deletions": 30, "changed_files": 4, "approvals": 1, "approvers": ["ben"],
+                          "changes_requested": 1, "reviewers": ["ben", "cem"], "review_comments": 5,
+                          "bot_review_comments": 7, "review_threads": 5, "comments": 3, "reviews": 4,
+                          "reviews_complete": True}
+    assert reviews[1]["merged_by"] == "ada" and reviews[1]["reviewers"] == [] and not reviews[1]["reviews_complete"]
+    assert (reviews[0]["author_type"], reviews[0]["merged_by"], reviews[0]["merged_by_type"]) == ("Bot", None, None)
+    assert reviews[0]["approvers"] == ["ada"]  # the approving bot is no reviewer
+    assert [q["first"] for q in transport.queries] == [2, 2]  # stopped at the first pull request older than since
+    assert {(q["owner"], q["name"]) for q in transport.queries} == {("example", "shop")}
+
     assert not list(cache.glob("*.tmp"))
     # nothing but the public repo name goes out, and never the date filter of the API (it filters on updates)
     assert all(path.startswith("repos/example/shop") for path, _ in transport.calls)
@@ -142,8 +209,114 @@ def test_fetch_writes_the_cache_files(cfg, tmp_path, monkeypatch):
 
 def test_the_cache_files_are_what_the_feeders_read(cfg, tmp_path):
     fetch.run_fetch(cfg, list(fetch.WHAT), "2024-01-01", FakeTransport(routes()), lambda _m: None)
-    board, _ = run_pipeline(cfg, tmp_path / "b.sqlite", only={"feed.github"})
+    board, _ = run_pipeline(cfg, tmp_path / "b.sqlite", only={"feed.github", "feed.pull_review"})
     assert len(board.notes("github.pull_request")) == 3 and len(board.notes("github.issue")) == 1
+    assert sorted(n.payload["number"] for n in board.notes("github.review")) == [7, 8, 9]
+
+
+def test_reviews_page_size_is_the_measured_one():
+    # 50 pull requests a page cost 1 point and about 5 s on Kafka; 100 came close to the time limit of GitHub
+    assert fetch.REVIEW_PAGE == 50
+    assert "states: MERGED" in fetch.REVIEWS_QUERY and "rateLimit { cost remaining resetAt }" in fetch.REVIEWS_QUERY
+
+
+def test_reviews_without_a_login_are_not_available(cfg, tmp_path, monkeypatch):
+    """GraphQL needs a login. Without one the endpoint is "not available": the file stays, the exit code is 0."""
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    (cache / "reviews.jsonl").write_text('{"number": 1}\n')
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path != "/graphql"  # nothing is sent without a login
+        return httpx.Response(200, json={"default_branch": "main", "has_issues": True})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler), base_url="https://api.github.com")
+    lines = []
+    assert fetch.run_fetch(cfg, ["reviews"], "2024-01-01", fetch.HttpTransport(client), lines.append) == 0
+    assert (cache / "reviews.jsonl").read_text() == '{"number": 1}\n'
+    assert lines[-1].startswith("reviews: not available (HTTP 401: the GraphQL API needs a login")
+
+
+def test_https_graphql_posts_the_query(monkeypatch):
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={"data": {"rateLimit": {"cost": 1, "remaining": 10}}})
+
+    monkeypatch.setenv("GITHUB_TOKEN", "secret-token")
+    client = httpx.Client(transport=httpx.MockTransport(handler), base_url="https://api.github.com")
+    reply = fetch.HttpTransport(client).graphql("query { x }", {"a": 1})
+    assert reply.status == 200 and seen[0].method == "POST" and seen[0].url.path == "/graphql"
+    assert json.loads(seen[0].content) == {"query": "query { x }", "variables": {"a": 1}}
+
+
+def test_gh_graphql_sends_the_query_on_stdin(monkeypatch):
+    seen = {}
+
+    def fake_run(args, **kwargs):
+        seen.update(args=args, input=kwargs["input"])
+        return type("P", (), {"stdout": 'HTTP/2.0 200 OK\nX-Ratelimit-Remaining: 4999\n\n{"data": {}}', "stderr": ""})()
+
+    monkeypatch.setattr(fetch.subprocess, "run", fake_run)
+    reply = fetch.GhTransport().graphql("query { x }", {"owner": "example"})
+    assert seen["args"] == ["gh", "api", "-i", "graphql", "--input", "-"]
+    assert json.loads(seen["input"]) == {"query": "query { x }", "variables": {"owner": "example"}}
+    assert reply.data == {"data": {}}
+
+
+def test_graphql_errors_and_limits(cfg, tmp_path, monkeypatch):
+    monkeypatch.setattr(fetch, "REVIEW_PAGE", 2)
+    cache = tmp_path / "cache"
+
+    def answer(response):
+        return {**routes(), "graphql": response}
+
+    lines = []
+    missing = fetch.Response(200, {}, {"data": {"repository": None},
+                                       "errors": [{"type": "NOT_FOUND", "message": "Could not resolve"}]})
+    assert fetch.run_fetch(cfg, ["reviews"], "2024-01-01", FakeTransport(answer(missing)), lines.append) == 0
+    assert lines[-1].startswith("reviews: not available (HTTP 404")
+
+    # a token GitHub rejects is a failure, unlike asking without a login at all
+    rejected = fetch.Response(401, {}, {"message": "Bad credentials"})
+    assert fetch.run_fetch(cfg, ["reviews"], "2024-01-01", FakeTransport(answer(rejected)), lines.append) == 1
+    assert lines[-1].startswith("reviews: failed (HTTP 401")
+
+    limited = fetch.Response(200, {}, {"errors": [{"type": "RATE_LIMITED", "message": "API rate limit exceeded"}]})
+    assert fetch.run_fetch(cfg, ["reviews", "pulls"], "2024-01-01", FakeTransport(answer(limited)), lines.append) == 1
+    assert lines[-1].startswith("reviews: stopped, rate limit reached") and not (cache / "pulls.jsonl").exists()
+
+    broken = fetch.Response(200, {}, {"errors": [{"message": "Something went wrong"}]})
+    assert fetch.run_fetch(cfg, ["reviews"], "2024-01-01", FakeTransport(answer(broken)), lines.append) == 1
+    assert lines[-1].startswith("reviews: failed") and not (cache / "reviews.jsonl").exists()
+
+    def spent(variables):  # the budget runs out after the first page: nothing is written
+        reply = FakeTransport(routes()).graphql("", variables)
+        reply.data["data"]["rateLimit"] = {"cost": 1, "remaining": 0, "resetAt": "2026-11-28T19:00:00Z"}
+        return reply
+
+    assert fetch.run_fetch(cfg, ["reviews"], "2020-01-01", FakeTransport(answer(spent)), lines.append) == 1
+    assert "reset at 2026-11-28T19:00:00Z" in lines[-1] and not (cache / "reviews.jsonl").exists()
+
+
+def test_a_slow_review_query_is_asked_again_with_a_smaller_page(cfg, tmp_path):
+    asked = []
+
+    def slow(variables):
+        asked.append(variables["first"])
+        if variables["first"] > 12:
+            return fetch.Response(502, {}, {"message": "Something went wrong while executing your query"})
+        return FakeTransport(routes()).graphql("", variables)
+
+    assert fetch.run_fetch(cfg, ["reviews"], "2024-01-01", FakeTransport({**routes(), "graphql": slow}), print) == 0
+    assert asked[:3] == [50, 25, 12] and [r["number"] for r in read(tmp_path / "cache", "reviews.jsonl")] == [7, 8, 9]
+
+    always = {**routes(), "graphql": fetch.Response(502, {}, {"message": "Something went wrong"})}
+    lines = []
+    assert fetch.run_fetch(cfg, ["reviews"], "2024-01-01", FakeTransport(always), lines.append) == 1
+    assert lines[-1].startswith("reviews: failed (HTTP 502")
 
 
 def merged_pulls():

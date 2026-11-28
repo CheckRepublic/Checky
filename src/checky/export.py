@@ -430,7 +430,7 @@ def export_board(repo: RepoConfig, board: Board, frames: list[Frame] | None = No
     final = out_root / repo.name
     if final.parent != out_root:
         raise ValueError(f"repo name {repo.name!r} is not a plain folder name")
-    # one state of the board for the whole export, also while a question writes to it (docs/adr/0280)
+    # one state of the board for the whole export, also while a question writes to it (docs/adr/0290)
     with export_lock(out_root, repo.name), board.snapshot():
         return _publish_board(repo, board, frames, out_root, final)
 

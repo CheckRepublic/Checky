@@ -1,5 +1,5 @@
 // A server process answers up to four questions at once for each repository. Each question runs in a
-// command of its own and does not wait for another one or for the analysis (docs/adr/0280).
+// command of its own and does not wait for another one or for the analysis (docs/adr/0290).
 export const MAX_ASKS_PER_REPO = 4;
 const inFlight = new Map<string, number>();
 const lastStart = new Map<string, number>();

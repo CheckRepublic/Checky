@@ -183,7 +183,7 @@ class Board:
         self.db.close()
 
     # ---- transactions ----
-    # Several processes write one board: the watcher, a run or a review, and every question (docs/adr/0280).
+    # Several processes write one board: the watcher, a run or a review, and every question (docs/adr/0290).
     # SQLite in WAL mode lets them read side by side and write one at a time. A write therefore never stays
     # open across a model call: start_run commits the row of a run before its thinker works, and the gate
     # writes the output of the run in one short transaction after the thinker is done.

@@ -1,7 +1,7 @@
 """The advisory lock shared by CLI commands that write the board or its export.
 
 run, export, review and every round of watch hold the board lock against each other. A question does not
-take it: it writes through short SQLite transactions and exports only when the lock is free (docs/adr/0280).
+take it: it writes through short SQLite transactions and exports only when the lock is free (docs/adr/0290).
 """
 
 import fcntl

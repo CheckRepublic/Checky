@@ -21,7 +21,7 @@ written into every query, and a block that names a note outside them is refused 
 
 ``checky ask`` runs the agent for its own question only (the setting ``ask_question``). It keeps the other
 answers as they are and leaves the rest to the analysis, so several questions can be answered at once, each
-in a process of its own, while a round of the analysis runs (docs/adr/0280).
+in a process of its own, while a round of the analysis runs (docs/adr/0290).
 """
 
 from __future__ import annotations
@@ -77,7 +77,7 @@ INTENT_KINDS = {
     "decisions": ("adr", "rule"),
     "history": ("drift.changepoint",),
 }
-# The setting of ``checky ask``: the id of its question. Its run answers only that question (docs/adr/0280).
+# The setting of ``checky ask``: the id of its question. Its run answers only that question (docs/adr/0290).
 OWN_QUESTION = "ask_question"
 REUSE_THRESHOLD = 0.8  # Jev's probability that an existing answer fits the new question
 REUSE_CANDIDATES = 5
@@ -206,7 +206,7 @@ class AnswerAgent(Thinker):
             return [sorted(replaced), frames]
         # A run of checky ask: its output also depends on the answers that other questions got meanwhile, in
         # processes of their own. With them in the input, the run after the answer takes them over, so the
-        # last of several questions asked at once leaves every answer current (docs/adr/0280).
+        # last of several questions asked at once leaves every answer current (docs/adr/0290).
         return [sorted(replaced), frames, own, sorted({a.id for a in ever})]
 
     def run(self, ctx: RunContext) -> None:

@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Refines 0089 and 0130. Refined by 0210, 0218 and 0280 (a question does not take the board lock).
+Accepted. Refines 0089 and 0130. Refined by 0210, 0218 and 0290 (a question does not take the board lock).
 
 ## Date
 

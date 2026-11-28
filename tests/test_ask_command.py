@@ -276,7 +276,7 @@ def test_ask_uses_stored_frames_after_moving_refs(cli, tmp_path):
 CLI = [sys.executable, "-m", "checky.cli"]
 
 # A round of the analysis in a process of its own: it holds the board lock, and a thinker works for as long
-# as a model call takes, with its run recorded on the board (docs/adr/0280).
+# as a model call takes, with its run recorded on the board (docs/adr/0290).
 SLOW_ROUND = """
 import sys, time
 from contextlib import closing

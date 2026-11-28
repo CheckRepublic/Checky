@@ -4,7 +4,7 @@ The dashboard calls this command with ``--json`` and renders the answer. The que
 note like every other. It goes through the write gate, under a run of its own, so the board
 records who wrote it. Then the runner runs answer.agent for this question.
 
-A question never waits for the analysis (docs/adr/0280). It does not take the board lock that
+A question never waits for the analysis (docs/adr/0290). It does not take the board lock that
 run, export, review and watch share: it writes through short SQLite transactions beside them, and
 several questions run at once. It writes the export only when that lock is free, because an export
 in the middle of a round would show half an analysis.
@@ -216,7 +216,7 @@ def register(app: typer.Typer) -> None:
 def _export_unless_busy(cfg: RepoConfig, store: Board, frames: list[Frame], path: Path) -> None:
     """Write results/<repo>/ again when no other command holds the board. A round of run, review or watch may
     be in its middle, with half of the thinkers done, or another question writes the export. A later export
-    holds this answer; the next round of the watcher writes one. The question does not wait (docs/adr/0280)."""
+    holds this answer; the next round of the watcher writes one. The question does not wait (docs/adr/0290)."""
     with board_lock_if_free(path) as free:
         if free:
             export_board(cfg, store, frames)

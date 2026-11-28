@@ -86,6 +86,46 @@
    "finding_key": null,
    "frame": "snap:e7a3d05c9b1f",
    "has_attachment": false,
+   "id": "n_82f32eacf4333ff7",
+   "kind": "code.span",
+   "level": 0,
+   "locator": {
+    "commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "end": 4,
+    "path": "src/main/java/campus/exam/service/ExamSubmissionService.java",
+    "start": 1,
+    "url": "https://github.com/example/campus/blob/e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3/src/main/java/campus/exam/service/ExamSubmissionService.java#L1-L4"
+   },
+   "payload": {
+    "commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "end": 4,
+    "language": "java",
+    "path": "src/main/java/campus/exam/service/ExamSubmissionService.java",
+    "role": "took 735 of these lines",
+    "start": 1,
+    "text": "package campus.exam.service;\n\nimport campus.exam.domain.Submission;\nimport campus.exam.domain.SubmissionState;\n",
+    "url": "https://github.com/example/campus/blob/e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3/src/main/java/campus/exam/service/ExamSubmissionService.java#L1-L4"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "src/main/java/campus/exam/service/ExamSubmissionService.java",
+     "type": "file"
+    }
+   ],
+   "summary": "took 735 of these lines in ExamSubmissionService.java",
+   "thinker": "evidence.spans",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
    "id": "n_96e109316da22abe",
    "kind": "code.span",
    "level": 0,
@@ -196,6 +236,46 @@
     }
    ],
    "summary": "Call that closes the cycle in ExamSubmissionService.java",
+   "thinker": "evidence.spans",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_d75987f2108aba97",
+   "kind": "code.span",
+   "level": 0,
+   "locator": {
+    "commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "end": 9,
+    "path": "src/main/java/campus/exam/service/ExamSessionService.java",
+    "start": 1,
+    "url": "https://github.com/example/campus/blob/e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3/src/main/java/campus/exam/service/ExamSessionService.java#L1-L9"
+   },
+   "payload": {
+    "commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "end": 9,
+    "language": "java",
+    "path": "src/main/java/campus/exam/service/ExamSessionService.java",
+    "role": "took 1,105 of these lines",
+    "start": 1,
+    "text": "package campus.exam.service;\n\nimport campus.core.time.Clock;\nimport campus.exam.domain.Exam;\nimport campus.exam.domain.ExamSession;\nimport campus.exam.repository.ExamRepository;\nimport campus.exam.repository.ExamSessionRepository;\nimport campus.notification.service.MailSender;\nimport org.springframework.stereotype.Service;\n",
+    "url": "https://github.com/example/campus/blob/e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3/src/main/java/campus/exam/service/ExamSessionService.java#L1-L9"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "src/main/java/campus/exam/service/ExamSessionService.java",
+     "type": "file"
+    }
+   ],
+   "summary": "took 1,105 of these lines in ExamSessionService.java",
    "thinker": "evidence.spans",
    "time_model": "state",
    "valid_from": "2026-11-20T15:20:00Z",
