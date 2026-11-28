@@ -38,7 +38,7 @@ export function HeroSearch({ repos, action }: { repos: readonly HeroRepo[]; acti
     <div
       className={cn(
         "flex flex-col overflow-hidden rounded-3xl border-[3px] border-cta bg-card text-foreground shadow-lg",
-        "md:h-[66px] md:flex-row md:items-center md:rounded-full md:p-1",
+        "md:h-[66px] md:mx-auto md:max-w-3xl md:flex-row md:items-center md:rounded-full md:p-1",
       )}
     >
       <DropdownMenu>
@@ -57,7 +57,7 @@ export function HeroSearch({ repos, action }: { repos: readonly HeroRepo[]; acti
           </span>
           <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-auto min-w-72 p-1.5">
+        <DropdownMenuContent align="start" className="p-1.5">
           <DropdownMenuLabel className="px-2.5 pt-1.5 pb-1 text-xs font-normal">Analysed repositories</DropdownMenuLabel>
           <DropdownMenuRadioGroup value={repo.name} onValueChange={setChosen}>
             {repos.map((entry) => (
