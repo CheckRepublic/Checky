@@ -4,6 +4,7 @@ import { NoteLink } from "@/components/NoteLink";
 import { ModelBlock } from "@/components/views/ModelBlock";
 import type { Finding } from "@/lib/findings";
 import type { Note } from "@/lib/types";
+import { CodeSpans } from "@/components/CodeSpans";
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 
@@ -85,7 +86,9 @@ export function Judgment({ repo, finding, notes }: { repo: string; finding: Find
                 <span className="text-sm font-semibold">{part.label}</span>
                 <span className="text-xs text-muted-foreground">{part.kind}</span>
               </div>
-              <p className="leading-relaxed">{part.value}</p>
+              <p className="leading-relaxed [overflow-wrap:anywhere]">
+                <CodeSpans text={part.value} />
+              </p>
             </div>
           ))}
         </div>

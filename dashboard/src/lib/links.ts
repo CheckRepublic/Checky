@@ -16,8 +16,8 @@ export function findingHref(repo: string, id: string, anchor?: string): string {
   return `/${segment(repo)}/findings/${segment(id)}${anchor ? `#${anchor}` : ""}`;
 }
 
-/** The list of findings. page is the page of the ranked findings, from 2 on. */
-export function findingsHref(repo: string, params: { snapshot?: string; detector?: string; category?: string; module?: string; page?: string } = {}): string {
+/** The list of findings. page is the page of the ranked findings, from 2 on. dismissed "1" also lists dismissed findings. */
+export function findingsHref(repo: string, params: { snapshot?: string; detector?: string; category?: string; module?: string; page?: string; dismissed?: string } = {}): string {
   return `/${segment(repo)}/findings${query(params)}`;
 }
 

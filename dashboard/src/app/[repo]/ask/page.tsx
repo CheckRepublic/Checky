@@ -177,7 +177,7 @@ export default async function AskPage(props: PageProps<"/[repo]/ask">) {
                   <span className="tabular-nums">{answeredAt ? `answered ${answeredAt}` : "answered with the last run of the pipeline"}</span>
                   <span aria-hidden="true">·</span>
                   {recalled?.usage ? (
-                    <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+                    <span className="inline-flex items-center gap-1 tabular-nums">
                       {formatInt(recalled.usage.input_tokens)} in, {formatInt(recalled.usage.output_tokens)} out, {formatCost(recalled.usage.cost_usd)}
                       <InfoTip label="About token use">Tokens and cost cover the whole ask run. It may have rebuilt earlier answers.</InfoTip>
                     </span>

@@ -202,7 +202,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
         const current = head ? rule.violations.filter((violation) => violation.frame === head.frame) : [];
         return (
           <span className="flex min-w-52 flex-col items-start gap-1.5">
-            <span className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-xs whitespace-nowrap tabular-nums">
+            <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs whitespace-nowrap tabular-nums">
               {snapshots.map((snapshot) => {
                 const totals = ruleTotals(rule, snapshot.frame);
                 if (!totals) return <span key={snapshot.frame} className="text-faint">{snapshot.label} not checked</span>;
@@ -310,7 +310,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
                 <li key={entry.snapshot.frame} className="grid grid-cols-1 items-center gap-x-3 gap-y-0.5 sm:grid-cols-[160px_minmax(0,1fr)]">
                   <span className="flex justify-between gap-2.5 text-[13px] text-muted-foreground">
                     <span className="font-mono">{entry.snapshot.label}</span>
-                    <span className="font-mono tabular-nums">{formatDate(entry.snapshot.date)}</span>
+                    <span className="tabular-nums">{formatDate(entry.snapshot.date)}</span>
                   </span>
                   {/* Lane, number, imports. The number columns have a fixed width, so the lane is equally wide in every row. */}
                   <span className="grid min-w-0 grid-cols-[minmax(0,1fr)_96px_150px] items-center gap-2">
@@ -323,7 +323,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
                     ) : (
                       <AppLink
                         href={findingsHref(repo, { snapshot: entry.snapshot.label, detector: "rule_violation" })}
-                        className="font-mono text-[13px] font-semibold whitespace-nowrap tabular-nums"
+                        className="text-[13px] font-semibold whitespace-nowrap tabular-nums"
                         title={`Open the rule violations at ${entry.snapshot.label}`}
                       >
                         {snapshotCountText(entry, rules.length)}

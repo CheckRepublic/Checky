@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import json
+import os
+import signal
+import subprocess
+import sys
 import threading
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import anthropic
 import httpx
@@ -870,3 +874,72 @@ def test_the_effort_per_thinker_comes_from_the_config(tmp_path, monkeypatch):
     assert settings.claude_efforts == {"judge.finding": "xhigh"}
     assert settings.claude_effort_for("judge.finding", "low") == "xhigh"
     assert settings.claude_effort_for("adr.retro", "medium") == "medium" and settings.claude_effort_for("adr.retro") == "low"
+
+
+def test_an_abandoned_reservation_becomes_a_line_of_its_own_day(tmp_path):
+    # a process stopped while its request was open left this reservation behind, yesterday
+    yesterday = (datetime.now(UTC) - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    fresh = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    (tmp_path / "usage.jsonl.open").write_text(
+        json.dumps({"id": "old", "timestamp": yesterday, "provider": "anthropic", "model": "m", "purpose": "p",
+                    "cost_usd": 0.7}) + "\n"
+        + json.dumps({"id": "new", "timestamp": fresh, "provider": "anthropic", "model": "m", "purpose": "p",
+                      "cost_usd": 0.1}) + "\n")
+    log = UsageLog(tmp_path / "usage.jsonl", {"anthropic": 50.0, "typesafe": 10.0}, {"anthropic": 0.5})
+    log.reserve("anthropic", "m", "p", 0.3)  # today: 0.1 open + 0.3 fit under 0.5; yesterday's 0.7 does not count
+    lines = read_entries(tmp_path / "usage.jsonl")
+    assert lines == [{"timestamp": yesterday, "provider": "anthropic", "model": "m", "purpose": "p", "cost_usd": 0.7,
+                      "status": "abandoned", "reservation": "old"}]
+    assert "old" not in {r["id"] for r in log.open_reservations()} and len(log.open_reservations()) == 2
+    assert log.spent("anthropic") == pytest.approx(1.1)  # the overall limit still counts its worst case
+    assert log.spent_today("anthropic") == pytest.approx(0.4)
+
+
+def test_sigterm_lets_an_open_request_settle(tmp_path):
+    # the dashboard stops a slow question with SIGTERM: the finally of the open request must still run
+    script = tmp_path / "stop.py"
+    script.write_text(
+        "import sys, time\n"
+        "from checky.cli import _main\n"
+        "_main()\n"
+        "try:\n"
+        "    print('ready', flush=True)\n"
+        "    time.sleep(30)\n"
+        "finally:\n"
+        f"    open({str(tmp_path / 'settled')!r}, 'w').write('yes')\n")
+    proc = subprocess.Popen([sys.executable, str(script)], stdout=subprocess.PIPE, text=True,
+                            env={**os.environ, "CHECKY_ENV_FILE": "/nonexistent"})
+    assert proc.stdout.readline().strip() == "ready"
+    proc.send_signal(signal.SIGTERM)
+    assert proc.wait(timeout=10) == 128 + signal.SIGTERM
+    assert (tmp_path / "settled").read_text() == "yes"
+
+
+def test_a_reservation_is_counted_once_also_after_a_stop_or_a_late_answer(tmp_path):
+    old = (datetime.now(UTC) - timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    reservation = {"id": "r1", "timestamp": old, "provider": "anthropic", "model": "m", "purpose": "p", "cost_usd": 0.7}
+    log_path = tmp_path / "usage.jsonl"
+    # a stop came after the abandoned line was written and before the reservation was dropped
+    log_path.write_text(json.dumps({**{k: v for k, v in reservation.items() if k != "id"}, "status": "abandoned",
+                                    "reservation": "r1"}) + "\n")
+    (tmp_path / "usage.jsonl.open").write_text(json.dumps(reservation) + "\n")
+    log = UsageLog(log_path, {"anthropic": 50.0, "typesafe": 10.0})
+    assert log.spent("anthropic") == pytest.approx(0.7)
+    log.reserve("anthropic", "m", "p", 0.1)
+    assert len(read_entries(log_path)) == 1 and log.spent("anthropic") == pytest.approx(0.8)
+    # the request was not dead: it answers late and settles with its real cost, which replaces the worst case
+    log.settle("r1", {"timestamp": old, "provider": "anthropic", "model": "m", "purpose": "p", "cost_usd": 0.05,
+                      "status": "end_turn"})
+    assert [e["status"] for e in read_entries(log_path)] == ["end_turn"]
+    assert log.spent("anthropic") == pytest.approx(0.15)
+
+
+def test_jev_waits_no_longer_than_the_cap_whatever_the_service_asks(tmp_path):
+    from checky.llm.live import MAX_WAIT_SECONDS
+    slept: list[float] = []
+    calls = iter([httpx.Response(429, headers={"retry-after": "3601"}), httpx.Response(429, headers={"retry-after": "3601"})])
+    settings = LiveSettings(typesafe_key="k", usage_log=tmp_path / "usage.jsonl", budgets_usd={"anthropic": 1.0, "typesafe": 1.0})
+    gateway = LiveGateway(settings, jev_transport=httpx.MockTransport(lambda request: next(calls, httpx.Response(500))),
+                          sleep=slept.append)
+    gateway._jev_send(b"{}")
+    assert slept and max(slept) <= MAX_WAIT_SECONDS

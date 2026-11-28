@@ -346,7 +346,7 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
     return (
       <div className="flex flex-col gap-0.5 px-5 py-4 not-first:border-l">
         <span className="text-[13px] text-muted-foreground">{title}</span>
-        <span className="font-mono text-[22px] leading-tight font-semibold tabular-nums">{n !== null ? formatInt(n) : "?"}</span>
+        <span className="text-[22px] leading-tight font-semibold tabular-nums">{n !== null ? formatInt(n) : "?"}</span>
         <span className="text-xs text-muted-foreground">changes{share !== null ? `, ${percent(share)} of those after the cutoff` : ""}</span>
         {first && last ? <span className="text-xs text-faint">{first === last ? first : `${first} to ${last}`}</span> : null}
         {n !== null && n < SMALL_GROUP ? (

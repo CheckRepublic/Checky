@@ -316,10 +316,10 @@ export default async function NotePage(props: Props) {
         }
         title={note.summary || "(no summary)"}
         meta={
-          <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 font-mono text-faint">
+          <span className="flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 gap-y-1 font-mono text-faint">
             <span>{note.id}</span>
             {note.subject.map((subject) => (
-              <span key={`${subject.type}:${subject.ref}`}>
+              <span key={`${subject.type}:${subject.ref}`} className="min-w-0 [overflow-wrap:anywhere]">
                 · {subject.type}: {subject.ref}
               </span>
             ))}

@@ -70,7 +70,7 @@ function Chart({ series, domain, changepoints, pair }: { series: TrendSeries; do
     <figure className="m-0 flex min-w-0 flex-col gap-1">
       <figcaption className="flex flex-wrap items-baseline gap-x-2">
         <span className="basis-full text-[13px] text-muted-foreground">{series.title}</span>
-        <span className="font-mono text-lg font-semibold text-foreground tabular-nums">{formatNumber(last.value)}</span>
+        <span className="text-lg font-semibold text-foreground tabular-nums">{formatNumber(last.value)}</span>
         <span className="text-xs text-muted-foreground" title={`${formatNumber(first.value)} at ${first.label}, ${formatNumber(last.value)} at ${last.label}`}>
           {relative(first.value, last.value)} since {first.label}
         </span>
@@ -88,7 +88,7 @@ function Chart({ series, domain, changepoints, pair }: { series: TrendSeries; do
         {ticks.map((tick) => (
           <g key={tick}>
             <line className="stroke-border" x1={MARGIN.left} x2={SIZE.width - MARGIN.right} y1={y(tick)} y2={y(tick)} />
-            <text className="fill-muted-foreground font-mono text-[11px]" x={MARGIN.left - 7} y={y(tick) + 3.5} textAnchor="end">
+            <text className="fill-muted-foreground text-[11px] tabular-nums" x={MARGIN.left - 7} y={y(tick) + 3.5} textAnchor="end">
               {compact(tick)}
             </text>
           </g>
@@ -98,7 +98,7 @@ function Chart({ series, domain, changepoints, pair }: { series: TrendSeries; do
           return (
             <g key={year}>
               <line className="stroke-border-strong" x1={at} x2={at} y1={bottom} y2={bottom + 4} />
-              <text className="fill-muted-foreground font-mono text-[11px]" x={at} y={bottom + 14} textAnchor="middle">
+              <text className="fill-muted-foreground text-[11px] tabular-nums" x={at} y={bottom + 14} textAnchor="middle">
                 {year}
               </text>
             </g>
@@ -191,11 +191,11 @@ export function OverTime({ repo, series, changepoints, pair }: OverTimeProps) {
               {snapshots.map((snapshot) => (
                 <tr key={snapshot.label}>
                   <td className="font-mono">{snapshot.label}</td>
-                  <td className="font-mono tabular-nums">{formatDate(snapshot.date)}</td>
+                  <td className="tabular-nums">{formatDate(snapshot.date)}</td>
                   {series.map((entry) => {
                     const point = value(entry, snapshot.label);
                     return (
-                      <td key={entry.metric} className="text-right font-mono tabular-nums">
+                      <td key={entry.metric} className="text-right tabular-nums">
                         {point ? (
                           <NoteLink repo={repo} id={point.noteId} title="Open the metric note with its trace">
                             {formatNumber(point.value)}
