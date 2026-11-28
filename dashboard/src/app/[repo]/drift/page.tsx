@@ -467,10 +467,9 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
       <div className="grid">
         {items.length === 0 ? (
           <div className={styles.full}>
-            <EmptyState title="No drift item for this pair" command="checky run">
+            <EmptyState title="No measured differences" command="checky run">
               <p>
-                The thinker drift.diff has written no note for {pair.label}. The graph below still shows the difference between the two dependency graphs, when
-                both are in the export.
+                The graph below compares the two snapshots when both dependency graphs are in the export.
               </p>
             </EmptyState>
           </div>
@@ -644,7 +643,7 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
           {apiItems.length === 0 ? (
             <p className={styles.note}>
               {apiCoverage || (surfaceBefore && surfaceAfter
-                ? "No endpoint was added, removed or moved in this pair."
+                ? "No endpoints with resolved paths were added, removed or moved in this pair."
                 : "The export holds no list of endpoints for both snapshots, so endpoints are not compared.")}
             </p>
           ) : (
