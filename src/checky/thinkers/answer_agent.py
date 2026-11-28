@@ -18,6 +18,10 @@ written so far.
 
 The scope and the cutoff (``as_of``) of a question bind the final view, also a reused one: they are
 written into every query, and a block that names a note outside them is refused (docs/adr/0183).
+
+``checky ask`` runs the agent for its own question only (the setting ``ask_question``). It keeps the other
+answers as they are and leaves the rest to the analysis, so several questions can be answered at once, each
+in a process of its own, while a round of the analysis runs (docs/adr/0280).
 """
 
 from __future__ import annotations
@@ -73,6 +77,8 @@ INTENT_KINDS = {
     "decisions": ("adr", "rule"),
     "history": ("drift.changepoint",),
 }
+# The setting of ``checky ask``: the id of its question. Its run answers only that question (docs/adr/0280).
+OWN_QUESTION = "ask_question"
 REUSE_THRESHOLD = 0.8  # Jev's probability that an existing answer fits the new question
 REUSE_CANDIDATES = 5
 CANDIDATE_LIMIT = 40
@@ -191,13 +197,21 @@ class AnswerAgent(Thinker):
         """
         questions = ctx.inputs("question")
         answers = _Answers(ctx, self.id)
-        replaced = {i for q in questions for a in answers.ever(q.id) for i in answers.stale(a)}
+        ever = [a for q in questions for a in answers.ever(q.id)]
+        replaced = {i for a in ever for i in answers.stale(a)}
         # Record the available labels even before the first answer names one.
         frames = answers.frames if any(q.payload.get("as_of") for q in questions) else {}
-        return [sorted(replaced), frames]
+        own = ctx.settings.get(OWN_QUESTION)
+        if not own:
+            return [sorted(replaced), frames]
+        # A run of checky ask: its output also depends on the answers that other questions got meanwhile, in
+        # processes of their own. With them in the input, the run after the answer takes them over, so the
+        # last of several questions asked at once leaves every answer current (docs/adr/0280).
+        return [sorted(replaced), frames, own, sorted({a.id for a in ever})]
 
     def run(self, ctx: RunContext) -> None:
         answers = _Answers(ctx, self.id)
+        own = ctx.settings.get(OWN_QUESTION)
         open_questions = []
         for question in ctx.inputs("question"):
             # the current answer first, then the ones a later answer replaced
@@ -205,6 +219,12 @@ class AnswerAgent(Thinker):
             fresh = next((a for a in written if _same_input(ctx, a) and answers.fresh(a, question)), None)
             if fresh:
                 ctx.keep(fresh)
+            elif own and question.id != own:
+                # checky ask answers only its own question. Another one is answered by the command that asked
+                # it or by the next run of the analysis; until then its current answer stays, also a stale one.
+                current = next((a for a in written if a.id in answers.own), None)
+                if current:
+                    ctx.keep(current)
             else:
                 open_questions.append(question)
         # newest first: when the token budget ends, the question just asked has its answer

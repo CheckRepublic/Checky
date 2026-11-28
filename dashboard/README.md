@@ -11,7 +11,7 @@ pnpm lint && pnpm typecheck
 ```
 
 - `CHECKY_RESULTS_DIR` sets the folder with `index.json` (default `../results`).
-- The ask server action accepts one running question per repository. `CHECKY_ASK_MIN_INTERVAL_MS` sets the minimum time between starts in the same server process (default 3000 ms). Set it to 0 to allow an immediate retry once the previous ask finishes.
+- The ask server action accepts up to four running questions per repository; a fifth one gets a message to try again. Each one runs in a command of its own and none waits for another one or for the analysis ([ADR 0280](../docs/adr/0280-a-question-never-waits-for-the-analysis.md)). `CHECKY_ASK_MIN_INTERVAL_MS` sets a minimum time between two starts for the same repository in the same server process (default 0: no minimum).
 - Navigation: `src/lib/nav.ts` defines the header links. The entry marked `search` becomes the Ask field, the others chips in the second row. Data access: `src/lib/board.ts`.
 - Styling: Tailwind v4 and shadcn/ui. The components are in `src/components/ui`; add one with `pnpm dlx shadcn@latest add <name>`. The tokens are CSS variables in `src/app/globals.css`, used as Tailwind colours (`bg-card`, `text-muted-foreground`). Light and dark theme, switched in the header (`next-themes`). Fonts are Inter and IBM Plex Mono from `src/fonts`.
 - Colour rule: blue is for interactive things only (links, buttons, focus). The author of a note is grey for deterministic, amber for LLM, dashed slate for the decision model. Data marks (bars, sparklines, score badges) are navy, `chart-1`.
@@ -61,7 +61,7 @@ The companion sets `data-checky="on"` on `<html>` while it runs, `data-checky-ex
 
 ## Ask
 
-The ask page starts the Python command on the machine of the server. The command writes the question to the board, runs `answer.agent`, writes the export again and prints one JSON object. The page shows the answer from that output, and after a reload from the export.
+The ask page starts the Python command on the machine of the server. The command writes the question to the board, runs `answer.agent` for it, writes the export again and prints one JSON object. While a round of the watcher, a run or a review works on the board, the command does not wait for it and skips the export; that round writes it. The page shows the answer from that output, and after a reload from the export.
 
 The command gets the environment of the server. Set these variables where you start the dashboard:
 

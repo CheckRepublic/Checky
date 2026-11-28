@@ -9,7 +9,8 @@ from __future__ import annotations
 import gzip
 import json
 import sqlite3
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -160,6 +161,7 @@ class Board:
         self._attachment_cache: dict[str, Any] = {}
         self._current_ids: set[str] | None = None
         self._current_runs: set[str] | None = None
+        self._depth = 0  # open transaction() blocks: their commits wait for the outermost one
 
     def _check_schema(self) -> None:
         tables = {r["name"] for r in self.db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
@@ -179,6 +181,48 @@ class Board:
     def close(self) -> None:
         self.db.commit()
         self.db.close()
+
+    # ---- transactions ----
+    # Several processes write one board: the watcher, a run or a review, and every question (docs/adr/0280).
+    # SQLite in WAL mode lets them read side by side and write one at a time. A write therefore never stays
+    # open across a model call: start_run commits the row of a run before its thinker works, and the gate
+    # writes the output of the run in one short transaction after the thinker is done.
+
+    @contextmanager
+    def transaction(self) -> Iterator[None]:
+        """One write transaction around a read-modify-write. Other writers wait for it (busy_timeout), the
+        commits of the methods inside wait for its end, and an error or a stop by a signal rolls it back."""
+        if self._depth == 0 and not self.db.in_transaction:
+            self.db.execute("BEGIN IMMEDIATE")
+        self._depth += 1
+        try:
+            yield
+        except BaseException:
+            self._depth -= 1
+            if self._depth == 0:
+                self.db.rollback()
+                self._current_ids = self._current_runs = None
+            raise
+        self._depth -= 1
+        self._commit()
+
+    @contextmanager
+    def snapshot(self) -> Iterator[None]:
+        """Reads that see one state of the board, also while another process writes, as the export needs."""
+        if self.db.in_transaction:
+            yield  # this connection writes: its reads see one state already
+            return
+        self.db.execute("BEGIN")
+        self._current_ids = self._current_runs = None
+        try:
+            yield
+        finally:
+            self.db.commit()
+            self._current_ids = self._current_runs = None
+
+    def _commit(self) -> None:
+        if self._depth == 0:
+            self.db.commit()
 
     # ---- writing (used by the write gate and the runner only) ----
 
@@ -243,7 +287,7 @@ class Board:
             partial.replace(target)  # only a complete file gets the final name
 
     def commit(self) -> None:
-        self.db.commit()
+        self._commit()
 
     # ---- runs ----
 
@@ -257,6 +301,11 @@ class Board:
         return row["id"] if row else None
 
     def start_run(self, run: dict[str, Any]) -> None:
+        """Record a run as running and commit it, so no write stays open while the thinker works."""
+        with self.transaction():
+            self._start_run(run)
+
+    def _start_run(self, run: dict[str, Any]) -> None:
         seq = self.db.execute("SELECT COALESCE(MAX(seq), 0) + 1 AS s FROM runs").fetchone()["s"]
         # A retry of a failed, skipped or partial run starts clean. The earlier attempt stays as its own
         # row, because its tokens and cost were spent. A partial attempt wrote notes and relations: they
@@ -291,15 +340,15 @@ class Board:
                 fields[key] = canonical(fields[key])
         sets = ", ".join(f"{k}=?" for k in fields)
         self.db.execute(f"UPDATE runs SET {sets} WHERE id=?", (*fields.values(), run_id))
-        self.db.commit()
         self._current_ids = self._current_runs = None
+        self._commit()
 
     def select_run(self, run_id: str) -> None:
         """Make an earlier completed run the current one of its thinker and frame again."""
-        seq = self.db.execute("SELECT COALESCE(MAX(seq), 0) + 1 AS s FROM runs").fetchone()["s"]
-        self.db.execute("UPDATE runs SET seq=? WHERE id=?", (seq, run_id))
-        self.db.commit()
-        self._current_ids = self._current_runs = None
+        with self.transaction():
+            seq = self.db.execute("SELECT COALESCE(MAX(seq), 0) + 1 AS s FROM runs").fetchone()["s"]
+            self.db.execute("UPDATE runs SET seq=? WHERE id=?", (seq, run_id))
+            self._current_ids = self._current_runs = None
 
     def current_run(self, thinker: str, frame_key: str) -> dict[str, Any] | None:
         row = self.db.execute(
@@ -342,15 +391,15 @@ class Board:
             left.difference_update(held)
             if not left:
                 break
-        self.db.commit()
+        self._commit()
 
     def run_has_relations(self, run_id: str) -> bool:
         return self.db.execute("SELECT 1 FROM run_relations WHERE run_id=? LIMIT 1", (run_id,)).fetchone() is not None
 
     def set_meta(self, key: str, value: Any) -> None:
         self.db.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", (key, canonical(value)))
-        self.db.commit()
         self._current_ids = self._current_runs = None
+        self._commit()
 
     def get_meta(self, key: str) -> Any:
         row = self.db.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()

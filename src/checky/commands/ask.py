@@ -2,8 +2,12 @@
 
 The dashboard calls this command with ``--json`` and renders the answer. The question is a
 note like every other. It goes through the write gate, under a run of its own, so the board
-records who wrote it. Then the runner runs answer.agent, which answers every question that
-has no fresh answer.
+records who wrote it. Then the runner runs answer.agent for this question.
+
+A question never waits for the analysis (docs/adr/0280). It does not take the board lock that
+run, export, review and watch share: it writes through short SQLite transactions beside them, and
+several questions run at once. It writes the export only when that lock is free, because an export
+in the middle of a round would show half an analysis.
 """
 
 from __future__ import annotations
@@ -19,13 +23,14 @@ from typing import Any
 import typer
 
 from checky.board.gate import WriteGate
-from checky.board.lock import board_lock, lock_path
+from checky.board.lock import board_lock_if_free
 from checky.board.model import Frame, Note, content_hash, subject
 from checky.board.store import Board, BoardOutdated
 from checky.config import RepoConfig, board_path, load_repo
 from checky.export import export_board
 from checky.llm.gateway import ModelUnavailable, build_gateway
 from checky.runner.runner import CatalogError, Runner, discover, now_iso
+from checky.thinkers.answer_agent import OWN_QUESTION
 from checky.views import run_query
 
 ASK_THINKER = "ask.cli"
@@ -40,8 +45,16 @@ def write_question(cfg: RepoConfig, board: Board, text: str, *, persona: str = "
     """Write the question through the gate and record the run. Returns (note, reason it was refused).
 
     Current notes are the output of the last run per thinker. So each run of ``ask.cli`` keeps the
-    typed questions of the run before it: its output is the earlier questions plus the new one.
+    typed questions of the run before it: its output is the earlier questions plus the new one. One
+    transaction holds that step together, so two questions asked at once both stay current.
     """
+    with board.transaction():
+        return _write_question(cfg, board, text, persona=persona, scope=scope, as_of=as_of, saved=saved,
+                               owner=owner)
+
+
+def _write_question(cfg: RepoConfig, board: Board, text: str, *, persona: str, scope: str, as_of: str | None,
+                    saved: bool, owner: str) -> tuple[Note | None, str | None]:
     now = now_iso()  # a question is an event: it happens when it is asked
     payload = {"text": text, "persona": persona, "scope": scope, "as_of": as_of, "intent": "question", "saved": saved}
     if owner:  # the login of the public dashboard that asked it (docs/adr/0228)
@@ -78,8 +91,11 @@ def ask(cfg: RepoConfig, board: Board, text: str, *, persona: str = "", scope: s
         return out, []
     out["question"] = question.to_json()
     try:
+        # Only this question: other open questions belong to their own commands or to the analysis. The runner
+        # runs the agent a second time after the answer, without a model, to take over the answers that other
+        # questions got meanwhile.
         runner = Runner(cfg, board, gateway=build_gateway(llm), thinkers=discover(), only={AGENT},
-                        log=lambda _line: None, use_recorded_frames=True)
+                        log=lambda _line: None, use_recorded_frames=True, settings={OWN_QUESTION: question.id})
     except (CatalogError, ModelUnavailable, FileNotFoundError) as err:
         out["error"] = str(err)
         return out, []
@@ -87,12 +103,16 @@ def ask(cfg: RepoConfig, board: Board, text: str, *, persona: str = "", scope: s
     for key in out["usage"]:
         out["usage"][key] = round(sum(line[key] for line in lines), 6)
     current = board.current_note_ids()
-    answers = [n for n in board.get_many(r.src for r in board.incoming(question.id, "answers")) if n.id in current]
+    written = [n for n in board.get_many(r.src for r in board.incoming(question.id, "answers", current_only=False))
+               if n.thinker == AGENT]
+    # The current answer. When a run for another question became current just now without it, the answer is
+    # still this one: the next run of the agent takes it over.
+    answers = [n for n in written if n.id in current] or written
     if not answers:
         out["error"] = _why_no_answer(board, lines)
         return out, runner.frames
     answer = answers[-1]
-    relations = board.outgoing(answer.id)
+    relations = board.outgoing(answer.id, current_only=answer.id in current)
     out["answer"] = answer.to_json()
     if answer.payload.get("error"):  # the note that remembers a question without an answer (docs/adr/0182)
         out["error"] = answer.payload["error"]
@@ -104,8 +124,9 @@ def ask(cfg: RepoConfig, board: Board, text: str, *, persona: str = "", scope: s
 def _why_no_answer(board: Board, lines: list[dict[str, Any]]) -> str:
     if not lines:
         return f"{AGENT} did not run"
-    if lines[-1]["error"]:
-        return f"{AGENT} {lines[-1]['status']}: {lines[-1]['error'].splitlines()[0]}"
+    failed = [line for line in lines if line["error"]]
+    if failed:
+        return f"{AGENT} {failed[-1]['status']}: {failed[-1]['error'].splitlines()[0]}"
     rejected = [r for run in board.runs() if run["thinker"] == AGENT for r in run["rejected"]]
     return rejected[-1]["reason"] if rejected else f"{AGENT} wrote no answer"
 
@@ -161,7 +182,8 @@ def register(app: typer.Typer) -> None:
         as_json: bool = typer.Option(False, "--json", help="Print one JSON object and nothing else."),
         llm: str | None = typer.Option(None, help="off | fake | live. Default: live when a key is set, else off."),
         board: Path | None = typer.Option(None, help="Board file. Default: <data dir>/boards/<repo>.sqlite"),
-        export: bool = typer.Option(True, help="Write results/<repo>/ again, so a reload shows the answer."),
+        export: bool = typer.Option(True, help="Write results/<repo>/ again, so a reload shows the answer. Skipped "
+                                    "while another command works on the board: it writes the export itself."),
         owner: str = typer.Option("", help="Login id of the public dashboard that asks; stored with the question."),
     ) -> None:
         """Ask a question about a repository. The answer is a view built from notes on the board."""
@@ -179,17 +201,25 @@ def register(app: typer.Typer) -> None:
             except ValueError as err:
                 raise typer.BadParameter("--as-of must be a valid date, YYYY-MM-DD or YYYY-MM-DDTHH:MM:SSZ") from err
         path = board or board_path(cfg.name)
-        if not lock_path(path).is_file():
-            # A missing or incomplete board must not leave even a lock file behind.
-            _require_analysis(cfg, path)
-        with board_lock(path, lambda: typer.echo(f"Waiting for another command on {cfg.name}.", err=True)):
-            _require_analysis(cfg, path)
-            with closing(Board(path)) as store:
-                out, frames = ask(cfg, store, " ".join(text.split()), persona=persona or "", scope=scope, as_of=as_of,
-                                  saved=save, llm=llm, owner=owner)
-                if export and frames:
-                    export_board(cfg, store, frames)
-                if as_json:
-                    typer.echo(json.dumps(out, ensure_ascii=False))
-                else:
-                    _print_text(store, out, frames)
+        _require_analysis(cfg, path)  # before anything is written: a missing board must not get even a lock file
+        with closing(Board(path)) as store:
+            out, frames = ask(cfg, store, " ".join(text.split()), persona=persona or "", scope=scope, as_of=as_of,
+                              saved=save, llm=llm, owner=owner)
+            if export and frames:
+                _export_unless_busy(cfg, store, frames, path)
+            if as_json:
+                typer.echo(json.dumps(out, ensure_ascii=False))
+            else:
+                _print_text(store, out, frames)
+
+
+def _export_unless_busy(cfg: RepoConfig, store: Board, frames: list[Frame], path: Path) -> None:
+    """Write results/<repo>/ again when no other command works on the board. A round of run, review or watch
+    may be in its middle, with half of the thinkers done. That command writes the export at its end, or the
+    next round of the watcher does. The question does not wait for either (docs/adr/0280)."""
+    with board_lock_if_free(path) as free:
+        if free:
+            export_board(cfg, store, frames)
+        else:
+            typer.echo(f"Export skipped: another command works on {cfg.name} now. checky watch writes the export "
+                       f"with its next round, or run checky export {cfg.name}.", err=True)
