@@ -133,13 +133,13 @@ def _owners(data: Prepared, exists: set[int], commits_by_sha: dict[str, tuple[st
 
 class HistoryChurn(Thinker):
     id = "history.churn"
-    version = "1.2.0"
+    version = "1.3.0"
     type = "deterministic"
     level = 1
     stage = 2
     frame = "snapshot"
     detail = "all"
-    consumes = needs("git.commit") + optional("repo.snapshot")
+    consumes = needs("repo.snapshot") + optional("git.commit")
     produces = ("history.churn", "history.cochange", "history.ownership")
 
     def fingerprint(self, ctx: RunContext) -> Any:

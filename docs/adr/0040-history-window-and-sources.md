@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Refined by 0190.
+Accepted. Refined by 0190 and 0191.
 
 ## Date
 
@@ -34,8 +34,8 @@ list at most 300 files, and Artemis moved most of its files in 2024 and 2025.
 - The commit notes are turned into a sorted list with numbered paths once per run of the
   program. Every snapshot walks the same list.
 - The churn note names every commit of its window as a source. In an empty window it uses the
-  corresponding optional repo.snapshot input. The co-change and ownership notes name the churn
-  note as their source. The runner still needs at least one git.commit note on the board.
+  corresponding repo.snapshot input, which is required. Commit notes are optional. The
+  co-change and ownership notes name the churn note as their source.
 - The churn attachment also has the commits per module, each commit once. `metric.change` needs
   this number and cannot get it from the rows per file.
 

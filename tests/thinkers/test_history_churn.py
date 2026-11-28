@@ -11,6 +11,7 @@ from tests.thinkers.stage2_support import (
     STOCK_REPORT,
     clone_with_commit,
     config,
+    metric,
     one,
     run_stage2,
 )
@@ -118,8 +119,6 @@ def test_commit_notes_are_prepared_once_for_all_snapshots(shop, tmp_path, monkey
 
 
 def test_snapshot_before_window_gets_metrics_and_empty_history(shop, tmp_path):
-    from tests.thinkers.stage2_support import metric
-
     cfg = config(shop)
     cfg.history_since = "2026-01-01"
     board, runner = run_stage2(cfg, tmp_path / "b.sqlite", only=HISTORY | {"metric.change"})
@@ -131,6 +130,23 @@ def test_snapshot_before_window_gets_metrics_and_empty_history(shop, tmp_path):
     assert board.attachment(metric(board, runner, "t0", "file.loc"))["rows"][ORDER_SERVICE] > 0
     assert board.attachment(metric(board, runner, "t0", "file.complexity"))["rows"][ORDER_SERVICE] > 0
     assert board.attachment(metric(board, runner, "t0", "file.churn_12m"))["rows"][ORDER_SERVICE] == 0
+    board.close()
+
+
+def test_no_commit_notes_still_give_empty_history_and_code_metrics(shop, tmp_path):
+    cfg = config(shop)
+    cfg.history_since = "2027-01-01"
+    board, runner = run_stage2(cfg, tmp_path / "b.sqlite", only=HISTORY | {"metric.change"})
+    assert not board.notes("git.commit")
+    for label in ("t0", "head"):
+        churn = one(board, runner, "history.churn", label)
+        assert churn.payload["commits"] == 0
+        assert board.attachment(churn) == {"files": {}, "modules": {}}
+        assert board.attachment(one(board, runner, "history.cochange", label)) == {"pairs": []}
+        assert board.attachment(one(board, runner, "history.ownership", label)) == {"files": {}}
+        assert board.attachment(metric(board, runner, label, "file.loc"))["rows"][ORDER_SERVICE] > 0
+        assert board.attachment(metric(board, runner, label, "file.complexity"))["rows"][ORDER_SERVICE] > 0
+        assert board.attachment(metric(board, runner, label, "file.churn_12m"))["rows"][ORDER_SERVICE] == 0
     board.close()
 
 
