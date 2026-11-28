@@ -55,6 +55,7 @@ at it. `pair`: once per pair of snapshots (`t0..head`), sees both snapshots, the
 | `ctx.note(kind, summary, subject, payload, **fields)` | build a note, `valid_from` defaults to the frame's commit date |
 | `ctx.emit(note, sources=None, pack=None)` | hand a note to the write gate, returns it with its id, or `None` when the schema check failed |
 | `ctx.relate(src, dst, type, selector="", confidence=None)` | add a relation |
+| `ctx.keep(note)` | carry one of the thinker's own earlier notes over unchanged, so it stays current without new work |
 | `ctx.reject(what, reason)` | record something the thinker refused itself |
 | `ctx.read_file(path, commit=None)` / `ctx.git` | file content and Git access without a checkout |
 | `ctx.repo` | the repo configuration (`module_of(path)`, `role_of(path)`, `limit(key, default)`) |
@@ -72,6 +73,8 @@ at it. `pair`: once per pair of snapshots (`t0..head`), sees both snapshots, the
 - A `finding.candidate` needs a `finding_key`: `<detector>:<subject refs sorted and joined with |>`.
 - Ids are content hashes. The same input must give the same notes: sort everything, no clocks, no random numbers.
 - Large structures are one note with an `attachment`, not one note per element.
+- A view shows the current notes: the output of the last completed run per thinker and frame, plus every event.
+  A thinker that works item by item re-emits or keeps (`ctx.keep`) what is still valid, otherwise it drops out.
 - The kinds a thinker reads and writes must not form a cycle. `uv run checky catalog` checks this.
 
 ## Subjects

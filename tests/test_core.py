@@ -177,3 +177,46 @@ def test_relevance_is_a_read_function():
     assert relevance(make("rule", ALWAYS, status="superseded"), "2026-11-28T00:00:00Z") == 0.0
     old = make("ci.run", "2026-01-01T00:00:00Z")
     assert [n for _, n in rank_by_relevance([old, run, rule], "2026-11-01T00:00:00Z")] == [rule, run, old]
+
+
+class Tally(Thinker):
+    """Emits one metric per persona and keeps the notes it already made for unchanged personas."""
+
+    id, level, stage, frame = "t.tally", 2, 1, "repo"
+    consumes, produces = needs("persona"), ("metric.value",)
+    calls = 0
+
+    def run(self, ctx):
+        for persona in ctx.inputs("persona"):
+            old = [n for n in ctx.board.get_many(r.src for r in ctx.board.incoming(persona.id, "derived_from"))
+                   if n.thinker == self.id]
+            if old:
+                ctx.keep(old[0])
+                continue
+            Tally.calls += 1
+            ctx.emit(Note(kind="metric.value", summary=f"Tally for {persona.payload['persona_id']}",
+                          subject=persona.subject, valid_from=ALWAYS,
+                          payload={"metric": "repo.files", "scope": "repo", "value": 1}), sources=[persona])
+
+
+def test_keep_carries_notes_over_and_events_stay_current(shop_config, board):
+    class Feed(FeedPersona):
+        id = "t.feed2"
+        extra = False
+
+        def fingerprint(self, ctx):
+            return Feed.extra
+
+        def run(self, ctx):
+            for pid in ("cto", "developer") + (("architect",) if Feed.extra else ()):
+                ctx.emit(persona_note(pid))
+            ctx.emit(Note(kind="question", summary="Question: why?", subject=[subject("persona", "cto")],
+                          payload={"text": "why?" if not Feed.extra else "why now?"}, valid_from="2026-11-01T00:00:00Z"))
+
+    Tally.calls = 0
+    Runner(shop_config, board, gateway=FakeGateway(), thinkers=[Feed(), Tally()], log=lambda _m: None).run()
+    assert Tally.calls == 2 and len(board.notes("metric.value")) == 2
+    Feed.extra = True
+    Runner(shop_config, board, gateway=FakeGateway(), thinkers=[Feed(), Tally()], log=lambda _m: None).run()
+    assert Tally.calls == 3 and len(board.notes("metric.value")) == 3  # two kept, one new
+    assert len(board.notes("question")) == 2  # the first question is an event and stays current

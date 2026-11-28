@@ -201,9 +201,10 @@ class Runner:
         self.board.finish_run(
             run_id, status=status, finished_at=now_iso(), input_tokens=ctx.input_tokens,
             output_tokens=ctx.output_tokens, cost_usd=round(ctx.cost_usd, 6),
-            model=",".join(sorted(ctx.models_used)) or None, output_ids=sorted(n.id for n in accepted),
+            model=",".join(sorted(ctx.models_used)) or None,
+            output_ids=sorted({n.id for n in accepted} | (set(ctx.kept) if status == "done" else set())),
             rejected=[r.to_json() for r in rejected], error=error)
-        line = {"thinker": thinker.id, "frame": frame.label, "status": status, "notes": len(accepted),
+        line = {"thinker": thinker.id, "frame": frame.label, "status": status, "notes": len(accepted) + len(ctx.kept),
                 "rejected": len(rejected), "seconds": round(time.monotonic() - t0, 2),
                 "input_tokens": ctx.input_tokens, "output_tokens": ctx.output_tokens,
                 "cost_usd": round(ctx.cost_usd, 6), "error": error}

@@ -136,6 +136,7 @@ class RunContext:
         self.models = BoundModels(gateway, self)
         self._board, self._gate, self._inputs, self._log = board, gate, inputs, log
         self.notes: list[Note] = []
+        self.kept: list[str] = []
         self.relations: list[Relation] = []
         self.packs: dict[str, list[str]] = {}
         self.rejected: list[Rejection] = []
@@ -205,6 +206,18 @@ class RunContext:
                 self.relate(note, src, "derived_from")
         if pack is not None:
             self.packs[note.id] = sorted({p if isinstance(p, str) else p.id for p in pack})
+        return note
+
+    def keep(self, note: Note) -> Note:
+        """Carry a note of an earlier run of this thinker over unchanged, so it stays current.
+
+        Use it when the part of the input a note was made from has not changed, for example a
+        judgment whose finding and evidence are the same as before. The model is not asked again.
+        """
+        if note.thinker != self.thinker.id or not note.id:
+            raise ValueError("a thinker can only keep its own notes")
+        if note.id not in self.kept:
+            self.kept.append(note.id)
         return note
 
     def relate(self, src: Note | str, dst: Note | str, type_: str, selector: str = "",

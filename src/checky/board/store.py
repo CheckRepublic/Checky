@@ -160,6 +160,7 @@ class Board:
         )
         if cur.rowcount == 0:
             return False
+        self._current_ids = None
         self.db.executemany(
             "INSERT OR IGNORE INTO note_subjects (note_id, type, ref) VALUES (?, ?, ?)",
             [(note.id, s["type"], s["ref"]) for s in note.subject],
@@ -248,6 +249,8 @@ class Board:
             for row in self.db.execute("SELECT id, output_ids FROM runs WHERE status='done'"):
                 if row["id"] in current:
                     ids.update(json.loads(row["output_ids"]))
+            # an event happened once and stays: it fades through relevance, not through later runs
+            ids.update(row["id"] for row in self.db.execute("SELECT id FROM notes WHERE time_model='event'"))
             self._current_ids = ids
         return self._current_ids
 
