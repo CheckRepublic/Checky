@@ -1,0 +1,267 @@
+"""What a thinker is and what it gets when it runs.
+
+A thinker gets notes and gives back notes and relations. It never writes to the board
+itself, knows no other thinker and has no memory except the board.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from typing import Any, ClassVar
+
+from checky.board.gate import WriteGate
+from checky.board.model import ALWAYS, Frame, Note, Rejection, Relation
+from checky.board.store import Board
+from checky.config import RepoConfig
+from checky.gitrepo import GitRepo
+from checky.llm.gateway import BudgetExceeded, ModelError, ModelGateway, ModelResult
+
+THINKER_TYPES = ("feeder", "deterministic", "decision_model", "llm")
+FRAME_TYPES = ("repo", "snapshot", "pair")
+AUTO_SOURCE_LIMIT = 50  # inputs of a kind with more notes than this become sources only when named
+
+
+@dataclass(frozen=True)
+class Consumes:
+    kind: str
+    optional: bool = False
+
+
+def needs(*kinds: str) -> tuple[Consumes, ...]:
+    return tuple(Consumes(k) for k in kinds)
+
+
+def optional(*kinds: str) -> tuple[Consumes, ...]:
+    return tuple(Consumes(k, optional=True) for k in kinds)
+
+
+class Thinker:
+    """Base class and manifest. One subclass per row of the catalogue, one module per subclass.
+
+    frame: "repo" runs once per repo and sees every note. "snapshot" runs once per snapshot and
+    sees the notes of that snapshot, of the repo frame and of the pairs that end at it. "pair" runs
+    once per pair of snapshots and sees both snapshots, the pair itself and the repo frame.
+    """
+
+    id: ClassVar[str] = ""
+    version: ClassVar[str] = "1.0.0"
+    type: ClassVar[str] = "deterministic"
+    level: ClassVar[int] = 1
+    stage: ClassVar[int] = 1
+    frame: ClassVar[str] = "snapshot"
+    detail: ClassVar[str] = "key"  # "key": only key snapshots and pairs. "all": also the light ones in between
+    consumes: ClassVar[tuple[Consumes, ...]] = ()
+    produces: ClassVar[tuple[str, ...]] = ()
+    trigger: ClassVar[str] = "on_new_input"  # on_new_input | schedule | on_question
+    budget_tokens: ClassVar[int] = 0  # model thinkers: tokens one run may use
+
+    def fingerprint(self, ctx: RunContext) -> Any:
+        """Anything besides the input notes that changes the result: configuration, or for a
+        feeder the state of its source. Part of the input-set hash, so a change causes a new run."""
+        return None
+
+    def run(self, ctx: RunContext) -> None:
+        raise NotImplementedError
+
+
+class ReadOnlyBoard:
+    """What a thinker may do with the board besides its declared inputs: look things up."""
+
+    def __init__(self, board: Board):
+        self._board = board
+
+    def get(self, note_id: str) -> Note | None:
+        return self._board.get(note_id)
+
+    def get_many(self, ids: Iterable[str]) -> list[Note]:
+        return self._board.get_many(ids)
+
+    def notes(self, kind: str | None = None, **kw: Any) -> list[Note]:
+        return self._board.notes(kind, **kw)
+
+    def search(self, text: str, limit: int = 20, kinds: Iterable[str] | None = None) -> list[Note]:
+        return self._board.search(text, limit, kinds)
+
+    def outgoing(self, note_id: str, type_: str | None = None, current_only: bool = True,
+                 models: str | None = None) -> list[Relation]:
+        """Relations that start at a note. ``current_only=False`` also gives those of replaced runs.
+        ``models`` keeps only what runs with this model identity (``ctx.models.identity``) stated."""
+        return self._board.outgoing(note_id, type_, current_only, models=models)
+
+    def incoming(self, note_id: str, type_: str | None = None, current_only: bool = True,
+                 models: str | None = None) -> list[Relation]:
+        return self._board.incoming(note_id, type_, current_only, models=models)
+
+    def attachment(self, note: Note) -> Any:
+        return self._board.attachment(note)
+
+
+class BoundModels:
+    """The model gateway of one run. Adds usage to the run and enforces the thinker's token budget.
+
+    A call that ends in an exception after a paid attempt counts too: the exception carries the usage,
+    whether the answer was refused, the service failed on a retry, or a spending limit stopped the retry.
+    """
+
+    def __init__(self, gateway: ModelGateway, ctx: RunContext):
+        self._gateway, self._ctx = gateway, ctx
+        self.mode = gateway.mode
+        # The mode and the models this thinker gets: part of what "same input" means for a model. The runner
+        # hashes the same value into the input set and records it with the run, so ``run_identity`` is equal.
+        self.identity = self.run_identity = gateway.identity_for(ctx.thinker.id)
+
+    def _account(self, call: Callable[[], ModelResult]) -> ModelResult:
+        try:
+            result = call()
+        except ModelError as err:
+            if err.result is not None:  # no answer came back, but an attempt was paid for
+                self._ctx.add_usage(err.result)
+            raise
+        self._ctx.add_usage(result)
+        return result
+
+    def _check_budget(self) -> None:
+        budget = self._ctx.thinker.budget_tokens
+        if budget and self._ctx.input_tokens + self._ctx.output_tokens >= budget:
+            raise BudgetExceeded(f"token budget of {self._ctx.thinker.id} reached ({budget})")
+
+    def claude(self, *, system: str, user: str, schema: dict[str, Any], fake: Callable[[], dict[str, Any]],
+               model: str | None = None, max_tokens: int = 2000, effort: str | None = None) -> ModelResult:
+        self._check_budget()
+        return self._account(
+            lambda: self._gateway.claude(purpose=self._ctx.thinker.id, system=system, user=user, schema=schema,
+                                         fake=fake, model=model, max_tokens=max_tokens, effort=effort)
+        )
+
+    def jev(self, *, state: Any, questions: dict[str, dict[str, Any]],
+            fake: Callable[[], dict[str, dict[str, Any]]]) -> ModelResult:
+        self._check_budget()
+        return self._account(
+            lambda: self._gateway.jev(purpose=self._ctx.thinker.id, state=state, questions=questions, fake=fake)
+        )
+
+
+class RunContext:
+    """Everything one run of one thinker may use."""
+
+    def __init__(self, *, thinker: Thinker, repo: RepoConfig, frame: Frame, frames: list[Frame], git: GitRepo,
+                 board: Board, gate: WriteGate, gateway: ModelGateway, inputs: dict[str, list[Note]],
+                 settings: dict[str, Any], log: Callable[[str], None]):
+        self.thinker, self.repo, self.frame, self.frames, self.git = thinker, repo, frame, frames, git
+        self.board = ReadOnlyBoard(board)
+        self.settings = settings  # {"ranking": {...}} and other shared configuration
+        self.models = BoundModels(gateway, self)
+        self._board, self._gate, self._inputs, self._log = board, gate, inputs, log
+        self.notes: list[Note] = []
+        self.kept: list[str] = []
+        self.relations: list[Relation] = []
+        self.packs: dict[str, list[str]] = {}
+        self.rejected: list[Rejection] = []
+        self.input_tokens = self.output_tokens = 0
+        self.cost_usd = 0.0
+        self.models_used: set[str] = set()
+
+    # ---- reading ----
+
+    def inputs(self, kind: str, frame: str | None = None) -> list[Note]:
+        """The current notes of a consumed kind that this frame can see, sorted by id."""
+        if kind not in self._inputs:
+            raise KeyError(f"{self.thinker.id} does not declare {kind} in its manifest")
+        notes = self._inputs[kind]
+        return [n for n in notes if n.frame == frame] if frame else notes
+
+    def one(self, kind: str, frame: str | None = None) -> Note | None:
+        """The single note of a kind for this snapshot, for example its dependency graph.
+
+        Notes of the snapshot's own frame come first. Feeders run in the repo frame and mark the
+        snapshot in ``payload.commit``, so a note with the commit of this snapshot matches too.
+        """
+        notes = self.inputs(kind)
+        if frame is None and self.frame.type != "snapshot":
+            return notes[-1] if notes else None
+        key = frame or self.frame.key
+        own = [n for n in notes if n.frame == key]
+        if not own:
+            commit = self.frame.commit if frame is None else None
+            own = [n for n in notes if commit and n.payload.get("commit") == commit]
+        return own[-1] if own else None
+
+    def attachment(self, note: Note) -> Any:
+        return self._board.attachment(note)
+
+    def snapshot_frames(self) -> list[Frame]:
+        return [f for f in self.frames if f.type == "snapshot"]
+
+    def read_file(self, path: str, commit: str | None = None) -> str:
+        return self.git.read_text(commit or self.frame.commit, path)
+
+    def log(self, message: str) -> None:
+        self._log(f"  {self.thinker.id}: {message}")
+
+    # ---- writing (collected, then checked by the gate after run() returns) ----
+
+    def note(self, kind: str, summary: str, subject: list[dict[str, str]], payload: dict[str, Any], **kw: Any) -> Note:
+        """Build a note. valid_from defaults to the date of the frame's commit."""
+        kw.setdefault("valid_from", self.frame.date or ALWAYS)
+        return Note(kind=kind, summary=summary, subject=subject, payload=payload, **kw)
+
+    def emit(self, note: Note, sources: Iterable[Note | str] | None = None,
+             pack: Iterable[Note | str] | None = None) -> Note | None:
+        """Hand a note to the gate. Returns the note with its id, or None when its schema check failed.
+
+        sources: the notes this one was derived from. Leave empty and the runner uses the inputs
+        of the run (kinds with more than 50 input notes only when named here).
+        pack: model thinkers only. The evidence pack that was sent to the model for this note.
+        """
+        note.frame = self.frame.key
+        reason = self._gate.check_note(note, self.thinker.type, self.thinker.level)
+        if reason:
+            self.rejected.append(Rejection("note", reason, note.kind, note.summary[:200]))
+            return None
+        self.notes.append(note)
+        if note.level >= 1 or sources is not None:
+            for src in self._default_sources() if sources is None else sources:
+                self.relate(note, src, "derived_from")
+        if pack is not None:
+            self.packs[note.id] = sorted({p if isinstance(p, str) else p.id for p in pack})
+        return note
+
+    def keep(self, note: Note) -> Note:
+        """Carry a note of an earlier run of this thinker over unchanged, so it stays current.
+
+        Use it when the part of the input a note was made from has not changed, for example a
+        judgment whose finding and evidence are the same as before. The model is not asked again.
+        """
+        if note.thinker != self.thinker.id or not note.id:
+            raise ValueError("a thinker can only keep its own notes")
+        if note.id not in self.kept:
+            self.kept.append(note.id)
+        return note
+
+    def relate(self, src: Note | str, dst: Note | str, type_: str, selector: str = "",
+               confidence: float | None = None) -> None:
+        src_id = src if isinstance(src, str) else src.id
+        dst_id = dst if isinstance(dst, str) else dst.id
+        if src_id and dst_id and src_id != dst_id:
+            self.relations.append(Relation(src_id, dst_id, type_, selector, confidence))
+
+    def reject(self, what: str, reason: str, kind: str = "", summary: str = "") -> None:
+        """Record something the thinker itself refused, for example a model answer that failed a check."""
+        self.rejected.append(Rejection(what, reason, kind, summary[:200]))
+
+    def add_usage(self, result: ModelResult) -> None:
+        self.input_tokens += result.input_tokens
+        self.output_tokens += result.output_tokens
+        self.cost_usd += result.cost_usd
+        self.models_used.add(result.model)
+
+    def _default_sources(self) -> list[Note]:
+        out: list[Note] = []
+        for notes in self._inputs.values():
+            if len(notes) <= AUTO_SOURCE_LIMIT:
+                out.extend(notes)
+        if not out:  # only large kinds as input: then all of them are the source
+            for notes in self._inputs.values():
+                out.extend(notes)
+        return out

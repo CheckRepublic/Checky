@@ -1,0 +1,202 @@
+{
+ "kind": "judgment",
+ "notes": [
+  {
+   "confidence": 0.85,
+   "finding_key": "rule_violation:admin|exam",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_051cfd0b9510bf45",
+   "kind": "judgment",
+   "level": 3,
+   "locator": null,
+   "payload": {
+    "action": "Add the two read calls to the course module and let AdminExamResource use them.",
+    "claim": "AdminExamResource imports ExamService and ExamSession directly, which the rule admin-not-on-exam forbids.",
+    "confidence": "high",
+    "evidence": [
+     {
+      "note": "n_8ab93630c1c0574d",
+      "quote": "import demo.exam.ExamService;"
+     }
+    ],
+    "finding": "n_a50e9087f9fa47ee",
+    "impact": "Every change of the exam service can break the administration screens, and the two teams must release together.",
+    "model": "llm-large",
+    "verdict": "confirmed"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "admin",
+     "type": "module"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "The admin resource imports two exam classes. Move the two calls behind the course module.",
+   "thinker": "judge.findings",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.85,
+   "finding_key": "cycle.module:exam|lecture",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_12b62f8c16b4ad69",
+   "kind": "judgment",
+   "level": 3,
+   "locator": null,
+   "payload": {
+    "action": "Pass the lecture title into exam as a value and remove the three references.",
+    "claim": "The exam module uses the lecture module at three places, and the call in ExamService only reads the lecture title.",
+    "confidence": "high",
+    "evidence": [
+     {
+      "note": "n_b4e472b962ff0609",
+      "quote": "import demo.exam.ExamService;"
+     },
+     {
+      "note": "n_c6d3ce5c2c189c9e",
+      "quote": "String title = lectureService.findTitle(exam.getLectureId());"
+     }
+    ],
+    "finding": "n_2568af8ac139d25d",
+    "impact": "A change in lecture can break exam, so the two modules cannot be released separately.",
+    "model": "llm-large",
+    "verdict": "confirmed"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "lecture",
+     "type": "module"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "The cycle blocks separate releases of exam. Cut the edge from exam to lecture first.",
+   "thinker": "judge.findings",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.35,
+   "finding_key": "oversized_component:exam",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_377a5b4598d63675",
+   "kind": "judgment",
+   "level": 3,
+   "locator": null,
+   "payload": {
+    "action": "Check whether grading and scheduling can become two modules.",
+    "claim": "The module exam is the largest module, but the measurements do not show whether it has separable parts.",
+    "confidence": "low",
+    "evidence": [],
+    "finding": "n_e4e217d50d67cd47",
+    "impact": "If the module keeps growing, more teams will change the same module.",
+    "model": "llm-large",
+    "verdict": "needs_context"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "The size of exam alone does not show a problem. The module boundaries inside exam are not visible from the measurements.",
+   "thinker": "judge.findings",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.6,
+   "finding_key": "hotspot:src/main/java/demo/exam/ExamService.java",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_d0b7a755d58bbc3b",
+   "kind": "judgment",
+   "level": 3,
+   "locator": null,
+   "payload": {
+    "action": "Move the points of each question type into its own class and keep the late penalty in one place.",
+    "claim": "gradeSubmission decides the points for choice, text and code questions and also applies the late penalty.",
+    "confidence": "medium",
+    "evidence": [
+     {
+      "note": "n_408b6893ef1d7356",
+      "quote": "if (question.getType() == QuestionType.CHOICE) {"
+     }
+    ],
+    "finding": "n_609db02d44d97371",
+    "impact": "A new question type or a new penalty rule changes the same function, so unrelated grading rules can break each other.",
+    "model": "llm-large",
+    "verdict": "confirmed"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "ExamService mixes grading rules for three question types in one function. Split gradeSubmission by question type.",
+   "thinker": "judge.findings",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.6,
+   "finding_key": "knowledge_island:src/main/java/demo/exam/ExamService.java",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_fc17c410e94c3cb6",
+   "kind": "judgment",
+   "level": 3,
+   "locator": null,
+   "payload": {
+    "action": "Let a second person take the next two changes to ExamService.",
+    "claim": "The share of one author is 91%, but authorship of commits does not show who knows the file.",
+    "confidence": "medium",
+    "evidence": [],
+    "finding": "n_7ac902d10dfe8020",
+    "impact": "If the main author leaves, changes to grading may slow down.",
+    "model": "llm-large",
+    "verdict": "disputed"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "One author wrote most changes, but the file was reviewed by others. The finding overstates the risk.",
+   "thinker": "judge.findings",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  }
+ ]
+}

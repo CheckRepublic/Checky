@@ -1,0 +1,283 @@
+{
+ "kind": "finding.candidate",
+ "notes": [
+  {
+   "confidence": 1,
+   "finding_key": "rule_violation:search|exam",
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_3273b3271e53bf3b",
+   "kind": "finding.candidate",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "analysis_status": "analysed",
+    "category": "architecture",
+    "details": {},
+    "detector": "rule_violation",
+    "files": [],
+    "graph_selectors": [
+     "search->exam"
+    ],
+    "locations": [
+     {
+      "end": 8,
+      "path": "src/main/java/campus/search/index/ExamIndexer.java",
+      "role": "Import of the exam repository",
+      "start": 5
+     }
+    ],
+    "measures": {
+     "references": 6,
+     "rule": "search-no-exam"
+    },
+    "modules": [
+     "search",
+     "exam"
+    ],
+    "title": "search imports exam against the rule"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "search",
+     "type": "module"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "search imports exam against the rule",
+   "thinker": "detector.rules",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": "hotspot:ExamSessionService",
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_75332ffdba4c207b",
+   "kind": "finding.candidate",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "analysis_status": "analysed",
+    "category": "change_risk",
+    "details": {},
+    "detector": "hotspot",
+    "files": [],
+    "graph_selectors": [],
+    "locations": [
+     {
+      "end": 131,
+      "path": "src/main/java/campus/exam/service/ExamSessionService.java",
+      "role": "Most complex function of the hotspot",
+      "start": 120
+     }
+    ],
+    "measures": {
+     "churn_12m": 64,
+     "complexity": 211,
+     "hotspot": 0.93
+    },
+    "modules": [
+     "exam"
+    ],
+    "title": "ExamSessionService changes often and is complex"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "ExamSessionService changes often and is complex",
+   "thinker": "detector.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": "cycle.module:exam|grading",
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_801f68f381b1362a",
+   "kind": "finding.candidate",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "analysis_status": "analysed",
+    "category": "architecture",
+    "details": {},
+    "detector": "cycle.module",
+    "files": [],
+    "graph_selectors": [
+     "exam->grading",
+     "grading->exam"
+    ],
+    "locations": [
+     {
+      "end": 95,
+      "path": "src/main/java/campus/exam/service/ExamSubmissionService.java",
+      "role": "Call that closes the cycle",
+      "start": 88
+     }
+    ],
+    "measures": {
+     "modules": 2,
+     "references": 47,
+     "weakest_edge": "exam->grading",
+     "weakest_edge_references": 6
+    },
+    "modules": [
+     "exam",
+     "grading"
+    ],
+    "title": "Cycle between exam and grading"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    },
+    {
+     "ref": "grading",
+     "type": "module"
+    }
+   ],
+   "summary": "Cycle between exam and grading",
+   "thinker": "detector.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": "rule_violation:exam|grading",
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_abb6fb55498c4175",
+   "kind": "finding.candidate",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "analysis_status": "analysed",
+    "category": "architecture",
+    "details": {},
+    "detector": "rule_violation",
+    "files": [],
+    "graph_selectors": [
+     "exam->grading"
+    ],
+    "locations": [
+     {
+      "end": 14,
+      "path": "src/main/java/campus/exam/service/ExamSubmissionService.java",
+      "role": "Import of the grading service",
+      "start": 10
+     },
+     {
+      "end": 95,
+      "path": "src/main/java/campus/exam/service/ExamSubmissionService.java",
+      "role": "Call that closes the cycle",
+      "start": 88
+     }
+    ],
+    "measures": {
+     "decision": "ADR-0002",
+     "references": 6
+    },
+    "modules": [
+     "exam",
+     "grading"
+    ],
+    "title": "exam calls grading against ADR-0002"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    },
+    {
+     "ref": "grading",
+     "type": "module"
+    }
+   ],
+   "summary": "exam calls grading against ADR-0002",
+   "thinker": "detector.rules",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": "rule_violation:web|exam",
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_b9129a300ee1522f",
+   "kind": "finding.candidate",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "analysis_status": "analysed",
+    "category": "architecture",
+    "details": {},
+    "detector": "rule_violation",
+    "files": [],
+    "graph_selectors": [
+     "web->exam"
+    ],
+    "locations": [
+     {
+      "end": 8,
+      "path": "src/main/java/campus/web/ExamPageController.java",
+      "role": "Import of an internal exam package",
+      "start": 6
+     }
+    ],
+    "measures": {
+     "references": 2,
+     "rule": "module-access"
+    },
+    "modules": [
+     "web",
+     "exam"
+    ],
+    "title": "web uses internal packages of exam"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "web",
+     "type": "module"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "web uses internal packages of exam",
+   "thinker": "detector.rules",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  }
+ ]
+}

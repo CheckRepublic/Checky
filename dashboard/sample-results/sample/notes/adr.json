@@ -1,0 +1,48 @@
+{
+ "kind": "adr",
+ "notes": [
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_9330bedc967a425c",
+   "kind": "adr",
+   "level": 0,
+   "locator": {
+    "commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+    "end": 22,
+    "path": "docs/adr/0004-exam-reads-lecture-through-course.md",
+    "start": 1,
+    "url": "https://github.com/example/sample/blob/4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1/docs/adr/0004-exam-reads-lecture-through-course.md#L1-L22"
+   },
+   "payload": {
+    "adr_id": "adr-0004",
+    "adr_status": "accepted",
+    "consequences": "Course carries the lecture title in its own model.",
+    "context": "Exam and lecture are released by two teams.",
+    "date": "2024-02-05",
+    "decision": "Exam asks course for lecture data. It does not import lecture.",
+    "model": "",
+    "origin": "documented",
+    "path": "docs/adr/0004-exam-reads-lecture-through-course.md",
+    "sources": [],
+    "title": "Exam reads lecture data through course"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "adr-0004",
+     "type": "adr"
+    }
+   ],
+   "summary": "ADR 0004: exam reads lecture data through course, not through lecture",
+   "thinker": "feeder.adr",
+   "time_model": "decision",
+   "valid_from": "2024-02-05T00:00:00Z",
+   "valid_to": null
+  }
+ ]
+}

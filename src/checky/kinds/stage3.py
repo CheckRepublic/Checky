@@ -1,0 +1,148 @@
+"""Kinds of build stage 3: decisions, linked changes and drift between two snapshots."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from pydantic import Field
+
+from checky.kinds import KindSpec, Payload, register
+
+
+class Adr(Payload):
+    """An architecture decision. origin tells how far it can be trusted:
+
+    documented: a file in the repo. derived: a draft written from history, a reasoned guess.
+    confirmed: a derived one a human accepted. Only documented and confirmed decisions
+    may cause a rule violation.
+    """
+
+    adr_id: str
+    title: str
+    origin: str  # documented | derived | confirmed
+    adr_status: str = "accepted"  # accepted | superseded | proposed
+    date: str | None = None
+    context: str = ""
+    decision: str = ""
+    consequences: str = ""
+    sources: list[str] = Field(default_factory=list)  # note ids: PRs, changes, changepoints
+    path: str | None = None  # documented only
+    model: str = ""
+
+
+register(
+    KindSpec(
+        "adr", (0, 3), "decision", Adr, 3, "An architecture decision, documented or derived.",
+        text_fields=("title", "context", "decision", "consequences"), citation_fields=("sources",),
+    )
+)
+
+
+class ApiSpec(Payload):
+    """Attachment: {"endpoints": [{"method", "path", "operation_id"}]}."""
+
+    path: str
+    format: str  # openapi | other
+    endpoints: int = 0
+    commit: str = ""
+
+
+register(KindSpec("api.spec", (0,), "state", ApiSpec, 3, "An API description file in the repo.", needs_locator=True))
+
+
+class Change(Payload):
+    """One change as the team saw it: a pull request with its commits, or a lone commit."""
+
+    change_id: str  # "pr:123" or "commit:<sha12>"
+    title: str
+    pr_number: int | None = None
+    issue_numbers: list[int] = Field(default_factory=list)
+    external_refs: list[str] = Field(default_factory=list)  # for example "KAFKA-1234"
+    commits: list[str] = Field(default_factory=list)
+    authors: list[str] = Field(default_factory=list)
+    merged_at: str = ""
+    labels: list[str] = Field(default_factory=list)
+    intent: str = ""  # title and start of the PR text: what the change was meant to do
+    files: int = 0
+    modules: list[str] = Field(default_factory=list)
+    ci: dict[str, Any] = Field(default_factory=dict)  # {"runs", "failed"}
+    release: str | None = None  # first release that contains it
+
+
+register(
+    KindSpec(
+        "change", (1,), "event", Change, 3, "A change with PR, issues, commits, CI and release.",
+        half_life_days=365, export=False,
+    )
+)
+
+
+class DriftItem(Payload):
+    """One difference between two snapshots (the pair frame). A measurement, not a judgment.
+
+    type and its ``measures``:
+      new_usage: a module edge that did not exist before. {"src", "dst", "weight_after"}, subject both
+        modules, graph_selectors ["src->dst"], locations = up to 5 import lines at the later snapshot
+      edge_removed: a module edge that is gone. {"src", "dst", "weight_before"}
+      edge_weight: an edge whose weight changed clearly. {"src", "dst", "weight_before", "weight_after"}
+      edge_targets: an edge that stayed, with other imports behind it. {"src", "dst", "weight_before",
+        "weight_after", "added_count", "removed_count", "added": [{"src_file", "dst_file", "line"}],
+        "removed": [{"src_file", "dst_file"}]} (lists hold up to 5), locations = the added import lines
+      cycle_added / cycle_removed: a module cycle appeared or disappeared. {"modules": [...]}.
+        A cycle that grew has "joined": [...], one that shrank has "left": [...]
+      metric_delta: {"metric", "before", "after", "delta", "relative"}, subject module or repo.
+        Module counts also carry "share_before" and "share_after" (the module against the repo).
+        The item on repo.modules carries "added_modules" and "removed_modules"
+      hotspot_emerging: a file whose hotspot value rose strongly. {"path", "before", "after"}, and with
+        the churn table also "commits_before" and "commits_after" (commits in the twelve months before)
+      api_added / api_removed / api_changed: {"method", "path", "handler", "file", "line"}
+    direction: worse | better | neutral, read from the measurement alone (a new cycle is "worse",
+    a removed one "better", a new usage is "neutral" until a rule or decision says otherwise).
+    magnitude: relative size 0..1 within the pair, used to find changepoints.
+    """
+
+    type: str
+    title: str
+    from_commit: str
+    to_commit: str
+    direction: str = "neutral"  # worse | better | neutral
+    magnitude: float = 0.0  # relative size, used to find changepoints
+    measures: dict[str, Any] = Field(default_factory=dict)
+    modules: list[str] = Field(default_factory=list)
+    graph_selectors: list[str] = Field(default_factory=list)
+    locations: list[dict[str, Any]] = Field(default_factory=list)
+    changes: list[str] = Field(default_factory=list)  # change ids that introduced it, if known
+
+
+register(KindSpec("drift.item", (2,), "state", DriftItem, 3, "One difference between two snapshots."))
+
+
+class DriftChangepoint(Payload):
+    window_from: str
+    window_to: str
+    from_commit: str
+    to_commit: str
+    score: float
+    modules: list[str] = Field(default_factory=list)
+    items: list[str] = Field(default_factory=list)  # drift.item note ids
+    title: str = ""
+
+
+register(KindSpec("drift.changepoint", (2,), "state", DriftChangepoint, 3, "A time window with a large restructuring."))
+
+
+class DriftVerdict(Payload):
+    drift_item: str
+    verdict: str  # intended | incidental | against_goal | goal_unknown
+    confidence: float | None = None
+    basis: list[str] = Field(default_factory=list)  # note ids of changes and decisions used
+    against_derived_adr: bool = False  # deviation from a decision that is only a draft
+    model: str = ""
+
+
+register(
+    KindSpec(
+        "drift.verdict", (3,), "state", DriftVerdict, 3, "How one drift item relates to the goal.",
+        citation_fields=("basis",), reference_fields=("drift_item",),
+    )
+)

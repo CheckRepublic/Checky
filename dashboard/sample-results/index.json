@@ -1,0 +1,14 @@
+{
+  "repos": [
+    {
+      "name": "sample",
+      "display_name": "Sample",
+      "github": "example/sample"
+    },
+    {
+      "name": "sample-b",
+      "display_name": "Sample B",
+      "github": "example/campus"
+    }
+  ]
+}

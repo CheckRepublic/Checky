@@ -1,0 +1,25 @@
+import { notFound } from "next/navigation";
+
+import { SideNav } from "@/components/SideNav";
+import { TopBar } from "@/components/TopBar";
+import { getManifest, listRepos } from "@/lib/board";
+import { navFor } from "@/lib/nav";
+
+import shell from "../shell.module.css";
+
+export default async function RepoLayout(props: LayoutProps<"/[repo]">) {
+  const { repo } = await props.params;
+  const [repos, manifest] = await Promise.all([listRepos(), getManifest(repo)]);
+  // A repo from index.json without a manifest is known but has no data yet: the pages show an empty state.
+  if (!manifest && !repos.some((entry) => entry.name === repo)) notFound();
+
+  return (
+    <>
+      <TopBar repo={repo} />
+      <div className={shell.shell}>
+        <SideNav root={`/${repo}`} links={navFor(repo, manifest?.kinds ?? {})} />
+        <main className={shell.main}>{props.children}</main>
+      </div>
+    </>
+  );
+}

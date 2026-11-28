@@ -1,0 +1,185 @@
+{
+ "kind": "question",
+ "notes": [
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_574a22a3245b3e90",
+   "kind": "question",
+   "level": 0,
+   "locator": null,
+   "payload": {
+    "as_of": "2026-11-26T08:20:00Z",
+    "intent": "question",
+    "persona": "cto",
+    "saved": false,
+    "scope": "repo:sample-b",
+    "text": "Show me how the structure moved since March 2025, in numbers and as a picture."
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "cto",
+     "type": "persona"
+    },
+    {
+     "ref": "sample-b",
+     "type": "repo"
+    }
+   ],
+   "summary": "Show me how the structure moved since March 2025, in numbers and as a picture.",
+   "thinker": "feeder.questions",
+   "time_model": "event",
+   "valid_from": "2026-11-26T08:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_b007bc3fbe947f85",
+   "kind": "question",
+   "level": 0,
+   "locator": null,
+   "payload": {
+    "as_of": "2026-11-25T10:40:00Z",
+    "intent": "question",
+    "persona": "architect",
+    "saved": false,
+    "scope": "repo:sample-b",
+    "text": "Which decisions were derived from the history, and what are they based on?"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "architect",
+     "type": "persona"
+    },
+    {
+     "ref": "sample-b",
+     "type": "repo"
+    }
+   ],
+   "summary": "Which decisions were derived from the history, and what are they based on?",
+   "thinker": "feeder.questions",
+   "time_model": "event",
+   "valid_from": "2026-11-25T10:40:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_b67af1a4c2e1cf41",
+   "kind": "question",
+   "level": 0,
+   "locator": null,
+   "payload": {
+    "as_of": "2026-11-27T17:55:00Z",
+    "intent": "question",
+    "persona": "newcomer",
+    "saved": false,
+    "scope": "repo:sample-b",
+    "text": "Who owns the billing module?"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "newcomer",
+     "type": "persona"
+    },
+    {
+     "ref": "sample-b",
+     "type": "repo"
+    }
+   ],
+   "summary": "Who owns the billing module?",
+   "thinker": "feeder.questions",
+   "time_model": "event",
+   "valid_from": "2026-11-27T17:55:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_cfd1994a32b22462",
+   "kind": "question",
+   "level": 0,
+   "locator": null,
+   "payload": {
+    "as_of": "2026-11-24T14:02:00Z",
+    "intent": "question",
+    "persona": "developer",
+    "saved": false,
+    "scope": "repo:sample-b",
+    "text": "What should I fix first in exam?"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "developer",
+     "type": "persona"
+    },
+    {
+     "ref": "sample-b",
+     "type": "repo"
+    }
+   ],
+   "summary": "What should I fix first in exam?",
+   "thinker": "feeder.questions",
+   "time_model": "event",
+   "valid_from": "2026-11-24T14:02:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_f03921e660fdad6e",
+   "kind": "question",
+   "level": 0,
+   "locator": null,
+   "payload": {
+    "as_of": "2026-11-21T09:14:00Z",
+    "intent": "question",
+    "persona": "architect",
+    "saved": true,
+    "scope": "repo:sample-b",
+    "text": "Which modules started to depend on each other since March 2025?"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "architect",
+     "type": "persona"
+    },
+    {
+     "ref": "sample-b",
+     "type": "repo"
+    }
+   ],
+   "summary": "Which modules started to depend on each other since March 2025?",
+   "thinker": "feeder.questions",
+   "time_model": "event",
+   "valid_from": "2026-11-21T09:14:00Z",
+   "valid_to": null
+  }
+ ]
+}

@@ -1,0 +1,370 @@
+{
+ "kind": "finding.triage",
+ "notes": [
+  {
+   "confidence": 0.58,
+   "finding_key": "hidden_coupling:src/main/java/demo/exam/ExamService.java|src/main/webapp/app/exam/exam.service.ts",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_03560922da382767",
+   "kind": "finding.triage",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "finding": "n_f933abaee2868f71",
+    "model": "decision-small",
+    "plausible": 0.58,
+    "severity_confidence": 0.52,
+    "severity_score": 0.44
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    },
+    {
+     "ref": "client-exam",
+     "type": "module"
+    }
+   ],
+   "summary": "ExamService.java and exam.service.ts change together: plausible with probability 0.58, severity 0.44",
+   "thinker": "triage.findings",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.9,
+   "finding_key": "duplicates:src/main/java/demo/exam/ExamExportService.java|src/main/java/demo/lecture/LectureExportService.java",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_16198d20cef53f0e",
+   "kind": "finding.triage",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "finding": "n_e1f8210e7400e43a",
+    "model": "decision-small",
+    "plausible": 0.9,
+    "severity_confidence": 0.8,
+    "severity_score": 0.35
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "lecture",
+     "type": "module"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Same block in LectureExportService.java and ExamExportService.java: plausible with probability 0.90, severity 0.35",
+   "thinker": "triage.findings",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.8,
+   "finding_key": "oversized_component:exam",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_2927452ea4ff0fca",
+   "kind": "finding.triage",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "finding": "n_e4e217d50d67cd47",
+    "model": "decision-small",
+    "plausible": 0.8,
+    "severity_confidence": 0.66,
+    "severity_score": 0.5
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "exam is much larger than the other modules: plausible with probability 0.80, severity 0.50",
+   "thinker": "triage.findings",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.83,
+   "finding_key": "knowledge_island:src/main/java/demo/exam/ExamService.java",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_2a0e37279ee20dd0",
+   "kind": "finding.triage",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "finding": "n_7ac902d10dfe8020",
+    "model": "decision-small",
+    "plausible": 0.83,
+    "severity_confidence": 0.7,
+    "severity_score": 0.62
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "ExamService.java is changed by one person: plausible with probability 0.83, severity 0.62",
+   "thinker": "triage.findings",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.91,
+   "finding_key": "cycle.module:exam|lecture",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_37733de3068ed40c",
+   "kind": "finding.triage",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "finding": "n_8b2d7df8ba3f538e",
+    "model": "decision-small",
+    "plausible": 0.91,
+    "severity_confidence": 0.77,
+    "severity_score": 0.84
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "lecture",
+     "type": "module"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Cycle between lecture and exam: plausible with probability 0.91, severity 0.84",
+   "thinker": "triage.findings",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.88,
+   "finding_key": "hotspot:src/main/java/demo/course/CourseResource.java",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_72bdffe3fd59617d",
+   "kind": "finding.triage",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "finding": "n_b032afb357d993dc",
+    "model": "decision-small",
+    "plausible": 0.88,
+    "severity_confidence": 0.74,
+    "severity_score": 0.7
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "course",
+     "type": "module"
+    }
+   ],
+   "summary": "Hotspot CourseResource.java: plausible with probability 0.88, severity 0.70",
+   "thinker": "triage.findings",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.66,
+   "finding_key": "new_usage:client-exam|client-lecture",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_991cf272fb71f66b",
+   "kind": "finding.triage",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "finding": "n_c4a3aa03203b3a65",
+    "model": "decision-small",
+    "plausible": 0.66,
+    "severity_confidence": 0.5,
+    "severity_score": 0.4
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-exam",
+     "type": "module"
+    },
+    {
+     "ref": "client-lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "client-exam uses client-lecture for the first time: plausible with probability 0.66, severity 0.40",
+   "thinker": "triage.findings",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.94,
+   "finding_key": "hotspot:src/main/java/demo/exam/ExamService.java",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_9cb3077bfdc01877",
+   "kind": "finding.triage",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "finding": "n_609db02d44d97371",
+    "model": "decision-small",
+    "plausible": 0.94,
+    "severity_confidence": 0.8,
+    "severity_score": 0.81
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Hotspot ExamService.java: plausible with probability 0.94, severity 0.81",
+   "thinker": "triage.findings",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.72,
+   "finding_key": "hub:course",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_b69169c6a38fe8a5",
+   "kind": "finding.triage",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "finding": "n_0ab1a2228bbfbd56",
+    "model": "decision-small",
+    "plausible": 0.72,
+    "severity_confidence": 0.61,
+    "severity_score": 0.55
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "course",
+     "type": "module"
+    }
+   ],
+   "summary": "course is a hub: plausible with probability 0.72, severity 0.55",
+   "thinker": "triage.findings",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.97,
+   "finding_key": "rule_violation:admin|exam",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_d0525627478eca56",
+   "kind": "finding.triage",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "finding": "n_a50e9087f9fa47ee",
+    "model": "decision-small",
+    "plausible": 0.97,
+    "severity_confidence": 0.88,
+    "severity_score": 0.9
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "admin",
+     "type": "module"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "admin depends on exam against the rule admin-not-on-exam: plausible with probability 0.97, severity 0.90",
+   "thinker": "triage.findings",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.49,
+   "finding_key": "unstable_dependency:exam|lecture",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_d989650c0d8aa211",
+   "kind": "finding.triage",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "finding": "n_0b41531ff6fe8f04",
+    "model": "decision-small",
+    "plausible": 0.49,
+    "severity_confidence": 0.45,
+    "severity_score": 0.38
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    },
+    {
+     "ref": "lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "exam depends on lecture, which is less stable: plausible with probability 0.49, severity 0.38",
+   "thinker": "triage.findings",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  }
+ ]
+}

@@ -1,0 +1,1493 @@
+{
+ "kind": "metric.value",
+ "notes": [
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:1c9e4b7a2f6d",
+   "has_attachment": false,
+   "id": "n_025ddee9d9304122",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.cycle_count",
+    "scope": "repo",
+    "unit": "",
+    "value": 1
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample-b",
+     "type": "repo"
+    }
+   ],
+   "summary": "repo.cycle_count at t0: 1",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:1c9e4b7a2f6d",
+   "has_attachment": false,
+   "id": "n_08c72cdc21692f29",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 0.67
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "legacy-report",
+     "type": "module"
+    }
+   ],
+   "summary": "module.instability of legacy-report at t0: 0.67",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_09aec8b2e778fbd6",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.modules",
+    "scope": "repo",
+    "unit": "",
+    "value": 9
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample-b",
+     "type": "repo"
+    }
+   ],
+   "summary": "repo.modules at head: 9",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_0a9fed989ec9f812",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 0.75
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "grading",
+     "type": "module"
+    }
+   ],
+   "summary": "module.instability of grading at head: 0.75",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:1c9e4b7a2f6d",
+   "has_attachment": false,
+   "id": "n_17caf85e94ee5a22",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 0.67
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "search",
+     "type": "module"
+    }
+   ],
+   "summary": "module.instability of search at t0: 0.67",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:1c9e4b7a2f6d",
+   "has_attachment": false,
+   "id": "n_1ed2094ed4e69500",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.modules",
+    "scope": "repo",
+    "unit": "",
+    "value": 9
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample-b",
+     "type": "repo"
+    }
+   ],
+   "summary": "repo.modules at t0: 9",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:1c9e4b7a2f6d",
+   "has_attachment": false,
+   "id": "n_1f649c401ea0c771",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 0.4
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "course",
+     "type": "module"
+    }
+   ],
+   "summary": "module.instability of course at t0: 0.4",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:1c9e4b7a2f6d",
+   "has_attachment": false,
+   "id": "n_26b82b1eb54f734f",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "",
+    "value": 3
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "module.fan_in of exam at t0: 3",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:1c9e4b7a2f6d",
+   "has_attachment": false,
+   "id": "n_2cd9501406dcc13c",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.files",
+    "scope": "repo",
+    "unit": "",
+    "value": 1184
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample-b",
+     "type": "repo"
+    }
+   ],
+   "summary": "repo.files at t0: 1184",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_3c681ff263126d39",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 0.75
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "search",
+     "type": "module"
+    }
+   ],
+   "summary": "module.instability of search at head: 0.75",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_42321f2ee8330743",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "",
+    "value": 3
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "module.fan_in of exam at head: 3",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_42482f0b7290a353",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "",
+    "value": 3
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "notification",
+     "type": "module"
+    }
+   ],
+   "summary": "module.fan_in of notification at head: 3",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:1c9e4b7a2f6d",
+   "has_attachment": false,
+   "id": "n_44d8969ef8b2bba9",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 0.14
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "core",
+     "type": "module"
+    }
+   ],
+   "summary": "module.instability of core at t0: 0.14",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_48f456aabd459121",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "web",
+     "type": "module"
+    }
+   ],
+   "summary": "module.fan_in of web at head: 0",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_4c39913e5c8f5f93",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.file_cycle_count",
+    "scope": "repo",
+    "unit": "",
+    "value": 9
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample-b",
+     "type": "repo"
+    }
+   ],
+   "summary": "repo.file_cycle_count at head: 9",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_4de462a50517b4ab",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.cross_module_refs",
+    "scope": "repo",
+    "unit": "",
+    "value": 446
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample-b",
+     "type": "repo"
+    }
+   ],
+   "summary": "repo.cross_module_refs at head: 446",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_6234a1b8a722ddba",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "core",
+     "type": "module"
+    }
+   ],
+   "summary": "module.instability of core at head: 0",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:1c9e4b7a2f6d",
+   "has_attachment": false,
+   "id": "n_6c071f4b259f9626",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.cross_module_refs",
+    "scope": "repo",
+    "unit": "",
+    "value": 384
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample-b",
+     "type": "repo"
+    }
+   ],
+   "summary": "repo.cross_module_refs at t0: 384",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:1c9e4b7a2f6d",
+   "has_attachment": false,
+   "id": "n_7353ee904f8bdbfb",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 0.5
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "module.instability of exam at t0: 0.5",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:1c9e4b7a2f6d",
+   "has_attachment": false,
+   "id": "n_7af90f6c22c51b1f",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "",
+    "value": 2
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "notification",
+     "type": "module"
+    }
+   ],
+   "summary": "module.fan_in of notification at t0: 2",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_7f96f706d8e6ad1e",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 0.33
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "course",
+     "type": "module"
+    }
+   ],
+   "summary": "module.instability of course at head: 0.33",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:1c9e4b7a2f6d",
+   "has_attachment": false,
+   "id": "n_8005e8b4a8bdb48c",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "",
+    "value": 1
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "grading",
+     "type": "module"
+    }
+   ],
+   "summary": "module.fan_in of grading at t0: 1",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:1c9e4b7a2f6d",
+   "has_attachment": false,
+   "id": "n_87e6ac3b21431e6b",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "web",
+     "type": "module"
+    }
+   ],
+   "summary": "module.fan_in of web at t0: 0",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:1c9e4b7a2f6d",
+   "has_attachment": false,
+   "id": "n_88474509aa5f5081",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 0.67
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "grading",
+     "type": "module"
+    }
+   ],
+   "summary": "module.instability of grading at t0: 0.67",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:1c9e4b7a2f6d",
+   "has_attachment": false,
+   "id": "n_8b5c4bb22d049512",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.file_cycle_count",
+    "scope": "repo",
+    "unit": "",
+    "value": 14
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample-b",
+     "type": "repo"
+    }
+   ],
+   "summary": "repo.file_cycle_count at t0: 14",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:1c9e4b7a2f6d",
+   "has_attachment": false,
+   "id": "n_8e460ec28058d4a4",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "",
+    "value": 2
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "auth",
+     "type": "module"
+    }
+   ],
+   "summary": "module.fan_in of auth at t0: 2",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_92d516da08ae16de",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 0.75
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "billing",
+     "type": "module"
+    }
+   ],
+   "summary": "module.instability of billing at head: 0.75",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:1c9e4b7a2f6d",
+   "has_attachment": false,
+   "id": "n_94311923ea768707",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "",
+    "value": 6
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "core",
+     "type": "module"
+    }
+   ],
+   "summary": "module.fan_in of core at t0: 6",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_945d80c9b8a0aedc",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 0.33
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "auth",
+     "type": "module"
+    }
+   ],
+   "summary": "module.instability of auth at head: 0.33",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:1c9e4b7a2f6d",
+   "has_attachment": false,
+   "id": "n_977a25c6a8fd1b2d",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 1
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "web",
+     "type": "module"
+    }
+   ],
+   "summary": "module.instability of web at t0: 1",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:1c9e4b7a2f6d",
+   "has_attachment": false,
+   "id": "n_a05dc4035233e4ae",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 0.33
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "notification",
+     "type": "module"
+    }
+   ],
+   "summary": "module.instability of notification at t0: 0.33",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:1c9e4b7a2f6d",
+   "has_attachment": false,
+   "id": "n_a0f98ba922f45266",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "",
+    "value": 1
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "legacy-report",
+     "type": "module"
+    }
+   ],
+   "summary": "module.fan_in of legacy-report at t0: 1",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_b99cdadba57d36a6",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 0.25
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "notification",
+     "type": "module"
+    }
+   ],
+   "summary": "module.instability of notification at head: 0.25",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_c182e1bea3b55a82",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "",
+    "value": 1
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "grading",
+     "type": "module"
+    }
+   ],
+   "summary": "module.fan_in of grading at head: 1",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:1c9e4b7a2f6d",
+   "has_attachment": false,
+   "id": "n_c72502e43459f21e",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "",
+    "value": 3
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "course",
+     "type": "module"
+    }
+   ],
+   "summary": "module.fan_in of course at t0: 3",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_d157036e7ad2a085",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "",
+    "value": 1
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "billing",
+     "type": "module"
+    }
+   ],
+   "summary": "module.fan_in of billing at head: 1",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_d81397d549207756",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 1
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "web",
+     "type": "module"
+    }
+   ],
+   "summary": "module.instability of web at head: 1",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_dc2640af21b5a418",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 0.57
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "module.instability of exam at head: 0.57",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_ddaf3cb4f3a6ace8",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "",
+    "value": 2
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "auth",
+     "type": "module"
+    }
+   ],
+   "summary": "module.fan_in of auth at head: 2",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_def160f087d32044",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.cycle_count",
+    "scope": "repo",
+    "unit": "",
+    "value": 1
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample-b",
+     "type": "repo"
+    }
+   ],
+   "summary": "repo.cycle_count at head: 1",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_e170ab2554bdb56b",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "",
+    "value": 4
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "course",
+     "type": "module"
+    }
+   ],
+   "summary": "module.fan_in of course at head: 4",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:1c9e4b7a2f6d",
+   "has_attachment": false,
+   "id": "n_e39c6e7de2074ebb",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 0.33
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "auth",
+     "type": "module"
+    }
+   ],
+   "summary": "module.instability of auth at t0: 0.33",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_e4e7ced2100efb41",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "",
+    "value": 1
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "search",
+     "type": "module"
+    }
+   ],
+   "summary": "module.fan_in of search at head: 1",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_e7207270d6c82f02",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "",
+    "value": 7
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "core",
+     "type": "module"
+    }
+   ],
+   "summary": "module.fan_in of core at head: 7",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:1c9e4b7a2f6d",
+   "has_attachment": false,
+   "id": "n_e7abf3d50e4d6416",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "",
+    "value": 1
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "search",
+     "type": "module"
+    }
+   ],
+   "summary": "module.fan_in of search at t0: 1",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:1c9e4b7a2f6d",
+   "has_attachment": false,
+   "id": "n_eb60213e24f3de59",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.module_edges",
+    "scope": "repo",
+    "unit": "",
+    "value": 19
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample-b",
+     "type": "repo"
+    }
+   ],
+   "summary": "repo.module_edges at t0: 19",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_fa88906652a93d00",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.module_edges",
+    "scope": "repo",
+    "unit": "",
+    "value": 22
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample-b",
+     "type": "repo"
+    }
+   ],
+   "summary": "repo.module_edges at head: 22",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_feb76e10cb43f093",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.files",
+    "scope": "repo",
+    "unit": "",
+    "value": 1562
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample-b",
+     "type": "repo"
+    }
+   ],
+   "summary": "repo.files at head: 1562",
+   "thinker": "model.metrics",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  }
+ ]
+}

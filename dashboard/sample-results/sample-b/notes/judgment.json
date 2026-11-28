@@ -1,0 +1,130 @@
+{
+ "kind": "judgment",
+ "notes": [
+  {
+   "confidence": 0.85,
+   "finding_key": "cycle.module:exam|grading",
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_00a892b6307e4e9c",
+   "kind": "judgment",
+   "level": 3,
+   "locator": null,
+   "payload": {
+    "action": "Publish a SubmissionReopened event in exam and let grading react to it.",
+    "claim": "Exam calls the grade calculator, and grading already depends on exam, so the two modules form a cycle.",
+    "confidence": "high",
+    "evidence": [
+     {
+      "note": "n_d7414f94c17d7fb6",
+      "quote": "GradeResult result = gradeCalculator.recalculate(submission);"
+     }
+    ],
+    "finding": "n_ffa3e89b087bc9f4",
+    "impact": "A change in grading can break exam and the other way round. The modules cannot be released separately.",
+    "model": "llm-large",
+    "verdict": "confirmed"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    },
+    {
+     "ref": "grading",
+     "type": "module"
+    }
+   ],
+   "summary": "Exam calls the grade calculator. Publish a SubmissionReopened event in exam and let grading react to it.",
+   "thinker": "judge.findings",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.6,
+   "finding_key": "hotspot:ExamSessionService",
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_7a5b1139195c31fc",
+   "kind": "judgment",
+   "level": 3,
+   "locator": null,
+   "payload": {
+    "action": "Move the mail call out of start() before the next feature in this class.",
+    "claim": "ExamSessionService holds session start, expiry and mail in one class and changed 64 times in twelve months.",
+    "confidence": "medium",
+    "evidence": [
+     {
+      "note": "n_96e109316da22abe",
+      "quote": "mailSender.sendStarted(session);"
+     }
+    ],
+    "finding": "n_3ac772d461475a17",
+    "impact": "Each change to sessions risks the mail and expiry logic.",
+    "model": "llm-large",
+    "verdict": "needs_context"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "ExamSessionService holds session start. Move the mail call out of start() before the next feature in this class.",
+   "thinker": "judge.findings",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.85,
+   "finding_key": "rule_violation:search|exam",
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_7d98f4dbff61bcfc",
+   "kind": "judgment",
+   "level": 3,
+   "locator": null,
+   "payload": {
+    "action": "Add an api method to exam that returns published exams only, and let the indexer use it.",
+    "claim": "The search indexer reads the exam repository, which the rule in docs/architecture/modules.md forbids.",
+    "confidence": "high",
+    "evidence": [
+     {
+      "note": "n_00fd35e372d29248",
+      "quote": "import campus.exam.repository.ExamRepository;"
+     }
+    ],
+    "finding": "n_23c323fcf81f4856",
+    "impact": "Unpublished exams can reach the search index.",
+    "model": "llm-large",
+    "verdict": "confirmed"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "search",
+     "type": "module"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "The search indexer reads the exam repository. Add an api method to exam that returns published exams only, and let the indexer use it.",
+   "thinker": "judge.findings",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  }
+ ]
+}

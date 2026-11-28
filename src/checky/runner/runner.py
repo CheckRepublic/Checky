@@ -1,0 +1,332 @@
+"""The runner: finds the thinkers, checks the catalogue, and runs one loop for all of them.
+
+Order is topological over the kinds each thinker reads and writes, ties broken by id.
+A thinker runs exactly once per input set. There is no cache: the board itself remembers
+in ``runs`` which input set a thinker has already processed.
+"""
+
+from __future__ import annotations
+
+import importlib
+import pkgutil
+import time
+import traceback
+from collections.abc import Callable
+from datetime import UTC, datetime
+from typing import Any
+
+from checky import kinds as kind_registry
+from checky.board.gate import MODEL_TYPES, WriteGate
+from checky.board.model import Frame, Note, content_hash
+from checky.board.store import Board
+from checky.config import RepoConfig, load_ranking
+from checky.gitrepo import GitRepo
+from checky.llm.gateway import BudgetExceeded, ModelGateway, ModelUnavailable, build_gateway
+from checky.runner.manifest import FRAME_TYPES, THINKER_TYPES, RunContext, Thinker
+
+
+class CatalogError(ValueError):
+    pass
+
+
+# run records that are written by a command, not by a thinker of the catalogue
+EXTERNAL_WRITERS = {"ask.cli"}
+
+
+def discover() -> list[Thinker]:
+    """One instance of every Thinker subclass in the package ``checky.thinkers``."""
+    import checky.thinkers as package
+
+    found: dict[str, Thinker] = {}
+    for info in sorted(pkgutil.iter_modules(package.__path__), key=lambda i: i.name):
+        module = importlib.import_module(f"checky.thinkers.{info.name}")
+        for value in vars(module).values():
+            if isinstance(value, type) and issubclass(value, Thinker) and value is not Thinker and value.id:
+                if value.__module__ != module.__name__:
+                    continue
+                if value.id in found:
+                    raise CatalogError(f"thinker id {value.id} defined twice")
+                found[value.id] = value()
+    return [found[k] for k in sorted(found)]
+
+
+def check_catalog(thinkers: list[Thinker], strict: bool = True,
+                  dropped: list[str] | None = None) -> list[Thinker]:
+    """Validate the manifests and return the thinkers in run order. Raises on a cycle.
+
+    strict: a thinker that needs a kind nobody writes is an error. Not strict: such a thinker is
+    left out (and named in ``dropped``), together with every thinker that then lacks an input.
+    A partial catalogue, for example an early build stage, still runs that way.
+    """
+    if not strict:
+        thinkers = list(thinkers)
+        while True:
+            written = {kind for t in thinkers for kind in t.produces}
+            missing = [t for t in thinkers if any(not c.optional and c.kind not in written for c in t.consumes)]
+            if not missing:
+                break
+            if dropped is not None:
+                dropped.extend(t.id for t in missing)
+            thinkers = [t for t in thinkers if t not in missing]
+    producers: dict[str, list[str]] = {}
+    for t in thinkers:
+        if t.type not in THINKER_TYPES or t.frame not in FRAME_TYPES:
+            raise CatalogError(f"{t.id}: unknown type or frame")
+        for kind in t.produces:
+            if kind_registry.get(kind) is None:
+                raise CatalogError(f"{t.id} produces unknown kind {kind}")
+            producers.setdefault(kind, []).append(t.id)
+    by_id = {t.id: t for t in thinkers}
+    edges: dict[str, set[str]] = {t.id: set() for t in thinkers}
+    indegree = {t.id: 0 for t in thinkers}
+    for t in thinkers:
+        for c in t.consumes:
+            if kind_registry.get(c.kind) is None:
+                raise CatalogError(f"{t.id} consumes unknown kind {c.kind}")
+            if c.kind not in producers and not c.optional:
+                raise CatalogError(f"{t.id} needs kind {c.kind}, but no thinker writes it")
+            for p in producers.get(c.kind, []):
+                if p != t.id and t.id not in edges[p]:
+                    edges[p].add(t.id)
+                    indegree[t.id] += 1
+    order: list[Thinker] = []
+    ready = sorted(i for i, d in indegree.items() if d == 0)
+    while ready:
+        current = ready.pop(0)
+        order.append(by_id[current])
+        for nxt in sorted(edges[current]):
+            indegree[nxt] -= 1
+            if indegree[nxt] == 0:
+                ready.append(nxt)
+        ready.sort()
+    if len(order) != len(thinkers):
+        stuck = sorted(i for i, d in indegree.items() if d > 0)
+        raise CatalogError(f"the note kinds form a cycle between: {', '.join(stuck)}")
+    return order
+
+
+def resolve_frames(repo: RepoConfig, git: GitRepo) -> list[Frame]:
+    """The repo frame, one frame per configured snapshot (by date), and the pairs between them."""
+    frames = [Frame("repo", "repo", "repo")]
+    snaps: list[Frame] = []
+    for snap in repo.snapshots:
+        if snap.commit:
+            sha = git.rev_parse(snap.commit)
+        elif snap.before:
+            sha = git.commit_before(snap.before, repo.default_ref)
+        else:
+            sha = git.rev_parse(snap.ref or repo.default_ref)
+        snaps.append(Frame("snapshot", f"snap:{sha[:12]}", snap.label, commit=sha, date=git.commit_date(sha),
+                           key_frame=snap.key))
+    if repo.quarterly_since and snaps:
+        # light snapshots at every quarter start: enough for metrics and drift over time
+        taken = {f.commit for f in snaps}
+        last = max(f.date or "" for f in snaps)[:10]
+        year, month = int(repo.quarterly_since[:4]), int(repo.quarterly_since[5:7])
+        month = ((month - 1) // 3) * 3 + 1
+        while f"{year:04d}-{month:02d}-01" <= last:
+            day = f"{year:04d}-{month:02d}-01"
+            try:
+                sha = git.commit_before(day, repo.default_ref)
+            except ValueError:
+                sha = ""
+            if sha and sha not in taken:
+                taken.add(sha)
+                snaps.append(Frame("snapshot", f"snap:{sha[:12]}", f"{year:04d}-{month:02d}", commit=sha,
+                                   date=git.commit_date(sha), key_frame=False))
+            month += 3
+            if month > 12:
+                year, month = year + 1, 1
+    # by date. Two snapshots of the same moment keep the order of the repo file, so "before" stays before
+    # "after" whatever their labels are (the sort is stable, quarterly snapshots come after the named ones).
+    snaps.sort(key=lambda f: f.date or "")
+    frames.extend(snaps)
+    by_label = {f.label: f for f in snaps}
+    pairs: list[tuple[Frame, Frame, bool]] = []
+    for names in repo.compare:  # the comparisons a reader asks for, for example before and after the cutoff
+        if len(names) == 2 and names[0] in by_label and names[1] in by_label:
+            pairs.append((by_label[names[0]], by_label[names[1]], True))
+    for a, b in zip(snaps, snaps[1:], strict=False):  # and every step in between, for drift over time
+        pairs.append((a, b, a.key_frame and b.key_frame and len(snaps) == 2))
+    seen: set[str] = set()
+    for a, b, key in pairs:
+        frame_key = f"pair:{a.commit[:12]}..{b.commit[:12]}"
+        if a.commit == b.commit or frame_key in seen:
+            continue
+        seen.add(frame_key)
+        frames.append(
+            Frame("pair", frame_key, f"{a.label}..{b.label}", commit=b.commit, date=b.date, commit_from=a.commit,
+                  date_from=a.date, label_from=a.label, label_to=b.label, key_frame=key)
+        )
+    return frames
+
+
+def visible_frames(frame: Frame, frames: list[Frame]) -> list[str] | None:
+    """Frame keys whose notes a run in ``frame`` may read. None means all."""
+    if frame.type == "repo":
+        return None
+    if frame.type == "snapshot":
+        return ["repo", frame.key] + [f.key for f in frames if f.type == "pair" and f.commit == frame.commit]
+    return ["repo", frame.key, f"snap:{frame.commit_from[:12]}", f"snap:{frame.commit[:12]}"]
+
+
+def now_iso() -> str:
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+class Runner:
+    def __init__(self, repo: RepoConfig, board: Board, *, gateway: ModelGateway | None = None,
+                 thinkers: list[Thinker] | None = None, max_stage: int = 5, only: set[str] | None = None,
+                 log: Callable[[str], None] = print):
+        self.repo, self.board, self.log = repo, board, log
+        self.git = GitRepo(repo.repo_path())
+        self.gateway = gateway or build_gateway()
+        self.gate = WriteGate(board)
+        self.dropped: list[str] = []
+        self.order = check_catalog(thinkers if thinkers is not None else discover(), strict=False,
+                                   dropped=self.dropped)
+        if self.dropped:
+            log(f"left out, an input kind has no writer: {', '.join(sorted(set(self.dropped)))}")
+        self.active = [t for t in self.order if t.stage <= max_stage and (only is None or t.id in only)]
+        self.frames = resolve_frames(repo, self.git)
+        self.settings: dict[str, Any] = {"ranking": load_ranking(repo)}
+        self.report: list[dict[str, Any]] = []
+
+    def run(self) -> list[dict[str, Any]]:
+        """Run until no thinker has a new input set. Returns one report line per executed run."""
+        attempted: set[str] = set()
+        # The board remembers the frames and thinkers of this analysis. Only their runs are current, and the
+        # export describes these frames. "--only" and "--max-stage" do not hide the other thinkers.
+        self.board.set_meta("frames", [f.to_json() for f in self.frames])
+        # A thinker that was left out because an input kind lost its writer is not live: its old output must go.
+        self.board.set_meta("thinkers", sorted({t.id for t in self.order} | EXTERNAL_WRITERS))
+        for _ in range(10):
+            executed = 0
+            for thinker in self.active:
+                for frame in self.frames:
+                    if frame.type != thinker.frame:
+                        continue
+                    if not frame.key_frame and thinker.detail != "all":
+                        continue
+                    executed += self._maybe_run(thinker, frame, attempted)
+            if executed == 0:
+                break
+        self.git.close()
+        return self.report
+
+    def _record_cap(self, run_id: str) -> None:
+        """The cap of findings per detector that a run worked with, kept under the id of the run. The export
+        reads it for the runs behind the findings it shows. A run that is selected again because its input
+        came back has its own entry. A run that is skipped for an unchanged input gets the configured cap:
+        the cap is part of that input (docs/adr/0224)."""
+        runs = dict((self.board.get_meta("limits") or {}).get("runs") or {})
+        runs[run_id] = self.repo.limit("max_candidates_per_detector", 40)
+        self.board.set_meta("limits", {"runs": runs})
+
+    def _gather(self, thinker: Thinker, frame: Frame) -> dict[str, list[Note]] | None:
+        visible = visible_frames(frame, self.frames)
+        inputs: dict[str, list[Note]] = {}
+        for c in thinker.consumes:
+            inputs[c.kind] = self.board.notes(c.kind, frames=visible)
+            if not inputs[c.kind] and not c.optional:
+                return None
+        return inputs
+
+    def _retire(self, thinker: Thinker, frame: Frame, attempted: set[str]) -> int:
+        """A required input is gone. What the thinker wrote for this frame before must not stay current:
+        record a completed run without output, so its earlier notes drop out of every view."""
+        current = self.board.current_run(thinker.id, frame.key)
+        if not current or not (current["output_ids"] or self.board.run_has_relations(current["id"])):
+            return 0
+        input_hash = content_hash({"thinker": thinker.id, "version": thinker.version, "frame": frame.key,
+                                   "inputs": None}, 32)
+        run_id = "r_" + content_hash([thinker.id, thinker.version, frame.key, input_hash])
+        if run_id in attempted:
+            return 0
+        attempted.add(run_id)
+        if self.board.find_done_run(thinker.id, thinker.version, frame.key, input_hash):
+            self.board.select_run(run_id)
+        else:
+            started = now_iso()
+            self.board.start_run({"id": run_id, "thinker": thinker.id, "version": thinker.version,
+                                  "type": thinker.type, "frame": frame.to_json(), "frame_key": frame.key,
+                                  "input_hash": input_hash, "input_count": 0, "started_at": started})
+            self.board.finish_run(run_id, status="done", finished_at=started, error="a required input is gone")
+        self.log(f"{thinker.id:22} {frame.label:14} retired: a required input is gone")
+        return 1
+
+    def _maybe_run(self, thinker: Thinker, frame: Frame, attempted: set[str]) -> int:
+        inputs = self._gather(thinker, frame)
+        if inputs is None:
+            return self._retire(thinker, frame, attempted)
+        ctx = RunContext(thinker=thinker, repo=self.repo, frame=frame, frames=self.frames, git=self.git,
+                         board=self.board, gate=self.gate, gateway=self.gateway, inputs=inputs,
+                         settings=self.settings, log=self.log)
+        input_ids = sorted(n.id for notes in inputs.values() for n in notes)
+        # the mode and the models this thinker would get: another model for another thinker is no new input
+        models = self.gateway.identity_for(thinker.id) if thinker.type in MODEL_TYPES else None
+        input_hash = content_hash(
+            {"thinker": thinker.id, "version": thinker.version, "frame": frame.key, "inputs": input_ids,
+             "fingerprint": thinker.fingerprint(ctx), "models": models}, 32)
+        run_id = "r_" + content_hash([thinker.id, thinker.version, frame.key, input_hash])
+        if run_id in attempted:
+            return 0
+        attempted.add(run_id)
+        if self.board.find_done_run(thinker.id, thinker.version, frame.key, input_hash):
+            # the thinker has seen this input set before: no new run, but that run is the current one again
+            if "finding.candidate" in thinker.produces:
+                # the cap is part of the input of a thinker that writes findings, so the same input is the
+                # same cap: a board that has no entry for this run yet gets one (docs/adr/0224)
+                self._record_cap(run_id)
+            current = self.board.current_run(thinker.id, frame.key)
+            if current and current["id"] != run_id:
+                self.board.select_run(run_id)
+                self.log(f"{thinker.id:22} {frame.label:14} reused an earlier run for the same input")
+                return 1
+            return 0
+        started, t0 = now_iso(), time.monotonic()
+        self.board.start_run({"id": run_id, "thinker": thinker.id, "version": thinker.version, "type": thinker.type,
+                              "frame": frame.to_json(), "frame_key": frame.key, "input_hash": input_hash,
+                              "input_count": len(input_ids), "started_at": started, "models": models})
+        status, error = "done", None
+        try:
+            thinker.run(ctx)
+        except (ModelUnavailable, BudgetExceeded) as err:
+            # The models stopped the run. What the thinker emitted and kept before that still counts:
+            # the run is partial. A run that got nowhere is skipped, and the earlier output stays.
+            produced = bool(ctx.notes or ctx.kept or ctx.relations)
+            status = "partial" if produced else "skipped"
+            error = f"stopped early: {err}" if produced or isinstance(err, BudgetExceeded) else str(err)
+        except Exception as err:  # a failing thinker must not stop the others
+            status, error = "failed", f"{type(err).__name__}: {err}\n{traceback.format_exc(limit=6)}"
+        accepted: list[Note] = []
+        rejected = list(ctx.rejected)
+        shown = status in ("done", "partial")
+        if shown:
+            result = self.gate.submit(run_id=run_id, thinker_id=thinker.id, thinker_type=thinker.type,
+                                      thinker_level=thinker.level, frame_key=frame.key, recorded_at=started,
+                                      notes=ctx.notes, relations=ctx.relations, packs=ctx.packs)
+            accepted, rejected = result.accepted, rejected + result.rejected
+        if shown and ctx.kept:
+            self.board.carry_relations(sorted(ctx.kept), thinker.id, frame.key, run_id)
+        if status == "done" and rejected and thinker.type in MODEL_TYPES:
+            # A refused answer or note is missing from the output. The input set is not processed:
+            # the next invocation runs the thinker again, and it asks only for what is missing.
+            status = "partial"
+        self.board.finish_run(
+            run_id, status=status, finished_at=now_iso(), input_tokens=ctx.input_tokens,
+            output_tokens=ctx.output_tokens, cost_usd=round(ctx.cost_usd, 6),
+            model=",".join(sorted(ctx.models_used)) or None,
+            output_ids=sorted({n.id for n in accepted} | (set(ctx.kept) if shown else set())),
+            rejected=[r.to_json() for r in rejected], error=error)
+        if shown and "finding.candidate" in thinker.produces:
+            self._record_cap(run_id)
+        line = {"thinker": thinker.id, "frame": frame.label, "status": status, "notes": len(accepted) + len(ctx.kept),
+                "rejected": len(rejected), "seconds": round(time.monotonic() - t0, 2),
+                "input_tokens": ctx.input_tokens, "output_tokens": ctx.output_tokens,
+                "cost_usd": round(ctx.cost_usd, 6), "error": error}
+        self.report.append(line)
+        tail = f" ({error.splitlines()[0]})" if error else ""
+        self.log(f"{thinker.id:22} {frame.label:14} {status:8} {len(accepted):6} notes "
+                 f"{len(rejected):3} rejected {line['seconds']:8.2f}s{tail}")
+        return 1

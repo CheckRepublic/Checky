@@ -1,0 +1,1470 @@
+{
+ "kind": "drift.item",
+ "notes": [
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_039206887dae30c4",
+   "kind": "drift.item",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "changes": [],
+    "direction": "better",
+    "from_commit": "1c9e4b7a2f6d8053b1a4c7e9d2f5a8b3c6e0d1f4",
+    "graph_selectors": [],
+    "locations": [],
+    "magnitude": 0.35,
+    "measures": {
+     "after": 0,
+     "before": 0.14,
+     "delta": -0.14,
+     "metric": "module.instability",
+     "relative": -1
+    },
+    "modules": [
+     "core"
+    ],
+    "title": "Instability of core fell from 0.14 to 0.00",
+    "to_commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "type": "metric_delta"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "core",
+     "type": "module"
+    }
+   ],
+   "summary": "Instability of core fell from 0.14 to 0.00",
+   "thinker": "drift.diff",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_0b06598918365b0d",
+   "kind": "drift.item",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "changes": [],
+    "direction": "better",
+    "from_commit": "1c9e4b7a2f6d8053b1a4c7e9d2f5a8b3c6e0d1f4",
+    "graph_selectors": [],
+    "locations": [],
+    "magnitude": 0.4,
+    "measures": {
+     "after": 9,
+     "before": 14,
+     "delta": -5,
+     "metric": "repo.file_cycle_count",
+     "relative": -0.357
+    },
+    "modules": [],
+    "title": "File cycles fell from 14 to 9",
+    "to_commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "type": "metric_delta"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample-b",
+     "type": "repo"
+    }
+   ],
+   "summary": "File cycles fell from 14 to 9",
+   "thinker": "drift.diff",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_10d6f0f1e7e9efe8",
+   "kind": "drift.item",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "changes": [
+     "pr:447"
+    ],
+    "direction": "neutral",
+    "from_commit": "1c9e4b7a2f6d8053b1a4c7e9d2f5a8b3c6e0d1f4",
+    "graph_selectors": [
+     "search->exam"
+    ],
+    "locations": [
+     {
+      "end": 8,
+      "path": "src/main/java/campus/search/index/ExamIndexer.java",
+      "role": "import of exam.repository.ExamRepository",
+      "start": 7
+     }
+    ],
+    "magnitude": 0.58,
+    "measures": {
+     "dst": "exam",
+     "src": "search",
+     "weight_after": 6
+    },
+    "modules": [
+     "search",
+     "exam"
+    ],
+    "title": "search now uses exam at 6 places",
+    "to_commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "type": "new_usage"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "search",
+     "type": "module"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "search now uses exam at 6 places",
+   "thinker": "drift.diff",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_1233b0a535d6e516",
+   "kind": "drift.item",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "changes": [],
+    "direction": "neutral",
+    "from_commit": "1c9e4b7a2f6d8053b1a4c7e9d2f5a8b3c6e0d1f4",
+    "graph_selectors": [],
+    "locations": [
+     {
+      "end": 70,
+      "path": "src/main/java/campus/exam/web/ExamAdminResource.java",
+      "role": "handler method",
+      "start": 64
+     }
+    ],
+    "magnitude": 0.25,
+    "measures": {
+     "change": "handler moved from ExamResource.update to ExamAdminResource.update",
+     "file": "src/main/java/campus/exam/web/ExamAdminResource.java",
+     "handler": "ExamAdminResource.update",
+     "line": 64,
+     "method": "PUT",
+     "path": "/api/exams/{id}"
+    },
+    "modules": [
+     "exam"
+    ],
+    "title": "Changed endpoint PUT /api/exams/{id}",
+    "to_commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "type": "api_changed"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Changed endpoint PUT /api/exams/{id}",
+   "thinker": "drift.diff",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_13038bbb84ebfb41",
+   "kind": "drift.item",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "changes": [
+     "pr:405"
+    ],
+    "direction": "neutral",
+    "from_commit": "1c9e4b7a2f6d8053b1a4c7e9d2f5a8b3c6e0d1f4",
+    "graph_selectors": [],
+    "locations": [
+     {
+      "end": 33,
+      "path": "src/main/java/campus/legacyreport/web/LegacyReportResource.java",
+      "role": "handler method",
+      "start": 27
+     }
+    ],
+    "magnitude": 0.34,
+    "measures": {
+     "file": "src/main/java/campus/legacyreport/web/LegacyReportResource.java",
+     "handler": "LegacyReportResource.export",
+     "line": 27,
+     "method": "GET",
+     "path": "/api/reports/legacy"
+    },
+    "modules": [
+     "legacy-report"
+    ],
+    "title": "Removed endpoint GET /api/reports/legacy",
+    "to_commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "type": "api_removed"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "legacy-report",
+     "type": "module"
+    }
+   ],
+   "summary": "Removed endpoint GET /api/reports/legacy",
+   "thinker": "drift.diff",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_17970a762b8c27e2",
+   "kind": "drift.item",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "changes": [
+     "pr:431"
+    ],
+    "direction": "neutral",
+    "from_commit": "1c9e4b7a2f6d8053b1a4c7e9d2f5a8b3c6e0d1f4",
+    "graph_selectors": [
+     "exam->grading"
+    ],
+    "locations": [
+     {
+      "end": 13,
+      "path": "src/main/java/campus/exam/service/ExamSubmissionService.java",
+      "role": "import of grading.service.GradeCalculator",
+      "start": 12
+     },
+     {
+      "end": 96,
+      "path": "src/main/java/campus/exam/service/ExamSubmissionService.java",
+      "role": "call that closes the cycle",
+      "start": 88
+     }
+    ],
+    "magnitude": 0.74,
+    "measures": {
+     "dst": "grading",
+     "src": "exam",
+     "weight_after": 6
+    },
+    "modules": [
+     "exam",
+     "grading"
+    ],
+    "title": "exam now uses grading at 6 places",
+    "to_commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "type": "new_usage"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    },
+    {
+     "ref": "grading",
+     "type": "module"
+    }
+   ],
+   "summary": "exam now uses grading at 6 places",
+   "thinker": "drift.diff",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_17ebe4fd7a920fe3",
+   "kind": "drift.item",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "changes": [
+     "pr:412"
+    ],
+    "direction": "neutral",
+    "from_commit": "1c9e4b7a2f6d8053b1a4c7e9d2f5a8b3c6e0d1f4",
+    "graph_selectors": [],
+    "locations": [
+     {
+      "end": 47,
+      "path": "src/main/java/campus/billing/web/InvoiceResource.java",
+      "role": "handler method",
+      "start": 41
+     }
+    ],
+    "magnitude": 0.3,
+    "measures": {
+     "file": "src/main/java/campus/billing/web/InvoiceResource.java",
+     "handler": "InvoiceResource.create",
+     "line": 41,
+     "method": "POST",
+     "path": "/api/billing/invoices"
+    },
+    "modules": [
+     "billing"
+    ],
+    "title": "New endpoint POST /api/billing/invoices",
+    "to_commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "type": "api_added"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "billing",
+     "type": "module"
+    }
+   ],
+   "summary": "New endpoint POST /api/billing/invoices",
+   "thinker": "drift.diff",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_18f3fdfe0f8e4c15",
+   "kind": "drift.item",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "changes": [],
+    "direction": "worse",
+    "from_commit": "1c9e4b7a2f6d8053b1a4c7e9d2f5a8b3c6e0d1f4",
+    "graph_selectors": [],
+    "locations": [],
+    "magnitude": 0.29,
+    "measures": {
+     "after": 0.75,
+     "before": 0.67,
+     "delta": 0.08,
+     "metric": "module.instability",
+     "relative": 0.119
+    },
+    "modules": [
+     "grading"
+    ],
+    "title": "Instability of grading rose from 0.67 to 0.75",
+    "to_commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "type": "metric_delta"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "grading",
+     "type": "module"
+    }
+   ],
+   "summary": "Instability of grading rose from 0.67 to 0.75",
+   "thinker": "drift.diff",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_2181da8c6a7af3a6",
+   "kind": "drift.item",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "changes": [],
+    "direction": "worse",
+    "from_commit": "1c9e4b7a2f6d8053b1a4c7e9d2f5a8b3c6e0d1f4",
+    "graph_selectors": [],
+    "locations": [
+     {
+      "end": 40,
+      "path": "web/src/exam/exam-page.component.ts",
+      "role": "file with the rising hotspot value",
+      "start": 1
+     }
+    ],
+    "magnitude": 0.6,
+    "measures": {
+     "after": 0.78,
+     "before": 0.35,
+     "path": "web/src/exam/exam-page.component.ts"
+    },
+    "modules": [
+     "web"
+    ],
+    "title": "exam-page.component.ts became a hotspot: 0.35 to 0.78",
+    "to_commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "type": "hotspot_emerging"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "web",
+     "type": "module"
+    }
+   ],
+   "summary": "exam-page.component.ts became a hotspot: 0.35 to 0.78",
+   "thinker": "drift.diff",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_2b29b2adb596e23f",
+   "kind": "drift.item",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "changes": [
+     "pr:405"
+    ],
+    "direction": "neutral",
+    "from_commit": "1c9e4b7a2f6d8053b1a4c7e9d2f5a8b3c6e0d1f4",
+    "graph_selectors": [
+     "legacy-report->exam"
+    ],
+    "locations": [],
+    "magnitude": 0.3,
+    "measures": {
+     "dst": "exam",
+     "src": "legacy-report",
+     "weight_before": 6
+    },
+    "modules": [
+     "legacy-report",
+     "exam"
+    ],
+    "title": "legacy-report no longer uses exam",
+    "to_commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "type": "edge_removed"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "legacy-report",
+     "type": "module"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "legacy-report no longer uses exam",
+   "thinker": "drift.diff",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_36d37519928b7789",
+   "kind": "drift.item",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "changes": [
+     "pr:412"
+    ],
+    "direction": "neutral",
+    "from_commit": "1c9e4b7a2f6d8053b1a4c7e9d2f5a8b3c6e0d1f4",
+    "graph_selectors": [],
+    "locations": [
+     {
+      "end": 64,
+      "path": "src/main/java/campus/billing/web/InvoiceResource.java",
+      "role": "handler method",
+      "start": 58
+     }
+    ],
+    "magnitude": 0.3,
+    "measures": {
+     "file": "src/main/java/campus/billing/web/InvoiceResource.java",
+     "handler": "InvoiceResource.get",
+     "line": 58,
+     "method": "GET",
+     "path": "/api/billing/invoices/{id}"
+    },
+    "modules": [
+     "billing"
+    ],
+    "title": "New endpoint GET /api/billing/invoices/{id}",
+    "to_commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "type": "api_added"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "billing",
+     "type": "module"
+    }
+   ],
+   "summary": "New endpoint GET /api/billing/invoices/{id}",
+   "thinker": "drift.diff",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_3dae2a78abf7392f",
+   "kind": "drift.item",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "changes": [
+     "pr:412"
+    ],
+    "direction": "neutral",
+    "from_commit": "1c9e4b7a2f6d8053b1a4c7e9d2f5a8b3c6e0d1f4",
+    "graph_selectors": [
+     "billing->core"
+    ],
+    "locations": [
+     {
+      "end": 6,
+      "path": "src/main/java/campus/billing/service/InvoiceService.java",
+      "role": "import of core.util.Money",
+      "start": 5
+     }
+    ],
+    "magnitude": 0.41,
+    "measures": {
+     "dst": "core",
+     "src": "billing",
+     "weight_after": 9
+    },
+    "modules": [
+     "billing",
+     "core"
+    ],
+    "title": "billing now uses core at 9 places",
+    "to_commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "type": "new_usage"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "billing",
+     "type": "module"
+    },
+    {
+     "ref": "core",
+     "type": "module"
+    }
+   ],
+   "summary": "billing now uses core at 9 places",
+   "thinker": "drift.diff",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_5dbef668281f0838",
+   "kind": "drift.item",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "changes": [
+     "pr:405"
+    ],
+    "direction": "neutral",
+    "from_commit": "1c9e4b7a2f6d8053b1a4c7e9d2f5a8b3c6e0d1f4",
+    "graph_selectors": [
+     "legacy-report->grading"
+    ],
+    "locations": [],
+    "magnitude": 0.38,
+    "measures": {
+     "dst": "grading",
+     "src": "legacy-report",
+     "weight_before": 9
+    },
+    "modules": [
+     "legacy-report",
+     "grading"
+    ],
+    "title": "legacy-report no longer uses grading",
+    "to_commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "type": "edge_removed"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "legacy-report",
+     "type": "module"
+    },
+    {
+     "ref": "grading",
+     "type": "module"
+    }
+   ],
+   "summary": "legacy-report no longer uses grading",
+   "thinker": "drift.diff",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_6246de191e9980c9",
+   "kind": "drift.item",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "changes": [],
+    "direction": "neutral",
+    "from_commit": "1c9e4b7a2f6d8053b1a4c7e9d2f5a8b3c6e0d1f4",
+    "graph_selectors": [],
+    "locations": [
+     {
+      "end": 118,
+      "path": "src/main/java/campus/exam/web/ExamSessionResource.java",
+      "role": "handler method",
+      "start": 112
+     }
+    ],
+    "magnitude": 0.34,
+    "measures": {
+     "file": "src/main/java/campus/exam/web/ExamSessionResource.java",
+     "handler": "ExamSessionResource.deleteAll",
+     "line": 112,
+     "method": "DELETE",
+     "path": "/api/exams/{id}/sessions"
+    },
+    "modules": [
+     "exam"
+    ],
+    "title": "Removed endpoint DELETE /api/exams/{id}/sessions",
+    "to_commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "type": "api_removed"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Removed endpoint DELETE /api/exams/{id}/sessions",
+   "thinker": "drift.diff",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_646985534c1038c0",
+   "kind": "drift.item",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "changes": [
+     "pr:412"
+    ],
+    "direction": "neutral",
+    "from_commit": "1c9e4b7a2f6d8053b1a4c7e9d2f5a8b3c6e0d1f4",
+    "graph_selectors": [
+     "billing->course"
+    ],
+    "locations": [
+     {
+      "end": 8,
+      "path": "src/main/java/campus/billing/service/CourseFeeService.java",
+      "role": "import of course.api.CourseApi",
+      "start": 8
+     }
+    ],
+    "magnitude": 0.2,
+    "measures": {
+     "dst": "course",
+     "src": "billing",
+     "weight_after": 3
+    },
+    "modules": [
+     "billing",
+     "course"
+    ],
+    "title": "billing now uses course at 3 places",
+    "to_commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "type": "new_usage"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "billing",
+     "type": "module"
+    },
+    {
+     "ref": "course",
+     "type": "module"
+    }
+   ],
+   "summary": "billing now uses course at 3 places",
+   "thinker": "drift.diff",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_6a52183561136a8c",
+   "kind": "drift.item",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "changes": [],
+    "direction": "worse",
+    "from_commit": "1c9e4b7a2f6d8053b1a4c7e9d2f5a8b3c6e0d1f4",
+    "graph_selectors": [],
+    "locations": [
+     {
+      "end": 40,
+      "path": "src/main/java/campus/grading/service/GradeCalculator.java",
+      "role": "file with the rising hotspot value",
+      "start": 1
+     }
+    ],
+    "magnitude": 0.77,
+    "measures": {
+     "after": 0.81,
+     "before": 0.22,
+     "path": "src/main/java/campus/grading/service/GradeCalculator.java"
+    },
+    "modules": [
+     "grading"
+    ],
+    "title": "GradeCalculator.java became a hotspot: 0.22 to 0.81",
+    "to_commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "type": "hotspot_emerging"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "grading",
+     "type": "module"
+    }
+   ],
+   "summary": "GradeCalculator.java became a hotspot: 0.22 to 0.81",
+   "thinker": "drift.diff",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_8749150c8e441a80",
+   "kind": "drift.item",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "changes": [],
+    "direction": "worse",
+    "from_commit": "1c9e4b7a2f6d8053b1a4c7e9d2f5a8b3c6e0d1f4",
+    "graph_selectors": [],
+    "locations": [
+     {
+      "end": 40,
+      "path": "src/main/java/campus/exam/service/ExamSessionService.java",
+      "role": "file with the rising hotspot value",
+      "start": 1
+     }
+    ],
+    "magnitude": 0.81,
+    "measures": {
+     "after": 0.93,
+     "before": 0.41,
+     "path": "src/main/java/campus/exam/service/ExamSessionService.java"
+    },
+    "modules": [
+     "exam"
+    ],
+    "title": "ExamSessionService.java became a hotspot: 0.41 to 0.93",
+    "to_commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "type": "hotspot_emerging"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "ExamSessionService.java became a hotspot: 0.41 to 0.93",
+   "thinker": "drift.diff",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_8d5d78f093a1c9d6",
+   "kind": "drift.item",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "changes": [
+     "pr:431"
+    ],
+    "direction": "worse",
+    "from_commit": "1c9e4b7a2f6d8053b1a4c7e9d2f5a8b3c6e0d1f4",
+    "graph_selectors": [
+     "exam->grading",
+     "grading->exam"
+    ],
+    "locations": [
+     {
+      "end": 96,
+      "path": "src/main/java/campus/exam/service/ExamSubmissionService.java",
+      "role": "call that closes the cycle",
+      "start": 88
+     }
+    ],
+    "magnitude": 0.88,
+    "measures": {
+     "modules": [
+      "exam",
+      "grading"
+     ]
+    },
+    "modules": [
+     "exam",
+     "grading"
+    ],
+    "title": "New cycle between exam and grading",
+    "to_commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "type": "cycle_added"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    },
+    {
+     "ref": "grading",
+     "type": "module"
+    }
+   ],
+   "summary": "New cycle between exam and grading",
+   "thinker": "drift.diff",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_8d87ae44088df6d6",
+   "kind": "drift.item",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "changes": [
+     "pr:431"
+    ],
+    "direction": "neutral",
+    "from_commit": "1c9e4b7a2f6d8053b1a4c7e9d2f5a8b3c6e0d1f4",
+    "graph_selectors": [],
+    "locations": [
+     {
+      "end": 39,
+      "path": "src/main/java/campus/exam/web/ExamGradeResource.java",
+      "role": "handler method",
+      "start": 33
+     }
+    ],
+    "magnitude": 0.28,
+    "measures": {
+     "file": "src/main/java/campus/exam/web/ExamGradeResource.java",
+     "handler": "ExamGradeResource.list",
+     "line": 33,
+     "method": "GET",
+     "path": "/api/exams/{id}/grades"
+    },
+    "modules": [
+     "exam"
+    ],
+    "title": "New endpoint GET /api/exams/{id}/grades",
+    "to_commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "type": "api_added"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "New endpoint GET /api/exams/{id}/grades",
+   "thinker": "drift.diff",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_8de0229ffbc94e3b",
+   "kind": "drift.item",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "changes": [
+     "pr:398"
+    ],
+    "direction": "better",
+    "from_commit": "1c9e4b7a2f6d8053b1a4c7e9d2f5a8b3c6e0d1f4",
+    "graph_selectors": [
+     "core->auth"
+    ],
+    "locations": [
+     {
+      "end": 4,
+      "path": "src/main/java/campus/core/user/UserLookup.java",
+      "role": "import that existed at t0",
+      "start": 4
+     }
+    ],
+    "magnitude": 0.31,
+    "measures": {
+     "dst": "auth",
+     "src": "core",
+     "weight_before": 3
+    },
+    "modules": [
+     "core",
+     "auth"
+    ],
+    "title": "core no longer uses auth",
+    "to_commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "type": "edge_removed"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "core",
+     "type": "module"
+    },
+    {
+     "ref": "auth",
+     "type": "module"
+    }
+   ],
+   "summary": "core no longer uses auth",
+   "thinker": "drift.diff",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_96f3a7adda315977",
+   "kind": "drift.item",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "changes": [
+     "pr:439"
+    ],
+    "direction": "neutral",
+    "from_commit": "1c9e4b7a2f6d8053b1a4c7e9d2f5a8b3c6e0d1f4",
+    "graph_selectors": [
+     "exam->notification"
+    ],
+    "locations": [
+     {
+      "end": 16,
+      "path": "src/main/java/campus/exam/service/ExamSessionService.java",
+      "role": "imports of notification.service",
+      "start": 14
+     },
+     {
+      "end": 7,
+      "path": "src/main/java/campus/exam/service/ExamReminderJob.java",
+      "role": "import of notification.service.MailSender",
+      "start": 6
+     }
+    ],
+    "magnitude": 0.46,
+    "measures": {
+     "dst": "notification",
+     "src": "exam",
+     "weight_after": 19,
+     "weight_before": 5
+    },
+    "modules": [
+     "exam",
+     "notification"
+    ],
+    "title": "exam uses notification at 19 places, up from 5",
+    "to_commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "type": "edge_weight"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    },
+    {
+     "ref": "notification",
+     "type": "module"
+    }
+   ],
+   "summary": "exam uses notification at 19 places, up from 5",
+   "thinker": "drift.diff",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_a41088df8a7e8f5d",
+   "kind": "drift.item",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "changes": [
+     "pr:398"
+    ],
+    "direction": "better",
+    "from_commit": "1c9e4b7a2f6d8053b1a4c7e9d2f5a8b3c6e0d1f4",
+    "graph_selectors": [
+     "core->auth"
+    ],
+    "locations": [],
+    "magnitude": 0.62,
+    "measures": {
+     "modules": [
+      "auth",
+      "core"
+     ]
+    },
+    "modules": [
+     "auth",
+     "core"
+    ],
+    "title": "The cycle between auth and core is gone",
+    "to_commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "type": "cycle_removed"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "auth",
+     "type": "module"
+    },
+    {
+     "ref": "core",
+     "type": "module"
+    }
+   ],
+   "summary": "The cycle between auth and core is gone",
+   "thinker": "drift.diff",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_c4dbfdb703273520",
+   "kind": "drift.item",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "changes": [
+     "pr:405"
+    ],
+    "direction": "neutral",
+    "from_commit": "1c9e4b7a2f6d8053b1a4c7e9d2f5a8b3c6e0d1f4",
+    "graph_selectors": [
+     "web->legacy-report"
+    ],
+    "locations": [],
+    "magnitude": 0.24,
+    "measures": {
+     "dst": "legacy-report",
+     "src": "web",
+     "weight_before": 4
+    },
+    "modules": [
+     "web",
+     "legacy-report"
+    ],
+    "title": "web no longer uses legacy-report",
+    "to_commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "type": "edge_removed"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "web",
+     "type": "module"
+    },
+    {
+     "ref": "legacy-report",
+     "type": "module"
+    }
+   ],
+   "summary": "web no longer uses legacy-report",
+   "thinker": "drift.diff",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_d25b63c3d162f3e6",
+   "kind": "drift.item",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "changes": [],
+    "direction": "neutral",
+    "from_commit": "1c9e4b7a2f6d8053b1a4c7e9d2f5a8b3c6e0d1f4",
+    "graph_selectors": [
+     "grading->notification"
+    ],
+    "locations": [
+     {
+      "end": 9,
+      "path": "src/main/java/campus/grading/service/GradeReleaseService.java",
+      "role": "import of notification.api.NotificationApi",
+      "start": 9
+     }
+    ],
+    "magnitude": 0.22,
+    "measures": {
+     "dst": "notification",
+     "src": "grading",
+     "weight_after": 4
+    },
+    "modules": [
+     "grading",
+     "notification"
+    ],
+    "title": "grading now uses notification at 4 places",
+    "to_commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "type": "new_usage"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "grading",
+     "type": "module"
+    },
+    {
+     "ref": "notification",
+     "type": "module"
+    }
+   ],
+   "summary": "grading now uses notification at 4 places",
+   "thinker": "drift.diff",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_e2721f73d75549f5",
+   "kind": "drift.item",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "changes": [
+     "pr:412"
+    ],
+    "direction": "neutral",
+    "from_commit": "1c9e4b7a2f6d8053b1a4c7e9d2f5a8b3c6e0d1f4",
+    "graph_selectors": [
+     "billing->auth"
+    ],
+    "locations": [
+     {
+      "end": 6,
+      "path": "src/main/java/campus/billing/web/InvoiceResource.java",
+      "role": "import of auth.api.CurrentUser",
+      "start": 6
+     }
+    ],
+    "magnitude": 0.27,
+    "measures": {
+     "dst": "auth",
+     "src": "billing",
+     "weight_after": 5
+    },
+    "modules": [
+     "billing",
+     "auth"
+    ],
+    "title": "billing now uses auth at 5 places",
+    "to_commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "type": "new_usage"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "billing",
+     "type": "module"
+    },
+    {
+     "ref": "auth",
+     "type": "module"
+    }
+   ],
+   "summary": "billing now uses auth at 5 places",
+   "thinker": "drift.diff",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_eb1169f26dcc50f1",
+   "kind": "drift.item",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "changes": [
+     "pr:412"
+    ],
+    "direction": "neutral",
+    "from_commit": "1c9e4b7a2f6d8053b1a4c7e9d2f5a8b3c6e0d1f4",
+    "graph_selectors": [
+     "web->billing"
+    ],
+    "locations": [
+     {
+      "end": 4,
+      "path": "web/src/billing/invoice-list.component.ts",
+      "role": "import of the billing client",
+      "start": 4
+     },
+     {
+      "end": 5,
+      "path": "web/src/billing/invoice-detail.component.ts",
+      "role": "import of the billing client",
+      "start": 3
+     }
+    ],
+    "magnitude": 0.36,
+    "measures": {
+     "dst": "billing",
+     "src": "web",
+     "weight_after": 7
+    },
+    "modules": [
+     "web",
+     "billing"
+    ],
+    "title": "web now uses billing at 7 places",
+    "to_commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "type": "new_usage"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "web",
+     "type": "module"
+    },
+    {
+     "ref": "billing",
+     "type": "module"
+    }
+   ],
+   "summary": "web now uses billing at 7 places",
+   "thinker": "drift.diff",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_f214ed24df0e6f71",
+   "kind": "drift.item",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "changes": [],
+    "direction": "neutral",
+    "from_commit": "1c9e4b7a2f6d8053b1a4c7e9d2f5a8b3c6e0d1f4",
+    "graph_selectors": [],
+    "locations": [],
+    "magnitude": 0.33,
+    "measures": {
+     "after": 446,
+     "before": 384,
+     "delta": 62,
+     "metric": "repo.cross_module_refs",
+     "relative": 0.161
+    },
+    "modules": [],
+    "title": "References between modules rose from 384 to 446",
+    "to_commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "type": "metric_delta"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample-b",
+     "type": "repo"
+    }
+   ],
+   "summary": "References between modules rose from 384 to 446",
+   "thinker": "drift.diff",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  }
+ ]
+}

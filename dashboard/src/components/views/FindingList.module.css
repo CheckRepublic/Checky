@@ -1,0 +1,199 @@
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) max-content;
+  gap: 4px 14px;
+  align-items: start;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.row:last-child {
+  border-bottom: 0;
+}
+
+.row:hover {
+  background: var(--panel-2);
+}
+
+.rank {
+  padding-top: 1px;
+  font-family: var(--mono);
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  text-align: right;
+  color: var(--fg);
+}
+
+.notAnalysed .rank {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.9;
+  color: var(--faint);
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+a.title {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--fg);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+a.title:hover {
+  color: var(--det);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.category {
+  white-space: nowrap;
+}
+
+.refs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 7px;
+  min-width: 0;
+}
+
+.refLabel {
+  color: var(--faint);
+}
+
+a.ref,
+.file {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--fg);
+  text-decoration: none;
+}
+
+a.ref:hover {
+  color: var(--det);
+  text-decoration: underline;
+}
+
+.rest {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--faint);
+  white-space: nowrap;
+}
+
+a.noteId {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--faint);
+  text-decoration: none;
+}
+
+a.noteId:hover {
+  color: var(--det);
+}
+
+.claim {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+  padding-left: 8px;
+  border-left: 2px solid var(--llm);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.llm {
+  flex: none;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--llm-bg);
+  color: var(--llm);
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+a.claimText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.score {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding-top: 1px;
+}
+
+.number {
+  min-width: 4ch;
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 24px;
+  text-align: right;
+}
+
+.noScore {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--faint);
+}
+
+.empty {
+  padding: 16px;
+  color: var(--muted);
+}
+
+@media (max-width: 720px) {
+  .row {
+    grid-template-columns: 32px minmax(0, 1fr);
+  }
+
+  .score {
+    grid-column: 2;
+  }
+}
+
+/* A finding the earlier snapshot of the comparison did not have. A fact of the ranking, so it is plain text. */
+.fresh {
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--fg);
+  white-space: nowrap;
+}

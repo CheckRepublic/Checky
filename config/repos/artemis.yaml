@@ -1,0 +1,126 @@
+# Artemis (ls1intum/Artemis): the repository every team analyses.
+# Modules come from the repo's own structure: one Java package per server module, one folder per client module.
+name: artemis
+display_name: Artemis
+path: "${CHECKY_REPOS}/artemis"
+github: ls1intum/Artemis
+default_ref: origin/develop
+history_since: "2023-01-01"
+cutoff: "2025-03-01"
+snapshots:
+  - {label: t0, before: "2025-03-01"}
+  # the two commits around pull request 13013, which moved exercise from a text repository to the text api
+  - {label: pre-13013, commit: 3c318f8bfe64056960089a10eca58fd7470c2839}
+  - {label: post-13013, commit: f159eb7b90e7c8be261ce8ad6e4e71d8ebbf518a}
+  - {label: head, ref: origin/develop}
+# light snapshots at every quarter start: metrics and drift over time.
+# Not before October 2024: earlier snapshots keep the server under the package root de/tum/in/www1/artemis,
+# in a layout by layer (domain, service, web). The module patterns below do not cover it, and a pattern
+# for it would give false modules.
+quarterly_since: "2024-10-01"
+compare:
+  - [t0, head]
+  - [pre-13013, post-13013]
+
+languages: [java, typescript]
+source_roots:
+  - {path: src/main/java, language: java, role: production}
+  - {path: src/test/java, language: java, role: test}
+  - {path: src/main/webapp/app, language: typescript, role: production}
+  - {path: packages/tum-aet-ui/src, language: typescript, role: production}
+  - {path: src/test/javascript, language: typescript, role: test}
+  - {path: src/test/playwright, language: typescript, role: test}
+test_patterns:
+  - "**/*.spec.ts"
+  - "**/*.stories.ts"
+  - "src/test/**"
+generated:
+  - "src/main/webapp/app/openapi/**"   # OpenAPI client, written by the generator and committed
+  - "**/generated/**"
+  - "**/target/**"
+
+modules:
+  - {pattern: "src/main/java/de/tum/cit/aet/artemis/{module}/**", group: server}
+  - {pattern: "src/test/java/de/tum/cit/aet/artemis/{module}/**", group: server}
+  - {pattern: "src/main/webapp/app/{module}/**", name: "client-{module}", group: client}
+  - {pattern: "packages/{module}/**", name: "package-{module}", group: client}
+
+typescript:
+  # Read at each snapshot commit: aliases app/* and src/*. The alias @tumaet/ui-angular points to a built
+  # folder (packages/tum-aet-ui/dist) that is not in the repo, so these imports stay unresolved (2443 at head).
+  tsconfig: tsconfig.json
+  # packages/tum-aet-ui/package.json names the source entry points under "exports"
+  # ("./button": "./src/lib/button/index.ts"). With the two lines below the imports resolve to these index
+  # files as heuristic edges (measured at head: TypeScript rate 90.9% -> 100.0%, 32 more module edges).
+  # Without them these imports stay unresolved.
+  aliases:
+    "@tumaet/ui-angular": packages/tum-aet-ui/src/public-api.ts
+    "@tumaet/ui-angular/*": "packages/tum-aet-ui/src/lib/*"
+    # The alias test/* is not in the root tsconfig. Artemis defines it in config/client/tsconfig.spec.json,
+    # which the resolver does not read. Without the line below the imports of test helpers in spec files
+    # count as external. With it they are heuristic edges, as for every alias written by hand. Measured at
+    # head: 1,975 imports become heuristic (TypeScript heuristic 2,485 -> 4,460, external 17,429 -> 15,444,
+    # 10 more excluded) and the graph gains 1,974 test edges. All of them start and end in test files:
+    # file edges (38,669), module edges (789) and the TypeScript rate (100.0%) stay the same.
+    "test/*": "src/test/javascript/spec/*"
+
+rules:
+  - rule_id: module-api-access
+    title: Other modules use a module only through its packages api, domain and dto
+    type: allowed_access
+    origin: architecture_test
+    source_path: src/test/java/de/tum/cit/aet/artemis/shared/architecture/module/AbstractModuleAccessArchitectureTest.java
+    description: >-
+      A class outside a module may depend only on classes in the packages api, domain and dto of that module,
+      or on a class the module lists as ignored. The repo checks this in one architecture test per module.
+    approximation: >-
+      Checked on imports, not on bytecode as the test does. The modules with a test and their ignore lists
+      are those of the head commit (2026-11-27) and are applied to every snapshot. Modules without a
+      *ApiArchitectureTest are exempt.
+    params:
+      modules_under: src/main/java/de/tum/cit/aet/artemis
+      allowed_subpackages: [api, domain, dto]
+      # 21 modules have no *ApiArchitectureTest that extends AbstractModuleAccessArchitectureTest
+      exempt_modules: [account, admin, aiworker, assessment, buildagent, calendar, communication, config, core,
+                       course, deimos, demo, exercise, globalsearch, jenkins, localci, localvc, notification,
+                       programming, quiz, videosource]
+      # getIgnoredClasses() of each test, as fully qualified class names
+      ignored:
+        athena:
+          - de.tum.cit.aet.artemis.athena.config.AthenaAuthorizationInterceptor
+          - de.tum.cit.aet.artemis.athena.config.AthenaEnabled
+        atlas:
+          - de.tum.cit.aet.artemis.atlas.config.AtlasNotPresentException
+        exam:
+          - de.tum.cit.aet.artemis.exam.config.ExamApiNotPresentException
+        iris:
+          - de.tum.cit.aet.artemis.iris.config.PyrisAuthorizationInterceptor
+          - de.tum.cit.aet.artemis.iris.config.IrisEnabled
+          - de.tum.cit.aet.artemis.iris.service.pyris.event.NewResultEvent
+        lecture:
+          - de.tum.cit.aet.artemis.lecture.config.LectureApiNotPresentException
+        lti:
+          - de.tum.cit.aet.artemis.lti.web.LtiResource
+          - de.tum.cit.aet.artemis.lti.config.CustomLti13Configurer
+          - de.tum.cit.aet.artemis.lti.config.CustomLti13Configurer.PlatformOrigins
+        modeling:
+          - de.tum.cit.aet.artemis.modeling.config.ModelingApiNotPresentException
+          - de.tum.cit.aet.artemis.modeling.config.ApollonEnabled
+        plagiarism:
+          - de.tum.cit.aet.artemis.plagiarism.exception.ProgrammingLanguageNotSupportedForPlagiarismDetectionException
+          - de.tum.cit.aet.artemis.plagiarism.web.PlagiarismResultResponseBuilder
+          - de.tum.cit.aet.artemis.plagiarism.exception.PlagiarismApiNotPresentException
+        text:
+          - de.tum.cit.aet.artemis.text.config.TextApiNotPresentException
+  - rule_id: aiworker-not-hyperion
+    title: aiworker must not import Hyperion
+    type: forbidden_dependency
+    origin: documented
+    source_path: documentation/docs/developer/hyperion/worker-modules.mdx
+    description: "The developer documentation states: `aiworker` must not import Hyperion."
+    approximation: Checked on imports between the modules aiworker and hyperion.
+    params: {from: aiworker, to: hyperion}
+
+questions:
+  - {text: "Which modules depend on each other in a cycle?", persona: architect, saved: true}
+  - {text: "What changed in the architecture since March 2025?", persona: cto, saved: true}

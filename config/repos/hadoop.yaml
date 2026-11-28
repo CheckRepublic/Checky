@@ -1,0 +1,61 @@
+# Apache Hadoop (apache/hadoop). Modules are the Maven modules of the pom.xml tree.
+# Every module with Java code keeps it under <module folder>/src/main/java and src/test/java, and the
+# folder name equals the artifactId (checked against all 121 poms at the head commit: 78 modules with
+# Java, no folder name twice). So the folder in front of "src" names the module.
+# Only Java is analysed. The TypeScript of hadoop-yarn-capacity-scheduler-ui stays out.
+name: hadoop
+display_name: Apache Hadoop
+path: "${CHECKY_REPOS}/hadoop"
+github: apache/hadoop
+default_ref: origin/trunk
+history_since: "2023-01-01"
+cutoff: "2025-03-01"
+snapshots:
+  - {label: t0, before: "2025-03-01"}
+  - {label: head, ref: origin/trunk}
+# light snapshots at every quarter start: metrics and drift over time
+quarterly_since: "2024-01-01"
+compare:
+  - [t0, head]
+
+languages: [java]
+source_roots:
+  - {path: "**/src/main/java", language: java, role: production}
+  - {path: "**/src/test/java", language: java, role: test}
+exclude:
+  - "**/src/main/resources/**"
+  - "**/src/test/resources/**"
+generated:
+  - "**/proto2-generated/**"   # protobuf output that is committed (hadoop-common)
+  - "**/generated/**"
+  - "**/target/**"
+
+# The group is the top-level project folder.
+modules:
+  - {pattern: "hadoop-common-project/**/{module}/src/main/java/**", group: common}
+  - {pattern: "hadoop-common-project/**/{module}/src/test/java/**", group: common}
+  - {pattern: "hadoop-hdfs-project/**/{module}/src/main/java/**", group: hdfs}
+  - {pattern: "hadoop-hdfs-project/**/{module}/src/test/java/**", group: hdfs}
+  - {pattern: "hadoop-yarn-project/**/{module}/src/main/java/**", group: yarn}
+  - {pattern: "hadoop-yarn-project/**/{module}/src/test/java/**", group: yarn}
+  - {pattern: "hadoop-mapreduce-project/**/{module}/src/main/java/**", group: mapreduce}
+  - {pattern: "hadoop-mapreduce-project/**/{module}/src/test/java/**", group: mapreduce}
+  - {pattern: "hadoop-tools/**/{module}/src/main/java/**", group: tools}
+  - {pattern: "hadoop-tools/**/{module}/src/test/java/**", group: tools}
+  - {pattern: "hadoop-cloud-storage-project/**/{module}/src/main/java/**", group: cloud-storage}
+  - {pattern: "hadoop-cloud-storage-project/**/{module}/src/test/java/**", group: cloud-storage}
+  - {pattern: "hadoop-client-modules/**/{module}/src/main/java/**", group: client-modules}
+  - {pattern: "hadoop-client-modules/**/{module}/src/test/java/**", group: client-modules}
+  - {pattern: "hadoop-maven-plugins/src/main/java/**", name: hadoop-maven-plugins, group: build}
+  - {pattern: "hadoop-maven-plugins/src/test/java/**", name: hadoop-maven-plugins, group: build}
+  # anything else: a module folder at any depth (none at the two snapshots)
+  - {pattern: "**/{module}/src/main/java/**", group: other}
+  - {pattern: "**/{module}/src/test/java/**", group: other}
+
+# The poms ban imports of library classes (restrict-imports rules, for example Guava) and, inside
+# hadoop-aws, MapReduce imports outside the committer code. None of them is a rule between modules.
+rules: []
+
+questions:
+  - {text: "Which modules depend on each other in a cycle?", persona: architect, saved: true}
+  - {text: "What changed in the architecture since March 2025?", persona: cto, saved: true}

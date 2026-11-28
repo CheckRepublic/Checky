@@ -1,0 +1,43 @@
+{
+ "kind": "topic",
+ "notes": [
+  {
+   "confidence": 0.8,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_072e6363dab6574e",
+   "kind": "topic",
+   "level": 4,
+   "locator": null,
+   "payload": {
+    "description": "The two modules depend on each other. One cycle, one rule violation next to it and their judgments belong to this topic.",
+    "dimension": "architecture",
+    "members": [
+     "n_12b62f8c16b4ad69",
+     "n_051cfd0b9510bf45"
+    ],
+    "model": "llm-large",
+    "title": "Coupling between lecture and exam"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "lecture",
+     "type": "module"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Coupling between lecture and exam",
+   "thinker": "topic.compose",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  }
+ ]
+}

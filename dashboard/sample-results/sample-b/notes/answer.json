@@ -1,0 +1,373 @@
+{
+ "kind": "answer",
+ "notes": [
+  {
+   "confidence": 0.8,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_122baf8de957b197",
+   "kind": "answer",
+   "level": 4,
+   "locator": null,
+   "payload": {
+    "blocks": [
+     {
+      "component": "Text",
+      "notes": [
+       "n_17970a762b8c27e2",
+       "n_10d6f0f1e7e9efe8",
+       "n_7c9ac0495b725760"
+      ],
+      "text": "Seven module edges are new. Four of them belong to the billing split. Two close a cycle or break a rule."
+     },
+     {
+      "component": "DiffGraph",
+      "pair": "t0..head"
+     },
+     {
+      "columns": [
+       "summary",
+       "measures.weight_after",
+       "magnitude",
+       "direction"
+      ],
+      "component": "Table",
+      "query": {
+       "frame": "t0..head",
+       "kind": "drift.item",
+       "where": {
+        "type": "new_usage"
+       }
+      }
+     }
+    ],
+    "intent": "question",
+    "model": "llm-large",
+    "persona": "architect",
+    "question": "n_f03921e660fdad6e",
+    "title": "New dependencies between modules since March 2025"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "architect",
+     "type": "persona"
+    },
+    {
+     "ref": "sample-b",
+     "type": "repo"
+    }
+   ],
+   "summary": "New dependencies between modules since March 2025",
+   "thinker": "answer.agent",
+   "time_model": "state",
+   "valid_from": "2026-11-28T02:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.8,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_91834a2c82cc6d87",
+   "kind": "answer",
+   "level": 4,
+   "locator": null,
+   "payload": {
+    "blocks": [
+     {
+      "component": "AdrTimeline",
+      "notes": [
+       "n_70506ddd928d2e12",
+       "n_c851f37b303485c6",
+       "n_55f002e63100042c",
+       "n_84f1267cb4075de0"
+      ]
+     },
+     {
+      "at": "merged_at",
+      "component": "Timeline",
+      "query": {
+       "kind": "change"
+      }
+     }
+    ],
+    "intent": "question",
+    "model": "llm-large",
+    "persona": "architect",
+    "question": "n_b007bc3fbe947f85",
+    "title": "Decisions derived from the history"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "architect",
+     "type": "persona"
+    },
+    {
+     "ref": "sample-b",
+     "type": "repo"
+    }
+   ],
+   "summary": "Decisions derived from the history",
+   "thinker": "answer.agent",
+   "time_model": "state",
+   "valid_from": "2026-11-25T10:40:40Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.8,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_9b3bf2b117392067",
+   "kind": "answer",
+   "level": 4,
+   "locator": null,
+   "payload": {
+    "blocks": [
+     {
+      "component": "Text",
+      "notes": [
+       "n_8d5d78f093a1c9d6",
+       "n_a41088df8a7e8f5d"
+      ],
+      "text": "The module graph gained seven edges and lost four. One cycle is new, one is gone."
+     },
+     {
+      "blocks": [
+       {
+        "color": "subject.ref",
+        "component": "Chart",
+        "mark": "line",
+        "query": {
+         "kind": "metric.value",
+         "where": {
+          "metric": "module.instability"
+         }
+        },
+        "x": "valid_from",
+        "y": "value"
+       },
+       {
+        "component": "Chart",
+        "mark": "bar",
+        "query": {
+         "frame": "head",
+         "kind": "metric.value",
+         "where": {
+          "metric": "module.fan_in"
+         }
+        },
+        "x": "subject.ref",
+        "y": "value"
+       }
+      ],
+      "component": "Stack"
+     },
+     {
+      "component": "Tabs",
+      "tabs": [
+       {
+        "blocks": [
+         {
+          "columns": [
+           "pr_number",
+           "title",
+           "merged_at",
+           "files",
+           "modules"
+          ],
+          "component": "Table",
+          "query": {
+           "from": "2025-03-01",
+           "kind": "change",
+           "to": "2026-11-20"
+          }
+         }
+        ],
+        "title": "Changes"
+       },
+       {
+        "blocks": [
+         {
+          "at": "window_from",
+          "component": "Timeline",
+          "query": {
+           "kind": "drift.changepoint"
+          }
+         }
+        ],
+        "title": "Time line"
+       },
+       {
+        "blocks": [
+         {
+          "component": "Graph",
+          "query": {
+           "kind": "drift.verdict",
+           "where": {
+            "verdict": "against_goal"
+           }
+          }
+         }
+        ],
+        "title": "Verdicts"
+       }
+      ]
+     },
+     {
+      "component": "Graph",
+      "query": {
+       "kind": "adr"
+      }
+     },
+     {
+      "component": "Sparkline",
+      "query": {
+       "kind": "metric.value"
+      }
+     }
+    ],
+    "intent": "question",
+    "model": "llm-large",
+    "persona": "cto",
+    "question": "n_574a22a3245b3e90",
+    "title": "Structure since March 2025"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "cto",
+     "type": "persona"
+    },
+    {
+     "ref": "sample-b",
+     "type": "repo"
+    }
+   ],
+   "summary": "Structure since March 2025",
+   "thinker": "answer.agent",
+   "time_model": "state",
+   "valid_from": "2026-11-26T08:20:50Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.8,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_f67909e26d5a81c7",
+   "kind": "answer",
+   "level": 4,
+   "locator": null,
+   "payload": {
+    "blocks": [
+     {
+      "component": "MascotCallout",
+      "note": "n_2ada9a64b07cd063",
+      "text": "Start with the call from exam into grading. It breaks ADR-0002 and closes a cycle."
+     },
+     {
+      "component": "FindingList",
+      "notes": [
+       "n_2ada9a64b07cd063",
+       "n_ffa3e89b087bc9f4",
+       "n_3ac772d461475a17"
+      ]
+     },
+     {
+      "component": "Tabs",
+      "tabs": [
+       {
+        "blocks": [
+         {
+          "component": "Chart",
+          "mark": "bar",
+          "query": {
+           "frame": "head",
+           "kind": "finding.ranked"
+          },
+          "x": "title",
+          "y": "score"
+         }
+        ],
+        "title": "Scores"
+       },
+       {
+        "blocks": [
+         {
+          "columns": [
+           "rank",
+           "title",
+           "factors.severity",
+           "factors.reach",
+           "factors.activity",
+           "score"
+          ],
+          "component": "Table",
+          "query": {
+           "frame": "head",
+           "kind": "finding.ranked",
+           "where": {
+            "subject": "module:exam"
+           }
+          }
+         }
+        ],
+        "title": "Factors"
+       },
+       {
+        "blocks": [
+         {
+          "component": "CodeExcerpt",
+          "note": "n_d7414f94c17d7fb6"
+         }
+        ],
+        "title": "Code"
+       }
+      ]
+     },
+     {
+      "component": "Text",
+      "notes": [
+       "n_9b4640de5e97a36f",
+       "n_00a892b6307e4e9c"
+      ],
+      "text": "The three findings share one cause: pull request #431 made exam call the grade calculator."
+     }
+    ],
+    "intent": "question",
+    "model": "llm-large",
+    "persona": "developer",
+    "question": "n_cfd1994a32b22462",
+    "title": "Fix first in exam"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "developer",
+     "type": "persona"
+    },
+    {
+     "ref": "sample-b",
+     "type": "repo"
+    }
+   ],
+   "summary": "Fix first in exam",
+   "thinker": "answer.agent",
+   "time_model": "state",
+   "valid_from": "2026-11-24T14:02:30Z",
+   "valid_to": null
+  }
+ ]
+}

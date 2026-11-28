@@ -1,0 +1,43 @@
+.wrap {
+  border-radius: 4px;
+  background: var(--code-bg);
+  color: var(--code-fg);
+  overflow: hidden;
+}
+
+.json {
+  margin: 0;
+  padding: 12px 14px;
+  max-height: 480px;
+  overflow: auto;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.5;
+  tab-size: 2;
+}
+
+.line {
+  display: block;
+}
+
+.key {
+  color: #7dd3fc;
+}
+
+.string {
+  color: #fcd34d;
+}
+
+.number {
+  color: #6ee7b7;
+}
+
+.word {
+  color: #c4b5fd;
+}
+
+.more {
+  padding: 6px 14px 10px;
+  font-size: 12px;
+  color: var(--code-faint);
+}

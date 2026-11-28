@@ -1,0 +1,485 @@
+{
+ "kind": "code.span",
+ "notes": [
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_1fa02f30086d7173",
+   "kind": "code.span",
+   "level": 0,
+   "locator": {
+    "commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+    "end": 9,
+    "path": "src/main/webapp/app/exam/exam-detail.component.ts",
+    "start": 1,
+    "url": "https://github.com/example/sample/blob/4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1/src/main/webapp/app/exam/exam-detail.component.ts#L1-L9"
+   },
+   "payload": {
+    "commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+    "end": 9,
+    "language": "typescript",
+    "path": "src/main/webapp/app/exam/exam-detail.component.ts",
+    "role": "first import of client-lecture",
+    "start": 1,
+    "text": "import { Component, inject } from '@angular/core';\n\nimport { CourseService } from '../course/course.service';\nimport { LectureService } from '../lecture/lecture.service';\nimport { ExamService } from './exam.service';\n\n@Component({ selector: 'app-exam-detail', templateUrl: './exam-detail.component.html' })\nexport class ExamDetailComponent {\n    private lectures = inject(LectureService);\n",
+    "url": "https://github.com/example/sample/blob/4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1/src/main/webapp/app/exam/exam-detail.component.ts#L1-L9"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "src/main/webapp/app/exam/exam-detail.component.ts",
+     "type": "file"
+    }
+   ],
+   "summary": "exam-detail.component.ts lines 1 to 9: first import of client-lecture",
+   "thinker": "evidence.spans",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_209bcf4c9c7b53ce",
+   "kind": "code.span",
+   "level": 0,
+   "locator": {
+    "commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+    "end": 103,
+    "path": "src/main/java/demo/course/CourseResource.java",
+    "start": 88,
+    "url": "https://github.com/example/sample/blob/4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1/src/main/java/demo/course/CourseResource.java#L88-L103"
+   },
+   "payload": {
+    "commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+    "end": 103,
+    "language": "java",
+    "path": "src/main/java/demo/course/CourseResource.java",
+    "role": "most complex function, complexity 24",
+    "start": 88,
+    "text": "    @PutMapping(\"/courses/{id}\")\n    public CourseDto update(@PathVariable long id, @RequestBody CourseDto dto, Principal principal) {\n        Course course = courseService.find(id);\n        if (!accountService.mayEdit(principal, course)) {\n            throw new AccessDenied(id);\n        }\n        if (dto.getStart() != null && dto.getEnd() != null && dto.getStart().isAfter(dto.getEnd())) {\n            throw new InvalidPeriod(dto.getStart(), dto.getEnd());\n        }\n        if (dto.isArchived() && !course.isArchived()) {\n            courseService.archive(course);\n        } else if (!dto.isArchived() && course.isArchived()) {\n            courseService.restore(course);\n        }\n        return mapper.toDto(courseService.save(course, dto));\n    }\n",
+    "url": "https://github.com/example/sample/blob/4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1/src/main/java/demo/course/CourseResource.java#L88-L103"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "src/main/java/demo/course/CourseResource.java",
+     "type": "file"
+    }
+   ],
+   "summary": "CourseResource.java lines 88 to 103: most complex function, complexity 24",
+   "thinker": "evidence.spans",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_3424de986170167e",
+   "kind": "code.span",
+   "level": 0,
+   "locator": {
+    "commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+    "end": 12,
+    "path": "src/main/java/demo/exam/ExamService.java",
+    "start": 1,
+    "url": "https://github.com/example/sample/blob/4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1/src/main/java/demo/exam/ExamService.java#L1-L12"
+   },
+   "payload": {
+    "commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+    "end": 12,
+    "language": "java",
+    "path": "src/main/java/demo/exam/ExamService.java",
+    "role": "import on the weakest edge of the cycle",
+    "start": 1,
+    "text": "package demo.exam;\n\nimport demo.core.Clock;\nimport demo.course.CourseService;\nimport demo.lecture.LectureService;\nimport demo.notification.NotificationService;\nimport org.springframework.stereotype.Service;\n\n@Service\npublic class ExamService {\n\n    private final LectureService lectureService;\n",
+    "url": "https://github.com/example/sample/blob/4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1/src/main/java/demo/exam/ExamService.java#L1-L12"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "src/main/java/demo/exam/ExamService.java",
+     "type": "file"
+    }
+   ],
+   "summary": "ExamService.java lines 1 to 12: import on the weakest edge of the cycle",
+   "thinker": "evidence.spans",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_408b6893ef1d7356",
+   "kind": "code.span",
+   "level": 0,
+   "locator": {
+    "commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+    "end": 137,
+    "path": "src/main/java/demo/exam/ExamService.java",
+    "start": 118,
+    "url": "https://github.com/example/sample/blob/4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1/src/main/java/demo/exam/ExamService.java#L118-L137"
+   },
+   "payload": {
+    "commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+    "end": 137,
+    "language": "java",
+    "path": "src/main/java/demo/exam/ExamService.java",
+    "role": "most complex function, complexity 31",
+    "start": 118,
+    "text": "    public Grade gradeSubmission(Submission submission, GradingKey key, boolean late) {\n        int points = 0;\n        for (Answer answer : submission.getAnswers()) {\n            Question question = answer.getQuestion();\n            if (question.isBonus() && !key.allowsBonus()) {\n                continue;\n            }\n            if (question.getType() == QuestionType.CHOICE) {\n                points += answer.isCorrect() ? question.getPoints() : 0;\n            } else if (question.getType() == QuestionType.TEXT) {\n                points += key.pointsFor(answer.getReview());\n            } else if (question.getType() == QuestionType.CODE && answer.getBuild() != null) {\n                points += answer.getBuild().passed() ? question.getPoints() : question.getPoints() / 2;\n            }\n        }\n        if (late && !key.acceptsLate()) {\n            points = Math.max(0, points - key.latePenalty());\n        }\n        return key.gradeFor(points);\n    }\n",
+    "url": "https://github.com/example/sample/blob/4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1/src/main/java/demo/exam/ExamService.java#L118-L137"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "src/main/java/demo/exam/ExamService.java",
+     "type": "file"
+    }
+   ],
+   "summary": "ExamService.java lines 118 to 137: most complex function, complexity 31",
+   "thinker": "evidence.spans",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_60d86ed000fec69c",
+   "kind": "code.span",
+   "level": 0,
+   "locator": {
+    "commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+    "end": 49,
+    "path": "src/main/java/demo/lecture/LectureExportService.java",
+    "start": 40,
+    "url": "https://github.com/example/sample/blob/4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1/src/main/java/demo/lecture/LectureExportService.java#L40-L49"
+   },
+   "payload": {
+    "commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+    "end": 49,
+    "language": "java",
+    "path": "src/main/java/demo/lecture/LectureExportService.java",
+    "role": "first copy",
+    "start": 40,
+    "text": "        StringBuilder csv = new StringBuilder();\n        csv.append(\"id;title;start;end;participants\\n\");\n        for (Row row : rows) {\n            csv.append(row.getId()).append(';');\n            csv.append(escape(row.getTitle())).append(';');\n            csv.append(format(row.getStart())).append(';');\n            csv.append(format(row.getEnd())).append(';');\n            csv.append(row.getParticipants()).append('\\n');\n        }\n        return csv.toString().getBytes(StandardCharsets.UTF_8);\n",
+    "url": "https://github.com/example/sample/blob/4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1/src/main/java/demo/lecture/LectureExportService.java#L40-L49"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "src/main/java/demo/lecture/LectureExportService.java",
+     "type": "file"
+    }
+   ],
+   "summary": "LectureExportService.java lines 40 to 49: first copy",
+   "thinker": "evidence.spans",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_6a3e8bbf97a262ca",
+   "kind": "code.span",
+   "level": 0,
+   "locator": {
+    "commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+    "end": 70,
+    "path": "src/main/java/demo/exam/ExamExportService.java",
+    "start": 61,
+    "url": "https://github.com/example/sample/blob/4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1/src/main/java/demo/exam/ExamExportService.java#L61-L70"
+   },
+   "payload": {
+    "commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+    "end": 70,
+    "language": "java",
+    "path": "src/main/java/demo/exam/ExamExportService.java",
+    "role": "second copy",
+    "start": 61,
+    "text": "        StringBuilder csv = new StringBuilder();\n        csv.append(\"id;title;start;end;participants\\n\");\n        for (Row row : rows) {\n            csv.append(row.getId()).append(';');\n            csv.append(escape(row.getTitle())).append(';');\n            csv.append(format(row.getStart())).append(';');\n            csv.append(format(row.getEnd())).append(';');\n            csv.append(row.getParticipants()).append('\\n');\n        }\n        return csv.toString().getBytes(StandardCharsets.UTF_8);\n",
+    "url": "https://github.com/example/sample/blob/4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1/src/main/java/demo/exam/ExamExportService.java#L61-L70"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "src/main/java/demo/exam/ExamExportService.java",
+     "type": "file"
+    }
+   ],
+   "summary": "ExamExportService.java lines 61 to 70: second copy",
+   "thinker": "evidence.spans",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_6f60e961e49be75f",
+   "kind": "code.span",
+   "level": 0,
+   "locator": {
+    "commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+    "end": 13,
+    "path": "src/main/webapp/app/exam/exam.service.ts",
+    "start": 1,
+    "url": "https://github.com/example/sample/blob/4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1/src/main/webapp/app/exam/exam.service.ts#L1-L13"
+   },
+   "payload": {
+    "commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+    "end": 13,
+    "language": "typescript",
+    "path": "src/main/webapp/app/exam/exam.service.ts",
+    "role": "client side of the shared changes",
+    "start": 1,
+    "text": "import { HttpClient } from '@angular/common/http';\nimport { Injectable } from '@angular/core';\nimport { Observable } from 'rxjs';\n\nimport { ExamSummary } from './exam.model';\n\n@Injectable({ providedIn: 'root' })\nexport class ExamService {\n    constructor(private http: HttpClient) {}\n\n    summary(id: number): Observable<ExamSummary> {\n        return this.http.get<ExamSummary>(`api/exams/${id}/summary`);\n    }\n",
+    "url": "https://github.com/example/sample/blob/4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1/src/main/webapp/app/exam/exam.service.ts#L1-L13"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "src/main/webapp/app/exam/exam.service.ts",
+     "type": "file"
+    }
+   ],
+   "summary": "exam.service.ts lines 1 to 13: client side of the shared changes",
+   "thinker": "evidence.spans",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_8637af1910aedfbb",
+   "kind": "code.span",
+   "level": 0,
+   "locator": {
+    "commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+    "end": 67,
+    "path": "src/main/java/demo/exam/ExamService.java",
+    "start": 64,
+    "url": "https://github.com/example/sample/blob/4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1/src/main/java/demo/exam/ExamService.java#L64-L67"
+   },
+   "payload": {
+    "commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+    "end": 67,
+    "language": "java",
+    "path": "src/main/java/demo/exam/ExamService.java",
+    "role": "server side of the shared changes",
+    "start": 64,
+    "text": "    @GetMapping(\"/exams/{id}/summary\")\n    public ExamSummary summary(@PathVariable long id) {\n        return summarise(find(id));\n    }\n",
+    "url": "https://github.com/example/sample/blob/4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1/src/main/java/demo/exam/ExamService.java#L64-L67"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "src/main/java/demo/exam/ExamService.java",
+     "type": "file"
+    }
+   ],
+   "summary": "ExamService.java lines 64 to 67: server side of the shared changes",
+   "thinker": "evidence.spans",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_8ab93630c1c0574d",
+   "kind": "code.span",
+   "level": 0,
+   "locator": {
+    "commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+    "end": 12,
+    "path": "src/main/java/demo/admin/AdminExamResource.java",
+    "start": 1,
+    "url": "https://github.com/example/sample/blob/4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1/src/main/java/demo/admin/AdminExamResource.java#L1-L12"
+   },
+   "payload": {
+    "commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+    "end": 12,
+    "language": "java",
+    "path": "src/main/java/demo/admin/AdminExamResource.java",
+    "role": "import that breaks the rule",
+    "start": 1,
+    "text": "package demo.admin;\n\nimport demo.core.Paging;\nimport demo.exam.ExamService;\nimport demo.exam.ExamSession;\nimport org.springframework.web.bind.annotation.GetMapping;\nimport org.springframework.web.bind.annotation.RestController;\n\n@RestController\npublic class AdminExamResource {\n\n    private final ExamService examService;\n",
+    "url": "https://github.com/example/sample/blob/4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1/src/main/java/demo/admin/AdminExamResource.java#L1-L12"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "src/main/java/demo/admin/AdminExamResource.java",
+     "type": "file"
+    }
+   ],
+   "summary": "AdminExamResource.java lines 1 to 12: import that breaks the rule",
+   "thinker": "evidence.spans",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_b4e472b962ff0609",
+   "kind": "code.span",
+   "level": 0,
+   "locator": {
+    "commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+    "end": 14,
+    "path": "src/main/java/demo/lecture/LectureService.java",
+    "start": 1,
+    "url": "https://github.com/example/sample/blob/4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1/src/main/java/demo/lecture/LectureService.java#L1-L14"
+   },
+   "payload": {
+    "commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+    "end": 14,
+    "language": "java",
+    "path": "src/main/java/demo/lecture/LectureService.java",
+    "role": "import that closes the cycle",
+    "start": 1,
+    "text": "package demo.lecture;\n\nimport demo.exam.ExamService;\nimport demo.exam.ExamSession;\nimport org.springframework.stereotype.Service;\n\n@Service\npublic class LectureService {\n\n    private final ExamService examService;\n\n    public LectureService(ExamService examService) {\n        this.examService = examService;\n    }\n",
+    "url": "https://github.com/example/sample/blob/4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1/src/main/java/demo/lecture/LectureService.java#L1-L14"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "src/main/java/demo/lecture/LectureService.java",
+     "type": "file"
+    }
+   ],
+   "summary": "LectureService.java lines 1 to 14: import that closes the cycle",
+   "thinker": "evidence.spans",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_c6d3ce5c2c189c9e",
+   "kind": "code.span",
+   "level": 0,
+   "locator": {
+    "commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+    "end": 55,
+    "path": "src/main/java/demo/exam/ExamService.java",
+    "start": 52,
+    "url": "https://github.com/example/sample/blob/4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1/src/main/java/demo/exam/ExamService.java#L52-L55"
+   },
+   "payload": {
+    "commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+    "end": 55,
+    "language": "java",
+    "path": "src/main/java/demo/exam/ExamService.java",
+    "role": "call that reads the lecture title",
+    "start": 52,
+    "text": "    public ExamSummary summarise(Exam exam) {\n        String title = lectureService.findTitle(exam.getLectureId());\n        return new ExamSummary(exam.getId(), title, exam.getStart(), exam.getEnd());\n    }\n",
+    "url": "https://github.com/example/sample/blob/4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1/src/main/java/demo/exam/ExamService.java#L52-L55"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "src/main/java/demo/exam/ExamService.java",
+     "type": "file"
+    }
+   ],
+   "summary": "ExamService.java lines 52 to 55: call that reads the lecture title",
+   "thinker": "evidence.spans",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_fc2963b33dbc57a5",
+   "kind": "code.span",
+   "level": 0,
+   "locator": {
+    "commit": "9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c",
+    "end": 96,
+    "path": "src/main/java/demo/course/CourseResource.java",
+    "start": 81,
+    "url": "https://github.com/example/sample/blob/9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c/src/main/java/demo/course/CourseResource.java#L81-L96"
+   },
+   "payload": {
+    "commit": "9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c",
+    "end": 96,
+    "language": "java",
+    "path": "src/main/java/demo/course/CourseResource.java",
+    "role": "most complex function, complexity 22",
+    "start": 81,
+    "text": "    @PutMapping(\"/courses/{id}\")\n    public CourseDto update(@PathVariable long id, @RequestBody CourseDto dto, Principal principal) {\n        Course course = courseService.find(id);\n        if (!accountService.mayEdit(principal, course)) {\n            throw new AccessDenied(id);\n        }\n        if (dto.getStart() != null && dto.getEnd() != null && dto.getStart().isAfter(dto.getEnd())) {\n            throw new InvalidPeriod(dto.getStart(), dto.getEnd());\n        }\n        if (dto.isArchived() && !course.isArchived()) {\n            courseService.archive(course);\n        } else if (!dto.isArchived() && course.isArchived()) {\n            courseService.restore(course);\n        }\n        return mapper.toDto(courseService.save(course, dto));\n    }\n",
+    "url": "https://github.com/example/sample/blob/9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c/src/main/java/demo/course/CourseResource.java#L81-L96"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "src/main/java/demo/course/CourseResource.java",
+     "type": "file"
+    }
+   ],
+   "summary": "CourseResource.java lines 81 to 96: most complex function, complexity 22",
+   "thinker": "evidence.spans",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  }
+ ]
+}

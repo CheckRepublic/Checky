@@ -1,0 +1,59 @@
+{
+ "kind": "git.commit",
+ "notes": [
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_afe1c27f0b2da26a",
+   "kind": "git.commit",
+   "level": 0,
+   "locator": {
+    "commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+    "end": null,
+    "path": null,
+    "start": null,
+    "url": "https://github.com/example/sample/commit/4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1"
+   },
+   "payload": {
+    "author_date": "2026-11-20T16:42:10Z",
+    "author_key": "a1b2c3d4e5f6",
+    "author_name": "Sample Author",
+    "body": "",
+    "files": [
+     {
+      "added": 31,
+      "deleted": 2,
+      "path": "src/main/java/demo/exam/ExamService.java"
+     },
+     {
+      "added": 10,
+      "deleted": 0,
+      "path": "src/main/java/demo/lecture/LectureService.java"
+     }
+    ],
+    "is_merge": false,
+    "n_files": 2,
+    "pr_number": 412,
+    "sha": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+    "subject": "Add exam hook to lecture service",
+    "trailers": []
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+     "type": "commit"
+    }
+   ],
+   "summary": "Commit 4f2a9c1e: Add exam hook to lecture service",
+   "thinker": "feeder.git",
+   "time_model": "event",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  }
+ ]
+}

@@ -1,0 +1,282 @@
+import "server-only";
+
+import { getManifest, getNoteIndex } from "./board";
+import { pickSnapshot } from "./snapshots";
+import type { Note, Snapshot } from "./types";
+
+// A finding as the views show it: the ranked note joined with its candidate (the measurement),
+// its triage (decision model) and its judgment (LLM). The join runs once per export.
+
+export const FACTORS = ["severity", "reach", "activity", "confidence"] as const;
+export type Factor = (typeof FACTORS)[number];
+
+/** Findings up to this rank count as "fix first". */
+export const FIX_FIRST = 10;
+
+export interface FindingLocation {
+  path: string;
+  start: number;
+  end: number;
+  role: string;
+}
+
+export interface Finding {
+  /** Id for links: the ranked note, or the candidate when the finding has no rank. */
+  id: string;
+  frame: string;
+  ranked: Note | null;
+  candidate: Note | null;
+  /** finding.triage: the pre-sorting of the decision model. */
+  triage: Note | null;
+  /** The judgment of the LLM that passed the write gate. */
+  judgment: Note | null;
+  /** A judgment note with the status "rejected", when no accepted one exists. */
+  rejectedJudgment: Note | null;
+  title: string;
+  detector: string;
+  category: string;
+  rank: number | null;
+  score: number | null;
+  factors: Partial<Record<Factor, number>>;
+  /** Factors that could not be computed and fell back to the default value. */
+  missing: string[];
+  modules: string[];
+  files: string[];
+  measures: Record<string, unknown>;
+  /** Selectors into the dependency graph, for example "exam->lecture". */
+  selectors: string[];
+  locations: FindingLocation[];
+  /** The candidate only says that a source is missing. It is no statement about the code. */
+  notAnalysed: boolean;
+  /** Names the same finding in every snapshot: the detector and the sorted subjects. Empty when the export has none. */
+  key: string;
+  /** Label of the earlier snapshot of the comparison, when the key did not exist there. Empty otherwise. */
+  newSince: string;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+const text = (value: unknown): string => (typeof value === "string" ? value : "");
+const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []);
+const live = (note: Note): boolean => note.status !== "rejected" && note.status !== "superseded";
+
+function toFinding(ranked: Note | null, candidate: Note | null): Finding {
+  const r = ranked?.payload ?? {};
+  const c = candidate?.payload ?? {};
+  const anchor = (ranked ?? candidate)!;
+  const factors: Partial<Record<Factor, number>> = {};
+  if (isRecord(r.factors)) {
+    for (const factor of FACTORS) {
+      const value = r.factors[factor];
+      if (typeof value === "number" && Number.isFinite(value)) factors[factor] = value;
+    }
+  }
+  const subjectModules = anchor.subject.filter((subject) => subject.type === "module").map((subject) => subject.ref);
+  const subjectFiles = anchor.subject.filter((subject) => subject.type === "file").map((subject) => subject.ref);
+  const modules = strings(c.modules);
+  const files = strings(c.files);
+
+  return {
+    id: anchor.id,
+    frame: anchor.frame,
+    ranked,
+    candidate,
+    triage: null,
+    judgment: null,
+    rejectedJudgment: null,
+    title: text(r.title) || text(c.title) || anchor.summary,
+    detector: text(r.detector) || text(c.detector),
+    category: text(r.category) || text(c.category),
+    rank: typeof r.rank === "number" ? r.rank : null,
+    score: typeof r.score === "number" ? r.score : null,
+    factors,
+    missing: strings(r.missing),
+    modules: modules.length > 0 ? modules : subjectModules,
+    files: files.length > 0 ? files : subjectFiles,
+    measures: isRecord(c.measures) ? c.measures : {},
+    selectors: strings(c.graph_selectors),
+    locations: (Array.isArray(c.locations) ? c.locations : []).filter(isRecord).map((location) => ({
+      path: text(location.path),
+      start: typeof location.start === "number" ? location.start : 0,
+      end: typeof location.end === "number" ? location.end : typeof location.start === "number" ? location.start : 0,
+      role: text(location.role),
+    })),
+    notAnalysed: (r.analysis_status ?? c.analysis_status) === "not_analysed",
+    key: text(r.finding_key) || candidate?.finding_key || ranked?.finding_key || "",
+    newSince: text(r.new_since),
+  };
+}
+
+export interface FindingIndex {
+  /** Every finding, by the id of its ranked note and by the id of its candidate. */
+  byId: Map<string, Finding>;
+  all: Finding[];
+}
+
+const indexCache = new WeakMap<Map<string, Note>, FindingIndex>();
+
+function byRank(a: Finding, b: Finding): number {
+  return (a.rank ?? Number.POSITIVE_INFINITY) - (b.rank ?? Number.POSITIVE_INFINITY) || a.title.localeCompare(b.title) || a.id.localeCompare(b.id);
+}
+
+export async function getFindingIndex(repo: string): Promise<FindingIndex> {
+  const notes = await getNoteIndex(repo);
+  const hit = indexCache.get(notes);
+  if (hit) return hit;
+
+  const byId = new Map<string, Finding>();
+  const all: Finding[] = [];
+  const candidates: Note[] = [];
+  const side: Note[] = [];
+  // The index also holds replaced notes and envelopes without payload, for a trace. A finding is
+  // joined from current notes only, or a finding that was ranked again would count once per rank.
+  const usable = (note: Note): boolean => note.current && !note.payload_omitted;
+  for (const note of notes.values()) {
+    if (!usable(note)) continue;
+    if (note.kind === "finding.ranked" && live(note)) {
+      const candidateId = text(note.payload.finding);
+      const candidate = notes.get(candidateId);
+      const finding = toFinding(note, candidate && candidate.kind === "finding.candidate" && usable(candidate) ? candidate : null);
+      all.push(finding);
+      byId.set(note.id, finding);
+      if (finding.candidate) byId.set(finding.candidate.id, finding);
+    } else if (note.kind === "finding.candidate" && live(note)) {
+      candidates.push(note);
+    } else if (note.kind === "judgment" || note.kind === "finding.triage") {
+      side.push(note);
+    }
+  }
+  // A candidate without a ranked note is still a finding. It has no place in the order.
+  for (const candidate of candidates) {
+    if (byId.has(candidate.id)) continue;
+    const finding = toFinding(null, candidate);
+    all.push(finding);
+    byId.set(candidate.id, finding);
+  }
+  // payload.finding of a judgment or a triage is the id of the ranked note or of the candidate.
+  for (const note of side.sort((a, b) => a.id.localeCompare(b.id))) {
+    const finding = byId.get(text(note.payload.finding));
+    if (!finding) continue;
+    if (note.kind === "finding.triage") {
+      if (live(note) && !finding.triage) finding.triage = note;
+    } else if (note.status === "rejected") {
+      if (!finding.rejectedJudgment) finding.rejectedJudgment = note;
+    } else if (live(note) && !finding.judgment) {
+      finding.judgment = note;
+    }
+  }
+  all.sort((a, b) => a.frame.localeCompare(b.frame) || byRank(a, b));
+
+  const index = { byId, all };
+  indexCache.set(notes, index);
+  return index;
+}
+
+export interface SnapshotFindings {
+  snapshot: Snapshot | null;
+  /** Analysed findings with a rank, rank 1 first. */
+  ranked: Finding[];
+  /** Findings that only say a source is missing. */
+  notAnalysed: Finding[];
+  /** Analysed candidates without a ranked note. */
+  unranked: Finding[];
+}
+
+/** The findings of the snapshot with the given label. Default: the newest snapshot. */
+export async function getFindings(repo: string, snapshotLabel?: string | null): Promise<SnapshotFindings> {
+  const [manifest, index] = await Promise.all([getManifest(repo), getFindingIndex(repo)]);
+  const snapshot = pickSnapshot(manifest, snapshotLabel);
+  const inFrame = snapshot ? index.all.filter((finding) => finding.frame === snapshot.frame) : index.all;
+  return {
+    snapshot,
+    ranked: inFrame.filter((finding) => !finding.notAnalysed && finding.rank !== null).sort(byRank),
+    notAnalysed: inFrame.filter((finding) => finding.notAnalysed).sort(byRank),
+    unranked: inFrame.filter((finding) => !finding.notAnalysed && finding.rank === null).sort(byRank),
+  };
+}
+
+export interface SnapshotComparison {
+  /** The earlier snapshot of the key pair that ends at this snapshot. */
+  earlier: Snapshot;
+  /** Ranked findings of this snapshot whose key the earlier snapshot did not have. */
+  fresh: Finding[];
+  /** Ranked findings of the earlier snapshot whose key this snapshot no longer has, in their order there. */
+  gone: Finding[];
+}
+
+/**
+ * What changed in the findings against the earlier snapshot of the comparison that ends here.
+ * This is the comparison rank.score uses for "new_since": the key pair of the manifest whose end is this
+ * snapshot, for example t0..head. null when no such pair exists.
+ */
+export async function compareFindings(repo: string, snapshotLabel?: string | null): Promise<SnapshotComparison | null> {
+  const [manifest, here] = await Promise.all([getManifest(repo), getFindings(repo, snapshotLabel)]);
+  const snapshot = here.snapshot;
+  if (!manifest || !snapshot) return null;
+  const pair = manifest.pairs.find((entry) => entry.to === snapshot.commit);
+  const earlier = pair ? manifest.snapshots.find((entry) => entry.commit === pair.from) : undefined;
+  if (!earlier) return null;
+  const before = await getFindings(repo, earlier.label);
+  const keysBefore = new Set(before.ranked.map((finding) => finding.key).filter((key) => key.length > 0));
+  const keysHere = new Set(here.ranked.map((finding) => finding.key).filter((key) => key.length > 0));
+  return {
+    earlier,
+    fresh: here.ranked.filter((finding) => finding.key.length > 0 && !keysBefore.has(finding.key)),
+    gone: before.ranked.filter((finding) => finding.key.length > 0 && !keysHere.has(finding.key)),
+  };
+}
+
+/** One finding by the id of its ranked note or of its candidate. */
+export async function getFinding(repo: string, id: string): Promise<Finding | null> {
+  return (await getFindingIndex(repo)).byId.get(id) ?? null;
+}
+
+/** Findings by note ids, in the given order. Unknown ids and repeated findings are skipped. */
+export async function getFindingsById(repo: string, ids: readonly string[]): Promise<Finding[]> {
+  const index = await getFindingIndex(repo);
+  const seen = new Set<Finding>();
+  const result: Finding[] = [];
+  for (const id of ids) {
+    const finding = index.byId.get(id);
+    if (finding && !seen.has(finding)) {
+      seen.add(finding);
+      result.push(finding);
+    }
+  }
+  return result;
+}
+
+export type Tone = "red" | "warn" | "muted";
+
+export interface ModuleFindings {
+  count: number;
+  /** Best rank among the analysed findings of the module. null: only not analysed ones. */
+  bestRank: number | null;
+  tone: Tone;
+}
+
+/**
+ * Findings per module. The tone follows the worst finding: red for a fix-first finding,
+ * orange for any other ranked finding, grey when the module only has findings that were not analysed.
+ */
+export function findingsPerModule(findings: SnapshotFindings): Map<string, ModuleFindings> {
+  const result = new Map<string, ModuleFindings>();
+  for (const finding of [...findings.ranked, ...findings.unranked, ...findings.notAnalysed]) {
+    for (const name of finding.modules) {
+      const entry = result.get(name) ?? { count: 0, bestRank: null, tone: "muted" as Tone };
+      entry.count += 1;
+      if (!finding.notAnalysed) {
+        const rank = finding.rank ?? Number.POSITIVE_INFINITY;
+        if (entry.bestRank === null || rank < entry.bestRank) entry.bestRank = rank;
+      }
+      result.set(name, entry);
+    }
+  }
+  for (const entry of result.values()) {
+    entry.tone = entry.bestRank === null ? "muted" : entry.bestRank <= FIX_FIRST ? "red" : "warn";
+    if (entry.bestRank === Number.POSITIVE_INFINITY) entry.bestRank = null;
+  }
+  return result;
+}

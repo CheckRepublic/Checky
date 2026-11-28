@@ -1,0 +1,107 @@
+# Apache Kafka (apache/kafka). Modules are the Gradle projects listed in settings.gradle.
+# Only Java is analysed. The Scala part (core/src/main/scala, streams/streams-scala) stays out.
+name: kafka
+display_name: Apache Kafka
+path: "${CHECKY_REPOS}/kafka"
+github: apache/kafka
+default_ref: origin/trunk
+history_since: "2023-01-01"
+cutoff: "2025-03-01"
+snapshots:
+  - {label: t0, before: "2025-03-01"}
+  - {label: head, ref: origin/trunk}
+# light snapshots at every quarter start: metrics and drift over time
+quarterly_since: "2024-01-01"
+compare:
+  - [t0, head]
+
+languages: [java]
+source_roots:
+  - {path: "**/src/main/java", language: java, role: production}
+  - {path: "**/src/test/java", language: java, role: test}
+  - {path: "**/src/testFixtures/java", language: java, role: test}
+exclude:
+  - "**/src/main/resources/**"   # for example the Maven archetype under streams/quickstart: templates, not code
+  - "**/src/test/resources/**"
+  - "**/src/testFixtures/resources/**"
+generated:
+  - "**/generated/**"
+  - "**/src/generated/**"
+  - "**/build/**"
+
+# One pattern per Gradle project of settings.gradle, nested projects first. A project path "a:b" is the
+# folder a/b. The group is the top-level folder of a nested project. Projects at the top level have none.
+modules:
+  - {pattern: "clients/clients-integration-tests/**", name: clients-integration-tests, group: clients}
+  - {pattern: "clients/**", name: clients, group: clients}
+  - {pattern: "connect/{module}/**", name: "connect-{module}", group: connect}
+  - {pattern: "group-coordinator/group-coordinator-api/**", name: group-coordinator-api, group: group-coordinator}
+  - {pattern: "group-coordinator/**", name: group-coordinator, group: group-coordinator}
+  - {pattern: "storage/api/**", name: storage-api, group: storage}
+  - {pattern: "storage/**", name: storage, group: storage}
+  - {pattern: "streams/upgrade-system-tests-{version}/**", name: "streams-upgrade-system-tests-{version}", group: streams}
+  - {pattern: "streams/examples/**", name: streams-examples, group: streams}
+  - {pattern: "streams/integration-tests/**", name: streams-integration-tests, group: streams}
+  - {pattern: "streams/streams-scala/**", name: streams-scala, group: streams}
+  - {pattern: "streams/test-utils/**", name: streams-test-utils, group: streams}
+  - {pattern: "streams/**", name: streams, group: streams}
+  - {pattern: "tools/tools-api/**", name: tools-api, group: tools}
+  - {pattern: "tools/**", name: tools, group: tools}
+  - {pattern: "test-common/{module}/**", group: test-common}
+  - {pattern: "api-checker/{module}/**", name: "api-checker-{module}", group: api-checker}   # included build
+  - {pattern: "coordinator-common/**", name: coordinator-common}
+  - {pattern: "core/**", name: core}
+  - {pattern: "examples/**", name: examples}
+  - {pattern: "generator/**", name: generator}
+  - {pattern: "jmh-benchmarks/**", name: jmh-benchmarks}
+  - {pattern: "metadata/**", name: metadata}
+  - {pattern: "mirror-coordinator/**", name: mirror-coordinator}
+  - {pattern: "raft/**", name: raft}
+  - {pattern: "server/**", name: server}
+  - {pattern: "server-common/**", name: server-common}
+  - {pattern: "share/**", name: share}   # a Gradle project only from August 2024 to January 2025
+  - {pattern: "share-coordinator/**", name: share-coordinator}
+  - {pattern: "shell/**", name: shell}
+  - {pattern: "transaction-coordinator/**", name: transaction-coordinator}
+  - {pattern: "trogdor/**", name: trogdor}
+
+# The repo states its layering in checkstyle/import-control*.xml. Each file below carries the line
+# "<!-- no one depends on the server --> <disallow pkg="kafka" />". The package kafka is the module core
+# (all Java files of core are in it; the only other files in it are the examples). build.gradle binds
+# each file to its Gradle project. Only this one statement is mirrored, not the allow lists.
+rules:
+  - &not-core
+    rule_id: server-not-core
+    title: server must not depend on core
+    type: forbidden_dependency
+    origin: architecture_test
+    source_path: checkstyle/import-control-server.xml
+    description: "The import control of the project forbids the package kafka: no one depends on the server."
+    approximation: >-
+      The file forbids imports of the package kafka. Checked as a dependency of the module on the module core,
+      over Java imports of production code. The Scala part of core is not analysed.
+    params: {from: server, to: core}
+  - {<<: *not-core, rule_id: server-common-not-core, title: server-common must not depend on core,
+     source_path: checkstyle/import-control-server-common.xml, params: {from: server-common, to: core}}
+  - {<<: *not-core, rule_id: metadata-not-core, title: metadata must not depend on core,
+     source_path: checkstyle/import-control-metadata.xml, params: {from: metadata, to: core}}
+  - {<<: *not-core, rule_id: storage-not-core, title: storage must not depend on core,
+     source_path: checkstyle/import-control-storage.xml, params: {from: storage, to: core}}
+  - {<<: *not-core, rule_id: storage-api-not-core, title: storage-api must not depend on core,
+     source_path: checkstyle/import-control-storage.xml, params: {from: storage-api, to: core}}
+  - {<<: *not-core, rule_id: group-coordinator-not-core, title: group-coordinator must not depend on core,
+     source_path: checkstyle/import-control-group-coordinator.xml, params: {from: group-coordinator, to: core}}
+  - {<<: *not-core, rule_id: group-coordinator-api-not-core, title: group-coordinator-api must not depend on core,
+     source_path: checkstyle/import-control-group-coordinator.xml, params: {from: group-coordinator-api, to: core}}
+  - {<<: *not-core, rule_id: coordinator-common-not-core, title: coordinator-common must not depend on core,
+     source_path: checkstyle/import-control-coordinator-common.xml, params: {from: coordinator-common, to: core}}
+  - {<<: *not-core, rule_id: share-coordinator-not-core, title: share-coordinator must not depend on core,
+     source_path: checkstyle/import-control-share-coordinator.xml, params: {from: share-coordinator, to: core}}
+  - {<<: *not-core, rule_id: transaction-coordinator-not-core, title: transaction-coordinator must not depend on core,
+     source_path: checkstyle/import-control-transaction-coordinator.xml, params: {from: transaction-coordinator, to: core}}
+  - {<<: *not-core, rule_id: mirror-coordinator-not-core, title: mirror-coordinator must not depend on core,
+     source_path: checkstyle/import-control-mirror-coordinator.xml, params: {from: mirror-coordinator, to: core}}
+
+questions:
+  - {text: "Which modules depend on each other in a cycle?", persona: architect, saved: true}
+  - {text: "What changed in the architecture since March 2025?", persona: cto, saved: true}
