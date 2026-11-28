@@ -1,4 +1,4 @@
-# 0235. A new source is a file in the cache folder and a feeder
+# 0242. A new source is a file in the cache folder and a feeder
 
 ## Status
 
@@ -34,7 +34,7 @@ is one consumer.
 ## Alternatives rejected
 
 - Kafka under the board: a broker to operate on every machine, for a volume and a single consumer that do
-  not need one, and against 0231.
+  not need one, and against 0238.
 - One shared inbox file for all sources: two writers would need a lock, and one feeder would have to know
   every format.
 - Writing notes to the board from outside the thinkers: it would pass the write gate by.

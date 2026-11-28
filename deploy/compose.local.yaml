@@ -1,5 +1,5 @@
 # Checky on one machine: the dashboard on http://127.0.0.1:3000 and `checky watch` next to it, from the image
-# of deploy/Dockerfile (docs/adr/0236). No login, no nginx. From the repository root:
+# of deploy/Dockerfile (docs/adr/0243). No login, no nginx. From the repository root:
 #
 #   CHECKY_WATCH=kafka docker compose -f deploy/compose.local.yaml up --build
 #

@@ -1,4 +1,4 @@
-# The public dashboard on the server: app, watch and nginx (docs/adr/0227, 0236). Cloudflare (orange cloud) reaches
+# The public dashboard on the server: app, watch and nginx (docs/adr/0227, 0243). Cloudflare (orange cloud) reaches
 # the nginx of the host on 443, which passes checky.rocks to 127.0.0.1:8090. Nothing else is published.
 # Lives in /opt/checky on the server, owned by root.
 # image.env names the image (CHECKY_IMAGE); the deploy script changes only that line.
@@ -33,7 +33,7 @@ services:
       timeout: 5s
       retries: 3
 
-  # Keeps the boards and the export up to date (docs/adr/0236). It clones a repo into data/repos on its first
+  # Keeps the boards and the export up to date (docs/adr/0243). It clones a repo into data/repos on its first
   # start (writable for uid 10001). Its model calls have a usage log and a budget of their own, so they take nothing from the
   # budget of the Ask page. A new head of Artemis asks Opus again: about 1.50 USD.
   watch:

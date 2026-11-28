@@ -23,7 +23,7 @@ RUN uv sync --frozen --no-dev --no-editable
 FROM python:3.13.11-slim-bookworm
 # Node is one binary; the Debian base of both images is the same.
 COPY --from=web /usr/local/bin/node /usr/local/bin/node
-# Git for `checky watch`, which fetches the clones on the volume (docs/adr/0236). The Ask page needs none.
+# Git for `checky watch`, which fetches the clones on the volume (docs/adr/0243). The Ask page needs none.
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
     # the clones on the volume may belong to another user than the one of the container

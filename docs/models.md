@@ -21,7 +21,7 @@ Every request writes one JSON line to the usage log: time, provider, model, purp
 
 Before each request the gateway adds up the log. It stops with `BudgetExceeded` at 90% of the budget, and it refuses a request whose worst case (prompt size plus `max_tokens`) would cross that line. Requests in flight count with their worst case (`<log>.open`). `uv run checky usage` shows the totals per provider, model and purpose and what is left.
 
-A budget per day is a second limit (`docs/adr/0233`): the cost of the log lines of the current UTC day plus every open reservation. A request whose worst case would cross it is refused. It has no 90% margin. A run it stops is partial or skipped, and the first round of the next day runs it again.
+A budget per day is a second limit (`docs/adr/0240`): the cost of the log lines of the current UTC day plus every open reservation. A request whose worst case would cross it is refused. It has no 90% margin. A run it stops is partial or skipped, and the first round of the next day runs it again.
 
 Requests, retries and reservations: one reservation covers one request that is sent once. The Anthropic SDK client is built with `max_retries=0`, so it never sends a request again by itself. The gateway does that itself, at most three tries per request, each with a new reservation and a line of its own in the log:
 

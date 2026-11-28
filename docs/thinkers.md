@@ -89,7 +89,7 @@ that only one snapshot has, and names that snapshot with `ctx.log`.
 
 ## A feeder for a new source
 
-A new source of events needs no change to the runner (`docs/adr/0235`):
+A new source of events needs no change to the runner (`docs/adr/0242`):
 
 1. Whatever knows the events writes JSON lines into a file of its own in `ctx.repo.cache_path()`: the whole
    file into a temp file, then a rename. One file per writer, so no two writers share a file.

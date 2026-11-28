@@ -1,4 +1,4 @@
-# 0232. The sources are fetched at most once per fetch interval
+# 0239. The sources are fetched at most once per fetch interval
 
 ## Status
 
@@ -32,7 +32,7 @@ since `history_since` again on each call (0111).
 
 - With the default and the models of `config/models.yaml` the model cost of a moving head is at most about
   6 USD per day and repository. With the Opus models of the deployed image a new head of Artemis costs about
-  1.50 USD (read from the export of 2026-11-28). The budget per day (0233) is the hard stop.
+  1.50 USD (read from the export of 2026-11-28). The budget per day (0240) is the hard stop.
 - A `default_ref` that is a local branch moves when someone commits to it, without a fetch.
 - Old heads stay on the board, so the board grows with every new head. Pruning is not part of this record.
 - The GitHub cache is at most one GitHub interval old.
