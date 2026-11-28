@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from checky.config import load_ranking
 from checky.thinkers.detector_duplicates import common_runs, tokenize
 from tests.thinkers.stage2_support import (
     INVOICE_REPORT,
@@ -9,6 +10,7 @@ from tests.thinkers.stage2_support import (
     ORDER_SERVICE,
     STAGE2,
     STOCK_REPORT,
+    clone_with_commit,
     config,
     findings,
     lines_at,
@@ -137,3 +139,35 @@ def test_multiline_literals_preserve_end_lines_for_a_duplicate_run():
         assert len(tokens) == 1 and spans == {0: (1, 4)}
         (_, _, count, a_start, a_end, b_start, b_end, whole), = common_runs([a, b], 3)
         assert (count, a_start, a_end, b_start, b_end, whole) == (3, 1, 4, 1, 4, False)
+
+
+def test_typescript_regex_whitespace_does_not_create_a_duplicate(shop, tmp_path):
+    paths = [f"client/app/orders/pattern-{name}.ts" for name in "abc"]
+    repo = tmp_path / "repo"
+    text = "".join(f"const match{i} = /a  b/.test(value);\n" for i in range(12))
+
+    def change(git):
+        for path, contents in zip(paths, [text, text.replace("/a  b/", "/a b/"), text], strict=True):
+            (repo / path).write_text(contents)
+        git("add", *paths)
+
+    clone_with_commit(shop, repo, change)
+    minimum = load_ranking()["thresholds"]["duplicate_min_tokens"]
+    cfg = config(shop, path=repo, ranking={"thresholds": {"duplicate_min_tokens": minimum}})
+    board, runner = run_stage2(cfg, tmp_path / "b.sqlite", only={"feed.git", "detector.duplicates"})
+    found = [n.payload for n in findings(board, runner, "head", "duplicates").values()
+             if set(n.payload["files"]).intersection(paths)]
+    found_copy, = found
+    assert found_copy["files"] == [paths[0], paths[2]]
+    assert found_copy["measures"]["tokens"] == minimum and found_copy["measures"]["whole_lines"]
+    board.close()
+
+
+def test_typescript_distinguishes_regex_literals_from_division():
+    literal = r"/[a/]\//gi"
+    assert len(tokenize(f"return {literal};", "typescript")[0]) == 3
+    assert len(tokenize(f"if (ready) {literal}.test(s);", "typescript")[0]) == 11
+    assert len(tokenize("ratio = a / b / c;", "typescript")[0]) == 8
+    assert len(tokenize("ratio = get() / b / c;", "typescript")[0]) == 10
+    assert len(tokenize("ratio = obj.return / b / c;", "typescript")[0]) == 10
+    assert len(tokenize("x = /=/; x /= 2;", "typescript")[0]) == 8

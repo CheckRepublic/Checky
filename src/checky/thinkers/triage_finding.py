@@ -69,7 +69,7 @@ def _fake(ranked: Note) -> dict[str, dict[str, Any]]:
 
 class TriageFinding(Thinker):
     id = "triage.finding"
-    version = "1.1.0"
+    version = "1.1.1"
     type = "decision_model"
     level = 2
     stage = 2
@@ -85,6 +85,8 @@ class TriageFinding(Thinker):
         if not in_model_snapshots(ctx):
             return
         asked = kept = refused = 0
+        missing = []
+        # keep first, then ask: a stop at one finding must not hide the answers of the findings after it
         for ranked in top_ranked(ctx, ctx.repo.limit("triage_top_n", 40)):
             candidate = ctx.board.get(ranked.payload["finding"])
             if candidate is None:
@@ -98,7 +100,9 @@ class TriageFinding(Thinker):
             if old:
                 ctx.keep(old[0])
                 kept += 1
-                continue
+            else:
+                missing.append((ranked, candidate, key))
+        for ranked, candidate, key in missing:
             try:
                 result = ctx.models.jev(state=finding_state(candidate), questions=QUESTIONS,
                                         fake=partial(_fake, ranked))

@@ -230,20 +230,35 @@ def test_rule_violation_gets_module_reach_and_activity(shop_config, tmp_path):
     board.close()
 
 
-def test_unchecked_and_capped_detectors_do_not_get_new_since(shop, tmp_path):
+def test_new_since_needs_an_earlier_writer_and_a_detector_count_below_the_cap(shop, tmp_path):
     subjects = [subject("repo", "shop")]
     cases = CandidateStub(
-        ("t0", "capped", "older-item", subjects, "analysed"),
-        ("head", "capped", "later-item", subjects, "analysed"),
-        ("head", "head-only", "reported", subjects, "analysed"),
+        ("t0", "rule_violation", "older-a", [subject("rule", "a")], "analysed"),
+        ("t0", "rule_violation", "older-b", [subject("rule", "b")], "analysed"),
+        ("head", "rule_violation", "later-c", [subject("rule", "c")], "analysed"),
+        ("head", "new-type", "reported", subjects, "analysed"),
         ("t0", "missing", "unknown", subjects, "not_analysed"),
         ("head", "missing", "reported", subjects, "analysed"),
     )
-    cfg = config(shop, limits={"max_candidates_per_detector": 1})
-    thinkers = [t for t in discover() if t.id in STAGE2] + [DriftStub(), cases]
-    board, runner = run_pipeline(cfg, tmp_path / "rank.sqlite", thinkers=thinkers)
-    notes = [n for n in ranking(board, runner, "head") if n.payload["detector"] in {"capped", "head-only", "missing"}]
-    assert len(notes) == 3 and all("new_since" not in n.payload for n in notes)
+    head_only = CandidateStub(("head", "scanner", "reported", subjects, "analysed"))
+    head_only.id = "t.head-only"
+    cfg = config(shop, limits={"max_candidates_per_detector": 2})
+    thinkers = [t for t in discover() if t.id in STAGE2] + [DriftStub(), cases, head_only]
+    path = tmp_path / "rank.sqlite"
+    board, runner = run_pipeline(cfg, path, thinkers=thinkers)
+    marked = {n.payload["finding_key"]: n.payload.get("new_since") for n in ranking(board, runner, "head")}
+    assert marked["rule_violation:later-c"] is None
+    assert marked["scanner:reported"] is None
+    assert marked["missing:reported"] is None
+    assert marked["new-type:reported"] == "t0"
+    briefings = board.notes("briefing", frames=[frame_key(runner, "head")])
+    assert briefings and all(n.payload["new_findings"] == sum(bool(v) for v in marked.values()) for n in briefings)
+    board.close()
+
+    cfg.limits["max_candidates_per_detector"] = 3
+    board, runner = run_pipeline(cfg, path, thinkers=thinkers)
+    later, = [n for n in ranking(board, runner, "head") if n.payload["finding_key"] == "rule_violation:later-c"]
+    assert later.payload["new_since"] == "t0"
     board.close()
 
 

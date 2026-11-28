@@ -157,7 +157,7 @@ def _fake(candidate: Note, spans: list[Note]) -> dict[str, Any]:
 
 class JudgeFinding(Thinker):
     id = "judge.finding"
-    version = "1.2.0"
+    version = "1.2.1"
     type = "llm"
     level = 3
     stage = 2
@@ -185,6 +185,8 @@ class JudgeFinding(Thinker):
         triage = {n.payload["finding"]: n for n in ctx.inputs("finding.triage")}
         drift = self._drift_verdicts(ctx)
         asked = kept = refused = 0
+        missing = []
+        # keep first, then ask: a stop at one finding must not hide the judgments of the findings after it
         for ranked in top_ranked(ctx, ctx.repo.limit("judge_top_n", 10)):
             candidate = ctx.board.get(ranked.payload["finding"])
             if candidate is None:
@@ -200,7 +202,9 @@ class JudgeFinding(Thinker):
             if old:
                 ctx.keep(old[0])
                 kept += 1
-                continue
+            else:
+                missing.append((ranked, candidate, used_spans, entries, pack, key))
+        for ranked, candidate, used_spans, entries, pack, key in missing:
             user = json.dumps({"finding": candidate.id, "pack": entries}, ensure_ascii=False)
             ask = partial(self._ask, ctx, user, answer_schema(candidate, pack), partial(_fake, candidate, used_spans))
             try:

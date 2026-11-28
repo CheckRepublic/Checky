@@ -11,7 +11,7 @@ import json
 from collections.abc import Callable, Iterable
 from typing import Any
 
-from checky.board.gate import check_references, note_text
+from checky.board.gate import check_code_mentions, check_references, note_text, pack_refs
 from checky.board.model import Note, content_hash
 from checky.llm.gateway import ModelResult
 from checky.runner.manifest import RunContext
@@ -157,7 +157,8 @@ def gate_problem(pack: Iterable[Note], texts: Iterable[Any],
 
     These are the gate's checks, made with the gate's functions: every cited id is a note of the pack,
     every quote stands word for word in the text of the note it cites (``note_text``), and every pull
-    request, issue, commit hash and back-ticked name in ``texts`` is in the pack, by type (``check_references``).
+    request, issue, commit hash and back-ticked name in ``texts`` is in the pack, by type (``check_references``),
+    and every file with a line and every file path too (``check_code_mentions``).
     The gate checks again when the run ends. The thinker checks first, because only it can ask again.
     """
     by_id = {n.id: n for n in pack}
@@ -167,7 +168,8 @@ def gate_problem(pack: Iterable[Note], texts: Iterable[Any],
             return f"cited note {note_id} is not in the evidence pack"
         if quote and quote not in note_text(target):
             return f"the quote {quote!r} is not in note {note_id} word for word"
-    return check_references([str(t or "") for t in texts], list(by_id.values()))
+    refs, words = pack_refs(by_id.values()), [str(t or "") for t in texts]
+    return check_references(words, refs) or check_code_mentions(words, refs, names=False)
 
 
 def ask_checked(ask: Callable[[str], ModelResult], check: Callable[[dict[str, Any]], str | None],

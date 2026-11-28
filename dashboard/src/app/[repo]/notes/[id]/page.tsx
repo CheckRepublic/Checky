@@ -170,7 +170,8 @@ export default async function NotePage(props: Props) {
         }))
         .sort((a, b) => b.weight - a.weight || a.src.localeCompare(b.src) || a.dst.localeCompare(b.dst))
     : [];
-  const mapSnapshot = frameIsSnapshot ? frame?.label : undefined;
+  // A replaced graph has no map: the map of its snapshot draws the current graph, with other files behind an edge.
+  const mapSnapshot = frameIsSnapshot && note.current ? frame?.label : undefined;
   const moduleColumns: Column<ModuleRow>[] = [
     {
       id: "name",

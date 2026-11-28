@@ -27,6 +27,7 @@ from checky.config import RepoConfig, load_repo
 WHAT = ("pulls", "issues", "runs", "releases", "deployments")
 PER_PAGE = 100
 BODY_LIMIT = 4000
+BODY_MAX = 65536  # the longest text GitHub stores for a pull request
 MAX_RUNS = 1000
 MAX_DEPLOYMENTS = 300
 MAX_TAG_PAGES = 30
@@ -204,6 +205,9 @@ def _item_row(item: dict) -> dict[str, Any]:
 
 def pull_row(item: dict) -> dict[str, Any]:
     row = _item_row(item)
+    # A pull request text is often longer than the limit: a template first, then the words of the author. What
+    # follows the limit is kept apart, so readers of "body" stay as they are and a credit at the end is not lost.
+    row["body_rest"] = (item.get("body") or "")[BODY_LIMIT:BODY_MAX]
     # the API also fills this field for an open pull request (merged_at is null there), so it only counts when merged
     row["merge_commit_sha"] = item.get("merge_commit_sha") if item.get("merged_at") else None
     return row
