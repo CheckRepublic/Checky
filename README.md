@@ -79,7 +79,15 @@ a file `.env` in the repository root. It is not checked in and never printed.
 uv run checky watch kafka                        # a round every 60 s, the sources every hour
 uv run checky watch kafka hadoop                 # several repositories, one after the other
 uv run checky watch kafka --fetch-interval 120   # `git fetch` every two minutes, for a demonstration
+uv run checky watch kafka --once                 # one round with a fetch of every source, then end
+uv run checky rebuild kafka                      # set the board aside and compute everything again
+uv run checky restore kafka                      # list the boards that were set aside
+uv run checky restore kafka 20261128T201500Z     # switch back to one of them
 ```
+
+A rebuild keeps the clone, the GitHub cache, the verdicts of reviewers and the usage log, and it deletes
+nothing: the board goes to `<data dir>/backup/<repo>/`
+([ADR 0293](docs/adr/0293-a-rebuild-sets-the-board-aside-and-a-restore-switches-back.md)).
 
 `checky watch` is `checky run` in a loop: one process, no server and nothing else to install
 ([ADR 0238](docs/adr/0238-checky-watch-is-checky-run-in-a-loop.md)). A round runs every thinker that has new
@@ -214,7 +222,9 @@ https://checky.rocks runs the dashboard for the presentation ([ADR 0227](docs/ad
   `admin` may also save a question and sees every question. A login lasts 24 hours; "Log out" in the top bar of every page ends it.
 - Each login sees its own typed questions and the saved ones. Asking is limited to one question per login every
   15 seconds and 12 per minute for all logins together; the model budget stops at 45 of 50 USD.
-- Every green CI run on `main` deploys ([ADR 0271](docs/adr/0271-ci-builds-the-image-once-and-deploys-it.md)): `.github/workflows/ci.yml` builds `deploy/Dockerfile` once, tests it, pushes it to
+- A merge to `main` does not deploy. Only a manual run of CI on `main` does: Actions, CI, "Run workflow" on `main`,
+  or `gh workflow run ci.yml --ref main` ([ADR 0304](docs/adr/0304-a-deploy-is-a-manual-run-of-ci-on-main.md)).
+  In that run ([ADR 0271](docs/adr/0271-ci-builds-the-image-once-and-deploys-it.md)) `.github/workflows/ci.yml` builds `deploy/Dockerfile` once, tests it, pushes it to
   `ghcr.io/checkrepublic/checky` and starts it on the server through the restricted user `checky-deploy`.
 - On the server, `/opt/checky` holds `compose.yaml` and `nginx.conf` from `deploy/`, the root-only `app.env`
   (keys, `CHECKY_JWT_SECRET`, `CHECKY_PASSWORD_HASHES` from `dashboard/scripts/hash-password.mjs`) and `data/`

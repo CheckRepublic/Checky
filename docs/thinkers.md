@@ -36,6 +36,11 @@ class DetectorStructure(Thinker):
         ctx.relate(note, graph, "evidence", selector="billing->orders")
 ```
 
+A thinker that reads no note kind names what it reads instead: `sources = ("git clone",)`. The export passes
+these on, and the page "Runs and cost" draws them as the first inputs of the pipeline. A test fails for a
+thinker without input kinds and without `sources`. A long run may say how far it is with
+`ctx.progress(done, total)`: the page shows it while the run is under way, and it changes nothing else.
+
 ## Frames
 
 A run has a frame. `repo`: once per repository, sees every note. `snapshot`: once per configured
@@ -102,6 +107,7 @@ repo metrics and then one note of each row in turn up to 50, so every measured r
 | `ctx.board` | read-only lookups: `get`, `get_many`, `notes`, `search`, `outgoing`, `incoming`. `outgoing` and `incoming` give the relations of current runs. `current_only=False` adds those of replaced runs, `models=ctx.models.identity` keeps only what runs with these models stated |
 | `ctx.models.claude(...)` / `ctx.models.jev(...)` | the only way to call a model, see below |
 | `ctx.log(text)` | a progress line |
+| `ctx.progress(done, total)` | how far a long run is, for the page that follows a run under way |
 
 ## Rules the gate and the runner enforce
 
@@ -136,6 +142,8 @@ A new source of events needs no change to the runner (`docs/adr/0242`):
    input set, so the next `checky run` or the next round of `checky watch` runs the feeder, and then every
    thinker that reads the kind.
 4. A missing file is no error: the feeder logs it and emits nothing.
+5. It names what it reads in `sources`, for example `("deploy log",)`: the pipeline of the page "Runs and cost"
+   starts there.
 
 `feed.pull_review` (`reviews.jsonl`, kind `github.review`) is one such feeder next to `feed.github`. It has a file of
 its own because the notes of `feed.github` feed model thinkers: a new field there would run them again
@@ -189,7 +197,7 @@ One rule for every model thinker, when a call does not give an answer:
   It is tried again at the next invocation too.
 - A stop by a signal (SIGTERM, Ctrl+C) ends the run like `ModelUnavailable`: what a model thinker emitted and kept
   is submitted and the run is `partial`. A deterministic thinker's run is `skipped`. Then the process stops
-  (docs/adr/0293).
+  (docs/adr/0306).
 
 A thinker that can write a part of its output without a model writes that part first. In mode `off` the first
 model call then ends the run, and the part without a model is on the board (status `partial`, with the reason
