@@ -783,3 +783,16 @@ def test_a_refused_model_call_still_counts_its_cost(shop_config, board):
     Runner(shop_config, board, gateway=Refusing(), thinkers=[FeedPersona(), Asker()], log=lambda _m: None).run()
     run = next(r for r in board.runs() if r["thinker"] == "t.refused")
     assert (run["input_tokens"], run["output_tokens"], run["cost_usd"]) == (40, 2, 0.01)
+
+
+def test_module_patterns_are_not_shared_between_configurations():
+    from checky.config import RepoConfig
+
+    def cfg(pattern):
+        return RepoConfig(name="r", path=".", modules=[{"pattern": pattern}])
+
+    seen = set()
+    for i in range(200):  # many short-lived objects: an id of a freed one is reused
+        seen.add(cfg(f"a{i}/{{module}}/**").module_of(f"a{i}/core/X.java")[0])
+        assert cfg(f"b{i}/{{module}}/**").module_of(f"a{i}/core/X.java") == (None, "")
+    assert seen == {"core"}

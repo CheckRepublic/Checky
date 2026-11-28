@@ -170,11 +170,13 @@ def _pattern_to_regex(pattern: str) -> re.Pattern[str]:
     return re.compile("^" + "".join(out) + "$")
 
 
-_compiled_cache: dict[int, list[tuple[re.Pattern[str], ModulePattern]]] = {}
+_compiled_cache: dict[tuple[tuple[str, str, str], ...], list[tuple[re.Pattern[str], ModulePattern]]] = {}
 
 
 def _compiled(cfg: RepoConfig) -> list[tuple[re.Pattern[str], ModulePattern]]:
-    key = id(cfg)
+    # Keyed by the patterns themselves. A key by object identity is wrong: the id of a freed
+    # configuration can be given to a new one, which then reads the patterns of the old one.
+    key = tuple((p.pattern, p.name, p.group) for p in cfg.modules)
     if key not in _compiled_cache:
         _compiled_cache[key] = [(_pattern_to_regex(p.pattern), p) for p in cfg.modules]
     return _compiled_cache[key]
