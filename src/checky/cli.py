@@ -69,7 +69,7 @@ def export_cmd(repo: str, board: Path | None = None, results: Path | None = None
 @app.command()
 def catalog(as_json: bool = typer.Option(False, "--json")) -> None:
     """Print the thinkers in run order and check that the note kinds form no cycle."""
-    order = check_catalog(discover())
+    order = check_catalog(discover(), strict=True)
     rows = [
         {"id": t.id, "type": t.type, "level": t.level, "stage": t.stage, "frame": t.frame,
          "consumes": [c.kind + ("?" if c.optional else "") for c in t.consumes], "produces": list(t.produces)}

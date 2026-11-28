@@ -19,7 +19,18 @@ Requirements: Python 3.13, [uv](https://docs.astral.sh/uv/), Git, Node 22 or new
 uv sync
 uv run checky catalog          # the thinkers in run order
 uv run pytest
+
+# Stage 1: from a repository to the module graph. Clones and boards live outside this repo.
+export CHECKY_DATA=~/checky-data                    # clones in $CHECKY_DATA/repos, boards in $CHECKY_DATA/boards
+git clone https://github.com/ls1intum/Artemis.git $CHECKY_DATA/repos/artemis
+git clone https://github.com/apache/kafka.git $CHECKY_DATA/repos/kafka
+git clone https://github.com/apache/hadoop.git $CHECKY_DATA/repos/hadoop
+uv run checky run artemis --max-stage 1 --llm off   # also kafka and hadoop. Writes results/<repo>/
+uv run checky status artemis                        # the notes per kind on the board
 ```
+
+Each repository has one file in `config/repos`. Clones somewhere else: set `CHECKY_REPOS` to their folder.
+A stage 1 run needs no model and takes 8 to 13 seconds per repository on the development machine (18 cores).
 
 ## Layout
 

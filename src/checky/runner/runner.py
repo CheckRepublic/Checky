@@ -46,8 +46,24 @@ def discover() -> list[Thinker]:
     return [found[k] for k in sorted(found)]
 
 
-def check_catalog(thinkers: list[Thinker]) -> list[Thinker]:
-    """Validate the manifests and return the thinkers in run order. Raises on a cycle."""
+def check_catalog(thinkers: list[Thinker], strict: bool = True,
+                  dropped: list[str] | None = None) -> list[Thinker]:
+    """Validate the manifests and return the thinkers in run order. Raises on a cycle.
+
+    strict: a thinker that needs a kind nobody writes is an error. Not strict: such a thinker is
+    left out (and named in ``dropped``), together with every thinker that then lacks an input.
+    A partial catalogue, for example an early build stage, still runs that way.
+    """
+    if not strict:
+        thinkers = list(thinkers)
+        while True:
+            written = {kind for t in thinkers for kind in t.produces}
+            missing = [t for t in thinkers if any(not c.optional and c.kind not in written for c in t.consumes)]
+            if not missing:
+                break
+            if dropped is not None:
+                dropped.extend(t.id for t in missing)
+            thinkers = [t for t in thinkers if t not in missing]
     producers: dict[str, list[str]] = {}
     for t in thinkers:
         if t.type not in THINKER_TYPES or t.frame not in FRAME_TYPES:
@@ -96,18 +112,45 @@ def resolve_frames(repo: RepoConfig, git: GitRepo) -> list[Frame]:
             sha = git.commit_before(snap.before, repo.default_ref)
         else:
             sha = git.rev_parse(snap.ref or repo.default_ref)
-        snaps.append(Frame("snapshot", f"snap:{sha[:12]}", snap.label, commit=sha, date=git.commit_date(sha)))
+        snaps.append(Frame("snapshot", f"snap:{sha[:12]}", snap.label, commit=sha, date=git.commit_date(sha),
+                           key_frame=snap.key))
+    if repo.quarterly_since and snaps:
+        # light snapshots at every quarter start: enough for metrics and drift over time
+        taken = {f.commit for f in snaps}
+        last = max(f.date or "" for f in snaps)[:10]
+        year, month = int(repo.quarterly_since[:4]), int(repo.quarterly_since[5:7])
+        month = ((month - 1) // 3) * 3 + 1
+        while f"{year:04d}-{month:02d}-01" <= last:
+            day = f"{year:04d}-{month:02d}-01"
+            try:
+                sha = git.commit_before(day, repo.default_ref)
+            except ValueError:
+                sha = ""
+            if sha and sha not in taken:
+                taken.add(sha)
+                snaps.append(Frame("snapshot", f"snap:{sha[:12]}", f"{year:04d}-{month:02d}", commit=sha,
+                                   date=git.commit_date(sha), key_frame=False))
+            month += 3
+            if month > 12:
+                year, month = year + 1, 1
     snaps.sort(key=lambda f: (f.date or "", f.label))
     frames.extend(snaps)
-    pairs = list(zip(snaps, snaps[1:], strict=False))
-    if len(snaps) > 2:
-        pairs.append((snaps[0], snaps[-1]))
-    for a, b in pairs:
-        if a.commit == b.commit:
+    by_label = {f.label: f for f in snaps}
+    pairs: list[tuple[Frame, Frame, bool]] = []
+    for names in repo.compare:  # the comparisons a reader asks for, for example before and after the cutoff
+        if len(names) == 2 and names[0] in by_label and names[1] in by_label:
+            pairs.append((by_label[names[0]], by_label[names[1]], True))
+    for a, b in zip(snaps, snaps[1:], strict=False):  # and every step in between, for drift over time
+        pairs.append((a, b, a.key_frame and b.key_frame and len(snaps) == 2))
+    seen: set[str] = set()
+    for a, b, key in pairs:
+        frame_key = f"pair:{a.commit[:12]}..{b.commit[:12]}"
+        if a.commit == b.commit or frame_key in seen:
             continue
+        seen.add(frame_key)
         frames.append(
-            Frame("pair", f"pair:{a.commit[:12]}..{b.commit[:12]}", f"{a.label}..{b.label}", commit=b.commit,
-                  date=b.date, commit_from=a.commit, date_from=a.date, label_from=a.label, label_to=b.label)
+            Frame("pair", frame_key, f"{a.label}..{b.label}", commit=b.commit, date=b.date, commit_from=a.commit,
+                  date_from=a.date, label_from=a.label, label_to=b.label, key_frame=key)
         )
     return frames
 
@@ -133,7 +176,11 @@ class Runner:
         self.git = GitRepo(repo.repo_path())
         self.gateway = gateway or build_gateway()
         self.gate = WriteGate(board)
-        self.order = check_catalog(thinkers if thinkers is not None else discover())
+        self.dropped: list[str] = []
+        self.order = check_catalog(thinkers if thinkers is not None else discover(), strict=False,
+                                   dropped=self.dropped)
+        if self.dropped:
+            log(f"left out, an input kind has no writer: {', '.join(sorted(set(self.dropped)))}")
         self.active = [t for t in self.order if t.stage <= max_stage and (only is None or t.id in only)]
         self.frames = resolve_frames(repo, self.git)
         self.settings: dict[str, Any] = {"ranking": load_ranking(repo)}
@@ -147,6 +194,8 @@ class Runner:
             for thinker in self.active:
                 for frame in self.frames:
                     if frame.type != thinker.frame:
+                        continue
+                    if not frame.key_frame and thinker.detail != "all":
                         continue
                     executed += self._maybe_run(thinker, frame, attempted)
             if executed == 0:

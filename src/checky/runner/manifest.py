@@ -50,6 +50,7 @@ class Thinker:
     level: ClassVar[int] = 1
     stage: ClassVar[int] = 1
     frame: ClassVar[str] = "snapshot"
+    detail: ClassVar[str] = "key"  # "key": only key snapshots and pairs. "all": also the light ones in between
     consumes: ClassVar[tuple[Consumes, ...]] = ()
     produces: ClassVar[tuple[str, ...]] = ()
     trigger: ClassVar[str] = "on_new_input"  # on_new_input | schedule | on_question

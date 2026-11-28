@@ -135,11 +135,14 @@ def export_board(repo: RepoConfig, board: Board, frames: list[Frame], out_root: 
     if out.exists():
         shutil.rmtree(out)
     notes, relations, omitted = select_notes(board)
+    current = board.current_note_ids()
     specs = kinds.all_kinds()
     by_kind: dict[str, list[dict[str, Any]]] = {}
     for note_id in sorted(notes):
         note = notes[note_id]
         item = note.to_json()
+        # false: a replaced note that is exported only because an exported note still points to it
+        item["current"] = note_id in current
         if note_id in omitted:
             item["omitted_sources"] = dict(sorted(omitted[note_id].items()))
         by_kind.setdefault(note.kind, []).append(item)

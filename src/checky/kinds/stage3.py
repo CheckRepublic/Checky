@@ -33,7 +33,7 @@ class Adr(Payload):
 register(
     KindSpec(
         "adr", (0, 3), "decision", Adr, 3, "An architecture decision, documented or derived.",
-        text_fields=("context", "decision", "consequences"),
+        text_fields=("title", "context", "decision", "consequences"),
     )
 )
 

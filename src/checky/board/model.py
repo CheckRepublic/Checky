@@ -155,6 +155,7 @@ class Frame:
     date_from: str | None = None
     label_from: str | None = None
     label_to: str | None = None
+    key_frame: bool = True  # False: a light frame, only for metrics and drift over time
     extra: dict[str, Any] = field(default_factory=dict)
 
     def to_json(self) -> dict[str, Any]:
@@ -166,4 +167,5 @@ class Frame:
             "date": self.date,
             "commit_from": self.commit_from,
             "date_from": self.date_from,
+            "key_frame": self.key_frame,
         }

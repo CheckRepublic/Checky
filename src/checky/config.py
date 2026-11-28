@@ -42,6 +42,7 @@ class SnapshotConfig(BaseModel):
     ref: str | None = None  # a ref to resolve at run time
     before: str | None = None  # the last commit before this date (YYYY-MM-DD)
     commit: str | None = None  # a pinned commit
+    key: bool = True  # False: a light snapshot, only metrics and drift are computed for it
 
 
 class SourceRoot(BaseModel):
@@ -69,6 +70,8 @@ class RepoConfig(BaseModel):
     history_since: str = "2023-01-01"
     cutoff: str = "2025-03-01"  # the date of the before/after comparison
     snapshots: list[SnapshotConfig] = Field(default_factory=list)
+    quarterly_since: str | None = None  # add a light snapshot at every quarter start since this date
+    compare: list[list[str]] = Field(default_factory=lambda: [["t0", "head"]])  # pairs of snapshot labels
     languages: list[str] = Field(default_factory=lambda: ["java"])
     source_roots: list[SourceRoot] = Field(default_factory=list)
     exclude: list[str] = Field(default_factory=list)

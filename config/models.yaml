@@ -1,0 +1,25 @@
+# Prices of the paid models in USD per 1M tokens. The live gateway computes every cost from this file.
+# A model id uses the longest key it starts with ("jev" covers jev-latest and jev-1.14.0).
+# A model without a price here is not called.
+# Env CHECKY_PRICES picks the set: direct (default) or check24.
+
+cache_read_factor: 0.1     # cached input tokens cost this share of the input price
+cache_write_factor: 1.25   # tokens written to the cache cost this multiple of the input price
+
+price_sets:
+  direct:                  # Anthropic and TypeSafe called directly
+    anthropic:
+      # Haiku 5.5 has a second rate for prompts above 100,000 tokens.
+      claude-haiku-5-5: {input: 0.10, output: 0.50, long_from: 100000, long_input: 0.50, long_output: 2.50}
+      claude-sonnet-5-5: {input: 2.00, output: 10.00}
+      claude-opus-5-5: {input: 4.00, output: 20.00}
+    typesafe:
+      jev: {input: 0.042, output: 0.0}   # docs.typesafe.ai/models, read on 2026-11-28
+  check24:                 # the CHECK24 hackathon proxy
+    anthropic:
+      # The long-prompt rate of the proxy is not published. Assumption: five times the base rate, as at Anthropic.
+      claude-haiku-5-5: {input: 0.12, output: 0.59, long_from: 100000, long_input: 0.60, long_output: 2.95}
+      claude-sonnet-5-5: {input: 2.00, output: 10.00}
+      claude-opus-5-5: {input: 4.00, output: 20.00}
+    typesafe:
+      jev: {input: 0.05, output: 0.0}

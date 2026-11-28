@@ -71,6 +71,7 @@ class GithubItem(Payload):
     created_at: str = ""
     closed_at: str | None = None
     merged_at: str | None = None
+    merge_commit_sha: str | None = None  # pull requests only, and only when the pull request was merged
     url: str = ""
 
 

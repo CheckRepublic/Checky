@@ -1,7 +1,8 @@
 """Builds the example repository "shop" with a fixed history, so every commit hash is stable.
 
 What is planted, on purpose:
-- module cycle orders <-> billing (closed after the cutoff 2025-03-01, so it is also drift)
+- module cycle orders <-> billing: orders uses billing from the start, billing uses orders only after
+  the cutoff 2025-03-01, so the cycle is also drift
 - rule violations: billing uses orders.service (only api, domain, dto are allowed),
   notifications depends on billing (forbidden)
 - hotspot and knowledge island: orders/service/OrderService.java (complex, changed often, mostly by Ada)
@@ -95,8 +96,8 @@ def base_files() -> dict[str, str]:
         f"{JAVA}/orders/web/OrderResource.java": resource([("Get", "/{id}", "getOrder"), ("Post", "", "createOrder")]),
         f"{JAVA}/billing/api/BillingApi.java": simple("billing.api", "BillingApi", []),
         f"{JAVA}/billing/service/InvoiceService.java": java(
-            "billing.service", "InvoiceService", [f"{PKG}.orders.domain.Order", f"{PKG}.shared.util.Strings"],
-            "    public int total(Order order) {\n        return new TaxCalculator().tax(order.id().length());\n    }\n" + branchy("discount", 5)),
+            "billing.service", "InvoiceService", [f"{PKG}.shared.util.Strings"],
+            "    public int total(String orderId) {\n        return new TaxCalculator().tax(orderId.length());\n    }\n" + branchy("discount", 5)),
         f"{JAVA}/billing/service/TaxCalculator.java": java("billing.service", "TaxCalculator", [],
                                                            "    public int tax(int amount) {\n        return amount * 19 / 100;\n    }"),
         f"{JAVA}/inventory/service/StockService.java": simple("inventory.service", "StockService",
