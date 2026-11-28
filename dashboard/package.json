@@ -15,6 +15,9 @@
     "test:checky": "node --test scripts/checky.test.mjs",
     "test:verdict": "node --test scripts/verdict.test.mjs",
     "test:triage": "node --conditions=react-server --test scripts/triage.test.mjs",
+    "test:today": "node --conditions=react-server --test scripts/today.test.mjs",
+    "test:ask": "node --experimental-strip-types --test scripts/test-ask.mjs",
+    "test": "pnpm test:auth && pnpm test:decisions && pnpm test:checky && pnpm test:verdict && pnpm test:findings && pnpm test:triage && pnpm test:today",
     "typecheck": "NEXT_TELEMETRY_DISABLED=1 next typegen && tsc --noEmit",
     "sample": "node scripts/build-sample.mjs"
   },
