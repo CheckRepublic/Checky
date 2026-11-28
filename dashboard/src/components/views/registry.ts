@@ -1,0 +1,119 @@
+import { createElement } from "react";
+
+import { AdrTimeline } from "@/components/views/AdrTimeline";
+import { DiffGraph } from "@/components/views/DiffGraph";
+import { FindingList } from "@/components/views/FindingList";
+import { GraphFocus } from "@/components/views/GraphFocus";
+import { ModuleMap } from "@/components/views/ModuleMap";
+import { getNote } from "@/lib/board";
+import { recList, str, strList, type Dict } from "@/lib/payload";
+import type { Note } from "@/lib/types";
+import { parseQuery, type ViewQuery } from "@/lib/viewQuery";
+
+import { CalloutBlock, CodeSpanBlock, Stack } from "./blocks";
+import { Chart } from "./Chart";
+import { BlockError, type BlockRenderer, type ViewContext } from "./context";
+import { Graph } from "./Graph";
+import { Table } from "./Table";
+import { Tabs } from "./Tabs";
+import { Text } from "./Text";
+import { Timeline } from "./Timeline";
+
+// The catalog of view components. A view spec may name these and nothing else.
+// Each entry checks the raw block of the spec and builds the element. A block that
+// cannot be used throws a BlockError; the renderer shows its text in a box.
+
+function need(condition: unknown, message: string): asserts condition {
+  if (!condition) throw new BlockError(message);
+}
+
+function queryOf(block: Dict): ViewQuery {
+  const parsed = parseQuery(block.query);
+  if ("error" in parsed) throw new BlockError(`Its query cannot be used: ${parsed.error}.`);
+  return parsed.query;
+}
+
+/** A note by id: from the export, or from the notes the ask command printed. */
+async function resolve(ctx: ViewContext, id: string): Promise<Note | null> {
+  return (await getNote(ctx.repo, id)) ?? ctx.extra.get(id) ?? null;
+}
+
+const optional = (value: unknown): string | undefined => (typeof value === "string" && value.length > 0 ? value : undefined);
+
+export const REGISTRY: Record<string, BlockRenderer> = {
+  // Domain components
+  FindingList: (block, ctx) => {
+    const notes = strList(block.notes);
+    need(notes.length > 0, 'It needs the ids of ranked findings in "notes".');
+    return createElement(FindingList, { repo: ctx.repo, notes, persona: ctx.persona });
+  },
+  ModuleMap: (block, ctx) => createElement(ModuleMap, { repo: ctx.repo, snapshot: optional(block.snapshot), highlight: strList(block.highlight) }),
+  GraphFocus: (block, ctx) => {
+    const name = str(block.module);
+    need(name, 'It needs the name of a module in "module".');
+    return createElement(GraphFocus, { repo: ctx.repo, module: name, snapshot: optional(block.snapshot) });
+  },
+  DiffGraph: (block, ctx) => createElement(DiffGraph, { repo: ctx.repo, pair: optional(block.pair) }),
+  AdrTimeline: (block, ctx) => createElement(AdrTimeline, { repo: ctx.repo, notes: Array.isArray(block.notes) ? strList(block.notes) : undefined }),
+  CodeExcerpt: async (block, ctx) => {
+    const id = str(block.note);
+    need(id, 'It needs the id of a code.span note in "note".');
+    const note = await resolve(ctx, id);
+    need(note, `The note ${id} is not in the export.`);
+    need(typeof note.payload.text === "string", `The note ${id} is a ${note.kind} note and holds no code.`);
+    return createElement(CodeSpanBlock, { repo: ctx.repo, note, github: ctx.github });
+  },
+  MascotCallout: async (block, ctx) => {
+    const id = str(block.note);
+    need(id, 'It needs the id of a note in "note".');
+    const note = await resolve(ctx, id);
+    const text = optional(block.text);
+    need(note || text, `The note ${id} is not in the export and the block has no text.`);
+    return createElement(CalloutBlock, { repo: ctx.repo, note, id, text });
+  },
+
+  // Generic components
+  Table: (block, ctx) => {
+    const columns = strList(block.columns);
+    need(columns.length > 0, 'It needs field names in "columns".');
+    return Table({ repo: ctx.repo, query: queryOf(block), columns, thinkerTypes: ctx.thinkerTypes });
+  },
+  Chart: (block, ctx) => {
+    const mark = str(block.mark);
+    need(mark === "line" || mark === "bar", 'Its "mark" must be "line" or "bar".');
+    const x = str(block.x);
+    const y = str(block.y);
+    need(x && y, 'It needs field names in "x" and "y".');
+    return Chart({ repo: ctx.repo, query: queryOf(block), mark, x, y, color: optional(block.color) });
+  },
+  Graph: (block, ctx) => Graph({ repo: ctx.repo, query: queryOf(block), thinkerTypes: ctx.thinkerTypes }),
+  Timeline: (block, ctx) => {
+    const at = str(block.at, "valid_from");
+    return Timeline({ repo: ctx.repo, query: queryOf(block), at, thinkerTypes: ctx.thinkerTypes });
+  },
+  Text: async (block, ctx) => {
+    const text = str(block.text).trim();
+    need(text, 'It needs text in "text".');
+    const ids = strList(block.notes).slice(0, 30);
+    const notes = await Promise.all(
+      ids.map(async (id) => {
+        const exported = await getNote(ctx.repo, id);
+        return { id, note: exported ?? ctx.extra.get(id) ?? null, exported: exported !== null };
+      }),
+    );
+    return createElement(Text, { repo: ctx.repo, text, notes });
+  },
+  Stack: (block, ctx) => {
+    need(Array.isArray(block.blocks), 'It needs a list in "blocks".');
+    return createElement(Stack, null, ctx.render(block.blocks, ctx));
+  },
+  Tabs: (block, ctx) => {
+    const tabs = recList(block.tabs).slice(0, 12);
+    need(tabs.length > 0, 'It needs a list of tabs in "tabs".');
+    return createElement(Tabs, {
+      tabs: tabs.map((tab, index) => ({ title: str(tab.title, `Tab ${index + 1}`), content: ctx.render(tab.blocks, ctx) })),
+    });
+  },
+};
+
+export const COMPONENT_NAMES: readonly string[] = Object.keys(REGISTRY);

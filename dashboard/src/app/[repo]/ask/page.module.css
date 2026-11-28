@@ -1,0 +1,256 @@
+.full {
+  grid-column: 1 / -1;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 860px;
+}
+
+.label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.field {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--fg);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.input::placeholder {
+  color: var(--faint);
+}
+
+.input:focus-visible {
+  outline: 2px solid var(--det);
+  outline-offset: 1px;
+  border-color: var(--det);
+}
+
+.input:disabled {
+  background: var(--panel-2);
+  color: var(--muted);
+}
+
+.submit {
+  flex: none;
+  min-width: 92px;
+  padding: 0 18px;
+  border: 1px solid var(--fg);
+  border-radius: var(--radius);
+  background: var(--fg);
+  color: var(--panel);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.submit:disabled {
+  border-color: var(--line);
+  background: var(--panel-2);
+  color: var(--faint);
+  cursor: default;
+}
+
+.hint {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 16px;
+  font-size: 12px;
+  color: var(--faint);
+}
+
+.low {
+  color: var(--out);
+}
+
+.error {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 4px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--out);
+  border-radius: 0 4px 4px 0;
+  background: var(--out-bg);
+  overflow-wrap: anywhere;
+}
+
+.error b {
+  color: var(--out);
+}
+
+.errorUsage {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.errorNext {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.answerHead {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+/* The question as the reader typed it: a quote above the answer. */
+.asked {
+  padding-left: 11px;
+  border-left: 2px solid var(--line);
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.answerHeading {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.answerMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 2px 0 0;
+}
+
+.facts dt {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.facts dd {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.facts dd.plain,
+.facts .plain {
+  font-family: var(--sans);
+  color: var(--muted);
+}
+
+.gone {
+  padding: 10px 12px;
+  border: 1px dashed var(--line);
+  border-radius: 4px;
+  color: var(--muted);
+}
+
+.questions {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.question {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 11px 0 11px 11px;
+  border-bottom: 1px solid var(--line-soft);
+  border-left: 2px solid transparent;
+}
+
+.question:first-child {
+  padding-top: 2px;
+}
+
+.question:last-child {
+  padding-bottom: 2px;
+  border-bottom: 0;
+}
+
+.question.active {
+  border-left-color: var(--det);
+}
+
+.questionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+}
+
+.when {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--faint);
+}
+
+a.noteId {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--faint);
+  text-decoration: none;
+}
+
+a.noteId:hover {
+  color: var(--det);
+}
+
+.questionText {
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--fg);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+a.questionText:hover {
+  color: var(--det);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+.answerLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 9px;
+  font-size: 13px;
+}
+
+.answerTitle {
+  color: var(--muted);
+}
