@@ -59,6 +59,7 @@ modules:
   - {pattern: "raft/**", name: raft}
   - {pattern: "server/**", name: server}
   - {pattern: "server-common/**", name: server-common}
+  - {pattern: "share/**", name: share}   # a Gradle project only from August 2024 to January 2025
   - {pattern: "share-coordinator/**", name: share-coordinator}
   - {pattern: "shell/**", name: shell}
   - {pattern: "transaction-coordinator/**", name: transaction-coordinator}

@@ -95,7 +95,7 @@ at it. `pair`: once per pair of snapshots (`t0..head`), sees both snapshots, the
 | `symbol` | `<path>#<name>` |
 | `commit` | full sha |
 | `pr` / `issue` | the number as text |
-| `person` | author name |
+| `person` | author name for commits, GitHub login for pull requests and issues. `feed.git` writes no `person` subject: the name is in `payload.author_name` |
 | `persona` | persona id |
 | `rule` / `adr` | rule id / adr id |
 

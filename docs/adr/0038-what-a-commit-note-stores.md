@@ -22,11 +22,23 @@ the authors.
   thinkers look for markers such as co-author lines in them.
 - Trailers are the last paragraph when every line of it has the form `Key: value`, plus every
   line `...-by: value` anywhere in the body. Squash merges put co-authors in the middle.
-- The pull request number comes from `(#123)` at the end of the subject. The note then has a
-  second subject of type `pr`.
+- The pull request number comes from the last `(#123)` of the subject that has no double quote
+  after it. Hadoop subjects go on after the number: `... (#9002). Contributed by X.` A quoted
+  revert, `Revert "... (#123)"`, names the pull request of another commit and gives no number.
+  The note then has a second subject of type `pr`.
 - At most 300 changed files are listed, sorted by path. `n_files` holds the real number.
 - `valid_from` is the author date. The locator holds the commit and, when `github` is set, the
   commit URL.
+
+### Moved files
+
+The log is read with `--no-renames`. A moved file counts as a deleted file at the old path and an
+added file at the new path, each with all its lines. So the line counts (`added`, `deleted`) and
+`n_files` of a commit that moves files are inflated. Commit counts per file are not inflated: the
+commit counts once for each path. The stage 2 metrics `churn_12m` and `hotspot` count commits.
+
+The reason: with rename detection git prints a move as `{old => new}` inside the path. This is
+display text, and it cannot be parsed safely, because a path can contain the same characters.
 
 ## Consequences
 
@@ -37,3 +49,5 @@ the authors.
 
 - Removing e-mail addresses from bodies and trailers: breaks marker checks that match on them.
 - First-parent history only: loses the single commits of a merged branch.
+- Reading the log with rename detection: see "Moved files". Without any flag the result would
+  also depend on the `diff.renames` setting of the user.

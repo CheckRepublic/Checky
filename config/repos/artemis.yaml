@@ -13,8 +13,11 @@ snapshots:
   - {label: pre-13013, commit: 3c318f8bfe64056960089a10eca58fd7470c2839}
   - {label: post-13013, commit: f159eb7b90e7c8be261ce8ad6e4e71d8ebbf518a}
   - {label: head, ref: origin/develop}
-# light snapshots at every quarter start: metrics and drift over time
-quarterly_since: "2024-01-01"
+# light snapshots at every quarter start: metrics and drift over time.
+# Not before October 2024: earlier snapshots keep the server under the package root de/tum/in/www1/artemis,
+# in a layout by layer (domain, service, web). The module patterns below do not cover it, and a pattern
+# for it would give false modules.
+quarterly_since: "2024-10-01"
 compare:
   - [t0, head]
   - [pre-13013, post-13013]
@@ -53,6 +56,13 @@ typescript:
   aliases:
     "@tumaet/ui-angular": packages/tum-aet-ui/src/public-api.ts
     "@tumaet/ui-angular/*": "packages/tum-aet-ui/src/lib/*"
+    # The alias test/* is not in the root tsconfig. Artemis defines it in config/client/tsconfig.spec.json,
+    # which the resolver does not read. Without the line below the imports of test helpers in spec files
+    # count as external. With it they are heuristic edges, as for every alias written by hand. Measured at
+    # head: 1,975 imports become heuristic (TypeScript heuristic 2,485 -> 4,460, external 17,429 -> 15,444,
+    # 10 more excluded) and the graph gains 1,974 test edges. All of them start and end in test files:
+    # file edges (38,669), module edges (789) and the TypeScript rate (100.0%) stay the same.
+    "test/*": "src/test/javascript/spec/*"
 
 rules:
   - rule_id: module-api-access

@@ -22,17 +22,22 @@ export function formatConfidence(value: number | null): string {
   return value === null ? "not set" : value.toFixed(2);
 }
 
-/** "2026-11-27" in UTC. Returns the input when it is not a date. */
+/** Shown for the fixed start date 1970-01-01T00:00:00Z, which marks a note that holds always (ALWAYS in board/model.py). */
+const ALWAYS_LABEL = "always";
+
+/** "2026-11-27" in UTC, or "always" for the fixed start date. Returns the input when it is not a date. */
 export function formatDate(value: string | null | undefined): string {
   if (!value) return "";
   const time = Date.parse(value);
+  if (time === 0) return ALWAYS_LABEL;
   return Number.isNaN(time) ? value : new Date(time).toISOString().slice(0, 10);
 }
 
-/** "2026-11-27 22:31 UTC". Returns the input when it is not a date. */
+/** "2026-11-27 22:31 UTC", or "always" for the fixed start date. Returns the input when it is not a date. */
 export function formatDateTime(value: string | null | undefined): string {
   if (!value) return "";
   const time = Date.parse(value);
+  if (time === 0) return ALWAYS_LABEL;
   if (Number.isNaN(time)) return value;
   const iso = new Date(time).toISOString();
   return `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
@@ -40,6 +45,13 @@ export function formatDateTime(value: string | null | undefined): string {
 
 export function shortCommit(commit: string | null | undefined): string {
   return commit ? commit.slice(0, 8) : "";
+}
+
+/** The commits of a frame key, cut to 8 characters: "snap:8869e164f7ae" gives "8869e164". Empty for a key without a commit, such as "repo". */
+export function shortFrameKey(key: string | null | undefined): string {
+  const [type, rest] = (key ?? "").split(":", 2);
+  if (!rest || (type !== "snap" && type !== "pair")) return "";
+  return rest.split("..").map(shortCommit).join("..");
 }
 
 export function lineRange(start: number | null | undefined, end: number | null | undefined): string {
