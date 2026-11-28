@@ -219,6 +219,18 @@ def test_a_text_names_only_numbers_of_the_notes_it_lists(shop_config, board):
     for words, number in (("Java [11,99].", "99"), ("It changed by +$1,200.", "+1200USD"), ("Then € 300.", "300EUR"),
                           ("It rose by +0.12.", "+0.12")):
         assert check_text(words, [signed]) == f"states the number {number}, which no listed note contains", words
+    # a text does not turn a recorded change around
+    drift = Note(kind="drift.item", summary="Module dependencies went from 32 to 20.", subject=[subject("repo", "shop")],
+                 valid_from="2025-01-02T00:00:00Z", payload={"measures": {"before": 32, "after": 20, "delta": -12}})
+    growth = Note(kind="drift.item", summary="Files went from 17 to 31.", subject=[subject("repo", "shop")],
+                  valid_from="2025-01-02T00:00:00Z", payload={"measures": {"before": 17, "after": 31, "delta": 14}})
+    for words in ("Module dependencies fell by 12.", "Module dependencies decreased by about 12, from 32 to 20.",
+                  "Files increased by 14.", "Files went up by 14 to 31."):
+        assert check_text(words, [drift, growth]) is None, words
+    assert check_text("Module dependencies increased by 12.", [drift, growth]) == (
+        "states a rise by 12, and the listed notes record a fall by that amount")
+    assert check_text("Files dropped by 14.", [drift, growth]) == (
+        "states a fall by 14, and the listed notes record a rise by that amount")
     from checky.views import numbers
     assert numbers("1234abc and 45fabcd are hashes, 120Mbps and £15 are not") == [("120", "Mbps"), ("15", "GBP")]
     assert numbers("1eee080c, v12, n_12ab, 2026-11-28T10:15:30Z, 42ms, 7 days and 23 commits") == [
