@@ -31,6 +31,7 @@ import { githubUrl, lineRange, thinkerTypes } from "@/lib/format";
 import { fileUrl, getModuleGraph, parseSelector } from "@/lib/graph";
 import { RELATION_LABEL } from "@/lib/levels";
 import { findingsHref, mapHref, moduleHref } from "@/lib/links";
+import { CodeSpans } from "@/components/CodeSpans";
 import { pickSnapshot } from "@/lib/snapshots";
 import type { Note, Relation } from "@/lib/types";
 
@@ -419,7 +420,9 @@ export default async function FindingPage(props: Props) {
       )}
       {claim ? (
         <ModelText model={text(finding.judgment?.payload.model) || undefined} note="what the model says">
-          <p className="line-clamp-3">{claim.value}</p>
+          <p className="line-clamp-3">
+            <CodeSpans text={claim.value} />
+          </p>
           <a href="#interpretation" className="text-[13px] no-underline hover:underline">
             Read the full interpretation
           </a>

@@ -20,7 +20,8 @@ export const metadata: Metadata = { title: "Topics" };
 /** What a member note is called in the list: decisions by id, judgments by their verdict. */
 function memberLabel(note: Note): string {
   if (note.kind === "adr") return `${str(note.payload.adr_id)}: ${str(note.payload.title, note.summary)}`;
-  if (note.kind === "judgment") return str(note.payload.claim, note.summary);
+  // a link text shows no code marks: the back-ticks around names of code are dropped
+  if (note.kind === "judgment") return str(note.payload.claim, note.summary).replace(/`([^`\n]+)`/g, "$1");
   return note.summary || note.id;
 }
 
