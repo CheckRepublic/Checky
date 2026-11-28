@@ -217,7 +217,8 @@ config is `deploy/models.yaml`, read through `CHECKY_CONFIG` ([ADR 0226](docs/ad
 The new decision drafts changed what Jev knows about the goals, so 27 drift items were classified again. For
 Kafka and Hadoop only `answer.agent` ran again with Opus, so the saved questions carry the answers the
 deployed dashboard gives. The table counts the current runs, questions typed on the Ask page included.
-Since then `answer.agent` asks Opus at effort `low` in `deploy/models.yaml`, because a person waits for its
+Since then `adr.retro` asks Sonnet in `deploy/models.yaml`, because the watcher builds the whole record of
+decisions ([ADR 0232](docs/adr/0232-adr-retro-uses-sonnet.md)), and `answer.agent` asks Opus at effort `low`, because a person waits for its
 answer ([ADR 0260](docs/adr/0260-the-answer-agent-asks-opus-at-low-effort.md)); the answers in `results/`
 are still the ones written at `xhigh` until the next run.
 These analyses are older than `docs/adr/0231` to `0235`: their decision drafts are one per step of the history.
