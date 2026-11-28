@@ -8,7 +8,7 @@ import { Segmented } from "@/components/Segmented";
 import { brandFocus, shellContainer } from "@/components/shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { comparisonLabel, comparisonPhrase, dayLabel, type Facts, type TodayBriefing } from "@/lib/today";
+import { comparisonLabel, comparisonPhrase, comparisonTitle, dayLabel, type Facts, type TodayBriefing } from "@/lib/today";
 import { cn } from "@/lib/utils";
 
 import { tileAnchor } from "./words";
@@ -82,7 +82,7 @@ export function Hero({ repo, facts, briefing, comparisons, hrefFor, firstTile, c
                   label: comparisonLabel(entry),
                   href: hrefFor(entry.compare),
                   active: entry.compare === facts.compare,
-                  title: `Compared with ${entry.window.fromLabel || entry.compare}, ${entry.window.fromDate.slice(0, 10)}`,
+                  title: comparisonTitle(entry),
                 }))}
               />
             ) : null}

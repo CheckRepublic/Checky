@@ -19,7 +19,9 @@ registerHooks({
   },
 });
 
-const { besideTiles, comparisonLabel, comparisonPhrase, cutToModule, dayLabel, getToday, measureSeries, unitFor, withAllStructure } = await import("../src/lib/today.ts");
+const { besideTiles, comparisonLabel, comparisonPhrase, comparisonTitle, cutToModule, dayLabel, fullDay, getToday, longDay, measureSeries, monthLabel, shortDay, unitFor, withAllStructure } = await import(
+  "../src/lib/today.ts"
+);
 
 const snapshot = (label, date, flags = {}) => ({ label, commit: `commit-${label}`, date, frame: `snap:${label}`, ...flags });
 const T0 = snapshot("t0", "2025-02-28T13:58:56Z");
@@ -150,6 +152,12 @@ test("payload fields are read with their fallbacks", async (t) => {
   assert.deepEqual(today.facts.candidates[0].entries.map((entry) => entry.note), ["n1", null]);
   assert.deepEqual(today.facts.lines["repo.files"].map((point) => point.value), [6598]);
   assert.deepEqual([today.facts.compared, today.facts.notCovered], [["16 merged changes"], ["production"]]);
+  // Facts written before the fields from_day and to_day existed get the same words from the dates.
+  assert.deepEqual([today.facts.window.fromDay, today.facts.window.toDay], ["Thursday 26 Nov 2026", "Friday 27 Nov 2026"]);
+  const written = { ...payload, window: { ...payload.window, from_day: "Wednesday 25 Nov 2026", to_day: "Saturday 28 Nov 2026" } };
+  await fixture(t, "fields-days", [facts(PREV, HEAD, { payload: written })]);
+  const days = (await getToday("fields-days", "cto")).facts.window;
+  assert.deepEqual([days.fromDay, days.toDay], ["Wednesday 25 Nov 2026", "Saturday 28 Nov 2026"], "the days of the facts win");
 
   assert.equal(today.briefing.mood, "calm", "an unknown mood is not shown");
   const [tile] = today.briefing.tiles;
@@ -157,16 +165,31 @@ test("payload fields are read with their fallbacks", async (t) => {
   assert.deepEqual(tile.rows.map((row) => [row.note, row.tag]), [["n1", "better"], [null, "same"]]);
 });
 
-test("a comparison is named by its distance in time", () => {
-  const entry = (from) => ({ compare: from.label, window: { fromLabel: from.label, fromDate: from.date } });
+test("a comparison is named by its distance in time, never by the label of its snapshot", () => {
+  const entry = (from) => ({ compare: from.label, window: { fromDay: longDay(from.date), fromDate: from.date } });
   assert.equal(comparisonLabel(entry(PREV)), "Since Thursday");
   assert.equal(comparisonLabel(entry(D30)), "30 days");
   assert.equal(comparisonLabel(entry(T0)), "Feb 2025");
-  assert.equal(comparisonLabel(entry(OLD)), "pre · 2026-06-28");
+  assert.equal(comparisonLabel(entry(OLD)), "Sunday 28 Jun 2026");
   assert.equal(comparisonPhrase(entry(PREV)), "since Thursday");
   assert.equal(comparisonPhrase(entry(D30)), "the last 30 days");
   assert.equal(comparisonPhrase(entry(T0)), "since Feb 2025");
+  assert.equal(comparisonPhrase(entry(OLD)), "since Sunday 28 Jun 2026");
+  assert.equal(comparisonTitle(entry(PREV)), "Compared with the commit of Thursday 26 Nov 2026");
+  for (const from of [PREV, D30, T0, OLD]) {
+    const words = [comparisonLabel(entry(from)), comparisonPhrase(entry(from)), comparisonTitle(entry(from))].join(" ");
+    assert.doesNotMatch(words, /\b(prev|d30|t0|pre|head)\b/, from.label);
+  }
   assert.equal(dayLabel(HEAD.date), "Friday 27 Nov");
+});
+
+test("a day is written as the facts write it, with the months of news_facts.py", () => {
+  assert.equal(fullDay("2026-11-26T22:08:05Z"), "26 Nov 2026");
+  assert.equal(longDay("2026-11-26T22:08:05Z"), "Thursday 26 Nov 2026");
+  assert.equal(shortDay("2026-11-13T20:38:42Z"), "13 Nov");
+  // Intl writes "Sept" for en-GB. The facts write "Sep".
+  assert.deepEqual([fullDay("2025-09-03"), monthLabel("2025-09-30T18:00:00Z"), dayLabel("2025-09-01T00:00:00Z")], ["3 Sep 2025", "Sep 2025", "Monday 1 Sep"]);
+  assert.deepEqual([fullDay(""), shortDay("not a date"), monthLabel("")], ["", "", ""]);
 });
 
 test("each measure of the trend has one point per snapshot, oldest first", async (t) => {
@@ -204,9 +227,26 @@ test("the sample export shows three comparisons, a briefing for both roles, and 
     assert.deepEqual(today.comparisons.map((entry) => entry.compare), ["prev", "d30", "t0"]);
     assert.deepEqual(today.comparisons.map(comparisonLabel), ["Since Thursday", "30 days", "Mar 2025"]);
     assert.equal(today.briefing.tiles.length, 3);
-    // Every tile leads with a candidate this role has in the facts, and every usual type is one too.
-    const mine = new Set(today.facts.candidates.filter((candidate) => candidate.roles.includes(role)).map((candidate) => candidate.type));
-    for (const type of [...today.briefing.tiles.flatMap((tile) => tile.candidates), ...today.briefing.usual]) assert.ok(mine.has(type), `${role}: ${type}`);
+    // Every tile leads with a candidate this role has in the facts. The rest of the types of the role are
+    // split as briefing_today.py splits them: "usual" when all their candidates are, else "left_out".
+    const candidates = today.facts.candidates.filter((candidate) => candidate.roles.includes(role));
+    const mine = new Set(candidates.map((candidate) => candidate.type));
+    const inTiles = today.briefing.tiles.flatMap((tile) => tile.candidates);
+    for (const type of inTiles) assert.ok(mine.has(type), `${role}: ${type}`);
+    const left = [...mine].filter((type) => !inTiles.includes(type));
+    const unusual = new Set(candidates.filter((candidate) => candidate.unusual).map((candidate) => candidate.type));
+    const { usual, left_out: leftOut } = today.briefing.note.payload;
+    assert.deepEqual([usual, leftOut], [left.filter((type) => !unusual.has(type)), left.filter((type) => unusual.has(type))], role);
+    // The facts name the days. No sentence uses the label of a snapshot.
+    assert.match(today.facts.window.fromDay, /^[A-Z][a-z]+day \d{1,2} [A-Z][a-z]{2} \d{4}$/);
+    const sentences = [
+      ...candidates.flatMap((candidate) => [candidate.title, ...candidate.facts]),
+      ...today.facts.known,
+      today.briefing.headline,
+      today.briefing.detail,
+      ...today.briefing.tiles.flatMap((tile) => [tile.title, tile.why, ...tile.rows.map((item) => item.text)]),
+    ];
+    for (const sentence of sentences) assert.doesNotMatch(sentence, /\b(prev|d30|t0|head)\b/, sentence);
     assert.ok((await getToday("sample", role, "d30")).briefing, `${role}: 30 days`);
     assert.equal((await getToday("sample", role, "t0")).briefing, null, `${role}: the long comparison has no briefing`);
   }
@@ -263,12 +303,13 @@ test("a candidate measured as unusual never stands under the usual ones, and a s
     candidate("decision", false),
   ];
   const tiles = [{ type: "structure", candidates: ["structure"] }, { type: "large-change", candidates: ["large-change", "hotspot-change"] }];
-  // The briefing names every type without a tile as left out, whatever the facts measured for it.
-  const beside = besideTiles(candidates, tiles, ["bug-reports", "ai-marker", "rule-break", "decision"]);
+  // The facts decide. The lists "usual" and "left_out" of the briefing are not read.
+  const beside = besideTiles(candidates, tiles);
   assert.deepEqual(beside.news.map((entry) => entry.title), ["bug-reports", "200 rule breaks are gone"]);
   assert.deepEqual(beside.usual.map((entry) => entry.title), ["ai-marker", "4 dependencies are gone", "decision"]);
-  // A type that is in no tile and not named as left out is not listed.
-  assert.deepEqual(besideTiles(candidates, [], ["decision"]), { news: [], usual: [candidates[6]] });
+  // Without tiles every candidate stands in the strip, each in its part.
+  const all = besideTiles(candidates, []);
+  assert.deepEqual([all.news.length, all.usual.length], [4, 3]);
 });
 
 test("the unit of a count of one is singular", () => {

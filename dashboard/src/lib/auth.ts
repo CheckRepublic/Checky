@@ -26,6 +26,15 @@ export function authEnabled(): boolean {
   return process.env.CHECKY_AUTH?.trim() === "on";
 }
 
+/**
+ * A verdict on a derived decision reruns a part of the analysis and may call a model, and it changes what
+ * every reader sees. On a dashboard with a login only an admin gives one. Without a login every viewer is
+ * the admin of a local dashboard (OPEN_VIEWER).
+ */
+export function canReview(role: Role | undefined): boolean {
+  return role === "admin";
+}
+
 /** The viewer when login is off: sees and may do everything, as before. */
 export const OPEN_VIEWER: Viewer = { role: "admin", sub: "local", jti: "local", exp: Number.MAX_SAFE_INTEGER };
 

@@ -42,6 +42,7 @@ COPY --from=web /app/dashboard/public /app/dashboard/public
 # The login page reads two font files at start, because nothing behind the login reaches it.
 COPY --from=web /app/dashboard/src/fonts /app/dashboard/src/fonts
 
+# What follows a verdict on a decision has a usage log and a budget per day of its own (docs/adr/0270).
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000 \
@@ -53,6 +54,9 @@ ENV NODE_ENV=production \
     CHECKY_BOARDS=/data/boards \
     CHECKY_RESULTS_DIR=/data/results \
     CHECKY_USAGE_LOG=/data/llm-usage.jsonl \
+    CHECKY_REVIEW_USAGE_LOG=/data/review-usage.jsonl \
+    CHECKY_REVIEW_BUDGET_ANTHROPIC_PER_DAY_USD=5 \
+    CHECKY_REVIEW_BUDGET_TYPESAFE_PER_DAY_USD=1 \
     CHECKY_AUTH_STATE=/data/auth-state.json \
     CHECKY_TRIAGE_FILE=/data/triage.json \
     CHECKY_ENV_FILE=/nonexistent \

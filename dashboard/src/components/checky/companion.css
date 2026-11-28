@@ -4,8 +4,9 @@
 */
 
 /* One Checky: with the companion running the drawing inside a place is hidden, the box keeps its size.
-   A place that is not his home on this page (data-checky-extra) shows its drawing again. */
-html[data-checky="on"] [data-checky-perch]:not([data-checky-extra]) > img {
+   A place that is not his home on this page (data-checky-extra) shows its drawing again. Any depth: the
+   hero of the briefing of the day puts the place on a box around <Mascot>. */
+html[data-checky="on"] [data-checky-perch]:not([data-checky-extra]) img {
   visibility: hidden;
 }
 

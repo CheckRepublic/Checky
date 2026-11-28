@@ -1,7 +1,7 @@
 import "server-only";
 
 import { getManifest, getNoteIndex, getNotes, getRelations } from "./board";
-import { num, rec, str, strList } from "./payload";
+import { num, rec, recList, str, strList } from "./payload";
 import type { Note, RelationType } from "./types";
 
 // Decisions (kind adr), rules (kind rule) and the findings that violate them.
@@ -13,7 +13,26 @@ export interface DecisionLink {
   to: string;
   type: "supersedes" | "patches" | "relates_to";
   confidence: number | null;
+  /** The newer decision restates the older one: relate.adr writes this as relates_to with the selector "same decision". */
+  same: boolean;
 }
+
+/** What a human said about a derived decision (kind adr.review, written by "checky review"). */
+export interface Review {
+  verdict: string;
+  reviewer: string;
+  /** When the verdict was given, ISO. */
+  at: string;
+  comment: string;
+  /** Rejected only: "not_architecture" when the reviewer says it is a feature or product decision. */
+  ground: string;
+}
+
+/**
+ * How far a decision can be trusted. reviewed: a file in the repository states it, or a human confirmed it.
+ * reasoned: a draft whose reason a pull request or issue states. guess: a draft without a stated reason.
+ */
+export type Tier = "reviewed" | "reasoned" | "guess";
 
 export interface Decision {
   note: Note;
@@ -27,18 +46,46 @@ export interface Decision {
   context: string;
   decision: string;
   consequences: string;
+  /** Derived only: the reason a change states, and the options it discusses. Empty when the history states none. */
+  reason: string;
+  alternatives: string;
+  /** Derived only: how much the draft rests on, 0.4 to 1, computed from its sources. */
+  confidence: number | null;
+  tier: Tier;
+  /** Derived only: structure, technology, convention or cross-cutting, and one sentence why. */
+  kind: string;
+  kindReason: string;
+  /** Derived only: the kind is "structure" and no change of the module graph was measured for its changes. */
+  kindUnsure: boolean;
+  /** Id of the older decision this draft restates, when relate.adr found one. A page folds it into that one. */
+  restates: string | null;
+  /** Confirmed only: the verdict, and the reason and alternatives in the words of the reviewer. */
+  review: Review | null;
+  reviewerReason: string;
+  reviewerAlternatives: string;
+  /** Documented only: the last snapshot that holds the file, when the head has none. */
+  removedAfter: string;
   /** Notes a derived decision was written from: pull requests, changes, changepoints. */
   sources: Note[];
   /** Source ids that the export does not hold. */
   missingSources: number;
+  /** Ids of the sources the decision names for its reason. */
+  reasonSourceIds: string[];
   path: string;
   model: string;
 }
 
+const SAME_DECISION = "same decision";
 const LINK_TYPES: ReadonlySet<RelationType> = new Set<RelationType>(["supersedes", "patches", "relates_to"]);
 
 function origin(value: unknown): DecisionOrigin {
   return value === "derived" || value === "confirmed" ? value : "documented";
+}
+
+function toReview(value: unknown): Review | null {
+  const entry = rec(value);
+  if (!entry || !str(entry.verdict)) return null;
+  return { verdict: str(entry.verdict), reviewer: str(entry.reviewer), at: str(entry.at), comment: str(entry.comment), ground: str(entry.ground) };
 }
 
 function toDecision(note: Note, index: Map<string, Note>): Decision {
@@ -55,8 +102,21 @@ function toDecision(note: Note, index: Map<string, Note>): Decision {
     context: str(payload.context),
     decision: str(payload.decision),
     consequences: str(payload.consequences),
+    reason: str(payload.reason),
+    alternatives: str(payload.alternatives),
+    confidence: note.confidence ?? null,
+    tier: origin(payload.origin) !== "derived" ? "reviewed" : str(payload.reason) ? "reasoned" : "guess",
+    kind: str(payload.kind),
+    kindReason: str(payload.kind_reason),
+    kindUnsure: payload.kind_unsure === true,
+    restates: null,
+    review: toReview(payload.review),
+    reviewerReason: str(payload.reviewer_reason),
+    reviewerAlternatives: str(payload.reviewer_alternatives),
+    removedAfter: str(payload.removed_after),
     sources,
     missingSources: sourceIds.length - sources.length,
+    reasonSourceIds: strList(payload.reason_sources),
     path: str(payload.path),
     model: str(payload.model),
   };
@@ -67,10 +127,14 @@ export interface DecisionBounds {
   asOf?: string;
 }
 
-/** Decisions in date order, with relations between the decisions shown. */
+/**
+ * Decisions in date order, with relations between the decisions shown.
+ * linkable: ids of decisions a page shows elsewhere. A relation between a shown decision and one of them is
+ * kept, and "others" holds those decisions, so the relation can name its other end.
+ */
 export async function loadDecisions(
-  repo: string, ids?: readonly string[], bounds?: DecisionBounds,
-): Promise<{ decisions: Decision[]; links: DecisionLink[]; hasNamedDecision: boolean }> {
+  repo: string, ids?: readonly string[], bounds?: DecisionBounds, linkable?: readonly string[],
+): Promise<{ decisions: Decision[]; links: DecisionLink[]; hasNamedDecision: boolean; others: Decision[] }> {
   const [notes, index, relations] = await Promise.all([getNotes(repo, "adr"), getNoteIndex(repo), getRelations(repo)]);
   const wanted = ids || bounds ? new Set(ids) : null;
   const { scope, asOf } = bounds ?? {};
@@ -83,20 +147,125 @@ export async function loadDecisions(
     .sort((a, b) => a.date.localeCompare(b.date) || a.adrId.localeCompare(b.adrId));
 
   const shown = new Set(decisions.map((decision) => decision.note.id));
+  const elsewhere = new Set((linkable ?? []).filter((id) => !shown.has(id)));
+  const others = notes.filter((note) => elsewhere.has(note.id)).map((note) => toDecision(note, index));
   const links: DecisionLink[] = [];
   const seen = new Set<string>();
-  for (const decision of decisions) {
+  for (const decision of [...decisions, ...others]) {
     for (const relation of relations.outgoing(decision.note.id)) {
-      if (!LINK_TYPES.has(relation.type) || !shown.has(relation.to)) continue;
+      if (!LINK_TYPES.has(relation.type)) continue;
+      // both ends are decisions of the page, and at least one of them is shown here
+      const known = shown.has(relation.to) || elsewhere.has(relation.to);
+      if (!known || !(shown.has(relation.from) || shown.has(relation.to))) continue;
       const key = `${relation.from}|${relation.to}|${relation.type}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      links.push({ from: relation.from, to: relation.to, type: relation.type as DecisionLink["type"], confidence: relation.confidence });
+      links.push({ from: relation.from, to: relation.to, type: relation.type as DecisionLink["type"], confidence: relation.confidence, same: relation.selector === SAME_DECISION });
     }
+  }
+  // a draft that restates another decision names it, so a page can fold the two into one entry
+  const all = new Map(notes.map((note) => [note.id, note]));
+  // relate.adr writes the relation from the newer decision to the older one. A draft is folded into the other
+  // end, whichever is newer: into the older decision, or into a newer record that is no draft.
+  const isDraft = (id: string) => str(all.get(id)?.payload.origin) === "derived";
+  const target = new Map<string, string>();
+  for (const note of notes) {
+    for (const relation of relations.outgoing(note.id)) {
+      if (relation.type !== "relates_to" || relation.selector !== SAME_DECISION || !all.has(relation.to)) continue;
+      if (isDraft(relation.from)) {
+        if (!target.has(relation.from)) target.set(relation.from, relation.to);
+      } else if (isDraft(relation.to) && !target.has(relation.to)) target.set(relation.to, relation.from);
+    }
+  }
+  for (const decision of decisions) {
+    // follow a chain to the decision that is shown: a draft may restate a draft that restates a third
+    let end = target.get(decision.note.id);
+    const seen = new Set([decision.note.id]);
+    while (end !== undefined && target.has(end) && !seen.has(end)) {
+      seen.add(end);
+      end = target.get(end);
+    }
+    if (end !== undefined && !seen.has(end)) decision.restates = end;
   }
   links.sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to) || a.type.localeCompare(b.type));
   const hasNamedDecision = ids?.some((id) => index.get(id)?.kind === "adr") ?? false;
-  return { decisions, links, hasNamedDecision };
+  return { decisions, links, hasNamedDecision, others };
+}
+
+/** How far the record of derived decisions is, counted in changes (kind adr.coverage, written by adr.retro). */
+export interface Coverage {
+  note: Note;
+  changes: number;
+  sorted: number;
+  /** Changes a larger model read, and the ones that still wait for it. */
+  read: number;
+  waiting: number;
+  /** Changes a derived decision cites, feature or product decisions, and changes without a decision. */
+  architecture: number;
+  feature: number;
+  none: number;
+  decisions: number;
+  /** Drafts a human rejected as no architecture topic. */
+  notArchitecture: number;
+  /** Per year, oldest first. */
+  years: Array<{ year: string; changes: number; sorted: number; waiting: number; architecture: number; feature: number }>;
+  /** The steps between snapshots with a changed module graph: read, and not read yet. */
+  stepsAsked: number;
+  steps: number;
+  since: string;
+}
+
+export async function loadCoverage(repo: string): Promise<Coverage | null> {
+  const note = (await getNotes(repo, "adr.coverage"))[0];
+  if (!note) return null;
+  const payload = note.payload;
+  const years = new Map<string, Coverage["years"][number]>();
+  for (const period of recList(payload.periods)) {
+    const year = str(period.period).slice(0, 4);
+    const row = years.get(year) ?? { year, changes: 0, sorted: 0, waiting: 0, architecture: 0, feature: 0 };
+    for (const key of ["changes", "sorted", "waiting", "architecture", "feature"] as const) row[key] += num(period[key]) ?? 0;
+    years.set(year, row);
+  }
+  const steps = recList(payload.steps);
+  return {
+    note,
+    changes: num(payload.changes) ?? 0,
+    sorted: num(payload.sorted) ?? 0,
+    read: num(payload.read) ?? 0,
+    waiting: num(payload.waiting) ?? 0,
+    architecture: num(payload.architecture) ?? 0,
+    feature: num(payload.feature) ?? 0,
+    none: num(payload.none) ?? 0,
+    decisions: num(payload.decisions) ?? 0,
+    notArchitecture: num(payload.not_architecture) ?? 0,
+    years: [...years.values()].sort((a, b) => a.year.localeCompare(b.year)),
+    stepsAsked: steps.filter((step) => step.asked === true).length,
+    steps: steps.length,
+    since: str(payload.since).slice(0, 10),
+  };
+}
+
+/** A derived decision a human rejected. It has no adr note any more: the review holds its text. */
+export interface Rejected {
+  note: Note;
+  adrId: string;
+  title: string;
+  decision: string;
+  date: string;
+  review: Review;
+}
+
+/** The rejected decisions, newest verdict first. */
+export async function loadRejected(repo: string): Promise<Rejected[]> {
+  const reviews = await getNotes(repo, "adr.review");
+  const rejected: Rejected[] = [];
+  for (const note of reviews) {
+    const review = toReview(note.payload);
+    if (!review || note.payload.in_force !== true || review.verdict !== "rejected") continue;
+    const draft = rec(note.payload.draft) ?? {};
+    rejected.push({ note, adrId: str(note.payload.adr_id), title: str(draft.title) || str(note.payload.adr_id), decision: str(draft.decision), date: str(draft.date).slice(0, 10), review });
+  }
+  return rejected.sort((a, b) => b.review.at.localeCompare(a.review.at) || a.adrId.localeCompare(b.adrId));
 }
 
 export interface Violation {

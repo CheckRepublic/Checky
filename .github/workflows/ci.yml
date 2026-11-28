@@ -4,10 +4,13 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
+# A new push to a pull request stops the old run. On main a run is never stopped, so a deploy does not end
+# halfway, and the runs deploy in the order of their commits.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   python:
@@ -41,12 +44,17 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm test:auth
+      - run: pnpm test:decisions
       - run: pnpm test:checky
       - run: pnpm build
 
-  # The image of deploy/Dockerfile and the compose files: the deploy runs only after this job is green.
+  # The image of deploy/Dockerfile is built once here. The smoke test runs this image, and on main the same
+  # image goes to GHCR and to the server (docs/adr/0271).
   image:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.0
@@ -55,5 +63,65 @@ jobs:
       - run: uv sync
       - name: The compose file of the server is valid
         run: touch deploy/app.env && CHECKY_IMAGE=checky docker compose -f deploy/compose.yaml config --quiet
+
+      - uses: docker/setup-buildx-action@v4
+      - name: Build the image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/Dockerfile
+          load: true
+          tags: |
+            checky-local
+            ghcr.io/checkrepublic/checky:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
       - name: The local stack starts and follows a new commit
         run: deploy/smoke.sh
+        env:
+          CHECKY_SMOKE_BUILD: "no"  # the image of the step before
+
+      - name: Push the tested image
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+          IMAGE: ghcr.io/checkrepublic/checky:${{ github.sha }}
+        run: |
+          printf '%s' "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          docker push "$IMAGE"
+          docker logout ghcr.io
+
+  # After every job is green on main: the server pulls the image of this commit (docs/adr/0227). It gets only
+  # the commit and a read-only token valid for this job.
+  deploy:
+    needs: [python, dashboard, image]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    # This token can only read packages: it is the one the server receives.
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Deploy to the server
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          PORT: ${{ secrets.DEPLOY_PORT }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+          SHA: ${{ github.sha }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/deploy ~/.ssh/known_hosts
+          printf '%s' "$TOKEN" | ssh -i ~/.ssh/deploy -p "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            "checky-deploy@$HOST" "deploy $SHA $ACTOR"
+          rm -f ~/.ssh/deploy

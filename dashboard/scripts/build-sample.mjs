@@ -1662,6 +1662,16 @@ const candidate = (type, tier, roles, title, fields = {}) => ({
 });
 const perDay = (value) => ({ value, of: null, basis: "median per day, 30 days before" });
 const before = (value, days, of = null) => ({ value, of, basis: `the ${days} days before` });
+// "19 Nov 2026": a day as news_facts.py writes it. Its sentences name days, never the labels of the snapshots.
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const dayOf = (date) => {
+  const time = new Date(date);
+  return `${time.getUTCDate()} ${MONTHS[time.getUTCMonth()]} ${time.getUTCFullYear()}`;
+};
+const [ON_PREV, ON_D30, ON_T0] = [PREV, D30, T0].map((snapshot) => dayOf(snapshot.date));
+// "Thursday 19 Nov 2026": an end of the window, as news_facts.py writes window.from_day and window.to_day.
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const weekdayOf = (date) => `${WEEKDAYS[new Date(date).getUTCDay()]} ${dayOf(date)}`;
 
 // One point per day for the 14 days up to the newest event (7 to 20 Nov): merged changes, bug reports, marked pull requests.
 const LAST_DAYS = Array.from({ length: 14 }, (_, index) => `2026-11-${String(7 + index).padStart(2, "0")}`);
@@ -1706,7 +1716,8 @@ const LANDED_CHANGES = {
   d30: { account: 12, admin: 9, assessment: 14, "client-core": 11, "client-course": 18, "client-exam": 24, "client-lecture": 8, "client-shared": 9, core: 22, course: 31, exam: 46, lecture: 27, notification: 6 },
   t0: { account: 118, admin: 74, assessment: 127, "client-admin": 12, "client-core": 133, "client-course": 171, "client-exam": 214, "client-lecture": 88, "client-shared": 96, core: 240, course: 301, exam: 388, lecture: 262, notification: 41 },
 };
-// One entry per module at head, sorted by name. `news`: the candidate types rule-break and structure of the same facts that name the module.
+// One entry per module at head, sorted by name. `news`: the candidate types rule-break and structure of the same facts that name the module,
+// without the candidates that got better.
 const landed = (compare, candidates) =>
   graphs.head.moduleRows
     .map((row) => row.name)
@@ -1715,7 +1726,7 @@ const landed = (compare, candidates) =>
       module: name,
       loc: headValue("module.loc", name),
       changes: LANDED_CHANGES[compare][name] ?? 0,
-      news: ["rule-break", "structure"].filter((type) => candidates.some((entry) => entry.type === type && entry.modules.includes(name))),
+      news: ["rule-break", "structure"].filter((type) => candidates.some((entry) => entry.type === type && entry.direction !== "better" && entry.modules.includes(name))),
     }));
 
 // The files of the file chart (field `files` of the facts), sorted by path. The sample has fewer than 300 files, so the list holds all of them.
@@ -1758,7 +1769,7 @@ function newsFacts(pair, compare, payload) {
 }
 
 const window = (from, days, changes) => ({
-  from_label: from.label, to_label: "head", from_commit: from.commit, to_commit: HEAD.commit, from_date: from.date, to_date: HEAD.date, events_from: from.date, events_to: EVENTS_TO, days, changes,
+  from_label: from.label, to_label: "head", from_day: weekdayOf(from.date), to_day: weekdayOf(HEAD.date), from_commit: from.commit, to_commit: HEAD.commit, from_date: from.date, to_date: HEAD.date, events_from: from.date, events_to: EVENTS_TO, days, changes,
 });
 
 const factsPrev = newsFacts(PAIR_PREV, "prev", {
@@ -1771,11 +1782,10 @@ const factsPrev = newsFacts(PAIR_PREV, "prev", {
     NO_REVIEWS,
   ],
   candidates: [
-    candidate("structure", 1, BOTH, "exam started to use lecture, and the two modules now form a cycle.", {
+    // A structure candidate has no value and no unit: its title counts dependencies and modules.
+    candidate("structure", 1, BOTH, `Since ${ON_PREV}: 1 new dependency between modules and 1 new dependency cycle`, {
       direction: "worse",
-      value: 1,
-      unit: "new dependency between modules",
-      facts: ["exam uses lecture at 3 places. It did not on Thursday.", "exam and lecture now form 1 cycle of 2 modules.", "No module was in a cycle on Thursday."],
+      facts: [`exam uses lecture at 3 places. It did not on ${ON_PREV}.`, "exam and lecture now form 1 cycle of 2 modules.", `No module was in a cycle on ${ON_PREV}.`],
       modules: ["exam", "lecture"],
       entries: usageEntries(prevDrift),
     }),
@@ -1786,39 +1796,39 @@ const factsPrev = newsFacts(PAIR_PREV, "prev", {
       modules: EXPORT_MODULES,
       entries: [largeEntry],
     }),
-    candidate("ai-marker", 3, ["cto"], "3 of 7 pull requests opened since Thursday carry an AI marker.", {
+    candidate("ai-marker", 3, ["cto"], `3 of 7 pull requests opened since ${ON_PREV} carry an AI marker.`, {
       unusual: true,
       value: 3,
       of: 7,
       unit: "pull requests",
       usual: before(9, 30, 148),
-      facts: ["3 of 7 pull requests opened since Thursday carry a visible AI marker.", "The 3 pull requests come from 2 authors.", "1 of the 3 is merged.", "In the 30 days before, 9 of 148 pull requests carried a marker."],
+      facts: [`3 of 7 pull requests opened since ${ON_PREV} carry a visible AI marker.`, "The 3 pull requests come from 2 authors.", "1 of the 3 is merged.", "In the 30 days before, 9 of 148 pull requests carried a marker."],
       entries: [
         entry("pr:415", markedPull.payload.title, { note: markedPull.id, date: markedPull.payload.created_at, labels: ["exam"], url: `${PULLS}/415`, detail: "Marker of an AI coding tool in the text. Merged." }),
         entry("pr:416", "Paginate the lecture list", { date: "2026-11-20T11:20:00Z", labels: ["lecture"], url: `${PULLS}/416`, detail: "Marker of an AI coding tool in the text. Open." }),
         entry("pr:417", "Add a room filter to the exam page", { date: "2026-11-20T13:48:00Z", labels: ["exam"], url: `${PULLS}/417`, detail: "Marker of an AI coding tool in a commit. Open." }),
       ],
     }),
-    candidate("bug-reports", 3, BOTH, "2 bug reports came in since Thursday.", {
+    candidate("bug-reports", 3, BOTH, `2 new bug reports since ${ON_PREV}`, {
       unusual: false,
       value: 2,
       unit: "bug reports",
       usual: perDay(1),
-      facts: ["2 issues with the label bug were opened since Thursday.", "The median of the 30 days before is 1 a day."],
+      facts: [`2 issues with the label bug were opened since ${ON_PREV}.`, "The median of the 30 days before is 1 a day."],
       entries: [
         entry("issue:418", bugIssue.payload.title, { note: bugIssue.id, date: bugIssue.payload.created_at, labels: ["bug", "exam"], url: `${ISSUES}/418` }),
         entry("issue:419", "The course list shows archived courses", { date: "2026-11-20T10:15:00Z", labels: ["bug", "course"], url: `${ISSUES}/419` }),
       ],
     }),
-    candidate("findings", 3, ["engineer"], "1 finding is new since Thursday and none is gone.", {
+    candidate("findings", 3, ["engineer"], `1 finding is new since ${ON_PREV} and none is gone.`, {
       unusual: true,
       value: 1,
       unit: "new finding",
-      facts: [`Rank ${unstable.rank} is new: ${unstable.title}.`, "No finding of Thursday is gone."],
+      facts: [`Rank ${unstable.rank} is new: ${unstable.title}.`, `No finding of ${ON_PREV} is gone.`],
       modules: ["exam", "lecture"],
       entries: [entry("module:exam", unstable.title, { note: unstable.ranked.id, date: HEAD.date, modules: unstable.modules, detail: `Rank ${unstable.rank}, detector ${unstable.detector}.` })],
     }),
-    candidate("endpoints", 3, ["engineer"], "1 endpoint was added since Thursday.", {
+    candidate("endpoints", 3, ["engineer"], `1 endpoint was added since ${ON_PREV}.`, {
       unusual: true,
       value: 1,
       unit: "new endpoint",
@@ -1839,7 +1849,7 @@ const factsPrev = newsFacts(PAIR_PREV, "prev", {
   ],
   lines: LINES,
   coverage: { compared: ["6 merged changes", "1 rule", resolved], not_covered: ["production", "CI results", "reviews"] },
-  known: ["1 dependency breaks the rule admin-not-on-exam. It is not new.", "The repository had 3 file cycles at t0."],
+  known: ["1 dependency breaks the rule admin-not-on-exam. It is not new.", `The repository had 3 file cycles on ${ON_T0}.`],
 });
 
 const factsD30 = newsFacts(PAIR_D30, "d30", {
@@ -1852,18 +1862,16 @@ const factsD30 = newsFacts(PAIR_D30, "d30", {
     NO_REVIEWS,
   ],
   candidates: [
-    candidate("rule-break", 1, BOTH, "1 dependency breaks the rule admin-not-on-exam. It did not 30 days ago.", {
+    candidate("rule-break", 1, BOTH, `1 dependency breaks the rule admin-not-on-exam. It did not on ${ON_D30}.`, {
       direction: "worse",
       value: 1,
       unit: "new rule break",
-      facts: ["admin depends on exam against the rule admin-not-on-exam: 4 references.", "The snapshot of 20 Oct has no break of this rule.", "1 rule checked."],
+      facts: ["admin depends on exam against the rule admin-not-on-exam: 4 references.", `The snapshot of ${ON_D30} has no break of this rule.`, "1 rule checked."],
       modules: ["admin", "exam"],
       entries: [ruleEntry],
     }),
-    candidate("structure", 1, BOTH, "3 dependencies between modules are new, and exam now forms a cycle with lecture.", {
+    candidate("structure", 1, BOTH, `Since ${ON_D30}: 3 new dependencies between modules and 1 new dependency cycle`, {
       direction: "worse",
-      value: 3,
-      unit: "new dependencies between modules",
       facts: ["admin started to use exam: 4 references.", "client-exam started to use client-lecture: 7 references.", "exam started to use lecture: 3 references.", "exam and lecture now form 1 cycle of 2 modules."],
       modules: ["admin", "client-exam", "client-lecture", "exam", "lecture"],
       entries: [
@@ -1898,11 +1906,11 @@ const factsD30 = newsFacts(PAIR_D30, "d30", {
       entries: [entry("issue:418", bugIssue.payload.title, { note: bugIssue.id, date: bugIssue.payload.created_at, labels: ["bug", "exam"], url: `${ISSUES}/418` })],
       more: 20,
     }),
-    candidate("findings", 3, ["engineer"], "3 findings are new since 20 Oct and 1 is gone.", {
+    candidate("findings", 3, ["engineer"], `3 findings are new since ${ON_D30} and 1 is gone.`, {
       unusual: true,
       value: 3,
       unit: "new findings",
-      facts: [`Rank ${ruleFinding.rank} is new: ${ruleFinding.title}.`, `Rank ${unstable.rank} is new: ${unstable.title}.`, `Rank ${firstUse.rank} is new: ${firstUse.title}.`, "1 finding of 20 Oct is gone: a duplicate in the lecture module."],
+      facts: [`Rank ${ruleFinding.rank} is new: ${ruleFinding.title}.`, `Rank ${unstable.rank} is new: ${unstable.title}.`, `Rank ${firstUse.rank} is new: ${firstUse.title}.`, `1 finding of ${ON_D30} is gone: a duplicate in the lecture module.`],
       modules: ["admin", "client-exam", "client-lecture", "exam", "lecture"],
       entries: [ruleFinding, unstable, firstUse].map((finding) =>
         entry(`module:${finding.modules[0]}`, finding.title, { note: finding.ranked.id, date: HEAD.date, modules: finding.modules, detail: `Rank ${finding.rank}, detector ${finding.detector}.` }),
@@ -1930,12 +1938,10 @@ const factsD30 = newsFacts(PAIR_D30, "d30", {
       entries: [largeEntry, hookEntry],
       more: 17,
     }),
-    candidate("structure", 4, BOTH, "lecture no longer uses assessment.", {
+    candidate("structure", 4, BOTH, `Since ${ON_D30}: 1 dependency between modules is gone`, {
       unusual: false,
       direction: "better",
-      value: 1,
-      unit: "dependency removed",
-      facts: ["lecture used assessment at 2 places on 20 Oct. It does not any more."],
+      facts: [`lecture used assessment at 2 places on ${ON_D30}. It does not any more.`],
       modules: ["lecture", "assessment"],
       entries: [entry("module:lecture", "lecture no longer uses assessment", { date: "2026-11-06", modules: ["lecture", "assessment"], detail: "2 references before, none now." })],
     }),
@@ -1943,7 +1949,7 @@ const factsD30 = newsFacts(PAIR_D30, "d30", {
   ],
   lines: LINES,
   coverage: { compared: ["148 merged changes", "1 rule", resolved], not_covered: ["production", "CI results", "reviews"] },
-  known: ["The repository had 3 file cycles at t0."],
+  known: [`The repository had 3 file cycles on ${ON_T0}.`],
 });
 
 // The long comparison. No briefing is written for it below, so the page shows the earlier briefing for it.
@@ -1957,7 +1963,7 @@ newsFacts(PAIR, "t0", {
     NO_REVIEWS,
   ],
   candidates: [
-    candidate("rule-break", 1, BOTH, "1 dependency breaks the rule admin-not-on-exam. It did not at t0.", {
+    candidate("rule-break", 1, BOTH, `1 dependency breaks the rule admin-not-on-exam. It did not on ${ON_T0}.`, {
       direction: "worse",
       value: 1,
       unit: "new rule break",
@@ -1965,11 +1971,9 @@ newsFacts(PAIR, "t0", {
       modules: ["admin", "exam"],
       entries: [ruleEntry],
     }),
-    candidate("structure", 1, BOTH, "11 dependencies between modules are new, and exam now forms a cycle with lecture.", {
+    candidate("structure", 1, BOTH, `Since ${ON_T0}: 11 new dependencies between modules and 1 new dependency cycle`, {
       direction: "worse",
-      value: 11,
-      unit: "new dependencies between modules",
-      facts: ["The repository has 34 dependencies between modules. It had 23 at t0.", "exam and lecture now form 1 cycle of 2 modules."],
+      facts: [`The repository has 34 dependencies between modules. It had 23 on ${ON_T0}.`, "exam and lecture now form 1 cycle of 2 modules."],
       modules: ["admin", "client-exam", "client-lecture", "exam", "lecture"],
       entries: [drift.adminExam, drift.clientExamLecture, drift.examLecture, drift.cycle].map((item) =>
         entry(`module:${item.payload.modules[0]}`, item.payload.title, { note: item.id, date: HEAD.date, modules: item.payload.modules }),
@@ -1988,11 +1992,26 @@ const row = (text, tag, source = null) => ({ text, note: source?.id ?? null, tag
 const tile = (candidates, title, rows, why, fields = {}) => ({ type: candidates[0], candidates, title, rows, why, ...fields });
 
 function briefingToday(pair, facts, role, fields) {
+  // As briefing_today.py sorts them: every candidate type of the role in no tile goes into "usual" when all its
+  // candidates are inside the usual range, else into "left_out". The page reads neither: it splits by the facts.
+  const mine = facts.payload.candidates.filter((entry) => entry.roles.includes(role));
+  const inTiles = new Set(fields.tiles.flatMap((entry) => entry.candidates));
+  const left = [...new Set(mine.map((entry) => entry.type))].filter((type) => !inTiles.has(type));
+  const unusual = new Set(mine.filter((entry) => entry.unusual).map((entry) => entry.type));
   const item = note("briefing.today", `${pair.label}|${role}`, {
     level: 4,
     summary: `Briefing of the day for ${role === "cto" ? "CTO" : "Engineer"} against ${facts.payload.compare}: ${fields.headline}`,
     subject: [subject("persona", role), subject("repo", REPO)],
-    payload: { role, compare: facts.payload.compare, facts: facts.id, ...fields, model: "llm-large", input_key: createHash("sha1").update(`${facts.id}|${role}`).digest("hex").slice(0, 16) },
+    payload: {
+      role,
+      compare: facts.payload.compare,
+      facts: facts.id,
+      ...fields,
+      usual: left.filter((type) => !unusual.has(type)),
+      left_out: left.filter((type) => unusual.has(type)),
+      model: "llm-large",
+      input_key: createHash("sha1").update(`${facts.id}|${role}`).digest("hex").slice(0, 16),
+    },
     frame: pair.frame,
     thinker: "briefing.today",
   });
@@ -2023,7 +2042,6 @@ briefingToday(PAIR_PREV, factsPrev, "cto", {
       row("1 of the 3 is merged: #415.", "same", markedPull),
     ], "The share is higher than usual. A marker is a lower bound, so the real share can be higher."),
   ],
-  usual: ["bug-reports", "decision"],
 });
 
 briefingToday(PAIR_PREV, factsPrev, "engineer", {
@@ -2043,7 +2061,6 @@ briefingToday(PAIR_PREV, factsPrev, "engineer", {
       row("GET /api/exams/{id}/lecture is new in the module exam.", "same"),
     ], "Both come from the new use of lecture in exam."),
   ],
-  usual: ["bug-reports", "decision"],
 });
 
 briefingToday(PAIR_D30, factsD30, "cto", {
@@ -2068,7 +2085,6 @@ briefingToday(PAIR_D30, factsD30, "cto", {
       row("7 of the 12 are merged.", "same"),
     ], "The share is about three times the share before. A marker is a lower bound."),
   ],
-  usual: ["large-change", "bug-reports", "decision"],
 });
 
 briefingToday(PAIR_D30, factsD30, "engineer", {
@@ -2077,10 +2093,10 @@ briefingToday(PAIR_D30, factsD30, "engineer", {
   headline: "A written rule broke in the last 30 days, and exam joined a cycle with lecture.",
   detail: "I compared the commit of 20 Oct with the newest one. 3 findings are new, 2 endpoints were added, and 19 of 148 merged changes touched a hotspot file.",
   tiles: [
-    // The program adds this tile when the model leaves a new rule break out: its rows are the facts.
-    tile(["rule-break"], "1 dependency breaks the rule admin-not-on-exam. It did not 30 days ago.", [
+    // The program adds this tile when the model leaves a new rule break out: its title and rows are the facts.
+    tile(["rule-break"], `1 dependency breaks the rule admin-not-on-exam. It did not on ${ON_D30}.`, [
       row("admin depends on exam against the rule admin-not-on-exam: 4 references.", "watch"),
-      row("The snapshot of 20 Oct has no break of this rule.", "watch"),
+      row(`The snapshot of ${ON_D30} has no break of this rule.`, "watch"),
       row("1 rule checked.", "watch"),
     ], "A written rule is broken.", { measured: true }),
     tile(["structure", "endpoints"], "Three new dependencies, one new cycle, three endpoints", [
@@ -2096,7 +2112,6 @@ briefingToday(PAIR_D30, factsD30, "engineer", {
       row("19 of 148 merged changes touched a hotspot file.", "same"),
     ], "The new findings sit in exam, lecture and admin."),
   ],
-  usual: ["large-change", "bug-reports", "decision"],
 });
 
 // ---------------------------------------------------------------------------

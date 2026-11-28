@@ -1,6 +1,5 @@
 import { Mascot } from "@/components/Mascot";
-import { formatDate } from "@/lib/format";
-import { unitFor, type Candidate, type Facts } from "@/lib/today";
+import { shortDay, unitFor, type Candidate, type Facts } from "@/lib/today";
 import { cn } from "@/lib/utils";
 
 import { TrendRow } from "./TrendRow";
@@ -89,7 +88,7 @@ export function UsualStrip({ facts, news, usual, className }: UsualStripProps) {
       {lines.length > 0 ? (
         <div className="flex min-w-0 flex-col gap-1">
           <h2 className={HEADING}>
-            The structure from {formatDate(lines[0]!.points[0]!.date)} to {formatDate(lines[0]!.last.date)}
+            The structure from {shortDay(lines[0]!.points[0]!.date)} to {shortDay(lines[0]!.last.date)}
             <span className="ml-2 text-[13px] font-normal text-muted-foreground">first and last value</span>
           </h2>
           <ul className="m-0 grid list-none p-0 lg:grid-cols-2 lg:gap-x-10">

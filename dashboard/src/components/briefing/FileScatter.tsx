@@ -282,7 +282,10 @@ export async function FileScatter({ repo, facts, module = "", span = 12 }: FileS
                 ))}
 
               <div className="absolute top-0 right-0 bg-warning-bg/70" style={{ left: percent(zoneLeft), bottom: percent(zoneBottom) }}>
-                <p className="px-1.5 py-1 text-[11px] leading-[14px] font-semibold text-warning">Changes often and is complex</p>
+                {/* Above the dots, with a halo in the colour of the zone, so a hotspot in its corner does not cover the words and stays visible. A click still reaches the dot. */}
+                <p className="pointer-events-none relative z-20 px-1.5 py-1 text-[11px] leading-[14px] font-semibold text-warning [text-shadow:0_0_2px_var(--warning-bg),0_0_3px_var(--warning-bg),0_0_4px_var(--warning-bg)]">
+                  Changes often and is complex
+                </p>
               </div>
 
               <div aria-hidden="true">
@@ -318,7 +321,8 @@ export async function FileScatter({ repo, facts, module = "", span = 12 }: FileS
                   {names.map(({ file, side, shift }) => (
                     <span
                       key={file.path}
-                      className="absolute truncate font-mono text-[11px] leading-[14px] text-foreground"
+                      // A light ground in the colour of the card keeps a name readable where it crosses the dots and rings of other files.
+                      className="absolute truncate rounded-sm bg-card/80 font-mono text-[11px] leading-[14px] text-foreground"
                       style={{
                         left: percent(scale.x(file.commits)),
                         bottom: percent(scale.y(file.complexity)),

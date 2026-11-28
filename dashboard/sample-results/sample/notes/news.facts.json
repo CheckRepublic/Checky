@@ -45,7 +45,7 @@
        "engineer"
       ],
       "tier": 1,
-      "title": "1 dependency breaks the rule admin-not-on-exam. It did not at t0.",
+      "title": "1 dependency breaks the rule admin-not-on-exam. It did not on 1 Mar 2025.",
       "type": "rule-break",
       "unit": "new rule break",
       "unusual": true,
@@ -113,7 +113,7 @@
        }
       ],
       "facts": [
-       "The repository has 34 dependencies between modules. It had 23 at t0.",
+       "The repository has 34 dependencies between modules. It had 23 on 1 Mar 2025.",
        "exam and lecture now form 1 cycle of 2 modules."
       ],
       "modules": [
@@ -130,12 +130,12 @@
        "engineer"
       ],
       "tier": 1,
-      "title": "11 dependencies between modules are new, and exam now forms a cycle with lecture.",
+      "title": "Since 1 Mar 2025: 11 new dependencies between modules and 1 new dependency cycle",
       "type": "structure",
-      "unit": "new dependencies between modules",
+      "unit": "",
       "unusual": true,
       "usual": null,
-      "value": 11
+      "value": null
      },
      {
       "direction": "neutral",
@@ -3166,9 +3166,11 @@
      "events_to": "2026-11-20T21:30:00Z",
      "from_commit": "9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c",
      "from_date": "2025-03-01T09:00:00Z",
+     "from_day": "Saturday 1 Mar 2025",
      "from_label": "t0",
      "to_commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
      "to_date": "2026-11-20T16:42:10Z",
+     "to_day": "Friday 20 Nov 2026",
      "to_label": "head"
     }
    },
@@ -3231,9 +3233,9 @@
        }
       ],
       "facts": [
-       "exam uses lecture at 3 places. It did not on Thursday.",
+       "exam uses lecture at 3 places. It did not on 19 Nov 2026.",
        "exam and lecture now form 1 cycle of 2 modules.",
-       "No module was in a cycle on Thursday."
+       "No module was in a cycle on 19 Nov 2026."
       ],
       "modules": [
        "exam",
@@ -3246,12 +3248,12 @@
        "engineer"
       ],
       "tier": 1,
-      "title": "exam started to use lecture, and the two modules now form a cycle.",
+      "title": "Since 19 Nov 2026: 1 new dependency between modules and 1 new dependency cycle",
       "type": "structure",
-      "unit": "new dependency between modules",
+      "unit": "",
       "unusual": true,
       "usual": null,
-      "value": 1
+      "value": null
      },
      {
       "direction": "neutral",
@@ -3346,7 +3348,7 @@
        }
       ],
       "facts": [
-       "3 of 7 pull requests opened since Thursday carry a visible AI marker.",
+       "3 of 7 pull requests opened since 19 Nov 2026 carry a visible AI marker.",
        "The 3 pull requests come from 2 authors.",
        "1 of the 3 is merged.",
        "In the 30 days before, 9 of 148 pull requests carried a marker."
@@ -3358,7 +3360,7 @@
        "cto"
       ],
       "tier": 3,
-      "title": "3 of 7 pull requests opened since Thursday carry an AI marker.",
+      "title": "3 of 7 pull requests opened since 19 Nov 2026 carry an AI marker.",
       "type": "ai-marker",
       "unit": "pull requests",
       "unusual": true,
@@ -3402,7 +3404,7 @@
        }
       ],
       "facts": [
-       "2 issues with the label bug were opened since Thursday.",
+       "2 issues with the label bug were opened since 19 Nov 2026.",
        "The median of the 30 days before is 1 a day."
       ],
       "modules": [],
@@ -3413,7 +3415,7 @@
        "engineer"
       ],
       "tier": 3,
-      "title": "2 bug reports came in since Thursday.",
+      "title": "2 new bug reports since 19 Nov 2026",
       "type": "bug-reports",
       "unit": "bug reports",
       "unusual": false,
@@ -3444,7 +3446,7 @@
       ],
       "facts": [
        "Rank 9 is new: exam depends on lecture, which is less stable.",
-       "No finding of Thursday is gone."
+       "No finding of 19 Nov 2026 is gone."
       ],
       "modules": [
        "exam",
@@ -3456,7 +3458,7 @@
        "engineer"
       ],
       "tier": 3,
-      "title": "1 finding is new since Thursday and none is gone.",
+      "title": "1 finding is new since 19 Nov 2026 and none is gone.",
       "type": "findings",
       "unit": "new finding",
       "unusual": true,
@@ -3492,7 +3494,7 @@
        "engineer"
       ],
       "tier": 3,
-      "title": "1 endpoint was added since Thursday.",
+      "title": "1 endpoint was added since 19 Nov 2026.",
       "type": "endpoints",
       "unit": "new endpoint",
       "unusual": true,
@@ -6182,7 +6184,7 @@
     ],
     "known": [
      "1 dependency breaks the rule admin-not-on-exam. It is not new.",
-     "The repository had 3 file cycles at t0."
+     "The repository had 3 file cycles on 1 Mar 2025."
     ],
     "landed": [
      {
@@ -6591,9 +6593,11 @@
      "events_to": "2026-11-20T21:30:00Z",
      "from_commit": "4c304557bde0f843839cd23074aa32540e3496ec",
      "from_date": "2026-11-19T17:05:00Z",
+     "from_day": "Thursday 19 Nov 2026",
      "from_label": "prev",
      "to_commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
      "to_date": "2026-11-20T16:42:10Z",
+     "to_day": "Friday 20 Nov 2026",
      "to_label": "head"
     }
    },
@@ -6643,7 +6647,7 @@
       ],
       "facts": [
        "admin depends on exam against the rule admin-not-on-exam: 4 references.",
-       "The snapshot of 20 Oct has no break of this rule.",
+       "The snapshot of 20 Oct 2026 has no break of this rule.",
        "1 rule checked."
       ],
       "modules": [
@@ -6657,7 +6661,7 @@
        "engineer"
       ],
       "tier": 1,
-      "title": "1 dependency breaks the rule admin-not-on-exam. It did not 30 days ago.",
+      "title": "1 dependency breaks the rule admin-not-on-exam. It did not on 20 Oct 2026.",
       "type": "rule-break",
       "unit": "new rule break",
       "unusual": true,
@@ -6744,12 +6748,12 @@
        "engineer"
       ],
       "tier": 1,
-      "title": "3 dependencies between modules are new, and exam now forms a cycle with lecture.",
+      "title": "Since 20 Oct 2026: 3 new dependencies between modules and 1 new dependency cycle",
       "type": "structure",
-      "unit": "new dependencies between modules",
+      "unit": "",
       "unusual": true,
       "usual": null,
-      "value": 3
+      "value": null
      },
      {
       "direction": "neutral",
@@ -6948,7 +6952,7 @@
        "Rank 3 is new: admin depends on exam against the rule admin-not-on-exam.",
        "Rank 9 is new: exam depends on lecture, which is less stable.",
        "Rank 10 is new: client-exam uses client-lecture for the first time.",
-       "1 finding of 20 Oct is gone: a duplicate in the lecture module."
+       "1 finding of 20 Oct 2026 is gone: a duplicate in the lecture module."
       ],
       "modules": [
        "admin",
@@ -6963,7 +6967,7 @@
        "engineer"
       ],
       "tier": 3,
-      "title": "3 findings are new since 20 Oct and 1 is gone.",
+      "title": "3 findings are new since 20 Oct 2026 and 1 is gone.",
       "type": "findings",
       "unit": "new findings",
       "unusual": true,
@@ -7112,7 +7116,7 @@
        }
       ],
       "facts": [
-       "lecture used assessment at 2 places on 20 Oct. It does not any more."
+       "lecture used assessment at 2 places on 20 Oct 2026. It does not any more."
       ],
       "modules": [
        "lecture",
@@ -7125,12 +7129,12 @@
        "engineer"
       ],
       "tier": 4,
-      "title": "lecture no longer uses assessment.",
+      "title": "Since 20 Oct 2026: 1 dependency between modules is gone",
       "type": "structure",
-      "unit": "dependency removed",
+      "unit": "",
       "unusual": false,
       "usual": null,
-      "value": 1
+      "value": null
      },
      {
       "direction": "neutral",
@@ -9758,7 +9762,7 @@
      }
     ],
     "known": [
-     "The repository had 3 file cycles at t0."
+     "The repository had 3 file cycles on 1 Mar 2025."
     ],
     "landed": [
      {
@@ -9780,9 +9784,7 @@
       "changes": 14,
       "loc": 2683,
       "module": "assessment",
-      "news": [
-       "structure"
-      ]
+      "news": []
      },
      {
       "changes": 0,
@@ -10177,9 +10179,11 @@
      "events_to": "2026-11-20T21:30:00Z",
      "from_commit": "b66311f18781f2bdd866528f956acb6b49543df2",
      "from_date": "2026-10-20T15:20:00Z",
+     "from_day": "Tuesday 20 Oct 2026",
      "from_label": "d30",
      "to_commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
      "to_date": "2026-11-20T16:42:10Z",
+     "to_day": "Friday 20 Nov 2026",
      "to_label": "head"
     }
    },

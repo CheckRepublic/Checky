@@ -160,26 +160,66 @@ EXTRA_CHANGE = {"change_id": "pr:22", "title": "Stock service no longer needs th
                 "intent": "Stock service no longer needs the string helper."}
 
 
+# a change outside every window that reads like a decision, with the pull request it came from
+DECISION_CHANGE = {"change_id": "pr:30", "title": "Migrate the shop to the event bus", "pr_number": 30,
+                   "merged_at": "2026-01-12T10:00:00Z", "files": 40, "modules": ["billing", "inventory", "orders"],
+                   "intent": "Migrate the shop to the event bus. Direct calls between services made releases slow."}
+DECISION_PULL = {"number": 30, "title": "Migrate the shop to the event bus", "labels": [], "state": "closed",
+                 "created_at": "2026-01-05T10:00:00Z", "url": "https://example.org/shop/pull/30",
+                 "body": "Direct calls between services made releases slow. We looked at a shared database "
+                         "and chose the event bus, because the modules stay apart."}
+
+
 class Changes(Thinker):
-    """Once per repo: four changes, one of them before the first snapshot. ``extra`` adds an unrelated one."""
+    """Once per repo: four changes, one of them before the first snapshot. ``extra`` adds an unrelated one,
+    ``decision`` one that reads like a decision, with its pull request."""
 
     id, type, level, stage, frame = "t.changes", "feeder", 1, 3, "repo"
-    produces = ("module.map", "change")
+    produces = ("module.map", "change", "github.pull_request")
 
-    def __init__(self, extra: bool = False):
-        self.extra = extra
+    def __init__(self, extra: bool = False, decision: bool = False):
+        self.extra, self.decision = extra, decision
 
     def fingerprint(self, ctx):
-        return self.extra
+        return [self.extra, self.decision]
 
     def run(self, ctx):
         root = ctx.emit(root_note())
-        for change in CHANGES + ([EXTRA_CHANGE] if self.extra else []):
+        for change in CHANGES + ([EXTRA_CHANGE] if self.extra else []) + ([DECISION_CHANGE] if self.decision else []):
             ref = subject("pr", str(change["pr_number"])) if change.get("pr_number") else \
                 subject("commit", change["commits"][0])
-            ctx.emit(ctx.note("change", f"Change {change['change_id']}: {change['title']}.",
-                              [ref, *(subject("module", m) for m in change["modules"])], change,
-                              valid_from=change["merged_at"]), sources=[root])
+            note = ctx.emit(ctx.note("change", f"Change {change['change_id']}: {change['title']}.",
+                                     [ref, *(subject("module", m) for m in change["modules"])], change,
+                                     valid_from=change["merged_at"]), sources=[root])
+            if change is DECISION_CHANGE:
+                pull = ctx.emit(Note(kind="github.pull_request", summary="Pull request #30 by a developer.",
+                                     subject=[subject("pr", "30")], payload=DECISION_PULL,
+                                     valid_from=DECISION_PULL["created_at"], locator={"url": DECISION_PULL["url"]}))
+                ctx.relate(note, pull, "relates_to")
+
+
+class Reviews(Thinker):
+    """Once per repo: the given lines of a review log, as feed.reviews reads them. The last line per decision
+    is the one in force."""
+
+    id, type, level, stage, frame = "t.reviews", "feeder", 0, 3, "repo"
+    produces = ("adr.review",)
+
+    def __init__(self, *entries: dict[str, Any]):
+        self.entries = list(entries)
+
+    def fingerprint(self, ctx):
+        return self.entries
+
+    def run(self, ctx):
+        last = {entry["adr_id"]: index for index, entry in enumerate(self.entries)}
+        for index, entry in enumerate(self.entries):
+            refs = entry.get("refs") or {}
+            ctx.emit(Note(kind="adr.review", summary=f"{entry['reviewer']} {entry['verdict']} {entry['adr_id']}.",
+                          subject=[subject("adr", entry["adr_id"]), *(subject("pr", str(n)) for n in refs.get("prs", []))],
+                          payload={**entry, "line": index + 1,
+                                   "in_force": last[entry["adr_id"]] == index and entry["verdict"] != "withdrawn"},
+                          valid_from=entry["at"]))
 
 
 def adr(adr_id: str, title: str, date: str, decision: str, modules: tuple[str, ...] = (), origin: str = "documented",

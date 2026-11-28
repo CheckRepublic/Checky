@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted.
+Accepted. Refined by 0271.
 
 ## Date
 
@@ -32,7 +32,7 @@ must not become known, and a deploy must not give GitHub more than the right to 
   of the host lets ports 80 and 443 in only from Cloudflare's address ranges, for every site on the host, and
   the site allows only those ranges again. So the address of the VM is in no public record, and no request
   reaches the dashboard past Cloudflare.
-- **Deploy pipeline** (`.github/workflows/deploy.yml`): after CI is green on `main`, GitHub Actions builds the
+- **Deploy pipeline** (the job `deploy` of `.github/workflows/ci.yml`, 0271): after CI is green on `main`, GitHub Actions builds the
   image, pushes it to `ghcr.io/checkrepublic/checky:<commit>` and connects by SSH as `checky-deploy`. That user
   has no shell: its key runs only `/usr/local/sbin/checky-deploy` (`deploy/checky-deploy.sh`) through one sudo
   rule. The script accepts only "deploy <40-hex commit> <user>", reads the job's registry token from stdin,

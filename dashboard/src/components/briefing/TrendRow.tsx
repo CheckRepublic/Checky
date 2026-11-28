@@ -1,6 +1,5 @@
 import { Badge } from "@/components/ui/badge";
-import { formatDate } from "@/lib/format";
-import type { LinePoint } from "@/lib/today";
+import { shortDay, type LinePoint } from "@/lib/today";
 
 import { Spark } from "./Spark";
 import { formatCount } from "./words";
@@ -34,7 +33,7 @@ export function TrendRow({ metric, label, points }: TrendRowProps) {
   if (!first || !last) return null;
   const tag = trendTag(first.value, last.value);
   const warn = tag === "more" && WARN_WHEN_MORE.has(metric);
-  const span = points.length > 1 ? `${formatCount(first.value)} on ${formatDate(first.date)}, ${formatCount(last.value)} on ${formatDate(last.date)}` : `${formatCount(last.value)} on ${formatDate(last.date)}`;
+  const span = points.length > 1 ? `${formatCount(first.value)} on ${shortDay(first.date)}, ${formatCount(last.value)} on ${shortDay(last.date)}` : `${formatCount(last.value)} on ${shortDay(last.date)}`;
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-2.5 sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)_auto]" data-trend-row={metric}>
       <span className="text-sm leading-snug text-foreground">{label}</span>

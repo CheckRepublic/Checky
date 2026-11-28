@@ -1,4 +1,4 @@
-# 0270. The balance against the time before the cutoff is a ledger of counted rows
+# 0272. The balance against the time before the cutoff is a ledger of counted rows
 
 ## Status
 

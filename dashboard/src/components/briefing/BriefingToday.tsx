@@ -70,7 +70,7 @@ export async function BriefingToday({ repo, role, today, trend, module, view }: 
 
   const tiles = shown.tiles.filter((tile) => tile.type).slice(0, MAX_TILES);
   // The CTO page shows the decision draft in its own card, so the strip does not repeat it.
-  const beside = besideTiles(shown.candidates.filter((candidate) => !(cto && candidate.type === "decision")), tiles, briefing.usual);
+  const beside = besideTiles(shown.candidates.filter((candidate) => !(cto && candidate.type === "decision")), tiles);
   /** The entries of the chosen module that the candidates of one tile hold, each once. */
   const entriesOf = (types: readonly string[]): FactEntry[] => [
     ...new Map(shown.candidates.filter((candidate) => types.includes(candidate.type)).flatMap((candidate) => candidate.entries.map((entry) => [`${entry.ref}|${entry.title}`, entry] as const))).values(),

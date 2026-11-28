@@ -1,7 +1,7 @@
 # 0120. A derived decision is a draft with checked sources
 
 ## Status
-Accepted
+Accepted. Refined by 0231, 0233 and 0234.
 
 ## Date
 2026-11-28

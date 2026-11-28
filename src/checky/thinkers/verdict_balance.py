@@ -14,7 +14,7 @@ the median files per change when a period has fewer than ``verdict.min_changes``
 Every count, status and the headline are deterministic: the headline is a count of rows. The verdicts a worse
 row carries are not: classify.drift wrote them with the decision model. A verdict "intended" says that the
 model read in a change (or its pull request) that the difference was wanted. ``worse_with_decision`` counts
-the worse rows with at least one such verdict. See docs/adr/0270.
+the worse rows with at least one such verdict. See docs/adr/0272.
 """
 
 from __future__ import annotations

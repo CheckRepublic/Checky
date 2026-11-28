@@ -16,6 +16,7 @@
     "facts": "n_1a4378be7b1a687d",
     "headline": "exam and lecture form a cycle since Thursday. One finding is new.",
     "input_key": "10e5ce49988269f2",
+    "left_out": [],
     "model": "llm-large",
     "mood": "attentive",
     "mood_reason": "The module graph has 1 new cycle since Thursday.",
@@ -133,6 +134,9 @@
     "facts": "n_85e863958990e6d0",
     "headline": "A written rule broke in the last 30 days, and exam joined a cycle with lecture.",
     "input_key": "58ef83680c3c556a",
+    "left_out": [
+     "large-change"
+    ],
     "model": "llm-large",
     "mood": "alarmed",
     "mood_reason": "1 dependency breaks a written rule that held 30 days ago.",
@@ -152,7 +156,7 @@
        {
         "note": null,
         "tag": "watch",
-        "text": "The snapshot of 20 Oct has no break of this rule."
+        "text": "The snapshot of 20 Oct 2026 has no break of this rule."
        },
        {
         "note": null,
@@ -160,7 +164,7 @@
         "text": "1 rule checked."
        }
       ],
-      "title": "1 dependency breaks the rule admin-not-on-exam. It did not 30 days ago.",
+      "title": "1 dependency breaks the rule admin-not-on-exam. It did not on 20 Oct 2026.",
       "type": "rule-break",
       "why": "A written rule is broken."
      },
@@ -228,7 +232,6 @@
      }
     ],
     "usual": [
-     "large-change",
      "bug-reports",
      "decision"
     ]
@@ -267,6 +270,9 @@
     "facts": "n_85e863958990e6d0",
     "headline": "One written rule broke in the last 30 days: admin now depends on exam.",
     "input_key": "990df68d9c95581c",
+    "left_out": [
+     "large-change"
+    ],
     "model": "llm-large",
     "mood": "alarmed",
     "mood_reason": "1 dependency breaks a written rule that held 30 days ago.",
@@ -349,7 +355,6 @@
      }
     ],
     "usual": [
-     "large-change",
      "bug-reports",
      "decision"
     ]
@@ -388,6 +393,7 @@
     "facts": "n_1a4378be7b1a687d",
     "headline": "No written rule broke since Thursday. exam and lecture now depend on each other.",
     "input_key": "17fc757d27bc5725",
+    "left_out": [],
     "model": "llm-large",
     "mood": "attentive",
     "mood_reason": "The module graph has 1 new cycle since Thursday.",

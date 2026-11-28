@@ -52,9 +52,13 @@ ends at the newest snapshot, and nothing for any other pair: its fingerprint is 
 `import_scan.py`. The note holds what happened between the two snapshots, measured: five key figures, the
 candidates for the briefing with their tier, and the lines of the last 14 days. It uses two clocks. Facts
 about the code (rule breaks, structure, findings, endpoints) compare the two commits. Issues, pull requests
-and merged changes carry their own time, and the span of these events ends at the newest event on the board,
-never at a clock of the machine. "Usual" is the same count before the span, and the limits for "unusual" are
-constants at the top of the module, each with its reason. The points of the lines come from the daily
+and merged changes carry their own time, and the span of these events runs from the date of the earlier commit
+to the date of the later commit, never to a clock of the machine. An event after the later commit counts with
+the next commit, so a new issue between two commits gives no new note and no new briefing. The window names
+its two days with the weekday ("Thursday 26 Nov 2026"). "Usual" is the same count before the span, and the
+limits for "unusual" are constants at the top of the module, each with its reason. Single findings are named
+as new or gone only for detectors below the cap they ran with at both snapshots (`ctx.finding_caps`), and for
+`detector.rules` per rule. The points of the lines come from the daily
 snapshots, which a pair does not see: the thinker reads them with `ctx.board.notes(kind, frames=[...])` and
 puts their ids into its fingerprint. Its sources are the rule checks and the notes its entries name, fewer
 than 50, so the export keeps every link. Two more payload fields are data for two charts of the page:
@@ -64,7 +68,7 @@ the 300 files with the highest hotspot value plus every file of a ranked hotspot
 months, complexity, hotspot rank, touched by a change of the span). No sentence is built from them.
 `briefing.today` does not send them to its model, and their numbers are not numbers its text may state.
 
-`verdict.balance` is a pair thinker without a model too (`docs/adr/0270`). It answers "is the project better
+`verdict.balance` is a pair thinker without a model too (`docs/adr/0272`). It answers "is the project better
 than before?" for one pair only: the key pair that spans the cutoff and ends at the newest snapshot. Every
 other pair gets a fingerprint of `False`. The note is a ledger of five rows, each "lower is better": rule
 violations, hotspots without a test and duplicated lines per 1,000 lines of code, the share of modules inside a
@@ -205,16 +209,28 @@ for example data from relations: the key then covers what was sent. `earlier(ctx
 from `anchor` with that key, also in a replaced run. Keep such a note with `ctx.keep` instead of calling the model.
 A thinker that writes relations only reads its earlier answers with `models=ctx.models.identity` (`relate.adr`).
 
+An answer that gives no note must be remembered too, or the same input is paid again in the next run. `adr.retro`
+writes a marker note per asked occasion (`adr.occasion`) with the `input_key`, after the notes of the answer.
+
+The tokens one run may use are `budget_tokens` of the thinker. A thinker whose budget is a setting overrides
+`token_budget(ctx)` (`adr.retro`: the limit `adr_budget_tokens`). When the budget ends the run is partial and the next
+run goes on, so a budget is no part of the fingerprint.
+
 `briefing.today` reads the `news.facts` note of a comparison and writes the briefing of one role (`cto`,
 `engineer`), one call per role and comparison (`docs/adr/0253`). The model chooses and orders up to three tiles
 from the candidates of the facts and writes the headline and the detail. The findings and their ranking stay as
 they are. The program checks more than the gate does, and asks
 once more with the reason before it refuses the answer of that role: every number with two or more digits must be
-a number of the pack (by value), a text states no cause unless one change note links the pull request and the
-issue it names, a candidate type is in one tile at most, and a candidate of tier 1 with the direction `worse` is
-in the first tile. Only that last point is repaired by the program after the second answer: the tile moves to the
-front, or a tile built from the candidate alone is added (`measured: true`). The mood and the list `usual` are
-set by rule, never by the model.
+a number of the pack (by value), every date a date of the pack (the day and the hour of a stored time are no
+counts, and a clock time such as "10:00" alone is read as two numbers), a text states no cause unless one change
+note links the pull request and the issue it names (the list of cause words is in `docs/adr/0253`; "after",
+"following", "since" and "once" count only before a pull request, an issue, a change or a merge), no text names
+a snapshot label such as `prev`, `d30` or `t0` (the model names the days by `from_day` and `to_day` of the
+window, for example "since Thursday 26 Nov"), a candidate type is in one tile at most, and every
+candidate of tier 1 with the direction `worse` is in a tile, the first of them in the first tile. Only that last
+point is repaired by the program after the second answer: the tile moves to the front, or a tile built from the
+candidate alone is added (`measured: true`). The mood and the lists `usual` and `left_out` are set by rule, never
+by the model: a type in no tile is usual only when the facts call its candidates usual.
 
 ## Tests
 

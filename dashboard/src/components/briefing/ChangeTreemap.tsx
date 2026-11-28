@@ -31,21 +31,34 @@ interface Box {
   h: number;
 }
 
-// A tile must hold a module name and "12 changes" in two lines. Sizes in px of the layout it is computed for.
+// A tile holds a module name and "12 changes" in two lines from this size on. Sizes in px of the layout it is computed for.
 const MIN_WIDTH = 84;
 const MIN_HEIGHT = 46;
+// A smaller tile holds the name alone, in small type and over two lines when it is high enough. A tile
+// smaller than that has no text: its numbers show in the line under the map on hover or tap.
+const NAME_WIDTH = 48;
+const NAME_HEIGHT = 24;
+const TWO_LINES_HEIGHT = 38;
+// One more line of the name in a tile with name and count.
+const LINE_HEIGHT = 16;
+// A narrower tile with news shows its red frame without the warning mark, which would cut its text.
+const MARK_WIDTH = 124;
 // The tile of the smaller modules holds "12 smaller modules" in one line.
 const REST_MIN_WIDTH = 140;
-// More tiles than this are hard to scan, however large the screen is.
+// The tile of the smaller modules holds at most this share of the lines of code, so it is never one of the
+// largest tiles. As many modules as that needs get their own tile, even when some of them are small.
+const REST_SHARE = 0.15;
+// More tiles than this are hard to scan. Only the share of the smaller modules can call for more.
 const MOST_TILES = 24;
 // Modules with changes that the line under the map names for the tile of the smaller modules.
 const NAMED_IN_REST = 5;
 
 // The map is computed once per width of its box, because a treemap for a wide box is unreadable in a narrow
 // one. The box shows the one that fits (container queries). The height is fixed and the width follows the
-// page, so a tile is never much narrower than computed.
+// page, so a tile is never much narrower than computed. A phone gets a higher map, so the small modules
+// still have room for their names.
 const LAYOUTS = [
-  { id: "narrow", box: "h-[400px] @min-[30rem]:hidden", width: 300, height: 400 },
+  { id: "narrow", box: "h-[560px] @min-[30rem]:hidden", width: 300, height: 560 },
   { id: "medium", box: "h-[380px] @max-[30rem]:hidden @min-[45rem]:hidden", width: 520, height: 380 },
   { id: "wide", box: "h-[400px] @max-[45rem]:hidden", width: 800, height: 400 },
 ] as const;
@@ -57,7 +70,7 @@ const REST_TINT = "bg-muted text-foreground";
 
 const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
 const plural = (count: number, word: string) => `${formatInt(count)} ${word}${count === 1 ? "" : "s"}`;
-const locOf = (cell: Cell) => sum(cell.map((entry) => entry.loc));
+const locOf = (cell: readonly Landed[]) => sum(cell.map((entry) => entry.loc));
 
 /**
  * Squarified treemap (Bruls, Huizing, van Wijk): a row along the shorter side takes one more value as long as
@@ -111,23 +124,67 @@ function squarify(values: readonly number[], width: number, height: number): Box
 }
 
 /**
- * The tiles of one layout: as many of the largest modules as stay readable, each with its own tile, and
- * the smaller modules together in one tile.
+ * The single modules (sorted, largest first) and the tile of the smaller modules, in the order they are drawn.
+ * The smaller modules sit in the bottom right corner, in about the shape of the whole map. The largest
+ * modules fill the rows above them, the others the place left of them. Every area stays exact.
+ */
+function withRestLast(singles: readonly Landed[], rest: Cell, width: number, height: number): { cell: Cell; box: Box }[] {
+  const cells: Cell[] = singles.map((entry) => [entry]);
+  if (rest.length === 0) {
+    const boxes = squarify(cells.map(locOf), width, height);
+    return cells.map((cell, index) => ({ cell, box: boxes[index]! }));
+  }
+  const scale = (width * height) / (locOf(singles) + locOf(rest));
+  const below = height * Math.sqrt((locOf(rest) * scale) / (width * height));
+  let upper = 0;
+  while (upper < cells.length && (locOf(singles.slice(0, upper + 1)) * scale) / width <= height - below) upper += 1;
+  const top = (locOf(singles.slice(0, upper)) * scale) / width;
+  const strip = height - top;
+  const restWidth = (locOf(rest) * scale) / strip;
+  const boxes = [
+    ...squarify(cells.slice(0, upper).map(locOf), width, top),
+    ...squarify(cells.slice(upper).map(locOf), width - restWidth, strip).map((box) => ({ ...box, y: box.y + top })),
+    { x: width - restWidth, y: top, w: restWidth, h: strip },
+  ];
+  return [...cells, rest].map((cell, index) => ({ cell, box: boxes[index]! }));
+}
+
+/**
+ * The tiles of one layout: the largest modules each with its own tile, and the smaller modules together in
+ * one tile, drawn last. At least so many modules get their own tile that the smaller ones hold at most
+ * REST_SHARE of the lines of code. More get one while every tile stays readable, up to MOST_TILES.
  */
 function placed(modules: readonly Landed[], width: number, height: number): { cell: Cell; box: Box }[] {
+  const total = locOf(modules);
+  let fewest = 0;
+  while (fewest < modules.length && locOf(modules.slice(fewest)) > REST_SHARE * total) fewest += 1;
+  // One module left over is its own tile.
+  if (modules.length - fewest === 1) fewest += 1;
   let tiles: { cell: Cell; box: Box }[] = [];
-  for (let single = Math.min(modules.length, MOST_TILES); single >= 1; single -= 1) {
+  for (let single = Math.max(fewest, Math.min(modules.length, MOST_TILES)); single >= fewest; single -= 1) {
     const rest = modules.slice(single);
-    // One module left over is its own tile, which the step before has tried.
     if (rest.length === 1) continue;
-    const cells: Cell[] = modules.slice(0, single).map((entry) => [entry]);
-    if (rest.length > 0) cells.push(rest);
-    cells.sort((a, b) => locOf(b) - locOf(a) || a.length - b.length || a[0]!.module.localeCompare(b[0]!.module));
-    const boxes = squarify(cells.map(locOf), width, height);
-    tiles = cells.map((cell, index) => ({ cell, box: boxes[index]! }));
+    tiles = withRestLast(modules.slice(0, single), rest, width, height);
     if (tiles.every(({ cell, box }) => box.w >= (cell.length > 1 ? REST_MIN_WIDTH : MIN_WIDTH) && box.h >= MIN_HEIGHT)) break;
   }
   return tiles;
+}
+
+/** How much text a tile of this size holds: the name and the count, the name alone, or none. */
+function labelOf(box: Box): LandedTile["label"] {
+  if (box.w >= MIN_WIDTH && box.h >= MIN_HEIGHT) return "full";
+  return box.w < NAME_WIDTH || box.h < NAME_HEIGHT ? "none" : "name";
+}
+
+/**
+ * The name of a module in the lines of its tile. Many names share a start ("client-exercise", "client-exam"),
+ * so a tile with room for one more line breaks the name after its first hyphen, and the part that tells the
+ * modules apart stays readable. Each line is cut with an ellipsis when it is still too long.
+ */
+function nameLines(name: string, box: Box, label: LandedTile["label"]): string[] {
+  const cut = name.indexOf("-");
+  const room = box.h >= (label === "full" ? MIN_HEIGHT + LINE_HEIGHT : TWO_LINES_HEIGHT);
+  return cut > 0 && cut < name.length - 1 && room ? [name.slice(0, cut + 1), name.slice(cut + 1)] : [name];
 }
 
 /** "since Thursday", "in the last 30 days", "since Feb 2025": the comparison at the end of a sentence. */
@@ -194,10 +251,14 @@ export function ChangeTreemap({ repo, facts, className }: ChangeTreemapProps) {
       return {
         ...place,
         key: first.module,
+        group: false,
+        label: labelOf(box),
+        lines: nameLines(first.module, box, labelOf(box)),
         name: first.module,
         count: plural(first.changes, "change"),
         tint: TINT[stepOf(first.changes)]!,
         warn: newsOf(first).some((item) => item.warn),
+        mark: box.w >= MARK_WIDTH && newsOf(first).some((item) => item.warn),
         numbers: [`${formatInt(first.loc)} lines of code`, `${plural(first.changes, "merged change")} ${since}`],
         news: newsOf(first),
         href: engineer(first.module),
@@ -215,10 +276,14 @@ export function ChangeTreemap({ repo, facts, className }: ChangeTreemapProps) {
     return {
       ...place,
       key: `rest:${cell.length}`,
+      group: true,
+      label: labelOf(box),
+      lines: [`${formatInt(cell.length)} smaller modules`],
       name: `${formatInt(cell.length)} smaller modules`,
       count: `${formatInt(changed.length)} with changes`,
       tint: REST_TINT,
       warn: [...news.values()].some((item) => item.warn),
+      mark: box.w >= MARK_WIDTH && [...news.values()].some((item) => item.warn),
       numbers: [
         `${formatInt(locOf(cell))} lines of code together`,
         changed.length > 0 ? `${formatInt(changed.length)} of them with merged changes ${since}: ${namedChanged.join(", ")}` : `no merged changes ${since}`,
