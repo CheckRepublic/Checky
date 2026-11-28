@@ -32,6 +32,7 @@ class FeedScan(Thinker):
     level = 0
     stage = 4
     frame = "repo"
+    sources = ("scanner reports",)
     produces = ("scan.finding",)
 
     def fingerprint(self, ctx: RunContext) -> list[str]:

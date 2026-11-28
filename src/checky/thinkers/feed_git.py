@@ -57,6 +57,7 @@ class FeedGit(Thinker):
     level = 0
     stage = 1
     frame = "repo"
+    sources = ("git clone",)
     produces = ("git.commit", "repo.snapshot")
 
     def fingerprint(self, ctx: RunContext) -> Any:

@@ -121,6 +121,51 @@ export interface Run {
   rejections: Rejection[];
   /** False for a run that a later run of the same thinker and frame replaced. */
   current: boolean;
+  /** When the run started and ended, ISO. Empty when the export does not state it. */
+  started_at: string;
+  finished_at: string;
+  /** Id of the round the run belongs to. null for a run from before rounds were recorded. */
+  round: string | null;
+}
+
+/** One `checky run`, round of the watcher, question or review that ran at least one thinker. */
+export interface Round {
+  id: string;
+  /** The command that started it: run, watch, once, ask, review. */
+  source: string;
+  started_at: string;
+  finished_at: string;
+}
+
+/** One thinker of the catalogue, whether it ran or not, with what it reads and writes. The pipeline is drawn from these alone. */
+export interface CatalogThinker {
+  id: string;
+  type: ThinkerType;
+  /** Model thinkers only: what the model does there and why a rule cannot do it. */
+  model_use: string | null;
+  level: number;
+  /** repo | snapshot | pair */
+  frame: string;
+  /** "all": runs on light snapshots and pairs too. */
+  detail: string;
+  version: string;
+  consumes: { kind: string; optional: boolean }[];
+  produces: string[];
+}
+
+/** What a thinker without input kinds reads, or what a command writes: a first input of the pipeline. */
+export interface PipelineSource {
+  name: string;
+  thinkers: string[];
+}
+
+/** Limits and spend of one model provider, as of the export. One log for every board of the machine. */
+export interface ProviderBudget {
+  budget_usd: number;
+  limit_usd: number;
+  per_day_usd: number | null;
+  spent_usd: number;
+  spent_today_usd: number;
 }
 
 /** A note or relation the write gate refused, from the run record. */
@@ -156,14 +201,6 @@ export interface HeadSource {
   languages: Record<string, { files: number; bytes: number }>;
 }
 
-/** One thinker of the catalogue, whether it ran or not. */
-export interface CatalogThinker {
-  id: string;
-  type: ThinkerType;
-  /** Model thinkers only: what the model does there and why a rule cannot do it. */
-  model_use: string | null;
-}
-
 export interface Manifest {
   repo: string;
   display_name: string;
@@ -195,13 +232,21 @@ export interface Manifest {
   drift_totals: Record<string, Record<string, number>> | null;
   drift_directions: Record<string, Record<string, number>> | null;
   runs: Run[];
+  /** The rounds that ran something, oldest first. Empty on an export from before rounds were recorded. */
+  rounds: Round[];
+  /** The levels of the catalogue with their names. Empty on an older export: the pipeline cannot be drawn then. */
+  levels: { level: number; name: string }[];
+  sources: PipelineSource[];
+  budget: Record<string, ProviderBudget>;
+  /** Boards of this repo that a rebuild or a switch back set aside, oldest first. */
+  backups: { id: string; set_aside_at: string }[];
   /** Everything ever spent on the board, with replaced runs and failed attempts. */
   usage: Usage;
   /** What the runs cost whose output is shown. null when the export does not state it. */
   usage_analysis: { input_tokens: number; output_tokens: number; cost_usd: number; runs: number } | null;
   /** The yardstick for the tokens sent: the source at the last key snapshot. null in older exports or without its snapshot note. */
   head_source: HeadSource | null;
-  /** Every thinker of the catalogue. null in older exports, which list only the thinkers that ran. */
+  /** Every thinker of the catalogue in run order. null in older exports, which list only the thinkers that ran. */
   thinkers: CatalogThinker[] | null;
   resolution: Record<string, unknown>;
 }

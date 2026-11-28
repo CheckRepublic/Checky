@@ -35,11 +35,12 @@ from checky.board.lock import board_lock
 from checky.board.store import Board
 from checky.commands.ask import _require_analysis
 from checky.config import RepoConfig, board_path, load_repo
-from checky.export import export_board
+from checky.export import export_board, status_path
 from checky.llm.gateway import ModelUnavailable, build_gateway
 from checky.llm.usage import PROVIDERS
 from checky.reviews import ACCEPTING, GROUNDS, VERDICTS, affected, append_review, read_reviews, waiting
 from checky.runner.runner import CatalogError, Runner, discover, now_iso
+from checky.runner.status import StatusFile
 
 DRAFT_FIELDS = ("title", "context", "decision", "reason", "alternatives", "consequences", "date", "sources",
                 "reason_sources", "model", "changepoint", "change", "kind", "kind_reason", "signals", "kind_unsure")
@@ -118,6 +119,8 @@ def apply(cfg: RepoConfig, board: Board, adr_id: str, verdict: str, *, llm: str 
     the rest. In mode "later" the rest waits for ``follow`` or for the next regular run.
 
     ``say(result)`` is called after the first step with the state so far. Returns the final result."""
+    # a reader follows the round only where the export is written too
+    told = {"source": "review", "status": StatusFile(status_path(cfg.name)) if export else None}
     out: dict[str, Any] = {"phase": "applied", "adr_id": adr_id, "verdict": verdict, "error": None, "runs": [],
                            "usage": {"input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0}}
     try:
@@ -128,9 +131,9 @@ def apply(cfg: RepoConfig, board: Board, adr_id: str, verdict: str, *, llm: str 
         # So the first step calls no model and is quick.
         cfg = cfg.model_copy(update={"limits": {**cfg.limits, "adr_ask": False}})
         steps = [Runner(cfg, board, gateway=gateway, thinkers=thinkers, only=set(FIRST_STEP),
-                        log=lambda _line: None, use_recorded_frames=True),
+                        log=lambda _line: None, use_recorded_frames=True, **told),
                  Runner(cfg, board, gateway=gateway, thinkers=thinkers, only=affected(thinkers),
-                        log=lambda _line: None, use_recorded_frames=True)][: 2 if mode == "now" else 1]
+                        log=lambda _line: None, use_recorded_frames=True, **told)][: 2 if mode == "now" else 1]
     except (CatalogError, ModelUnavailable, FileNotFoundError, ValueError) as err:
         return out | {"phase": "done", "error": str(err)}
     lines: list[dict[str, Any]] = []
@@ -152,13 +155,15 @@ def follow(cfg: RepoConfig, board: Board, *, llm: str | None = None, export: boo
 
     This is the step a verdict leaves out in mode "later". It asks ``adr.retro`` nothing new, like a verdict.
     Returns the runs, what they used, and what still waits afterwards."""
+    # a reader follows the round only where the export is written too
+    told = {"source": "review", "status": StatusFile(status_path(cfg.name)) if export else None}
     out: dict[str, Any] = {"phase": "done", "error": None, "runs": [],
                            "usage": {"input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0}}
     try:
         thinkers = discover()
         cfg = cfg.model_copy(update={"limits": {**cfg.limits, "adr_ask": False}})
         runner = Runner(cfg, board, gateway=build_gateway(llm), thinkers=thinkers, only=affected(thinkers),
-                        log=lambda _line: None, use_recorded_frames=True)
+                        log=lambda _line: None, use_recorded_frames=True, **told)
     except (CatalogError, ModelUnavailable, FileNotFoundError) as err:
         return out | {"error": str(err), "reviews": waiting(board)}
     lines = runner.run()

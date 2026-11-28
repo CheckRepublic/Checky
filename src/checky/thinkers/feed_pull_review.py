@@ -22,6 +22,7 @@ class FeedPullReview(Thinker):
     level = 0
     stage = 3
     frame = "repo"
+    sources = ("GitHub cache",)
     produces = ("github.review",)
 
     def fingerprint(self, ctx: RunContext) -> str:
