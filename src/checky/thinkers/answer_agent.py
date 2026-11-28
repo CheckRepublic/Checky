@@ -42,7 +42,7 @@ from checky.board.relevance import relevance, upper_bound
 from checky.kinds.stage2 import MetricValue
 from checky.llm.gateway import ModelRefused
 from checky.retrieve import find, in_scope, parse_scope
-from checky.runner.manifest import RunContext, Thinker, needs, optional
+from checky.runner.manifest import RunContext, Thinker, after, needs
 from checky.thinkers.model_support import input_key
 from checky.views import (
     QUERY_GRAMMAR,
@@ -180,10 +180,11 @@ class AnswerAgent(Thinker):
     level = 4
     stage = 4
     frame = "repo"
-    # The agent finds its notes through retrieval, not through these inputs. The optional kinds
-    # are the ends of the catalogue: they place the agent behind every other thinker in a run,
-    # and a change in them makes it run again, so stale answers are rebuilt.
-    consumes = needs("question") + optional(
+    # The agent finds its notes through retrieval, not through these inputs. The other kinds are
+    # the ends of the catalogue: they place the agent behind every other thinker in a run, and a
+    # change in them makes it run again, so stale answers are rebuilt. It does not read them, so
+    # the runner loads only their ids.
+    consumes = needs("question") + after(
         "briefing", "topic", "cohort.report", "finding.ranked", "judgment", "drift.item", "drift.verdict",
         "drift.changepoint", "adr", "rule",
     )
