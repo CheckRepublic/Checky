@@ -179,6 +179,53 @@ def test_a_failing_endpoint_does_not_stop_the_others(cfg, tmp_path):
     assert fetch.run_fetch(cfg, ["issues", "runs"], "2024-01-01", FakeTransport(only_gone), lambda _m: None) == 0
 
 
+def test_a_network_error_counts_as_a_failed_endpoint(cfg, tmp_path, monkeypatch):
+    table, seen = routes(), []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path.lstrip("/")
+        seen.append(path)
+        if path == "repos/example/shop/pulls":
+            raise httpx.ConnectError("connection refused", request=request)
+        answer = table[path]
+        first_page = request.url.params.get("page", "1") == "1"
+        if isinstance(answer, tuple):
+            return httpx.Response(200, json={answer[0]: answer[1] if first_page else []})
+        return httpx.Response(200, json=answer if first_page or isinstance(answer, dict) else [])
+
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    client = httpx.Client(transport=httpx.MockTransport(handler), base_url="https://api.github.com")
+    lines = []
+    code = fetch.run_fetch(cfg, list(fetch.WHAT), "2024-01-01", fetch.HttpTransport(client), lines.append)
+    cache = tmp_path / "cache"
+    assert code == 1  # the same exit code as for any other failed endpoint
+    assert [line for line in lines if line.startswith("pulls:")] == [
+        "pulls: failed (HTTP 0: ConnectError: connection refused), file not changed"]
+    assert not (cache / "pulls.jsonl").exists()
+    # the endpoints after the failing one were still asked and written
+    assert "repos/example/shop/deployments" in seen
+    assert all((cache / f"{name}.jsonl").exists() for name in ("issues", "runs", "releases", "deployments"))
+
+    # the first request fails: one line, no traceback
+    def offline(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("no route to host", request=request)
+
+    client = httpx.Client(transport=httpx.MockTransport(offline), base_url="https://api.github.com")
+    lines = []
+    assert fetch.run_fetch(cfg, ["pulls"], "2024-01-01", fetch.HttpTransport(client), lines.append) == 1
+    assert lines == ["example/shop: cannot read the repository (HTTP 0: ConnectError: no route to host)"]
+
+
+def test_a_gh_call_that_times_out_counts_as_a_failed_request(monkeypatch):
+    def hang(args, **kwargs):
+        raise fetch.subprocess.TimeoutExpired(args, kwargs["timeout"])
+
+    monkeypatch.setattr(fetch.subprocess, "run", hang)
+    with pytest.raises(fetch.ApiError, match="timed out") as caught:
+        fetch.GhTransport().get("repos/example/shop/pulls")
+    assert caught.value.status == 0
+
+
 def test_issues_are_skipped_when_the_repo_has_none(cfg, tmp_path):
     table = routes()
     table["repos/example/shop"] = {"default_branch": "trunk", "has_issues": False}

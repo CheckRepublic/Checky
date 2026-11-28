@@ -70,7 +70,10 @@ class GhTransport:
 
     def get(self, path: str, params: dict[str, Any] | None = None) -> Response:
         target = path + ("?" + urlencode(params) if params else "")
-        proc = subprocess.run(["gh", "api", "-i", target], capture_output=True, text=True, timeout=180)
+        try:
+            proc = subprocess.run(["gh", "api", "-i", target], capture_output=True, text=True, timeout=180)
+        except subprocess.TimeoutExpired as err:  # no answer: the same as a failed request
+            raise ApiError(0, "gh api timed out after 180 seconds") from err
         return parse_gh_output(proc.stdout, proc.stderr)
 
 
@@ -100,7 +103,10 @@ class HttpTransport:
         self.client = client or httpx.Client(base_url="https://api.github.com", headers=headers, timeout=60)
 
     def get(self, path: str, params: dict[str, Any] | None = None) -> Response:
-        reply = self.client.get("/" + path.lstrip("/"), params=params)
+        try:
+            reply = self.client.get("/" + path.lstrip("/"), params=params)
+        except httpx.HTTPError as err:  # no connection, timeout: the same as a failed request
+            raise ApiError(0, f"{type(err).__name__}: {err}"[:300]) from err
         return Response(reply.status_code, {k.lower(): v for k, v in reply.headers.items()}, _json_or_text(reply.text))
 
 
