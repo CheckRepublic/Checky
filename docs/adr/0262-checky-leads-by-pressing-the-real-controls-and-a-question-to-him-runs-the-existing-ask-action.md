@@ -36,7 +36,8 @@ sentence for Checky, and the notes behind these callouts are of five kinds (`fin
   `MascotCallout` carries `data-checky-go`.
 - The field in the top bar reads "Ask Checky about <name>". It stays a link to the Ask page, so it works
   without JavaScript. With the companion running, a click opens his bubble with the focus in its question
-  field.
+  field. Until his data for the repository is loaded, the click still opens the Ask page. The Ask page has no
+  other item in the navigation, so his bubble carries the chip "All questions" that opens it.
 - `matchView` (`src/lib/checkyGuide.ts`) reads the typed text. A view name, also with "go to" or "show me
   the" in front, presses that navigation item. Anything else is a question.
 - A question calls `askQuestion` unchanged, with its role check and its limits. While it runs Checky
