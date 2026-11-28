@@ -22,7 +22,15 @@ class BudgetExceeded(RuntimeError):
 
 
 class ModelRefused(RuntimeError):
-    """The model declined or did not return usable output."""
+    """The model declined or did not return usable output.
+
+    ``result`` holds the model, the tokens and the cost of the attempts that were paid for, or None
+    when nothing was billed. ``ctx.models`` adds it to the run before the exception goes on.
+    """
+
+    def __init__(self, message: str, result: ModelResult | None = None):
+        super().__init__(message)
+        self.result = result
 
 
 @dataclass
@@ -70,8 +78,13 @@ class ModelGateway:
     ) -> ModelResult:
         """Typed questions to the decision model Jev (TypeSafe System One).
 
-        ``questions`` maps a name to {"type": "noul"|"choice"|"score", "instructions": str, "criteria": {...}}.
-        ``data`` of the result maps each name to its answer: {"noul": p} | {"choice", "confidence"} | {"score", "confidence"}.
+        ``questions`` maps a name to {"type": "noul"|"choice"|"score", "instructions": str, "criteria": ...}.
+        ``criteria`` depends on the type and is sent as it is:
+        noul: {"true": description, "false": description}.
+        choice: {option: description}. The answer is one of the options.
+        score: [description of level 0, description of level 1, ...], ordered from low to high.
+        ``data`` of the result maps each name to its answer: {"noul": p} | {"choice", "confidence"} |
+        {"score", "confidence"}. A score counts the levels from 0.
         """
         raise ModelUnavailable("models are switched off (CHECKY_LLM_MODE=off)")
 

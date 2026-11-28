@@ -15,7 +15,7 @@ from checky.board.model import ALWAYS, Frame, Note, Rejection, Relation
 from checky.board.store import Board
 from checky.config import RepoConfig
 from checky.gitrepo import GitRepo
-from checky.llm.gateway import BudgetExceeded, ModelGateway, ModelResult
+from checky.llm.gateway import BudgetExceeded, ModelGateway, ModelRefused, ModelResult
 
 THINKER_TYPES = ("feeder", "deterministic", "decision_model", "llm")
 FRAME_TYPES = ("repo", "snapshot", "pair")
@@ -83,25 +83,35 @@ class ReadOnlyBoard:
     def search(self, text: str, limit: int = 20, kinds: Iterable[str] | None = None) -> list[Note]:
         return self._board.search(text, limit, kinds)
 
-    def outgoing(self, note_id: str, type_: str | None = None) -> list[Relation]:
-        return self._board.outgoing(note_id, type_)
+    def outgoing(self, note_id: str, type_: str | None = None, current_only: bool = True) -> list[Relation]:
+        """Relations that start at a note. ``current_only=False`` also gives those of replaced runs."""
+        return self._board.outgoing(note_id, type_, current_only)
 
-    def incoming(self, note_id: str, type_: str | None = None) -> list[Relation]:
-        return self._board.incoming(note_id, type_)
+    def incoming(self, note_id: str, type_: str | None = None, current_only: bool = True) -> list[Relation]:
+        return self._board.incoming(note_id, type_, current_only)
 
     def attachment(self, note: Note) -> Any:
         return self._board.attachment(note)
 
 
 class BoundModels:
-    """The model gateway of one run. Adds usage to the run and enforces the thinker's token budget."""
+    """The model gateway of one run. Adds usage to the run and enforces the thinker's token budget.
+
+    A call that ends in ``ModelRefused`` after a paid attempt counts too: the exception carries the usage.
+    """
 
     def __init__(self, gateway: ModelGateway, ctx: RunContext):
         self._gateway, self._ctx = gateway, ctx
         self.mode = gateway.mode
         self.identity = gateway.identity()  # mode and models: part of what "same input" means for a model
 
-    def _account(self, result: ModelResult) -> ModelResult:
+    def _account(self, call: Callable[[], ModelResult]) -> ModelResult:
+        try:
+            result = call()
+        except ModelRefused as err:
+            if err.result is not None:  # the answer was not usable, but it was paid for
+                self._ctx.add_usage(err.result)
+            raise
         self._ctx.add_usage(result)
         return result
 
@@ -114,15 +124,15 @@ class BoundModels:
                model: str | None = None, max_tokens: int = 2000, effort: str | None = None) -> ModelResult:
         self._check_budget()
         return self._account(
-            self._gateway.claude(purpose=self._ctx.thinker.id, system=system, user=user, schema=schema, fake=fake,
-                                 model=model, max_tokens=max_tokens, effort=effort)
+            lambda: self._gateway.claude(purpose=self._ctx.thinker.id, system=system, user=user, schema=schema,
+                                         fake=fake, model=model, max_tokens=max_tokens, effort=effort)
         )
 
     def jev(self, *, state: Any, questions: dict[str, dict[str, Any]],
             fake: Callable[[], dict[str, dict[str, Any]]]) -> ModelResult:
         self._check_budget()
         return self._account(
-            self._gateway.jev(purpose=self._ctx.thinker.id, state=state, questions=questions, fake=fake)
+            lambda: self._gateway.jev(purpose=self._ctx.thinker.id, state=state, questions=questions, fake=fake)
         )
 
 

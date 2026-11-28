@@ -728,3 +728,25 @@ def test_a_board_of_an_older_version_is_refused(tmp_path):
     fresh = Board(tmp_path / "new.sqlite")
     fresh.close()
     Board(tmp_path / "new.sqlite").close()  # opening it again is fine
+
+
+def test_a_refused_model_call_still_counts_its_cost(shop_config, board):
+    from checky.llm.gateway import ModelRefused, ModelResult
+
+    class Refusing(FakeGateway):
+        def claude(self, **kw):
+            raise ModelRefused("refused", ModelResult({}, model="m", input_tokens=40, output_tokens=2, cost_usd=0.01))
+
+    class Asker(Thinker):
+        id, type, level, stage, frame = "t.refused", "llm", 3, 1, "repo"
+        consumes, produces = needs("persona"), ("metric.value",)
+
+        def run(self, ctx):
+            try:
+                ctx.models.claude(system="s", user="u", schema={"type": "object"}, fake=lambda: {})
+            except ModelRefused:
+                ctx.reject("answer", "the model refused")
+
+    Runner(shop_config, board, gateway=Refusing(), thinkers=[FeedPersona(), Asker()], log=lambda _m: None).run()
+    run = next(r for r in board.runs() if r["thinker"] == "t.refused")
+    assert (run["input_tokens"], run["output_tokens"], run["cost_usd"]) == (40, 2, 0.01)
