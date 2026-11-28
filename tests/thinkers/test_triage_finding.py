@@ -36,7 +36,7 @@ def test_triage_assesses_the_top_findings_of_head_only(shop_config, board):
     for ranked in top:
         note, candidate = by_finding[ranked.payload["finding"]], board.get(ranked.payload["finding"])
         assert note.subject == candidate.subject
-        assert sources_of(board, note) == {ranked.id}
+        assert sources_of(board, note) == {candidate.id}  # the model read the candidate, not the rank
         assert note.payload["plausible"] == 0.9 and note.payload["model"] == "fake-jev"
         assert note.payload["severity_confidence"] == 0.8
     # the model counts levels from 0, the note states 1 to 5: severity factor 0.9 gives level 4, so 5
@@ -77,7 +77,7 @@ def test_triage_keeps_a_note_of_a_replaced_run_when_its_finding_comes_back(shop_
     runner = run_thinkers(shop_config, board, [Findings(count=3), TriageFinding()], gateway)
     head = frame_key(runner, "head")
     third = ranked_by_rank(board, head)[2]
-    (first,) = [n for n in board.notes("finding.triage") if sources_of(board, n) == {third.id}]
+    (first,) = [n for n in board.notes("finding.triage") if sources_of(board, n) == {third.payload["finding"]}]
 
     run_thinkers(shop_config, board, [Findings(count=2), TriageFinding()], gateway)
     assert first.id not in {n.id for n in board.notes("finding.triage")}  # finding 3 is gone, and so is its note
@@ -87,7 +87,23 @@ def test_triage_keeps_a_note_of_a_replaced_run_when_its_finding_comes_back(shop_
     run_thinkers(shop_config, board, [Findings(count=4), TriageFinding()], gateway)
     assert gateway.count("triage.finding") == 4  # three at first, then only finding 4
     assert first.id in {n.id for n in board.notes("finding.triage")} and len(board.notes("finding.triage")) == 4
-    assert sources_of(board, first) == {third.id}
+    assert sources_of(board, first) == {third.payload["finding"]}
+
+
+def test_a_finding_that_moves_to_another_rank_keeps_its_triage(shop_config, board):
+    """The decision model reads the candidate only. A new rank is a new ranked note, and no new question."""
+    gateway = Gateway()
+    runner = run_thinkers(shop_config, board, [Findings(count=3), TriageFinding()], gateway)
+    head = frame_key(runner, "head")
+    before = {n.id for n in board.notes("finding.triage")}
+    ranked_before = {n.id for n in ranked_by_rank(board, head)}
+    assert gateway.count("triage.finding") == 3
+
+    run_thinkers(shop_config, board, [Findings(count=3, shift=1), TriageFinding()], gateway)
+    assert [n.payload["rank"] for n in ranked_by_rank(board, head)] == [2, 3, 4]
+    assert not ranked_before & {n.id for n in ranked_by_rank(board, head)}  # every ranked note is a new note
+    assert gateway.count("triage.finding") == 3  # and the model was not asked again
+    assert {n.id for n in board.notes("finding.triage")} == before
 
 
 def test_triage_asks_again_when_the_models_change(shop_config, board):

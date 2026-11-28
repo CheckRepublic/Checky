@@ -248,6 +248,21 @@ def not_exported(board: Board, frames: list[Frame], rules: Rules, selection: Sel
     return out
 
 
+def detector_limits(board: Board) -> dict[str, int]:
+    """The cap a view needs to read a count: a detector at its cap may have found more.
+
+    The runner records the cap of every run that can write findings. The manifest states one cap: the
+    smallest among the runs that wrote the current findings. When one of these runs has no recorded cap, as
+    on a board of an older version, the manifest states none, and a view then takes no detector for
+    complete (docs/adr/0224)."""
+    recorded = (board.get_meta("limits") or {}).get("runs") or {}
+    caps = [recorded.get(f"{thinker}|{frame}") for thinker, frame
+            in sorted({(note.thinker, note.frame) for note in board.notes("finding.candidate")})]
+    if not caps or not all(isinstance(cap, int) and not isinstance(cap, bool) for cap in caps):
+        return {}
+    return {"max_candidates_per_detector": min(caps)}
+
+
 def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: dict[str, Note],
                    left_out: dict[str, dict[str, Any]] | None = None) -> dict[str, Any]:
     runs = board.runs()
@@ -292,9 +307,7 @@ def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: d
         "github": repo.github,
         "default_ref": repo.default_ref,
         "cutoff": repo.cutoff,
-        # the limits a view needs to read a count: a detector at its cap may have found more. They are the
-        # limits the analysis ran with, as the runner recorded them. A board without that record states none.
-        "limits": board.get_meta("limits") or {},
+        "limits": detector_limits(board),
         "generated_at": now_iso(),
         "snapshots": [
             # key false: a light snapshot, exported with its metrics only (no graph, no findings)

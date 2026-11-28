@@ -24,10 +24,13 @@ The typed check of 0180 still let unsupported claims pass:
 ## Decision
 
 - A pull request label covers every number of its list, in any spelling and case. A number without "#" goes
-  on the list only after a plural label. After a comma it is a count when a word follows it: in "PR #13013,
-  2 modules changed" and "PRs #12, #13, and 2 commits" the 2 is a count. After "and" or "or" alone it is a
-  pull request, also before a verb: "PRs 12 and 99 changed billing". Known limit: in "PRs 12, 13, and 14
-  changed" the 14 is read as a count.
+  on the list only after a plural label. It is a count, and ends the list, when the word after it names what
+  is counted: a plural noun ("2 commits", "3 regressions") or one of a few fixed words ("2 of them", "1
+  file"). In "PR #13013, 2 modules changed", "PRs #12, #13, and 2 commits" and "PRs #12 and #13 and 2
+  commits" the 2 is a count. Before any other word it is a pull request, after a comma and after "and"
+  alone: "PRs 12 and 99 changed billing", "PRs 12, 13, and 14 changed the build". The ending tells the two
+  apart, because a verb after a plural subject has no "s". A few words that end in "s" and name nothing
+  ("is", "across", "always") are listed as no noun.
 - A name stands in the pack only as a whole name: the sign before and after it is no letter, digit or
   underscore. This holds for back-ticked names, file paths and code names.
 - A hash of digits only is a commit when the word "commit" stands before it.
@@ -37,8 +40,13 @@ The typed check of 0180 still let unsupported claims pass:
 - A file with a line may name a range ("Scheduler.java:10-90") or use the form of a link
   ("Scheduler.java#L10-L90"), also at the end of a whole address and with a dash of any length. One place of
   the pack must show the whole range. A range that runs backwards is refused. A short path names the end of
-  a known path. A whole address must name the repository of the pack, a commit of the pack and the full path
-  of the file.
+  a known path.
+- A whole address ("github.com/<owner>/<name>/blob/<revision>/<path>", with or without lines) states a
+  repository, a revision, a path and maybe lines. One place of the pack must show all of them together: its
+  repository, its commit, its full path and, when lines are cited, lines that cover them. The gate keeps
+  every place of the pack with the commit and the repository of that same place (`Place`). The lines of one
+  commit do not vouch for another commit of the pack, and a repository that some text of the pack mentions
+  does not vouch for a link. A revision that is no commit of the place, such as a branch name, is refused.
 - The text inside the blocks of an answer (every `text` and `title`) is model text like its title
   (`text_trees` of the kind). The query of a block is no text: its filter selects notes and states nothing.
 - File names may have several dots, and endings up to twelve characters ("application.properties"). A file name without a folder counts as a file when it has a code ending

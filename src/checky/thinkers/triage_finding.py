@@ -8,8 +8,9 @@ An answer is used only when its values are valid (``checky.llm.gateway.check_ans
 probability and the confidence are finite numbers from 0 to 1, and the score lies on the five
 levels of the question. Any other answer is recorded as refused, and no note is written.
 
-Same input (the model is not asked again): the ranked note and the candidate it points to
-are unchanged, and the thinker has the same version and the same models.
+Same input (the model is not asked again): the candidate is unchanged, and the thinker has the same
+version and the same models. The model reads the candidate only, so the note is derived from the
+candidate, and a finding that moves to another rank keeps its answer (docs/adr/0223).
 """
 
 from __future__ import annotations
@@ -69,7 +70,7 @@ def _fake(ranked: Note) -> dict[str, dict[str, Any]]:
 
 class TriageFinding(Thinker):
     id = "triage.finding"
-    version = "1.1.1"
+    version = "1.2.0"
     type = "decision_model"
     level = 2
     stage = 2
@@ -95,8 +96,8 @@ class TriageFinding(Thinker):
                 continue
             if candidate.payload.get("analysis_status") == "not_analysed":
                 continue  # the finding only says that a source is missing: nothing to assess
-            key = input_key(ctx, [ranked, candidate])
-            old = earlier(ctx, ranked, key)
+            key = input_key(ctx, [candidate])  # the request holds the candidate and nothing of the ranked note
+            old = earlier(ctx, candidate, key)
             if old:
                 ctx.keep(old[0])
                 kept += 1
@@ -128,7 +129,7 @@ class TriageFinding(Thinker):
                          {"finding": candidate.id, "plausible": plausible, "severity_score": severity_score,
                           "severity_confidence": severity["confidence"], "model": result.model,
                           "input_key": key}),
-                sources=[ranked],
+                sources=[candidate],
             )
             if note is None:  # the note did not pass the schema of its kind
                 refused += 1
