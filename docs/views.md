@@ -186,7 +186,7 @@ is always up to date. An answer is **fresh** while every note it shows is curren
 with a cutoff, each graph label still points to its recorded frame (docs/adr/0214). When one of
 the notes is replaced or a graph label moves, the answer is **stale**, and the next run of
 `answer.agent` rebuilds it for a saved question. A typed question keeps its stale answer until its login
-asks again (docs/adr/0294).
+asks again (docs/adr/0295).
 The old answer stays on the board but is not current any more. When the notes it shows are current
 again, it is kept again and no model is asked. In the export an answer is stale
 when a note it names has `"current": false`. The ask page links to replaced evidence, including

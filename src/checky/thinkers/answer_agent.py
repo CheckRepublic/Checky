@@ -222,7 +222,7 @@ class AnswerAgent(Thinker):
             elif (own and question.id != own) or (not own and not question.payload.get("saved")):
                 # checky ask answers only its own question. A run of the analysis answers only saved questions
                 # again: a typed question belongs to one login, and its answer is rebuilt when that login asks
-                # again (docs/adr/0294). Until then its current answer stays, also a stale one.
+                # again (docs/adr/0295). Until then its current answer stays, also a stale one.
                 current = next((a for a in written if a.id in answers.own), None)
                 if current:
                     ctx.keep(current)

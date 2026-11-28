@@ -493,7 +493,8 @@ class AdrRetro(Thinker):
                 # `checky review` applies a verdict: it must not pay for occasions the verdict has nothing to
                 # do with. The run is partial, so the next `checky run` asks them.
                 raise BudgetExceeded("this run asks no new occasion (adr_ask is off)")
-            for occasion in occasions:
+            for done, occasion in enumerate(occasions):
+                ctx.progress(done, len(occasions))
                 marker = self._ask_occasion(ctx, occasion, signals, me, written, counts)
                 if marker is not None:
                     markers.append(marker)
