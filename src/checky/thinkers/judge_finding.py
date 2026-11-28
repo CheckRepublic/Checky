@@ -217,7 +217,8 @@ class JudgeFinding(Thinker):
                 kept += 1
             else:
                 missing.append((ranked, candidate, used_spans, entries, pack, key))
-        for ranked, candidate, used_spans, entries, pack, key in missing:
+        for done, (ranked, candidate, used_spans, entries, pack, key) in enumerate(missing):
+            ctx.progress(done, len(missing))
             user = json.dumps({"finding": candidate.id, "pack": entries}, ensure_ascii=False)
             ask = partial(self._ask, ctx, user, answer_schema(candidate, pack), partial(_fake, candidate, used_spans))
             try:

@@ -1,40 +1,38 @@
 import type { Metadata } from "next";
 
 import { AppLink } from "@/components/AppLink";
+import { ApplyReviews } from "@/components/ApplyReviews";
 import { Chip } from "@/components/Chip";
-import { HashTabs, type HashTab } from "@/components/HashTabs";
 import { DataTable, type Column } from "@/components/DataTable";
+import { DecisionListControls } from "@/components/DecisionListControls";
+import { decisionHref, DecisionRow, monthOf } from "@/components/DecisionRow";
 import { DirectionMark, LocationList } from "@/components/DriftMarks";
 import { EmptyState } from "@/components/EmptyState";
+import { InfoTip } from "@/components/InfoTip";
 import { NoteLink } from "@/components/NoteLink";
 import { NoteRef } from "@/components/NoteRef";
+import { OpenOnHash } from "@/components/OpenOnHash";
 import { PageHeader } from "@/components/PageHeader";
 import { Panel } from "@/components/Panel";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Tiles } from "@/components/Tiles";
-import { VerdictCell } from "@/components/VerdictCell";
-import { DecisionListControls } from "@/components/DecisionListControls";
-import { ApplyReviews } from "@/components/ApplyReviews";
 import { ReviewForm } from "@/components/ReviewForm";
-import { AdrTimeline, DecisionStripFor } from "@/components/views/AdrTimeline";
+import { Tiles } from "@/components/Tiles";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { VerdictCell } from "@/components/VerdictCell";
 import { applyingReviews } from "@/lib/applyReviews";
-import { getManifest, getNoteIndex, getNotes } from "@/lib/board";
-import { detectorCap } from "@/lib/board";
-import { loadCoverage, loadDecisions, loadRejected, loadRules, ruleTotals, type RuleInfo } from "@/lib/decisions";
+import { detectorCap, getManifest, getNoteIndex, getNotes } from "@/lib/board";
+import { loadCoverage, loadDecisions, loadRejected, loadRules, ruleTotals, type Decision, type RuleInfo, type RuleTotals } from "@/lib/decisions";
 import { driftItems, driftVerdicts, listPairs, type DriftItem, type PairInfo, type Verdict } from "@/lib/drift";
-import { formatDate, formatInt, githubUrl, headSnapshot } from "@/lib/format";
+import { formatDate, formatInt, headSnapshot } from "@/lib/format";
 import { findingsHref } from "@/lib/links";
 import { str } from "@/lib/payload";
 import type { Note, Snapshot } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { canReview, currentViewer } from "@/lib/viewer";
-
 
 export const metadata: Metadata = { title: "Decisions" };
 
-const RULE_TYPE: Record<string, string> = { allowed_access: "allowed access", forbidden_dependency: "forbidden dependency" };
-const RULE_ORIGIN: Record<string, string> = { documented: "documented", architecture_test: "architecture test" };
-/** Violations listed per rule before the link to the findings takes over. */
-const LISTED = 5;
+/** Above this many decisions the list gets search and sort, and the time line drops its date labels. */
+const MANY = 8;
 
 interface Against {
   item: DriftItem;
@@ -45,38 +43,93 @@ interface Against {
 
 const plural = (count: number, one: string, many: string) => `${formatInt(count)} ${count === 1 ? one : many}`;
 
-interface SnapshotCount {
-  snapshot: Snapshot;
-  /** Rule violations at the snapshot: module pairs that break a rule, as the detector states them. */
-  count: number;
-  unchecked: number;
-  /** True when the export states no totals and a rule reached the cap of the detector: the count is a lower bound. */
-  capped: boolean;
-  /** Imports behind these violations. */
-  imports: number;
-  /** False when the imports are only a lower bound. */
-  importsExact: boolean;
-  /** Violations that are findings in the export. Fewer than the count when the cap of the detector cut the list. */
-  written: number;
-}
-
 /** "at least 40" for a lower bound, else the number. */
 const countText = (count: number, exact: boolean) => (exact ? formatInt(count) : `at least ${formatInt(count)}`);
 
-function snapshotCountText(entry: SnapshotCount, rules: number): string {
-  return entry.unchecked === rules ? "not checked" : countText(entry.count, !entry.capped && entry.unchecked === 0);
+/** A rule at every snapshot, oldest first. null: the rule was not checked there. */
+interface RuleRow {
+  rule: RuleInfo;
+  totals: Array<{ snapshot: Snapshot; totals: RuleTotals | null }>;
 }
 
-/** How a count moved from the first to the last snapshot, as one sentence. */
-function movement(first: SnapshotCount, last: SnapshotCount): string {
-  const text = (entry: SnapshotCount) => `${countText(entry.count, !entry.capped)} at ${entry.snapshot.label} (${formatDate(entry.snapshot.date)})`;
-  if (first.count === last.count) return `Rule violations stayed at ${text(first)} and ${text(last)}.`;
-  return `Rule violations ${last.count < first.count ? "fell" : "rose"} from ${text(first)} to ${text(last)}.`;
+/** Violations of one rule per snapshot as small bars, then the first and the last count. */
+function RuleSpark({ row }: { row: RuleRow }) {
+  const top = Math.max(1, ...row.totals.map((entry) => entry.totals?.pairs ?? 0));
+  const checked = row.totals.filter((entry) => entry.totals !== null);
+  const since = checked[0];
+  const first = since?.totals;
+  const last = checked.at(-1)?.totals;
+  return (
+    <span className="inline-flex items-center gap-3">
+      <span className="inline-flex h-8 items-end gap-1" role="img" aria-label={row.totals.map((entry) => `${entry.snapshot.label} ${entry.totals ? entry.totals.pairs : "not checked"}`).join(", ")}>
+        {row.totals.map(({ snapshot, totals }) => (
+          <i
+            key={snapshot.frame}
+            title={`${snapshot.label} (${formatDate(snapshot.date)}): ${totals ? countText(totals.pairs, totals.exact) : "not checked"}`}
+            className={cn("block w-3 rounded-[2px]", !totals ? "border border-dashed border-border-strong" : totals.pairs > 0 ? "bg-destructive" : "bg-muted-foreground/30")}
+            style={{ height: totals && totals.pairs > 0 ? `${Math.max(14, (totals.pairs / top) * 100)}%` : totals ? "3px" : "100%" }}
+          />
+        ))}
+      </span>
+      {first && last ? (
+        <span className="w-24 font-mono text-xs text-muted-foreground tabular-nums">
+          {since && (checked.length === 1 || first.pairs === last.pairs) ? `${formatInt(last.pairs)} since ${since.snapshot.label}` : `${formatInt(first.pairs)} → ${formatInt(last.pairs)}`}
+        </span>
+      ) : (
+        <span className="w-24 text-xs text-faint">not checked</span>
+      )}
+    </span>
+  );
+}
+
+/** When what was decided: one line from the oldest date to the newest, a mark per decision and per snapshot. */
+function HistoryLine({ decisions, snapshots }: { decisions: readonly Decision[]; snapshots: readonly Snapshot[] }) {
+  const dated = decisions.filter((decision) => !Number.isNaN(Date.parse(decision.date)));
+  const times = [...dated.map((decision) => Date.parse(decision.date)), ...snapshots.map((snapshot) => Date.parse(snapshot.date))].filter((time) => !Number.isNaN(time));
+  if (dated.length === 0 || times.length < 2) return null;
+  const lo = Math.min(...times);
+  const hi = Math.max(...times);
+  const x = (date: string) => `${(((Date.parse(date) - lo) / Math.max(1, hi - lo)) * 92 + 4).toFixed(1)}%`;
+  const labelled = dated.length <= MANY;
+  return (
+    <div className={cn("relative", labelled ? "h-24" : "h-14")} aria-hidden="true">
+      <div className={cn("absolute inset-x-0 border-t border-border-strong", labelled ? "top-12" : "top-4")} />
+      {snapshots.map((snapshot, index) => (
+        <span
+          key={snapshot.frame}
+          className={cn("absolute flex -translate-x-1/2 flex-col items-center gap-1 font-mono text-[11px] text-muted-foreground", labelled ? "top-11" : "top-3")}
+          style={{ left: x(snapshot.date) }}
+          title={`${snapshot.label} · ${formatDate(snapshot.date)}`}
+        >
+          <i className="block h-2 border-l border-border-strong" />
+          {/* only the ends are labelled: snapshots in between can share a date */}
+          {index === 0 || index === snapshots.length - 1 ? snapshot.label : null}
+        </span>
+      ))}
+      {dated.map((decision, index) => {
+        const draft = decision.origin === "derived";
+        const dot = <i className={cn("block size-2.5 rounded-full", draft ? "border border-dashed border-llm-strong bg-llm-bg" : "bg-chart-1")} />;
+        return (
+          <a
+            key={decision.note.id}
+            href={`#adr-${decision.note.id}`}
+            tabIndex={-1}
+            title={`${monthOf(decision.date)}: ${decision.title}`}
+            className="absolute flex -translate-x-1/2 flex-col items-center gap-1 no-underline"
+            style={{ left: x(decision.date), top: labelled ? (index % 2 ? 0 : 4) : 11 }}
+          >
+            {labelled ? <Chip tone={draft ? "llm" : "success"}>{monthOf(decision.date)}</Chip> : null}
+            {dot}
+          </a>
+        );
+      })}
+    </div>
+  );
 }
 
 export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
   const { repo } = await props.params;
-  const [manifest, { decisions: every, links }, coverage, rejected, rules, pairs, verdicts, index, changepoints] = await Promise.all([
+  const [manifest, { decisions: every }, coverage, rejected, rules, pairs, verdicts, index, changepoints] = await Promise.all([
     getManifest(repo),
     loadDecisions(repo),
     loadCoverage(repo),
@@ -127,137 +180,62 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
     }
   }
 
-  const documented = decisions.filter((decision) => decision.origin === "documented").length;
-  const derived = decisions.filter((decision) => decision.origin === "derived").length;
-  const confirmed = decisions.length - documented - derived;
-  // The time line holds what is stated or reviewed, and drafts whose reason a pull request states.
-  // A draft without a stated reason is a guess: it waits below for someone who knows the reason.
-  const line = decisions.filter((decision) => decision.tier !== "guess").map((decision) => decision.note.id);
-  const guesses = decisions.filter((decision) => decision.tier === "guess").map((decision) => decision.note.id);
-  // Grouped by year, the oldest first as the list is by default. A year is a fold. In a year the reasoned and
-  // reviewed decisions come first, and the guesses are a fold of their own.
-  const shown = decisions.map((decision) => decision.note.id);
-  const shownIds = new Set(shown);
-  const years = [...new Set(decisions.map((decision) => decision.date.slice(0, 4) || "undated"))].sort();
-  const ofYear = (year: string, guess: boolean) =>
-    decisions.filter((decision) => (decision.date.slice(0, 4) || "undated") === year && (decision.tier === "guess") === guess).map((decision) => decision.note.id);
+  const drafts = decisions.filter((decision) => decision.origin === "derived");
+  const onRecord = decisions.length - drafts.length;
   const titles = new Map(every.map((decision) => [decision.note.id, decision]));
   const github = manifest?.github;
   const snapshots = manifest?.snapshots ?? [];
   const head = headSnapshot(manifest);
-  const commit = head?.commit;
 
   // A violation is a module pair that breaks a rule at one snapshot. The detector states the true numbers per
   // rule and snapshot, because it writes only the largest pairs as findings.
-  const perSnapshot: SnapshotCount[] = snapshots.map((snapshot) => {
-    const cap = detectorCap(manifest, snapshot.frame, "rule_violation");
-    const totals = rules.map((rule) => ruleTotals(rule, snapshot.frame, cap)).filter((entry) => entry !== null);
-    return {
-      snapshot,
-      unchecked: rules.length - totals.length,
-      count: totals.reduce((sum, entry) => sum + entry.pairs, 0),
-      capped: totals.some((entry) => !entry.exact),
-      imports: totals.reduce((sum, entry) => sum + entry.imports, 0),
-      importsExact: totals.every((entry) => entry.importsExact),
-      written: totals.reduce((sum, entry) => sum + entry.written, 0),
-    };
-  });
-  const highest = Math.max(1, ...perSnapshot.map((entry) => entry.count));
-  const first = perSnapshot[0];
-  const last = perSnapshot.at(-1);
-  const atHead = perSnapshot.find((entry) => entry.snapshot.frame === head?.frame);
-  const headUnchecked = Boolean(atHead && rules.length > 0 && atHead.unchecked === rules.length);
-  const anyViolation = perSnapshot.some((entry) => entry.count > 0);
-  const anyCapped = perSnapshot.some((entry) => entry.capped);
-  const anyUnchecked = perSnapshot.some((entry) => entry.unchecked > 0);
-  const cut = perSnapshot.filter((entry) => entry.written < entry.count);
+  const ruleRows: RuleRow[] = rules.map((rule) => ({
+    rule,
+    totals: snapshots.map((snapshot) => ({ snapshot, totals: ruleTotals(rule, snapshot.frame, detectorCap(manifest, snapshot.frame, "rule_violation")) })),
+  }));
+  const sumAt = (frame: string | undefined) => {
+    const at = ruleRows.map((row) => row.totals.find((entry) => entry.snapshot.frame === frame)?.totals ?? null).filter((totals) => totals !== null);
+    return at.length === 0 ? null : { count: at.reduce((sum, totals) => sum + totals.pairs, 0), exact: at.length === rules.length && at.every((totals) => totals.exact) };
+  };
+  const atHead = sumAt(head?.frame);
+  const start = snapshots[0];
+  const atFirst = sumAt(start?.frame);
+  const nowOf = (row: RuleRow) => row.totals.find((entry) => entry.snapshot.frame === head?.frame) ?? row.totals.at(-1);
+  const kept = ruleRows.filter((row) => nowOf(row)?.totals?.pairs === 0).length;
+  const checkedAtHead = ruleRows.filter((row) => nowOf(row)?.totals).length;
+  const anyCapped = ruleRows.some((row) => row.totals.some((entry) => entry.totals && !entry.totals.exact));
 
-  const ruleColumns: Column<RuleInfo>[] = [
+  const tiles = [
+    ...(rules.length > 0
+      ? [
+          {
+            label: `Rule violations at ${head?.label ?? "head"}`,
+            value: atHead ? countText(atHead.count, atHead.exact) : "n/a",
+            hint: !atHead
+              ? "not checked"
+              : start && atFirst && snapshots.length > 1 && atFirst.count !== atHead.count
+                ? `${atHead.count < atFirst.count ? "down" : "up"} from ${countText(atFirst.count, atFirst.exact)} at ${start.label}`
+                : start && snapshots.length > 1
+                  ? `unchanged since ${start.label}`
+                  : undefined,
+            info: "One violation per rule, source module and target module, as the detector rule_violation counts them.",
+          },
+          checkedAtHead === 0
+            ? { label: "Rules kept", value: "n/a", hint: "not checked" }
+            : { label: "Rules kept", value: `${formatInt(kept)} / ${formatInt(checkedAtHead)}`, hint: `at ${head?.label ?? "head"}` },
+        ]
+      : []),
     {
-      id: "rule",
-      header: "Rule",
-      cell: (rule) => (
-        <span className="flex min-w-56 flex-col items-start gap-0.5">
-          <NoteLink repo={repo} id={rule.note.id} className="text-[13.5px] leading-snug font-medium">
-            {rule.title}
-          </NoteLink>
-          <span className="text-xs text-faint">
-            <span className="font-mono">{rule.ruleId}</span> · {RULE_TYPE[rule.type] ?? (rule.type || "unknown type")}
-          </span>
-          {rule.description ? <span className="max-w-[52ch] text-muted-foreground">{rule.description}</span> : null}
-        </span>
-      ),
-    },
-    {
-      id: "origin",
-      header: "Stated by",
-      cell: (rule) => {
-        const url = rule.sourcePath ? githubUrl(github, { commit, path: rule.sourcePath }) : null;
-        const file = rule.sourcePath.split("/").at(-1);
-        return (
-          <span className="flex flex-col items-start gap-0.5">
-            <span>{RULE_ORIGIN[rule.origin] ?? rule.origin}</span>
-            {rule.sourcePath ? (
-              url ? (
-                <a href={url} target="_blank" rel="noreferrer" className="font-mono text-xs whitespace-nowrap" title={rule.sourcePath}>
-                  {file}
-                </a>
-              ) : (
-                <span className="font-mono text-xs whitespace-nowrap text-muted-foreground" title={rule.sourcePath}>
-                  {file}
-                </span>
-              )
-            ) : null}
-          </span>
-        );
-      },
-    },
-    {
-      id: "approximation",
-      header: "How it is checked",
-      cell: (rule) => (rule.approximation ? <span className="block max-w-[44ch] text-muted-foreground">{rule.approximation}</span> : <span className="text-faint">checked as stated</span>),
-    },
-    {
-      id: "violations",
-      header: "Violations per snapshot",
-      cell: (rule) => {
-        const current = head ? rule.violations.filter((violation) => violation.frame === head.frame) : [];
-        return (
-          <span className="flex min-w-52 flex-col items-start gap-1.5">
-            <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs whitespace-nowrap tabular-nums">
-              {snapshots.map((snapshot) => {
-                const totals = ruleTotals(rule, snapshot.frame, detectorCap(manifest, snapshot.frame, "rule_violation"));
-                if (!totals) return <span key={snapshot.frame} className="text-faint">{snapshot.label} not checked</span>;
-                const title = `${countText(totals.pairs, totals.exact)} ${totals.pairs === 1 ? "violation" : "violations"} with ${totals.importsExact ? "" : "at least "}${plural(totals.imports, "import", "imports")} at ${snapshot.label} (${formatDate(snapshot.date)})`;
-                return (
-                  <span key={snapshot.frame} className={totals.pairs > 0 ? "text-destructive" : "text-muted-foreground"} title={title}>
-                    {snapshot.label} <b className="font-semibold">{countText(totals.pairs, totals.exact)}</b>
-                  </span>
-                );
-              })}
-            </span>
-            {current.length > 0 ? (
-              <ul className="m-0 flex list-none flex-col gap-1 p-0">
-                {current.slice(0, LISTED).map((violation) => {
-                  const target = violation.ranked ?? violation.finding;
-                  return (
-                    <li key={violation.finding.id}>
-                      <NoteRef repo={repo} note={target} id={target.id} label={violation.title} bare />
-                    </li>
-                  );
-                })}
-                {current.length > LISTED && head ? (
-                  <li>
-                    <AppLink href={findingsHref(repo, { snapshot: head.label, detector: "rule_violation" })}>all {current.length} at {head.label}</AppLink>
-                  </li>
-                ) : null}
-              </ul>
-            ) : null}
-          </span>
-        );
-      },
+      label: "Drafts to review",
+      value: formatInt(drafts.length),
+      hint: `${plural(onRecord, "decision", "decisions")} on record`,
+      info: "A model writes a draft from the history: from pull requests that may hold an architecture decision, and from the steps where the module graph changed. A draft counts in rule checks only after a reviewer confirms it.",
     },
   ];
+
+  const coverageInfo = coverage
+    ? `${formatInt(coverage.sorted)} of ${formatInt(coverage.changes)} changes${coverage.since ? ` since ${coverage.since}` : ""} were checked for architecture decisions${coverage.waiting > 0 ? `, ${formatInt(coverage.waiting)} still wait for the model` : ""}. ${formatInt(coverage.feature)} were feature or product decisions and get no draft.`
+    : undefined;
 
   const againstColumns: Column<Against>[] = [
     {
@@ -313,191 +291,10 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
     { id: "code", header: "Code", cell: (row) => <LocationList locations={row.item.locations} github={github} commit={row.pair.toCommit} max={1} /> },
   ];
 
-  const violationsPanel =
-    rules.length > 0 && perSnapshot.length > 0 ? (
-      <Panel
-        title="Rule violations per snapshot"
-        description="Module pairs that break a rule"
-        info="One violation per rule, source module and target module, as the detector rule_violation counts them at each key snapshot. Each count opens the findings of that snapshot, down to the import lines."
-      >
-        {(anyViolation || anyUnchecked) && first && last ? (
-          <>
-            <p className="text-[15px] font-medium">
-              {anyUnchecked
-                ? "Some rules were not checked. Counts cover the rules checked at each snapshot."
-                : first === last ? `${plural(first.count, "rule violation", "rule violations")} at ${first.snapshot.label}.` : movement(first, last)}
-            </p>
-            <ol className="m-0 flex max-w-[860px] list-none flex-col gap-2 p-0">
-              {perSnapshot.map((entry) => (
-                <li key={entry.snapshot.frame} className="grid grid-cols-1 items-center gap-x-3 gap-y-0.5 sm:grid-cols-[160px_minmax(0,1fr)]">
-                  <span className="flex justify-between gap-2.5 text-[13px] text-muted-foreground">
-                    <span className="font-mono">{entry.snapshot.label}</span>
-                    <span className="tabular-nums">{formatDate(entry.snapshot.date)}</span>
-                  </span>
-                  {/* Lane, number, imports. The number columns have a fixed width, so the lane is equally wide in every row. */}
-                  <span className="grid min-w-0 grid-cols-[minmax(0,1fr)_96px_150px] items-center gap-2">
-                    {/* the bar has a lane of its own, so its length is linear in the count */}
-                    <span className="block h-3.5 min-w-0 overflow-hidden rounded-sm bg-muted">
-                      {entry.count > 0 ? <i className="block h-full min-w-[3px] rounded-r-sm bg-chart-1" style={{ width: `${((entry.count / highest) * 100).toFixed(2)}%` }} /> : null}
-                    </span>
-                    {entry.unchecked === rules.length ? (
-                      <span className="text-[13px] text-faint">not checked</span>
-                    ) : (
-                      <AppLink
-                        href={findingsHref(repo, { snapshot: entry.snapshot.label, detector: "rule_violation" })}
-                        className="text-[13px] font-semibold whitespace-nowrap tabular-nums"
-                        title={`Open the rule violations at ${entry.snapshot.label}`}
-                      >
-                        {snapshotCountText(entry, rules.length)}
-                      </AppLink>
-                    )}
-                    <span className="text-xs whitespace-nowrap text-muted-foreground">
-                      {entry.count > 0 ? `${entry.importsExact ? "" : "at least "}${plural(entry.imports, "import", "imports")}` : ""}
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ol>
-            {cut.length > 0 || anyCapped ? (
-              <p className="max-w-[96ch] text-xs text-muted-foreground">
-                {cut.length > 0
-                  ? `The detector writes only the largest violations of a rule as findings: ${cut.map((entry) => `${formatInt(entry.written)} of ${formatInt(entry.count)} at ${entry.snapshot.label}`).join(", ")}. The counts and the imports are the true numbers.`
-                  : ""}
-                {anyCapped
-                  ? ` This export does not state the true numbers. The counts come from the ranking, and the detector writes only a limited number of findings per rule and snapshot (its cap), the largest first, so a count at the cap is a lower bound.`
-                  : ""}
-              </p>
-            ) : null}
-          </>
-        ) : (
-          <p className="text-[15px] font-medium">
-            {rules.length === 1 ? "The rule has no violations" : `None of the ${rules.length} rules is violated`} at {perSnapshot.map((entry) => entry.snapshot.label).join(" or ")}.
-          </p>
-        )}
-      </Panel>
-    ) : null;
-
-  const drafts = documented === 0 && decisions.length > 0;
-  // Every tab stays server-rendered (none is lazy): anchors like #adr-<id> from other pages must resolve,
-  // and the regression test reads the decision texts from the server HTML.
-  const tabs: HashTab[] = [];
-  if (decisions.length > 0 || rejected.length > 0) {
-    const fold = "border-t border-border pt-3 [&>summary]:cursor-pointer [&>summary]:text-sm [&>summary]:font-semibold";
-    tabs.push({
-      value: "timeline",
-      label: drafts ? "Drafts" : "Timeline",
-      count: formatInt(decisions.length),
-      content: (
-        <Panel title={drafts ? "Drafts derived from the history" : "Timeline"} description="When the team decided what, by year. Zoom the strip, search and sort the list.">
-          {/* one strip for every decision of the page: the lanes are the groups below */}
-          {decisions.length > 1 ? <DecisionStripFor repo={repo} decisions={decisions} links={links.filter((link) => shownIds.has(link.from) && shownIds.has(link.to))} /> : null}
-          {decisions.length > 1 ? <DecisionListControls scope="decision-list" entries={shown.join(" ")} /> : null}
-          <div id="decision-list" className="flex flex-col gap-4">
-          {line.length === 0 ? <p className="text-[15px] font-medium">No decision is documented, confirmed or backed by a stated reason yet.</p> : null}
-          {years.map((year) => {
-            const reasoned = ofYear(year, false);
-            const unreasoned = ofYear(year, true);
-            return (
-              <details key={year} id={`year-${year}`} open data-fold className="border-t border-border pt-3 first:border-t-0 first:pt-0 [&>summary]:cursor-pointer [&>summary]:text-sm [&>summary]:font-semibold [&[open]>summary]:mb-3">
-                <summary>
-                  {year}{" "}
-                  <span className="font-normal text-muted-foreground">
-                    {plural(reasoned.length, "decision", "decisions")} stated, confirmed or with a stated reason
-                    {unreasoned.length > 0 ? `, ${plural(unreasoned.length, "guess", "guesses")}` : ""}
-                  </span>
-                </summary>
-                {reasoned.length > 0 ? <AdrTimeline repo={repo} notes={reasoned} review={reviewer} linkable={shown} strip={false} /> : null}
-                {unreasoned.length > 0 ? (
-                  <details data-fold className="mt-3 [&>summary]:cursor-pointer [&>summary]:text-[13px] [&>summary]:font-medium">
-                    <summary>
-                      {plural(unreasoned.length, "guess", "guesses")} of {year}: drafts for which no pull request or issue states a reason
-                    </summary>
-                    <p className="my-2 max-w-[96ch] text-[13px] text-muted-foreground">
-                      The history shows that something changed, not why. A reviewer who knows the reason can confirm such a draft and add it.
-                    </p>
-                    <AdrTimeline repo={repo} notes={unreasoned} review={reviewer} linkable={shown} strip={false} />
-                  </details>
-                ) : null}
-              </details>
-            );
-          })}
-          {restated.length > 0 ? (
-            <details className={fold} id="restated" open>
-              <summary>{plural(restated.length, "draft restates", "drafts restate")} another decision and {restated.length === 1 ? "is" : "are"} folded into it</summary>
-              <p className="my-2 max-w-[96ch] text-[13px] text-muted-foreground">
-                The same choice came from two occasions, or the team wrote it down. The decision model found the pair. The older decision stays in the list above.
-              </p>
-              <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-[13px]">
-                {restated.map((decision) => (
-                  <li key={decision.note.id} id={`adr-${decision.note.id}`} className="scroll-mt-24">
-                    <span className="font-mono text-xs">{decision.adrId}</span> <NoteLink repo={repo} id={decision.note.id}>{decision.title}</NoteLink>
-                    <span className="text-muted-foreground"> restates </span>
-                    <AppLink href={`#adr-${decision.restates}`}>{titles.get(decision.restates ?? "")?.title ?? "another decision"}</AppLink>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          ) : null}
-          </div>
-          {rejected.length > 0 ? (
-            <details className={fold} id="rejected">
-              <summary>Rejected: {rejected.length}</summary>
-              <ul className="m-0 mt-3 flex list-none flex-col gap-3.5 p-0 text-[13px]">
-                {rejected.map((entry) => (
-                  <li key={entry.note.id} className="flex flex-col gap-1">
-                    <div>
-                      <span className="font-mono text-xs">{entry.adrId}</span> <b>{entry.title}</b>{" "}
-                      {entry.date ? <span className="text-muted-foreground">({entry.date})</span> : null}
-                    </div>
-                    <div className="text-muted-foreground">
-                      Rejected{entry.review.ground === "not_architecture" ? " as no architecture topic" : ""} by <b>{entry.review.reviewer}</b> on {entry.review.at.slice(0, 10)}
-                      {entry.review.comment ? `: ${entry.review.comment}` : "."}
-                    </div>
-                    {entry.decision ? <div>{entry.decision}</div> : null}
-                    {reviewer ? <ReviewForm repo={repo} adrId={entry.adrId} reviewed rejected stamp={`rejected:${entry.review.at}`} /> : null}
-                  </li>
-                ))}
-              </ul>
-            </details>
-          ) : null}
-        </Panel>
-      ),
-    });
-  }
-  if (rules.length > 0) {
-    tabs.push({
-      value: "rules",
-      label: "Rules",
-      count: formatInt(rules.length),
-      content: (
-        <Panel title="Rules" description="What the repository states about its own structure" flush>
-          <DataTable className="min-w-[900px]" columns={ruleColumns} rows={rules} rowKey={(rule) => rule.note.id} empty="The export holds no rule." />
-        </Panel>
-      ),
-    });
-  }
-  if (against.length > 0) {
-    tabs.push({
-      value: "against",
-      label: "Drift against decisions",
-      count: formatInt(against.length),
-      content: (
-        <Panel
-          title="Drift against decisions"
-          description="Against the goal, or against a derived decision"
-          info="Verdicts of the decision model on drift items: a change that runs against a stated goal, or against a decision derived from the history. Against a derived decision it is a signal only."
-          flush
-        >
-          <DataTable columns={againstColumns} rows={against} rowKey={(row) => row.item.note.id} empty="No drift item runs against a decision." />
-        </Panel>
-      ),
-    });
-  }
-  if (violationsPanel) tabs.push({ value: "violations", label: "Violations per snapshot", content: violationsPanel });
-
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader title="Decisions" description="Architecture decisions and rules, and what the code does against them." />
+      <OpenOnHash prefix="adr-" />
+      <PageHeader title="Decisions" description="What the team decided, and whether the code keeps to it." />
 
       {waiting.pending > 0 ? (
         <Alert variant="warning" role="status" className="max-w-[96ch]" id="reviews-waiting">
@@ -507,7 +304,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
           <AlertDescription>
             <p className="m-0">
               The verdicts are recorded and the decisions below show them{waiting.since ? `, the oldest since ${formatDate(waiting.since)}` : ""}. Rule checks, drift
-              verdicts, judgments and topics still stand on the decisions as they were before. They follow with the next run of the analysis
+              verdicts, judgments and topics follow with the next run of the analysis
               {reviewer ? ", or when you start it here. That takes a few minutes and calls models." : "."}
             </p>
             {reviewer ? <ApplyReviews repo={repo} running={applyingReviews(repo)} /> : null}
@@ -515,75 +312,117 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
         </Alert>
       ) : null}
 
-      {documented === 0 ? (
-        <Alert variant="info" role="note" className="max-w-[96ch]">
-          <AlertTitle>{name} has no decision records in its repository.</AlertTitle>
-          <AlertDescription>
-            {decisions.length > 0
-              ? `The ${decisions.length === 1 ? "decision" : `${decisions.length} decisions`} below ${decisions.length === 1 ? "is a draft" : "are drafts"} that a model derived from the history: from the changes that may hold an architecture decision, and from the steps between snapshots in which the module graph changed. A draft causes no rule violation until a reviewer confirms it. Drift against a draft counts as a signal only.`
-              : "No draft was derived from its history either. The rules below are what the repository states about its own structure."}
-          </AlertDescription>
-        </Alert>
-      ) : null}
+      <Tiles items={tiles} />
 
-      <Tiles
-        items={[
-          { label: "Documented", value: formatInt(documented), hint: "files in the repository" },
-          {
-            label: "Derived drafts",
-            value: formatInt(derived),
-            hint: `${formatInt(guesses.length)} without a stated reason, ${formatInt(confirmed)} confirmed, ${formatInt(rejected.length)} rejected`,
-            info: "Written by a model from the history: from the changes a first sort passes on as possible architecture decisions, in batches per quarter, and from the steps between snapshots in which the module graph changed.",
-          },
-          { label: "Rules", value: formatInt(rules.length), hint: "checked per snapshot" },
-          {
-            label: `Violations at ${head?.label ?? "head"}`,
-            value: headUnchecked ? "n/a" : atHead && rules.length ? snapshotCountText(atHead, rules.length) : "0",
-            hint: headUnchecked
-              ? "not checked"
-              : first && last && first !== last
-                ? `${snapshotCountText(first, rules.length)} at ${first.snapshot.label}`
-                : "rules and documented decisions",
-          },
-          {
-            label: "Drift against decisions",
-            value: formatInt(against.length),
-            hint: (() => {
-              const signals = against.filter((row) => row.verdict.againstDerivedAdr).length;
-              return signals === 0 ? "no signals" : `${formatInt(signals)} ${signals === 1 ? "signal" : "signals"} only`;
-            })(),
-            info: "A signal is drift against a decision that a model derived from the history: worth a look, not a violation.",
-          },
-        ]}
-      />
-
-      {coverage ? (
+      {decisions.length > 0 || rejected.length > 0 ? (
         <Panel
-          title="What was checked"
-          description="Every change is sorted once, and a model reads the ones that may hold an architecture decision"
-          info="A change is a pull request or a lone commit. A decision model sorts each one from its title and the start of its text. A larger model reads what may be an architecture decision and writes a draft only when the choice is about structure, technology, a convention or a property of the whole system. A feature or product decision gets no draft and is counted here."
+          data-checky-target="timeline"
+          title="History"
+          description={drafts.length > 0 ? `When what was decided · ${plural(drafts.length, "draft waits", "drafts wait")} for a reviewer` : "When what was decided"}
+          info={coverageInfo}
         >
-          <p className="max-w-[110ch] text-[15px] font-medium">
-            {formatInt(coverage.sorted)} of {formatInt(coverage.changes)} changes{coverage.since ? ` since ${coverage.since}` : ""} checked: {plural(Math.max(0, coverage.decisions - restated.length), "architecture decision", "architecture decisions")} from{" "}
-            {plural(coverage.architecture, "change", "changes")}, {plural(coverage.feature, "feature or product decision", "feature or product decisions")}, {formatInt(coverage.none)} without a decision.
-            {coverage.waiting > 0 ? ` ${plural(coverage.waiting, "change still waits", "changes still wait")} for the model: the record is not complete yet.` : ""}
-          </p>
-          <p className="max-w-[110ch] text-[13px] text-muted-foreground">
-            {coverage.steps > 0 ? `${formatInt(coverage.stepsAsked)} of ${plural(coverage.steps, "step", "steps")} between snapshots with a changed module graph ${coverage.stepsAsked === 1 ? "is" : "are"} read. ` : "No closed step between snapshots has a changed module graph yet, so every draft rests on the text of pull requests. "}
-            {coverage.notArchitecture > 0 ? `A reviewer rejected ${plural(coverage.notArchitecture, "draft", "drafts")} as no architecture topic. ` : ""}
-            {restated.length > 0 ? `${plural(restated.length, "draft restates", "drafts restate")} another decision and ${restated.length === 1 ? "is" : "are"} not counted twice.` : ""}
-          </p>
-          <ul className="m-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0 font-mono text-xs tabular-nums text-muted-foreground">
-            {coverage.years.map((row) => (
-              <li key={row.year} title={`${row.year}: ${formatInt(row.sorted)} of ${formatInt(row.changes)} changes sorted, ${formatInt(row.architecture)} behind a decision, ${formatInt(row.feature)} feature or product decisions, ${formatInt(row.waiting)} waiting`}>
-                <b className="font-semibold text-foreground">{row.year}</b> {formatInt(row.changes)} changes, {row.waiting > 0 || row.sorted < row.changes ? `${formatInt(row.waiting + row.changes - row.sorted)} not read yet` : "all read"}
-              </li>
+          <HistoryLine decisions={decisions} snapshots={snapshots} />
+          {decisions.length > MANY ? <DecisionListControls scope="decision-list" entries={decisions.map((decision) => decision.note.id).join(" ")} /> : null}
+          <ul id="decision-list" className="m-0 list-none p-0">
+            {decisions.map((decision) => (
+              <DecisionRow key={decision.note.id} repo={repo} decision={decision} github={github} reviewer={reviewer} />
             ))}
           </ul>
+          {restated.length > 0 ? (
+            <details className="border-t border-border pt-3 text-[13px]" id="restated">
+              <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">
+                {plural(restated.length, "draft restates", "drafts restate")} a decision above
+              </summary>
+              <ul className="m-0 mt-2 flex list-none flex-col gap-1.5 p-0">
+                {restated.map((decision) => (
+                  <li key={decision.note.id} id={`adr-${decision.note.id}`} className="scroll-mt-24">
+                    <AppLink href={decisionHref(repo, decision.note.id)}>{decision.title}</AppLink>
+                    <span className="text-muted-foreground"> restates </span>
+                    <AppLink href={`#adr-${decision.restates}`}>{titles.get(decision.restates ?? "")?.title ?? "another decision"}</AppLink>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+          {rejected.length > 0 ? (
+            <details className="border-t border-border pt-3 text-[13px]" id="rejected">
+              <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">{plural(rejected.length, "rejected draft", "rejected drafts")}</summary>
+              <ul className="m-0 mt-3 flex list-none flex-col gap-3.5 p-0">
+                {rejected.map((entry) => (
+                  <li key={entry.note.id} className="flex flex-col gap-1">
+                    <div>
+                      <b className="font-medium">{entry.title}</b> {entry.date ? <span className="text-muted-foreground">({entry.date})</span> : null}
+                    </div>
+                    <div className="text-muted-foreground">
+                      Rejected{entry.review.ground === "not_architecture" ? " as no architecture topic" : ""} by <b className="font-medium">{entry.review.reviewer}</b> on {entry.review.at.slice(0, 10)}
+                      {entry.review.comment ? `: ${entry.review.comment}` : "."}
+                    </div>
+                    {reviewer ? <ReviewForm repo={repo} adrId={entry.adrId} reviewed rejected stamp={`rejected:${entry.review.at}`} /> : null}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
         </Panel>
       ) : null}
 
-      <HashTabs label="Decisions" tabs={tabs} defaultValue={tabs[0]?.value} />
+      {rules.length > 0 ? (
+        <Panel title="Rules" description="Violations per snapshot, oldest to newest" flush>
+          <ul className="m-0 flex list-none flex-col p-0">
+            {ruleRows.map((row) => {
+              const now = nowOf(row);
+              return (
+                <li key={row.rule.note.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border px-5 py-3.5 first:border-t-0">
+                  <div className="flex min-w-0 flex-1 basis-64 flex-col gap-0.5">
+                    <span className="flex items-center gap-1">
+                      <NoteLink repo={repo} id={row.rule.note.id} className="text-sm leading-snug font-medium">
+                        {row.rule.title}
+                      </NoteLink>
+                      {row.rule.description || row.rule.approximation ? (
+                        <InfoTip label={`How ${row.rule.title} is checked`}>
+                          {[row.rule.description, row.rule.approximation].filter(Boolean).join(" ")}
+                        </InfoTip>
+                      ) : null}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {row.rule.origin === "architecture_test" ? "architecture test" : "documented"}
+                      {row.rule.sourcePath ? ` · ${row.rule.sourcePath.split("/").at(-1)}` : ""}
+                    </span>
+                  </div>
+                  <RuleSpark row={row} />
+                  <span className="w-28 text-right">
+                    {!now?.totals ? (
+                      <Chip>not checked</Chip>
+                    ) : now.totals.pairs === 0 ? (
+                      <Chip tone="success">holds</Chip>
+                    ) : (
+                      <AppLink href={findingsHref(repo, { snapshot: now.snapshot.label, detector: "rule_violation" })} className="no-underline" title={`Open the rule violations at ${now.snapshot.label}`}>
+                        <Chip tone="danger">{plural(now.totals.pairs, "violation", "violations")}</Chip>
+                      </AppLink>
+                    )}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          {anyCapped ? (
+            <p className="m-0 border-t border-border px-5 py-2.5 text-xs text-muted-foreground">
+              The detector writes a limited number of findings per rule and snapshot, so a count marked &quot;at least&quot; is a lower bound.
+            </p>
+          ) : null}
+        </Panel>
+      ) : null}
+
+      {against.length > 0 ? (
+        <Panel
+          title="Drift against decisions"
+          description="Changes that run against a stated goal or a draft"
+          info="Verdicts of the decision model on drift items. Against a draft it is a signal only, not a violation."
+          flush
+        >
+          <DataTable columns={againstColumns} rows={against} rowKey={(row) => row.item.note.id} empty="No drift item runs against a decision." />
+        </Panel>
+      ) : null}
     </div>
   );
 }

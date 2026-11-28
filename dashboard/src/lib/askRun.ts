@@ -1,0 +1,291 @@
+import "server-only";
+
+import { randomBytes } from "node:crypto";
+
+import { headers } from "next/headers";
+
+import { recallResult, rememberResult, runAsk, type AskResult, type AskUsage } from "./ask";
+import { MAX_QUESTION_LENGTH, cleanQuestion, questionProblem } from "./askLimits";
+import { isBusy, limitAsk, MAX_ASKS_PER_REPO } from "./askThrottle";
+import { authEnabled, recordOwner, type Viewer } from "./auth";
+import { getNote, getNotesById, listRepos } from "./board";
+import type { DecisionBounds } from "./decisions";
+import { rec, recList, str, strList, type Dict } from "./payload";
+import type { Persona } from "./persona";
+import { clientIp, hit, over, wait } from "./rateLimit";
+import type { Note } from "./types";
+import { canAsk, currentViewer, questionVisible } from "./viewer";
+
+// What a question needs before and after the ask command, shared by the Ask page (actions.ts) and by
+// Checky's chat (checkyActions.ts, docs/adr/0284), so the role check and the limits exist once.
+
+export type QuestionRun =
+  | { ok: true; answer: Note; result: AskResult }
+  | { ok: false; error: string; usage: AskUsage | null };
+
+// Limits of the public dashboard (docs/adr/0228). A login is one browser; anyone can make several
+// logins, so the limits for all logins together bound the cost, and the spending limit of the gateway
+// stops all paid calls at 90 % of its budget.
+const PER_LOGIN_MS = 15_000;
+const PER_ADDRESS = { limit: 8, windowMs: 60_000 };
+const ALL_LOGINS = { limit: 12, windowMs: 60_000 };
+const ALL_LOGINS_HOUR = { limit: 200, windowMs: 60 * 60_000 };
+
+function waitFor(key: string, limit: number, windowMs: number): number {
+  return Math.max(0, wait(key, limit, windowMs));
+}
+
+function seconds(ms: number): number {
+  return Math.max(1, Math.ceil(ms / 1000));
+}
+
+/**
+ * Checks and runs one question: login, role, the text, the repository, a busy repository, the limits,
+ * the command and the owner of its notes. `sent` is the text the command gets when it is not the typed
+ * one (a question about a box); the typed text is checked first, so an error names what the user typed.
+ */
+export async function runQuestion(repo: string, typed: string, persona: Persona, options: { save?: boolean; sent?: string } = {}): Promise<QuestionRun> {
+  // The role is checked here, not only by hiding the form: an action can be called without the page.
+  const viewer = await currentViewer();
+  if (!viewer) return { ok: false, error: "Your login has expired. Log in again.", usage: null };
+  if (!canAsk(viewer.role)) return { ok: false, error: "This login can read answers, but it cannot ask.", usage: null };
+  const save = viewer.role === "admin" && options.save === true;
+
+  const problem = questionProblem(typed) ?? (options.sent === undefined ? null : questionProblem(options.sent));
+  if (problem) return { ok: false, error: problem, usage: null };
+  const text = options.sent ?? typed;
+  if (!(await listRepos()).some((entry) => entry.name === repo)) {
+    return { ok: false, error: "This repository is not in the export.", usage: null };
+  }
+
+  // A busy repository refuses before any limit is counted, so a refused question costs no one a slot.
+  if (isBusy(repo)) return { ok: false, error: `${MAX_ASKS_PER_REPO} questions are being answered for this repository. Try again in a minute.`, usage: null };
+
+  if (authEnabled() && viewer.role !== "admin") {
+    const ip = clientIp(await headers());
+    const checks: Array<[string, number, number, string]> = [
+      [`ask:login:${viewer.sub}`, 1, PER_LOGIN_MS, "You can ask one question every 15 seconds."],
+      [`ask:ip:${ip}`, PER_ADDRESS.limit, PER_ADDRESS.windowMs, "Many questions came from your network just now."],
+      ["ask:all", ALL_LOGINS.limit, ALL_LOGINS.windowMs, "Many people are asking right now."],
+      ["ask:all:hour", ALL_LOGINS_HOUR.limit, ALL_LOGINS_HOUR.windowMs, "The question limit for this hour is reached."],
+    ];
+    // Check every limit first and count only when all of them admit the question.
+    for (const [key, limit, windowMs, message] of checks) {
+      if (over(key, limit, windowMs)) return { ok: false, error: `${message} Try again in ${seconds(waitFor(key, limit, windowMs))} seconds.`, usage: null };
+    }
+    for (const [key, limit, windowMs] of checks) hit(key, limit, windowMs);
+  }
+
+  const result = await limitAsk(repo, () => runAsk(repo, text, persona, save, authEnabled() ? viewer.sub : ""));
+  if (typeof result === "string") return { ok: false, error: result, usage: null };
+  // The question belongs to this login even when it got no answer, so the login sees it in its list.
+  const owned = [result.question?.id, result.answer?.id].filter((id): id is string => Boolean(id));
+  if (authEnabled() && owned.length > 0) recordOwner(viewer.sub, owned);
+  if (result.error !== null || !result.answer) {
+    return { ok: false, error: publicError(viewer.role, result.error ?? "The command returned no answer."), usage: result.usage };
+  }
+  rememberResult(repo, result);
+  return { ok: true, answer: result.answer, result };
+}
+
+/**
+ * The text of a failed question for the browser. On the public dashboard only admins see the details:
+ * they can name paths, commands or limits of the server. The details go to the server log.
+ */
+function publicError(role: string, detail: string): string {
+  if (!authEnabled() || role === "admin") return detail;
+  const ref = randomBytes(4).toString("hex");
+  console.error(`[ask ${ref}] ${detail}`);
+  return `The question could not be answered right now (reference ${ref}). Try again in a minute.`;
+}
+
+// ---------------------------------------------------------------------------
+// A question about a box
+// ---------------------------------------------------------------------------
+
+export interface BoxContext {
+  title: string;
+  context: string;
+  page: string;
+}
+
+/** Cuts a text at a word, with "..." when something was left out. */
+function cut(text: string, room: number): string {
+  if (text.length <= room) return text;
+  const head = text.slice(0, Math.max(0, room - 3));
+  const space = head.lastIndexOf(" ");
+  return `${(space > room / 2 ? head.slice(0, space) : head).trimEnd()}...`;
+}
+
+/**
+ * The text the command gets for a question about a box: the box first, then the question. It stays
+ * within the length of a question. The context is cut first, then the title; the question never is.
+ */
+export function boxQuestion(question: string, box: BoxContext): string {
+  const title = cleanQuestion(box.title);
+  const context = cleanQuestion(box.context);
+  const page = cleanQuestion(box.page);
+  const where = page ? ` on the ${page} page` : "";
+  const tail = ` Question: ${question}`;
+  const shows = (text: string) => (text ? `, which shows: ${text}${/[.!?]$/.test(text) ? "" : "."}` : ".");
+  const build = (name: string, text: string) => `About the box "${name}"${where}${shows(text)}${tail}`;
+  if (!title) return question;
+
+  const full = build(title, context);
+  if (full.length <= MAX_QUESTION_LENGTH) return full;
+  // Room for the context once everything else is there; below 40 characters it says nothing useful.
+  const room = MAX_QUESTION_LENGTH - build(title, "").length - ", which shows: ".length;
+  const shorter = build(title, cut(context, room));
+  if (room >= 40 && shorter.length <= MAX_QUESTION_LENGTH) return shorter;
+  const bare = build(title, "");
+  if (bare.length <= MAX_QUESTION_LENGTH) return bare;
+  const titleRoom = MAX_QUESTION_LENGTH - build("", "").length;
+  return titleRoom >= 12 ? build(cut(title, titleRoom), "") : question;
+}
+
+/** The typed question inside a text built by boxQuestion, or null for any other text. */
+export function typedOfBox(text: string): string | null {
+  if (!text.startsWith('About the box "')) return null;
+  const at = text.lastIndexOf(" Question: ");
+  return at < 0 ? null : text.slice(at + " Question: ".length) || null;
+}
+
+// ---------------------------------------------------------------------------
+// Reading an answer
+// ---------------------------------------------------------------------------
+
+/** IDs explicitly cited by an answer, including literal query filters. */
+export function citedIds(blocks: unknown): string[] {
+  return recList(blocks).flatMap((block) => {
+    switch (block.component) {
+      case "FindingList":
+      case "AdrTimeline":
+      case "Text":
+        return strList(block.notes);
+      case "CodeExcerpt":
+      case "MascotCallout":
+        return typeof block.note === "string" ? [block.note] : [];
+      case "Table":
+      case "Chart":
+      case "Graph":
+      case "Timeline": {
+        const id = rec(rec(block.query).where).id;
+        return typeof id === "string" ? [id] : [];
+      }
+      case "Stack":
+        return citedIds(block.blocks);
+      case "Tabs":
+        return recList(block.tabs).flatMap((tab) => citedIds(tab.blocks));
+      default:
+        return [];
+    }
+  });
+}
+
+export interface LoadedAnswer {
+  answer: Note | null;
+  /** The answer as the export holds it; null when only this server process knows it. */
+  exported: Note | null;
+  recalled: AskResult | null;
+  questionText: string | null;
+  decisionBounds: DecisionBounds | undefined;
+  /** Notes the answer shows that were replaced since it was written. */
+  replaced: Note[];
+}
+
+/**
+ * An answer and what its view needs: from the export when the command has written it there, else from
+ * this server's last results. A result of this server process is shown only to the login that asked
+ * it (docs/adr/0228).
+ */
+export async function loadAnswer(repo: string, answerId: string, viewer: Viewer | null): Promise<LoadedAnswer> {
+  const recalled = questionVisible(viewer, answerId, false) ? recallResult(repo, answerId) : null;
+  const exported = await getNote(repo, answerId);
+  const answer: Note | null = exported?.kind === "answer" ? exported : (recalled?.answer ?? null);
+  const questionId = answer ? str(answer.payload.question) : "";
+  const questionNote = questionId ? ((await getNote(repo, questionId)) ?? (recalled?.question?.id === questionId ? recalled.question : null)) : null;
+  const questionText = questionNote && typeof questionNote.payload.text === "string" ? questionNote.payload.text : null;
+  const rawScope = str(questionNote?.payload.scope);
+  const separator = rawScope.indexOf(":");
+  const scope = separator >= 0 && separator < rawScope.length - 1 && rawScope.slice(0, separator) !== "repo"
+    ? rawScope
+    : undefined;
+  const asOf = str(questionNote?.payload.as_of) || undefined;
+  const decisionBounds = scope || asOf ? { scope, asOf } : undefined;
+  const cited = answer ? [...new Set(citedIds(answer.payload.blocks))] : [];
+  const replaced = cited.length > 0 ? (await getNotesById(repo, cited)).filter((note) => !note.current) : [];
+  return { answer, exported, recalled, questionText, decisionBounds, replaced };
+}
+
+/** The blocks of a view in reading order, with the blocks of a Stack or a tab in their place. */
+function flatBlocks(blocks: unknown, depth = 0): Dict[] {
+  if (depth > 5) return [];
+  return recList(blocks).flatMap((block) => {
+    if (block.component === "Stack") return flatBlocks(block.blocks, depth + 1);
+    if (block.component === "Tabs") return recList(block.tabs).flatMap((tab) => flatBlocks(tab.blocks, depth + 1));
+    return [block];
+  });
+}
+
+const REPLY_LENGTH = 320;
+
+/** At most three sentences and REPLY_LENGTH characters of a text, cut only between sentences when it can. */
+function firstSentences(text: string): string {
+  const clean = text.replace(/\s+/g, " ").trim();
+  // A sentence ends at a mark followed by a space, so "score 0.83" stays one sentence.
+  const sentences = clean.split(/(?<=[.!?])\s+/).filter(Boolean);
+  let reply = "";
+  for (const sentence of sentences.slice(0, 3)) {
+    const next = reply ? `${reply} ${sentence}` : sentence;
+    if (next.length > REPLY_LENGTH) break;
+    reply = next;
+  }
+  return reply || cut(clean, REPLY_LENGTH);
+}
+
+/**
+ * What Checky says about an answer in his chat, and the names it shows. The words are the answer's own:
+ * the sentence of its callout, else its first text, else its title. Nothing is made up here.
+ */
+export async function answerReply(repo: string, answer: Note, extra: readonly Note[] = []): Promise<{ title: string; reply: string; mentions: string[] }> {
+  const title = str(answer.payload.title, answer.summary);
+  const blocks = flatBlocks(answer.payload.blocks);
+  const known = new Map(extra.map((note) => [note.id, note]));
+  const resolve = async (id: string) => (await getNote(repo, id)) ?? known.get(id) ?? null;
+
+  let reply = "";
+  const callout = blocks.find((block) => block.component === "MascotCallout");
+  if (callout) {
+    const text = str(callout.text).trim();
+    const note = text ? null : await resolve(str(callout.note));
+    reply = firstSentences(text || note?.summary || "");
+  }
+  if (!reply) {
+    const first = blocks.find((block) => block.component === "Text" && str(block.text).trim());
+    if (first) reply = firstSentences(str(first.text));
+  }
+
+  const names: string[] = [];
+  for (const block of blocks) {
+    if (block.component === "GraphFocus") names.push(str(block.module));
+    if (block.component === "ModuleMap") names.push(...strList(block.highlight));
+  }
+  const cited = [...new Set(citedIds(answer.payload.blocks))].slice(0, 30);
+  for (const note of await Promise.all(cited.map(resolve))) {
+    if (!note) continue;
+    // A finding, a decision or a topic is named by its title; every note by the modules it is about.
+    if (note.kind === "finding.ranked" || note.kind === "adr" || note.kind === "topic") names.push(str(note.payload.title));
+    for (const subject of note.subject) if (subject.type === "module") names.push(subject.ref);
+  }
+  const seen = new Set<string>();
+  const mentions = names
+    .map((name) => name.trim())
+    .filter((name) => {
+      const key = name.toLowerCase();
+      if (!name || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, 12);
+  return { title, reply: reply || title, mentions };
+}

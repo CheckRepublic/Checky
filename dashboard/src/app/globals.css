@@ -390,6 +390,18 @@
   animation: briefing-pulse 1.4s ease-out both;
 }
 
+/* The pipeline of the runs page (docs/adr/0294): dashes that travel along an edge of the thinker in focus. */
+@keyframes pipe-flow {
+  to {
+    stroke-dashoffset: -14;
+  }
+}
+
+.pipe-flow {
+  stroke-dasharray: 3 11;
+  animation: pipe-flow 0.7s linear infinite;
+}
+
 /*
   The global rule shortens an animation but keeps its delay, so a tile would still be hidden for a moment
   and then appear. With reduced motion the page is complete from the first frame.

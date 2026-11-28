@@ -1,24 +1,22 @@
 import { getBriefing } from "@/components/views/Briefing";
 import { askedQuestions } from "@/lib/ask";
-import { getManifest, listRepos } from "@/lib/board";
-import { PAGE_LINES, TOUR_ORDER } from "@/lib/checkyGuide";
+import { getManifest, getNotes, listRepos } from "@/lib/board";
+import { TOUR_ORDER, tourLine, type TourFacts, type TourNav } from "@/lib/checkyGuide";
 import type { CheckyInfo, CheckyTourStop } from "@/lib/checkyTypes";
 import { loadDecisions } from "@/lib/decisions";
 import { driftCounts, driftItems, listPairs, pickPair } from "@/lib/drift";
 import { getFindingIndex, getFindings } from "@/lib/findings";
-import { formatInt } from "@/lib/format";
 import { getModuleGraph } from "@/lib/graph";
 import { findingHref } from "@/lib/links";
 import { navFor } from "@/lib/nav";
-import { isRecord, str } from "@/lib/payload";
+import { isRecord, num, rec, str } from "@/lib/payload";
 import { parsePersona, type Persona } from "@/lib/persona";
 import { pickSnapshot } from "@/lib/snapshots";
+import { comparisonPhrase, getToday } from "@/lib/today";
 import type { Manifest } from "@/lib/types";
 import { canAsk, currentViewer } from "@/lib/viewer";
 
-type TourNav = (typeof TOUR_ORDER)[number];
-
-const counted = (count: number, one: string, many: string) => `${formatInt(count)} ${count === 1 ? one : many}`;
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 /** The finding in the Checky callout of the briefing page: the first entry of fix_first that is in the export. */
 async function fixFirst(repo: string, persona: Persona): Promise<CheckyInfo["fixFirst"]> {
@@ -32,46 +30,77 @@ async function fixFirst(repo: string, persona: Persona): Promise<CheckyInfo["fix
   return null;
 }
 
+/** The cohort report the page "Before/after" shows (app/[repo]/bonus/page.tsx): the newest one whose cutoff lies in its pair. */
+async function cohortFacts(repo: string): Promise<TourFacts> {
+  const [reports, pairs] = await Promise.all([getNotes(repo, "cohort.report"), listPairs(repo)]);
+  const byFrame = new Map(pairs.map((pair) => [pair.frame, pair]));
+  const report = [...reports]
+    .sort((a, b) => b.valid_from.localeCompare(a.valid_from) || a.id.localeCompare(b.id))
+    .find((note) => {
+      const pair = byFrame.get(note.frame);
+      if (!pair?.from || !pair.to) return true;
+      const cutoff = Date.parse(str(note.payload.cutoff));
+      return Date.parse(pair.from.date) < cutoff && cutoff <= Date.parse(pair.to.date);
+    });
+  if (!report) return { count: null };
+  const periods = rec(report.payload.periods);
+  const match = /^(\d{4})-(\d{2})/.exec(str(report.payload.cutoff));
+  const month = match ? `${MONTHS[Number(match[2]) - 1] ?? ""} ${match[1]}`.trim() : undefined;
+  return { count: num(rec(periods.before).changes), after: num(rec(periods.after).changes), month };
+}
+
 /**
- * What Checky says at one stop of the tour. Each count is computed the way the page of the stop computes
- * the number it shows, for the snapshot or pair the page opens with. Without a count: the fixed line of the page.
+ * The counts behind the line of one stop. Each is computed the way the page of the stop computes the
+ * number it shows, for the snapshot or pair the page opens with. null: the page has no such count.
  */
-async function tourLine(repo: string, manifest: Manifest, nav: TourNav): Promise<string> {
+async function tourFacts(repo: string, manifest: Manifest, persona: Persona, nav: TourNav): Promise<TourFacts | null> {
   switch (nav) {
-    case "map": {
-      const modules = (await getModuleGraph(repo, pickSnapshot(manifest)?.label))?.modules.length ?? 0;
-      return modules > 0 ? `${counted(modules, "module", "modules")}. An arrow means one uses the other.` : PAGE_LINES.map;
+    case "briefing": {
+      // The start page decides the same way (app/[repo]/page.tsx): the briefing of the day, an older briefing, or the overview.
+      const [today, briefing] = await Promise.all([getToday(repo, persona), getBriefing(repo, persona)]);
+      if (today?.briefing) return { count: today.facts.window.changes, since: comparisonPhrase(today.facts) };
+      if (!briefing) return { count: (await getFindings(repo)).ranked.length, overview: true };
+      // An older briefing: he reads its first box.
+      return null;
     }
-    case "findings": {
-      const ranked = (await getFindings(repo)).ranked.length;
-      return ranked > 0 ? `${counted(ranked, "finding", "findings")}, ranked. Start at the top.` : PAGE_LINES.findings;
-    }
+    case "findings":
+      return { count: (await getFindings(repo)).ranked.length };
     case "drift": {
       const pair = pickPair(await listPairs(repo));
-      if (!pair) return PAGE_LINES.drift;
+      if (!pair) return { count: null };
       const items = (await driftItems(repo, pair)).filter((item) => item.type !== "api_path_unresolved");
-      const { total } = driftCounts(manifest, pair, items);
-      return total > 0 ? `${counted(total, "thing", "things")} changed between the two snapshots.` : PAGE_LINES.drift;
+      return { count: driftCounts(manifest, pair, items).total };
     }
+    case "map":
+      return { count: (await getModuleGraph(repo, pickSnapshot(manifest)?.label))?.modules.length ?? null };
     case "adrs": {
       const { decisions } = await loadDecisions(repo);
-      if (decisions.length === 0) return PAGE_LINES.adrs;
-      const documented = decisions.filter((decision) => decision.origin === "documented").length;
-      const derived = decisions.filter((decision) => decision.origin === "derived").length;
-      const line = `${counted(decisions.length, "decision", "decisions")}.`;
-      // The sentence about both kinds is true only when the repository has both.
-      if (documented > 0 && derived > 0) return `${line} Some are written down, some I derived from the history.`;
-      if (documented === decisions.length) return `${line} Written down in the repository.`;
-      if (derived === decisions.length) return `${line} Derived from the history, none written down.`;
-      return line;
+      return {
+        count: decisions.length,
+        documented: decisions.filter((decision) => decision.origin === "documented").length,
+        derived: decisions.filter((decision) => decision.origin === "derived").length,
+      };
     }
+    case "topics":
+      return { count: (await getNotes(repo, "topic")).length };
+    case "bonus":
+      return cohortFacts(repo);
+    case "runs":
+      return { count: manifest.runs.length };
   }
 }
 
-async function tour(repo: string, manifest: Manifest | null): Promise<CheckyTourStop[]> {
+/** A line for each view of the tour the repository has, in the order of the tab bar. */
+async function tour(repo: string, manifest: Manifest | null, persona: Persona): Promise<CheckyTourStop[]> {
   if (!manifest) return [];
   const shown = new Set(navFor(repo, manifest.kinds).map((link) => link.id));
-  return Promise.all(TOUR_ORDER.filter((nav) => shown.has(nav)).map(async (nav) => ({ nav, line: await tourLine(repo, manifest, nav) })));
+  const stops = await Promise.all(
+    TOUR_ORDER.filter((nav) => shown.has(nav)).map(async (nav) => {
+      const facts = await tourFacts(repo, manifest, persona, nav);
+      return facts ? { nav, line: tourLine(nav, facts) } : null;
+    }),
+  );
+  return stops.filter((stop) => stop !== null);
 }
 
 /** The saved questions the bubble offers: the ones with an answer, in the order of the Ask page. */
@@ -93,7 +122,7 @@ export async function GET(request: Request, context: RouteContext<"/api/[repo]/c
   if (!entry && !manifest) return Response.json({ error: "unknown repository" }, { status: 404 });
 
   const persona = parsePersona(new URL(request.url).searchParams.get("persona"));
-  const [briefing, first, saved, stops] = await Promise.all([getBriefing(repo, persona), fixFirst(repo, persona), savedQuestions(repo), tour(repo, manifest)]);
+  const [briefing, first, saved, stops] = await Promise.all([getBriefing(repo, persona), fixFirst(repo, persona), savedQuestions(repo), tour(repo, manifest, persona)]);
   const info: CheckyInfo = {
     repo,
     displayName: manifest?.display_name ?? entry?.display_name ?? repo,

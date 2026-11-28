@@ -31,10 +31,10 @@ export interface BubbleScene {
 }
 
 /**
- * Where Checky can stand: an element, his home on this page, the dock, or a free point
- * (top left corner of Checky in window coordinates).
+ * Where Checky can stand: an element, his home seat (next to the logo, or the top left corner of the
+ * window when the bar is scrolled away), or a free point (top left corner of Checky in window coordinates).
  */
-export type CheckySpot = HTMLElement | "home" | "dock" | { x: number; y: number };
+export type CheckySpot = HTMLElement | "home" | { x: number; y: number };
 
 export interface SpotOptions {
   /** Stand inside the top right corner of the element instead of filling it like a perch. */
@@ -60,7 +60,7 @@ export interface CheckyApi {
   page(): CheckyPage;
   /** The answer of GET /api/<repo>/checky for this page, or null (start page, not loaded yet). */
   info(): CheckyInfo | null;
-  /** The mood of his home on this page (data-checky-mood), or null without a place. */
+  /** The mood the page gives him (data-checky-mood of its place), or null without a place. */
   placeMood(): MascotMood | null;
   /** He walks, presses or is held. */
   busy(): boolean;
@@ -83,7 +83,10 @@ export interface CheckyApi {
    * (2.4 s) and then he is back in the mood of his place.
    */
   setMood(mood: MascotMood | null, options?: { once?: boolean }): void;
-  /** Walks to a spot and stands there. Resolves on arrival. */
+  /**
+   * Walks to a spot and stands there. Resolves on arrival, or when another motion takes over. The spot he
+   * stands at already: nothing happens. The spot he walks to already: the running walk's promise.
+   */
   walkTo(spot: CheckySpot, options?: SpotOptions): Promise<void>;
   /** Walks to a control, hops on it, the control flashes, then its real click() is called. */
   press(control: HTMLElement): Promise<void>;
@@ -95,4 +98,18 @@ export interface CheckyApi {
   park(spot: CheckySpot, options?: SpotOptions): void;
   /** A short motion of his body. null stops "wiggle". No effect when still() is true. */
   effect(name: "wiggle" | "squash" | "hop" | null): void;
+  /**
+   * A ring around the element and the rest of the page dimmed. It follows scroll and resize. null clears it;
+   * a route change clears it too.
+   */
+  spotlight(target: HTMLElement | null): void;
+  /**
+   * Called after a drag ends, with the box under his centre (BOX_SELECTOR) or null. He stands at that box
+   * already. Returns the unsubscribe.
+   */
+  onDrop(listener: (box: HTMLElement | null) => void): () => void;
+  /** The drag tells the onDrop listeners. Only useCheckyDrag calls it. Returns whether anyone listens. */
+  dropped(box: HTMLElement | null): boolean;
+  /** He walks to a control to press it, or presses it. A drag waits for that; it may interrupt a plain walk. */
+  pressing(): boolean;
 }

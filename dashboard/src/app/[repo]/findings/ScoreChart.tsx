@@ -107,7 +107,7 @@ export function ScoreChart(props: ScoreChartProps) {
 
   return (
     <ChartState info={info} currentPage={currentPage}>
-      <section aria-labelledby="score-dots-title" className="flex min-w-0 flex-col gap-4 rounded-lg bg-card p-5 shadow-card sm:p-6">
+      <section data-checky-target="score-chart" aria-labelledby="score-dots-title" className="flex min-w-0 flex-col gap-4 rounded-lg bg-card p-5 shadow-card sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3">
           <div className="flex min-w-0 flex-col gap-0.5">
             <h2 id="score-dots-title" className="text-lg leading-snug font-semibold text-foreground">

@@ -67,6 +67,7 @@ export function ModelUsePanel({ sent, source, thinkers, order, notes, withoutMod
 
   return (
     <Panel
+      data-checky-target="model-use"
       title="Model use"
       description={whole ? "how much goes to a model" : "who uses a model, and why"}
       info={

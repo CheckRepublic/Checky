@@ -47,20 +47,29 @@ export default async function MapPage(props: PageProps<"/[repo]/map">) {
       </div>
 
       {graph ? (
-        <ModuleMap
-          repo={repo}
-          snapshot={snapshot?.label}
-          highlight={highlight}
-          syncUrl
-          initial={{
-            select: firstParam(search.select),
-            edge: firstParam(search.edge),
-            cycles: firstParam(search.cycles) === "1",
-            min: Number.isFinite(min) && min > 0 ? min : undefined,
-            group: firstParam(search.group),
-            q: firstParam(search.q),
-          }}
-        />
+        // The box Checky shows on this page. ModuleMap is also drawn in answers, so the page names it, not the map.
+        <div
+          data-checky-target="module-map"
+          data-checky-title="Module map"
+          // Its first words are the controls of the map; the counts stand in its toolbar and its list of cycles.
+          data-checky-say={`This is "Module map": ${graph.modules.length} modules, ${graph.edges.length} edges, ${graph.cycles.length} ${graph.cycles.length === 1 ? "cycle" : "cycles"}.`}
+          className="min-w-0"
+        >
+          <ModuleMap
+            repo={repo}
+            snapshot={snapshot?.label}
+            highlight={highlight}
+            syncUrl
+            initial={{
+              select: firstParam(search.select),
+              edge: firstParam(search.edge),
+              cycles: firstParam(search.cycles) === "1",
+              min: Number.isFinite(min) && min > 0 ? min : undefined,
+              group: firstParam(search.group),
+              q: firstParam(search.q),
+            }}
+          />
+        </div>
       ) : (
         <EmptyState title="No dependency graph for this snapshot" command="checky run">
           <p>

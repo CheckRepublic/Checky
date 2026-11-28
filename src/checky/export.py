@@ -24,8 +24,10 @@ from checky.board.lock import export_lock
 from checky.board.model import Frame, Note
 from checky.board.store import Board
 from checky.config import RepoConfig, project_root
+from checky.llm.usage import budget_state
 from checky.reviews import waiting
-from checky.runner.runner import EXTERNAL_WRITERS, discover, now_iso
+from checky.runner.manifest import LEVELS, Thinker
+from checky.runner.runner import EXTERNAL_SOURCES, EXTERNAL_WRITERS, check_catalog, discover, now_iso
 
 # ---- What the export leaves out -------------------------------------------------------------------
 # The export goes into a Git repository, so it holds what a view reads and not the whole board.
@@ -72,6 +74,17 @@ def results_dir() -> Path:
     import os
 
     return Path(os.environ.get("CHECKY_RESULTS_DIR", project_root() / "results"))
+
+
+def board_backups(repo_name: str) -> list[dict[str, Any]]:
+    from checky.commands.rebuild import backups  # the command module imports this one
+
+    return backups(repo_name)
+
+
+def status_path(repo_name: str, results: Path | None = None) -> Path:
+    """The status file of a repo. It is beside the folder of the export, because an export swaps that folder."""
+    return (results or results_dir()) / f"{repo_name}.status.json"
 
 
 def _dump(path: Path, obj: Any) -> None:
@@ -315,16 +328,42 @@ def head_source(frames: list[Frame], snapshots: list[dict[str, Any]]) -> dict[st
             "bytes": size, "tokens_estimate": size // BYTES_PER_TOKEN, "languages": languages}
 
 
-def thinker_catalog() -> list[dict[str, Any]]:
-    """Every thinker of the catalogue with its type and, for a model thinker, what the model does there. The
-    runs list only the thinkers that ran, so a view could not count the thinkers that need no model."""
-    return [{"id": t.id, "type": t.type, "model_use": t.model_use or None} for t in discover()]
+def catalogue(order: list[Thinker]) -> dict[str, Any]:
+    """Every thinker of the catalogue in run order, whether it ran or not: its type, what it reads and writes and,
+    for a model thinker, what the model does there. Then the names of the levels, and the first inputs of the
+    pipeline: what a thinker without input kinds reads, and what a command writes (a question). A view draws the
+    pipeline from this alone, so a new thinker needs no change of the view (docs/adr/0294)."""
+    sources: dict[str, list[str]] = {}
+    for thinker in order:
+        for name in thinker.sources:
+            sources.setdefault(name, []).append(thinker.id)
+    for name, written in EXTERNAL_SOURCES.values():
+        readers = [t.id for t in order if any(need.kind in written for need in t.consumes)]
+        if readers:
+            sources.setdefault(name, []).extend(readers)
+    return {
+        "thinkers": [
+            {"id": t.id, "type": t.type, "level": t.level, "frame": t.frame, "detail": t.detail, "version": t.version,
+             "consumes": [{"kind": need.kind, "optional": need.optional} for need in t.consumes],
+             "produces": list(t.produces), "model_use": t.model_use or None}
+            for t in order
+        ],
+        "levels": [{"level": level, "name": LEVELS.get(level, "")} for level in sorted({t.level for t in order})],
+        "sources": [{"name": name, "thinkers": ids} for name, ids in sorted(sources.items())],
+    }
 
 
 def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: dict[str, Note],
                    left_out: dict[str, dict[str, Any]] | None = None) -> dict[str, Any]:
     runs = board.runs()
     current = board.current_run_ids()
+    rounds = board.get_meta("rounds") or []
+
+    def round_of(run: dict[str, Any]) -> str | None:
+        """The round a run started in. Runs from before rounds were recorded have none."""
+        return next((r["id"] for r in reversed(rounds) if r["started_at"] <= run["started_at"] <= r["finished_at"]),
+                    None)
+
     by_thinker: dict[str, dict[str, Any]] = {}
     by_model: dict[str, dict[str, Any]] = {}
     total = {"input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0}
@@ -396,15 +435,22 @@ def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: d
              "frame_key": r["frame_key"], "status": r["status"], "input_tokens": r["input_tokens"],
              "output_tokens": r["output_tokens"], "cost_usd": r["cost_usd"], "model": r["model"],
              "notes": len(r["output_ids"]), "rejected": len(r["rejected"]), "rejections": r["rejected"][:20],
-             "error": (r["error"] or "").splitlines()[0] if r["error"] else None, "current": r["id"] in current}
+             "error": (r["error"] or "").splitlines()[0] if r["error"] else None, "current": r["id"] in current,
+             "started_at": r["started_at"], "finished_at": r["finished_at"], "round": round_of(r)}
             for r in runs
         ],
+        # the rounds that ran something: who started each one and when. Its runs name it in "round".
+        "rounds": rounds,
+        **catalogue(check_catalog(discover(), strict=False)),
+        # the limits of the paid models and what is spent, as of this export. One log for every board of the machine.
+        "budget": budget_state(),
+        # boards of this repo that a rebuild or a restore set aside: `checky restore <repo> <id>` switches back
+        "backups": board_backups(repo.name),
         # usage: everything ever spent on this board. usage_analysis: only the runs whose output is shown.
         "usage": {**total, "by_thinker": dict(sorted(by_thinker.items())), "by_model": dict(sorted(by_model.items()))},
         "usage_analysis": analysis,
         # the yardstick for usage_analysis: the source at the last key snapshot, in estimated tokens
         "head_source": head_source(frames, [n.payload for n in board.notes("repo.snapshot")]),
-        "thinkers": thinker_catalog(),
         "resolution": resolution,
     }
 

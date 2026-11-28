@@ -3,11 +3,78 @@
   win over the Tailwind utilities of the pages.
 */
 
-/* One Checky: with the companion running the drawing inside a place is hidden, the box keeps its size.
-   A place that is not his home on this page (data-checky-extra) shows its drawing again. Any depth: the
-   hero of the briefing of the day puts the place on a box around <Mascot>. */
+/* One Checky: a page that offers a place (data-checky-perch, at any depth: the hero of the briefing puts
+   it on a box around <Mascot>) has him there, so its own drawing hides. Without a place he sits in his seat
+   next to the logo (docs/adr/0303). */
 html[data-checky="on"] [data-checky-perch]:not([data-checky-extra]) img {
   visibility: hidden;
+}
+
+/* His seat in the bar, next to the logo. Empty: he is drawn over it, 1.2 times as tall as the letters, so
+   the seat is as wide as his body at that size. The logo heights are those of TopBar.tsx. */
+[data-checky-home] {
+  display: block;
+  flex: none;
+  width: 25px;
+  height: 1px;
+}
+
+@media (min-width: 375px) {
+  [data-checky-home] {
+    width: 30px;
+  }
+}
+
+@media (min-width: 420px) {
+  [data-checky-home] {
+    width: 34px;
+  }
+}
+
+@media (min-width: 640px) {
+  [data-checky-home] {
+    width: 44px;
+  }
+}
+
+@media (min-width: 1024px) {
+  [data-checky-home] {
+    width: 54px;
+  }
+}
+
+/* The spotlight: a ring around one box and the rest of the page dimmed by its shadow. Under his layer
+   (40) and his board (39), so he, his bubble and the answer stay bright; no pointer events, so the page
+   stays usable. */
+.checky-spot {
+  position: absolute;
+  z-index: 38;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  outline: 3px solid var(--cta);
+  box-shadow: 0 0 0 200vmax rgb(10 16 40 / 0.42);
+  opacity: 0;
+  transition:
+    opacity 220ms ease,
+    left 280ms ease,
+    top 280ms ease,
+    width 280ms ease,
+    height 280ms ease;
+}
+
+.dark .checky-spot {
+  box-shadow: 0 0 0 200vmax rgb(0 0 0 / 0.58);
+}
+
+.checky-spot[data-on] {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .checky-spot {
+    transition: none;
+  }
 }
 
 /* Zero-sized and absolute at the document origin: its children are placed in document coordinates
@@ -214,9 +281,10 @@ html[data-checky="on"] [data-checky-perch]:not([data-checky-extra]) img {
   }
 }
 
+/* --checky-vw is the width of the window without its scrollbar (the stage sets it); 100vw counts the bar. */
 .checky-say {
   width: max-content;
-  max-width: min(260px, calc(100vw - 24px));
+  max-width: min(260px, calc(var(--checky-vw, 100vw) - 16px));
   padding: 7px 12px;
   font-size: 14px;
   line-height: 1.35;
@@ -225,7 +293,7 @@ html[data-checky="on"] [data-checky-perch]:not([data-checky-extra]) img {
 }
 
 .checky-full {
-  width: min(360px, calc(100vw - 24px));
+  width: min(360px, calc(var(--checky-vw, 100vw) - 16px));
   padding: 14px;
   pointer-events: auto;
 }
@@ -267,6 +335,6 @@ html[data-checky="on"] [data-checky-perch]:not([data-checky-extra]) img {
 
 @media (max-width: 639px) {
   .checky-full {
-    width: calc(100vw - 24px);
+    width: calc(var(--checky-vw, 100vw) - 16px);
   }
 }

@@ -153,6 +153,17 @@ def _parse_lines(text: str) -> list[dict[str, Any]]:
     return entries
 
 
+def budget_state(log: UsageLog | None = None) -> dict[str, dict[str, Any]]:
+    """Per provider: the budget, the limit per day if one is set, and what is spent or reserved in all and
+    today (UTC). One usage log serves every board of a machine, so this is not the spend of one repo."""
+    log = log or UsageLog(usage_log_path(), budgets(), budgets_per_day())
+    entries = log.entries()
+    reserved = log.open_beside(entries)
+    return {p: {"budget_usd": log.budgets[p], "limit_usd": round(log.limit(p), 6), "per_day_usd": log.per_day.get(p),
+                "spent_usd": round(_cost(entries, p) + _cost(reserved, p), 6),
+                "spent_today_usd": round(log.spent_today(p, entries), 6)} for p in PROVIDERS}
+
+
 def _cost(entries: list[dict[str, Any]], provider: str) -> float:
     return sum(float(e.get("cost_usd") or 0.0) for e in entries if e.get("provider") == provider)
 

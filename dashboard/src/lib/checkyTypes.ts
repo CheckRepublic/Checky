@@ -10,9 +10,9 @@ export interface CheckySavedQuestion {
 
 /** One stop of the tour "Show me around". */
 export interface CheckyTourStop {
-  /** Id of the navigation item (lib/nav.ts): "map", "findings", "drift" or "adrs". */
+  /** Id of the navigation item (lib/nav.ts), one of TOUR_ORDER (lib/checkyGuide.ts). */
   nav: string;
-  /** The one sentence Checky says there. A count in it comes from the export. */
+  /** The one sentence Checky says there, about the box he spotlights. A count in it comes from the export. */
   line: string;
 }
 
@@ -27,6 +27,6 @@ export interface CheckyInfo {
   fixFirst: { title: string; href: string } | null;
   /** Saved questions with an answer, at most three, in the order of the Ask page. */
   saved: CheckySavedQuestion[];
-  /** The stops of the tour, only views that have data. */
+  /** A line for each stop of the tour, only views that have data, in the order of the tab bar. */
   tour: CheckyTourStop[];
 }

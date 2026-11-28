@@ -19,9 +19,10 @@ from checky import kinds
 from checky.board.lock import board_lock
 from checky.board.store import Board
 from checky.config import board_path, load_env, load_repo
-from checky.export import export_board
+from checky.export import export_board, status_path
 from checky.llm.gateway import ModelUnavailable, build_gateway
 from checky.runner.runner import Runner, check_catalog, discover
+from checky.runner.status import StatusFile
 
 app = typer.Typer(add_completion=False, no_args_is_help=True, help="Checky: visualise and judge a codebase.")
 
@@ -60,7 +61,8 @@ def run(
     path = board or board_path(cfg.name)
     with board_lock(path, lambda: typer.echo(f"Waiting for another command on {cfg.name}.", err=True)), closing(Board(path)) as store:
         runner = Runner(cfg, store, gateway=gateway, max_stage=max_stage,
-                        only=set(only.split(",")) if only else None, log=typer.echo)
+                        only=set(only.split(",")) if only else None, log=typer.echo,
+                        status=StatusFile(status_path(cfg.name, results)))
         store.set_meta("repo", cfg.name)
         report = runner.run()
         failed = [r for r in report if r["status"] == "failed"]
