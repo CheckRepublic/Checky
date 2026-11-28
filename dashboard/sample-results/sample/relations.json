@@ -1,0 +1,93 @@
+[
+  {
+    "from": "n_3d4e5f60718293a4",
+    "to": "n_0a1b2c3d4e5f6071",
+    "type": "derived_from",
+    "selector": "",
+    "confidence": null
+  },
+  {
+    "from": "n_4e5f60718293a4b5",
+    "to": "n_1b2c3d4e5f607182",
+    "type": "derived_from",
+    "selector": "",
+    "confidence": null
+  },
+  {
+    "from": "n_5f60718293a4b5c6",
+    "to": "n_1b2c3d4e5f607182",
+    "type": "relates_to",
+    "selector": "",
+    "confidence": 0.8
+  },
+  {
+    "from": "n_5f60718293a4b5c6",
+    "to": "n_2c3d4e5f60718293",
+    "type": "evidence",
+    "selector": "",
+    "confidence": null
+  },
+  {
+    "from": "n_5f60718293a4b5c6",
+    "to": "n_3d4e5f60718293a4",
+    "type": "derived_from",
+    "selector": "",
+    "confidence": null
+  },
+  {
+    "from": "n_5f60718293a4b5c6",
+    "to": "n_3d4e5f60718293a4",
+    "type": "evidence",
+    "selector": "exam->lecture",
+    "confidence": null
+  },
+  {
+    "from": "n_60718293a4b5c6d7",
+    "to": "n_4e5f60718293a4b5",
+    "type": "derived_from",
+    "selector": "",
+    "confidence": null
+  },
+  {
+    "from": "n_60718293a4b5c6d7",
+    "to": "n_5f60718293a4b5c6",
+    "type": "derived_from",
+    "selector": "",
+    "confidence": null
+  },
+  {
+    "from": "n_718293a4b5c6d7e8",
+    "to": "n_60718293a4b5c6d7",
+    "type": "derived_from",
+    "selector": "",
+    "confidence": null
+  },
+  {
+    "from": "n_8293a4b5c6d7e8f9",
+    "to": "n_2c3d4e5f60718293",
+    "type": "evidence",
+    "selector": "",
+    "confidence": null
+  },
+  {
+    "from": "n_8293a4b5c6d7e8f9",
+    "to": "n_60718293a4b5c6d7",
+    "type": "derived_from",
+    "selector": "",
+    "confidence": null
+  },
+  {
+    "from": "n_8293a4b5c6d7e8f9",
+    "to": "n_718293a4b5c6d7e8",
+    "type": "derived_from",
+    "selector": "",
+    "confidence": null
+  },
+  {
+    "from": "n_93a4b5c6d7e8f90a",
+    "to": "n_8293a4b5c6d7e8f9",
+    "type": "derived_from",
+    "selector": "",
+    "confidence": null
+  }
+]

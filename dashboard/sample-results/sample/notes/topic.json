@@ -1,0 +1,42 @@
+{
+  "kind": "topic",
+  "notes": [
+    {
+      "id": "n_93a4b5c6d7e8f90a",
+      "kind": "topic",
+      "schema_version": 1,
+      "level": 4,
+      "summary": "Coupling between lecture and exam",
+      "subject": [
+        {
+          "type": "module",
+          "ref": "lecture"
+        },
+        {
+          "type": "module",
+          "ref": "exam"
+        }
+      ],
+      "time_model": "state",
+      "valid_from": "2026-11-20T16:42:10Z",
+      "valid_to": null,
+      "recorded_at": "2026-11-28T01:10:00Z",
+      "status": "active",
+      "confidence": 0.8,
+      "payload": {
+        "title": "Coupling between lecture and exam",
+        "description": "The two modules depend on each other. One cycle and its judgment belong to this topic.",
+        "members": [
+          "n_8293a4b5c6d7e8f9"
+        ],
+        "dimension": "architecture",
+        "model": "llm-large"
+      },
+      "locator": null,
+      "frame": "snap:4f2a9c1e7b3d",
+      "finding_key": null,
+      "thinker": "topic.compose",
+      "has_attachment": false
+    }
+  ]
+}

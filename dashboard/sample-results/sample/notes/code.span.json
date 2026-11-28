@@ -1,0 +1,45 @@
+{
+  "kind": "code.span",
+  "notes": [
+    {
+      "id": "n_2c3d4e5f60718293",
+      "kind": "code.span",
+      "schema_version": 1,
+      "level": 0,
+      "summary": "Import of the exam module in LectureService.java",
+      "subject": [
+        {
+          "type": "file",
+          "ref": "src/main/java/demo/lecture/LectureService.java"
+        }
+      ],
+      "time_model": "state",
+      "valid_from": "2026-11-20T16:42:10Z",
+      "valid_to": null,
+      "recorded_at": "2026-11-28T01:10:00Z",
+      "status": "active",
+      "confidence": 1.0,
+      "payload": {
+        "path": "src/main/java/demo/lecture/LectureService.java",
+        "start": 1,
+        "end": 14,
+        "text": "package demo.lecture;\n\nimport demo.exam.ExamService;\nimport demo.exam.ExamSession;\nimport org.springframework.stereotype.Service;\n\n@Service\npublic class LectureService {\n\n    private final ExamService examService;\n\n    public LectureService(ExamService examService) {\n        this.examService = examService;\n    }\n",
+        "language": "java",
+        "commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+        "url": "https://github.com/example/sample/blob/4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1/src/main/java/demo/lecture/LectureService.java#L1-L14",
+        "role": "import that closes the cycle"
+      },
+      "locator": {
+        "commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+        "path": "src/main/java/demo/lecture/LectureService.java",
+        "start": 1,
+        "end": 14,
+        "url": "https://github.com/example/sample/blob/4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1/src/main/java/demo/lecture/LectureService.java#L1-L14"
+      },
+      "frame": "snap:4f2a9c1e7b3d",
+      "finding_key": null,
+      "thinker": "evidence.spans",
+      "has_attachment": false
+    }
+  ]
+}

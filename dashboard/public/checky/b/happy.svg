@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none" stroke-linecap="round" stroke-linejoin="round" role="img" aria-labelledby="title">
+  <title id="title">Checky, happy</title>
+  <ellipse cx="47" cy="107" rx="8" ry="4.5" fill="#fbbf24" stroke="#0f1b33" stroke-width="3.5"/>
+  <ellipse cx="73" cy="107" rx="8" ry="4.5" fill="#fbbf24" stroke="#0f1b33" stroke-width="3.5"/>
+  <ellipse cx="15" cy="66" rx="8" ry="15" transform="rotate(-30 15 66)" fill="#4f6688" stroke="#0f1b33" stroke-width="3.5"/>
+  <ellipse cx="105" cy="66" rx="8" ry="15" transform="rotate(30 105 66)" fill="#4f6688" stroke="#0f1b33" stroke-width="3.5"/>
+  <path d="M60 32C84 32 98 50 98 72C98 94 82 106 60 106C38 106 22 94 22 72C22 50 36 32 60 32z" fill="#6b83a8" stroke="#0f1b33" stroke-width="3.5"/>
+  <path d="M42 90C42 80 78 80 78 90C78 99 70 103.5 60 103.5C50 103.5 42 99 42 90z" fill="#dbe5f1"/>
+  <path d="M50 91l3 3l3 -3M64 91l3 3l3 -3M57 97l3 3l3 -3" stroke="#6b83a8" stroke-width="2.5"/>
+  <circle cx="45" cy="66" r="15" fill="#f8fafc" stroke="#0f1b33" stroke-width="3.5"/>
+  <circle cx="75" cy="66" r="15" fill="#f8fafc" stroke="#0f1b33" stroke-width="3.5"/>
+  <path d="M37 69q8 -9 16 0" stroke="#0f1b33" stroke-width="3.5"/>
+  <path d="M67 69q8 -9 16 0" stroke="#0f1b33" stroke-width="3.5"/>
+  <path d="M55 78L65 78L60 87z" fill="#fbbf24" stroke="#0f1b33" stroke-width="3"/>
+  <path d="M38 35L60 47L96 15" stroke="#0f1b33" stroke-width="15.5"/>
+  <path d="M38 35L60 47L96 15" stroke="#38bdf8" stroke-width="8.5"/>
+  <circle cx="31" cy="82" r="4.5" fill="#fb7185" opacity="0.6"/>
+  <circle cx="89" cy="82" r="4.5" fill="#fb7185" opacity="0.6"/>
+  <path d="M17 17q1.5 7.5 9 9q-7.5 1.5 -9 9q-1.5 -7.5 -9 -9q7.5 -1.5 9 -9z" fill="#fbbf24" stroke="#0f1b33" stroke-width="2.5"/>
+  <path d="M109 38q1 5 6 6q-5 1 -6 6q-1 -5 -6 -6q5 -1 6 -6z" fill="#fbbf24" stroke="#0f1b33" stroke-width="2.5"/>
+</svg>

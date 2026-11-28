@@ -1,0 +1,47 @@
+{
+  "kind": "repo.snapshot",
+  "notes": [
+    {
+      "id": "n_0a1b2c3d4e5f6071",
+      "kind": "repo.snapshot",
+      "schema_version": 1,
+      "level": 0,
+      "summary": "Snapshot head: commit 4f2a9c1e of 2026-11-20 with 212 source files",
+      "subject": [
+        {
+          "type": "repo",
+          "ref": "sample"
+        },
+        {
+          "type": "commit",
+          "ref": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1"
+        }
+      ],
+      "time_model": "state",
+      "valid_from": "2026-11-20T16:42:10Z",
+      "valid_to": null,
+      "recorded_at": "2026-11-28T01:10:00Z",
+      "status": "active",
+      "confidence": 1.0,
+      "payload": {
+        "label": "head",
+        "commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+        "files": 212,
+        "languages": {
+          "java": 212
+        }
+      },
+      "locator": {
+        "commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+        "path": null,
+        "start": null,
+        "end": null,
+        "url": "https://github.com/example/sample/tree/4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1"
+      },
+      "frame": "snap:4f2a9c1e7b3d",
+      "finding_key": null,
+      "thinker": "feeder.git",
+      "has_attachment": false
+    }
+  ]
+}

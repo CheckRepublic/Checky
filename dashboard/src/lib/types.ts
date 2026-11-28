@@ -1,0 +1,187 @@
+// Shapes of the JSON files written by the Python exporter into results/.
+// This file holds types only, so client components can import it too.
+
+export type Level = 0 | 1 | 2 | 3 | 4;
+
+export type NoteStatus = "proposed" | "active" | "stale" | "superseded" | "rejected";
+
+export type TimeModel = "event" | "state" | "decision";
+
+export type RelationType =
+  | "derived_from"
+  | "evidence"
+  | "supersedes"
+  | "patches"
+  | "violates"
+  | "relates_to"
+  | "answers";
+
+export type ThinkerType = "deterministic" | "decision_model" | "llm" | "feeder";
+
+export interface Subject {
+  type: string;
+  ref: string;
+}
+
+export interface Locator {
+  commit?: string | null;
+  path?: string | null;
+  start?: number | null;
+  end?: number | null;
+  url?: string | null;
+}
+
+export type Payload = Record<string, unknown>;
+
+export interface Note {
+  id: string;
+  kind: string;
+  schema_version: number;
+  level: Level;
+  summary: string;
+  subject: Subject[];
+  time_model: TimeModel;
+  valid_from: string;
+  valid_to: string | null;
+  recorded_at: string;
+  status: NoteStatus;
+  confidence: number | null;
+  payload: Payload;
+  locator: Locator | null;
+  frame: string;
+  finding_key: string | null;
+  thinker: string;
+  has_attachment: boolean;
+  /** Sources the exporter left out because there are too many: kind to count. */
+  omitted_sources: Record<string, number> | null;
+}
+
+export interface Relation {
+  from: string;
+  to: string;
+  type: RelationType;
+  selector: string;
+  confidence: number | null;
+}
+
+export interface RepoRef {
+  name: string;
+  display_name: string;
+  github: string;
+}
+
+export interface Snapshot {
+  label: string;
+  commit: string;
+  date: string;
+  frame: string;
+}
+
+export interface Pair {
+  label: string;
+  from: string;
+  to: string;
+  frame: string;
+}
+
+export interface Run {
+  thinker: string;
+  version: string;
+  type: ThinkerType;
+  /** Label of the frame, for example "head". */
+  frame: string;
+  /** Key of the frame, for example "snap:<sha12>". Empty when the export does not state it. */
+  frame_key: string;
+  status: string;
+  input_tokens: number;
+  output_tokens: number;
+  cost_usd: number;
+  model: string | null;
+  notes: number;
+  rejected: number;
+  /** First line of the error of a failed run. */
+  error: string | null;
+  /** False for a run that a later run of the same thinker and frame replaced. */
+  current: boolean;
+}
+
+export interface UsageSlice {
+  input_tokens?: number;
+  output_tokens?: number;
+  cost_usd?: number;
+}
+
+export interface Usage {
+  input_tokens: number;
+  output_tokens: number;
+  cost_usd: number;
+  by_thinker: Record<string, UsageSlice>;
+  by_model: Record<string, UsageSlice>;
+}
+
+export interface Manifest {
+  repo: string;
+  display_name: string;
+  github: string;
+  default_ref: string;
+  generated_at: string;
+  snapshots: Snapshot[];
+  pairs: Pair[];
+  /** Exported notes per kind. */
+  kinds: Record<string, number>;
+  /** Notes per kind on the whole board, including kinds that are not exported. */
+  board_kinds: Record<string, number>;
+  runs: Run[];
+  usage: Usage;
+  resolution: Record<string, unknown>;
+}
+
+/** One note reached while walking the relations, with the edges that led to it. */
+export interface TraceStep {
+  id: string;
+  /** null when a relation points to a note that is not in the export. */
+  note: Note | null;
+  /** Number of edges between the start note and this note. */
+  depth: number;
+  /** Edges from notes that are closer to the start note. */
+  via: Relation[];
+  /** Edges of this note that were not followed because of the per-note limit. */
+  omitted: number;
+}
+
+export interface TraceLayer {
+  /** Level of the notes in this layer; null collects notes missing from the export. */
+  level: Level | null;
+  steps: TraceStep[];
+}
+
+export interface TraceChain {
+  root: Note | null;
+  direction: "sources" | "dependents";
+  /** Layers ordered from the highest level down to E0. The start note is not included. */
+  layers: TraceLayer[];
+  /** Number of notes in all layers. */
+  size: number;
+  /** True when the walk stopped at the total limit. */
+  truncated: boolean;
+  /** Neighbours of the start note that were not followed because of the per-note limit. */
+  rootOmitted: number;
+}
+
+/** Notes of one level, counted per kind. */
+export interface LevelCount {
+  level: Level;
+  total: number;
+  kinds: { kind: string; count: number }[];
+}
+
+export interface NoteQuery {
+  kind?: string;
+  /** Equality filters. Key "subject" matches "type:ref"; every other key is a payload field (dots reach nested fields). */
+  where?: Record<string, string | number | boolean | null>;
+  /** Lower bound for valid_from, inclusive. */
+  from?: string;
+  /** Upper bound for valid_from, inclusive. A date without time includes the whole day. */
+  to?: string;
+  frame?: string;
+}

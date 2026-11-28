@@ -1,0 +1,66 @@
+{
+  "kind": "finding.candidate",
+  "notes": [
+    {
+      "id": "n_5f60718293a4b5c6",
+      "kind": "finding.candidate",
+      "schema_version": 1,
+      "level": 2,
+      "summary": "Cycle between the modules lecture and exam over 14 references",
+      "subject": [
+        {
+          "type": "module",
+          "ref": "lecture"
+        },
+        {
+          "type": "module",
+          "ref": "exam"
+        }
+      ],
+      "time_model": "state",
+      "valid_from": "2026-11-20T16:42:10Z",
+      "valid_to": null,
+      "recorded_at": "2026-11-28T01:10:00Z",
+      "status": "active",
+      "confidence": 1.0,
+      "payload": {
+        "detector": "cycle.module",
+        "category": "architecture",
+        "title": "Cycle between lecture and exam",
+        "measures": {
+          "references": 14,
+          "modules": 2,
+          "weakest_edge": "exam->lecture",
+          "weakest_edge_references": 3
+        },
+        "locations": [
+          {
+            "path": "src/main/java/demo/lecture/LectureService.java",
+            "start": 1,
+            "end": 14,
+            "role": "import that closes the cycle"
+          }
+        ],
+        "graph_selectors": [
+          "lecture->exam",
+          "exam->lecture"
+        ],
+        "modules": [
+          "lecture",
+          "exam"
+        ],
+        "files": [
+          "src/main/java/demo/lecture/LectureService.java",
+          "src/main/java/demo/exam/ExamService.java"
+        ],
+        "analysis_status": "analysed",
+        "details": {}
+      },
+      "locator": null,
+      "frame": "snap:4f2a9c1e7b3d",
+      "finding_key": "cycle.module:exam+lecture",
+      "thinker": "detector.structure",
+      "has_attachment": false
+    }
+  ]
+}

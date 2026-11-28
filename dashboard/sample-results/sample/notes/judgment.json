@@ -1,0 +1,48 @@
+{
+  "kind": "judgment",
+  "notes": [
+    {
+      "id": "n_8293a4b5c6d7e8f9",
+      "kind": "judgment",
+      "schema_version": 1,
+      "level": 3,
+      "summary": "The cycle blocks separate releases of exam. Cut the edge from exam to lecture first.",
+      "subject": [
+        {
+          "type": "module",
+          "ref": "lecture"
+        },
+        {
+          "type": "module",
+          "ref": "exam"
+        }
+      ],
+      "time_model": "state",
+      "valid_from": "2026-11-20T16:42:10Z",
+      "valid_to": null,
+      "recorded_at": "2026-11-28T01:10:00Z",
+      "status": "active",
+      "confidence": 0.78,
+      "payload": {
+        "finding": "n_60718293a4b5c6d7",
+        "verdict": "confirmed",
+        "claim": "The exam module uses the lecture module at three places, and all three read the lecture title.",
+        "impact": "A change in lecture can break exam, so the two modules cannot be released separately.",
+        "action": "Pass the lecture title into exam as a value and remove the three calls.",
+        "confidence": "high",
+        "evidence": [
+          {
+            "note": "n_2c3d4e5f60718293",
+            "quote": "import demo.exam.ExamService;"
+          }
+        ],
+        "model": "llm-large"
+      },
+      "locator": null,
+      "frame": "snap:4f2a9c1e7b3d",
+      "finding_key": "cycle.module:exam+lecture",
+      "thinker": "judge.findings",
+      "has_attachment": false
+    }
+  ]
+}

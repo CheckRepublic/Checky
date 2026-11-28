@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none" stroke-linecap="round" stroke-linejoin="round" role="img" aria-labelledby="title">
+  <title id="title">Checky, calm</title>
+  <path d="M80 78L102 100" stroke="#0f1b33" stroke-width="17"/>
+  <path d="M80 78L102 100" stroke="#fbbf24" stroke-width="10"/>
+  <ellipse cx="41" cy="97.5" rx="9" ry="5" fill="#0284c7" stroke="#0f1b33" stroke-width="3.5"/>
+  <ellipse cx="64" cy="98.5" rx="9" ry="5" fill="#0284c7" stroke="#0f1b33" stroke-width="3.5"/>
+  <ellipse cx="10" cy="62" rx="5.5" ry="9" transform="rotate(14 10 62)" fill="#0284c7" stroke="#0f1b33" stroke-width="3.5"/>
+  <ellipse cx="98" cy="60" rx="5.5" ry="9" transform="rotate(-14 98 60)" fill="#0284c7" stroke="#0f1b33" stroke-width="3.5"/>
+  <circle cx="54" cy="52" r="30" fill="#e0f2fe"/>
+  <circle cx="54" cy="52" r="34" stroke="#0f1b33" stroke-width="16"/>
+  <circle cx="54" cy="52" r="34" stroke="#38bdf8" stroke-width="9"/>
+  <path d="M35.5 41A21.5 21.5 0 0 1 46 32" stroke="#fff" stroke-width="3.5"/>
+  <circle cx="44" cy="49" r="4.2" fill="#0f1b33"/>
+  <circle cx="45.512" cy="47.488" r="1.39" fill="#fff"/>
+  <circle cx="64" cy="49" r="4.2" fill="#0f1b33"/>
+  <circle cx="65.512" cy="47.488" r="1.39" fill="#fff"/>
+  <path d="M46 59.5L52 65.5L63 54" stroke="#0f1b33" stroke-width="3.5"/>
+  <circle cx="36.5" cy="58" r="4" fill="#fb7185" opacity="0.6"/>
+  <circle cx="71.5" cy="58" r="4" fill="#fb7185" opacity="0.6"/>
+</svg>

@@ -1,0 +1,103 @@
+{
+  "kind": "code.dependency_graph",
+  "notes": [
+    {
+      "id": "n_3d4e5f60718293a4",
+      "kind": "code.dependency_graph",
+      "schema_version": 1,
+      "level": 1,
+      "summary": "Dependency graph of head: 212 files, 1,840 references, 4 modules",
+      "subject": [
+        {
+          "type": "repo",
+          "ref": "sample"
+        }
+      ],
+      "time_model": "state",
+      "valid_from": "2026-11-20T16:42:10Z",
+      "valid_to": null,
+      "recorded_at": "2026-11-28T01:10:00Z",
+      "status": "active",
+      "confidence": 1.0,
+      "payload": {
+        "commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+        "modules": [
+          {
+            "name": "lecture",
+            "group": "",
+            "files": 61,
+            "loc": 14820
+          },
+          {
+            "name": "exam",
+            "group": "",
+            "files": 74,
+            "loc": 19340
+          },
+          {
+            "name": "core",
+            "group": "",
+            "files": 52,
+            "loc": 9105
+          },
+          {
+            "name": "web",
+            "group": "",
+            "files": 25,
+            "loc": 4945
+          }
+        ],
+        "module_edges": [
+          {
+            "src": "lecture",
+            "dst": "exam",
+            "weight": 11,
+            "samples": [
+              {
+                "src_file": "src/main/java/demo/lecture/LectureService.java",
+                "dst_file": "src/main/java/demo/exam/ExamService.java",
+                "line": 3
+              }
+            ]
+          },
+          {
+            "src": "exam",
+            "dst": "lecture",
+            "weight": 3,
+            "samples": [
+              {
+                "src_file": "src/main/java/demo/exam/ExamService.java",
+                "dst_file": "src/main/java/demo/lecture/LectureService.java",
+                "line": 18
+              }
+            ]
+          },
+          {
+            "src": "exam",
+            "dst": "core",
+            "weight": 240,
+            "samples": []
+          },
+          {
+            "src": "lecture",
+            "dst": "core",
+            "weight": 198,
+            "samples": []
+          }
+        ],
+        "resolution": {
+          "resolved": 1803,
+          "external": 5210,
+          "unresolved": 37,
+          "heuristic": 112,
+          "rate": 0.98
+        }
+      },
+      "locator": null,
+      "frame": "snap:4f2a9c1e7b3d",
+      "finding_key": null,
+      "thinker": "model.dependencies",
+      "has_attachment": true
+    }
+  ]
+}
