@@ -1,7 +1,7 @@
 {
  "board_kinds": {
   "adr": 2,
-  "answer": 2,
+  "answer": 6,
   "api.spec": 10,
   "api.surface": 4,
   "briefing": 16,
@@ -30,12 +30,12 @@
   "metric.value": 5278,
   "module.map": 1,
   "persona": 4,
-  "question": 2,
+  "question": 6,
   "repo.snapshot": 13,
   "rule": 2,
   "rule.check": 8,
   "scan.finding": 3,
-  "topic": 5
+  "topic": 6
  },
  "cutoff": "2025-03-01",
  "default_ref": "origin/develop",
@@ -196,11 +196,11 @@
    "metric_delta": 5
   }
  },
- "generated_at": "2026-11-28T11:59:07Z",
+ "generated_at": "2026-11-28T12:50:34Z",
  "github": "ls1intum/Artemis",
  "kinds": {
   "adr": 2,
-  "answer": 2,
+  "answer": 6,
   "api.spec": 10,
   "api.surface": 4,
   "briefing": 16,
@@ -227,12 +227,12 @@
   "metric.value": 2800,
   "module.map": 1,
   "persona": 4,
-  "question": 2,
+  "question": 6,
   "repo.snapshot": 13,
   "rule": 2,
   "rule.check": 8,
   "scan.finding": 3,
-  "topic": 5
+  "topic": 6
  },
  "limits": {
   "max_candidates_per_detector": 40
@@ -2856,7 +2856,7 @@
   },
   {
    "cost_usd": 0.006521,
-   "current": true,
+   "current": false,
    "error": null,
    "frame": "repo",
    "frame_key": "repo",
@@ -2873,7 +2873,7 @@
   },
   {
    "cost_usd": 0.005498,
-   "current": true,
+   "current": false,
    "error": null,
    "frame": "t0..head",
    "frame_key": "pair:93eba08f0530..d8fc4519563d",
@@ -2890,7 +2890,7 @@
   },
   {
    "cost_usd": 3.9e-05,
-   "current": true,
+   "current": false,
    "error": null,
    "frame": "pre-13013..post-13013",
    "frame_key": "pair:3c318f8bfe64..f159eb7b90e7",
@@ -2907,7 +2907,7 @@
   },
   {
    "cost_usd": 0.0,
-   "current": true,
+   "current": false,
    "error": null,
    "frame": "t0",
    "frame_key": "snap:93eba08f0530",
@@ -2924,7 +2924,7 @@
   },
   {
    "cost_usd": 0.0,
-   "current": true,
+   "current": false,
    "error": null,
    "frame": "pre-13013",
    "frame_key": "snap:3c318f8bfe64",
@@ -2941,7 +2941,7 @@
   },
   {
    "cost_usd": 0.0,
-   "current": true,
+   "current": false,
    "error": null,
    "frame": "post-13013",
    "frame_key": "snap:f159eb7b90e7",
@@ -2958,7 +2958,7 @@
   },
   {
    "cost_usd": 0.0,
-   "current": true,
+   "current": false,
    "error": null,
    "frame": "head",
    "frame_key": "snap:d8fc4519563d",
@@ -2975,7 +2975,7 @@
   },
   {
    "cost_usd": 5.3e-05,
-   "current": true,
+   "current": false,
    "error": null,
    "frame": "repo",
    "frame_key": "repo",
@@ -3383,7 +3383,7 @@
   },
   {
    "cost_usd": 0.0,
-   "current": true,
+   "current": false,
    "error": null,
    "frame": "t0",
    "frame_key": "snap:93eba08f0530",
@@ -3400,7 +3400,7 @@
   },
   {
    "cost_usd": 0.0,
-   "current": true,
+   "current": false,
    "error": null,
    "frame": "pre-13013",
    "frame_key": "snap:3c318f8bfe64",
@@ -3417,7 +3417,7 @@
   },
   {
    "cost_usd": 0.0,
-   "current": true,
+   "current": false,
    "error": null,
    "frame": "post-13013",
    "frame_key": "snap:f159eb7b90e7",
@@ -3434,7 +3434,7 @@
   },
   {
    "cost_usd": 0.17979,
-   "current": true,
+   "current": false,
    "error": null,
    "frame": "head",
    "frame_key": "snap:d8fc4519563d",
@@ -3502,7 +3502,7 @@
   },
   {
    "cost_usd": 0.0,
-   "current": true,
+   "current": false,
    "error": null,
    "frame": "head",
    "frame_key": "snap:d8fc4519563d",
@@ -3519,7 +3519,7 @@
   },
   {
    "cost_usd": 0.026264,
-   "current": true,
+   "current": false,
    "error": null,
    "frame": "head",
    "frame_key": "snap:d8fc4519563d",
@@ -3536,7 +3536,7 @@
   },
   {
    "cost_usd": 0.004505,
-   "current": true,
+   "current": false,
    "error": null,
    "frame": "repo",
    "frame_key": "repo",
@@ -3544,6 +3544,397 @@
    "model": "claude-haiku-5-5,jev-1.14.0",
    "notes": 2,
    "output_tokens": 3173,
+   "rejected": 0,
+   "rejections": [],
+   "status": "done",
+   "thinker": "answer.agent",
+   "type": "llm",
+   "version": "1.3.11"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": false,
+   "error": null,
+   "frame": "repo",
+   "frame_key": "repo",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 1,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "status": "done",
+   "thinker": "ask.cli",
+   "type": "feeder",
+   "version": "1.0.0"
+  },
+  {
+   "cost_usd": 0.001955,
+   "current": false,
+   "error": null,
+   "frame": "repo",
+   "frame_key": "repo",
+   "input_tokens": 13990,
+   "model": "claude-haiku-5-5,jev-1.14.0",
+   "notes": 3,
+   "output_tokens": 1309,
+   "rejected": 0,
+   "rejections": [],
+   "status": "done",
+   "thinker": "answer.agent",
+   "type": "llm",
+   "version": "1.3.11"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": false,
+   "error": null,
+   "frame": "repo",
+   "frame_key": "repo",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 2,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "status": "done",
+   "thinker": "ask.cli",
+   "type": "feeder",
+   "version": "1.0.0"
+  },
+  {
+   "cost_usd": 0.00192,
+   "current": false,
+   "error": null,
+   "frame": "repo",
+   "frame_key": "repo",
+   "input_tokens": 12788,
+   "model": "claude-haiku-5-5,jev-1.14.0",
+   "notes": 4,
+   "output_tokens": 1477,
+   "rejected": 0,
+   "rejections": [],
+   "status": "done",
+   "thinker": "answer.agent",
+   "type": "llm",
+   "version": "1.3.11"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": false,
+   "error": null,
+   "frame": "repo",
+   "frame_key": "repo",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 3,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "status": "done",
+   "thinker": "ask.cli",
+   "type": "feeder",
+   "version": "1.0.0"
+  },
+  {
+   "cost_usd": 0.0019,
+   "current": false,
+   "error": null,
+   "frame": "repo",
+   "frame_key": "repo",
+   "input_tokens": 10884,
+   "model": "claude-haiku-5-5,jev-1.14.0",
+   "notes": 5,
+   "output_tokens": 1850,
+   "rejected": 0,
+   "rejections": [],
+   "status": "done",
+   "thinker": "answer.agent",
+   "type": "llm",
+   "version": "1.3.11"
+  },
+  {
+   "cost_usd": 0.428372,
+   "current": true,
+   "error": null,
+   "frame": "repo",
+   "frame_key": "repo",
+   "input_tokens": 64423,
+   "model": "claude-opus-5-5",
+   "notes": 2,
+   "output_tokens": 8534,
+   "rejected": 0,
+   "rejections": [],
+   "status": "done",
+   "thinker": "adr.retro",
+   "type": "llm",
+   "version": "1.2.0"
+  },
+  {
+   "cost_usd": 0.00442,
+   "current": true,
+   "error": null,
+   "frame": "t0..head",
+   "frame_key": "pair:93eba08f0530..d8fc4519563d",
+   "input_tokens": 105231,
+   "model": "jev-1.14.0",
+   "notes": 40,
+   "output_tokens": 3951,
+   "rejected": 0,
+   "rejections": [],
+   "status": "done",
+   "thinker": "classify.drift",
+   "type": "decision_model",
+   "version": "2.4.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "frame": "pre-13013..post-13013",
+   "frame_key": "pair:3c318f8bfe64..f159eb7b90e7",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 2,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "status": "done",
+   "thinker": "classify.drift",
+   "type": "decision_model",
+   "version": "2.4.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "frame": "t0",
+   "frame_key": "snap:93eba08f0530",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 42,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "status": "done",
+   "thinker": "detector.rules",
+   "type": "deterministic",
+   "version": "1.1.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "frame": "pre-13013",
+   "frame_key": "snap:3c318f8bfe64",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 4,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "status": "done",
+   "thinker": "detector.rules",
+   "type": "deterministic",
+   "version": "1.1.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "frame": "post-13013",
+   "frame_key": "snap:f159eb7b90e7",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 3,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "status": "done",
+   "thinker": "detector.rules",
+   "type": "deterministic",
+   "version": "1.1.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "frame": "head",
+   "frame_key": "snap:d8fc4519563d",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 3,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "status": "done",
+   "thinker": "detector.rules",
+   "type": "deterministic",
+   "version": "1.1.0"
+  },
+  {
+   "cost_usd": 6e-05,
+   "current": true,
+   "error": null,
+   "frame": "repo",
+   "frame_key": "repo",
+   "input_tokens": 1426,
+   "model": "jev-1.14.0",
+   "notes": 0,
+   "output_tokens": 53,
+   "rejected": 0,
+   "rejections": [],
+   "status": "done",
+   "thinker": "relate.adr",
+   "type": "decision_model",
+   "version": "1.1.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "frame": "t0",
+   "frame_key": "snap:93eba08f0530",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 0,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "status": "done",
+   "thinker": "judge.finding",
+   "type": "llm",
+   "version": "1.2.1"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "frame": "pre-13013",
+   "frame_key": "snap:3c318f8bfe64",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 0,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "status": "done",
+   "thinker": "judge.finding",
+   "type": "llm",
+   "version": "1.2.1"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "frame": "post-13013",
+   "frame_key": "snap:f159eb7b90e7",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 0,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "status": "done",
+   "thinker": "judge.finding",
+   "type": "llm",
+   "version": "1.2.1"
+  },
+  {
+   "cost_usd": 0.562084,
+   "current": true,
+   "error": null,
+   "frame": "head",
+   "frame_key": "snap:d8fc4519563d",
+   "input_tokens": 68736,
+   "model": "claude-opus-5-5",
+   "notes": 10,
+   "output_tokens": 14357,
+   "rejected": 0,
+   "rejections": [],
+   "status": "done",
+   "thinker": "judge.finding",
+   "type": "llm",
+   "version": "1.2.1"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "frame": "head",
+   "frame_key": "snap:d8fc4519563d",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 4,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "status": "done",
+   "thinker": "briefing.persona",
+   "type": "deterministic",
+   "version": "1.2.0"
+  },
+  {
+   "cost_usd": 0.140388,
+   "current": true,
+   "error": null,
+   "frame": "head",
+   "frame_key": "snap:d8fc4519563d",
+   "input_tokens": 9142,
+   "model": "claude-opus-5-5",
+   "notes": 6,
+   "output_tokens": 5191,
+   "rejected": 0,
+   "rejections": [],
+   "status": "done",
+   "thinker": "topic.cluster",
+   "type": "llm",
+   "version": "1.3.0"
+  },
+  {
+   "cost_usd": 0.403657,
+   "current": false,
+   "error": null,
+   "frame": "repo",
+   "frame_key": "repo",
+   "input_tokens": 57461,
+   "model": "claude-opus-5-5,jev-1.14.0",
+   "notes": 5,
+   "output_tokens": 9531,
+   "rejected": 0,
+   "rejections": [],
+   "status": "done",
+   "thinker": "answer.agent",
+   "type": "llm",
+   "version": "1.3.11"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "frame": "repo",
+   "frame_key": "repo",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 4,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "status": "done",
+   "thinker": "ask.cli",
+   "type": "feeder",
+   "version": "1.0.0"
+  },
+  {
+   "cost_usd": 0.078675,
+   "current": true,
+   "error": null,
+   "frame": "repo",
+   "frame_key": "repo",
+   "input_tokens": 12656,
+   "model": "claude-opus-5-5,jev-1.14.0",
+   "notes": 6,
+   "output_tokens": 1787,
    "rejected": 0,
    "rejections": [],
    "status": "done",
@@ -3654,10 +4045,22 @@
     "runs": 1
    },
    "claude-haiku-5-5,jev-1.14.0": {
-    "cost_usd": 0.004505,
-    "input_tokens": 30464,
-    "output_tokens": 3173,
-    "runs": 1
+    "cost_usd": 0.01028,
+    "input_tokens": 68126,
+    "output_tokens": 7809,
+    "runs": 4
+   },
+   "claude-opus-5-5": {
+    "cost_usd": 1.130844,
+    "input_tokens": 142301,
+    "output_tokens": 28082,
+    "runs": 3
+   },
+   "claude-opus-5-5,jev-1.14.0": {
+    "cost_usd": 0.482332,
+    "input_tokens": 70117,
+    "output_tokens": 11318,
+    "runs": 2
    },
    "claude-sonnet-5-5": {
     "cost_usd": 0.206054,
@@ -3666,26 +4069,32 @@
     "runs": 2
    },
    "jev-1.14.0": {
-    "cost_usd": 0.006872,
-    "input_tokens": 163630,
-    "output_tokens": 6582,
-    "runs": 4
+    "cost_usd": 0.011352,
+    "input_tokens": 270287,
+    "output_tokens": 10586,
+    "runs": 6
    }
   },
   "by_thinker": {
    "adr.retro": {
-    "cost_usd": 0.006521,
-    "input_tokens": 44690,
-    "output_tokens": 4105,
-    "runs": 1
+    "cost_usd": 0.434893,
+    "input_tokens": 109113,
+    "output_tokens": 12639,
+    "runs": 2
    },
    "answer.agent": {
-    "cost_usd": 0.004505,
-    "input_tokens": 30464,
-    "output_tokens": 3173,
-    "runs": 1
+    "cost_usd": 0.492612,
+    "input_tokens": 138243,
+    "output_tokens": 19127,
+    "runs": 6
    },
    "api.surface": {
+    "cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "runs": 4
+   },
+   "ask.cli": {
     "cost_usd": 0.0,
     "input_tokens": 0,
     "output_tokens": 0,
@@ -3695,13 +4104,13 @@
     "cost_usd": 0.0,
     "input_tokens": 0,
     "output_tokens": 0,
-    "runs": 4
+    "runs": 5
    },
    "classify.drift": {
-    "cost_usd": 0.005537,
-    "input_tokens": 131845,
-    "output_tokens": 5129,
-    "runs": 2
+    "cost_usd": 0.009957,
+    "input_tokens": 237076,
+    "output_tokens": 9080,
+    "runs": 4
    },
    "cohort.ai": {
     "cost_usd": 0.0,
@@ -3725,7 +4134,7 @@
     "cost_usd": 0.0,
     "input_tokens": 0,
     "output_tokens": 0,
-    "runs": 4
+    "runs": 8
    },
    "detector.structure": {
     "cost_usd": 0.0,
@@ -3806,10 +4215,10 @@
     "runs": 4
    },
    "judge.finding": {
-    "cost_usd": 0.17979,
-    "input_tokens": 69045,
-    "output_tokens": 4170,
-    "runs": 4
+    "cost_usd": 0.741874,
+    "input_tokens": 137781,
+    "output_tokens": 18527,
+    "runs": 8
    },
    "link.change": {
     "cost_usd": 0.0,
@@ -3842,10 +4251,10 @@
     "runs": 4
    },
    "relate.adr": {
-    "cost_usd": 5.3e-05,
-    "input_tokens": 1263,
-    "output_tokens": 53,
-    "runs": 1
+    "cost_usd": 0.000113,
+    "input_tokens": 2689,
+    "output_tokens": 106,
+    "runs": 2
    },
    "resolve.imports": {
     "cost_usd": 0.0,
@@ -3866,10 +4275,10 @@
     "runs": 4
    },
    "topic.cluster": {
-    "cost_usd": 0.026264,
-    "input_tokens": 3447,
-    "output_tokens": 1937,
-    "runs": 1
+    "cost_usd": 0.166652,
+    "input_tokens": 12589,
+    "output_tokens": 7128,
+    "runs": 2
    },
    "triage.finding": {
     "cost_usd": 0.001282,
@@ -3878,14 +4287,14 @@
     "runs": 4
    }
   },
-  "cost_usd": 0.223952,
-  "input_tokens": 311276,
-  "output_tokens": 19967
+  "cost_usd": 1.847383,
+  "input_tokens": 668013,
+  "output_tokens": 68007
  },
  "usage_analysis": {
-  "cost_usd": 0.223952,
-  "input_tokens": 311276,
-  "output_tokens": 19967,
-  "runs": 147
+  "cost_usd": 1.215281,
+  "input_tokens": 292136,
+  "output_tokens": 35273,
+  "runs": 148
  }
 }
