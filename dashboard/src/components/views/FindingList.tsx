@@ -1,24 +1,14 @@
-import type { ReactNode } from "react";
-
 import { AppLink } from "@/components/AppLink";
 import { Chip } from "@/components/Chip";
 import { NoteLink } from "@/components/NoteLink";
-import { LabelChip, RESULT_LINK, ResultAction } from "@/components/ResultCard";
+import { LabelChip } from "@/components/ResultCard";
 import { RankNumeral, ScoreBadge } from "@/components/ScoreBadge";
 import { getManifest } from "@/lib/board";
 import { FACTORS, getFindingsById, type Finding } from "@/lib/findings";
-import { findingHref, mapHref, moduleHref } from "@/lib/links";
+import { findingHref, moduleHref } from "@/lib/links";
 import { num, str } from "@/lib/payload";
 import type { Note } from "@/lib/types";
 import { cn } from "@/lib/utils";
-
-/** A label for some findings of the list, for example the ones the briefing names as fix first. */
-export interface FindingLabel {
-  /** Ids of ranked notes or of candidates. */
-  ids: ReadonlySet<string>;
-  label: string;
-  tip?: ReactNode;
-}
 
 interface FindingListProps {
   repo: string;
@@ -28,12 +18,6 @@ interface FindingListProps {
   persona?: string;
   /** Only answers can show their historical evidence. */
   replaced?: ReadonlyMap<string, Note>;
-  /**
-   * "cards" gives every finding its own card with its actions, for a page whose main content is the list.
-   * "rows" (default) is for a list inside a panel or an answer, where cards in a card would be too heavy.
-   */
-  layout?: "rows" | "cards";
-  label?: FindingLabel;
 }
 
 const MAX_MODULES = 4;
@@ -42,11 +26,8 @@ const MAX_FILES = 3;
 const baseName = (path: string): string => path.split("/").at(-1) ?? path;
 
 // Two columns on a phone (rank, text) with the score in a row of its own under the text, three from md on.
-const GRID = "grid grid-cols-[2.25rem_minmax(0,1fr)] items-start gap-x-4 gap-y-3 md:grid-cols-[2.25rem_minmax(0,1fr)_max-content]";
-const ITEM = {
-  rows: cn(GRID, "px-5 py-4 transition-colors hover:bg-row-hover"),
-  cards: cn(GRID, "rounded-lg bg-card p-4 shadow-card"),
-};
+const ITEM =
+  "grid grid-cols-[2.25rem_minmax(0,1fr)] items-start gap-x-4 gap-y-3 px-5 py-4 transition-colors hover:bg-row-hover md:grid-cols-[2.25rem_minmax(0,1fr)_max-content]";
 const TITLE = "text-base leading-snug font-semibold text-foreground [overflow-wrap:anywhere] no-underline hover:text-primary hover:underline underline-offset-2";
 const NA = "w-9 pt-1 text-right font-mono text-xs text-faint";
 
@@ -72,22 +53,11 @@ function scoreTitle(finding: Finding): string {
   return ["score = severity × reach × activity × confidence", ...factors].join("\n");
 }
 
-function labelled(label: FindingLabel | undefined, finding: Finding): boolean {
-  if (!label) return false;
-  return [finding.id, finding.ranked?.id, finding.candidate?.id, finding.detailOmitted?.id].some((id) => id !== undefined && label.ids.has(id));
-}
-
-function Row({ repo, finding, showFiles, snapshot, layout, label }: { repo: string; finding: Finding; showFiles: boolean; snapshot?: string; layout: "rows" | "cards"; label?: FindingLabel }) {
+function Row({ repo, finding, showFiles, snapshot }: { repo: string; finding: Finding; showFiles: boolean; snapshot?: string }) {
   const claim = finding.judgment ? (typeof finding.judgment.payload.claim === "string" ? finding.judgment.payload.claim : finding.judgment.summary) : "";
   const unranked = finding.notAnalysed || finding.rank === null;
   const noteId = (finding.ranked ?? finding.candidate)?.id ?? finding.id;
-  const cards = layout === "cards";
   const chips = [
-    labelled(label, finding) && label ? (
-      <LabelChip key="label" tip={label.tip}>
-        {label.label}
-      </LabelChip>
-    ) : null,
     finding.newSince ? (
       <LabelChip key="new" tone="neutral" title={`No finding with this key existed at ${finding.newSince}.`}>
         new since {finding.newSince}
@@ -100,7 +70,7 @@ function Row({ repo, finding, showFiles, snapshot, layout, label }: { repo: stri
     ) : null,
   ].filter(Boolean);
   return (
-    <li className={ITEM[layout]}>
+    <li className={ITEM}>
       {unranked ? (
         <span className={NA} title={finding.notAnalysed ? "Not analysed, so it has no rank" : "This finding has no rank"}>
           n/a
@@ -170,7 +140,7 @@ function Row({ repo, finding, showFiles, snapshot, layout, label }: { repo: stri
             <NoteLink
               repo={repo}
               id={finding.judgment.id}
-              className={cn("min-w-0 text-muted-foreground no-underline hover:text-primary hover:underline", cards ? "line-clamp-2" : "truncate")}
+              className="min-w-0 truncate text-muted-foreground no-underline hover:text-primary hover:underline"
               title="Open the judgment note with its trace"
             >
               {claim}
@@ -180,7 +150,7 @@ function Row({ repo, finding, showFiles, snapshot, layout, label }: { repo: stri
       </div>
 
       {/* On a phone the score sits right aligned under the text, like the price on a Check24 card. */}
-      <div className={cn("col-span-2 flex justify-end md:col-span-1 md:col-start-3 md:row-start-1", cards && "col-start-1 row-start-2")}>
+      <div className="col-span-2 flex justify-end md:col-span-1 md:col-start-3 md:row-start-1">
         {finding.notAnalysed || finding.score === null ? (
           <span className="text-sm text-faint">no score</span>
         ) : (
@@ -190,22 +160,6 @@ function Row({ repo, finding, showFiles, snapshot, layout, label }: { repo: stri
           </span>
         )}
       </div>
-
-      {/* The link and the button share a grid row with explicit places, so on a phone the link can sit
-          left of the score and the button take a full row, while on a desktop both form the card's foot. */}
-      {cards && finding.modules.length > 0 ? (
-        <AppLink
-          href={mapHref(repo, { snapshot, highlight: finding.modules })}
-          className={cn(RESULT_LINK, "col-span-2 col-start-1 row-start-2 self-end justify-self-start md:col-span-1 md:col-start-2 md:self-center")}
-        >
-          Show in graph
-        </AppLink>
-      ) : null}
-      {cards ? (
-        <ResultAction href={findingHref(repo, finding.id)} className="col-span-2 col-start-1 row-start-3 md:col-start-2 md:row-start-2 md:justify-self-end">
-          Show evidence
-        </ResultAction>
-      ) : null}
     </li>
   );
 }
@@ -214,7 +168,7 @@ function Row({ repo, finding, showFiles, snapshot, layout, label }: { repo: stri
  * Findings in a fixed order: rank, title, detector, category, the score (its four factors on hover),
  * modules and files, and the claim of the model when a judgment exists. Each row opens the finding page.
  */
-export async function FindingList({ repo, notes, persona, replaced, layout = "rows", label }: FindingListProps) {
+export async function FindingList({ repo, notes, persona, replaced }: FindingListProps) {
   const [findings, manifest] = await Promise.all([getFindingsById(repo, notes), getManifest(repo)]);
   const byId = new Map<string, Finding>();
   for (const finding of findings) {
@@ -231,7 +185,7 @@ export async function FindingList({ repo, notes, persona, replaced, layout = "ro
       seen.add(id);
       // scripts/test-ask.mjs matches this shape: the note link <a> directly followed by a <div> whose first child is the "replaced" chip.
       return (
-        <li key={id} className={ITEM[layout]}>
+        <li key={id} className={ITEM}>
           <span className={NA}>{num(earlier.payload.rank) ?? "n/a"}</span>
           <div className="flex min-w-0 flex-col gap-2">
             <NoteLink repo={repo} id={id} className={cn(TITLE, "text-muted-foreground")}>
@@ -247,8 +201,8 @@ export async function FindingList({ repo, notes, persona, replaced, layout = "ro
     const finding = byId.get(id);
     if (!finding || seen.has(finding.id)) return null;
     seen.add(finding.id);
-    return <Row key={finding.id} repo={repo} finding={finding} showFiles={showFiles} snapshot={labelOf(frames, finding)} layout={layout} label={label} />;
+    return <Row key={finding.id} repo={repo} finding={finding} showFiles={showFiles} snapshot={labelOf(frames, finding)} />;
   });
   if (!rows.some(Boolean)) return <p className="px-5 py-4 text-sm text-muted-foreground">No finding in this list.</p>;
-  return <ol className={cn("m-0 flex list-none flex-col p-0", layout === "cards" ? "gap-4" : "divide-y divide-border")}>{rows}</ol>;
+  return <ol className="m-0 flex list-none flex-col divide-y divide-border p-0">{rows}</ol>;
 }

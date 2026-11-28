@@ -1,4 +1,3 @@
-import { ArrowDownWideNarrow, TriangleAlert, X } from "lucide-react";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
@@ -7,32 +6,31 @@ import { EmptyState } from "@/components/EmptyState";
 import { HashTabs, type HashTab } from "@/components/HashTabs";
 import { InfoTip } from "@/components/InfoTip";
 import { PageHeader } from "@/components/PageHeader";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem } from "@/components/ui/pagination";
-import { FilterSidebar, type FilterGroup } from "@/components/views/FilterSidebar";
-import { FindingList, type FindingLabel } from "@/components/views/FindingList";
-import { ParamSelect } from "@/components/views/ParamSelect";
 import { SnapshotSwitch } from "@/components/views/SnapshotSwitch";
 import { getManifest, getNotes } from "@/lib/board";
+import { categoryName, detectorName } from "@/lib/detectors";
 import { compareFindings, findingsAnalysed, getFindings, type Finding } from "@/lib/findings";
 import { findingHref, findingsHref } from "@/lib/links";
-import { parsePersona, personaInfo, type Persona } from "@/lib/persona";
+import { parsePersona, personaInfo, withPersona, type Persona } from "@/lib/persona";
 import { SNAPSHOT_PARAM, firstParam } from "@/lib/snapshots";
 import type { Snapshot } from "@/lib/types";
 
+import { BAND_PARAM, RANGE_PARAM, bandCounts, bandId, bandRangeLabel, distributionSentence, inRange, parseBand, parseRange, rangeLabel, rangeParam, reaches } from "./bands";
+import { FilterRow, type ActiveFilter, type FilterGroup } from "./FilterRow";
+import { GoneList, NotAnalysedList, UnrankedList } from "./OtherLists";
+import { Paging } from "./Paging";
+import { ResultList, type FindingLabel } from "./ResultList";
+import { ScoreChart } from "./ScoreChart";
+
 export const metadata: Metadata = { title: "Findings" };
 
-/** Rows of one page. A large repo has several hundred findings, and a page sends only the rows it shows. */
+/** Cards of one page. A large repo has several hundred findings, and a page sends only the cards it shows. */
 const PAGE = 50;
-/** Findings that are gone, shown as full rows. The rest is one line each. */
-const GONE_OPEN = 10;
-/** Modules listed in the filter column before "Show more". */
-const MODULES_OPEN = 8;
 /** The briefing view shows at most this many fix-first findings, so the label marks no more. */
 const MAX_FIX_FIRST = 10;
+/** The value of the param "new" that keeps only the findings new since the earlier snapshot. */
+const NEW_ONLY = "1";
 
 type FilterParam = "detector" | "category" | "module";
 const VALUES: Record<FilterParam, (finding: Finding) => string[]> = {
@@ -49,18 +47,6 @@ function countBy(findings: readonly Finding[], key: (finding: Finding) => string
     }
   }
   return counts;
-}
-
-/** Page numbers to show: the first, the last and two around the current one, with null for a gap. */
-function pageWindow(page: number, pages: number): (number | null)[] {
-  const wanted = [...new Set([1, page - 1, page, page + 1, pages])].filter((n) => n >= 1 && n <= pages).sort((a, b) => a - b);
-  const out: (number | null)[] = [];
-  for (const n of wanted) {
-    const last = out.at(-1);
-    if (typeof last === "number" && n - last > 1) out.push(n - last === 2 ? last + 1 : null);
-    out.push(n);
-  }
-  return out;
 }
 
 /**
@@ -96,10 +82,6 @@ async function fixFirstLabel(repo: string, persona: Persona, snapshot: Snapshot 
   };
 }
 
-function Caption({ children }: { children: ReactNode }) {
-  return <p className="flex items-center gap-1 text-sm text-muted-foreground">{children}</p>;
-}
-
 export default async function FindingsPage(props: PageProps<"/[repo]/findings">) {
   const [{ repo }, search] = await Promise.all([props.params, props.searchParams]);
   const [manifest, findings, comparison] = await Promise.all([
@@ -115,82 +97,105 @@ export default async function FindingsPage(props: PageProps<"/[repo]/findings">)
     category: firstParam(search.category) ?? "",
     module: firstParam(search.module) ?? "",
   };
+  // The page opens on every band: the map, the briefing and the decisions page link here with a module or a
+  // detector and expect all of its findings. A band is one click on the chart.
+  // A free range from a drag on the chart wins over a band; old band links carry no range and keep working.
+  const range = parseRange(firstParam(search[RANGE_PARAM]));
+  const band = range ? null : parseBand(firstParam(search[BAND_PARAM]));
+  // Without a comparison there is nothing to be new against, so the param is ignored rather than emptying the list.
+  const onlyNew = comparison !== null && firstParam(search.new) === NEW_ONLY;
   const pageParam = Number(firstParam(search.page));
 
   const total = findings.ranked.length + findings.notAnalysed.length + findings.unranked.length;
-  const snapshotParam = firstParam(search[SNAPSHOT_PARAM]) ? snapshot?.label : undefined;
-  const base = { snapshot: snapshotParam };
-  const hrefFor = (snapshotLabel: string) => findingsHref(repo, { snapshot: snapshotLabel, detector: chosen.detector || undefined, category: chosen.category || undefined, module: chosen.module || undefined });
-  /** The page with one filter changed. A new filter starts again at page 1. */
-  const filterHref = (param: FilterParam, value: string) =>
-    findingsHref(repo, {
-      ...base,
-      detector: (param === "detector" ? value : chosen.detector) || undefined,
-      category: (param === "category" ? value : chosen.category) || undefined,
-      module: (param === "module" ? value : chosen.module) || undefined,
-    });
+  const frames = new Map((manifest?.snapshots ?? []).map((entry) => [entry.frame, entry.label]));
+  const snapshotOf = (finding: Finding) => frames.get(finding.frame);
+
+  const current = {
+    snapshot: firstParam(search[SNAPSHOT_PARAM]) ? snapshot?.label : undefined,
+    detector: chosen.detector || undefined,
+    category: chosen.category || undefined,
+    module: chosen.module || undefined,
+    band: band ? bandId(band) : undefined,
+    score: range ? rangeParam(range) : undefined,
+    new: onlyNew ? NEW_ONLY : undefined,
+  };
+  /** The page with some params changed. Any change starts again at page 1. */
+  const href = (change: Partial<typeof current> = {}) => findingsHref(repo, { ...current, ...change });
+  const hrefFor = (snapshotLabel: string) => href({ snapshot: snapshotLabel });
+  const clearHref = findingsHref(repo, { snapshot: current.snapshot });
 
   const matchesExcept = (finding: Finding, skip?: FilterParam) =>
     (Object.keys(VALUES) as FilterParam[]).every((param) => param === skip || chosen[param] === "" || VALUES[param](finding).includes(chosen[param]));
   const matches = (finding: Finding) => matchesExcept(finding);
-  const ranked = findings.ranked.filter(matches);
+  const inScores = (finding: Finding) => (range ? inRange(finding.score, range) : reaches(finding.score, band));
+  const isNew = (finding: Finding) => comparison !== null && finding.newSince === comparison.earlier.label;
+  // The band and "new" only apply to the ranked list: the other lists have no score of this snapshot and no mark.
+  const rankedSlice = findings.ranked.filter((finding) => inScores(finding) && (!onlyNew || isNew(finding)));
+  const ranked = rankedSlice.filter(matches);
   const unranked = findings.unranked.filter(matches);
   const notAnalysed = findings.notAnalysed.filter(matches);
+  const gone = comparison ? comparison.gone.filter(matches) : [];
   const pages = Math.max(1, Math.ceil(ranked.length / PAGE));
   const page = Number.isInteger(pageParam) && pageParam >= 1 ? Math.min(pageParam, pages) : 1;
   const shown = ranked.slice((page - 1) * PAGE, page * PAGE);
-  const pageHref = (number: number) =>
-    findingsHref(repo, {
-      ...base,
-      detector: chosen.detector || undefined,
-      category: chosen.category || undefined,
-      module: chosen.module || undefined,
-      page: number > 1 ? String(number) : undefined,
-    });
-  const filtered = chosen.detector !== "" || chosen.category !== "" || chosen.module !== "";
-  // The same filters apply to what changed against the earlier snapshot of the comparison.
-  const fresh = comparison ? comparison.fresh.filter(matches) : [];
-  const gone = comparison ? comparison.gone.filter(matches) : [];
+  const filtered = chosen.detector !== "" || chosen.category !== "" || chosen.module !== "" || onlyNew;
 
   // Every list of the page is filtered, so the counts cover all of them. A snapshot without findings
   // still has the gone ones of the comparison to filter.
   const pool = total > 0 ? [...findings.ranked, ...findings.unranked, ...findings.notAnalysed] : (comparison?.gone ?? []);
-  const detectorCount = new Set(findings.ranked.map((finding) => finding.detector).filter(Boolean)).size;
-  const clearHref = findingsHref(repo, base);
+  const listed = total > 0 ? [...rankedSlice, ...findings.unranked, ...findings.notAnalysed] : pool;
 
-  // An option lists its count among the findings that pass the other two filters, so a number says
-  // what the click will show. The options themselves come from the whole snapshot and do not jump around.
-  const group = (param: FilterParam, name: string, tip: ReactNode, format: (value: string) => string = (value) => value): FilterGroup => {
+  // An option lists its count among the findings that pass the other filters, so a number says what the
+  // click will show. The options themselves come from the whole snapshot and do not jump around.
+  const group = (param: FilterParam, name: string, tip: ReactNode, format: (value: string) => string): FilterGroup => {
     const everywhere = countBy(pool, VALUES[param]);
-    const here = countBy(
-      pool.filter((finding) => matchesExcept(finding, param)),
-      VALUES[param],
-    );
+    const passing = listed.filter((finding) => matchesExcept(finding, param));
+    const here = countBy(passing, VALUES[param]);
     const values = [...everywhere.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([value]) => value);
     return {
       param,
       label: name,
       tip,
       value: chosen[param],
-      cap: param === "module" ? MODULES_OPEN + 1 : undefined,
       options: [
-        { value: "", label: "All", count: pool.filter((finding) => matchesExcept(finding, param)).length, href: filterHref(param, "") },
-        ...values.map((value) => ({ value, label: format(value), count: here.get(value) ?? 0, href: filterHref(param, value) })),
+        { value: "", label: "All", count: passing.length, href: href({ [param]: undefined }) },
+        ...values.map((value) => ({ value, label: format(value), count: here.get(value) ?? 0, href: href({ [param]: value }) })),
       ],
     };
   };
-  const groups =
+  const groups: FilterGroup[] =
     pool.length > 0
       ? [
-          group("detector", "Detector", "The deterministic check that found it. No model takes part in finding or ordering."),
-          group("category", "Category", "The kind of risk the detector reports.", (value) => value.replace(/_/g, " ")),
-          group("module", "Module", "A finding counts for every module it names."),
+          group("detector", "Detector", "The deterministic check that found it. No model takes part in finding or ordering.", detectorName),
+          group("category", "Category", "The kind of risk the detector reports.", categoryName),
+          group("module", "Module", "A finding counts for every module it names.", (value) => value),
         ]
       : [];
+  if (comparison && total > 0) {
+    const withoutNew = [...findings.ranked.filter(inScores), ...findings.unranked, ...findings.notAnalysed].filter(matches);
+    groups.push({
+      param: "new",
+      label: `New since ${comparison.earlier.label}`,
+      tip: `${comparison.fresh.length} new and ${comparison.gone.length} gone since ${comparison.earlier.label}. A finding counts as the same when its detector and its subjects are the same.`,
+      value: onlyNew ? NEW_ONLY : "",
+      options: [
+        { value: "", label: "All", count: withoutNew.length, href: href({ new: undefined }) },
+        { value: NEW_ONLY, label: `New since ${comparison.earlier.label}`, count: withoutNew.filter(isNew).length, href: href({ new: NEW_ONLY }) },
+      ],
+    });
+  }
+
+  const active: ActiveFilter[] = [
+    ...(band ? [{ label: `Score: ${bandRangeLabel(band)}`, removeHref: href({ band: undefined }) }] : []),
+    ...(range ? [{ label: `Score: ${rangeLabel(range)}`, removeHref: href({ score: undefined }) }] : []),
+    ...(chosen.detector ? [{ label: `Detector: ${detectorName(chosen.detector)}`, removeHref: href({ detector: undefined }) }] : []),
+    ...(chosen.category ? [{ label: `Category: ${categoryName(chosen.category)}`, removeHref: href({ category: undefined }) }] : []),
+    ...(chosen.module ? [{ label: `Module: ${chosen.module}`, removeHref: href({ module: undefined }) }] : []),
+    ...(onlyNew && comparison ? [{ label: `New since ${comparison.earlier.label}`, removeHref: href({ new: undefined }) }] : []),
+  ];
 
   const sortNote = (
-    <span className="inline-flex h-9 shrink-0 items-center gap-1.5 self-start rounded-full border border-border bg-card pr-1.5 pl-3 text-xs whitespace-nowrap text-foreground">
-      <ArrowDownWideNarrow className="size-4 text-muted-foreground" aria-hidden="true" />
+    <span className="inline-flex items-center gap-1 text-[13px] whitespace-nowrap text-muted-foreground">
       Sorted by score
       <InfoTip label="How the order is made">
         score = severity × reach × activity × confidence, each factor between 0 and 1, from config/ranking.yaml. Ties go to the higher severity. No model takes part in the
@@ -199,209 +204,45 @@ export default async function FindingsPage(props: PageProps<"/[repo]/findings">)
     </span>
   );
 
-  const summary =
-    total > 0 ? (
-      <p className="text-base text-foreground">
-        {filtered ? (
-          <>
-            <b className="tabular-nums">{ranked.length}</b> of {findings.ranked.length} ranked findings match these filters
-          </>
-        ) : (
-          <>
-            <b className="tabular-nums">{findings.ranked.length}</b> ranked findings from <b className="tabular-nums">{detectorCount}</b> {detectorCount === 1 ? "detector" : "detectors"}
-            {findings.notAnalysed.length > 0 ? (
-              <>
-                , <b className="tabular-nums">{findings.notAnalysed.length}</b> not analysed
-              </>
-            ) : null}
-          </>
-        )}
-        {comparison ? (
-          <>
-            {" "}
-            - <b className="tabular-nums">{fresh.length}</b> new and{" "}
-            {gone.length > 0 ? (
-              <a href="#gone" className="text-primary hover:underline">
-                <b className="tabular-nums">{gone.length}</b> gone
-              </a>
-            ) : (
-              <>
-                <b className="tabular-nums">0</b> gone
-              </>
-            )}{" "}
-            since {comparison.earlier.label}
-            <InfoTip label="How findings are compared" className="ml-0.5">
-              A finding counts as the same when its detector and its subjects are the same.
-            </InfoTip>{" "}
-            <AppLink href={hrefFor(comparison.earlier.label)} scroll={false} className="text-primary no-underline hover:underline">
-              Show {comparison.earlier.label}
+  const rankedContent =
+    ranked.length === 0 ? (
+      <EmptyState
+        title="No ranked finding matches these filters"
+        mood="calm"
+        action={
+          <Button asChild variant="outline" size="sm">
+            <AppLink href={clearHref} scroll={false}>
+              Clear filters
             </AppLink>
-          </>
-        ) : null}
-      </p>
-    ) : comparison && gone.length > 0 ? (
-      <p className="text-base text-foreground">
-        <b className="tabular-nums">{gone.length}</b> findings of {comparison.earlier.label} are gone
-      </p>
-    ) : null;
-
-  const pagination =
-    pages > 1 ? (
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="text-sm text-muted-foreground tabular-nums">
-          Ranks {(page - 1) * PAGE + 1} to {(page - 1) * PAGE + shown.length} of {ranked.length}
-        </span>
-        <Pagination aria-label="Pages of the ranked findings" className="mx-0 w-auto">
-          <PaginationContent>
-            {page > 1 ? (
-              <PaginationItem>
-                <Button asChild variant="ghost" size="sm">
-                  <AppLink href={pageHref(page - 1)} scroll={false} aria-label="Previous page">
-                    Previous
-                  </AppLink>
-                </Button>
-              </PaginationItem>
-            ) : null}
-            {pageWindow(page, pages).map((number, index) =>
-              number === null ? (
-                <PaginationItem key={`gap-${index}`}>
-                  <PaginationEllipsis />
-                </PaginationItem>
-              ) : (
-                <PaginationItem key={number}>
-                  <Button asChild variant={number === page ? "outline" : "ghost"} size="icon-sm">
-                    <AppLink href={pageHref(number)} scroll={false} aria-current={number === page ? "page" : undefined} className="tabular-nums">
-                      {number}
-                    </AppLink>
-                  </Button>
-                </PaginationItem>
-              ),
-            )}
-            {page < pages ? (
-              <PaginationItem>
-                <Button asChild variant="ghost" size="sm">
-                  <AppLink href={pageHref(page + 1)} scroll={false} aria-label="Next page">
-                    Next
-                  </AppLink>
-                </Button>
-              </PaginationItem>
-            ) : null}
-          </PaginationContent>
-        </Pagination>
+          </Button>
+        }
+      >
+        <p>{findings.ranked.length} ranked findings exist for this snapshot.</p>
+      </EmptyState>
+    ) : (
+      <div className="flex flex-col gap-4">
+        <ResultList repo={repo} findings={shown} persona={persona} snapshotOf={snapshotOf} label={label} primaryFirst />
+        <Paging page={page} pages={pages} from={(page - 1) * PAGE + 1} to={(page - 1) * PAGE + shown.length} total={ranked.length} hrefFor={(number) => findingsHref(repo, { ...current, page: number > 1 ? String(number) : undefined })} />
       </div>
-    ) : null;
+    );
 
-  const rankedTab: HashTab | null =
-    total > 0
-      ? {
-          value: "ranked",
-          label: "Ranked",
-          count: ranked.length,
-          content:
-            ranked.length === 0 ? (
-              <EmptyState
-                title="No ranked finding matches these filters"
-                mood="calm"
-                action={
-                  <Button asChild variant="outline" size="sm">
-                    <AppLink href={clearHref} scroll={false}>
-                      Clear filters
-                    </AppLink>
-                  </Button>
-                }
-              >
-                <p>{findings.ranked.length} ranked findings exist for this snapshot.</p>
-              </EmptyState>
-            ) : (
-              <div className="flex flex-col gap-4">
-                <FindingList repo={repo} notes={shown.map((finding) => finding.id)} persona={persona} layout="cards" label={label} />
-                {pagination}
-              </div>
-            ),
-        }
-      : null;
-
-  const goneTab: HashTab | null =
-    comparison && gone.length > 0
-      ? {
-          value: "gone",
-          label: "Gone",
-          count: gone.length,
-          content: (
-            <div className="flex flex-col gap-4">
-              <Caption>
-                Findings of {comparison.earlier.label} that {snapshot?.label ?? "this snapshot"} no longer has, with their rank at {comparison.earlier.label}
-                <InfoTip label="When a finding counts as gone">
-                  A finding counts as gone only when its detector checked this snapshot in full. A detector at its limit of findings per snapshot may still have it, so its findings
-                  are not listed here.
-                </InfoTip>
-              </Caption>
-              <FindingList repo={repo} notes={gone.slice(0, GONE_OPEN).map((finding) => finding.id)} persona={persona} layout="cards" />
-              {gone.length > GONE_OPEN ? (
-                <Card className="gap-0 py-0">
-                  <Collapsible>
-                    <CollapsibleTrigger asChild>
-                      <Button variant="link" size="sm" className="mx-4 my-2">
-                        Show {gone.length - GONE_OPEN} more
-                      </Button>
-                    </CollapsibleTrigger>
-                    <CollapsibleContent>
-                      <ol className="m-0 flex list-none flex-col gap-1 px-4 pt-1 pb-4 text-sm">
-                        {gone.slice(GONE_OPEN).map((finding) => (
-                          <li key={finding.id} className="grid grid-cols-[2.25rem_minmax(0,1fr)_max-content] items-baseline gap-4">
-                            <span className="text-right font-mono text-muted-foreground tabular-nums">{finding.rank ?? "n/a"}</span>
-                            <AppLink href={findingHref(repo, finding.id)} className="text-foreground [overflow-wrap:anywhere] hover:text-primary">
-                              {finding.title}
-                            </AppLink>
-                            <span className="text-xs text-faint">{finding.detector}</span>
-                          </li>
-                        ))}
-                      </ol>
-                    </CollapsibleContent>
-                  </Collapsible>
-                </Card>
-              ) : null}
-            </div>
-          ),
-        }
-      : null;
-
-  const unrankedTab: HashTab | null =
-    unranked.length > 0
-      ? {
-          value: "unranked",
-          label: "Without rank",
-          count: unranked.length,
-          content: (
-            <div className="flex flex-col gap-4">
-              <Caption>Candidates that the ranking did not place</Caption>
-              <FindingList repo={repo} notes={unranked.map((finding) => finding.id)} persona={persona} layout="cards" />
-            </div>
-          ),
-        }
-      : null;
-
-  const notAnalysedTab: HashTab | null =
-    notAnalysed.length > 0
-      ? {
-          value: "not-analysed",
-          label: "Not analysed",
-          count: notAnalysed.length,
-          content: (
-            <div className="flex flex-col gap-4">
-              <Alert variant="warning" role="note">
-                <TriangleAlert aria-hidden="true" />
-                <AlertDescription className="text-foreground">
-                  A source was missing for these entries. They are not findings about the code, and they do not mean that there is no problem.
-                </AlertDescription>
-              </Alert>
-              <FindingList repo={repo} notes={notAnalysed.map((finding) => finding.id)} persona={persona} layout="cards" />
-            </div>
-          ),
-        }
-      : null;
-
-  const tabs = [rankedTab, goneTab, unrankedTab, notAnalysedTab].filter((tab): tab is HashTab => tab !== null);
+  const tabs: HashTab[] = [
+    ...(total > 0 ? [{ value: "ranked", label: "Ranked", count: ranked.length, content: rankedContent }] : []),
+    ...(comparison && gone.length > 0
+      ? [
+          {
+            value: "gone",
+            label: "Gone",
+            count: gone.length,
+            content: <GoneList repo={repo} findings={gone} persona={persona} snapshotOf={snapshotOf} earlier={comparison.earlier.label} current={snapshot?.label ?? "this snapshot"} />,
+          },
+        ]
+      : []),
+    ...(unranked.length > 0 ? [{ value: "unranked", label: "Without rank", count: unranked.length, content: <UnrankedList repo={repo} findings={unranked} persona={persona} snapshotOf={snapshotOf} /> }] : []),
+    ...(notAnalysed.length > 0
+      ? [{ value: "not-analysed", label: "Not analysed", count: notAnalysed.length, content: <NotAnalysedList repo={repo} findings={notAnalysed} persona={persona} snapshotOf={snapshotOf} /> }]
+      : []),
+  ];
 
   const emptyState =
     total === 0 ? (
@@ -416,56 +257,62 @@ export default async function FindingsPage(props: PageProps<"/[repo]/findings">)
       )
     ) : null;
 
-  const results = (
-    <div className="flex min-w-0 flex-col gap-4">
-      {summary ? (
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-          {summary}
-          {total > 0 ? sortNote : null}
-        </div>
-      ) : null}
-      {emptyState}
-      {tabs.length > 0 ? <HashTabs label="Finding lists" defaultValue={tabs[0]?.value} tabs={tabs} /> : null}
-    </div>
-  );
+  const count = findings.ranked.length + findings.unranked.length;
+  const title = total > 0 ? `${count} ${count === 1 ? "finding" : "findings"}` : "Findings";
+  const description =
+    findings.ranked.length > 0
+      ? distributionSentence(bandCounts(findings.ranked.map((finding) => finding.score)))
+      : total > 0
+        ? findings.unranked.length > 0
+          ? "None of them has a rank."
+          : "Every entry was not analysed, so none of them is a finding about the code."
+        : comparison && gone.length > 0
+          ? `${gone.length} findings of ${comparison.earlier.label} are gone.`
+          : null;
 
   return (
-    <div className="flex flex-col gap-5">
-      <PageHeader title="Findings">
+    <div className="flex flex-col gap-6">
+      <PageHeader title={title} description={description}>
         <SnapshotSwitch snapshots={manifest?.snapshots ?? []} current={snapshot?.label} hrefFor={hrefFor} />
       </PageHeader>
 
-      {groups.length > 0 ? (
-        <div className="grid items-start gap-4 lg:grid-cols-[266px_minmax(0,1fr)] lg:gap-8">
-          <FilterSidebar title="Filter findings" groups={groups} clearHref={filtered ? clearHref : undefined} className="max-lg:hidden" />
-          {/* On a narrow screen the same filters become one row of pills that scrolls sideways. */}
-          <div role="search" aria-label="Filters" className="flex min-w-0 items-center gap-2 overflow-x-auto pb-1 lg:hidden">
-            {groups.map((entry) => (
-              <ParamSelect
-                key={entry.param}
-                param={entry.param}
-                label={entry.label}
-                value={entry.value}
-                allLabel={`all (${entry.options[0]?.count ?? 0})`}
-                options={entry.options.slice(1).map((option) => ({ value: option.value, label: `${option.label} (${option.count})` }))}
-                reset={["page"]}
-                className="h-9 shrink-0"
-              />
-            ))}
-            {filtered ? (
-              <Button asChild variant="link" size="sm" className="shrink-0">
-                <AppLink href={clearHref} scroll={false}>
-                  <X data-icon="inline-start" aria-hidden="true" />
-                  Clear
-                </AppLink>
-              </Button>
-            ) : null}
-          </div>
-          {results}
+      {findings.ranked.length > 0 || groups.length > 0 ? (
+        <div className="flex flex-col gap-4">
+          {findings.ranked.length > 0 ? (
+            <ScoreChart
+              findings={findings.ranked}
+              band={band}
+              range={range}
+              listed={ranked.map((finding) => finding.id)}
+              pageSize={PAGE}
+              currentPage={page}
+              filtered={filtered}
+              inScores={inScores}
+              hrefOf={(finding) => withPersona(findingHref(repo, finding.id), persona)}
+              bandHref={(next) => href({ band: next ? bandId(next) : undefined, score: undefined })}
+              categoryHref={(value) => href({ category: value === chosen.category ? undefined : value })}
+              activeCategory={chosen.category}
+            />
+          ) : null}
+          {groups.length > 0 ? <FilterRow active={active} groups={groups} clearHref={clearHref} end={total > 0 ? sortNote : undefined} /> : null}
         </div>
-      ) : (
-        results
-      )}
+      ) : null}
+
+      {emptyState}
+      {/* The other lists are secondary, so their switch only appears when one of them has entries. A single
+          list still carries the id its tab would have, so a link to #ranked or #gone lands on it. */}
+      {tabs.length > 1 ? (
+        <HashTabs
+          label="Finding lists"
+          defaultValue={tabs[0]?.value}
+          tabs={tabs}
+          listClassName="[&>button]:h-8 [&>button]:px-3 [&>button]:text-[13px]"
+        />
+      ) : tabs[0] ? (
+        <section id={tabs[0].value} aria-label={typeof tabs[0].label === "string" ? tabs[0].label : undefined} className="scroll-mt-24">
+          {tabs[0].content}
+        </section>
+      ) : null}
     </div>
   );
 }
