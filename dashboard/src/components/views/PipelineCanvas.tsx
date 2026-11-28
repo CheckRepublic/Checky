@@ -141,6 +141,8 @@ function PipeEdgePath({ data }: EdgeProps<PipeEdge>) {
       >
         <title>{data.title}</title>
       </path>
+      {/* an edge of the thinker in focus is live: light dashes travel along it, from the writer to the reader */}
+      {data.tone === "same" ? null : <path d={data.path} className="pipe-flow fill-none stroke-card [stroke-linecap:round]" style={{ strokeWidth: 1.75 }} aria-hidden="true" />}
     </g>
   );
 }
@@ -251,7 +253,7 @@ function Canvas({ states, sources, levels, overlay, running, selected, onSelect 
         zIndex: touches ? 3 : 1,
         data: {
           path: edgePath(from, to),
-          tone: touches ? (focus === selected ? "selected" : "near") : "same",
+          tone: touches ? "selected" : "same",
           optional: edge.optional,
           faded: focus !== null && !touches,
           title: edge.kinds.length > 0 ? `${edge.to} reads ${edge.kinds.join(", ")} from ${edge.from}${edge.optional ? " (optional)" : ""}` : `${edge.to} reads ${edge.from.replace("source:", "")}`,
@@ -259,7 +261,7 @@ function Canvas({ states, sources, levels, overlay, running, selected, onSelect 
       });
     }
     return out;
-  }, [edgeList, layout, focus, selected]);
+  }, [edgeList, layout, focus]);
 
   const thinkerId = (node: PipeNode): string | null => (node.type === "thinker" ? node.id : null);
   return (
@@ -295,7 +297,7 @@ function Canvas({ states, sources, levels, overlay, running, selected, onSelect 
           </LegendItem>
         ))}
         <LegendItem mark={<EdgeSwatch tone="same" width={1} />}>writes for</LegendItem>
-        <LegendItem mark={<EdgeSwatch tone="selected" />}>of the thinker in focus</LegendItem>
+        <LegendItem mark={<EdgeSwatch tone="selected" />}>of the thinker under the pointer, selected or running</LegendItem>
         <li className="text-faint">One dot per snapshot or step. A dashed edge is an optional input.</li>
       </LegendRow>
     </div>
