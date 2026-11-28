@@ -108,12 +108,32 @@ again. `--json` prints what the dashboard reads. `docs/views.md` describes views
 ## Decisions nobody wrote down
 
 `feed.docs` reads the decision records a repository holds, also one the team removed since an earlier snapshot.
-`adr.retro` writes drafts for the decisions it does not find there, from two occasions:
+`adr.retro` writes drafts for the decisions it does not find there. The record is built once and then follows the
+repository, with one mechanism: every occasion is asked once, and a marker note remembers the answer.
 
-- a step of the history in which the module graph changed far more than in the other steps. One call returns one
-  to three decisions, one per choice, not one per period.
-- a single change whose title reads like a decision ("Migrate ...", "Replace ...", "Introduce ..."), when no such
-  step already uses it. The model may answer that it is no decision.
+1. `triage.change` sorts every change with the decision model, from its title and the start of its pull request
+   text: architecture decision, feature or product decision, no decision, unclear. Only "architecture" and
+   "unclear" go on.
+2. `adr.retro` asks a larger model about two sorts of occasions. A step: the time between two snapshots in which
+   the module graph changed, with the measured differences and the changes of that time. A batch: up to 20 passed
+   changes of one quarter with the texts of their pull requests and issues. Before the first snapshot there is no
+   module graph, so there the drafts rest on these texts only.
+3. The model writes a draft only for a choice about structure, technology, a convention or a property of the whole
+   system, and says which and why. A feature decision gets no draft and is counted. A draft of the kind "structure"
+   without a measured change of the module graph is marked as unsure.
+4. `relate.adr` relates the decisions and finds two drafts that state the same decision.
+
+A run of `adr.retro` may use `adr_budget_tokens` tokens (400,000). When they are used up the run is partial and the
+next `checky run` or round of `checky watch` goes on. For the first run over a long history set the budget once:
+
+```sh
+CHECKY_ADR_BUDGET_TOKENS=4000000 uv run checky run artemis --llm live
+```
+
+Measured on Artemis (6,292 changes since 2023): the first sort costs 0.18 USD and takes 19 minutes, and passes 891
+changes on, in 61 occasions. They cost 5.65 USD in 23 minutes and gave 290 drafts, 285 with a reason that a pull
+request or issue states. 1,314 changes are feature decisions and 4,424 hold no decision. Five drafts restate
+another one. A run after that asks nothing and keeps every draft.
 
 A draft names what was decided, the reason a pull request or issue states (or none), the alternatives it discusses,
 and its sources. Its date is the merge date of the first change it cites and its id names that change
@@ -125,14 +145,16 @@ A developer or architect reviews a draft on the page "Decisions" of the dashboar
 uv run checky review artemis derived-pr-12784 --verdict confirmed --reviewer "Ada Example"
 uv run checky review artemis derived-pr-12784 --verdict corrected --reviewer "Ada Example" --reason "Core took ten minutes to build."
 uv run checky review artemis derived-pr-12784 --verdict rejected --reviewer "Ada Example" --comment "Only a clean-up."
+uv run checky review artemis derived-pr-12784 --verdict rejected --reviewer "Ada Example" --ground not_architecture
 uv run checky review artemis derived-pr-12784 --verdict withdrawn --reviewer "Ada Example"
 ```
 
 A confirmed decision has the origin `confirmed`, keeps the text the reviewer saw in every later run, and may stand
 behind a rule (`adr: derived-pr-12784` in a rule). A rejected one is not written again. Every verdict is one more
 line in `$CHECKY_DATA/reviews/<repo>.jsonl`, and the thinkers that read decisions run again, which may call a model.
-The page shows documented, confirmed and reasoned decisions on the time line, drafts without a stated reason as
-guesses below it, and the rejected ones in a list. The records are `docs/adr/0231` to `0235`.
+The page says how many changes were checked and what they were, groups the decisions by year with the documented,
+confirmed and reasoned ones first and the guesses in a fold, folds a draft that restates another decision into it,
+and lists the rejected ones. The records are `docs/adr/0231` to `0235` and `0245` to `0248`.
 
 ## Dashboard
 

@@ -1,7 +1,7 @@
 # 0233. A change that reads like a decision gets a draft without a changepoint
 
 ## Status
-Accepted. Refines 0064 and 0120.
+Accepted. Refines 0064 and 0120. Refined by 0245: no limit of six, and an empty answer is not paid twice.
 
 ## Date
 2026-11-28

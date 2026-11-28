@@ -22,11 +22,11 @@ THINKERS = (
     "feed.scan",
     "history.churn", "import.scan", "judge.finding", "link.change", "metric.change", "metric.structure",
     "parse.treesitter", "rank.score", "relate.adr", "resolve.imports", "signal.ai_marker", "test.map",
-    "topic.cluster", "triage.finding",
+    "topic.cluster", "triage.change", "triage.finding",
 )
 # every kind a thinker of the catalogue produces
 KINDS = (
-    "adr", "adr.review", "answer", "api.spec", "api.surface", "briefing", "change", "change.ai_signal", "ci.run",
+    "adr", "adr.coverage", "adr.occasion", "adr.review", "answer", "api.spec", "api.surface", "briefing", "change", "change.ai_signal", "change.triage", "ci.run",
     "code.dependency_graph", "code.span", "code.symbols", "code.test_map", "cohort.report", "deploy.event",
     "drift.changepoint", "drift.item", "drift.verdict", "finding.candidate", "finding.ranked", "finding.triage",
     "git.commit", "github.issue", "github.pull_request", "history.churn", "history.cochange", "history.ownership",
@@ -47,7 +47,7 @@ def full(shop, tmp_path_factory):
 def test_the_catalogue_is_complete_and_has_no_cycle():
     found = discover()
     order = check_catalog(found, strict=True)  # strict: every kind a thinker needs has a writer
-    assert tuple(sorted(t.id for t in order)) == THINKERS and len(THINKERS) == 35
+    assert tuple(sorted(t.id for t in order)) == THINKERS and len(THINKERS) == 36
     assert tuple(sorted({kind for t in found for kind in t.produces})) == KINDS
     # question is the one kind a command writes too (checky ask). Every registered kind has a writer
     assert set(KINDS) == set(kinds.all_kinds())

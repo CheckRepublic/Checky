@@ -4,6 +4,7 @@ real command line. The verdict lands in the review log, on the board and in the 
 from __future__ import annotations
 
 import json
+from contextlib import closing
 
 import pytest
 import yaml
@@ -72,10 +73,16 @@ def test_a_review_changes_the_decision_on_the_board_and_in_the_export(cli):
     assert shown[draft] == "confirmed"
 
     # a rejection takes the decision off the board, and the log keeps both lines
-    result, out = cli(draft, "rejected", "--comment", "Only a clean-up.")
+    result, out = cli(draft, "rejected", "--comment", "A feature.", "--ground", "not_architecture")
     assert result.exit_code == 0
     after, reviews = decisions(cli.board_file)
     assert draft not in after and len(read_reviews(cli.log)) == 2
+    # the ground says the sorting was wrong here: the log, the review note and the coverage count it
+    assert read_reviews(cli.log)[-1]["ground"] == "not_architecture"
+    with closing(Board(cli.board_file)) as store:
+        assert [n.payload["not_architecture"] for n in store.notes("adr.coverage")] == [1]
+    result, _ = cli(draft, "confirmed", "--ground", "not_architecture")  # a ground goes with a rejection only
+    assert result.exit_code == 2 and len(read_reviews(cli.log)) == 2
 
     # the rejected decision has no note any more: a later verdict takes its text from the log
     result, out = cli(draft, "confirmed")

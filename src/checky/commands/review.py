@@ -24,12 +24,12 @@ from checky.commands.ask import _require_analysis
 from checky.config import RepoConfig, board_path, load_repo
 from checky.export import export_board
 from checky.llm.gateway import ModelUnavailable, build_gateway
-from checky.reviews import ACCEPTING, VERDICTS, append_review, read_reviews
+from checky.reviews import ACCEPTING, GROUNDS, VERDICTS, append_review, read_reviews
 from checky.runner.manifest import Thinker
 from checky.runner.runner import CatalogError, Runner, discover, now_iso
 
 DRAFT_FIELDS = ("title", "context", "decision", "reason", "alternatives", "consequences", "date", "sources",
-                "reason_sources", "model", "changepoint", "change")
+                "reason_sources", "model", "changepoint", "change", "kind", "kind_reason", "signals", "kind_unsure")
 SOURCE = "adr.review"
 
 
@@ -68,7 +68,7 @@ def draft_of(board: Board, adr_id: str, earlier: list[dict[str, Any]]) -> tuple[
 
 
 def review(cfg: RepoConfig, board: Board, adr_id: str, verdict: str, reviewer: str, *, comment: str = "",
-           reason: str = "", alternatives: str = "", llm: str | None = None) -> tuple[dict[str, Any], list[Frame]]:
+           reason: str = "", alternatives: str = "", ground: str = "", llm: str | None = None) -> tuple[dict[str, Any], list[Frame]]:
     """Append the verdict to the log and run what depends on it. Returns (result, frames)."""
     out: dict[str, Any] = {"adr_id": adr_id, "verdict": verdict, "error": None, "runs": [],
                            "usage": {"input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0}}
@@ -79,6 +79,8 @@ def review(cfg: RepoConfig, board: Board, adr_id: str, verdict: str, reviewer: s
         return out, []
     try:
         thinkers = discover()
+        # a verdict is applied, nothing more: adr.retro keeps and freezes, and asks no occasion that is open
+        cfg = cfg.model_copy(update={"limits": {**cfg.limits, "adr_ask": False}})
         runner = Runner(cfg, board, gateway=build_gateway(llm), thinkers=thinkers, only=affected(thinkers),
                         log=lambda _line: None, use_recorded_frames=True)
     except (CatalogError, ModelUnavailable, FileNotFoundError) as err:
@@ -89,6 +91,8 @@ def review(cfg: RepoConfig, board: Board, adr_id: str, verdict: str, reviewer: s
              "draft": draft, "refs": refs}
     if verdict == "corrected":
         entry |= {"reason": reason, "alternatives": alternatives}
+    if verdict == "rejected" and ground:
+        entry["ground"] = ground
     append_review(log, entry)
     lines = runner.run()
     out["runs"] = [{"thinker": line["thinker"], "frame": line["frame"], "status": line["status"]}
@@ -132,6 +136,8 @@ def register(app: typer.Typer) -> None:
         comment: str = typer.Option("", help="Why."),
         reason: str = typer.Option("", help="With corrected: the reason of the decision, in your words."),
         alternatives: str = typer.Option("", help="With corrected: the options that were considered."),
+        ground: str = typer.Option("", help="With rejected: not_architecture, when the choice is a feature or "
+                                            "product decision."),
         as_json: bool = typer.Option(False, "--json", help="Print one JSON object and nothing else."),
         llm: str | None = typer.Option(None, help="off | fake | live. Default: live when a key is set, else off."),
         board: Path | None = typer.Option(None, help="Board file. Default: <data dir>/boards/<repo>.sqlite"),
@@ -143,6 +149,8 @@ def register(app: typer.Typer) -> None:
             raise typer.BadParameter(f"unknown verdict {verdict}, known: {', '.join(VERDICTS)}")
         if not reviewer.strip():
             raise typer.BadParameter("the reviewer has no name")
+        if ground and (ground not in GROUNDS or verdict != "rejected"):
+            raise typer.BadParameter(f"--ground goes with rejected and is one of: {', '.join(GROUNDS)}")
         if verdict == "corrected" and not (reason.strip() or alternatives.strip()):
             raise typer.BadParameter("a correction needs --reason or --alternatives")
         path = board or board_path(cfg.name)
@@ -152,7 +160,7 @@ def register(app: typer.Typer) -> None:
             _require_analysis(cfg, path)
             with closing(Board(path)) as store:
                 out, frames = review(cfg, store, adr_id, verdict, " ".join(reviewer.split()), comment=comment.strip(),
-                                     reason=reason.strip(), alternatives=alternatives.strip(), llm=llm)
+                                     reason=reason.strip(), alternatives=alternatives.strip(), ground=ground, llm=llm)
                 if export and frames:
                     export_board(cfg, store, frames)
                 if as_json:

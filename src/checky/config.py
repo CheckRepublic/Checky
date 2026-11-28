@@ -141,8 +141,10 @@ DEFAULT_LIMITS: dict[str, Any] = {
     "briefing_top_n": 10,
     "max_candidates_per_detector": 40,
     "cochange_max_files": 50,
-    "adr_max_changepoints": 4,
-    "adr_max_candidates": 6,  # changes that read like a decision without a changepoint
+    # tokens one run of adr.retro may use: the size of a live round. The first run over a history needs
+    # more: set CHECKY_ADR_BUDGET_TOKENS for it (docs/adr/0245)
+    "adr_budget_tokens": 400_000,
+    "adr_ask": True,  # False: adr.retro keeps what is answered and asks no new occasion (`checky review`)
 }
 
 

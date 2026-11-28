@@ -172,6 +172,13 @@ for example data from relations: the key then covers what was sent. `earlier(ctx
 from `anchor` with that key, also in a replaced run. Keep such a note with `ctx.keep` instead of calling the model.
 A thinker that writes relations only reads its earlier answers with `models=ctx.models.identity` (`relate.adr`).
 
+An answer that gives no note must be remembered too, or the same input is paid again in the next run. `adr.retro`
+writes a marker note per asked occasion (`adr.occasion`) with the `input_key`, after the notes of the answer.
+
+The tokens one run may use are `budget_tokens` of the thinker. A thinker whose budget is a setting overrides
+`token_budget(ctx)` (`adr.retro`: the limit `adr_budget_tokens`). When the budget ends the run is partial and the next
+run goes on, so a budget is no part of the fingerprint.
+
 ## Tests
 
 `tests/conftest.py` builds the example repository `shop` (see `tests/fixtures/build_fixture.py` for what
