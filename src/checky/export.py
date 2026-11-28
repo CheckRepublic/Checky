@@ -14,6 +14,7 @@ import fcntl
 import gzip
 import json
 import shutil
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -278,6 +279,12 @@ def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: d
     for note in notes.values():
         if note.kind == "code.dependency_graph":
             resolution[note.frame] = note.payload.get("resolution", {})
+    drift_totals = {f.key: Counter() for f in frames if f.type == "pair"}
+    drift_directions = {frame: Counter() for frame in drift_totals}
+    for note in board.notes("drift.item"):
+        if note.frame in drift_totals:
+            drift_totals[note.frame][note.payload["type"]] += 1
+            drift_directions[note.frame][note.payload["direction"]] += 1
     return {
         "repo": repo.name,
         "display_name": repo.display_name,
@@ -299,6 +306,9 @@ def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: d
         "board_kinds": board.counts_by_kind(),
         # what the export rules left out, per kind: see the top of checky/export.py
         "not_exported": left_out or {},
+        # All current drift items, before the detail limits, keyed by pair frame.
+        "drift_totals": drift_totals,
+        "drift_directions": drift_directions,
         "runs": [
             {"thinker": r["thinker"], "version": r["version"], "type": r["type"], "frame": r["frame"].get("label"),
              "frame_key": r["frame_key"], "status": r["status"], "input_tokens": r["input_tokens"],

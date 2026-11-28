@@ -1,8 +1,11 @@
 """The live model gateway: Claude through the Anthropic SDK, Jev through HTTP, both under a spending limit.
 
-Every call reserves its worst-case cost in the usage log before it is sent and writes one
-line with the real cost afterwards (see ``usage.py``). Keys come from the environment and
-never reach a log line or an exception text.
+Every request reserves its worst-case cost in the usage log before it is sent and writes one
+line with the real cost afterwards (see ``usage.py``). A request is never sent twice under one
+reservation: the SDK client makes no retries of its own, and every retry here is a new request
+with a new reservation. A request whose outcome nobody knows (a timeout, an answer without
+readable usage) keeps its worst case as spent. Keys come from the environment and never reach
+a log line or an exception text.
 """
 
 from __future__ import annotations
@@ -19,17 +22,44 @@ import anthropic
 import httpx
 import httpx2
 
-from checky.llm.gateway import ModelGateway, ModelRefused, ModelResult, ModelUnavailable
+from checky.llm.gateway import (
+    ModelError,
+    ModelGateway,
+    ModelRefused,
+    ModelResult,
+    ModelUnavailable,
+    check_answers,
+)
 from checky.llm.schema import validate
-from checky.llm.usage import Price, UsageLog, budgets, load_prices, now_iso, price_for, usage_log_path
+from checky.llm.usage import (
+    DEFAULT_CLAUDE_MODEL,
+    Price,
+    UsageLog,
+    budgets,
+    claude_models,
+    load_prices,
+    now_iso,
+    price_for,
+    usage_log_path,
+)
 
-DEFAULT_CLAUDE_MODEL = "claude-haiku-5-5"
 DEFAULT_JEV_MODEL = "jev-latest"
 DEFAULT_JEV_PATH = "/v1/systemone"
 REQUEST_TIMEOUT_SECONDS = 120.0
 FRAMING_TOKENS = 1000  # allowance for what the service adds around a prompt
 JEV_ATTEMPTS = 3  # tries when Jev answers 429, 529 or 5xx
+CLAUDE_ATTEMPTS = 3  # tries of one Claude request when the service does not answer it
 REFUSED_STATUS = (400, 413, 422)  # this request is not usable. Every other error means the service is not usable
+RETRY_STATUS = (408, 409, 429)  # and every 5xx: the service may answer the same request a moment later
+MAX_WAIT_SECONDS = 60.0
+
+
+class _TryAgain(ModelUnavailable):
+    """The service did not answer this request. ``wait`` is what it asked for in ``retry-after``, if anything."""
+
+    def __init__(self, message: str, wait: float | None = None):
+        super().__init__(message)
+        self.wait = wait
 
 
 @dataclass
@@ -37,7 +67,8 @@ class LiveSettings:
     anthropic_key: str = ""
     anthropic_base_url: str = "https://api.anthropic.com"
     anthropic_bearer: bool = False  # send the key as auth token, for a proxy
-    claude_model: str = DEFAULT_CLAUDE_MODEL
+    claude_model: str = DEFAULT_CLAUDE_MODEL  # for every thinker without an entry in claude_models
+    claude_models: dict[str, str] = field(default_factory=dict)  # thinker id -> Claude model
     claude_effort: str = ""
     typesafe_key: str = ""
     typesafe_base_url: str = "https://api.typesafe.ai"
@@ -47,13 +78,19 @@ class LiveSettings:
     budgets_usd: dict[str, float] = field(default_factory=dict)
     prices: dict[str, dict[str, Price]] = field(default_factory=dict)
 
+    def claude_model_for(self, purpose: str) -> str:
+        """The Claude model of one thinker (``purpose`` is its id)."""
+        return self.claude_models.get(purpose) or self.claude_model
+
     @classmethod
     def from_env(cls, env: Mapping[str, str] = os.environ) -> LiveSettings:
+        default_model, per_thinker = claude_models(env)
         return cls(
             anthropic_key=env.get("ANTHROPIC_API_KEY", ""),
             anthropic_base_url=env.get("ANTHROPIC_BASE_URL") or "https://api.anthropic.com",
             anthropic_bearer=env.get("CHECKY_ANTHROPIC_AUTH", "").lower() == "bearer",
-            claude_model=env.get("CHECKY_CLAUDE_MODEL") or DEFAULT_CLAUDE_MODEL,
+            claude_model=default_model,
+            claude_models=per_thinker,
             claude_effort=env.get("CHECKY_CLAUDE_EFFORT", ""),
             typesafe_key=env.get("TYPESAFE_API_KEY", ""),
             typesafe_base_url=env.get("TYPESAFE_BASE_URL") or "https://api.typesafe.ai",
@@ -77,10 +114,21 @@ class LiveGateway(ModelGateway):
         self._jev: httpx.Client | None = None
 
     def identity(self) -> str:
-        """The mode, the Claude model with its effort, and the Jev model, for example
-        "live:claude-haiku-5-5:low:jev-latest". "default" stands for an effort that is not sent."""
+        """The mode, the default Claude model with its effort, and the Jev model, for example
+        "live:claude-haiku-5-5:low:jev-latest". "default" stands for an effort that is not sent.
+        A thinker with another Claude model than the default is added: ":judge.finding=claude-sonnet-5-5".
+        Runs and notes use ``identity_for``. This text describes the whole gateway."""
         s = self.settings
-        return f"{self.mode}:{s.claude_model}:{s.claude_effort or 'default'}:{s.jev_model}"
+        others = sorted((thinker, model) for thinker, model in s.claude_models.items() if model != s.claude_model)
+        return self._identity(s.claude_model) + "".join(f":{thinker}={model}" for thinker, model in others)
+
+    def identity_for(self, purpose: str) -> str:
+        """The same with the Claude model of one thinker, and without the models of the others."""
+        return self._identity(self.settings.claude_model_for(purpose))
+
+    def _identity(self, claude_model: str) -> str:
+        s = self.settings
+        return f"{self.mode}:{claude_model}:{s.claude_effort or 'default'}:{s.jev_model}"
 
     # ---- Claude ----
 
@@ -88,7 +136,7 @@ class LiveGateway(ModelGateway):
         s = self.settings
         if not s.anthropic_key:
             raise ModelUnavailable("ANTHROPIC_API_KEY is not set")
-        model = model or s.claude_model
+        model = model or s.claude_model_for(purpose)
         effort = effort or s.claude_effort
         price = price_for(s.prices, "anthropic", model)
         output_config: dict[str, Any] = {"format": {"type": "json_schema", "schema": anthropic.transform_schema(schema)}}
@@ -97,9 +145,11 @@ class LiveGateway(ModelGateway):
         result = ModelResult({}, model=model, provider="anthropic")
         try:
             return self._claude_attempts(purpose, system, user, schema, max_tokens, output_config, price, result)
-        except ModelRefused as err:
+        except ModelError as err:
+            # Whatever ended the call (a refusal, a spending limit before a retry, a service error on a
+            # retry): what the attempts so far have cost goes with the exception, so the run counts it.
             if result.input_tokens or result.output_tokens or result.cost_usd:
-                err.result = result  # what the attempts so far have cost: the run counts it
+                err.result = result
             raise
 
     def _claude_attempts(self, purpose: str, system: str, user: str, schema: dict[str, Any], max_tokens: int,
@@ -131,7 +181,19 @@ class LiveGateway(ModelGateway):
 
     def _claude_call(self, purpose: str, request: dict[str, Any], output_config: dict[str, Any],
                      schema: dict[str, Any], price: Price, result: ModelResult) -> anthropic.types.Message:
-        """One paid request: reserve, send, log. Adds tokens and cost to ``result``."""
+        """One request, sent again when the service did not answer it. Every try is reserved and logged by itself."""
+        for attempt in range(CLAUDE_ATTEMPTS):
+            try:
+                return self._claude_try(purpose, request, output_config, schema, price, result)
+            except _TryAgain as err:
+                if attempt + 1 == CLAUDE_ATTEMPTS:
+                    raise ModelUnavailable(str(err)) from None
+                self._sleep(min(err.wait if err.wait is not None else 2.0**attempt, MAX_WAIT_SECONDS))
+        raise AssertionError("not reached")
+
+    def _claude_try(self, purpose: str, request: dict[str, Any], output_config: dict[str, Any],
+                    schema: dict[str, Any], price: Price, result: ModelResult) -> anthropic.types.Message:
+        """One paid request: reserve, send once, log. Adds tokens and cost to ``result``."""
         client, model = self._anthropic_client(), request["model"]
         prompt_bytes = len(json.dumps([request, output_config]).encode())
         worst = price.cost(prompt_bytes + FRAMING_TOKENS, request["max_tokens"])  # a token is at least one byte
@@ -142,29 +204,44 @@ class LiveGateway(ModelGateway):
         started = time.monotonic()
         try:
             message = _claude_send(client, request, output_config, schema)
-        except anthropic.APIStatusError as err:  # answered with an error: not billed
-            entry["status"] = f"http_{err.status_code}"
-            error = ModelRefused if err.status_code in REFUSED_STATUS else ModelUnavailable
-            raise error(self._scrub(f"anthropic answered HTTP {err.status_code}: {err.message}")[:400]) from None
-        except anthropic.APIConnectionError as err:
-            if not isinstance(err.__cause__, httpx2.ConnectError | httpx2.ConnectTimeout):
-                entry["cost_usd"] = worst  # the request may have been processed: count the worst case
-            entry["status"] = "no_connection" if entry["cost_usd"] == 0 else "unknown"
-            raise ModelUnavailable(f"anthropic could not be reached: {type(err).__name__}") from None
-        except BaseException:
-            entry["cost_usd"] = worst  # interrupted while the request was open: count the worst case
-            raise
-        else:
-            usage = message.usage
-            cache_read, cache_write = usage.cache_read_input_tokens or 0, usage.cache_creation_input_tokens or 0
-            entry.update(input_tokens=usage.input_tokens + cache_read + cache_write, output_tokens=usage.output_tokens,
-                         cost_usd=price.cost(usage.input_tokens, usage.output_tokens, cache_read, cache_write),
+            # Answered, so billed. The reserved amount stays charged until the usage is read and valid.
+            entry["cost_usd"] = worst
+            usage = _claude_usage(message)
+            if usage is None:
+                entry["status"] = "usage_unreadable"
+                result.cost_usd += worst
+                raise ModelRefused("anthropic answered without readable usage")
+            tokens_in, tokens_out, cache_read, cache_write = usage
+            entry.update(input_tokens=tokens_in + cache_read + cache_write, output_tokens=tokens_out,
+                         cost_usd=price.cost(tokens_in, tokens_out, cache_read, cache_write),
                          cache_read_tokens=cache_read, cache_write_tokens=cache_write,
-                         status=message.stop_reason or "unknown")
+                         status=message.stop_reason or "no_stop_reason")  # "unknown" means: counted with the worst case
             result.input_tokens += entry["input_tokens"]
             result.output_tokens += entry["output_tokens"]
             result.cost_usd += entry["cost_usd"]
             return message
+        except anthropic.APIStatusError as err:  # answered with an error: not billed
+            entry["status"] = f"http_{err.status_code}"
+            text = self._scrub(f"anthropic answered HTTP {err.status_code}: {err.message}")[:400]
+            if err.status_code in REFUSED_STATUS:
+                raise ModelRefused(text) from None
+            if err.status_code in RETRY_STATUS or err.status_code >= 500:
+                retry_after = err.response.headers.get("retry-after", "")
+                raise _TryAgain(text, float(retry_after) if retry_after.isdigit() else None) from None
+            raise ModelUnavailable(text) from None
+        except anthropic.APIConnectionError as err:
+            if not isinstance(err.__cause__, httpx2.ConnectError | httpx2.ConnectTimeout):
+                # The request went out and no answer came back. It may have been processed: its worst case
+                # stays spent, in the log and in the run. A retry is a new request with a new reservation.
+                entry["cost_usd"] = worst
+                result.cost_usd += worst
+            entry["status"] = "no_connection" if entry["cost_usd"] == 0 else "unknown"
+            raise _TryAgain(f"anthropic could not be reached: {type(err).__name__}") from None
+        except ModelError:
+            raise
+        except BaseException:
+            entry["cost_usd"] = worst  # interrupted while the request was open: count the worst case
+            raise
         finally:
             entry["seconds"] = round(time.monotonic() - started, 3)
             self.log.settle(reservation, entry)
@@ -173,8 +250,10 @@ class LiveGateway(ModelGateway):
         if self._anthropic is None:
             s = self.settings
             credential = {"auth_token": s.anthropic_key} if s.anthropic_bearer else {"api_key": s.anthropic_key}
+            # max_retries=0: the SDK must not send a request again by itself. After a read timeout the first
+            # request may have been processed, and a silent second one would be paid for without a reservation.
             self._anthropic = anthropic.Anthropic(**credential, base_url=s.anthropic_base_url,
-                                                  timeout=REQUEST_TIMEOUT_SECONDS,
+                                                  timeout=REQUEST_TIMEOUT_SECONDS, max_retries=0,
                                                   http_client=self._anthropic_http_client)
         return self._anthropic
 
@@ -209,10 +288,12 @@ class LiveGateway(ModelGateway):
             entry.update(input_tokens=tokens_in, output_tokens=tokens_out, cost_usd=price.cost(tokens_in, tokens_out),
                          status="ok")
         except httpx.TransportError as err:
+            lost = None
             if not isinstance(err, httpx.ConnectError | httpx.ConnectTimeout):
                 entry["cost_usd"] = worst  # the request may have been processed: count the worst case
+                lost = ModelResult({}, model=s.jev_model, cost_usd=worst, provider="typesafe")
             entry["status"] = "no_connection" if entry["cost_usd"] == 0 else "unknown"
-            raise ModelUnavailable(f"typesafe could not be reached: {type(err).__name__}") from None
+            raise ModelUnavailable(f"typesafe could not be reached: {type(err).__name__}", lost) from None
         except (ModelRefused, ModelUnavailable):
             raise
         except BaseException:
@@ -224,7 +305,7 @@ class LiveGateway(ModelGateway):
         answers = answer.get("answers")
         result = ModelResult({}, model=str(answer.get("model") or s.jev_model), input_tokens=tokens_in,
                              output_tokens=tokens_out, cost_usd=entry["cost_usd"], provider="typesafe")
-        if problem := _check_answers(questions, answers):
+        if problem := check_answers(questions, answers):
             raise ModelRefused(f"typesafe gave no usable answer: {problem}", result)  # billed all the same
         result.data = answers
         return result
@@ -267,6 +348,16 @@ def _claude_send(client: anthropic.Anthropic, request: dict[str, Any], output_co
     return client.messages.create(**{**request, "messages": [{"role": "user", "content": in_prompt}]})
 
 
+def _claude_usage(message: Any) -> tuple[int, int, int, int] | None:
+    """Input, output, cache-read and cache-write tokens of an answer, or None when they cannot be trusted."""
+    usage = getattr(message, "usage", None)
+    counts = [getattr(usage, name, None) for name in ("input_tokens", "output_tokens")]
+    counts += [getattr(usage, name, None) or 0 for name in ("cache_read_input_tokens", "cache_creation_input_tokens")]
+    if any(isinstance(c, bool) or not isinstance(c, int) or c < 0 for c in counts):
+        return None
+    return counts[0], counts[1], counts[2], counts[3]
+
+
 def _parse_json(text: str) -> tuple[Any, str]:
     """The JSON value in a model answer and a problem text. Tolerates text around one JSON object."""
     try:
@@ -280,26 +371,6 @@ def _parse_json(text: str) -> tuple[Any, str]:
         except ValueError:
             pass
     return None, "the answer is not JSON"
-
-
-def _check_answers(questions: dict[str, dict[str, Any]], answers: Any) -> str | None:
-    """Every question needs an answer of its type: noul, or choice or score with a confidence."""
-    if not isinstance(answers, dict):
-        return "no answers"
-    for name in sorted(questions):
-        kind, answer = questions[name].get("type"), answers.get(name)
-        if not isinstance(answer, dict):
-            return f"no answer for {name}"
-        needed = ("noul",) if kind == "noul" else (kind, "confidence")
-        for key in needed:
-            value = answer.get(key)
-            if key == "choice":
-                criteria = questions[name].get("criteria")
-                if not isinstance(value, str) or (isinstance(criteria, dict) and value not in criteria):
-                    return f"{name}.choice is not one of the options"
-            elif isinstance(value, bool) or not isinstance(value, int | float):
-                return f"{name}.{key} is not a number"
-    return None
 
 
 def build_live() -> LiveGateway:

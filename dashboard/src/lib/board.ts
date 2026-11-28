@@ -145,6 +145,9 @@ export async function getManifest(repo: string): Promise<Manifest | null> {
     return result;
   };
 
+  const pairCounts = (value: unknown) =>
+    isRecord(value) ? Object.fromEntries(Object.entries(value).map(([frame, entries]) => [frame, counts(entries)])) : null;
+
   return {
     repo: asString(data.repo, repo),
     display_name: asString(data.display_name, repo),
@@ -161,6 +164,8 @@ export async function getManifest(repo: string): Promise<Manifest | null> {
     all_pairs: asArray(data.pairs).filter(isRecord) as unknown as Manifest["pairs"],
     kinds: counts(data.kinds),
     board_kinds: counts(data.board_kinds),
+    drift_totals: pairCounts(data.drift_totals),
+    drift_directions: pairCounts(data.drift_directions),
     runs: asArray(data.runs)
       .filter(isRecord)
       .map((run) => ({

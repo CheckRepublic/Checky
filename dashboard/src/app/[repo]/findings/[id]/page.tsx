@@ -335,6 +335,10 @@ export default async function FindingPage(props: Props) {
               <span>
                 candidate <NoteLink repo={repo} id={finding.candidate.id} />
               </span>
+            ) : finding.detailOmitted ? (
+              <span>
+                candidate <NoteLink repo={repo} id={finding.detailOmitted.id} />, without detail in the export
+              </span>
             ) : null}
             {snapshot ? <span>snapshot {snapshot.label}</span> : null}
           </>
@@ -365,7 +369,12 @@ export default async function FindingPage(props: Props) {
               {snapshot ? <span className="faint"> at {snapshot.label}</span> : null}
             </span>
           </div>
-          <p className={styles.summary}>{(finding.candidate ?? anchor).summary}</p>
+          <p className={styles.summary}>{(finding.candidate ?? finding.detailOmitted ?? anchor).summary}</p>
+          {finding.detailOmitted ? (
+            <p className="muted">
+              The export holds no measures, places and code for this finding of an earlier snapshot. They are on the board. Rank, score and factors below are complete.
+            </p>
+          ) : null}
           {finding.notAnalysed ? (
             <p className="muted">Nothing was analysed, so this entry has no score and no place in the order.</p>
           ) : present.length > 0 ? (
@@ -425,7 +434,7 @@ export default async function FindingPage(props: Props) {
         </Panel>
 
         <Panel id="measurement" title="Measurement" tag={finding.detector ? `measured by the detector ${finding.detector}` : undefined} span={7} flush>
-          <DataTable columns={measureColumns} rows={measureRows} rowKey={([key]) => key} empty="The candidate carries no measured value." />
+          <DataTable columns={measureColumns} rows={measureRows} rowKey={([key]) => key} empty={finding.detailOmitted ? "The measured values of this finding are not in the export." : "The candidate carries no measured value."} />
           {Object.keys(details).length === 0 ? null : longDetails ? (
             // A long list, for example every edge of a cycle, stays folded: the graph below shows the same edges.
             <details className={styles.fold}>
@@ -449,7 +458,7 @@ export default async function FindingPage(props: Props) {
               Metric notes behind it <span className={styles.count}>{metrics.length}</span>
             </h3>
           </div>
-          <DataTable columns={metricColumns} rows={metrics.slice(0, OPEN_ROWS)} rowKey={(row) => row.id} empty="No metric note is linked to this finding." />
+          <DataTable columns={metricColumns} rows={metrics.slice(0, OPEN_ROWS)} rowKey={(row) => row.id} empty={finding.detailOmitted ? "The links of this finding to its metric notes are not in the export." : "No metric note is linked to this finding."} />
           {metrics.length > OPEN_ROWS ? (
             <details className={styles.fold}>
               <summary>Show {plural(metrics.length - OPEN_ROWS, "more metric note", "more metric notes")}</summary>
@@ -512,7 +521,11 @@ export default async function FindingPage(props: Props) {
         >
           {spans.length === 0 && bareLocations.length === 0 && observations.length === 0 ? (
             <p className="muted">
-              {finding.notAnalysed ? "Nothing was analysed, so there is no line of code to show." : "This finding points at modules or files as a whole and names no single line."}
+              {finding.notAnalysed
+                ? "Nothing was analysed, so there is no line of code to show."
+                : finding.detailOmitted
+                  ? "The places and the code of this finding are not in the export. The export keeps them for the first 20 findings of an earlier snapshot."
+                  : "This finding points at modules or files as a whole and names no single line."}
             </p>
           ) : null}
           {foldedSpans > 0 ? (

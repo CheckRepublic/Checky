@@ -33,17 +33,19 @@ class Findings(Thinker):
     """Per snapshot: the dependency graph, ``count`` candidates with one code span each, and the ranking.
 
     Finding 1 is a module cycle between billing and orders, the others are hubs. ``revision`` changes
-    only the code span of finding 1. Finding 2 has a span of 100 lines.
+    only the code span of finding 1. Finding 2 has a span of 100 lines. ``selector`` is the graph edge
+    the evidence relation of finding 1 points to: another value changes that relation and no note.
     """
 
     id, type, level, stage, frame = "t.findings", "feeder", 2, 1, "snapshot"
     produces = ("module.map", "code.dependency_graph", "code.span", "finding.candidate", "finding.ranked")
 
-    def __init__(self, count: int = 3, revision: int = 0, not_analysed: int | None = None):
-        self.count, self.revision, self.not_analysed = count, revision, not_analysed
+    def __init__(self, count: int = 3, revision: int = 0, not_analysed: int | None = None,
+                 selector: str = "billing->orders"):
+        self.count, self.revision, self.not_analysed, self.selector = count, revision, not_analysed, selector
 
     def fingerprint(self, ctx):
-        return [self.count, self.revision, self.not_analysed]
+        return [self.count, self.revision, self.not_analysed, self.selector]
 
     def run(self, ctx):
         root = ctx.emit(root_note())
@@ -85,7 +87,7 @@ class Findings(Thinker):
                                  sources=[graph])
             ctx.relate(candidate, span, "evidence")
             if i == 0:
-                ctx.relate(candidate, graph, "evidence", selector="billing->orders")
+                ctx.relate(candidate, graph, "evidence", selector=self.selector)
             ctx.emit(ctx.note(
                 "finding.ranked", f"Rank {i + 1}: {payload['title']}.", subj,
                 {"finding": candidate.id, "finding_key": key, "detector": payload["detector"], "title": payload["title"],

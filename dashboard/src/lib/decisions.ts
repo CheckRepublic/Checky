@@ -1,7 +1,7 @@
 import "server-only";
 
 import { getNoteIndex, getNotes, getRelations } from "./board";
-import { str, strList } from "./payload";
+import { num, rec, str, strList } from "./payload";
 import type { Note, RelationType } from "./types";
 
 // Decisions (kind adr), rules (kind rule) and the findings that violate them.
@@ -11,14 +11,10 @@ export type DecisionOrigin = "documented" | "derived" | "confirmed";
 /**
  * The most findings one detector writes per snapshot, and detector.rules per rule: the strongest first.
  * This is the default of the limit max_candidates_per_detector in src/checky/config.py. The export does
- * not state the limit or how many findings were dropped, so a count at this number is a lower bound.
+ * not state the limit. detector.rules states the true numbers of a rule (see ruleTotals). For the other
+ * detectors a count at this number is a lower bound.
  */
 export const CANDIDATE_CAP = 40;
-
-/** "40 or more" for a count at the cap, else the number. */
-export function cappedCount(count: number): string {
-  return count >= CANDIDATE_CAP ? `${count} or more` : String(count);
-}
 
 export interface DecisionLink {
   from: string;
@@ -121,7 +117,12 @@ export interface RuleInfo {
   origin: string;
   sourcePath: string;
   approximation: string;
+  /** The findings of the rule in the export. The detector caps them: read counts with ruleTotals. */
   violations: Violation[];
+  /** The totals the detector states, by frame key of the snapshot. */
+  checks: Map<string, RuleTotals>;
+  /** Ranked findings of the rule by frame key. The ranking is exported in full, also where the detail of a finding is not. */
+  ranked: Map<string, number>;
 }
 
 /**
@@ -162,16 +163,85 @@ export async function violationsByTarget(repo: string): Promise<Map<string, Viol
   return result;
 }
 
+/** The numbers of one rule at one snapshot. */
+export interface RuleTotals {
+  /** Module pairs that break the rule. Each pair is one violation. */
+  pairs: number;
+  /** Violating imports behind these pairs. */
+  imports: number;
+  /** Findings the detector wrote. Fewer than the pairs when its cap cut the list. */
+  written: number;
+  /** False when the count of pairs is only a lower bound: the export states no totals and the ranking reaches the cap. */
+  exact: boolean;
+  /** False when the imports are only a lower bound: the export states no totals and lacks the detail of some findings. */
+  importsExact: boolean;
+}
+
+/**
+ * The true numbers of a rule at one snapshot. detector.rules writes at most max_candidates_per_detector
+ * findings per rule and snapshot, and one rule.check note with the totals: read them from there.
+ * An export without that note falls back to the ranking, which holds every finding the detector wrote,
+ * also where the export keeps the detail of only the first ones. Below the cap that count is exact, at
+ * the cap a lower bound. The imports are then a lower bound when a finding of the ranking has no detail.
+ */
+export function ruleTotals(rule: RuleInfo, frame: string): RuleTotals {
+  const stated = rule.checks.get(frame);
+  if (stated) return stated;
+  const found = rule.violations.filter((violation) => violation.frame === frame);
+  const pairs = Math.max(found.length, rule.ranked.get(frame) ?? 0);
+  const imports = found.reduce((sum, violation) => sum + (num(rec(violation.finding.payload.measures).edges) ?? 0), 0);
+  return { pairs, imports, written: pairs, exact: pairs < CANDIDATE_CAP, importsExact: pairs < CANDIDATE_CAP && found.length === pairs };
+}
+
+/**
+ * Ranked findings of detector.rules per rule id and frame key. Their finding_key is
+ * "rule_violation:<rule id>|<source module>|<target module>".
+ */
+async function rankedByRule(repo: string): Promise<Map<string, Map<string, number>>> {
+  const result = new Map<string, Map<string, number>>();
+  for (const note of await getNotes(repo, "finding.ranked")) {
+    const key = str(note.payload.finding_key);
+    if (!key.startsWith("rule_violation:")) continue;
+    const ruleId = key.slice("rule_violation:".length).split("|")[0] ?? "";
+    const frames = result.get(ruleId) ?? new Map<string, number>();
+    frames.set(note.frame, (frames.get(note.frame) ?? 0) + 1);
+    result.set(ruleId, frames);
+  }
+  return result;
+}
+
+/** The rule.check notes of the export: rule id, then frame key. */
+async function ruleChecks(repo: string): Promise<Map<string, Map<string, RuleTotals>>> {
+  const result = new Map<string, Map<string, RuleTotals>>();
+  for (const note of await getNotes(repo, "rule.check")) {
+    const pairs = num(note.payload.module_pairs);
+    const imports = num(note.payload.violations);
+    const ruleId = str(note.payload.rule_id);
+    if (!ruleId || pairs === null || imports === null) continue;
+    const frames = result.get(ruleId) ?? new Map<string, RuleTotals>();
+    frames.set(note.frame, { pairs, imports, written: num(note.payload.findings_written) ?? pairs, exact: true, importsExact: true });
+    result.set(ruleId, frames);
+  }
+  return result;
+}
+
 function rankOf(violation: Violation): number {
   const rank = violation.ranked?.payload.rank;
   return typeof rank === "number" ? rank : Number.MAX_SAFE_INTEGER;
 }
 
 export async function loadRules(repo: string): Promise<RuleInfo[]> {
-  const [notes, violations] = await Promise.all([getNotes(repo, "rule"), violationsByTarget(repo)]);
+  const [notes, violations, checks, ranked] = await Promise.all([
+    getNotes(repo, "rule"),
+    violationsByTarget(repo),
+    ruleChecks(repo),
+    rankedByRule(repo),
+  ]);
   return notes
     .map((note) => ({
       note,
+      checks: checks.get(str(note.payload.rule_id)) ?? new Map<string, RuleTotals>(),
+      ranked: ranked.get(str(note.payload.rule_id)) ?? new Map<string, number>(),
       ruleId: str(note.payload.rule_id) || note.id,
       title: str(note.payload.title) || note.summary || "Rule without a title",
       type: str(note.payload.type),

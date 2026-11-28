@@ -4,6 +4,10 @@ For every finding it answers two typed questions in one call: is this a plausibl
 and how severe is it. The answer is a note next to the finding. Rank and score stay as
 rank.score wrote them: a model never changes the set or the order of the findings.
 
+An answer is used only when its values are valid (``checky.llm.gateway.check_answers``): the
+probability and the confidence are finite numbers from 0 to 1, and the score lies on the five
+levels of the question. Any other answer is recorded as refused, and no note is written.
+
 Same input (the model is not asked again): the ranked note and the candidate it points to
 are unchanged, and the thinker has the same version and the same models.
 """
@@ -14,7 +18,7 @@ from functools import partial
 from typing import Any
 
 from checky.board.model import Note, canonical
-from checky.llm.gateway import ModelRefused
+from checky.llm.gateway import ModelRefused, check_answers
 from checky.runner.manifest import RunContext, Thinker, needs
 from checky.thinkers.model_support import (
     answer_of,
@@ -65,7 +69,7 @@ def _fake(ranked: Note) -> dict[str, dict[str, Any]]:
 
 class TriageFinding(Thinker):
     id = "triage.finding"
-    version = "1.0.0"
+    version = "1.1.0"
     type = "decision_model"
     level = 2
     stage = 2
@@ -103,22 +107,25 @@ class TriageFinding(Thinker):
                 refused += 1
                 continue
             asked += 1
-            plausible = answer_of(result, "plausible").get("noul")
+            problem = check_answers(QUESTIONS, result.data)
+            if problem:  # a probability above 1 or a level the scale does not have must not reach a note
+                ctx.reject("answer", f"the answer has a value that cannot be used: {problem}", "finding.triage",
+                           ranked.summary)
+                refused += 1
+                continue
+            plausible = float(answer_of(result, "plausible")["noul"])
             severity = answer_of(result, "severity")
-            score = severity.get("score")
             # the model counts levels from 0, the note states severity from 1 to 5
-            severity_score = round(float(score) + 1, 2) if isinstance(score, int | float) else None
-            parts = [f"plausible {plausible:.2f}" if isinstance(plausible, int | float) else "plausibility unknown"]
-            if severity_score is not None:
-                parts.append(f"severity {severity_score:g} of 5")
+            severity_score = round(float(severity["score"]) + 1, 2)
             note = ctx.emit(
-                ctx.note("finding.triage", f"Triage of \"{ranked.payload['title']}\": {', '.join(parts)}.",
+                ctx.note("finding.triage", f"Triage of \"{ranked.payload['title']}\": plausible {plausible:.2f}, "
+                                           f"severity {severity_score:g} of {len(QUESTIONS['severity']['criteria'])}.",
                          candidate.subject,
                          {"finding": candidate.id, "plausible": plausible, "severity_score": severity_score,
-                          "severity_confidence": severity.get("confidence"), "model": result.model,
+                          "severity_confidence": severity["confidence"], "model": result.model,
                           "input_key": key}),
                 sources=[ranked],
             )
-            if note is None:  # the answer did not fit the schema, for example no probability
+            if note is None:  # the note did not pass the schema of its kind
                 refused += 1
         ctx.log(f"{asked} findings assessed, {kept} kept from an earlier run, {refused} answers refused")

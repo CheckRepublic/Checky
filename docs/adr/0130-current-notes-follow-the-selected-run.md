@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Refines 0002, 0009 and 0012.
+Accepted. Refines 0002, 0009 and 0012. Refined by 0151.
 
 ## Date
 
@@ -26,8 +26,8 @@ current; a switch of the model mode reused output of the other mode.
   The run of an old head, of a snapshot that is no longer configured, or of a thinker that is gone
   stays on the board as history and leaves every view. `--only` and `--max-stage` do not hide
   the thinkers they skip.
-- A failed or skipped attempt stays as its own run row when the run is tried again, because its
-  tokens and cost were spent. The manifest states both sums: `usage` is everything spent on the
+- A failed, skipped or partial attempt stays as its own run row when the run is tried again, because its
+  tokens and cost were spent. A partial attempt also keeps its notes and relations (0151). The manifest states both sums: `usage` is everything spent on the
   board, `usage_analysis` is the runs whose output is shown.
 - A relation is stored once, and the table `run_relations` records every run that stated it. Reads
   follow only relations that a current run stated. When an earlier run is selected again, all its

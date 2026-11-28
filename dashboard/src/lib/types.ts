@@ -152,6 +152,9 @@ export interface Manifest {
   kinds: Record<string, number>;
   /** Notes per kind on the whole board, including kinds that are not exported. */
   board_kinds: Record<string, number>;
+  /** Current drift items before detail limits, by pair frame and item type or direction. */
+  drift_totals: Record<string, Record<string, number>> | null;
+  drift_directions: Record<string, Record<string, number>> | null;
   runs: Run[];
   /** Everything ever spent on the board, with replaced runs and failed attempts. */
   usage: Usage;

@@ -796,3 +796,197 @@ def test_module_patterns_are_not_shared_between_configurations():
         seen.add(cfg(f"a{i}/{{module}}/**").module_of(f"a{i}/core/X.java")[0])
         assert cfg(f"b{i}/{{module}}/**").module_of(f"a{i}/core/X.java") == (None, "")
     assert seen == {"core"}
+
+
+class Answers(FakeGateway):
+    """Refuses the personas in ``refuse`` and is out of service for those in ``down``. Counts the calls."""
+
+    def __init__(self, refuse=(), down=()):
+        self.refuse, self.down, self.calls = set(refuse), set(down), []
+
+    def claude(self, *, user, **kw):
+        from checky.llm.gateway import ModelRefused, ModelResult, ModelUnavailable
+
+        self.calls.append(user)
+        if user in self.down:
+            raise ModelUnavailable("the service is down")
+        if user in self.refuse:
+            raise ModelRefused("refused", ModelResult({}, model="m", input_tokens=40, cost_usd=0.01))
+        return ModelResult({"v": 1}, model="m", input_tokens=40, cost_usd=0.01)
+
+
+class AskPerPersona(Thinker):
+    """One paid answer per persona. Keeps the answers it has, as the model thinkers do."""
+
+    id, type, level, stage, frame = "t.items", "llm", 2, 1, "repo"
+    consumes, produces = needs("persona"), ("metric.value",)
+
+    def run(self, ctx):
+        from checky.llm.gateway import ModelRefused
+
+        for persona in ctx.inputs("persona"):
+            pid = persona.payload["persona_id"]
+            history = ctx.board.incoming(persona.id, "derived_from", current_only=False)
+            old = [n for n in ctx.board.get_many(r.src for r in history) if n.thinker == self.id]
+            if old:
+                ctx.keep(old[0])
+                continue
+            try:
+                ctx.models.claude(system="s", user=pid, schema={"type": "object"}, fake=dict)
+            except ModelRefused as err:
+                ctx.reject("answer", str(err), "metric.value", pid)
+                continue
+            ctx.emit(Note(kind="metric.value", summary=f"Answer for {pid}", subject=persona.subject, valid_from=ALWAYS,
+                          payload={"metric": "repo.files", "scope": "repo", "value": 1}), sources=[persona])
+
+
+class ThreePersonas(FeedPersona):
+    id = "t.three"
+
+    def run(self, ctx):
+        for pid in ("architect", "cto", "developer"):
+            ctx.emit(persona_note(pid))
+
+
+def answers_on(board):
+    return sorted(n.summary for n in board.notes("metric.value"))
+
+
+def item_runs(board):
+    return [(r["status"], len(r["output_ids"]), len(r["rejected"])) for r in board.runs() if r["thinker"] == "t.items"]
+
+
+def test_a_model_run_with_a_refused_item_is_shown_but_not_finished(shop_config, board):
+    def go(gateway):
+        runner = Runner(shop_config, board, gateway=gateway, thinkers=[ThreePersonas(), AskPerPersona()],
+                        log=lambda _m: None)
+        return [line["status"] for line in runner.run() if line["thinker"] == "t.items"], gateway.calls
+
+    # one answer is refused: the two others are shown, and the run does not count as finished
+    assert go(Answers(refuse={"cto"})) == (["partial"], ["architect", "cto", "developer"])  # one attempt per invocation
+    assert answers_on(board) == ["Answer for architect", "Answer for developer"]
+    assert board.find_done_run("t.items", "1.0.0", "repo", board.runs()[-1]["input_hash"]) is None
+    # the next invocation runs the thinker again. It keeps what it has and asks only for the missing answer
+    assert go(Answers(refuse={"cto"})) == (["partial"], ["cto"])
+    assert answers_on(board) == ["Answer for architect", "Answer for developer"]
+    assert go(Answers()) == (["done"], ["cto"])
+    assert answers_on(board) == ["Answer for architect", "Answer for cto", "Answer for developer"]
+    assert all(len(board.outgoing(n.id, "derived_from")) == 1 for n in board.notes("metric.value"))
+    assert go(Answers()) == ([], [])  # finished: nothing runs
+    # every attempt stays on record with what it cost
+    assert item_runs(board) == [("partial", 2, 1), ("partial", 2, 1), ("done", 3, 0)]
+    assert [r["cost_usd"] for r in board.runs() if r["thinker"] == "t.items"] == [0.03, 0.01, 0.01]
+
+
+def test_a_service_error_in_the_middle_does_not_lose_the_paid_answers(shop_config, board):
+    def go(gateway):
+        runner = Runner(shop_config, board, gateway=gateway, thinkers=[ThreePersonas(), AskPerPersona()],
+                        log=lambda _m: None)
+        return [(line["status"], line["notes"], line["error"]) for line in runner.run() if line["thinker"] == "t.items"]
+
+    # the service fails at the third item: the two answers before it were paid for and are kept
+    assert go(Answers(down={"developer"})) == [("partial", 2, "stopped early: the service is down")]
+    assert answers_on(board) == ["Answer for architect", "Answer for cto"]
+    run = next(r for r in board.runs() if r["thinker"] == "t.items")
+    assert (run["input_tokens"], run["cost_usd"]) == (80, 0.02)
+    # still down: the answers stay, nothing is asked twice
+    down = Answers(down={"developer"})
+    assert go(down) == [("partial", 2, "stopped early: the service is down")] and down.calls == ["developer"]
+    assert answers_on(board) == ["Answer for architect", "Answer for cto"]
+    # back in service: only the missing answer is asked
+    back = Answers()
+    assert go(back) == [("done", 3, None)] and back.calls == ["developer"]
+    assert len(answers_on(board)) == 3
+
+
+def test_a_model_run_that_got_nowhere_is_skipped_and_tried_again(shop_config, board):
+    from checky.llm.gateway import BudgetExceeded
+
+    class Broke(FakeGateway):
+        def claude(self, **kw):
+            raise BudgetExceeded("the limit is reached")
+
+    def go(gateway):
+        runner = Runner(shop_config, board, gateway=gateway, thinkers=[ThreePersonas(), AskPerPersona()],
+                        log=lambda _m: None)
+        return [(line["status"], line["error"]) for line in runner.run() if line["thinker"] == "t.items"]
+
+    assert go(Broke()) == [("skipped", "stopped early: the limit is reached")]
+    assert go(Broke()) == [("skipped", "stopped early: the limit is reached")]  # not finished: tried again
+    assert go(Answers()) == [("done", None)] and len(answers_on(board)) == 3
+
+
+def _pack_notes():
+    """A pull request 13013 whose title names issue 42, its commit, and a code span."""
+    pull = Note(kind="github.pull_request", summary='PR #13013 "Fix issue #42 in the scheduler", merged on 2025-01-02.',
+                subject=[subject("pr", "13013")], valid_from="2025-01-01T00:00:00Z", locator={"url": "u"},
+                payload={"number": 13013, "title": "Fix issue #42 in the scheduler", "created_at": "2025-01-01",
+                         "body": "Also see `GhostMailer` and abcdef1234567 and issue #77.", "url": "u"})
+    commit = Note(kind="git.commit", summary="Commit 1a2b3c4d5e by Ann on 2025-01-02: Fix the scheduler",
+                  subject=[subject("commit", "1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d")], valid_from="2025-01-02T00:00:00Z",
+                  locator={"commit": "1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d"},
+                  payload={"sha": "1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d", "author_name": "Ann", "author_key": "k",
+                           "author_date": "2025-01-02", "subject": "Fix the scheduler", "body": "Touches `ShadowJob`."})
+    span = Note(kind="code.span", summary="Lines 10 to 12 of src/sched/Scheduler.java", subject=[subject("file", "src/sched/Scheduler.java")],
+                valid_from="2025-01-02T00:00:00Z",
+                payload={"path": "src/sched/Scheduler.java", "start": 10, "end": 12, "text": "class Scheduler { void runJob() {} }"})
+    return [pull, commit, span]
+
+
+def test_the_gate_checks_references_by_type():
+    from checky.board.gate import check_references
+
+    pack = _pack_notes()
+    # the old check on flattened text lets a pull request vouch for an issue number in its title
+    flat = "\n".join(n.summary + json.dumps(n.payload) for n in pack)
+    assert check_model_text(["Introduced in PR #42."], flat) is None
+    assert "pull request #42" in check_references(["Introduced in PR #42."], pack)
+    assert "pull request #42" in check_references(["Introduced in pull request 42."], pack)
+    assert "#42" in check_references(["See #42."], pack)  # 42 stands only in a title, it is no issue of the pack
+    assert check_references(["PR #13013 fixed it, see #13013."], pack) is None
+    # the issue is in the pack once a change links it: "#42" and "issue #42" pass, "PR #42" still not
+    change = Note(kind="change", summary="Pull request #13013", subject=[subject("pr", "13013")],
+                  valid_from="2025-01-02T00:00:00Z",
+                  payload={"change_id": "pr:13013", "title": "Fix issue #42", "pr_number": 13013, "issue_numbers": [42],
+                           "commits": ["1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d"], "intent": "Fixes `IntentOnly`."})
+    assert check_references(["See issue #42 and #42."], [*pack, change]) is None
+    assert "pull request #42" in check_references(["PR #42"], [*pack, change])
+    # commits: a short hash of a known commit, not a hash that only a pull request body names
+    assert check_references(["Commit 1a2b3c4 and 1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d."], pack) is None
+    assert "abcdef1234567" in check_references(["Commit abcdef1234567."], pack)
+    # names: from code, paths, symbols and titles, not from the free text of a pull request, a commit or a change
+    assert check_references(["`Scheduler` in `src/sched/Scheduler.java` calls `runJob`."], pack) is None
+    for name in ("GhostMailer", "ShadowJob", "IntentOnly"):
+        assert f"`{name}`" in check_references([f"Uses `{name}`."], [*pack, change])
+
+
+def test_the_gate_refuses_a_note_that_cites_an_issue_as_a_pull_request(board):
+    pack = _pack_notes()
+    submit(board, pack)
+    ids = [n.id for n in pack]
+
+    def draft(decision):
+        adr = Note(kind="adr", summary="Derived decision (draft): scheduler", subject=[subject("adr", "derived-1")],
+                   valid_from="2025-01-02T00:00:00Z",
+                   payload={"adr_id": "derived-1", "title": "Scheduler", "origin": "derived", "adr_status": "proposed",
+                            "decision": decision, "sources": ids[:1]})
+        adr.frame = "repo"
+        WriteGate(board).check_note(adr, "llm", 3)
+        return submit(board, [adr], [Relation(adr.id, ids[0], "derived_from")], thinker_type="llm", level=3,
+                      packs={adr.id: ids})
+
+    result = draft("The changes suggest that the team decided this in PR #42.")
+    assert result.accepted == [] and "pull request #42" in result.rejected[0].reason
+    assert len(draft("The changes suggest that the team decided this in PR #13013.").accepted) == 1
+
+
+def test_code_mentions_in_plain_prose_must_come_from_the_pack():
+    from checky.board.gate import check_code_mentions
+
+    pack = _pack_notes()
+    assert check_code_mentions(["The Scheduler in src/sched/Scheduler.java:11 calls runJob()."], pack) is None
+    assert "src/ghost.py:99" in check_code_mentions(["InvoiceMailer fails at src/ghost.py:99."], pack)
+    assert "src/sched/Scheduler.java:40" in check_code_mentions(["See src/sched/Scheduler.java:40."], pack)
+    assert "InvoiceMailer" in check_code_mentions(["InvoiceMailer fails often."], pack)
+    assert "send_invoice" in check_code_mentions(["It calls send_invoice."], pack)
+    assert check_code_mentions(["Modules depend on each other. Billing grows."], pack) is None

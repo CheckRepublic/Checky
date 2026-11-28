@@ -1,7 +1,7 @@
 # 0050. Usage log with reservations as the budget gate
 
 ## Status
-Accepted. Refined by 0132.
+Accepted. Refined by 0132 and 0152.
 
 ## Date
 2026-11-28
@@ -23,8 +23,8 @@ The project has a fixed budget per provider (50 USD Anthropic, 10 USD TypeSafe).
 - A process that is killed during a request leaves its reservation in `<log>.open`. It keeps counting as spent. Delete the file when no run is active.
 - The byte bound was about three times the real input in the measured calls, so the last cents below the limit stay unused.
 - The log has no reset. For a daily budget, point `CHECKY_USAGE_LOG` at a new file each day.
-- The SDK retries a timed-out request up to two times. Only one worst case is counted for all tries.
-- The token and cost sums of a run on the board contain a call that ended in `ModelRefused` after a paid attempt (0132). A call that ended in `ModelUnavailable` after it was sent is only in the usage log.
+- The SDK client makes no retries. The gateway sends a request again itself, each try with its own reservation, and a request without an answer keeps its worst case (0152).
+- The token and cost sums of a run on the board contain a call that ended in `ModelRefused` after a paid attempt (0132). So does a call that ended in `ModelUnavailable` or `BudgetExceeded` after a paid or lost attempt (0152).
 
 ## Alternatives rejected
 - Hold the lock during the request: correct, but all model calls of all processes would run one after the other.

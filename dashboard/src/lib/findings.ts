@@ -26,6 +26,11 @@ export interface Finding {
   frame: string;
   ranked: Note | null;
   candidate: Note | null;
+  /**
+   * The candidate when the export holds it without payload (a finding of an earlier snapshot below the
+   * exported ranks). Measures, places and code are then on the board only, and `candidate` is null.
+   */
+  detailOmitted: Note | null;
   /** finding.triage: the pre-sorting of the decision model. */
   triage: Note | null;
   /** The judgment of the LLM that passed the write gate. */
@@ -83,6 +88,7 @@ function toFinding(ranked: Note | null, candidate: Note | null): Finding {
     frame: anchor.frame,
     ranked,
     candidate,
+    detailOmitted: null,
     triage: null,
     judgment: null,
     rejectedJudgment: null,
@@ -138,7 +144,9 @@ export async function getFindingIndex(repo: string): Promise<FindingIndex> {
     if (note.kind === "finding.ranked" && live(note)) {
       const candidateId = text(note.payload.finding);
       const candidate = notes.get(candidateId);
-      const finding = toFinding(note, candidate && candidate.kind === "finding.candidate" && usable(candidate) ? candidate : null);
+      const isCandidate = candidate !== undefined && candidate.kind === "finding.candidate";
+      const finding = toFinding(note, isCandidate && usable(candidate) ? candidate : null);
+      if (isCandidate && candidate.payload_omitted) finding.detailOmitted = candidate;
       all.push(finding);
       byId.set(note.id, finding);
       if (finding.candidate) byId.set(finding.candidate.id, finding);

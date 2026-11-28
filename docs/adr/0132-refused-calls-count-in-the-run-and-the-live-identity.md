@@ -1,7 +1,7 @@
 # 0132. A refused call counts in the usage of the run, and the live gateway names its models
 
 ## Status
-Accepted. Refines 0015, 0050 and 0130.
+Accepted. Refines 0015, 0050 and 0130. Refined by 0152 and 0153.
 
 ## Date
 2026-11-28
@@ -17,8 +17,8 @@ Two gaps in the model gateway. First: a call that ends in `ModelRefused` was oft
 
 ## Consequences
 - The sums of a run match the lines of the usage log for the same calls.
-- Another default model, effort or Jev model starts the model thinkers again. A model or effort that a thinker names in a single call is not part of the identity. Such a change needs a new thinker version.
-- A call that ends in `ModelUnavailable` after a paid first attempt is still only in the usage log. The run is recorded as skipped.
+- Another default model, effort or Jev model starts the model thinkers again. The identity of a run names only the models of its thinker (0153). A model or effort that a thinker names in a single call is not part of the identity. Such a change needs a new thinker version.
+- A call that ends in `ModelUnavailable` or `BudgetExceeded` after a paid attempt carries its cost too (0152).
 - The versioned Jev id of an answer (`jev-1.14.0`) is not part of the identity, only the requested name.
 
 ## Alternatives rejected
