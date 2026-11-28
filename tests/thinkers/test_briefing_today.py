@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 
 from checky.board.model import ALWAYS, Note, subject
 from checky.board.store import Board
@@ -14,10 +15,12 @@ from checky.thinkers.briefing_today import (
     cause_problem,
     entry_text,
     known,
+    label_problem,
     lead_first,
     lead_problem,
     mood_of,
     number_problem,
+    snapshot_labels,
 )
 from checky.thinkers.model_support import gate_problem
 
@@ -108,7 +111,7 @@ class Facts(Thinker):
             candidate("bug-reports", 3, BOTH, "1 new bug report.", ["1 issue with the label bug was opened."],
                       [("issue:100", issue.id, "Invoices show the wrong total")], direction="worse"),
             candidate("findings", 3, ["engineer"], "2 findings are new and 1 finding is gone.",
-                      ["2 findings are new at head.", "1 finding of t0 is gone."]),
+                      ["2 findings are new at head.", "1 finding of 10 Feb 2025 is gone."]),
             candidate("decision", 4, BOTH, "1 decision was derived from the changes and is not confirmed.",
                       ["The draft is not confirmed."], [("adr:derived-1a2b3c4d", decision.id, "Keep billing and orders apart")],
                       unusual=False),
@@ -161,7 +164,7 @@ def for_cto(change):
 
 def test_manifest():
     t = BriefingToday()
-    assert (t.id, t.version, t.type, t.level, t.stage, t.frame) == ("briefing.today", "1.1.0", "llm", 4, 5, "pair")
+    assert (t.id, t.version, t.type, t.level, t.stage, t.frame) == ("briefing.today", "1.2.0", "llm", 4, 5, "pair")
     assert {(c.kind, c.optional) for c in t.consumes} == {("news.facts", False), ("persona", False)}
     assert t.produces == ("briefing.today",) and t.budget_tokens > 0
 
@@ -212,6 +215,8 @@ def test_the_request_holds_the_role_its_candidates_and_the_cut_texts(shop_config
     # the model gets the two ends as a reader names them, and is told that the labels are internal names
     assert (sent["window"]["from_day"], sent["window"]["to_day"]) == ("10 Feb 2025", "27 Nov 2026")
     assert '"from_label", "to_label" and "compare" are internal\n  names: never write them' in call["system"]
+    # numbers with a thousands comma, days as the window names them, and nobody named as the reporter of an issue
+    assert all(words in call["system"] for words in ('"1,092"', '"since Thursday 26 Nov"', "who reported an issue"))
     assert set(sent) == {"role", "compare", "window", "figures", "candidates", "known", "coverage"}
     assert (sent["compare"], sent["window"], sent["known"]) == ("t0", facts.payload["window"], facts.payload["known"])
     types = ["rule-break", "large-change", "ai-marker", "bug-reports", "decision"]
@@ -301,7 +306,7 @@ def test_check_1_covers_the_reason_of_a_tile(shop_config, board):
 
 def test_check_2_a_number_that_is_not_in_the_facts_is_refused(shop_config, board):
     def change(data):
-        data["headline"] = "4,321 files changed since t0."
+        data["headline"] = "4,321 files changed since 10 Feb 2025."
 
     runner = run_thinkers(shop_config, board, thinkers(), Gateway(answer=for_cto(change)))
     assert set(briefings(board)) == {"engineer"}
@@ -420,6 +425,46 @@ def test_check_3_the_exception_holds_for_the_sentence_that_names_the_linked_pair
     assert cause_problem(["AI caused the rule break. See #10 and #100."], [link]) == (
         "states a cause (\"caused\") that no change of the request names: say that both things happened")
     assert cause_problem(["See #10 and #100; the bug came because of the 42 files."], [link])
+
+
+LABEL_REASON = ("names the snapshot label t0, an internal name: name the day as \"from_day\" or \"to_day\" of the "
+                "window names it")
+
+
+def test_check_6_a_snapshot_label_in_a_text_is_refused(shop_config, board):
+    def change(data):
+        data["headline"] = "1 new rule break since t0."
+
+    gateway = Gateway(answer=for_cto(change))
+    runner = run_thinkers(shop_config, board, thinkers(), gateway)
+    assert set(briefings(board)) == {"engineer"} and gateway.count("briefing.today") == 3
+    assert f"Your previous answer was refused: {LABEL_REASON}." in gateway.calls[1]["text"]
+    assert rejections(board, runner) == [f"refused after one more request: {LABEL_REASON}"]
+
+
+def test_check_6_one_more_request_without_the_label_is_kept(shop_config, board):
+    def answer(purpose, text, data):
+        if role_of(text) == "cto" and "Your previous answer was refused" not in text:
+            data["tiles"][0]["why"] = "A rule broke since T0."
+        return data
+
+    gateway = Gateway(answer=answer)
+    runner = run_thinkers(shop_config, board, thinkers(), gateway)
+    assert gateway.count("briefing.today") == 3 and rejections(board, runner) == []
+    assert "A rule broke since T0." not in json.dumps(briefings(board)["cto"].payload)
+
+
+def test_check_6_knows_the_labels_as_whole_words():
+    frames = [SimpleNamespace(label=label) for label in ("t0", "2026-11-13", "prev", "head", "pre-13013", "post-13013")]
+    facts = Note(kind="news.facts", summary="f", subject=[], valid_from="",
+                 payload={"window": {"from_label": "d30", "to_label": "head"}})
+    labels = snapshot_labels(SimpleNamespace(snapshot_frames=lambda: frames), facts)
+    assert labels == ["d30", "post-13013", "pre-13013", "prev", "t0"]  # no date, and "head" is an English word
+    for text in ("Since prev, 3 bugs came in.", "I compared D30 with now.", "T0 had fewer.", "It broke before pre-13013.",
+                 "post-13013 is newer.", "Between t0..head."):
+        assert label_problem([text], labels), text
+    assert label_problem(["The previous day.", "At the head of the list.", "Since Thursday 26 Nov.",
+                          "t00, d300 and prevent are words."], labels) is None
 
 
 def test_check_4_a_type_of_another_role_a_note_outside_the_pack_and_a_type_in_two_tiles_are_refused(shop_config, board, tmp_path):

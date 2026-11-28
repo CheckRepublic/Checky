@@ -1,14 +1,15 @@
 import { Segmented } from "@/components/Segmented";
 import type { Changepoint } from "@/lib/drift";
-import { formatDate } from "@/lib/format";
-import { MEASURES, type MeasureId, type MeasurePoint } from "@/lib/today";
+import { fullDay, MEASURES, monthLabel, type MeasureId, type MeasurePoint } from "@/lib/today";
 import { cn } from "@/lib/utils";
 
 import { BandLabels, Bands, BaselineTick, EndValue, restructuringBands } from "./TrendMarks";
 import { formatCount } from "./words";
 
 const DAY_MS = 86_400_000;
-const MONTH = new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
+
+/** "27 Nov 2026: 789", the text of a point. The label of its snapshot is an internal name and not shown. */
+const pointTitle = (point: MeasurePoint) => `${fullDay(point.date)}: ${formatCount(point.value)}`;
 
 /** "Over 2 years" for the time between the first and the last snapshot. */
 function spanTitle(from: number, to: number): string {
@@ -31,8 +32,9 @@ interface TrendTileProps {
 /**
  * One repo measure at every snapshot, with true time on the x axis. The line and the grid stretch with the
  * box; the numbers and the dots are HTML on top, so they keep their size on a phone. Each restructuring is
- * a shaded band with its title above the plot, the snapshot "t0" has a tick with its month, and the first
- * and the last value stand at the two ends of the line (TrendMarks.tsx).
+ * a shaded band with a short label above the plot ("Restructuring, Feb to Mar 2025"; the full title on hover
+ * and focus), the snapshot "t0" has a tick with its month, and the first and the last value stand at the two
+ * ends of the line (TrendMarks.tsx). A text names a point by its day, never by the label of its snapshot.
  */
 export function TrendTile({ repo, series, measure, hrefFor, marks, className }: TrendTileProps) {
   const chosen = MEASURES.find((entry) => entry.id === measure) ?? MEASURES[0];
@@ -72,7 +74,7 @@ export function TrendTile({ repo, series, measure, hrefFor, marks, className }: 
           <h2 className="text-base leading-snug font-semibold">{drawable ? spanTitle(from, to) : "Over time"}</h2>
           <p className="text-sm text-muted-foreground">
             {chosen.title}
-            {drawable ? ` at ${points.length} snapshots, ${MONTH.format(from)} to ${MONTH.format(to)}.` : ""}
+            {drawable ? ` at ${points.length} snapshots, ${monthLabel(first!.date)} to ${monthLabel(last!.date)}.` : ""}
             {daily > 1 ? ` The last ${daily} are daily.` : ""}
           </p>
         </div>
@@ -84,23 +86,25 @@ export function TrendTile({ repo, series, measure, hrefFor, marks, className }: 
         ) : null}
       </header>
 
+      {/* On a phone the four measures take two rows. A track of 32 px with a radius of 16 px is still a pill on one row and becomes a rounded box on two. */}
       <Segmented
         label="Measure"
         showLabel={false}
+        className="[&>div]:rounded-2xl"
         options={MEASURES.map((entry) => ({ label: entry.label, href: hrefFor(entry.id), active: entry.id === chosen.id, title: entry.title }))}
       />
 
       {drawable ? (
         <>
           <BandLabels repo={repo} bands={bands} />
-          <div className="relative h-44 sm:h-56" role="img" aria-label={`${chosen.title}: ${formatCount(first!.value)} on ${formatDate(first!.date)}, ${formatCount(last!.value)} on ${formatDate(last!.date)}, lowest ${formatCount(Math.min(...values))}, highest ${formatCount(Math.max(...values))}`}>
+          <div className="relative h-44 sm:h-56" role="img" aria-label={`${chosen.title}: ${formatCount(first!.value)} on ${fullDay(first!.date)}, ${formatCount(last!.value)} on ${fullDay(last!.date)}, lowest ${formatCount(Math.min(...values))}, highest ${formatCount(Math.max(...values))}`}>
             <div className="absolute inset-y-3 left-0 w-10 text-right text-[11px] text-faint tabular-nums" aria-hidden="true">
               {axisTicks.map((tick) => (
                 <span key={tick} className="absolute right-0 -translate-y-1/2" style={{ top: `${y(tick)}%` }}>
                   {formatCount(Number(tick.toFixed(1)))}
                 </span>
               ))}
-              <EndValue end="start" top={y(first!.value)} text={formatCount(first!.value)} title={`${first!.label}, ${formatDate(first!.date)}: ${formatCount(first!.value)}`} />
+              <EndValue end="start" top={y(first!.value)} text={formatCount(first!.value)} title={pointTitle(first!)} />
             </div>
             <div className="absolute inset-y-3 right-12 left-12">
               {ticks.map((tick) => (
@@ -123,11 +127,11 @@ export function TrendTile({ repo, series, measure, hrefFor, marks, className }: 
                       index === points.length - 1 ? "size-2.5 bg-chart-1" : "size-2 bg-card",
                     )}
                     style={{ left: `${x(point.date)}%`, top: `${y(point.value)}%`, animationDelay: "700ms" }}
-                    title={`${point.label}, ${formatDate(point.date)}: ${formatCount(point.value)}`}
+                    title={pointTitle(point)}
                   />
                 ) : null,
               )}
-              <EndValue end="end" top={y(last!.value)} text={formatCount(last!.value)} title={`${last!.label}, ${formatDate(last!.date)}: ${formatCount(last!.value)}`} />
+              <EndValue end="end" top={y(last!.value)} text={formatCount(last!.value)} title={pointTitle(last!)} />
             </div>
           </div>
           <div className={cn("relative mx-12 text-[11px] text-faint tabular-nums", baseline ? "h-8" : "h-4")} aria-hidden="true">
@@ -136,7 +140,7 @@ export function TrendTile({ repo, series, measure, hrefFor, marks, className }: 
                 {year}
               </span>
             ))}
-            {baseline ? <BaselineTick left={x(baseline.date)} label={MONTH.format(Date.parse(baseline.date))} title={`Snapshot ${baseline.label}, ${formatDate(baseline.date)}`} /> : null}
+            {baseline ? <BaselineTick left={x(baseline.date)} label={monthLabel(baseline.date)} title={`The earliest comparison: the commit of ${fullDay(baseline.date)}`} /> : null}
           </div>
           {bands.length > 0 ? (
             <p className="flex items-center gap-2 text-xs text-muted-foreground">

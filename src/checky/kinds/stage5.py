@@ -68,17 +68,18 @@ class NewsFacts(Payload):
 
     One note per comparison that ends at the newest snapshot, in the frame of that pair.
     window: {"from_label", "to_label": the labels of the two snapshots in the repo file, internal names that
-    no sentence uses; "from_day", "to_day": the days of the two commits as a sentence names them ("26 Nov
-    2026"); "from_commit", "to_commit", "from_date", "to_date": dates of the two commits; "events_from",
-    "events_to": the time span of issues, pull requests and merged changes (events carry their own time,
-    and events_to is the newest event the board holds); "days": length of the event span; "changes": merged
-    changes in the span, without the change that is the earlier commit}.
+    no sentence uses; "from_day", "to_day": the days of the two commits as a reader names them, with the
+    weekday ("Thursday 26 Nov 2026"); "from_commit", "to_commit", "from_date", "to_date": dates of the two
+    commits; "events_from", "events_to": the time span of issues, pull requests and merged changes (events
+    carry their own time; the span runs from the date of the earlier commit to the date of the later commit,
+    and an event after the later commit counts with the next commit); "days": length of the event span;
+    "changes": merged changes in the span, without the change that is the earlier commit}.
     figures: the fixed key figures, in display order. Each is {"id": rule_breaks | merged_changes |
     bug_reports | ai_marker_prs | unapproved_merges, "label", "value": number or null when not measured,
-    "of": the base of a share or null, "unit", "usual": {"value", "of", "basis"} or null (null with fewer
-    than 14 days of history), "state": better | same | watch | none, "series": [{"date", "value"}] one point
-    per day for the last 14 days or [] (merged changes: up to the day of the newer commit; the others: up to
-    the day of events_to), "hint": one short measured sentence}.
+    "of": the base of a share or null, "unit": it agrees with "of" when that is set, else with "value" ("1
+    issue", "3 issues", "1 of 17 changes"), "usual": {"value", "of", "basis"} or null (null with fewer than
+    14 days of history), "state": better | same | watch | none, "series": [{"date", "value"}] one point per
+    day for the 14 days up to the day of the later commit, or [], "hint": one short measured sentence}.
     candidates: one entry per thing that happened, sorted by tier, then by a fixed order of types. Each is
     {"type": rule-break | structure | large-change | ai-marker | bug-reports | review | decision | findings |
     endpoints | hotspot-change, "tier": 1 target broken, 2 one change needs a look, 3 unusual rate, 4 standing,
@@ -135,8 +136,9 @@ class BriefingToday(Payload):
     """The briefing of one role for one comparison: a model read the facts, weighed them and wrote it.
 
     The model chooses and orders the tiles and writes headline, detail, titles, rows and reasons. The
-    program checks every number, pull request, issue, file and module against the facts, refuses a
-    stated cause the notes do not name, puts a new rule break first and sets the mood by rule.
+    program checks every number, date, pull request, issue, file and module against the facts, refuses a
+    stated cause the notes do not name and a text that names a snapshot label, puts a new rule break first
+    and sets the mood by rule.
     usual: candidate types in no tile whose candidates are all inside the usual range ("unusual": false), for
     the strip "within the usual range".
     More payload fields: mood_reason, model, input_key, and left_out: candidate types in no tile that are
