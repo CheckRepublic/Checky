@@ -1536,6 +1536,26 @@ const kinds = {};
 for (const item of notes) kinds[item.kind] = (kinds[item.kind] ?? 0) + 1;
 const sortKeys = (object) => Object.fromEntries(Object.entries(object).sort(([a], [b]) => a.localeCompare(b)));
 
+// The yardstick of the Runs page, as src/checky/export.py writes it: the source at head, and the catalogue.
+const headSource = (payload) => {
+  const languages = Object.fromEntries(Object.entries(payload.by_language).sort(([a], [b]) => a.localeCompare(b)).map(([language, stats]) => [language, { files: stats.files, bytes: stats.bytes }]));
+  const bytes = Object.values(languages).reduce((sum, stats) => sum + stats.bytes, 0);
+  const files = Object.values(languages).reduce((sum, stats) => sum + stats.files, 0);
+  return { label: payload.label, commit: payload.commit, files, bytes, tokens_estimate: Math.floor(bytes / 4), languages };
+};
+const MODEL_USE = {
+  "triage.findings": "Answers two typed questions per top finding: is it a plausible problem, and how severe. That takes judgment, and the answer never moves the rank.",
+  "judge.findings": "Reads the code and history behind each top finding and writes a judgment that quotes them. Whether a finding is a real problem cannot be counted, it takes reading the code.",
+  "classify.drift": "Answers yes or no per large difference between two snapshots: did a merged change intend it, or go against a stated goal? That depends on what the texts mean, so a rule cannot decide it.",
+  "topic.compose": "Groups the judgments of a snapshot under a few named headings. Grouping free text by meaning has no fixed rule.",
+  "adr.retro": "Drafts the architecture decision nobody wrote down behind a large restructuring, from the pull requests of that time. What the team wanted is only in those texts, and a rule cannot read them.",
+  "answer.agent": "Picks the views that answer a free question, and asks the decision model to route it. A question in plain words has no fixed form for a rule to parse. The numbers shown come from the analysis.",
+};
+const catalogue = (runs) =>
+  [...new Map(runs.map((run) => [run.thinker, run.type])).entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([id, type]) => ({ id, type, model_use: type === "llm" || type === "decision_model" ? MODEL_USE[id] : null }));
+
 const manifest = {
   repo: REPO,
   display_name: "Sample",
@@ -1549,6 +1569,8 @@ const manifest = {
   board_kinds: sortKeys({ ...kinds, "git.commit": 7917, "code.symbols": 2, change: 1260 }),
   runs,
   usage: { ...usage, by_thinker: sortKeys(usage.by_thinker), by_model: sortKeys(usage.by_model) },
+  head_source: headSource(snapshotNotes.head.payload),
+  thinkers: catalogue(runs),
   resolution: { [T0.frame]: graphs.t0.resolution, [HEAD.frame]: graphs.head.resolution },
 };
 

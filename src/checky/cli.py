@@ -90,7 +90,8 @@ def catalog(as_json: bool = typer.Option(False, "--json")) -> None:
     order = check_catalog(discover(), strict=True)
     rows = [
         {"id": t.id, "type": t.type, "level": t.level, "stage": t.stage, "frame": t.frame,
-         "consumes": [c.kind + ("?" if c.optional else "") for c in t.consumes], "produces": list(t.produces)}
+         "consumes": [c.kind + ("?" if c.optional else "") for c in t.consumes], "produces": list(t.produces),
+         "model_use": t.model_use or None}
         for t in order
     ]
     if as_json:

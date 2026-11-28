@@ -172,6 +172,10 @@ class TopicCluster(Thinker):
     consumes = needs("judgment") + optional("adr")
     produces = ("topic",)
     budget_tokens = 100_000
+    model_use = (
+        "Groups the judgments and decisions of a snapshot under at most six named headings. Grouping free "
+        "text by meaning has no fixed rule."
+    )
 
     def fingerprint(self, ctx: RunContext) -> Any:
         return {"snapshots": ctx.repo.limit("model_snapshots", ["head"])}

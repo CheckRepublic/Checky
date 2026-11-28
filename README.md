@@ -205,7 +205,9 @@ The token use of an analysis is in its `manifest.json`: `usage_analysis` is the 
 `usage`, with `by_thinker` and `by_model`, is everything ever spent on the board, also by runs that a later run
 replaced. The boards were run more than once, so the table states the runs that are current, and `usage`
 states 1.847 USD (Artemis), 0.707 USD (Kafka) and 0.471 USD (Hadoop) in all. Every entry of `runs` has its own tokens, cost
-and model. The page "Runs and cost" of the dashboard shows the same numbers. More than nine tenths of the cost are
+and model. The page "Runs and cost" of the dashboard shows the same numbers, and next to them the source at `head`
+in estimated tokens (bytes over four): Checky sends about one percent of what putting every source file into a
+model would (`head_source` in the manifest, docs/adr/0264). More than nine tenths of the cost are
 the ten judgments and the topics per repository that Sonnet writes. With Haiku for every thinker an analysis costs
 about 0.02 USD (`CHECKY_CLAUDE_MODEL=claude-haiku-5-5`, or the lines in `config/models.yaml`).
 

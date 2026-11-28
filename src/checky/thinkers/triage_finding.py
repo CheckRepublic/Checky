@@ -83,6 +83,10 @@ class TriageFinding(Thinker):
     consumes = needs("finding.ranked")
     produces = ("finding.triage",)
     budget_tokens = 200_000
+    model_use = (
+        "Answers two typed questions per top finding: is it a plausible problem, and how severe. That takes "
+        "judgment, and the answer never moves the rank."
+    )
 
     def fingerprint(self, ctx: RunContext) -> Any:
         return {"top_n": ctx.repo.limit("triage_top_n", 40), "snapshots": ctx.repo.limit("model_snapshots", ["head"])}

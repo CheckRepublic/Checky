@@ -160,6 +160,19 @@
  },
  "generated_at": "2026-11-28T13:21:56Z",
  "github": "apache/hadoop",
+ "head_source": {
+  "bytes": 109792867,
+  "commit": "429bf2ee95ad823179d320aa2570f1ad2ef57ccd",
+  "files": 12673,
+  "label": "head",
+  "languages": {
+   "java": {
+    "bytes": 109792867,
+    "files": 12673
+   }
+  },
+  "tokens_estimate": 27448216
+ },
  "kinds": {
   "answer": 3,
   "api.spec": 14,
@@ -2897,6 +2910,178 @@
    "frame": "snap:429bf2ee95ad",
    "key": true,
    "label": "head"
+  }
+ ],
+ "thinkers": [
+  {
+   "id": "adr.retro",
+   "model_use": "Drafts the architecture decision nobody wrote down behind a large restructuring, from the pull requests of that time. What the team wanted is only in those texts, and a rule cannot read them.",
+   "type": "llm"
+  },
+  {
+   "id": "answer.agent",
+   "model_use": "Picks the views that answer a free question, and asks the decision model to route it. A question in plain words has no fixed form for a rule to parse. The numbers shown come from the analysis.",
+   "type": "llm"
+  },
+  {
+   "id": "api.surface",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "briefing.persona",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "classify.drift",
+   "model_use": "Answers yes or no per large difference between two snapshots: did a merged change intend it, or go against a stated goal? That depends on what the texts mean, so a rule cannot decide it.",
+   "type": "decision_model"
+  },
+  {
+   "id": "cohort.ai",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "detector.change",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "detector.duplicates",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "detector.rules",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "detector.structure",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "detector.untested",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "drift.changepoint",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "drift.diff",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "evidence.spans",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "feed.ci",
+   "model_use": null,
+   "type": "feeder"
+  },
+  {
+   "id": "feed.config",
+   "model_use": null,
+   "type": "feeder"
+  },
+  {
+   "id": "feed.docs",
+   "model_use": null,
+   "type": "feeder"
+  },
+  {
+   "id": "feed.git",
+   "model_use": null,
+   "type": "feeder"
+  },
+  {
+   "id": "feed.github",
+   "model_use": null,
+   "type": "feeder"
+  },
+  {
+   "id": "feed.scan",
+   "model_use": null,
+   "type": "feeder"
+  },
+  {
+   "id": "history.churn",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "import.scan",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "judge.finding",
+   "model_use": "Reads the code and history behind each top finding and writes a judgment that quotes them. Whether a finding is a real problem cannot be counted, it takes reading the code.",
+   "type": "llm"
+  },
+  {
+   "id": "link.change",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "metric.change",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "metric.structure",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "parse.treesitter",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "rank.score",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "relate.adr",
+   "model_use": "Says whether a newer decision supersedes, patches or only relates to an older one. A rule pairs them, but only their texts say which.",
+   "type": "decision_model"
+  },
+  {
+   "id": "resolve.imports",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "signal.ai_marker",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "test.map",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "topic.cluster",
+   "model_use": "Groups the judgments and decisions of a snapshot under at most six named headings. Grouping free text by meaning has no fixed rule.",
+   "type": "llm"
+  },
+  {
+   "id": "triage.finding",
+   "model_use": "Answers two typed questions per top finding: is it a plausible problem, and how severe. That takes judgment, and the answer never moves the rank.",
+   "type": "decision_model"
   }
  ],
  "usage": {

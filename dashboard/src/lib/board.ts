@@ -283,8 +283,41 @@ async function loadManifest(repo: string): Promise<Manifest | null> {
           runs: asNumber(data.usage_analysis.runs),
         }
       : null,
+    head_source: headSource(data.head_source),
+    thinkers: Array.isArray(data.thinkers) ? catalogThinkers(data.thinkers) : null,
     resolution: isRecord(data.resolution) ? data.resolution : {},
   };
+}
+
+const THINKER_TYPES = new Set<string>(["deterministic", "decision_model", "llm", "feeder"]);
+
+function headSource(value: unknown): Manifest["head_source"] {
+  if (!isRecord(value)) return null;
+  const languages: NonNullable<Manifest["head_source"]>["languages"] = {};
+  if (isRecord(value.languages)) {
+    for (const [language, stats] of Object.entries(value.languages)) {
+      if (isRecord(stats)) languages[language] = { files: asNumber(stats.files), bytes: asNumber(stats.bytes) };
+    }
+  }
+  return {
+    label: asString(value.label),
+    commit: asString(value.commit),
+    files: asNumber(value.files),
+    bytes: asNumber(value.bytes),
+    tokens_estimate: asNumber(value.tokens_estimate),
+    languages,
+  };
+}
+
+function catalogThinkers(value: unknown[]): NonNullable<Manifest["thinkers"]> {
+  return value
+    .filter(isRecord)
+    .filter((item) => typeof item.id === "string" && typeof item.type === "string" && THINKER_TYPES.has(item.type))
+    .map((item) => ({
+      id: item.id as string,
+      type: item.type as NonNullable<Manifest["thinkers"]>[number]["type"],
+      model_use: typeof item.model_use === "string" && item.model_use.length > 0 ? item.model_use : null,
+    }));
 }
 
 // ---------------------------------------------------------------------------

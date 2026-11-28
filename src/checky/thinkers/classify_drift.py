@@ -234,6 +234,10 @@ class ClassifyDrift(Thinker):
     consumes = needs("drift.item") + optional("change", "adr", "metric.value")
     produces = ("drift.verdict",)
     budget_tokens = 600_000
+    model_use = (
+        "Answers yes or no per large difference between two snapshots: did a merged change intend it, or go "
+        "against a stated goal? That depends on what the texts mean, so a rule cannot decide it."
+    )
 
     def _top_items(self, ctx: RunContext) -> list[Note]:
         items = sorted((n for n in ctx.inputs("drift.item") if n.payload["type"] != "api_path_unresolved"),

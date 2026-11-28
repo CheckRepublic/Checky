@@ -56,6 +56,10 @@ class Thinker:
     produces: ClassVar[tuple[str, ...]] = ()
     trigger: ClassVar[str] = "on_new_input"  # on_new_input | schedule | on_question
     budget_tokens: ClassVar[int] = 0  # model thinkers: tokens one run may use
+    # model thinkers only: what the model does here and why a rule cannot do that job, in one or two plain
+    # sentences of about 25 words. The manifest of an export carries it, and the Runs page shows it next to
+    # the thinker chip, which already says LLM or decision model: start with the verb, not with "A model".
+    model_use: ClassVar[str] = ""
 
     def fingerprint(self, ctx: RunContext) -> Any:
         """Anything besides the input notes that changes the result: configuration, or for a

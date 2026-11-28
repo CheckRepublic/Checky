@@ -289,6 +289,34 @@ def idle_thinkers(board: Board, kinds_on_board: dict[str, int]) -> list[dict[str
     return idle
 
 
+BYTES_PER_TOKEN = 4  # a rough mean for source code, see docs/adr/0264
+
+
+def head_source(frames: list[Frame], snapshots: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The size of the source at the last key snapshot, from the payload of its ``repo.snapshot`` note: what
+    "put all code into a model" would send, next to what Checky sent (docs/adr/0264). It counts the files of
+    the configured languages, tests and generated code included, and estimates tokens as bytes over four. No
+    blob is read, so the same tree gives the same numbers. None when that snapshot has no such note."""
+    key_snapshots = sorted((f for f in frames if f.type == "snapshot" and f.key_frame), key=lambda f: f.date or "")
+    if not key_snapshots:
+        return None
+    last = key_snapshots[-1]
+    payload = next((p for p in snapshots if p.get("commit") == last.commit), None)
+    if payload is None:
+        return None
+    languages = {lang: {"files": stats.get("files", 0), "bytes": stats.get("bytes", 0)}
+                 for lang, stats in sorted(payload.get("by_language", {}).items())}
+    size = sum(stats["bytes"] for stats in languages.values())
+    return {"label": last.label, "commit": last.commit, "files": sum(s["files"] for s in languages.values()),
+            "bytes": size, "tokens_estimate": size // BYTES_PER_TOKEN, "languages": languages}
+
+
+def thinker_catalog() -> list[dict[str, Any]]:
+    """Every thinker of the catalogue with its type and, for a model thinker, what the model does there. The
+    runs list only the thinkers that ran, so a view could not count the thinkers that need no model."""
+    return [{"id": t.id, "type": t.type, "model_use": t.model_use or None} for t in discover()]
+
+
 def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: dict[str, Note],
                    left_out: dict[str, dict[str, Any]] | None = None) -> dict[str, Any]:
     runs = board.runs()
@@ -366,6 +394,9 @@ def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: d
         # usage: everything ever spent on this board. usage_analysis: only the runs whose output is shown.
         "usage": {**total, "by_thinker": dict(sorted(by_thinker.items())), "by_model": dict(sorted(by_model.items()))},
         "usage_analysis": analysis,
+        # the yardstick for usage_analysis: the source at the last key snapshot, in estimated tokens
+        "head_source": head_source(frames, [n.payload for n in board.notes("repo.snapshot")]),
+        "thinkers": thinker_catalog(),
         "resolution": resolution,
     }
 

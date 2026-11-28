@@ -84,6 +84,10 @@ class RelateAdr(Thinker):
     consumes = needs("adr")
     produces = ()
     budget_tokens = 200_000
+    model_use = (
+        "Says whether a newer decision supersedes, patches or only relates to an older one. A rule pairs "
+        "them, but only their texts say which."
+    )
 
     def run(self, ctx: RunContext) -> None:
         decisions = ctx.inputs("adr")

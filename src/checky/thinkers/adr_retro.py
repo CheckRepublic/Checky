@@ -151,6 +151,10 @@ class AdrRetro(Thinker):
     consumes = needs("drift.changepoint", "change")
     produces = ("adr",)
     budget_tokens = 200_000
+    model_use = (
+        "Drafts the architecture decision nobody wrote down behind a large restructuring, from the pull "
+        "requests of that time. What the team wanted is only in those texts, and a rule cannot read them."
+    )
 
     def fingerprint(self, ctx: RunContext) -> Any:
         return {"max_changepoints": ctx.repo.limit("adr_max_changepoints", 4)}
