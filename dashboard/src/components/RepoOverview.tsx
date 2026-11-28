@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
 
 import { getLevelCounts, getManifest, getNotes, listRepos } from "@/lib/board";
-import { formatCost, formatDate, formatDateTime, formatInt, headSnapshot, shortCommit, thinkerTypes, totalNotes } from "@/lib/format";
+import { formatDate, formatDateTime, formatInt, headSnapshot, shortCommit, thinkerTypes, totalNotes } from "@/lib/format";
 import type { LevelCount, Note, Pair, Snapshot } from "@/lib/types";
 
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
+import { AppLink } from "./AppLink";
 import { DataTable, type Column } from "./DataTable";
 import { EmptyState } from "./EmptyState";
 import { KindChip } from "./KindChip";
@@ -194,12 +195,6 @@ export async function RepoOverview({ repo, embedded = false }: { repo: string; e
               ? `${manifest.all_snapshots.length - manifest.snapshots.length} more with metrics only`
               : `${manifest.pairs.length} ${manifest.pairs.length === 1 ? "pair" : "pairs"}`,
         },
-        { label: "Runs", value: formatInt(manifest.runs.length), hint: `${Object.keys(types).length} thinkers` },
-        {
-          label: "Model cost",
-          value: formatCost(manifest.usage.cost_usd),
-          hint: `${formatInt(manifest.usage.input_tokens + manifest.usage.output_tokens)} tokens`,
-        },
       ]}
     />
   );
@@ -253,6 +248,10 @@ export async function RepoOverview({ repo, embedded = false }: { repo: string; e
         {/* forceMount keeps the tables in the server HTML. Radix then never hides the content itself, and the
             className lands on the inner wrapper, so the wrapper hides itself while the item is closed. */}
         <AccordionContent forceMount className="h-auto pb-2 in-data-[state=closed]:hidden [&_a]:no-underline [&_a]:hover:underline">
+          {/* Runs, tokens and cost live on their own page, which has no chip in the header. */}
+          <p className="px-5 pb-3 text-[13px] text-muted-foreground">
+            {formatInt(manifest.runs.length)} runs of {Object.keys(types).length} thinkers. Their token use and cost: <AppLink href={`/${repo}/runs`}>Runs and cost</AppLink>
+          </p>
           <Tabs defaultValue={sections[0]?.value} className="gap-3">
             <TabsList className="px-5">
               {sections.map((section) => (
