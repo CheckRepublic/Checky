@@ -50,6 +50,7 @@ uv run checky run kafka --llm off     # no model: the model thinkers are skipped
 uv run checky run kafka --llm fake    # model thinkers answer with the fixed answer each of them builds itself
 uv run checky run kafka               # live when a key is set, else off
 uv run checky status kafka            # notes per kind on the board. "checky usage": the cost of the models so far
+uv run checky doctor kafka            # check that the tables of the board agree. Reads only, code 1 on a broken rule
 ```
 
 The same for `artemis` and `hadoop`. A run from an empty board takes about one minute per repository on the
