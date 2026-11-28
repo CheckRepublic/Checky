@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -29,7 +30,7 @@ METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
 SECTION_LIMIT = 2000
 _YAML_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 _HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
-_DATE = re.compile(r"(\d{4}-\d{2}-\d{2})")
+_DATE = re.compile(r"\d{4}-\d{2}-\d{2}(?:[Tt ]\d{2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?(?:[Zz]|[+-]\d{2}:?\d{2})?)?")
 _STATUS_LINE = re.compile(r"^\W*status\W*:\s*(.+)$", re.IGNORECASE)
 _DATE_LINE = re.compile(r"^\W*date\W*:\s*(.+)$", re.IGNORECASE)
 _PEEK = re.compile(r'^\s*["\']?(openapi|swagger)["\']?\s*:', re.MULTILINE)
@@ -37,7 +38,7 @@ _PEEK = re.compile(r'^\s*["\']?(openapi|swagger)["\']?\s*:', re.MULTILINE)
 
 class FeedDocs(Thinker):
     id = "feed.docs"
-    version = "1.2.0"
+    version = "1.3.0"
     type = "feeder"
     level = 0
     stage = 3
@@ -81,7 +82,8 @@ class FeedDocs(Thinker):
                        "decision": parsed["decision"], "consequences": parsed["consequences"], "path": path}
             summary = f"Documented decision \"{short(parsed['title'], 90)}\" ({parsed['status']}, {date}) in {path}."
             ctx.emit(ctx.note("adr", summary, [subject("adr", adr_id), subject("file", path)], payload,
-                              valid_from=f"{date}T00:00:00Z", status=_note_status(parsed["status"]),
+                              valid_from=f"{date}T00:00:00Z" if len(date) == 10 else date,
+                              status=_note_status(parsed["status"]),
                               locator=_locator(ctx, head.commit, path, len(text.splitlines()))))
 
     # ---- API descriptions ----
@@ -131,10 +133,10 @@ def _note_status(adr_status: str) -> str:
 
 
 def first_commit_date(clone: Path, commit: str, path: str) -> str | None:
-    """Day (YYYY-MM-DD) of the first commit that added the file, following renames. Read only."""
+    """Time of the first commit that added the file, following renames. Read only."""
     out = subprocess.run(["git", "-C", str(clone), "log", "--diff-filter=A", "--follow", "--format=%ct", commit, "--", path],
                          capture_output=True, text=True, timeout=300).stdout.split()
-    return iso_utc(out[-1])[:10] if out else None
+    return iso_utc(out[-1]) if out else None
 
 
 # ---- reading a decision record ----
@@ -167,17 +169,30 @@ def parse_decision(text: str, stem: str) -> dict[str, str | None]:
             named[name] = "\n".join(lines).strip()
     status_text = str(meta.get("status") or "") or _first_line(named.get("status", "")) or _find(_STATUS_LINE, preamble)
     date_text = str(meta.get("date") or "") or _find(_DATE_LINE, preamble) or _first_line(named.get("date", ""))
-    date = _DATE.search(date_text)
     context, decision, consequences = (named.get(k, "") for k in ("context", "decision", "consequences"))
     if not (context or decision):  # a free-form note: the first paragraphs stand in
         paragraphs = _paragraphs([*preamble, *(line for _, _, lines in sections for line in lines)])
         context, decision = (paragraphs + ["", ""])[:2]
     return {
         "title": _clean_title(title or str(meta.get("title") or "") or stem.replace("-", " ").replace("_", " ")),
-        "status": normalise_status(status_text), "date": date.group(1) if date else None,
+        "status": normalise_status(status_text), "date": _decision_date(date_text),
         "context": context[:SECTION_LIMIT], "decision": decision[:SECTION_LIMIT],
         "consequences": consequences[:SECTION_LIMIT],
     }
+
+
+def _decision_date(text: str) -> str | None:
+    match = _DATE.search(text)
+    if not match:
+        return None
+    value = match.group()
+    if len(value) == 10:
+        return value
+    try:
+        parsed = datetime.fromisoformat(value.upper())
+    except ValueError:
+        return None
+    return parsed.replace(tzinfo=parsed.tzinfo or UTC).astimezone(UTC).isoformat().replace("+00:00", "Z")
 
 
 def _front_matter(text: str) -> tuple[dict[str, Any], str]:

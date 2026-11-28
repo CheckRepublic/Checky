@@ -26,7 +26,8 @@ form (Status, Context, Decision, Consequences), MADR (front matter, "Decision Ou
 - Only the leading status word counts (0208), including when Markdown wraps it. Status words: superseded, deprecated or obsolete give `superseded`; rejected gives `rejected`; proposed, draft, pending or discussion
   give `proposed`; everything else, also a missing status, gives `accepted`. `rejected` is not in the list of the schema comment; the
   field is a plain string and the note status is set to `rejected` as well.
-- `valid_from` is the date in the file. Without one it is the date of the oldest commit that added the file
+- Keep a timestamp from the file in UTC in both `date` and `valid_from`. For a day-only date, keep the day in `date` and
+  use midnight UTC in `valid_from`. Without a date in the file, use the timestamp of the oldest commit that added it
   (`git log --diff-filter=A --follow` on the head commit, read only, last line). A file with neither is refused.
 - `adr_id` is the file name without extension. If two folders hold the same name, the path without extension is used.
   Subject is `[adr <adr_id>, file <path>]`. Locator is `{commit, path, start 1, end last line, url}`. `origin` is `documented`.
