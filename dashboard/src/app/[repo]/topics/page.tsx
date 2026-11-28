@@ -69,7 +69,7 @@ export default async function TopicsPage(props: PageProps<"/[repo]/topics">) {
       ) : null}
 
       <ol className="grid list-none grid-cols-1 items-start gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {sorted.map((topic) => {
+        {sorted.map((topic, place) => {
           const ids = strList(topic.payload.members);
           const members = ids.map((id) => ({ id, note: index.get(id) ?? null }));
           const groups = new Map<string, { id: string; note: Note | null }[]>();
@@ -89,7 +89,8 @@ export default async function TopicsPage(props: PageProps<"/[repo]/topics">) {
             </li>
           );
           return (
-            <li key={topic.id} className="flex min-w-0 flex-col gap-3 rounded-lg bg-card p-5 shadow-card">
+            // The largest topic is the box Checky shows on this page.
+            <li key={topic.id} data-checky-target={place === 0 ? "topic" : undefined} className="flex min-w-0 flex-col gap-3 rounded-lg bg-card p-5 shadow-card">
               <header className="flex flex-col gap-1.5">
                 <div className="flex flex-wrap items-center gap-2">
                   {dimension ? <Chip>{dimension}</Chip> : null}

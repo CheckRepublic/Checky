@@ -12,7 +12,7 @@ pnpm lint && pnpm typecheck
 
 - `CHECKY_RESULTS_DIR` sets the folder with `index.json` (default `../results`).
 - The ask server action accepts up to four running questions per repository; a fifth one gets a message to try again. Each one runs in a command of its own and none waits for another one or for the analysis ([ADR 0290](../docs/adr/0290-a-question-never-waits-for-the-analysis.md)). `CHECKY_ASK_MIN_INTERVAL_MS` sets a minimum time between two starts for the same repository in the same server process (default 0: no minimum).
-- Navigation: `src/lib/nav.ts` defines the header links. The entry marked `search` becomes the Ask field, the others chips in the second row. Data access: `src/lib/board.ts`.
+- Navigation: `src/lib/nav.ts` defines the header links. The entry marked `search` (Ask) gets no chip: one asks Checky, and his chip "All questions" opens the page. The others are chips in the second row. Data access: `src/lib/board.ts`.
 - Styling: Tailwind v4 and shadcn/ui. The components are in `src/components/ui`; add one with `pnpm dlx shadcn@latest add <name>`. The tokens are CSS variables in `src/app/globals.css`, used as Tailwind colours (`bg-card`, `text-muted-foreground`). Light and dark theme, switched in the header (`next-themes`). Fonts are Inter and IBM Plex Mono from `src/fonts`.
 - Colour rule: blue is for interactive things only (links, buttons, focus). The author of a note is grey for deterministic, amber for LLM, dashed slate for the decision model. Data marks (bars, sparklines, score badges) are navy, `chart-1`.
 - View specs: `src/components/views/ViewRenderer.tsx` renders them with the components in `registry.ts`. The query of a block: `src/lib/viewQuery.ts`. It returns the same notes in the same order as `run_query` in `src/checky/views.py` (the contract is `docs/views.md`). A component may draw fewer notes than the query returns and then says so.
@@ -56,7 +56,7 @@ The building blocks are in `src/components/views/`: `ModuleMap`, `GraphFocus`, `
 - `data-checky-target="<name>"`: a target. He stands inside its top right corner.
 - `data-checky-say` on a target: the line he says there.
 - `data-checky-nav="<id>"`: marks a navigation chip, so he finds it. `MainNav` sets it.
-- `data-checky-ask`: marks the Ask field of the top bar. A click on it opens his bubble. `AskPill` sets it.
+- `data-checky-home`: his seat next to the logo in the top bar. There is no Ask field: a click on Checky opens his chat.
 
 The companion sets `data-checky="on"` on `<html>` while it runs, `data-checky-extra` on a place that is not his home, and `data-checky-pressed` on a control while he presses it. How he leads and asks: [ADR 0262](../docs/adr/0262-checky-leads-by-pressing-the-real-controls-and-a-question-to-him-runs-the-existing-ask-action.md). A new line is a variant in `src/lib/checkyLines.ts`, and it states no fact about the code ([ADR 0263](../docs/adr/0263-checky-speaks-in-character-lines-and-fact-lines-and-at-most-once-per-page-unasked.md)).
 

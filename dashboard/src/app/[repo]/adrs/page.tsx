@@ -316,6 +316,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
 
       {decisions.length > 0 || rejected.length > 0 ? (
         <Panel
+          data-checky-target="timeline"
           title="History"
           description={drafts.length > 0 ? `When what was decided · ${plural(drafts.length, "draft waits", "drafts wait")} for a reviewer` : "When what was decided"}
           info={coverageInfo}
