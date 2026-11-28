@@ -23,6 +23,10 @@ see this import. Checky reported it as a violation of the rule `module-api-acces
   comment or a block comment, which includes Javadoc.
 - The refs now also hold the outer type of a nested annotation (`@Outer.Marker`). Without it such an
   import would look unused.
+- An import whose type the code writes with its full name stays unmarked: the refs leave out the tail of
+  a qualified name, so the parser looks for the full name in the file without its comments and imports.
+  In Hadoop `Task.java` imports `org.apache.hadoop.mapreduce.OutputCommitter`, links it in Javadoc and
+  uses it in code only under the full name. In Artemis three repositories name a class in full in a query.
 - Not marked: a static import (it names a member), a wildcard import, a name that does not start with a
   capital letter (refs hold capitalised names only), and every import of a file with a syntax error (the
   error may hide a use).

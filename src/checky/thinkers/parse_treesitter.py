@@ -173,7 +173,7 @@ def parse_source(grammar: str, data: bytes) -> dict[str, Any]:
             if name not in refs or row < refs[name]:
                 refs[name] = row
         if not tree.root_node.has_error:  # a syntax error may hide a use
-            _mark_comment_only(imports, refs, captures.get("comment", []))
+            _mark_comment_only(imports, refs, captures.get("comment", []), data, captures.get("import", []))
     else:
         for kind in ("import", "export", "dynamic"):
             for node in captures.get(kind, []):
@@ -193,18 +193,34 @@ def parse_source(grammar: str, data: bytes) -> dict[str, Any]:
     }
 
 
-def _mark_comment_only(imports: list[dict[str, Any]], refs: dict[str, int], comments: list[Any]) -> None:
+def _mark_comment_only(imports: list[dict[str, Any]], refs: dict[str, int], comments: list[Any], data: bytes,
+                       statements: list[Any]) -> None:
     """Mark an import whose type no code of the file names while a comment does: a Javadoc link.
     Such an import is no dependency. A static import names a member and a lower-case name is not
-    among the refs, so both stay unmarked, and so does a dead import that no comment names."""
+    among the refs, so both stay unmarked, and so does a dead import that no comment names.
+    Code that writes the type with its full name uses it, although no ref holds the name: the refs
+    leave out the tail of a qualified name. Such an import stays unmarked too."""
     open_imports = [imp for imp in imports if not imp["static"] and not imp["wildcard"]
                     and (simple := imp["name"].rsplit(".", 1)[-1])[:1].isupper() and simple not in refs]
     if not open_imports:
         return
     words = {m.group(0) for node in comments for m in _WORD.finditer(node.text.decode("utf-8", "replace"))}
-    for imp in open_imports:
-        if imp["name"].rsplit(".", 1)[-1] in words:
+    named = [imp for imp in open_imports if imp["name"].rsplit(".", 1)[-1] in words]
+    if not named:
+        return
+    code = _blanked(data, [*comments, *statements])
+    for imp in named:
+        full = r"\s*\.\s*".join(re.escape(part) for part in imp["name"].split("."))
+        if not re.search(rf"(?<![\w$.]){full}(?![\w$])", code):
             imp["comment_only"] = True
+
+
+def _blanked(data: bytes, nodes: list[Any]) -> str:
+    """The source with the given nodes replaced by spaces: what is left when comments and imports are gone."""
+    text = bytearray(data)
+    for node in nodes:
+        text[node.start_byte:node.end_byte] = b" " * (node.end_byte - node.start_byte)
+    return text.decode("utf-8", "replace")
 
 
 def _java_import(text: str, line: int) -> dict[str, Any]:
