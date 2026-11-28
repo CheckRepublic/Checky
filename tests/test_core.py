@@ -1074,6 +1074,11 @@ def test_the_gate_reads_lists_spellings_and_whole_names():
     for label in ("**Merged PRs:**", "**Merged PRs**:", "_PRs_", "`PRs`:"):
         assert "pull request #42" in check_references([f"{label} #13013 and #42."], change_pack), label
     assert check_references(["**Merged PRs:** #13013 and #13013."], change_pack) is None
+    # a label in back-ticks is no name of code, and the marks of emphasis may stand around a number
+    assert check_references(["`PRs`: #13013 and #13013."], change_pack) is None
+    for text in ("Merged PRs: **#13013** and **#42**.", "PRs _#13013_ and _42_.", "PRs `#13013`, `#42`"):
+        assert "pull request #42" in check_references([text], change_pack), text
+    assert check_references(["Merged PRs: **#13013** and **#13013**, and 2 commits."], change_pack) is None
     # a note in brackets behind an item does not end the list
     assert "pull request #42" in check_references(["Merged PRs: #13013 (implementation) and #42 (tests)."], change_pack)
     assert check_references(["Merged PRs: #13013 (implementation), #13013 (tests), and 2 commits."], change_pack) is None
