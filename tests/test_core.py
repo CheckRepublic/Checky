@@ -134,6 +134,7 @@ def test_runner_runs_once_per_input_set(shop_config, board, tmp_path):
     manifest = json.loads((out / "manifest.json").read_text())
     assert manifest["kinds"] == {"metric.value": 1, "persona": 2}
     assert [s["label"] for s in manifest["snapshots"]] == ["t0", "head"]
+    assert manifest["limits"] == {"max_candidates_per_detector": shop_config.limit("max_candidates_per_detector", 40)}
     assert json.loads((out / "notes" / "persona.json").read_text())["notes"][0]["thinker"] == "t.feed"
 
 
