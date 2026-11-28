@@ -78,7 +78,7 @@ body{margin:0;min-height:100vh;min-height:100dvh;background:var(--brand);color:#
 .go[aria-busy=true]{cursor:progress;filter:saturate(.6)}
 .error{justify-self:start;margin:0;padding:6px 14px;border-radius:999px;background:var(--bad-bg);color:var(--bad);font-size:14px;font-weight:600}
 @media (min-width:768px){
-.bar{flex-direction:row;align-items:center;height:66px;padding:4px;border-radius:999px}
+.bar{flex-direction:row;align-items:center;gap:6px;height:66px;padding:4px;border-radius:999px}
 .field{flex:1;gap:14px;height:100%;padding:0 8px 0 24px;border-radius:999px}
 .field input{font-size:17px}
 .go{margin:0;min-width:180px}}

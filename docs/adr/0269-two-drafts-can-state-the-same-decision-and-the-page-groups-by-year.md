@@ -1,7 +1,7 @@
 # 0269. Two drafts can state the same decision, the page groups by year, and a rejection can say "not architecture"
 
 ## Status
-Accepted. Refines 0121, 0234 and 0235.
+Accepted. Refines 0121, 0234 and 0235. Refined by 0292 (no year folds, the coverage moves to the info of the history).
 
 ## Date
 2026-11-28

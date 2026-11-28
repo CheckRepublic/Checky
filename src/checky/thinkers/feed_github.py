@@ -18,6 +18,7 @@ class FeedGithub(Thinker):
     level = 0
     stage = 1
     frame = "repo"
+    sources = ("GitHub cache",)
     produces = ("github.pull_request", "github.issue")
 
     def fingerprint(self, ctx: RunContext) -> str:

@@ -1,0 +1,217 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { askChecky, openAnswer, type CheckyReply } from "@/app/[repo]/ask/checkyActions";
+import { LINES, MARK_MODEL, THINK_STEP_MS } from "@/lib/checkyLines";
+import type { Persona } from "@/lib/persona";
+
+/** One line of the chat in the bubble. Only text: the view of an answer stays in memory (see `replies`). */
+export interface ChatMessage {
+  id: number;
+  from: "you" | "checky";
+  text: string;
+  /** The answer behind a reply: "Show the board" opens it again. */
+  answerId?: string;
+  /** The title of that answer, for the board. */
+  title?: string;
+  /** The question failed, and the text is why. */
+  error?: boolean;
+  /** The box a question was about, or the box Checky explained. */
+  about?: string;
+  /** How Checky knows what he says (MARK_BOARD or MARK_MODEL). */
+  mark?: string;
+}
+
+/** The box the next question is about: Checky was dropped on it. */
+export interface ChatAbout {
+  title: string;
+  context: string;
+  page: string;
+  element: HTMLElement;
+}
+
+export type AnswerReply = Extract<CheckyReply, { ok: true }>;
+
+export interface ChatBoard {
+  open: boolean;
+  answerId: string | null;
+  title: string;
+  href: string | null;
+  /** An answer is on its way to the board. */
+  loading: boolean;
+}
+
+const CLOSED: ChatBoard = { open: false, answerId: null, title: "", href: null, loading: false };
+/** The connection broke after the call left: the server may have the question, so he does not say "ask again". */
+const LOST = "I lost the line to the server. Look at All questions before you ask again.";
+
+const storageKey = (repo: string) => `checky:chat:${repo}`;
+
+function load(repo: string): ChatMessage[] {
+  try {
+    const parsed: unknown = JSON.parse(window.sessionStorage.getItem(storageKey(repo)) ?? "[]");
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (entry): entry is ChatMessage =>
+        typeof entry === "object" && entry !== null && typeof entry.id === "number" && (entry.from === "you" || entry.from === "checky") && typeof entry.text === "string",
+    );
+  } catch {
+    return [];
+  }
+}
+
+function store(repo: string, messages: readonly ChatMessage[]): void {
+  try {
+    if (messages.length === 0) window.sessionStorage.removeItem(storageKey(repo));
+    else window.sessionStorage.setItem(storageKey(repo), JSON.stringify(messages));
+  } catch {
+    // no storage: the chat lives until the tab reloads
+  }
+}
+
+/**
+ * The chat with Checky for one repository: its history (sessionStorage of the tab, so it survives page
+ * changes and reloads), the one question that runs, and the board with the view of an answer.
+ */
+export function useCheckyChat(repo: string | null, persona: Persona) {
+  const [chats, setChats] = useState<Record<string, ChatMessage[]>>({});
+  const [run, setRun] = useState<{ repo: string; startedAt: number } | null>(null);
+  const [step, setStep] = useState(0);
+  const [board, setBoard] = useState<ChatBoard>(CLOSED);
+  // A ReactNode cannot go into storage, so the views of this tab's answers are kept here. After a reload
+  // "Show the board" asks the server again (openAnswer, no model).
+  const [replies, setReplies] = useState<Record<string, AnswerReply>>({});
+  // The state above changes one render late; a second Enter in the same moment must not send twice.
+  const running = useRef(false);
+  const nextId = useRef(0);
+  const current = useRef(repo);
+  useEffect(() => {
+    current.current = repo;
+  }, [repo]);
+
+  // The history of a repository is read once, when he first is on one of its pages.
+  if (repo !== null && !(repo in chats)) setChats((all) => ({ ...all, [repo]: load(repo) }));
+  const messages = repo !== null ? (chats[repo] ?? []) : [];
+
+  const append = (to: string, added: Omit<ChatMessage, "id">[]) => {
+    const stamped = added.map((message) => {
+      // Ids only order the list and key its rows. Time plus a counter is unique in this tab.
+      nextId.current += 1;
+      return { ...message, id: Date.now() * 1000 + (nextId.current % 1000) };
+    });
+    setChats((all) => {
+      const next = [...(all[to] ?? load(to)), ...stamped];
+      store(to, next);
+      return { ...all, [to]: next };
+    });
+  };
+
+  const thinking = run !== null && run.repo === repo;
+  const startedAt = run?.startedAt;
+  useEffect(() => {
+    if (startedAt === undefined) return;
+    const timer = window.setInterval(() => setStep((at) => at + 1), THINK_STEP_MS);
+    return () => window.clearInterval(timer);
+  }, [startedAt]);
+
+  const keep = (reply: AnswerReply) => setReplies((all) => ({ ...all, [reply.answerId]: reply }));
+  const showOnBoard = (reply: AnswerReply) => setBoard({ open: true, answerId: reply.answerId, title: reply.title, href: reply.href, loading: false });
+
+  /** Runs one call that answers in the chat. One at a time: the field is off while it runs. */
+  const answer = async (call: (to: string) => Promise<CheckyReply>, question: string, about?: string): Promise<CheckyReply | null> => {
+    if (repo === null || running.current) return null;
+    running.current = true;
+    const to = repo;
+    append(to, [{ from: "you", text: question, about }]);
+    setStep(0);
+    setRun({ repo: to, startedAt: Date.now() });
+    let reply: CheckyReply;
+    try {
+      reply = await call(to);
+    } catch {
+      reply = { ok: false, error: LOST };
+    }
+    running.current = false;
+    setRun(null);
+    if (reply.ok) {
+      keep(reply);
+      append(to, [{ from: "checky", text: reply.reply, answerId: reply.answerId, title: reply.title, mark: MARK_MODEL }]);
+      // The board belongs to the repository on screen. A late answer of another one waits in its chat.
+      if (current.current === to) showOnBoard(reply);
+    } else {
+      append(to, [{ from: "checky", text: reply.error, error: true }]);
+    }
+    return reply;
+  };
+
+  /** Sends a typed question to the answer agent. `about` is the box he was dropped on. */
+  const send = (question: string, about: ChatAbout | null) =>
+    answer(
+      (to) => askChecky(to, { question, persona, box: about ? { title: about.title, context: about.context, page: about.page } : undefined }),
+      question,
+      about?.title,
+    );
+
+  /** A saved question: its stored answer, without the model. */
+  const openSaved = (saved: { text: string; answerId: string }) => {
+    const known = replies[saved.answerId];
+    return answer((to) => (known ? Promise.resolve(known) : openAnswer(to, saved.answerId, persona)), saved.text);
+  };
+
+  /** Opens the board of an earlier reply again. */
+  const reopen = async (answerId: string, title: string) => {
+    const known = replies[answerId];
+    if (known) {
+      showOnBoard(known);
+      return;
+    }
+    if (repo === null) return;
+    const to = repo;
+    setBoard({ open: true, answerId, title, href: null, loading: true });
+    let reply: CheckyReply;
+    try {
+      reply = await openAnswer(to, answerId, persona);
+    } catch {
+      reply = { ok: false, error: LOST };
+    }
+    if (reply.ok) {
+      keep(reply);
+      showOnBoard(reply);
+      return;
+    }
+    setBoard(CLOSED);
+    append(to, [{ from: "checky", text: reply.error, error: true }]);
+  };
+
+  /** He says something in the chat that is no answer, for example what a box shows. */
+  const say = (text: string, extra: Omit<ChatMessage, "id" | "from" | "text"> = {}) => {
+    if (repo !== null) append(repo, [{ from: "checky", text, ...extra }]);
+  };
+
+  const clear = () => {
+    if (repo === null) return;
+    store(repo, []);
+    setChats((all) => ({ ...all, [repo]: [] }));
+  };
+
+  // Stable, so the key handler of the companion can hold it.
+  const closeBoard = useCallback(() => setBoard((now) => ({ ...now, open: false, loading: false })), []);
+
+  return {
+    messages,
+    /** A question of this repository runs. */
+    thinking,
+    /** The line of the typing row, changing every THINK_STEP_MS. null when he does not think. */
+    thinkingLine: thinking ? (LINES.thinking[step % LINES.thinking.length] ?? "") : null,
+    startedAt: thinking ? (run?.startedAt ?? null) : null,
+    send,
+    openSaved,
+    reopen,
+    say,
+    clear,
+    board,
+    boardView: board.answerId ? (replies[board.answerId]?.view ?? null) : null,
+    closeBoard,
+  };
+}
+
+export type CheckyChat = ReturnType<typeof useCheckyChat>;

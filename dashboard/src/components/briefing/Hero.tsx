@@ -65,7 +65,13 @@ export function Hero({ repo, facts, briefing, comparisons, hrefFor, firstTile, c
   const action = "bg-cta px-6 text-base font-medium text-brand hover:bg-cta/90 hover:text-brand focus-visible:ring-brand-foreground/60";
 
   return (
-    <section data-checky-target="verdict" className="-mx-4 -mt-6 bg-brand text-brand-foreground sm:-mx-6" aria-label="Briefing of the day">
+    <section
+      data-checky-target="verdict"
+      // What Checky says about this box (lib/checkyBoxes.ts): its first lines are the date and the switch, not the news.
+      data-checky-say={`This is "Briefing of the day": ${briefing.headline}`}
+      className="-mx-4 -mt-6 bg-brand text-brand-foreground sm:-mx-6"
+      aria-label="Briefing of the day"
+    >
       <div className={cn(shellContainer, "flex items-center gap-6 pt-6 pb-[76px] max-sm:flex-col max-sm:items-start max-sm:gap-4 sm:pt-8 lg:gap-12")}>
         <div className="flex min-w-0 flex-1 flex-col items-start gap-3">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -94,13 +100,15 @@ export function Hero({ repo, facts, briefing, comparisons, hrefFor, firstTile, c
           {briefing.detail ? <p className="max-w-[68ch] text-base text-brand-foreground/90 sm:text-lg">{briefing.detail}</p> : null}
           {children}
 
+          {/* With Checky on the page the button starts his walk through the boxes below (data-checky-show,
+              useCheckyTour); without him it stays a link. */}
           <Button asChild size="lg" className={cn("mt-1", action)}>
             {firstTile ? (
-              <a href={`#${tileAnchor(firstTile)}`} data-checky-go={firstTile}>
+              <a href={`#${tileAnchor(firstTile)}`} data-checky-show="">
                 Show me
               </a>
             ) : (
-              <AppLink href={`/${repo}/adrs`} data-checky-go="">
+              <AppLink href={`/${repo}/adrs`} data-checky-show="">
                 Show me
               </AppLink>
             )}

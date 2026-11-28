@@ -198,7 +198,7 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
       {showShifts || showPlanned ? (
         <PageGrid id="largest" className="scroll-mt-24 items-stretch">
           {showShifts ? (
-            <Panel title="The biggest shifts, before and after" description={shownCount(lead.length, total) || undefined} info="Ordered by the share of the later system each difference touches." span={showPlanned ? 7 : 12}>
+            <Panel data-checky-target="shifts" title="The biggest shifts, before and after" description={shownCount(lead.length, total) || undefined} info="Ordered by the share of the later system each difference touches." span={showPlanned ? 7 : 12}>
               <Shifts repo={repo} items={lead} verdicts={verdicts} pair={pair} github={github} code={code} notes={index} stepNames={stepNames} />
               {groups.length > 0 && items.length > lead.length ? (
                 <p className="border-t border-border pt-3">

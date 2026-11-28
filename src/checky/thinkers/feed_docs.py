@@ -47,6 +47,7 @@ class FeedDocs(Thinker):
     level = 0
     stage = 3
     frame = "repo"
+    sources = ("git clone",)
     produces = ("adr", "api.spec")
 
     def fingerprint(self, ctx: RunContext) -> list[str]:
