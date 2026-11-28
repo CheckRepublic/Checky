@@ -44,6 +44,18 @@ export function isBriefingMood(value: unknown): value is BriefingMood {
   return (BRIEFING_MOODS as readonly unknown[]).includes(value);
 }
 
+const RESTING: Partial<Record<MascotMood, MascotMood>> = { happy: "calm", alarmed: "attentive", waving: "calm", oops: "confused" };
+
+/**
+ * The drawing Checky rests in after one cycle of a mood (docs/adr/0306): a jump, a fright, a wave and a
+ * failure do not loop forever; every other drawing loops as it is. A sleepy place (no data yet) rests
+ * calm, so he looks asleep only when he sleeps.
+ */
+export function restingMood(mood: MascotMood, ofPlace = false): MascotMood {
+  if (ofPlace && mood === "sleepy") return "calm";
+  return RESTING[mood] ?? mood;
+}
+
 /** The animated drawing, or with `still` the drawing without motion. */
 export function mascotSrc(variant: MascotVariant, mood: MascotMood, still = false): string {
   return `/checky/${variant}/${still ? "still/" : ""}${mood}.svg`;

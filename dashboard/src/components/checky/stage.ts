@@ -2,7 +2,7 @@
 
 import { MARK_BOARD, greetingMoment, pickLine, type LineFacts, type LineMoment } from "@/lib/checkyLines";
 import type { CheckyInfo } from "@/lib/checkyTypes";
-import { DEFAULT_MASCOT_VARIANT, MASCOT_MOODS, mascotSrc, type MascotMood } from "@/lib/mascot";
+import { DEFAULT_MASCOT_VARIANT, MASCOT_MOODS, mascotSrc, restingMood, type MascotMood } from "@/lib/mascot";
 import type { BubbleScene, CheckyApi, CheckyPage, CheckySpot, SayOptions, SpotOptions } from "./types";
 
 /** Below this window width he does not walk, and the corner seat is smaller. */
@@ -13,8 +13,20 @@ export const CORNER_GAP = 8;
 export const EDGE = 8;
 /** What counts as a box of the page: a drop on it, the tour and the spotlight use these. */
 export const BOX_SELECTOR = "[data-checky-box], [data-checky-target]";
-/** One cycle of a drawing. After it a looping drawing gives way to its still copy. */
+/**
+ * One cycle of a drawing. After it a strong drawing gives way to the drawing he rests in (restingMood),
+ * which loops. Only without motion does he show a still copy (docs/adr/0306).
+ */
 export const CYCLE_MS = 2400;
+/** The farthest he strolls right of his seat in the bar, and the least room for a stroll. */
+export const STROLL_MAX = 120;
+export const STROLL_MIN = 40;
+/** A stroll is slow: he walks about, he does not go anywhere. Pixels per second. */
+const STROLL_SPEED = 55;
+/** Room he keeps to the icon items of the bar. */
+const STROLL_GAP = 16;
+/** After something real (a walk, a line, a reaction) he waits this long before a small action of his own. */
+const QUIET_MS = 1500;
 /**
  * The waving drawing is one loop of 6 s: he waves for 1.6 s, then points down at the search button of the
  * start page. As a greeting on any page only the wave plays; in his place on the start page the whole loop.
@@ -235,6 +247,21 @@ export function createStage() {
   let cycleTimer = 0;
   let cycleOf = "";
 
+  /**
+   * His small actions of his own (docs/adr/0306). They never move the anchor: a stroll only shifts him
+   * right of his seat, a look only changes the drawing and the side he faces.
+   */
+  let strollX = 0;
+  let strolling = false;
+  let strollFrame = 0;
+  let endStroll: (() => void) | null = null;
+  let glance: MascotMood | null = null;
+  let glanceTimer = 0;
+  /** A look or a stroll turned his face, not a walk. */
+  let turned = false;
+  let touring = false;
+  let quietUntil = 0;
+
   let fullOpen = false;
   let sayTimer = 0;
   let sayCount = 0;
@@ -260,6 +287,8 @@ export function createStage() {
 
   function say(text: string, options: SayOptions = {}): void {
     if (!text) return;
+    // He speaks: no stroll with a bubble on him.
+    calmDown();
     saidAt = performance.now();
     window.clearTimeout(sayTimer);
     sayCount += 1;
@@ -391,7 +420,8 @@ export function createStage() {
     if (!parts) return false;
     const { box, fixed } = target(anchor);
     size = box.size;
-    const left = Math.round((box.x + (fixed ? 0 : window.scrollX)) * 2) / 2;
+    const dx = !fixed && inSeat() ? strollX : 0;
+    const left = Math.round((box.x + dx + (fixed ? 0 : window.scrollX)) * 2) / 2;
     const top = Math.round((box.y + (fixed ? 0 : window.scrollY)) * 2) / 2;
     const key = `${fixed ? "f" : "a"} ${left} ${top} ${box.size}`;
     if (key === stood && parts.figure.style.transform === "") return false;
@@ -465,27 +495,35 @@ export function createStage() {
     back.src = next;
   }
 
-  /** Picks the drawing for what he does now: walk, thinking, a mood someone set, or the mood of his place. */
+  /** The drawing he rests in after a cycle of `mood`. Without motion the still copy of the mood itself stays, as before. */
+  function rest(mood: MascotMood, ofPlace = false): MascotMood {
+    return reduced() ? mood : restingMood(mood, ofPlace);
+  }
+
+  /**
+   * Picks the drawing for what he does now: walk, thinking, a reaction, a look of his own, a mood
+   * someone set, or the mood of his place. It always moves, except without motion.
+   */
   function draw(): void {
     if (!parts) return;
     let mood: MascotMood;
-    let animate = true;
-    let endless = false;
-    if (walking) {
-      mood = "walk";
-      endless = true;
-    } else if (thinking()) {
-      mood = "thinking";
-      endless = true;
-    } else if (override) {
+    /** One cycle runs, and its end picks the next drawing. Else the drawing loops while he shows it. */
+    let cycle = false;
+    if (walking || strolling) mood = "walk";
+    else if (thinking()) mood = "thinking";
+    else if (override && !override.over) {
       mood = override.mood;
-      animate = !override.over;
-    } else {
-      mood = placeMood() ?? "calm";
-      animate = played !== mood;
+      cycle = true;
+    } else if (glance) mood = glance;
+    else if (override) mood = rest(override.mood);
+    else {
+      const own = placeMood() ?? "calm";
+      // A strong drawing of his place plays one cycle on arrival, then he rests in a looping one.
+      cycle = played !== own && rest(own, true) !== own;
+      mood = cycle ? own : rest(own, true);
     }
-    show(mascotSrc(DEFAULT_MASCOT_VARIANT, mood, !animate || reduced()));
-    if (!animate || endless) {
+    show(mascotSrc(DEFAULT_MASCOT_VARIANT, mood, reduced()));
+    if (!cycle) {
       window.clearTimeout(cycleTimer);
       cycleOf = "";
       return;
@@ -505,12 +543,13 @@ export function createStage() {
   }
 
   function setMood(mood: MascotMood | null, options: { once?: boolean } = {}): void {
+    calmDown(false);
     override = mood ? { mood, once: options.once === true, over: false } : null;
     cycleOf = "";
     draw();
   }
 
-  function effect(name: "wiggle" | "squash" | "hop" | "pop" | null): void {
+  function effect(name: "wiggle" | "squash" | "hop" | "pop" | "sway" | null): void {
     if (!parts) return;
     const body = parts.body;
     if (name === null) {
@@ -526,6 +565,114 @@ export function createStage() {
 
   function onEffectEnd(): void {
     if (parts && parts.body.dataset.effect !== "wiggle") delete parts.body.dataset.effect;
+  }
+
+  // ---- his own small actions (docs/adr/0306) -----------------------------------------------------
+
+  /** He stands in his seat in the bar: the only spot where he strolls. */
+  function inSeat(): boolean {
+    return anchor.kind === "home" && !place && !away;
+  }
+
+  /**
+   * How far he may stroll right of his seat: to the icon items of the bar, never over the logo. The empty
+   * spacer after the seat ends where they start. 0 when he is not in his seat, on a phone and without motion.
+   */
+  function seatRoom(): number {
+    if (!seat || !inSeat() || phone() || reduced()) return 0;
+    const box = seatBox();
+    if (!box) return 0;
+    const end = seat.nextElementSibling?.getBoundingClientRect().right ?? box.x + box.size;
+    return clamp(Math.floor(end - STROLL_GAP - box.x - box.size), 0, STROLL_MAX);
+  }
+
+  /**
+   * Something real happens (a walk, a press, a drag, a line, a bubble, a question, the tour, the
+   * spotlight): his small actions end at once, where he is. The anchor never moved, so nothing else has to.
+   */
+  function calmDown(redraw = true): void {
+    quietUntil = performance.now() + QUIET_MS;
+    const changed = strolling || glance !== null || turned;
+    endStroll?.();
+    window.clearTimeout(glanceTimer);
+    glance = null;
+    if (turned) {
+      parts?.face.removeAttribute("data-flip");
+      turned = false;
+    }
+    if (changed && redraw) draw();
+  }
+
+  /**
+   * Whether he is free for a small action of his own, and which: "seat" (he may stroll in the bar), "spot"
+   * (he stays on his spot: a place, a box, the corner seat), "small" (a phone: looks only). null while
+   * anything real happens, shortly after it, and without motion.
+   */
+  function idle(): "seat" | "spot" | "small" | null {
+    if (!parts || !ready || reduced() || document.hidden) return null;
+    if (walking || pressing || held || strolling || bubble !== null || fullOpen || thinking() || spotTarget !== null || touring) return null;
+    // A reaction or the arrival drawing of his place plays its cycle.
+    if ((override && !override.over) || cycleOf !== "" || performance.now() < quietUntil) return null;
+    if (phone()) return "small";
+    return seatRoom() >= STROLL_MIN ? "seat" : "spot";
+  }
+
+  /** A look of his own: another drawing for `ms`, and with `flip` the other side ("other": turn round). */
+  function look(mood: MascotMood | null, options: { flip?: boolean | "other"; ms?: number } = {}): void {
+    if (!parts) return;
+    window.clearTimeout(glanceTimer);
+    glance = mood;
+    if (options.flip !== undefined) {
+      turned = options.flip === "other" ? !parts.face.hasAttribute("data-flip") : options.flip;
+      parts.face.toggleAttribute("data-flip", turned);
+    }
+    draw();
+    if (mood && options.ms) {
+      glanceTimer = window.setTimeout(() => {
+        glance = null;
+        draw();
+      }, options.ms);
+    }
+  }
+
+  /**
+   * A stroll of his own in the bar: slowly to `dx` pixels right of his seat (0: back), with the walking
+   * drawing, facing where he goes. Resolves on arrival, or where something real stopped him.
+   */
+  function stroll(dx: number): Promise<void> {
+    endStroll?.();
+    const from = strollX;
+    const goal = clamp(Math.round(dx), 0, seatRoom());
+    const distance = Math.abs(goal - from);
+    if (!parts || distance < 4) return Promise.resolve();
+    const ms = (distance / STROLL_SPEED) * 1000;
+    strolling = true;
+    turned = goal < from;
+    parts.face.toggleAttribute("data-flip", turned);
+    draw();
+    return new Promise<void>((resolve) => {
+      const started = performance.now();
+      const stop = () => {
+        cancelAnimationFrame(strollFrame);
+        strolling = false;
+        endStroll = null;
+        resolve();
+      };
+      endStroll = stop;
+      const step = (time: number) => {
+        const t = clamp((time - started) / ms, 0, 1);
+        // The room is read on every frame: a resize may take it.
+        strollX = clamp(from + (goal - from) * ease(t), 0, seatRoom());
+        if (put()) keepBubble();
+        if (t < 1) {
+          strollFrame = requestAnimationFrame(step);
+          return;
+        }
+        stop();
+        draw();
+      };
+      strollFrame = requestAnimationFrame(step);
+    });
   }
 
   // ---- motion ------------------------------------------------------------------------------------
@@ -555,6 +702,9 @@ export function createStage() {
     // He is on his way there already: a new walk would start again from slow, and he would jitter.
     if (walking && walkDone && sameAnchor(to, anchor)) return walkDone;
     stopWalk();
+    // Before the distance check: a walk home from a few pixels out must not leave him strolled out.
+    calmDown(false);
+    strollX = 0;
     anchor = to;
     const figure = parts?.figure;
     if (!figure || !ready || still()) {
@@ -584,6 +734,7 @@ export function createStage() {
         walking = false;
         endWalk = null;
         walkDone = null;
+        quietUntil = performance.now() + QUIET_MS;
         parts?.face.removeAttribute("data-flip");
         resolve();
       };
@@ -631,7 +782,7 @@ export function createStage() {
   function walkTo(spot: CheckySpot, options?: SpotOptions): Promise<void> {
     const to = toAnchor(spot, options);
     // He stands there already: no walk, no hop, no new line.
-    if (sameAnchor(to, anchor) && !walking && !pressing && !held && !away) return Promise.resolve();
+    if (sameAnchor(to, anchor) && !walking && !pressing && !held && !away && strollX === 0) return Promise.resolve();
     // His seat is scrolled away: straight to the corner seat, not out of sight first. A box may be on its
     // way into view (the caller scrolls to it), so the walk follows it on every frame instead.
     away = to.kind === "home" && outOfView(target(to, true).box);
@@ -640,6 +791,8 @@ export function createStage() {
 
   function park(spot: CheckySpot, options?: SpotOptions): void {
     stopWalk();
+    calmDown(false);
+    strollX = 0;
     away = false;
     anchor = toAnchor(spot, options);
     stand();
@@ -652,11 +805,14 @@ export function createStage() {
   function hold(point: { x: number; y: number } | null): void {
     if (!point) {
       held = false;
+      quietUntil = performance.now() + QUIET_MS;
       settle();
       return;
     }
     // A walk that something started while he is in the hand ends too.
     stopWalk();
+    if (!held) calmDown();
+    strollX = 0;
     if (!held) window.clearTimeout(returnTimer);
     held = true;
     away = false;
@@ -672,6 +828,7 @@ export function createStage() {
   async function press(control: HTMLElement, options: { maxMs?: number; act?: () => void } = {}): Promise<void> {
     pressCount += 1;
     const mine = pressCount;
+    calmDown();
     pressing = true;
     window.clearTimeout(returnTimer);
     // Where he stood before: he goes back there when the control opens no new page.
@@ -811,6 +968,8 @@ export function createStage() {
     root().style.setProperty("--checky-vw", `${root().clientWidth}px`);
     follow();
     if (walking || held) return;
+    // A narrower bar leaves less room for his stroll.
+    strollX = Math.min(strollX, seatRoom());
     // The box he was put on is gone or hidden: back to his seat.
     if (anchor.kind === "element" && !shown(anchor.element)) anchor = { kind: "home" };
     if (ready && !pressing && anchor.kind === "home" && (seat !== before || place !== placeBefore)) void walk({ kind: "home" });
@@ -853,6 +1012,8 @@ export function createStage() {
     pressing = false;
     const here = cancelled ? null : arrival;
     arrival = null;
+    calmDown(false);
+    strollX = 0;
     away = false;
     outSince = 0;
     played = null;
@@ -993,6 +1154,7 @@ export function createStage() {
     bubbleObserver?.disconnect();
     bubble = element;
     if (element) {
+      calmDown();
       bubbleObserver ??= new ResizeObserver(() => {
         if (held || walking) keepBubble();
         else placeBubble();
@@ -1013,6 +1175,7 @@ export function createStage() {
     if (element === spotTarget) return;
     const wasOn = spotTarget !== null;
     spotTarget = element;
+    if (element) calmDown();
     if (!element) {
       spot?.removeAttribute("data-on");
       return;
@@ -1064,6 +1227,7 @@ export function createStage() {
 
   function openBubble(scene?: BubbleScene, options: { focus?: boolean } = {}): void {
     if (!parts) return;
+    calmDown();
     // Called while his seat or box is out of the window: he comes to the corner seat first.
     if (!walking && !held && !away) {
       const place = target(anchor, true);
@@ -1110,7 +1274,8 @@ export function createStage() {
 
   function unmount(): void {
     stopWalk();
-    for (const timer of [sayTimer, cycleTimer, viewTimer, returnTimer]) window.clearTimeout(timer);
+    endStroll?.();
+    for (const timer of [sayTimer, cycleTimer, viewTimer, returnTimer, glanceTimer]) window.clearTimeout(timer);
     viewTimer = 0;
     cycleOf = "";
     cancelAnimationFrame(followFrame);
@@ -1133,6 +1298,7 @@ export function createStage() {
     const changed = next.asking !== link.asking;
     link = next;
     if (!changed) return;
+    calmDown(false);
     // A question has the drawing from its start: what a reaction showed before is over.
     if (next.asking) override = null;
     draw();
@@ -1173,6 +1339,11 @@ export function createStage() {
       return dropListeners.size > 0;
     },
     pressing: () => pressing,
+    idle,
+    look,
+    stroll,
+    strollRoom: seatRoom,
+    strolled: () => strollX,
   };
 
   return {
@@ -1204,6 +1375,12 @@ export function createStage() {
       else void walk(anchor, { maxMs: GLIDE_MS, hop: false });
     },
     ready: () => ready,
+    /** The tour shows a stop or walks between them: no small actions of his own meanwhile. */
+    touring: (active: boolean) => {
+      if (active === touring) return;
+      touring = active;
+      if (active) calmDown();
+    },
     /** The time of an event. Never called while React renders. */
     now: () => Date.now(),
     count: () => {

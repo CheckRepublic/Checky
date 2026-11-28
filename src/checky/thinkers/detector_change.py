@@ -3,7 +3,9 @@
 - hotspot: a production file whose hotspot value is at or above ``hotspot_percentile`` of the
   table (the same cut as detector.untested, see ``_hotspots``) and above 0. The locations are its
   three most complex functions. A file the parser could only read with syntax errors is marked
-  (``measures.syntax_errors``), because its complexity is then an estimate.
+  (``measures.syntax_errors``), because its complexity is then an estimate. The commits include those
+  at the earlier paths of a renamed file (history.churn, docs/adr/0274). When there are such commits in
+  the twelve months, the summary says how many, because ``git log`` of the current path does not show them.
 - hidden_coupling: two production files that changed together in at least the share
   ``cochange_min_share`` of the commits of the less often changed one, with no reference between
   them in either direction and in different folders. Both files must be in the dependency graph,
@@ -11,7 +13,8 @@
   test never pair up here.
 - knowledge_island: a hotspot whose top author made at least the share
   ``knowledge_island_top_share`` of its commits in the window, and at least
-  ``knowledge_island_min_commits`` commits. The current path must have a year of observed history.
+  ``knowledge_island_min_commits`` commits. The file must have a year of observed history, at its
+  current and its earlier paths (docs/adr/0274).
 """
 
 from __future__ import annotations
@@ -45,7 +48,7 @@ def _pair_names(a: str, b: str) -> tuple[str, str]:
 
 class DetectorChange(Thinker):
     id = "detector.change"
-    version = "1.4.0"
+    version = "1.5.0"  # 1.5: commits at an earlier path are named, and an island follows a rename
     type = "deterministic"
     level = 2
     stage = 2
@@ -85,6 +88,7 @@ class DetectorChange(Thinker):
             return [location(path, 1, min(HEAD_LINES, info["loc"]), "start of the file")] if info.get("loc") else []
 
         drafts: list[Draft] = []
+        history = ctx.attachment(churn)["files"]
         hotspot = metrics.rows("file.hotspot")
         commits, complexity = metrics.rows("file.churn_12m"), metrics.rows("file.complexity")
         hot = sorted(p for p in top_hotspot_paths(hotspot, thresholds["hotspot_percentile"]) if hotspot[p] > 0)
@@ -104,6 +108,10 @@ class DetectorChange(Thinker):
             complexity_percentile = min(999, int(complexity_rank[path] * 1000)) / 10
             summary = (f"{title}, with churn at percentile {churn_percentile:.1f} and complexity at percentile "
                        f"{complexity_percentile:.1f} among production files")
+            earlier = history.get(path, {}).get("commits_12m_earlier")
+            if earlier:  # git log of the current path alone shows fewer commits
+                payload["measures"]["commits_12m_earlier"] = earlier
+                summary += f"; {earlier} of the commits were made at an earlier path of the file (renames are followed)"
             if path in broken:  # the parser recovered from an error: functions and decision points can be off
                 payload["measures"]["syntax_errors"] = True
                 summary += "; the parser reported syntax errors in this file, so its complexity is an estimate"
@@ -157,8 +165,9 @@ class DetectorChange(Thinker):
                 "locations": places(path, 1), "modules": module_of(path), "files": [path],
             }
             since = owner["first_change"][:10]
-            summary = (f"{title} from {since} through {until[:10]} at this path (renames are not followed), "
-                       "and the file is a hotspot.")
+            renames = ("(renames are followed)" if ownership.payload.get("follows_renames")
+                       else "at this path (renames are not followed)")
+            summary = f"{title} from {since} through {until[:10]} {renames}, and the file is a hotspot."
             evidence = [(ownership, path), (metrics.tables["file.hotspot"], path)]
             if symbols:
                 evidence.append((symbols, path))
