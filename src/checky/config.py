@@ -42,6 +42,8 @@ class SnapshotConfig(BaseModel):
     ref: str | None = None  # a ref to resolve at run time
     before: str | None = None  # the last commit before this date (YYYY-MM-DD)
     commit: str | None = None  # a pinned commit
+    # the last commit before 00:00 UTC of (the UTC day of the head commit minus this many days). 0: the day before
+    days_before_head: int | None = None
     key: bool = True  # False: a light snapshot, only metrics and drift are computed for it
 
 
@@ -71,6 +73,7 @@ class RepoConfig(BaseModel):
     cutoff: str = "2025-03-01"  # the date of the before/after comparison
     snapshots: list[SnapshotConfig] = Field(default_factory=list)
     quarterly_since: str | None = None  # add a light snapshot at every quarter start since this date
+    daily_light: int = 0  # add that many light snapshots, one per day before the day of days_before_head 0
     compare: list[list[str]] = Field(default_factory=lambda: [["t0", "head"]])  # pairs of snapshot labels
     languages: list[str] = Field(default_factory=lambda: ["java"])
     source_roots: list[SourceRoot] = Field(default_factory=list)
@@ -82,6 +85,7 @@ class RepoConfig(BaseModel):
     rules: list[dict[str, Any]] = Field(default_factory=list)
     personas: list[dict[str, Any]] = Field(default_factory=list)
     questions: list[dict[str, Any]] = Field(default_factory=list)  # saved questions
+    reviews: str | None = None  # the review log, default <data dir>/reviews/<name>.jsonl
     github_cache: str | None = None  # folder with pulls.jsonl, issues.jsonl, runs.jsonl, releases.jsonl
     sarif: list[str] = Field(default_factory=list)  # SARIF files of third-party scanners
     limits: dict[str, Any] = Field(default_factory=dict)
@@ -93,6 +97,12 @@ class RepoConfig(BaseModel):
         if self.github_cache:
             return Path(_expand(self.github_cache)).expanduser()
         return data_dir() / "github-cache" / self.name
+
+    def reviews_path(self) -> Path:
+        """The log of the verdicts humans gave on derived decisions (``checky.reviews``)."""
+        if self.reviews:
+            return Path(_expand(self.reviews)).expanduser()
+        return data_dir() / "reviews" / f"{self.name}.jsonl"
 
     def limit(self, key: str, default: Any) -> Any:
         return self.limits.get(key, DEFAULT_LIMITS.get(key, default))
@@ -134,7 +144,10 @@ DEFAULT_LIMITS: dict[str, Any] = {
     "briefing_top_n": 10,
     "max_candidates_per_detector": 40,
     "cochange_max_files": 50,
-    "adr_max_changepoints": 4,
+    # tokens one run of adr.retro may use: the size of a live round. The first run over a history needs
+    # more: set CHECKY_ADR_BUDGET_TOKENS for it (docs/adr/0266)
+    "adr_budget_tokens": 400_000,
+    "adr_ask": True,  # False: adr.retro keeps what is answered and asks no new occasion (`checky review`)
 }
 
 

@@ -9,9 +9,10 @@
 claude_models:
   default: claude-haiku-5-5
   judge.finding: claude-sonnet-5-5   # the text a reader sees first: measured on Artemis, docs/adr/0196
-  adr.retro: claude-haiku-5-5
+  adr.retro: claude-sonnet-5-5       # a draft separates the decisions of a window and reads whole PR texts: docs/adr/0232, the comparison with Haiku is open
   topic.cluster: claude-sonnet-5-5   # a topic sums up several findings in one sentence: docs/adr/0196
   answer.agent: claude-haiku-5-5
+  briefing.today: claude-sonnet-5-5  # weighs and connects the facts of the day for one role: docs/adr/0253
 
 # The effort per thinker. A line here wins over the effort a thinker names in its own call. Without a line
 # the thinker keeps its own effort, else CHECKY_CLAUDE_EFFORT, else the effort of the model. At xhigh and max

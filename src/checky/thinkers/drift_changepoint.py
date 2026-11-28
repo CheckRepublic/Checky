@@ -14,6 +14,9 @@ A step is a changepoint when its score is at least ``changepoint_min_factor`` ti
 score of all steps and it is among the ``changepoint_top`` highest. With fewer than
 ``changepoint_min_steps`` steps there is no median worth the name: then the key pair with the
 highest score is the one changepoint, when it has such items. See docs/adr/0063.
+
+A snapshot that is counted back from the head commit ("prev", "d30", a day) is no end of a step, and its
+comparison with the head is no changepoint: it moves with every new head. See docs/adr/0251.
 """
 
 from __future__ import annotations
@@ -59,7 +62,7 @@ def pick(scores: dict[str, float], factor: float, top: int) -> list[str]:
 
 class DriftChangepoint(Thinker):
     id = "drift.changepoint"
-    version = "1.2.0"
+    version = "1.2.1"
     type = "deterministic"
     level = 2
     stage = 3
@@ -88,7 +91,8 @@ class DriftChangepoint(Thinker):
         completed = set(self._completed_pairs(ctx))
         pairs = {f.key: f for f in ctx.frames if f.key in completed
                  and f"snap:{f.commit_from[:12]}" in graphs and f"snap:{f.commit[:12]}" in graphs}
-        snaps = ctx.snapshot_frames()
+        # a relative snapshot is no step, as in resolve_frames: it would split a step in two (docs/adr/0251)
+        snaps = [f for f in ctx.snapshot_frames() if not f.relative]
         steps = [key for a, b in zip(snaps, snaps[1:], strict=False)
                  if (key := f"pair:{a.commit[:12]}..{b.commit[:12]}") in pairs]
 
@@ -100,7 +104,10 @@ class DriftChangepoint(Thinker):
             middle = median(scores.values())
             chosen = pick(scores, t["changepoint_min_factor"], t["changepoint_top"])
         else:
-            scores = {key: score(key) for key, frame in pairs.items() if frame.key_frame and by_frame.get(key)}
+            # the comparison with "prev" or "d30" is of another day after the next head: it is no changepoint
+            moving = {f.label for f in ctx.snapshot_frames() if f.relative}
+            scores = {key: score(key) for key, frame in pairs.items()
+                      if frame.key_frame and frame.label_from not in moving and by_frame.get(key)}
             middle = None
             chosen = sorted(scores, key=lambda key: (-scores[key], key))[:1]
         for key in chosen:

@@ -49,7 +49,7 @@
    "payload": {
     "as_of": "2026-11-25T10:40:00Z",
     "intent": "question",
-    "persona": "architect",
+    "persona": "engineer",
     "saved": false,
     "scope": "repo:sample-b",
     "text": "Which decisions were derived from the history, and what are they based on?"
@@ -59,7 +59,7 @@
    "status": "active",
    "subject": [
     {
-     "ref": "architect",
+     "ref": "engineer",
      "type": "persona"
     },
     {
@@ -85,7 +85,7 @@
    "payload": {
     "as_of": "2026-11-27T17:55:00Z",
     "intent": "question",
-    "persona": "newcomer",
+    "persona": "engineer",
     "saved": false,
     "scope": "repo:sample-b",
     "text": "Who owns the billing module?"
@@ -95,7 +95,7 @@
    "status": "active",
    "subject": [
     {
-     "ref": "newcomer",
+     "ref": "engineer",
      "type": "persona"
     },
     {
@@ -121,7 +121,7 @@
    "payload": {
     "as_of": "2026-11-24T14:02:00Z",
     "intent": "question",
-    "persona": "developer",
+    "persona": "engineer",
     "saved": false,
     "scope": "repo:sample-b",
     "text": "What should I fix first in exam?"
@@ -131,7 +131,7 @@
    "status": "active",
    "subject": [
     {
-     "ref": "developer",
+     "ref": "engineer",
      "type": "persona"
     },
     {
@@ -157,7 +157,7 @@
    "payload": {
     "as_of": "2026-11-21T09:14:00Z",
     "intent": "question",
-    "persona": "architect",
+    "persona": "engineer",
     "saved": true,
     "scope": "repo:sample-b",
     "text": "Which modules started to depend on each other since March 2025?"
@@ -167,7 +167,7 @@
    "status": "active",
    "subject": [
     {
-     "ref": "architect",
+     "ref": "engineer",
      "type": "persona"
     },
     {

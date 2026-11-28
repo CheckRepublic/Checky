@@ -154,7 +154,7 @@ def register(app: typer.Typer) -> None:
     def ask_command(
         repo: str = typer.Argument(..., help="Name of a file in config/repos, or a path to a YAML file."),
         text: str = typer.Argument(..., help="The question."),
-        persona: str | None = typer.Option(None, help="cto | developer | newcomer | architect. Default: answer.agent decides."),
+        persona: str | None = typer.Option(None, help="cto | engineer. Default: answer.agent decides."),
         scope: str = typer.Option("", help='Limit the answer to one subject, for example "module:exam".'),
         as_of: str | None = typer.Option(None, help="Answer as of this date (ISO). Default: the newest notes."),
         save: bool = typer.Option(False, "--save", help="Mark the question as a saved question."),

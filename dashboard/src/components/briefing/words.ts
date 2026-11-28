@@ -1,0 +1,53 @@
+import { formatInt } from "@/lib/format";
+import type { Candidate, Usual } from "@/lib/today";
+
+// Words and numbers shared by the pieces of the briefing of the day.
+
+/** The name of a candidate type on a tile and in the strip. The ids are fixed by the facts (stage5.py). */
+const TYPE_NAME: Record<string, string> = {
+  "rule-break": "Rule break",
+  structure: "Structure",
+  "large-change": "Large change",
+  "ai-marker": "AI marker",
+  "bug-reports": "Bug reports",
+  review: "Review",
+  decision: "Decision",
+  findings: "Findings",
+  endpoints: "Endpoints",
+  "hotspot-change": "Hotspots",
+};
+
+export function typeName(type: string): string {
+  return TYPE_NAME[type] ?? type.replace(/-/g, " ");
+}
+
+/** The id a tile carries, so the hero button and the companion can jump to it. */
+export function tileAnchor(type: string): string {
+  return `briefing-${type}`;
+}
+
+/** A whole number with separators, any other number with one decimal: a median can be 1.5. */
+export function formatCount(value: number): string {
+  return Number.isInteger(value) ? formatInt(value) : value.toFixed(1);
+}
+
+/** "usual 1 a day", "usual 20 of 301", "usual 131 in the 31 days before". Empty without a usual value. */
+export function usualText(usual: Usual | null): string {
+  if (!usual || usual.value === null) return "";
+  if (usual.of !== null) return `usual ${formatCount(usual.value)} of ${formatCount(usual.of)}`;
+  if (usual.basis.startsWith("median per day")) return `usual ${formatCount(usual.value)} a day`;
+  return usual.basis ? `usual ${formatCount(usual.value)} in ${usual.basis}` : `usual ${formatCount(usual.value)}`;
+}
+
+/** The candidates a role sees, in the order of the facts. */
+export function forRole(candidates: readonly Candidate[], role: string): Candidate[] {
+  return candidates.filter((candidate) => candidate.roles.includes(role));
+}
+
+/** A short, stable mark of a text, so the page can tell that a tile changed after a new export. */
+export function signature(value: unknown): string {
+  const text = JSON.stringify(value);
+  let hash = 5381;
+  for (let index = 0; index < text.length; index += 1) hash = ((hash * 33) ^ text.charCodeAt(index)) >>> 0;
+  return hash.toString(36);
+}

@@ -24,6 +24,7 @@ from checky.board.lock import export_lock
 from checky.board.model import Frame, Note
 from checky.board.store import Board
 from checky.config import RepoConfig, project_root
+from checky.reviews import waiting
 from checky.runner.runner import EXTERNAL_WRITERS, discover, now_iso
 
 # ---- What the export leaves out -------------------------------------------------------------------
@@ -88,7 +89,9 @@ class Rules:
     """The rules above for one board: which note starts the export, and which one is only an envelope."""
 
     def __init__(self, board: Board, frames: list[Frame]):
-        self.light = {f.key for f in frames if not f.key_frame}
+        # a light and a key snapshot may name the same commit ("prev" on the first day of a quarter): its notes
+        # hold the full analysis, so the frame is not light
+        self.light = {f.key for f in frames if not f.key_frame} - {f.key for f in frames if f.key_frame}
         # by date, and in the order of the analysis for snapshots of the same moment (the sort is stable)
         key_snapshots = sorted((f for f in frames if f.type == "snapshot" and f.key_frame), key=lambda f: f.date or "")
         self.last = key_snapshots[-1].key if key_snapshots else None
@@ -364,9 +367,13 @@ def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: d
         "cutoff": repo.cutoff,
         "limits": detector_limits(board),
         "generated_at": now_iso(),
+        # verdicts on decisions that the rest of the analysis has not followed yet (docs/adr/0270)
+        "reviews": waiting(board),
         "snapshots": [
             # key false: a light snapshot, exported with its metrics only (no graph, no findings)
-            {"label": f.label, "commit": f.commit, "date": f.date, "frame": f.key, "key": f.key_frame}
+            # relative true: counted back from the head commit, so it is another commit after the next head
+            {"label": f.label, "commit": f.commit, "date": f.date, "frame": f.key, "key": f.key_frame,
+             "relative": f.relative}
             for f in frames if f.type == "snapshot"
         ],
         "pairs": [

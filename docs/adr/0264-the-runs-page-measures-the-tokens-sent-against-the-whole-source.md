@@ -12,7 +12,7 @@ Accepted. Extends 0130 and 0143.
 
 The brief asks for AI used only where a deterministic approach cannot do the job, and names "put all code into
 an LLM" as the naive approach. The Runs page states the tokens and the cost of an analysis (0143), but nothing
-says whether 292,136 tokens is a lot. And the manifest lists only the thinkers that ran, so a view cannot say how
+says whether 747,818 tokens is a lot. And the manifest lists only the thinkers that ran, so a view cannot say how
 many thinkers need no model at all, nor what a model does where one is used.
 
 ## Decision
@@ -45,8 +45,8 @@ many thinkers need no model at all, nor what a model does where one is used.
 
 ## Consequences
 
-- Artemis: 292,136 tokens sent against about 23.0 million (1.3%). Kafka: 256,553 against 18.7 million (1.4%).
-  Hadoop: 225,908 against 27.4 million (0.8%).
+- Artemis: 747,818 tokens sent against about 23.0 million (3.3%). Kafka: 477,035 against 18.7 million (2.5%).
+  Hadoop: 372,630 against 27.4 million (1.4%).
 - The estimate costs nothing at export time: no blob is read, and the same tree gives the same number.
 - A new model thinker that leaves out `model_use` fails the test, so the page cannot list a model without
   a reason.
