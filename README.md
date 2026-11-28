@@ -86,6 +86,24 @@ pnpm dev:sample      # the same with the sample data in dashboard/sample-results
 
 `dashboard/README.md` lists the pages. The dashboard reads only the export. Its Ask page runs `checky ask`.
 
+## Public deployment
+
+https://checky.rocks runs the dashboard for the presentation ([ADR 0227](docs/adr/0227-the-public-dashboard-runs-in-docker-behind-cloudflare.md),
+[ADR 0228](docs/adr/0228-a-password-per-role-and-a-24-hour-session-token.md)).
+
+- Nothing is served before a login. There are three passwords: `read` sees every page, `ask` may also ask,
+  `admin` may also save a question and sees every question. A login lasts 24 hours; "Log out" in the side bar ends it.
+- Each login sees its own typed questions and the saved ones. Asking is limited to one question per login every
+  15 seconds and 12 per minute for all logins together; the model budget stops at 45 of 50 USD.
+- Every green CI run on `main` deploys: `.github/workflows/deploy.yml` builds `deploy/Dockerfile`, pushes it to
+  `ghcr.io/checkrepublic/checky` and starts it on the server through the restricted user `checky-deploy`.
+- On the server, `/opt/checky` holds `compose.yaml` and `nginx.conf` from `deploy/`, the root-only `app.env`
+  (keys, `CHECKY_JWT_SECRET`, `CHECKY_PASSWORD_HASHES` from `dashboard/scripts/hash-password.mjs`) and `data/`
+  (boards, export, usage log). Copy boards with `sqlite3 <board> ".backup <file>"`, not while a run writes.
+
+To try the login locally: `CHECKY_AUTH=on CHECKY_COOKIE_SECURE=off CHECKY_JWT_SECRET=<32+ characters>
+CHECKY_PASSWORD_HASHES=read:<hash>,ask:<hash>,admin:<hash> pnpm start` in `dashboard/`.
+
 ## Results
 
 `checky run` writes `results/<repo>/`: `manifest.json` (snapshots, pairs, runs, tokens and cost, drift totals, and what was

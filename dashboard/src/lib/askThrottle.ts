@@ -25,3 +25,8 @@ export async function limitAsk<T>(repo: string, run: () => Promise<T>): Promise<
     inFlight.delete(repo);
   }
 }
+
+/** Whether a question for this repository is being answered now. */
+export function isBusy(repo: string): boolean {
+  return inFlight.has(repo);
+}

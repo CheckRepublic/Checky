@@ -110,3 +110,21 @@
     background: var(--panel);
   }
 }
+
+.session {
+  display: grid;
+  gap: 6px;
+  margin-top: 16px;
+}
+
+.logout {
+  justify-self: start;
+  padding: 4px 10px;
+  border: 1px solid var(--line, currentColor);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}

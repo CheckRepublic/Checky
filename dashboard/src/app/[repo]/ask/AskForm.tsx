@@ -14,7 +14,8 @@ import styles from "./page.module.css";
 const INITIAL: AskState = { error: null, text: "", usage: null };
 
 /** The question field. The persona comes from the search param and goes along as a hidden field. */
-export function AskForm({ repo }: { repo: string }) {
+/** `canSave`: an admin may mark the question as saved, so every login sees it and its answer. */
+export function AskForm({ repo, canSave = false }: { repo: string; canSave?: boolean }) {
   const persona = parsePersona(useSearchParams().get(PERSONA_PARAM));
   const [state, action, pending] = useActionState(askQuestion.bind(null, repo), INITIAL);
   const [text, setText] = useState("");
@@ -48,6 +49,11 @@ export function AskForm({ repo }: { repo: string }) {
           disabled={pending}
         />
         <input type="hidden" name="persona" value={persona} />
+        {canSave ? (
+          <label className={styles.hint}>
+            <input type="checkbox" name="save" value="1" disabled={pending} /> saved: everyone sees it
+          </label>
+        ) : null}
         <button type="submit" className={styles.submit} disabled={pending || text.trim().length === 0}>
           {pending ? "Asking" : "Ask"}
         </button>
