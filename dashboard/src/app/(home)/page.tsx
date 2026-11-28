@@ -8,7 +8,7 @@ import { getBriefing } from "@/components/views/Briefing";
 import { getLevelCounts, getManifest, listRepos, resultsDir } from "@/lib/board";
 import { formatCost, formatDate, formatInt, headSnapshot, shortCommit, totalNotes } from "@/lib/format";
 import { findingHref } from "@/lib/links";
-import { MASCOT_MOODS, type MascotMood } from "@/lib/mascot";
+import { isBriefingMood, type BriefingMood } from "@/lib/mascot";
 import { parsePersona, type Persona } from "@/lib/persona";
 import type { RepoRef } from "@/lib/types";
 
@@ -24,7 +24,7 @@ async function RepoCard({ repo, persona }: { repo: RepoRef; persona: Persona }) 
   const fixFirst = Array.isArray(payload.fix_first) ? (payload.fix_first[0] as Record<string, unknown> | undefined) : undefined;
   const firstId = typeof fixFirst?.ranked === "string" ? fixFirst.ranked : typeof fixFirst?.finding === "string" ? fixFirst.finding : "";
   const firstTitle = typeof fixFirst?.title === "string" ? fixFirst.title : "";
-  const mood: MascotMood = (MASCOT_MOODS as readonly string[]).includes(String(payload.mood)) ? (payload.mood as MascotMood) : "calm";
+  const mood: BriefingMood = isBriefingMood(payload.mood) ? payload.mood : "calm";
 
   return (
     <article className={styles.card}>

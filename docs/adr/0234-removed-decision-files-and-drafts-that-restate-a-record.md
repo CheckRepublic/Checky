@@ -1,4 +1,4 @@
-# 0229. feed.docs reads decision files the team removed, and relate.adr can say that a draft restates a record
+# 0234. feed.docs reads decision files the team removed, and relate.adr can say that a draft restates a record
 
 ## Status
 Accepted. Refines 0113 and 0121.

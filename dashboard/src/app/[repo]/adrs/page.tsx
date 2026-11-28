@@ -12,6 +12,7 @@ import { Panel } from "@/components/Panel";
 import { Tiles } from "@/components/Tiles";
 import { VerdictCell } from "@/components/VerdictCell";
 import { ReviewForm } from "@/components/ReviewForm";
+import { canReview, currentViewer } from "@/lib/viewer";
 import { AdrTimeline } from "@/components/views/AdrTimeline";
 import { getManifest, getNoteIndex, getNotes } from "@/lib/board";
 import { CANDIDATE_CAP, loadDecisions, loadRejected, loadRules, ruleTotals, type RuleInfo } from "@/lib/decisions";
@@ -81,6 +82,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
     getNotes(repo, "drift.changepoint"),
   ]);
   const name = manifest?.display_name ?? repo;
+  const reviewer = canReview((await currentViewer())?.role);
 
   if (decisions.length === 0 && rules.length === 0 && rejected.length === 0) {
     return (
@@ -305,7 +307,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
         <p className={styles.notice}>
           <b>{name} has no decision records in its repository.</b>{" "}
           {decisions.length > 0
-            ? `The ${decisions.length === 1 ? "decision" : `${decisions.length} decisions`} below ${decisions.length === 1 ? "is a draft" : "are drafts"} that a model derived from the history: for the steps in which the module structure changed most, and for single changes that read like a decision. A draft causes no rule violation until a human confirms it below. Drift against a draft counts as a signal only.`
+            ? `The ${decisions.length === 1 ? "decision" : `${decisions.length} decisions`} below ${decisions.length === 1 ? "is a draft" : "are drafts"} that a model derived from the history: for the steps in which the module structure changed most, and for single changes that read like a decision. A draft causes no rule violation until a reviewer confirms it. Drift against a draft counts as a signal only.`
             : "No draft was derived from its history either. The rules below are what the repository states about its own structure."}
         </p>
       ) : null}
@@ -381,14 +383,14 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
         ) : null}
 
         <Panel title={documented === 0 && decisions.length > 0 ? "Drafts derived from the history" : "Time line"} tag="oldest first" id="timeline">
-          {line.length > 0 ? <AdrTimeline repo={repo} notes={line} review /> : <p className={styles.lead}>No decision is documented, confirmed or backed by a stated reason yet.</p>}
+          {line.length > 0 ? <AdrTimeline repo={repo} notes={line} review={reviewer} /> : <p className={styles.lead}>No decision is documented, confirmed or backed by a stated reason yet.</p>}
           {guesses.length > 0 ? (
             <details className={styles.fold} id="guesses">
               <summary>
                 {plural(guesses.length, "guess", "guesses")}: drafts for which no pull request or issue states a reason
               </summary>
               <p className={styles.lead}>The history shows that something changed, not why. A reviewer who knows the reason can confirm such a draft with a correction.</p>
-              <AdrTimeline repo={repo} notes={guesses} review />
+              <AdrTimeline repo={repo} notes={guesses} review={reviewer} />
             </details>
           ) : null}
           {rejected.length > 0 ? (
@@ -405,7 +407,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
                       {entry.review.comment ? `: ${entry.review.comment}` : "."}
                     </div>
                     {entry.decision ? <div>{entry.decision}</div> : null}
-                    <ReviewForm repo={repo} adrId={entry.adrId} reviewed rejected />
+                    {reviewer ? <ReviewForm repo={repo} adrId={entry.adrId} reviewed rejected /> : null}
                   </li>
                 ))}
               </ul>

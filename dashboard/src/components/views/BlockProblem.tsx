@@ -1,3 +1,5 @@
+import { Mascot } from "../Mascot";
+
 import styles from "./views.module.css";
 
 interface BlockProblemProps {
@@ -12,13 +14,16 @@ interface BlockProblemProps {
 export function BlockProblem({ component, kind, reason }: BlockProblemProps) {
   return (
     <div className={styles.problem} role="note">
-      <span className={styles.problemTitle}>
-        {kind === "unknown" ? "Unknown component" : "Block not drawn"}
-        <code>{component || "(no name)"}</code>
-      </span>
-      <span className={styles.problemReason}>
-        {reason ?? (kind === "unknown" ? "The view catalog has no component with this name. The block is skipped." : "The block of the view spec cannot be used.")}
-      </span>
+      <Mascot mood="oops" size={36} />
+      <div className={styles.problemBody}>
+        <span className={styles.problemTitle}>
+          {kind === "unknown" ? "Unknown component" : "Block not drawn"}
+          <code>{component || "(no name)"}</code>
+        </span>
+        <span className={styles.problemReason}>
+          {reason ?? (kind === "unknown" ? "The view catalog has no component with this name. The block is skipped." : "The block of the view spec cannot be used.")}
+        </span>
+      </div>
     </div>
   );
 }

@@ -9,9 +9,14 @@
 claude_models:
   default: claude-haiku-5-5
   judge.finding: claude-sonnet-5-5   # the text a reader sees first: measured on Artemis, docs/adr/0196
-  adr.retro: claude-sonnet-5-5       # a draft separates the decisions of a window and reads whole PR texts: docs/adr/0226, not measured yet
+  adr.retro: claude-sonnet-5-5       # a draft separates the decisions of a window and reads whole PR texts: docs/adr/0231, not measured yet
   topic.cluster: claude-sonnet-5-5   # a topic sums up several findings in one sentence: docs/adr/0196
   answer.agent: claude-haiku-5-5
+
+# The effort per thinker. A line here wins over the effort a thinker names in its own call. Without a line
+# the thinker keeps its own effort, else CHECKY_CLAUDE_EFFORT, else the effort of the model. At xhigh and max
+# a request gets 32,000 output tokens and 15 minutes (docs/adr/0226).
+claude_efforts: {}
 
 cache_read_factor: 0.1    # cached input tokens cost this share of the input price
 cache_write_factor: 1.25   # tokens written to the cache cost this multiple of the input price

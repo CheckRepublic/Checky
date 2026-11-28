@@ -28,7 +28,7 @@ When a check fails the model is asked once more with the reason. Of the second a
 pass are written and the others are recorded as refused.
 
 Same input (the model is not asked again): the notes of the pack are unchanged, and the thinker has the
-same version and the same models. See docs/adr/0064, 0120 and 0225 to 0228.
+same version and the same models. See docs/adr/0064, 0120 and 0230 to 0233.
 """
 
 from __future__ import annotations

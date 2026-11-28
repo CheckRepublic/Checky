@@ -2,9 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 
-import { limitAsk } from "@/lib/askThrottle";
+import { isBusy, limitAsk } from "@/lib/askThrottle";
 import { listRepos } from "@/lib/board";
 import { runReview, VERDICTS, type Verdict } from "@/lib/review";
+import { canReview, currentViewer } from "@/lib/viewer";
 
 export interface ReviewState {
   /** Why the last verdict was not applied. */
@@ -22,6 +23,11 @@ function field(form: FormData, name: string): string {
 
 /** Records one verdict on a derived decision and applies it. The page shows the result when this returns. */
 export async function reviewDecision(repo: string, adrId: string, _previous: ReviewState, form: FormData): Promise<ReviewState> {
+  // The role is checked here, not only by hiding the form: an action can be called without the page.
+  const viewer = await currentViewer();
+  if (!viewer) return { error: "Your login has expired. Log in again.", done: null };
+  if (!canReview(viewer.role)) return { error: "This login can read decisions, but it cannot review them.", done: null };
+
   const verdict = field(form, "verdict") as Verdict;
   const reviewer = field(form, "reviewer");
   const reason = field(form, "reason");
@@ -34,6 +40,7 @@ export async function reviewDecision(repo: string, adrId: string, _previous: Rev
   if (!/^derived-[A-Za-z0-9._-]+$/.test(adrId)) return { error: "Only a derived decision can be reviewed.", done: null };
   if (!(await listRepos()).some((entry) => entry.name === repo)) return { error: "This repository is not in the export.", done: null };
 
+  if (isBusy(repo)) return { error: "Another command is running for this repository. Try again in a minute.", done: null };
   const result = await limitAsk(repo, () => runReview(repo, { adrId, verdict, reviewer, comment: field(form, "comment"), reason, alternatives }));
   if (result !== null) return { error: result, done: null };
   revalidatePath(`/${repo}`, "layout");

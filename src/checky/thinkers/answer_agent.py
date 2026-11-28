@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import re
 from functools import cache
 from typing import Any
@@ -160,7 +161,7 @@ Stack and Tabs, at most three levels deep.
 
 class AnswerAgent(Thinker):
     id = "answer.agent"
-    version = "1.3.10"  # raised with every change of the text rules, so kept answers are checked again
+    version = "1.3.11"  # raised with every change of the text rules, so kept answers are checked again
     type = "llm"
     level = 4
     stage = 4
@@ -217,6 +218,7 @@ class AnswerAgent(Thinker):
                 a for a in ctx.board.search(text, limit=50, kinds=["answer"])
                 if a.id in answers.own and a.payload["question"] != question.id and not a.payload.get("error")
                 and _same_input(ctx, a) and answers.fresh(a, ctx.board.get(a.payload["question"]))
+                and _reusable(ctx.board.get(a.payload["question"]))
             ][:REUSE_CANDIDATES]
             intent, persona, reused = _route(ctx, asked, text, similar)
             if reused is not None:
@@ -290,6 +292,18 @@ class AnswerAgent(Thinker):
         ctx.relate(note, question, "answers")
         for target in shown:
             ctx.relate(note, target, "relates_to")
+
+
+def _reusable(question: Note | None) -> bool:
+    """Whether the answer to this earlier question may be offered for reuse.
+
+    On the public dashboard (CHECKY_REUSE_SAVED_ONLY=1) only saved questions qualify: a typed question
+    belongs to the login that asked it, and its text must not reach the routing of another login's
+    question (docs/adr/0228). The setting changes no answer that exists, so it is not part of the version.
+    """
+    if os.environ.get("CHECKY_REUSE_SAVED_ONLY", "") != "1":
+        return True
+    return question is not None and question.payload.get("saved") is True
 
 
 def _same_input(ctx: RunContext, answer: Note) -> bool:

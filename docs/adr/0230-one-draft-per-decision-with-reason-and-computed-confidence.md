@@ -1,4 +1,4 @@
-# 0225. adr.retro writes one draft per decision, with the stated reason and a computed confidence
+# 0230. adr.retro writes one draft per decision, with the stated reason and a computed confidence
 
 ## Status
 Accepted. Refines 0120 and 0186.

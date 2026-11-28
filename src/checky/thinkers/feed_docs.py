@@ -1,7 +1,7 @@
 """feed.docs: documented architecture decisions and API description files in the repo.
 
 Decisions are read at the head snapshot, and a decision file that only an earlier snapshot holds is read
-there and marked as superseded (docs/adr/0229). API descriptions are read at every snapshot. Both come out of this one
+there and marked as superseded (docs/adr/0234). API descriptions are read at every snapshot. Both come out of this one
 thinker (one catalogue row), in the repo frame. A consumer picks the API description of its snapshot
 through ``payload.commit``.
 """

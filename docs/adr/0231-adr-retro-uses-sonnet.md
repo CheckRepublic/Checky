@@ -1,4 +1,4 @@
-# 0226. adr.retro uses Sonnet
+# 0231. adr.retro uses Sonnet
 
 ## Status
 Accepted. Extends 0196. Not measured yet.
@@ -7,7 +7,7 @@ Accepted. Extends 0196. Not measured yet.
 2026-11-28
 
 ## Context
-A draft now has to tell the choices of a window apart and to read whole pull request texts (0225). Haiku wrote the three drafts in `results/`, and two of them sum up a period.
+A draft now has to tell the choices of a window apart and to read whole pull request texts (0230). Haiku wrote the three drafts in `results/`, and two of them sum up a period.
 
 ## Decision
 `config/models.yaml` names `claude-sonnet-5-5` for `adr.retro`.

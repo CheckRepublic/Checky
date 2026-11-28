@@ -165,11 +165,11 @@ def test_a_text_names_only_numbers_of_the_notes_it_lists(shop_config, board):
     assert "states the number 75" in text("The instability is 75 percent.", [metric.id])[0]
     assert "states the number 12" in text("We found 12 problems.")[0]
     # a unit behind the number does not hide it, and the digits of a hash or a name are still no number
-    for words, number in (("Latency rose to 42ms.", "42ms"), ("Coupling grew 37x.", "37times"), ("It has 120k lines.", "120k"),
+    for words, number in (("Latency rose to 42ms.", "42ms"), ("Coupling grew 37x.", "37x"), ("It has 120k lines.", "120k"),
                           ("The build takes 90s.", "90s")):
         assert f"states the number {number}," in text(words, [metric.id])[0]
     # the unit is part of the number: 0.75 in a note vouches for 0.75, not for 0.75x, and 42ms not for 42 seconds
-    assert "states the number 0.75times," in text("The instability of billing is 0.75x of the limit.", [metric.id])[0]
+    assert "states the number 0.75x," in text("The instability of billing is 0.75x of the limit.", [metric.id])[0]
     latency = Note(kind="metric.value", summary="Latency was 42ms at 120k requests.", subject=[subject("repo", "shop")],
                    valid_from="2025-01-02T00:00:00Z", payload={})
     assert check_text("Latency was 42ms at 120k requests.", [latency]) is None
@@ -251,13 +251,18 @@ def test_a_text_names_only_numbers_of_the_notes_it_lists(shop_config, board):
     assert "a rise and a fall of that size" in check_text("Module dependencies increased by 12.", [edges, files])
     assert "a rise and a fall of that size" in check_text("Module dependencies increased by +12.", [edges, files])
     assert check_text("Module edges went from 32 to 20, and files from 5 to 17.", [edges, files]) is None
-    # an ordinal is its number, and "x" behind a number is "times"
+    # an ordinal is its number. "x" behind a number stays a unit of its own: "22 times" may count occurrences
     ranked = Note(kind="finding.ranked", summary="Rank 22 at t0: module clients is 44.9 times the median module, churn at "
                   "percentile 99.4.", subject=[subject("repo", "shop")], valid_from="2025-01-02T00:00:00Z", payload={})
-    for words in ("It is ranked 22nd at t0.", "Module clients is 44.9x the median module.", "Its churn is at the 99.4th percentile."):
+    for words in ("It is ranked 22nd at t0.", "Module clients is 44.9 times the median module.",
+                  "Its churn is at the 99.4th percentile."):
         assert check_text(words, [ranked]) is None, words
     assert check_text("It is ranked 23rd.", [ranked]) == "states the number 23, which no listed note contains"
-    assert check_text("It is 45.9x the median.", [ranked]) == "states the number 45.9times, which no listed note contains"
+    assert check_text("It is 44.9x the median.", [ranked]) == "states the number 44.9x, which no listed note contains"
+    counted = Note(kind="metric.value", summary="Module a refers to module b 22 times, at t0 and at head.",
+                   subject=[subject("repo", "shop")], valid_from="2025-01-02T00:00:00Z", payload={})
+    assert check_text("At head there are 22x as many references as at t0.", [counted]) == (
+        "states the number 22x, which no listed note contains")
     from checky.views import numbers
     assert numbers("1234abc and 45fabcd are hashes, 120Mbps and £15 are not") == [("120", "Mbps"), ("15", "GBP")]
     assert numbers("1eee080c, v12, n_12ab, 2026-11-28T10:15:30Z, 42ms, 7 days and 23 commits") == [

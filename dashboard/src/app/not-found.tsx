@@ -9,7 +9,7 @@ export default function NotFound() {
     <>
       <TopBar />
       <main className={shell.wide}>
-        <EmptyState title="This page does not exist" mood="attentive">
+        <EmptyState title="This page does not exist" mood="confused">
           <p>
             The address matches no repository and no view. <AppLink href="/">Go to the repositories</AppLink>.
           </p>

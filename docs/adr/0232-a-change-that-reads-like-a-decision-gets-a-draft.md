@@ -1,4 +1,4 @@
-# 0227. A change that reads like a decision gets a draft without a changepoint
+# 0232. A change that reads like a decision gets a draft without a changepoint
 
 ## Status
 Accepted. Refines 0064 and 0120.

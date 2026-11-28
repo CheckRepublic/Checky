@@ -1,4 +1,4 @@
-# 0228. A human reviews a draft in the dashboard, and a confirmed draft is frozen
+# 0233. A human reviews a draft in the dashboard, and a confirmed draft is frozen
 
 ## Status
 Accepted. Refines 0120.
@@ -16,7 +16,7 @@ The origin "confirmed" was reserved (0120), and `detector.rules` lets a confirme
 - `feed.reviews` writes one `adr.review` note per line, with `in_force` on the line that holds.
 - `adr.retro` reads these notes first. A confirmed decision is written from the text in its review, with origin "confirmed", `adr_status` "accepted" and note status "active". No model is asked about it again, also when its changepoint changes: the text is frozen. A correction stands next to the model text (`reviewer_reason`, `reviewer_alternatives`) and does not replace it. A rejected decision is not written, and a single change with that id is not asked about.
 - `checky review <repo> <adr id> --verdict ... --reviewer ...` appends the line, runs the thinkers that read reviews or decisions and writes the export. The dashboard calls it from the decisions page, as it calls `checky ask`.
-- The decisions page shows three groups: the time line holds documented and confirmed decisions and drafts whose reason a pull request or issue states. Drafts without a stated reason are folded below as guesses. Rejected decisions are a folded list with reviewer and comment. The computed confidence (0225) is no longer on the card.
+- The decisions page shows three groups: the time line holds documented and confirmed decisions and drafts whose reason a pull request or issue states. Drafts without a stated reason are folded below as guesses. Rejected decisions are a folded list with reviewer and comment. The computed confidence (0230) is no longer on the card.
 
 ## Consequences
 - A verdict in the dashboard can call a model: `classify.drift`, the judgments and the topics run again when a decision changes. The run takes up to a few minutes.

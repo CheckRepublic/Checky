@@ -40,7 +40,7 @@ _UNITS = {
     "min": "min", "mins": "min", "minute": "min", "minutes": "min",
     "h": "h", "hr": "h", "hrs": "h", "hour": "h", "hours": "h",
     "d": "d", "day": "d", "days": "d", "week": "w", "weeks": "w", "month": "mo", "months": "mo",
-    "year": "y", "years": "y", "percent": "%", "pct": "%", "x": "times", "times": "times",
+    "year": "y", "years": "y", "percent": "%", "pct": "%",
     "usd": "USD", "dollar": "USD", "dollars": "USD", "eur": "EUR", "euro": "EUR", "euros": "EUR",
     "cent": "cent", "cents": "cent",
     "byte": "B", "bytes": "B", "kilobyte": "kB", "kilobytes": "kB", "megabyte": "MB", "megabytes": "MB",

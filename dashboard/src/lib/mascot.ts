@@ -1,24 +1,29 @@
-// Checky, the mascot. The drawings are plain SVG files in public/checky/<variant>/<mood>.svg.
+// Checky, the mascot. The drawings are SVG files in public/checky/<variant>/<mood>.svg, written by
+// scripts/build-checky.mjs. Each animated file has a still copy in public/checky/<variant>/still/.
 
-export const MASCOT_VARIANTS = ["a", "b", "c"] as const;
+export const MASCOT_VARIANTS = ["a"] as const;
 export type MascotVariant = (typeof MASCOT_VARIANTS)[number];
 
-export const MASCOT_MOODS = ["calm", "attentive", "alarmed", "happy"] as const;
-export type MascotMood = (typeof MASCOT_MOODS)[number];
+/** The moods a briefing can hold. The backend picks one (briefing_persona.py); the page shows it. */
+export const BRIEFING_MOODS = ["calm", "attentive", "alarmed", "happy"] as const;
+export type BriefingMood = (typeof BRIEFING_MOODS)[number];
+
+/** The moods for the state of a page. Only the frontend picks these. */
+export const PAGE_MOODS = ["thinking", "confused", "sleepy", "oops", "walk", "shy"] as const;
+export type PageMood = (typeof PAGE_MOODS)[number];
+
+export const MASCOT_MOODS = [...BRIEFING_MOODS, ...PAGE_MOODS] as const;
+export type MascotMood = BriefingMood | PageMood;
 
 /** Change this one constant to switch the mascot in the whole app. */
 export const DEFAULT_MASCOT_VARIANT: MascotVariant = "a";
 
 export const MASCOT_VARIANT_NAME: Record<MascotVariant, string> = {
-  a: "Tick box",
-  b: "Owl",
-  c: "Magnifier",
+  a: "Pastel",
 };
 
 export const MASCOT_VARIANT_IDEA: Record<MascotVariant, string> = {
-  a: "A ticked checkbox with a face. The check mark is its crest.",
-  b: "An owl whose brow is a check mark.",
-  c: "A magnifying glass whose smile is a check mark.",
+  a: "A soft, glossy pastel-blue block with a curl of hair.",
 };
 
 export const MASCOT_MOOD_MEANING: Record<MascotMood, string> = {
@@ -26,8 +31,19 @@ export const MASCOT_MOOD_MEANING: Record<MascotMood, string> = {
   attentive: "There is a finding to look at.",
   alarmed: "A finding needs action now.",
   happy: "Better than the last run.",
+  thinking: "Something is loading or running.",
+  confused: "The page does not exist.",
+  sleepy: "There is no data here yet.",
+  oops: "Something failed.",
+  walk: "Checky walks around the login page.",
+  shy: "Checky covers its eyes while a password is typed.",
 };
 
-export function mascotSrc(variant: MascotVariant, mood: MascotMood): string {
-  return `/checky/${variant}/${mood}.svg`;
+export function isBriefingMood(value: unknown): value is BriefingMood {
+  return (BRIEFING_MOODS as readonly unknown[]).includes(value);
+}
+
+/** The animated drawing, or with `still` the drawing without motion. */
+export function mascotSrc(variant: MascotVariant, mood: MascotMood, still = false): string {
+  return `/checky/${variant}/${still ? "still/" : ""}${mood}.svg`;
 }

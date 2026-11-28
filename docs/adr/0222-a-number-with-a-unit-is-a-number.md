@@ -51,8 +51,10 @@ final code.
 
 ## Consequences
 
-- An ordinal is its number: "22nd" and "99.4th" need 22 and 99.4 in a note. "x" behind a number and "times"
-  after a blank are the same unit: "44.9x" needs "44.9 times" in a note.
+- An ordinal is its number: "22nd" and "99.4th" need 22 and 99.4 in a note.
+- "x" behind a number stays a unit of its own. "44.9x" is refused for a note that writes "44.9 times": a
+  note also writes "22 times" for a count of occurrences, and "22x as many" would then pass. The reason
+  names the number, and the model is asked once more.
 - A text that adds a unit of measure to a number that a note holds without one ("42 seconds" for a payload
   value 42) is refused. The reason names the number, and the model is asked once more.
 - The version of `answer.agent` rises, so answers kept under the weaker rule are asked again.

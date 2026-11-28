@@ -1,0 +1,47 @@
+# Deploy and the Opus analyses: the models of results/ and of the Ask page on checky.rocks. The image copies
+# this file over config/models.yaml (deploy/Dockerfile). Keep it in step with config/models.yaml otherwise.
+
+# Prices of the paid models in USD per 1M tokens. The live gateway computes every cost from this file.
+# A model id uses the longest key it starts with ("jev" covers jev-latest and jev-1.14.0).
+# A model without a price here is not called.
+# Env CHECKY_PRICES picks the set: direct (default) or check24.
+
+# The Claude model per thinker (the "purpose" of a call). A thinker without a line uses "default".
+# Env CHECKY_CLAUDE_MODEL overrides all of these lines. Jev has one model for all thinkers (CHECKY_JEV_MODEL).
+# A changed line makes that thinker ask again, the others keep their answers (docs/models.md).
+claude_models:
+  default: claude-haiku-5-5
+  judge.finding: claude-opus-5-5   # the text a reader sees first: measured on Artemis, docs/adr/0196
+  adr.retro: claude-opus-5-5
+  topic.cluster: claude-opus-5-5   # a topic sums up several findings in one sentence: docs/adr/0196
+  answer.agent: claude-opus-5-5
+
+# The effort per thinker. A line here wins over the effort a thinker names in its own call. Without a line
+# the thinker keeps its own effort, else CHECKY_CLAUDE_EFFORT, else the effort of the model. At xhigh and max
+# a request gets 32,000 output tokens and 15 minutes (docs/adr/0226).
+claude_efforts:
+  judge.finding: xhigh
+  adr.retro: xhigh
+  topic.cluster: xhigh
+  answer.agent: xhigh
+
+cache_read_factor: 0.1    # cached input tokens cost this share of the input price
+cache_write_factor: 1.25   # tokens written to the cache cost this multiple of the input price
+
+price_sets:
+  direct:                  # Anthropic and TypeSafe called directly
+    anthropic:
+      # Haiku 5.5 has a second rate for prompts above 100,000 tokens.
+      claude-haiku-5-5: {input: 0.10, output: 0.50, long_from: 100000, long_input: 0.50, long_output: 2.50}
+      claude-sonnet-5-5: {input: 2.00, output: 10.00}
+      claude-opus-5-5: {input: 4.00, output: 20.00}
+    typesafe:
+      jev: {input: 0.042, output: 0.0}   # docs.typesafe.ai/models, read on 2026-11-28
+  check24:                 # the CHECK24 hackathon proxy
+    anthropic:
+      # The long-prompt rate of the proxy is not published. Assumption: five times the base rate, as at Anthropic.
+      claude-haiku-5-5: {input: 0.12, output: 0.59, long_from: 100000, long_input: 0.60, long_output: 2.95}
+      claude-sonnet-5-5: {input: 2.00, output: 10.00}
+      claude-opus-5-5: {input: 4.00, output: 20.00}
+    typesafe:
+      jev: {input: 0.05, output: 0.0}

@@ -179,7 +179,7 @@ class Runner:
                  thinkers: list[Thinker] | None = None, max_stage: int = 5, only: set[str] | None = None,
                  log: Callable[[str], None] = print, use_recorded_frames: bool = False):
         self.repo, self.board, self.log = repo, board, log
-        self.git = GitRepo(repo.repo_path())
+        self.git = GitRepo(repo.repo_path(), check=not use_recorded_frames)
         self.gateway = gateway or build_gateway()
         self.gate = WriteGate(board)
         self.dropped: list[str] = []

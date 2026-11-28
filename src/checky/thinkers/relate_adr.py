@@ -6,7 +6,7 @@ Pairs that share more of these come first, so the limit of 30 pairs cuts the wea
 decision model picks one of: supersedes (the newer replaces the older), patches (the newer changes
 a part of the older), relates_to, unrelated. For a draft and a written decision there is one more
 choice, same_decision: the draft restates what the team wrote down. It is written as relates_to with
-the selector "same decision" (docs/adr/0229). The thinker writes relations only, from the newer
+the selector "same decision" (docs/adr/0234). The thinker writes relations only, from the newer
 decision to the older one, with the confidence of the model. It writes no notes.
 
 Already answered (the model is not asked again): an earlier run with the same models stated one of
