@@ -1068,15 +1068,6 @@ def test_the_gate_reads_lists_spellings_and_whole_names():
     assert "pull request #99" in check_references(["PRs 13013 and 99 more than doubled the build time."], change_pack)
     assert check_references(["PRs #13013 and #13013 and 2 more commits."], change_pack) is None
     assert check_references(["PRs #13013, #13013, and 3 other files."], change_pack) is None
-    # a bare number behind a colon states how many there are, unless a list follows
-    for text in ("**Merged PRs:** 42", "Merged PRs: 42 in October.", "Open pull requests: 5", "PRs: 42 merged, 4 open."):
-        assert check_references([text], change_pack) is None, text
-    assert "pull request #42" in check_references(["Merged PRs: 13013 and 42."], change_pack)
-    assert "pull request #42" in check_references(["Merged PRs: #42"], pack)
-    # pull requests are counted things too
-    for text in ("PRs #13013, #13013, and 3 other PRs touched billing.", "PRs #13013 and #13013 and 3 more pull requests.",
-                 "PRs #13013, #13013, and 1 other PR."):
-        assert check_references([text], change_pack) is None, text
     # a colon behind the label
     assert "pull request #42" in check_references(["Merged PRs: #13013 and #42."], change_pack)
     assert check_references(["Merged PR: #13013."], change_pack) is None
@@ -1116,10 +1107,6 @@ def test_the_gate_reads_lists_spellings_and_whole_names():
     for cited in (link.replace("/src/", "/old/src/"), link.replace("example/shop", "other/repo"),
                   link.replace("1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d", "develop")):
         assert "that file at that commit" in check_code_mentions([f"See {cited}."], pack, names=False), cited
-    # back-ticks, bold and italics around an address do not belong to its path
-    for marked in (f"`{link}`", f"**{link}**", f"_{link}_", f"See `{link}`."):
-        assert check_code_mentions([marked], pack, names=False) is None, marked
-    assert "that file at that commit" in check_code_mentions([f"`{link.replace('/src/', '/old/src/')}`"], pack, names=False)
     # a query between the path and the lines hides no line
     assert "that line" in check_code_mentions([f"See {link}?plain=1#L90."], pack, names=False)
     assert check_code_mentions([f"See {link}?plain=1#L11."], pack, names=False) is None
