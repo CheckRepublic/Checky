@@ -90,3 +90,12 @@ def test_named_module_keeps_its_top_ranked_findings_when_direct_hits_fill_the_li
             ("finding.ranked", HEAD, 1), ("finding.ranked", HEAD, 2),
         ]
         assert all(about(n, "module", "orders") for n in found)
+
+
+def test_date_cutoff_includes_notes_from_later_that_day(shop_config, board):
+    run_stubs(shop_config, board)
+    found = find(board, "billing", as_of="2026-10-05")
+    assert any(n.valid_from == HEAD for n in found)
+    morning = find(board, "billing", as_of="2026-10-05T09:00:00Z")
+    assert any(n.valid_from == T0 for n in morning)
+    assert all(n.valid_from < HEAD for n in morning)

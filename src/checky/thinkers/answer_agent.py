@@ -28,8 +28,8 @@ import re
 from functools import cache
 from typing import Any
 
-from checky.board.model import Note
-from checky.board.relevance import relevance
+from checky.board.model import Note, content_hash
+from checky.board.relevance import relevance, upper_bound
 from checky.kinds.stage2 import MetricValue
 from checky.llm.gateway import ModelRefused
 from checky.retrieve import find, in_scope, parse_scope
@@ -42,6 +42,8 @@ from checky.views import (
     bounds_errors,
     catalogue_text,
     check_text,
+    graph_frame_keys,
+    named_graph_frames,
     named_notes,
     queryable_kinds_text,
     validate_view,
@@ -133,7 +135,8 @@ Stack and Tabs, at most three levels deep.
   view names or the question contains it, and a tab title only when a note of that tab does.
 - Use only note ids from the candidate list, also in a query filter on "id". Module names, snapshot
   labels and pair labels come from the input too. Do not invent any of them.
-- A back-ticked name, a pull request number or a commit hash in a text must occur in these notes too.
+- Back-ticked names, pull request numbers and commit hashes must occur in these notes too. File paths,
+  lines and code symbols need evidence from the listed notes, including in headings.
 - The candidates come from all snapshots. "frame" says which one a note belongs to, and "snapshots"
   lists them from the oldest to the latest. Show the latest snapshot, unless the question is about
   the past or about a change.
@@ -144,6 +147,7 @@ Stack and Tabs, at most three levels deep.
   highlights only it, and DiffGraph is not allowed.
 - When the input has "as_of", show nothing that is later. The program gives every query the bound
   "to": as_of. A graph component then needs a snapshot or pair that ends at as_of or before.
+- With a scope or as_of, AdrTimeline needs an explicit list of decision note ids.
 - At most {MAX_BLOCKS} blocks on the top level. Fewer are better when they answer the question.
 - Prefer FindingList, GraphFocus, AdrTimeline and CodeExcerpt when they fit the question. Use the
   generic components for everything else.
@@ -156,7 +160,7 @@ Stack and Tabs, at most three levels deep.
 
 class AnswerAgent(Thinker):
     id = "answer.agent"
-    version = "1.2.0"
+    version = "1.3.0"
     type = "llm"
     level = 4
     stage = 4
@@ -173,7 +177,7 @@ class AnswerAgent(Thinker):
     budget_tokens = 200000
 
     def fingerprint(self, ctx: RunContext) -> Any:
-        """The replaced notes that answers to these questions have shown.
+        """The replaced notes shown by earlier answers, and the key frames for historical questions.
 
         An answer may show notes of any kind, also of kinds that are no input of the agent. When
         such a note is replaced, the input notes are the same and the answer is stale all the same.
@@ -182,17 +186,20 @@ class AnswerAgent(Thinker):
         or one replaced note causes one run. When the replaced notes come back, the value is the one
         of an earlier run, and the runner selects that run with its answers again.
         """
-        answers = _Answers(ctx.board, self.id)
-        replaced = {i for q in ctx.inputs("question") for a in answers.ever(q.id) for i in answers.stale(a)}
-        return sorted(replaced)
+        questions = ctx.inputs("question")
+        answers = _Answers(ctx, self.id)
+        replaced = {i for q in questions for a in answers.ever(q.id) for i in answers.stale(a)}
+        # Record the available labels even before the first answer names one.
+        frames = answers.frames if any(q.payload.get("as_of") for q in questions) else {}
+        return [sorted(replaced), frames]
 
     def run(self, ctx: RunContext) -> None:
-        answers = _Answers(ctx.board, self.id)
+        answers = _Answers(ctx, self.id)
         open_questions = []
         for question in ctx.inputs("question"):
             # the current answer first, then the ones a later answer replaced
             written = sorted(answers.ever(question.id), key=lambda a: (a.id not in answers.own, a.id))
-            fresh = next((a for a in written if _same_input(ctx, a) and not answers.stale(a)), None)
+            fresh = next((a for a in written if _same_input(ctx, a) and answers.fresh(a, question)), None)
             if fresh:
                 ctx.keep(fresh)
             else:
@@ -209,7 +216,7 @@ class AnswerAgent(Thinker):
             similar = [
                 a for a in ctx.board.search(text, limit=50, kinds=["answer"])
                 if a.id in answers.own and a.payload["question"] != question.id and not a.payload.get("error")
-                and _same_input(ctx, a) and not answers.stale(a)
+                and _same_input(ctx, a) and answers.fresh(a, ctx.board.get(a.payload["question"]))
             ][:REUSE_CANDIDATES]
             intent, persona, reused = _route(ctx, asked, text, similar)
             if reused is not None:
@@ -258,7 +265,8 @@ class AnswerAgent(Thinker):
         """
         ctx.reject("answer", reason, "answer", f"Question: {text}")
         payload = {"question": question.id, "title": NO_ANSWER, "blocks": [], "persona": persona, "intent": intent,
-                   "model": "", "error": reason, "input_key": input_key(ctx, [question])}
+                   "model": "", "error": reason, "input_key": input_key(ctx, [question]),
+                   "candidate_key": content_hash(sorted(n.id for n in candidates))}
         note = ctx.emit(ctx.note("answer", f'No answer to "{text[:160]}": {reason[:200]}', question.subject, payload,
                                  valid_from=question.valid_from),
                         sources=[question, *candidates], pack=[question])
@@ -269,6 +277,10 @@ class AnswerAgent(Thinker):
               persona: str, intent: str, model: str, shown: list[Note], pack: list[Note]) -> None:
         payload = {"question": question.id, "title": title, "blocks": blocks, "persona": persona, "intent": intent,
                    "model": model, "input_key": input_key(ctx, [question])}
+        if question.payload.get("as_of"):
+            bindings = named_graph_frames(payload, graph_frame_keys(ctx.frames))
+            if bindings:
+                payload["graph_frames"] = bindings
         # the summary carries the question, so the full-text search finds the answer for a similar question
         summary = f'Answer to "{text[:160]}": {title}'
         note = ctx.emit(ctx.note("answer", summary, question.subject, payload, valid_from=question.valid_from),
@@ -289,10 +301,18 @@ def _same_input(ctx: RunContext, answer: Note) -> bool:
 class _Answers:
     """The answers of this thinker, and whether what they show is still current."""
 
-    def __init__(self, board: Any, thinker_id: str):
-        self.board, self.thinker_id = board, thinker_id
-        self.current = CurrentNotes(board)
-        self.own = {n.id: n for n in board.notes("answer") if n.thinker == thinker_id}  # the current ones
+    def __init__(self, ctx: RunContext, thinker_id: str):
+        self.board, self.thinker_id = ctx.board, thinker_id
+        self.frames = graph_frame_keys(ctx.frames)
+        self.current = CurrentNotes(self.board)
+        self.own = {n.id: n for n in self.board.notes("answer") if n.thinker == thinker_id}  # the current ones
+
+    def fresh(self, answer: Note, question: Note | None) -> bool:
+        if question is None or self.stale(answer):
+            return False
+        if not question.payload.get("as_of"):
+            return True
+        return answer.payload.get("graph_frames", {}) == named_graph_frames(answer.payload, self.frames)
 
     def ever(self, question_id: str) -> list[Note]:
         """Every answer to a question, also the ones a later answer replaced."""
@@ -371,8 +391,13 @@ def _newest_by_rank(notes: list[Note]) -> list[Note]:
 
 def _candidates(ctx: RunContext, text: str, asked: dict[str, Any], intent: str) -> list[Note]:
     scope, as_of = asked.get("scope") or None, asked.get("as_of")
+    try:
+        cutoff = upper_bound(as_of) if as_of else None
+    except ValueError:
+        return []
+    wanted = parse_scope(scope)
     seeds = [n for kind in INTENT_KINDS.get(intent, ()) for n in ctx.board.notes(kind)
-             if in_scope(n, parse_scope(scope)) and relevance(n, as_of or n.valid_from) > 0]
+             if in_scope(n, wanted) and relevance(n, cutoff or n.valid_from) > 0]
     seeds = _newest_by_rank(seeds)[:SEED_LIMIT]
     found = find(ctx.board, text, scope=scope, as_of=as_of, limit=CANDIDATE_LIMIT - len(seeds))
     known = {n.id for n in found}
@@ -489,6 +514,6 @@ def fake_view(ctx: RunContext, text: str, intent: str, candidates: list[Note], a
         blocks.append({"component": "Text", "text": "No note on the board matches this question."})
     title = " ".join(text.replace("`", "").replace("#", "").split())[:80]
     shown = [c for c in candidates if c.id in {i for b in blocks for i in b.get("notes", [])}]
-    if not title or check_text(title, [*shown, *(context or [])]):
+    if not title or check_text(title, shown, context or []):
         title = FAKE_TITLES[intent]
     return {"view": json.dumps({"title": title, "blocks": blocks}, sort_keys=True)}

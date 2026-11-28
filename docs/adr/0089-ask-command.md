@@ -1,7 +1,7 @@
 # 0089. checky ask writes the question under its own run and can succeed without an answer
 
 ## Status
-Accepted. Refined by 0130 and 0160.
+Accepted. Refined by 0130, 0160 and 0210.
 
 ## Date
 2026-11-28
@@ -14,7 +14,8 @@ The dashboard calls `checky ask` and renders what it prints (see 0017). A typed 
 - `valid_from` of the question is the time of asking. This is the one place where a clock is read: a question is an event.
 - Events are current only as output of the current run (0130). So each run of `ask.cli` keeps the typed questions of the run before it: its `output_ids` are the earlier ones plus the new question. A refused question leaves the earlier ones in place.
 - Subject: the persona when one is given, and the repo. Without `--persona` the payload holds an empty persona and `answer.agent` decides it.
-- Then the runner runs with `only={"answer.agent"}` over the discovered catalogue, using the recorded frames (0160).
+- Then the runner runs with `only={"answer.agent"}` over the discovered catalogue, using
+  the recorded frames (0160). It adds the answer thinker if the earlier board did not list it (0210).
 - With `--json` stdout holds exactly one JSON object: `question`, `answer`, `notes`, `relations`, `error`, `usage`. The runner log is not printed.
 - The exit code is 0 also when there is no answer. `error` then holds the reason: the skipped or failed run, or the last rejection.
 - After the run the export is written again unless `--no-export`.

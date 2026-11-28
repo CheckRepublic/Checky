@@ -20,7 +20,8 @@ ask, with one routing call and up to two model calls each time, without end.
 - A question without an answer (a refusal, or a view that failed the check twice) gets an answer note without
   blocks: title "No answer could be built for this question", `blocks` empty, `error` with the reason,
   `input_key` as usual. It has an `answers` relation to the question and no `relates_to` relation. It is derived
-  from the question and the candidates of the attempt.
+  from the question and the candidates of the attempt. A hash of their IDs keeps attempts with
+  different candidate sets in separate notes (0215).
 - The keep rule holds for it: it is kept, and nothing is asked again, while the version, the models and its
   candidates stay current. When a candidate is replaced, the fingerprint changes and the question is asked again.
 - Such a note is never reused for another question.

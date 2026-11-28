@@ -20,7 +20,8 @@ A call to Claude for a view costs far more than a call to the decision model. Ma
 ## Consequences
 - A repeated question costs one Jev call and no Claude call.
 - Jev is not deterministic. That is acceptable here: an answer is not a finding, and a reused answer is a checked view.
-- A reused answer keeps the queries of the old one, also when the new question has another scope. Jev is told scope and time of both questions.
+- The reused view is bound to the new scope and cutoff before it is checked (0183). Jev is told
+  the scope and time of both questions.
 
 ## Alternatives rejected
 - Matching on the title only: a title often shares no word with the question it answers.

@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 
 import { getManifest } from "@/lib/board";
+import type { DecisionBounds } from "@/lib/decisions";
 import { thinkerTypes } from "@/lib/format";
 import { isRecord, str } from "@/lib/payload";
 import { DEFAULT_PERSONA, type Persona } from "@/lib/persona";
@@ -21,6 +22,7 @@ interface ViewRendererProps {
   extraNotes?: readonly Note[];
   /** Replaced notes the answer still shows. Other views leave this empty. */
   replacedNotes?: readonly Note[];
+  decisionBounds?: DecisionBounds;
   /** Shows the title of the spec above the blocks. */
   showTitle?: boolean;
 }
@@ -68,7 +70,7 @@ function renderBlocks(blocks: unknown, ctx: ViewContext): ReactNode {
 }
 
 /** Renders a view spec with the components of the registry. A bad spec or block gives a visible box. */
-export async function ViewRenderer({ repo, spec, persona = DEFAULT_PERSONA, extraNotes = [], replacedNotes = [], showTitle = false }: ViewRendererProps) {
+export async function ViewRenderer({ repo, spec, persona = DEFAULT_PERSONA, extraNotes = [], replacedNotes = [], decisionBounds, showTitle = false }: ViewRendererProps) {
   const manifest = await getManifest(repo);
   const ctx: ViewContext = {
     repo,
@@ -78,6 +80,7 @@ export async function ViewRenderer({ repo, spec, persona = DEFAULT_PERSONA, extr
     extra: new Map(extraNotes.map((note) => [note.id, note])),
     replaced: new Map(replacedNotes.map((note) => [note.id, note])),
     depth: 0,
+    decisionBounds,
     render: (blocks, parent) => renderBlocks(blocks, { ...parent, depth: parent.depth + 1 }),
   };
   const view = isRecord(spec) ? spec : null;

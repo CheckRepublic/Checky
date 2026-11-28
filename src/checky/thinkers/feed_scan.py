@@ -27,7 +27,7 @@ _PACKAGE = re.compile(r"^Package '([^']+)' is vulnerable to")
 
 class FeedScan(Thinker):
     id = "feed.scan"
-    version = "1.1.0"
+    version = "1.2.0"
     type = "feeder"
     level = 0
     stage = 4
@@ -59,17 +59,23 @@ class FeedScan(Thinker):
                 previous = found.get(key)
                 if previous is None or _duplicate_order(finding) < _duplicate_order(previous):
                     found[key] = finding
-        ordered = sorted(found.values(), key=lambda f: (RANK[f["severity"]], f["path"], f["rule_id"],
-                                                       f["line"] or 0, f["package"] or "", f["tool"],
-                                                       f["revision"] or "", canonical(f)))
+        commits = {revision: _revision_commit(ctx, revision)
+                   for revision in sorted({f["revision"] for f in found.values() if f["revision"]})}
+        ordered = sorted(found.values(), key=lambda f: (
+            not head or commits.get(f["revision"]) != head, RANK[f["severity"]], f["path"], f["rule_id"],
+            f["line"] or 0, f["package"] or "", f["tool"], f["revision"] or "", canonical(f),
+        ))
         kept, dropped = ordered[:MAX_FINDINGS], max(0, len(ordered) - MAX_FINDINGS)
-        revisions: dict[str, tuple[str, str, dict[str, str]]] = {}
+        revisions: dict[str, tuple[str, dict[str, str]]] = {}
         line_counts: dict[str, int] = {}
         for f in kept:
             revision = f["revision"]
-            if revision and revision not in revisions:
-                revisions[revision] = _revision_tree(ctx, revision)
-            commit, date, tree = revisions.get(revision, (revision, ALWAYS, {}))
+            resolved = commits.get(revision)
+            if resolved and resolved not in revisions:
+                revisions[resolved] = (ctx.git.commit_date(resolved),
+                                       {entry.path: entry.blob for entry in ctx.git.ls_tree(resolved)})
+            commit = resolved or revision
+            date, tree = revisions.get(resolved, (ALWAYS, {}))
             loc = _verified_locator(ctx, f, commit, tree, line_counts)
             path = loc["path"] if loc else ""
             payload = {**f, "revision": commit, "path": path, "line": loc.get("start") if loc else None}
@@ -96,14 +102,13 @@ def _duplicate_order(finding: dict[str, Any]) -> tuple[int, str]:
     return (RANK[finding["severity"]], canonical(finding))
 
 
-def _revision_tree(ctx: RunContext, revision: str) -> tuple[str, str, dict[str, str]]:
+def _revision_commit(ctx: RunContext, revision: str) -> str | None:
     if re.fullmatch(r"[0-9a-fA-F]{4,64}", revision):
         try:
-            commit = ctx.git.rev_parse(revision)
-            return commit, ctx.git.commit_date(commit), {entry.path: entry.blob for entry in ctx.git.ls_tree(commit)}
+            return ctx.git.rev_parse(revision)
         except CalledProcessError:
             pass
-    return revision, ALWAYS, {}
+    return None
 
 
 def _verified_locator(ctx: RunContext, finding: dict[str, Any], commit: str | None,

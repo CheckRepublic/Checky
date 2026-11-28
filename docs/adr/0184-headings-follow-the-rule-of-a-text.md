@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Refines 0082.
+Accepted. Refines 0082. Extended by 0211.
 
 ## Date
 
@@ -19,7 +19,8 @@ title not at all. "Billing has 37 cycles" passed as an answer title and "Billing
   whole view names, a tab title against the notes its blocks name, Text and MascotCallout against the notes
   they list.
 - The question note counts for every heading as well, so a heading may repeat a year or a number the
-  question names (`validate_view(..., context=[question])`).
+  question names (`validate_view(..., context=[question])`). The code citation check uses only the
+  notes named by the heading's view or tab (0211).
 
 ## Consequences
 
