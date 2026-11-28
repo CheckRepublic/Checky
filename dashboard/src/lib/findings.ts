@@ -124,11 +124,15 @@ export async function getFindingIndex(repo: string): Promise<FindingIndex> {
   const all: Finding[] = [];
   const candidates: Note[] = [];
   const side: Note[] = [];
+  // The index also holds replaced notes and envelopes without payload, for a trace. A finding is
+  // joined from current notes only, or a finding that was ranked again would count once per rank.
+  const usable = (note: Note): boolean => note.current && !note.payload_omitted;
   for (const note of notes.values()) {
+    if (!usable(note)) continue;
     if (note.kind === "finding.ranked" && live(note)) {
       const candidateId = text(note.payload.finding);
       const candidate = notes.get(candidateId);
-      const finding = toFinding(note, candidate && candidate.kind === "finding.candidate" ? candidate : null);
+      const finding = toFinding(note, candidate && candidate.kind === "finding.candidate" && usable(candidate) ? candidate : null);
       all.push(finding);
       byId.set(note.id, finding);
       if (finding.candidate) byId.set(finding.candidate.id, finding);

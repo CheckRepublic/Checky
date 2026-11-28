@@ -20,10 +20,10 @@ pnpm lint && pnpm typecheck
 |---|---|
 | `/<repo>` | The briefing of the persona: what to fix first, then trend, modules or the map. Without a briefing: the overview. |
 | `/<repo>/map` | The module graph of one snapshot. Search params: `snapshot`, `highlight` (names, comma separated), `select`, `edge` (`a->b`), `cycles=1`, `min`, `group`, `q`. |
-| `/<repo>/map/<module>` | One module: neighbours, heaviest file edges, metrics, findings. |
+| `/<repo>/map/<module>` | One module: neighbours, file dependencies in path order, metrics, findings. |
 | `/<repo>/findings` | All ranked findings of a snapshot. Search params: `snapshot`, `detector`, `category`, `module`, `show=all`. |
 | `/<repo>/findings/<id>` | One finding from the statement down to the lines of code. `<id>` is the id of the ranked note or of the candidate. |
-| `/api/<repo>/edge?src=&dst=&snapshot=` | One module edge with its sample references, as JSON. |
+| `/api/<repo>/edge?src=&dst=&graph=&snapshot=` | One module edge with its sample references, as JSON. `graph` is the id of the graph note the map was drawn from. Status 409: the snapshot has another graph note now. |
 
 The building blocks are in `src/components/views/`: `ModuleMap`, `GraphFocus`, `FindingList`, and the pieces they share. The joins behind them are in `src/lib/graph.ts` and `src/lib/findings.ts`.
 

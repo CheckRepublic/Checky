@@ -76,7 +76,7 @@ function Neighbours({
 }
 
 /**
- * One module with its direct neighbours, the heaviest file-level edges in and out,
+ * One module with its direct neighbours, its file dependencies in and out,
  * its metrics and its findings.
  */
 export async function GraphFocus({ repo, module, snapshot }: GraphFocusProps) {
@@ -154,28 +154,24 @@ export async function GraphFocus({ repo, module, snapshot }: GraphFocusProps) {
       },
     },
     {
-      id: "count",
-      header: "References",
-      numeric: true,
-      cell: (row) => (
-        <span className={styles.refs}>
-          <span>{formatInt(row.count)}</span>
-          {row.heuristic === 0 ? (
-            <span className={styles.resolved} title="Every reference was resolved through an import">
-              import
-            </span>
-          ) : (
-            <span
-              className={`${styles.resolved} ${styles.heuristic}`}
-              title={`${row.heuristic} of ${row.count} references were found by a heuristic: same package, wildcard import or index file`}
-            >
-              heuristic{row.heuristic < row.count ? ` ${row.heuristic} of ${row.count}` : ""}
-            </span>
-          )}
-        </span>
-      ),
+      id: "how",
+      header: "Found by",
+      nowrap: true,
+      cell: (row) =>
+        row.heuristic ? (
+          <span className={`${styles.resolved} ${styles.heuristic}`} title="Found by a heuristic: same package, wildcard import or index file">
+            heuristic
+          </span>
+        ) : (
+          <span className={styles.resolved} title="Resolved through an import">
+            import
+          </span>
+        ),
     },
   ];
+  // The export holds one row per file pair, so the list has no weight to sort by.
+  const fileTag = (total: number): string =>
+    total > FILE_EDGES ? `first ${FILE_EDGES} of ${formatInt(total)} file dependencies, in path order` : `${formatInt(total)} file dependencies, in path order`;
 
   const metricColumns: Column<Note>[] = [
     { id: "metric", header: "Metric", nowrap: true, cell: (row) => <span className="mono">{String(row.payload.metric ?? "")}</span> },
@@ -266,7 +262,7 @@ export async function GraphFocus({ repo, module, snapshot }: GraphFocusProps) {
 
       <Panel
         title="File edges in"
-        tag={fileEdges.available ? `${Math.min(FILE_EDGES, fileEdges.incomingTotal)} of ${formatInt(fileEdges.incomingTotal)} file pairs, heaviest first` : undefined}
+        tag={fileEdges.available ? fileTag(fileEdges.incomingTotal) : undefined}
         span={6}
         flush
       >
@@ -284,7 +280,7 @@ export async function GraphFocus({ repo, module, snapshot }: GraphFocusProps) {
 
       <Panel
         title="File edges out"
-        tag={fileEdges.available ? `${Math.min(FILE_EDGES, fileEdges.outgoingTotal)} of ${formatInt(fileEdges.outgoingTotal)} file pairs, heaviest first` : undefined}
+        tag={fileEdges.available ? fileTag(fileEdges.outgoingTotal) : undefined}
         span={6}
         flush
       >

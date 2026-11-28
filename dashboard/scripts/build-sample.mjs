@@ -210,16 +210,30 @@ function buildGraph(snapshot, seed) {
   // A file near the start of its module is used more often than one at the end.
   const pick = (list) => list[Math.min(list.length - 1, Math.floor(Math.pow(random(), 2.2) * list.length))];
 
+  // The resolver of `checky run` writes one row per file pair. A pair that is taken is drawn again
+  // from a second stream, so the first stream and every number that comes from it stay as they were.
+  const again = mulberry32(seed ^ 0x9e3779b9);
+  const taken = new Set();
   const edges = [];
+  const add = (from, to, a, b, line, flag) => {
+    while (a === b || taken.has(`${a}|${b}`)) {
+      a = from[Math.floor(again() * from.length)];
+      b = to[Math.floor(again() * to.length)];
+    }
+    taken.add(`${a}|${b}`);
+    edges.push([indexOf.get(a), indexOf.get(b), line, flag]);
+  };
   for (const [src, dst, head, t0] of EDGES) {
     const weight = atHead ? head : t0;
     if (weight === 0 || !perModule.has(src) || !perModule.has(dst)) continue;
+    const from = perModule.get(src);
+    const to = perModule.get(dst);
     const pinned = (PINNED[`${src}->${dst}`] ?? []).filter(([a, b]) => indexOf.has(a) && indexOf.has(b)).slice(0, weight);
-    for (const [a, b, line, flag] of pinned) edges.push([indexOf.get(a), indexOf.get(b), line, flag]);
+    for (const [a, b, line, flag] of pinned) add(from, to, a, b, line, flag);
     for (let i = pinned.length; i < weight; i++) {
-      const a = pick(perModule.get(src));
-      const b = pick(perModule.get(dst));
-      edges.push([indexOf.get(a), indexOf.get(b), 3 + Math.floor(random() * 38), random() < 0.07 ? 1 : 0]);
+      const a = pick(from);
+      const b = pick(to);
+      add(from, to, a, b, 3 + Math.floor(random() * 38), random() < 0.07 ? 1 : 0);
     }
   }
   // References inside a module. They are part of the attachment and not of the module edges.
@@ -228,7 +242,7 @@ function buildGraph(snapshot, seed) {
     for (let i = 0; i < Math.round(list.length * 1.6); i++) {
       const a = pick(list);
       const b = pick(list);
-      if (a !== b) edges.push([indexOf.get(a), indexOf.get(b), 3 + Math.floor(random() * 38), 0]);
+      if (a !== b) add(list, list, a, b, 3 + Math.floor(random() * 38), 0);
     }
   }
   edges.sort((x, y) => x[0] - y[0] || x[1] - y[1] || x[2] - y[2] || x[3] - y[3]);

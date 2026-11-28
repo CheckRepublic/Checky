@@ -44,7 +44,8 @@ const warned = new Set<string>();
 
 const SAFE_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
-function safe(segment: string): boolean {
+/** True for a text that is safe as one path segment. Names of repos and kinds and ids of notes from the address pass through here. */
+export function safe(segment: string): boolean {
   return SAFE_SEGMENT.test(segment) && !segment.includes("..");
 }
 

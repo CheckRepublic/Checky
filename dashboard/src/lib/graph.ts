@@ -216,20 +216,18 @@ export interface FileEdge {
   dstFile: string;
   srcModule: string;
   dstModule: string;
-  /** Number of references from the one file to the other. */
-  count: number;
-  /** Line of the first reference in the source file. */
+  /** Line of the reference in the source file. */
   line: number;
-  /** References that the resolver found by a heuristic and not through an import. */
-  heuristic: number;
+  /** The resolver found the reference by a heuristic and not through an import. */
+  heuristic: boolean;
 }
 
 export interface ModuleFileEdges {
   /** False when the export holds no attachment for the graph note. */
   available: boolean;
-  /** References from other modules into the module, heaviest first. */
+  /** References from other modules into the module, in path order. */
   incoming: FileEdge[];
-  /** References from the module into other modules, heaviest first. */
+  /** References from the module into other modules, in path order. */
   outgoing: FileEdge[];
   /** Number of file pairs before the cut. */
   incomingTotal: number;
@@ -239,8 +237,9 @@ export interface ModuleFileEdges {
 }
 
 /**
- * The heaviest file-level edges of one module. Reads the compact attachment
+ * The file-level edges of one module, in path order. Reads the compact attachment
  * {"files", "file_module", "modules", "edges": [[src, dst, line, flag]]} in one pass.
+ * The resolver writes one row per file pair, so a pair has no count. Its weight is always 1.
  */
 export async function getModuleFileEdges(repo: string, graph: ModuleGraph, module: string, limit = 30): Promise<ModuleFileEdges> {
   const empty: ModuleFileEdges = { available: false, incoming: [], outgoing: [], incomingTotal: 0, outgoingTotal: 0, internal: 0 };
@@ -275,11 +274,11 @@ export async function getModuleFileEdges(repo: string, graph: ModuleGraph, modul
     const bucket = srcModule === target ? out : into;
     const key = src * count + dst;
     const line = typeof raw[2] === "number" ? raw[2] : 0;
-    const heuristic = raw[3] === 1 ? 1 : 0;
+    const heuristic = raw[3] === 1;
     const known = bucket.get(key);
     if (known) {
-      known.count += 1;
-      known.heuristic += heuristic;
+      // No export of the resolver repeats a pair. A repeated one still gives one row.
+      known.heuristic ||= heuristic;
       if (line > 0 && (known.line === 0 || line < known.line)) known.line = line;
     } else {
       bucket.set(key, {
@@ -287,19 +286,16 @@ export async function getModuleFileEdges(repo: string, graph: ModuleGraph, modul
         dstFile: text(files[dst]),
         srcModule: nameOf(srcModule),
         dstModule: nameOf(dstModule),
-        count: 1,
         line,
         heuristic,
       });
     }
   }
 
-  const top = (bucket: Map<number, FileEdge>): FileEdge[] =>
-    [...bucket.values()]
-      .sort((a, b) => b.count - a.count || a.srcFile.localeCompare(b.srcFile) || a.dstFile.localeCompare(b.dstFile))
-      .slice(0, limit);
+  const first = (bucket: Map<number, FileEdge>): FileEdge[] =>
+    [...bucket.values()].sort((a, b) => a.srcFile.localeCompare(b.srcFile) || a.dstFile.localeCompare(b.dstFile)).slice(0, limit);
 
-  return { available: true, incoming: top(into), outgoing: top(out), incomingTotal: into.size, outgoingTotal: out.size, internal };
+  return { available: true, incoming: first(into), outgoing: first(out), incomingTotal: into.size, outgoingTotal: out.size, internal };
 }
 
 /** Link to a line of a file at the commit of the graph. null without a GitHub repo or commit. */
