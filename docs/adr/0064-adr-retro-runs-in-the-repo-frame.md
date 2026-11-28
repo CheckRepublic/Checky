@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. Refined by 0227.
 
 ## Date
 

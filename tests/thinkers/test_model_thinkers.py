@@ -22,7 +22,8 @@ CATALOGUE = {
                       ("judgment",)),
     "classify.drift": ("decision_model", 3, 3, "pair", {"drift.item"}, {"change", "adr", "metric.value"},
                        ("drift.verdict",)),
-    "adr.retro": ("llm", 3, 3, "repo", {"drift.changepoint", "change"}, set(), ("adr",)),
+    "adr.retro": ("llm", 3, 3, "repo", {"change"}, {"drift.changepoint", "github.pull_request", "github.issue", "adr.review"},
+                  ("adr",)),
     "relate.adr": ("decision_model", 3, 3, "repo", {"adr"}, set(), ()),
     "topic.cluster": ("llm", 4, 5, "snapshot", {"judgment"}, {"adr"}, ("topic",)),
 }

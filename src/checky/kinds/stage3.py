@@ -24,18 +24,47 @@ class Adr(Payload):
     date: str | None = None
     context: str = ""
     decision: str = ""
+    reason: str = ""  # derived only: the reason a change states, empty when none does
+    alternatives: str = ""  # derived only: options a pull request or issue discusses
     consequences: str = ""
     sources: list[str] = Field(default_factory=list)  # note ids: PRs, changes, changepoints
+    reason_sources: list[str] = Field(default_factory=list)  # note ids: the notes that state the reason
     path: str | None = None  # documented only
+    removed_after: str | None = None  # documented only: the last snapshot that holds the file, when the head has none
     model: str = ""
+    review: dict[str, Any] | None = None  # confirmed only: {"verdict", "reviewer", "at", "comment", "note"}
+    reviewer_reason: str = ""  # confirmed only: the reason in the words of the reviewer, next to ``reason``
+    reviewer_alternatives: str = ""
 
 
 register(
     KindSpec(
         "adr", (0, 3), "decision", Adr, 3, "An architecture decision, documented or derived.",
-        text_fields=("title", "context", "decision", "consequences"), citation_fields=("sources",),
+        text_fields=("title", "context", "decision", "reason", "alternatives", "consequences"),
+        citation_fields=("sources", "reason_sources"),
     )
 )
+
+
+class AdrReview(Payload):
+    """One line of the review log: what a human said about a derived decision.
+
+    draft: the decision as the reviewer saw it (title, context, decision, reason, alternatives, consequences,
+    date, sources, modules). refs: {"prs", "issues", "commits"} its sources stood for.
+    """
+
+    adr_id: str
+    verdict: str  # confirmed | corrected | rejected | withdrawn
+    reviewer: str
+    at: str  # when the verdict was given, ISO
+    comment: str = ""
+    reason: str = ""  # corrected only: the reason in the words of the reviewer
+    alternatives: str = ""  # corrected only
+    in_force: bool = False  # the last line about this decision, and not withdrawn
+    line: int = 0  # line of the log, from 1
+
+
+register(KindSpec("adr.review", (0,), "event", AdrReview, 3, "A verdict a human gave on a derived decision."))
 
 
 class ApiSpec(Payload):

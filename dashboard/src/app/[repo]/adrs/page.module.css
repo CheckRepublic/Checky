@@ -209,3 +209,23 @@ a.barValue {
     gap: 2px;
   }
 }
+
+.fold {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.fold > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.rejected {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}

@@ -9,7 +9,7 @@
 claude_models:
   default: claude-haiku-5-5
   judge.finding: claude-sonnet-5-5   # the text a reader sees first: measured on Artemis, docs/adr/0196
-  adr.retro: claude-haiku-5-5
+  adr.retro: claude-sonnet-5-5       # a draft separates the decisions of a window and reads whole PR texts: docs/adr/0226, not measured yet
   topic.cluster: claude-sonnet-5-5   # a topic sums up several findings in one sentence: docs/adr/0196
   answer.agent: claude-haiku-5-5
 

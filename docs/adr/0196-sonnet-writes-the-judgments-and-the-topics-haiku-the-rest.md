@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Sets the values of 0153.
+Accepted. Sets the values of 0153. Extended by 0226.
 
 ## Date
 

@@ -23,6 +23,21 @@ export interface DecisionLink {
   confidence: number | null;
 }
 
+/** What a human said about a derived decision (kind adr.review, written by "checky review"). */
+export interface Review {
+  verdict: string;
+  reviewer: string;
+  /** When the verdict was given, ISO. */
+  at: string;
+  comment: string;
+}
+
+/**
+ * How far a decision can be trusted. reviewed: a file in the repository states it, or a human confirmed it.
+ * reasoned: a draft whose reason a pull request or issue states. guess: a draft without a stated reason.
+ */
+export type Tier = "reviewed" | "reasoned" | "guess";
+
 export interface Decision {
   note: Note;
   adrId: string;
@@ -35,6 +50,18 @@ export interface Decision {
   context: string;
   decision: string;
   consequences: string;
+  /** Derived only: the reason a change states, and the options it discusses. Empty when the history states none. */
+  reason: string;
+  alternatives: string;
+  /** Derived only: how much the draft rests on, 0.4 to 1, computed from its sources. */
+  confidence: number | null;
+  tier: Tier;
+  /** Confirmed only: the verdict, and the reason and alternatives in the words of the reviewer. */
+  review: Review | null;
+  reviewerReason: string;
+  reviewerAlternatives: string;
+  /** Documented only: the last snapshot that holds the file, when the head has none. */
+  removedAfter: string;
   /** Notes a derived decision was written from: pull requests, changes, changepoints. */
   sources: Note[];
   /** Source ids that the export does not hold. */
@@ -47,6 +74,12 @@ const LINK_TYPES: ReadonlySet<RelationType> = new Set<RelationType>(["supersedes
 
 function origin(value: unknown): DecisionOrigin {
   return value === "derived" || value === "confirmed" ? value : "documented";
+}
+
+function toReview(value: unknown): Review | null {
+  const entry = rec(value);
+  if (!entry || !str(entry.verdict)) return null;
+  return { verdict: str(entry.verdict), reviewer: str(entry.reviewer), at: str(entry.at), comment: str(entry.comment) };
 }
 
 function toDecision(note: Note, index: Map<string, Note>): Decision {
@@ -63,6 +96,14 @@ function toDecision(note: Note, index: Map<string, Note>): Decision {
     context: str(payload.context),
     decision: str(payload.decision),
     consequences: str(payload.consequences),
+    reason: str(payload.reason),
+    alternatives: str(payload.alternatives),
+    confidence: note.confidence ?? null,
+    tier: origin(payload.origin) !== "derived" ? "reviewed" : str(payload.reason) ? "reasoned" : "guess",
+    review: toReview(payload.review),
+    reviewerReason: str(payload.reviewer_reason),
+    reviewerAlternatives: str(payload.reviewer_alternatives),
+    removedAfter: str(payload.removed_after),
     sources,
     missingSources: sourceIds.length - sources.length,
     path: str(payload.path),
@@ -105,6 +146,29 @@ export async function loadDecisions(
   links.sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to) || a.type.localeCompare(b.type));
   const hasNamedDecision = ids?.some((id) => index.get(id)?.kind === "adr") ?? false;
   return { decisions, links, hasNamedDecision };
+}
+
+/** A derived decision a human rejected. It has no adr note any more: the review holds its text. */
+export interface Rejected {
+  note: Note;
+  adrId: string;
+  title: string;
+  decision: string;
+  date: string;
+  review: Review;
+}
+
+/** The rejected decisions, newest verdict first. */
+export async function loadRejected(repo: string): Promise<Rejected[]> {
+  const reviews = await getNotes(repo, "adr.review");
+  const rejected: Rejected[] = [];
+  for (const note of reviews) {
+    const review = toReview(note.payload);
+    if (!review || note.payload.in_force !== true || review.verdict !== "rejected") continue;
+    const draft = rec(note.payload.draft) ?? {};
+    rejected.push({ note, adrId: str(note.payload.adr_id), title: str(draft.title) || str(note.payload.adr_id), decision: str(draft.decision), date: str(draft.date).slice(0, 10), review });
+  }
+  return rejected.sort((a, b) => b.review.at.localeCompare(a.review.at) || a.adrId.localeCompare(b.adrId));
 }
 
 export interface Violation {

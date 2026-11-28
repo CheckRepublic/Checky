@@ -64,9 +64,13 @@ function configured(): string[] | null {
  * CHECKY_ASK_CMD replaces "uv run checky ask": a command line, or a JSON list of strings. The words
  * {repo}, {text} and {persona} are filled in; without {text} the default arguments are appended.
  */
+/** The folder the Checky command line runs in. It lies outside the app, so the bundler must not trace this path. */
+export function checkyRoot(): string {
+  return process.env.CHECKY_ROOT?.trim() || path.resolve(/* turbopackIgnore: true */ process.cwd(), "..");
+}
+
 export function askCommand(repo: string, text: string, persona: Persona): Command {
-  // The root lies outside the app, so the bundler must not trace this path.
-  const root = process.env.CHECKY_ROOT?.trim() || path.resolve(/* turbopackIgnore: true */ process.cwd(), "..");
+  const root = checkyRoot();
   const custom = configured();
   const [program = "uv", ...rest] = custom ?? ["uv", "run", "checky", "ask"];
   const fill = (word: string) => word.replaceAll("{repo}", repo).replaceAll("{text}", text).replaceAll("{persona}", persona);
@@ -98,7 +102,7 @@ function firstLines(text: string, limit = 400): string {
   return trimmed.length > limit ? `${trimmed.slice(0, limit)} ...` : trimmed;
 }
 
-function parseOutput(stdout: string): Record<string, unknown> | null {
+export function parseOutput(stdout: string): Record<string, unknown> | null {
   const candidates = [stdout.trim(), stdout.trim().split("\n").at(-1) ?? ""];
   for (const candidate of candidates) {
     if (!candidate.startsWith("{")) continue;

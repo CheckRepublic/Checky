@@ -1,0 +1,35 @@
+# 0228. A human reviews a draft in the dashboard, and a confirmed draft is frozen
+
+## Status
+Accepted. Refines 0120.
+
+## Date
+2026-11-28
+
+## Context
+The origin "confirmed" was reserved (0120), and `detector.rules` lets a confirmed decision stand behind a rule. No code wrote it. A track record of decisions is worth what the people who made them say about it, so a developer or architect has to be able to say whether a draft is right, and that verdict has to last.
+
+## Decision
+- A reviewer gives one of three verdicts on a derived decision: confirmed, confirmed with a correction (the reason and the alternatives in the words of the reviewer), or rejected. A fourth value, withdrawn, takes the verdicts on a decision back. Every verdict has a name, a time and a comment. The name is free text.
+- The verdicts are lines of the review log `<data dir>/reviews/<repo>.jsonl` (`checky.reviews`). Lines are only appended. The last line about a decision holds, the earlier ones are its history.
+- A line holds the decision as the reviewer saw it, and the pull requests, issues and commits its sources stood for.
+- `feed.reviews` writes one `adr.review` note per line, with `in_force` on the line that holds.
+- `adr.retro` reads these notes first. A confirmed decision is written from the text in its review, with origin "confirmed", `adr_status` "accepted" and note status "active". No model is asked about it again, also when its changepoint changes: the text is frozen. A correction stands next to the model text (`reviewer_reason`, `reviewer_alternatives`) and does not replace it. A rejected decision is not written, and a single change with that id is not asked about.
+- `checky review <repo> <adr id> --verdict ... --reviewer ...` appends the line, runs the thinkers that read reviews or decisions and writes the export. The dashboard calls it from the decisions page, as it calls `checky ask`.
+- The decisions page shows three groups: the time line holds documented and confirmed decisions and drafts whose reason a pull request or issue states. Drafts without a stated reason are folded below as guesses. Rejected decisions are a folded list with reviewer and comment. The computed confidence (0225) is no longer on the card.
+
+## Consequences
+- A verdict in the dashboard can call a model: `classify.drift`, the judgments and the topics run again when a decision changes. The run takes up to a few minutes.
+- A confirmed decision does not gain from a later, better version of the thinker. To get a new draft, take the verdict back.
+- The log lies in the data folder, not in Git. Deleting the data folder deletes the verdicts. The export holds the `adr.review` notes, not the log.
+- Nobody checks who the reviewer is. A reader weighs a verdict by its name.
+- The board still holds only what thinkers derive: the command writes a file, a feeder reads it.
+- This supersedes the sentence of 0120 that `adr.retro` never writes "confirmed".
+
+## Alternatives rejected
+- A list of confirmed ids in the repo configuration: a yes without a name, a date or a way to object, in a place the reviewers never see. It was built first and replaced by this.
+- A pull request with the draft as a Markdown file into the analysed repository: the strongest form, and only possible where the maintainers can be reached. It can follow.
+- Bind a verdict to the id only: a later run could put another text under a confirmed id that no reviewer saw.
+- Drop a verdict when the text changes: every new thinker version would throw the review work away.
+- Show the verdict at once and apply it with the next run: the page and the analysis would disagree until then.
+- A Git repository inside the data folder: a second repository that nobody pushes.

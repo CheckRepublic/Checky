@@ -2,6 +2,7 @@ import { Chip } from "@/components/Chip";
 import { ModelText } from "@/components/ModelText";
 import { NoteLink } from "@/components/NoteLink";
 import { NoteRef } from "@/components/NoteRef";
+import { ReviewForm } from "@/components/ReviewForm";
 import { getManifest } from "@/lib/board";
 import { loadDecisions, violationsByTarget, type Decision, type DecisionBounds, type DecisionLink } from "@/lib/decisions";
 import { pullRequestUrl, sourceLabel, sourceTitle } from "@/lib/drift";
@@ -16,6 +17,8 @@ interface AdrTimelineProps {
   /** Ids of adr notes. An unbounded timeline can show every decision. */
   notes?: readonly string[];
   bounds?: DecisionBounds;
+  /** Show the form for a verdict on every derived decision. Only the decisions page does. */
+  review?: boolean;
 }
 
 const SLOT = 168;
@@ -122,7 +125,7 @@ function Strip({ decisions, links }: { decisions: readonly Decision[]; links: re
 const STATUS_TONE = { accepted: "core", superseded: "neutral", proposed: "neutral" } as const;
 
 /** The decisions of a repository on a time line: documented ones and derived ones, with their relations. */
-export async function AdrTimeline({ repo, notes, bounds }: AdrTimelineProps) {
+export async function AdrTimeline({ repo, notes, bounds, review = false }: AdrTimelineProps) {
   const [{ decisions, links, hasNamedDecision }, violations, manifest] = await Promise.all([
     loadDecisions(repo, notes, bounds),
     bounds ? null : violationsByTarget(repo),
@@ -163,6 +166,20 @@ export async function AdrTimeline({ repo, notes, bounds }: AdrTimelineProps) {
                 <dt>Decision</dt>
                 <dd>{decision.decision || <span className="faint">not stated</span>}</dd>
               </div>
+              {decision.origin !== "documented" ? (
+                <>
+                  <div>
+                    <dt>Reason</dt>
+                    <dd>{decision.reason || <span className="faint">no pull request or issue states one</span>}</dd>
+                  </div>
+                  {decision.alternatives ? (
+                    <div>
+                      <dt>Alternatives</dt>
+                      <dd>{decision.alternatives}</dd>
+                    </div>
+                  ) : null}
+                </>
+              ) : null}
               <div>
                 <dt>Consequences</dt>
                 <dd>{decision.consequences || <span className="faint">not stated</span>}</dd>
@@ -190,6 +207,16 @@ export async function AdrTimeline({ repo, notes, bounds }: AdrTimelineProps) {
                     <Chip title="A file in the repository states this decision">documented</Chip>
                   )}
                   <Chip tone={STATUS_TONE[decision.status as keyof typeof STATUS_TONE] ?? "neutral"}>{decision.status}</Chip>
+                  {derived ? (
+                    decision.tier === "reasoned" ? (
+                      <Chip title="A pull request or issue states why the team decided this">reason stated</Chip>
+                    ) : (
+                      <Chip title="No pull request or issue states a reason. Someone who was there can add it.">guess, no stated reason</Chip>
+                    )
+                  ) : null}
+                  {decision.removedAfter ? (
+                    <Chip title="The newest snapshot no longer holds this file">removed after {decision.removedAfter}</Chip>
+                  ) : null}
                   {broken.length > 0 ? (
                     <Chip tone="out">
                       {broken.length} {broken.length === 1 ? "violation" : "violations"}
@@ -198,13 +225,37 @@ export async function AdrTimeline({ repo, notes, bounds }: AdrTimelineProps) {
                 </span>
               </header>
 
-              {derived ? (
-                <ModelText type="llm" model={decision.model} note="reasoned guess written from the history" wide>
+              {decision.origin !== "documented" ? (
+                <ModelText type="llm" model={decision.model} note={derived ? "reasoned guess written from the history" : "written from the history, confirmed by a human"} wide>
                   {text}
                 </ModelText>
               ) : (
                 text
               )}
+              {decision.review ? (
+                <dl className={styles.text}>
+                  <div>
+                    <dt>Reviewed</dt>
+                    <dd>
+                      {decision.review.verdict === "corrected" ? "Confirmed with a correction" : "Confirmed"} by <b>{decision.review.reviewer}</b> on{" "}
+                      {decision.review.at.slice(0, 10)}
+                      {decision.review.comment ? `: ${decision.review.comment}` : "."}
+                    </dd>
+                  </div>
+                  {decision.reviewerReason ? (
+                    <div>
+                      <dt>Reason, as the reviewer states it</dt>
+                      <dd>{decision.reviewerReason}</dd>
+                    </div>
+                  ) : null}
+                  {decision.reviewerAlternatives ? (
+                    <div>
+                      <dt>Alternatives, as the reviewer states them</dt>
+                      <dd>{decision.reviewerAlternatives}</dd>
+                    </div>
+                  ) : null}
+                </dl>
+              ) : null}
 
               <footer className={styles.foot}>
                 {decision.path ? (
@@ -278,6 +329,7 @@ export async function AdrTimeline({ repo, notes, bounds }: AdrTimelineProps) {
                     </ul>
                   </div>
                 ) : null}
+              {review && decision.origin !== "documented" ? <ReviewForm repo={repo} adrId={decision.adrId} reviewed={decision.origin === "confirmed"} /> : null}
               </footer>
             </li>
           );

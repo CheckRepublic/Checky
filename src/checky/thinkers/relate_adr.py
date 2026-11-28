@@ -1,8 +1,12 @@
 """relate.adr: proposes how architecture decisions relate to each other.
 
-Two decisions form a pair when they share a module or a keyword of the title. For each pair the
+Two decisions form a pair when they share a module, a keyword of the title or a cited source, or when
+a draft derived from the history and a decision the team wrote are dated within 45 days of each other.
+Pairs that share more of these come first, so the limit of 30 pairs cuts the weakest. For each pair the
 decision model picks one of: supersedes (the newer replaces the older), patches (the newer changes
-a part of the older), relates_to, unrelated. The thinker writes relations only, from the newer
+a part of the older), relates_to, unrelated. For a draft and a written decision there is one more
+choice, same_decision: the draft restates what the team wrote down. It is written as relates_to with
+the selector "same decision" (docs/adr/0229). The thinker writes relations only, from the newer
 decision to the older one, with the confidence of the model. It writes no notes.
 
 Already answered (the model is not asked again): an earlier run with the same models stated one of
@@ -18,6 +22,7 @@ A pair that was answered "unrelated" leaves no trace and is asked again when the
 from __future__ import annotations
 
 import re
+from datetime import date
 from functools import partial
 from typing import Any
 
@@ -33,9 +38,20 @@ OPTIONS = {
     "relates_to": "Both are about the same part of the system, and neither changes the other.",
     "unrelated": "The decisions have nothing to do with each other.",
 }
+SAME = "same_decision"
+SAME_TEXT = ("Both state the same decision: one is a draft derived from the history, the other is the record "
+             "the team wrote.")
+SAME_SELECTOR = "same decision"
+NEAR_DAYS = 45  # a draft and a written decision this close in time may be about the same change
 RELATIONS = ("supersedes", "patches", "relates_to")
-QUESTION = {"type": "choice", "criteria": OPTIONS,
-            "instructions": "How does the newer architecture decision relate to the older one?"}
+INSTRUCTIONS = "How does the newer architecture decision relate to the older one?"
+
+
+def question(older: Note, newer: Note) -> dict[str, Any]:
+    """The choice question of one pair. Only a draft next to a written decision can restate it."""
+    mixed = (older.payload["origin"] == "documented") != (newer.payload["origin"] == "documented")
+    return {"type": "choice", "criteria": {**OPTIONS, SAME: SAME_TEXT} if mixed else OPTIONS,
+            "instructions": INSTRUCTIONS}
 STOPWORDS = frozenset(
     "about adopt after also architecture before between decision decisions derived draft from have into module "
     "modules must only other over restructure shall should than that their them then these this through "
@@ -47,16 +63,34 @@ def keywords(title: str) -> set[str]:
     return {w for w in re.findall(r"[a-z][a-z0-9_-]{3,}", title.lower()) if w not in STOPWORDS}
 
 
+def dated(note: Note) -> str:
+    return note.payload.get("date") or note.valid_from
+
+
+def near(older: Note, newer: Note) -> bool:
+    """A draft and a written decision dated within NEAR_DAYS of each other."""
+    if (older.payload["origin"] == "documented") == (newer.payload["origin"] == "documented"):
+        return False
+    try:
+        return (date.fromisoformat(dated(newer)[:10]) - date.fromisoformat(dated(older)[:10])).days <= NEAR_DAYS
+    except ValueError:
+        return False
+
+
 def decision_pairs(decisions: list[Note]) -> list[tuple[Note, Note]]:
-    """Pairs (older, newer) that share a module or a title keyword, older decisions first."""
-    ordered = sorted(decisions, key=lambda n: (n.payload.get("date") or n.valid_from, n.payload["adr_id"], n.id))
-    traits = {n.id: (set(module_refs(n)), keywords(n.payload["title"])) for n in ordered}
+    """Pairs (older, newer) that share a module, a title keyword or a source, or are a draft and a written
+    decision close in time. Pairs with more of these in common come first, then older decisions first."""
+    ordered = sorted(decisions, key=lambda n: (dated(n), n.payload["adr_id"], n.id))
+    traits = {n.id: (set(module_refs(n)), keywords(n.payload["title"]), set(n.payload.get("sources") or []))
+              for n in ordered}
     pairs = []
     for i, older in enumerate(ordered):
         for newer in ordered[i + 1:]:
-            if traits[older.id][0] & traits[newer.id][0] or traits[older.id][1] & traits[newer.id][1]:
-                pairs.append((older, newer))
-    return pairs[:MAX_PAIRS]
+            shared = sum(bool(a & b) for a, b in zip(traits[older.id], traits[newer.id], strict=True))
+            shared += near(older, newer)
+            if shared:
+                pairs.append((-shared, len(pairs), older, newer))
+    return [(older, newer) for *_, older, newer in sorted(pairs, key=lambda p: p[:2])[:MAX_PAIRS]]
 
 
 def pair_state(older: Note, newer: Note) -> str:
@@ -76,7 +110,7 @@ def _fake(older: Note, newer: Note) -> dict[str, dict[str, Any]]:
 
 class RelateAdr(Thinker):
     id = "relate.adr"
-    version = "1.1.0"
+    version = "1.2.0"
     type = "decision_model"
     level = 3
     stage = 3
@@ -104,7 +138,7 @@ class RelateAdr(Thinker):
                 open_pairs.append((older, newer))
         for older, newer in open_pairs:
             try:
-                result = ctx.models.jev(state=pair_state(older, newer), questions={"relation": QUESTION},
+                result = ctx.models.jev(state=pair_state(older, newer), questions={"relation": question(older, newer)},
                                         fake=partial(_fake, older, newer))
             except ModelRefused as err:  # one unusable answer must not cost the others
                 ctx.reject("answer", str(err), "relates_to", f"{newer.id} -> {older.id}")
@@ -112,7 +146,11 @@ class RelateAdr(Thinker):
             asked += 1
             answer = answer_of(result, "relation")
             choice = answer.get("choice")
-            if choice not in OPTIONS:
+            if choice == SAME and SAME in question(older, newer)["criteria"]:
+                ctx.relate(newer, older, "relates_to", SAME_SELECTOR,
+                           confidence if isinstance(confidence := answer.get("confidence"), int | float) else None)
+                written += 1
+            elif choice not in OPTIONS:
                 ctx.reject("relation", f"the answer {choice!r} is not one of the options", "relates_to",
                            f"{newer.id} -> {older.id}")
             elif choice in RELATIONS:

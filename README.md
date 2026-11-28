@@ -17,7 +17,7 @@ The GitHub command line tool `gh` is optional: `checky fetch` uses its login whe
 
 ```sh
 uv sync
-uv run checky catalog    # the 34 thinkers in run order, and a check that the note kinds form no cycle
+uv run checky catalog    # the 35 thinkers in run order, and a check that the note kinds form no cycle
 uv run pytest            # builds a small example repository and runs every thinker on it, no network, no model
 ```
 
@@ -75,6 +75,35 @@ uv run checky ask kafka "Which modules depend on each other in a cycle?" --perso
 The question becomes a note, `answer.agent` builds a view from notes on the board, and the export is written
 again. `--json` prints what the dashboard reads. `docs/views.md` describes views, queries and answers.
 
+## Decisions nobody wrote down
+
+`feed.docs` reads the decision records a repository holds, also one the team removed since an earlier snapshot.
+`adr.retro` writes drafts for the decisions it does not find there, from two occasions:
+
+- a step of the history in which the module graph changed far more than in the other steps. One call returns one
+  to three decisions, one per choice, not one per period.
+- a single change whose title reads like a decision ("Migrate ...", "Replace ...", "Introduce ..."), when no such
+  step already uses it. The model may answer that it is no decision.
+
+A draft names what was decided, the reason a pull request or issue states (or none), the alternatives it discusses,
+and its sources. Its date is the merge date of the first change it cites and its id names that change
+(`derived-pr-12784`). A draft never causes a rule violation.
+
+A developer or architect reviews a draft on the page "Decisions" of the dashboard, or on the command line:
+
+```sh
+uv run checky review artemis derived-pr-12784 --verdict confirmed --reviewer "Ada Example"
+uv run checky review artemis derived-pr-12784 --verdict corrected --reviewer "Ada Example" --reason "Core took ten minutes to build."
+uv run checky review artemis derived-pr-12784 --verdict rejected --reviewer "Ada Example" --comment "Only a clean-up."
+uv run checky review artemis derived-pr-12784 --verdict withdrawn --reviewer "Ada Example"
+```
+
+A confirmed decision has the origin `confirmed`, keeps the text the reviewer saw in every later run, and may stand
+behind a rule (`adr: derived-pr-12784` in a rule). A rejected one is not written again. Every verdict is one more
+line in `$CHECKY_DATA/reviews/<repo>.jsonl`, and the thinkers that read decisions run again, which may call a model.
+The page shows documented, confirmed and reasoned decisions on the time line, drafts without a stated reason as
+guesses below it, and the rejected ones in a list. The records are `docs/adr/0225` to `0229`.
+
 ## Dashboard
 
 ```sh
@@ -98,6 +127,8 @@ from the board. It holds what a view reads, not the whole board: see the rules i
 `checky run <repo>` in mode `live`: `judge.finding` and `topic.cluster` with `claude-sonnet-5-5`, the other
 model thinkers with `claude-haiku-5-5`, and the decision model `jev-1.14.0`. No run failed, and the write gate
 refused no model answer.
+These analyses are older than `docs/adr/0225` to `0229`: their decision drafts are one per step, written by Haiku.
+A new run writes them again in the new form.
 
 | Repository | Snapshot before the cutoff (`t0`) | Newest snapshot (`head`) | Snapshots | Runs | Findings at `head` | Tokens in | Tokens out | Cost |
 |---|---|---|---|---|---|---|---|---|

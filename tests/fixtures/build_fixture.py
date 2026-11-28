@@ -293,10 +293,12 @@ def fixture_config_dict(repo: Path, cache: Path) -> dict:
 
 
 def complete_config_dict(repo: Path, cache: Path) -> dict:
-    """The example with every source switched on: the scanner results, and a light snapshot at every quarter
-    start, so every kind of note and every sort of frame occurs. The plain configuration stays without them,
-    because "no scanner result" and "two snapshots, one pair" are cases the other tests rely on."""
-    return {**fixture_config_dict(repo, cache), "sarif": [str(SARIF)], "quarterly_since": "2025-01-01"}
+    """The example with every source switched on: the scanner results, a review log with one verdict, and a
+    light snapshot at every quarter start, so every kind of note and every sort of frame occurs. The plain
+    configuration stays without them, because "no scanner result" and "two snapshots, one pair" are cases
+    the other tests rely on."""
+    return {**fixture_config_dict(repo, cache), "sarif": [str(SARIF)], "quarterly_since": "2025-01-01",
+            "reviews": str(Path(__file__).parent / "reviews.jsonl")}
 
 
 if __name__ == "__main__":

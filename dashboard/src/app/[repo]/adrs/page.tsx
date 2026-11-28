@@ -11,9 +11,10 @@ import { PageHeader } from "@/components/PageHeader";
 import { Panel } from "@/components/Panel";
 import { Tiles } from "@/components/Tiles";
 import { VerdictCell } from "@/components/VerdictCell";
+import { ReviewForm } from "@/components/ReviewForm";
 import { AdrTimeline } from "@/components/views/AdrTimeline";
 import { getManifest, getNoteIndex, getNotes } from "@/lib/board";
-import { CANDIDATE_CAP, loadDecisions, loadRules, ruleTotals, type RuleInfo } from "@/lib/decisions";
+import { CANDIDATE_CAP, loadDecisions, loadRejected, loadRules, ruleTotals, type RuleInfo } from "@/lib/decisions";
 import { driftItems, driftVerdicts, listPairs, type DriftItem, type PairInfo, type Verdict } from "@/lib/drift";
 import { formatDate, formatInt, githubUrl, headSnapshot } from "@/lib/format";
 import { findingsHref } from "@/lib/links";
@@ -69,9 +70,10 @@ function movement(first: SnapshotCount, last: SnapshotCount): string {
 
 export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
   const { repo } = await props.params;
-  const [manifest, { decisions }, rules, pairs, verdicts, index, changepoints] = await Promise.all([
+  const [manifest, { decisions }, rejected, rules, pairs, verdicts, index, changepoints] = await Promise.all([
     getManifest(repo),
     loadDecisions(repo),
+    loadRejected(repo),
     loadRules(repo),
     listPairs(repo),
     driftVerdicts(repo),
@@ -80,7 +82,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
   ]);
   const name = manifest?.display_name ?? repo;
 
-  if (decisions.length === 0 && rules.length === 0) {
+  if (decisions.length === 0 && rules.length === 0 && rejected.length === 0) {
     return (
       <div className="stack">
         <PageHeader eyebrow="Decisions" title={`Architecture decisions of ${name}`} />
@@ -91,8 +93,8 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
           </p>
           <p>
             {changepoints.length === 0
-              ? "A draft of a decision is derived only for a step of the history in which the module structure changed more than in the other steps. The history of this repository has no such step, so no draft was written."
-              : "A draft of a decision is derived for a step of the history in which the module structure changed more than in the other steps. The export holds such steps, but no draft for them."}
+              ? "A draft of a decision is derived for a step of the history in which the module structure changed more than in the other steps, and for a change whose title reads like a decision. No draft was written for this repository."
+              : "A draft of a decision is derived for a step of the history in which the module structure changed more than in the other steps, and for a change whose title reads like a decision. The export holds such steps, but no draft for them."}
           </p>
         </EmptyState>
       </div>
@@ -112,6 +114,10 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
   const documented = decisions.filter((decision) => decision.origin === "documented").length;
   const derived = decisions.filter((decision) => decision.origin === "derived").length;
   const confirmed = decisions.length - documented - derived;
+  // The time line holds what is stated or reviewed, and drafts whose reason a pull request states.
+  // A draft without a stated reason is a guess: it waits below for someone who knows the reason.
+  const line = decisions.filter((decision) => decision.tier !== "guess").map((decision) => decision.note.id);
+  const guesses = decisions.filter((decision) => decision.tier === "guess").map((decision) => decision.note.id);
   const github = manifest?.github;
   const snapshots = manifest?.snapshots ?? [];
   const head = headSnapshot(manifest);
@@ -299,7 +305,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
         <p className={styles.notice}>
           <b>{name} has no decision records in its repository.</b>{" "}
           {decisions.length > 0
-            ? `The ${decisions.length === 1 ? "decision" : `${decisions.length} decisions`} below ${decisions.length === 1 ? "is a draft" : "are drafts"} that a model derived from the history: one reasoned guess for each step in which the module structure changed most. No human has confirmed ${decisions.length === 1 ? "it" : "them"}, so ${decisions.length === 1 ? "it causes" : "they cause"} no rule violation. Drift against a draft counts as a signal only.`
+            ? `The ${decisions.length === 1 ? "decision" : `${decisions.length} decisions`} below ${decisions.length === 1 ? "is a draft" : "are drafts"} that a model derived from the history: for the steps in which the module structure changed most, and for single changes that read like a decision. A draft causes no rule violation until a human confirms it below. Drift against a draft counts as a signal only.`
             : "No draft was derived from its history either. The rules below are what the repository states about its own structure."}
         </p>
       ) : null}
@@ -307,7 +313,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
       <Tiles
         items={[
           { label: "Documented", value: formatInt(documented), hint: "stated by a file in the repository" },
-          { label: "Derived drafts", value: formatInt(derived), hint: confirmed > 0 ? `not confirmed, ${confirmed} more confirmed` : "written from history, not confirmed" },
+          { label: "Derived drafts", value: formatInt(derived), hint: `${guesses.length} without a stated reason, ${confirmed} more confirmed, ${rejected.length} rejected` },
           { label: "Rules", value: formatInt(rules.length), hint: "see checks by snapshot" },
           {
             label: `Violations at ${head?.label ?? "head"}`,
@@ -375,7 +381,36 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
         ) : null}
 
         <Panel title={documented === 0 && decisions.length > 0 ? "Drafts derived from the history" : "Time line"} tag="oldest first" id="timeline">
-          <AdrTimeline repo={repo} />
+          {line.length > 0 ? <AdrTimeline repo={repo} notes={line} review /> : <p className={styles.lead}>No decision is documented, confirmed or backed by a stated reason yet.</p>}
+          {guesses.length > 0 ? (
+            <details className={styles.fold} id="guesses">
+              <summary>
+                {plural(guesses.length, "guess", "guesses")}: drafts for which no pull request or issue states a reason
+              </summary>
+              <p className={styles.lead}>The history shows that something changed, not why. A reviewer who knows the reason can confirm such a draft with a correction.</p>
+              <AdrTimeline repo={repo} notes={guesses} review />
+            </details>
+          ) : null}
+          {rejected.length > 0 ? (
+            <details className={styles.fold} id="rejected">
+              <summary>Rejected: {rejected.length}</summary>
+              <ul className={styles.rejected}>
+                {rejected.map((entry) => (
+                  <li key={entry.note.id}>
+                    <div>
+                      <span className="mono">{entry.adrId}</span> <b>{entry.title}</b> {entry.date ? <span className="muted">({entry.date})</span> : null}
+                    </div>
+                    <div className="muted">
+                      Rejected by <b>{entry.review.reviewer}</b> on {entry.review.at.slice(0, 10)}
+                      {entry.review.comment ? `: ${entry.review.comment}` : "."}
+                    </div>
+                    {entry.decision ? <div>{entry.decision}</div> : null}
+                    <ReviewForm repo={repo} adrId={entry.adrId} reviewed rejected />
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
         </Panel>
 
         <Panel title="Rules" tag="what the repository states about its own structure" id="rules" flush>
