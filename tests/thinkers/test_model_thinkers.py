@@ -9,6 +9,7 @@ from checky.thinkers.classify_drift import ClassifyDrift
 from checky.thinkers.judge_finding import JudgeFinding
 from checky.thinkers.relate_adr import RelateAdr
 from checky.thinkers.topic_cluster import TopicCluster
+from checky.thinkers.triage_change import TriageChange
 from checky.thinkers.triage_finding import TriageFinding
 
 from .model_stubs import ADR_BILLING, Changes, Decisions, Drift, Findings, Gateway, run_thinkers
@@ -18,18 +19,24 @@ from .model_stubs import ADR_BILLING, Changes, Decisions, Drift, Findings, Gatew
 # (docs/adr/0204), and topic.cluster needs no decision (docs/adr/0195).
 CATALOGUE = {
     "triage.finding": ("decision_model", 2, 2, "snapshot", {"finding.ranked"}, set(), ("finding.triage",)),
+    "triage.change": ("decision_model", 2, 3, "repo", {"change"}, set(), ("change.triage",)),
     "judge.finding": ("llm", 3, 2, "snapshot", {"finding.ranked", "code.span"}, {"finding.triage", "drift.verdict"},
                       ("judgment",)),
     "classify.drift": ("decision_model", 3, 3, "pair", {"drift.item"}, {"change", "adr", "metric.value"},
                        ("drift.verdict",)),
-    "adr.retro": ("llm", 3, 3, "repo", {"drift.changepoint", "change"}, set(), ("adr",)),
+    "adr.retro": ("llm", 3, 3, "repo", {"change", "change.triage"},
+                  {"drift.item", "drift.changepoint", "git.commit", "github.pull_request", "github.issue", "adr.review"},
+                  ("adr", "adr.occasion", "adr.coverage")),
     "relate.adr": ("decision_model", 3, 3, "repo", {"adr"}, set(), ()),
     "topic.cluster": ("llm", 4, 5, "snapshot", {"judgment"}, {"adr"}, ("topic",)),
+    # the seventh model thinker reads the measured facts of a comparison, not the chain above: its run, its
+    # second run and its second board are in test_briefing_today.py
+    "briefing.today": ("llm", 4, 5, "pair", {"news.facts", "persona"}, set(), ("briefing.today",)),
 }
 
 
 def model_thinkers():
-    return [TriageFinding(), JudgeFinding(), ClassifyDrift(), AdrRetro(), RelateAdr(), TopicCluster()]
+    return [TriageFinding(), TriageChange(), JudgeFinding(), ClassifyDrift(), AdrRetro(), RelateAdr(), TopicCluster()]
 
 
 def stubs():
@@ -51,7 +58,7 @@ def test_the_chain_runs_in_an_order_without_a_cycle():
     order = [t.id for t in check_catalog(stubs() + model_thinkers())]
     assert order.index("triage.finding") < order.index("judge.finding") < order.index("topic.cluster")
     assert order.index("adr.retro") < order.index("classify.drift") < order.index("judge.finding")
-    assert order.index("adr.retro") < order.index("relate.adr")
+    assert order.index("triage.change") < order.index("adr.retro") < order.index("relate.adr")
 
 
 def test_one_run_of_all_model_thinkers_with_the_fake_gateway(shop_config, tmp_path):
@@ -65,12 +72,14 @@ def test_one_run_of_all_model_thinkers_with_the_fake_gateway(shop_config, tmp_pa
     assert [r for r in runner.report if r["status"] != "done" or r["rejected"] or r["error"]] == []
     counts = board.counts_by_kind()
     assert counts["finding.triage"] == 4 and counts["judgment"] == 4 and counts["drift.verdict"] == 4
-    assert counts["adr"] == 3 and counts["topic"] >= 2  # one documented decision, two drafts
+    assert counts["adr"] == 2 and counts["topic"] >= 2  # one documented decision, one draft of the step
+    assert counts["change.triage"] == 4 and counts["adr.occasion"] == 1 and counts["adr.coverage"] == 1
     drafts = [n for n in board.notes("adr") if n.payload["origin"] == "derived"]
     assert all(n.thinker == "adr.retro" and n.payload["adr_status"] == "proposed" for n in drafts)
     assert any(r.type == "relates_to" and board.get(r.src).kind == "adr" for r in board.relations())
     used = {c["purpose"] for c in gateway.calls}
-    assert used == {"triage.finding", "judge.finding", "classify.drift", "adr.retro", "relate.adr", "topic.cluster"}
+    assert used == {"triage.finding", "triage.change", "judge.finding", "classify.drift", "adr.retro", "relate.adr",
+                    "topic.cluster"}
 
     # nothing changed: a second run on the same board executes no thinker and asks no model
     calls = len(gateway.calls)
@@ -82,3 +91,11 @@ def test_one_run_of_all_model_thinkers_with_the_fake_gateway(shop_config, tmp_pa
     assert {n.id for n in other.notes()} == {n.id for n in board.notes()}
     board.close()
     other.close()
+
+
+def test_every_model_thinker_says_what_its_model_does_and_no_other_thinker_does():
+    found = discover()
+    assert [t.id for t in found if t.type in ("llm", "decision_model") and not t.model_use.strip()] == []
+    assert [t.id for t in found if t.type in ("feeder", "deterministic") and t.model_use] == []
+    # answer.agent is typed llm but also asks the decision model to route a question
+    assert "decision model" in next(t for t in found if t.id == "answer.agent").model_use

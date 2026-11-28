@@ -1,31 +1,58 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
-import styles from "./Panel.module.css";
+import { Card } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 
-interface PanelProps {
-  title: string;
-  /** Short mono remark next to the title. */
+import { InfoTip } from "./InfoTip";
+
+export type PanelSpan = 3 | 4 | 5 | 6 | 7 | 8 | 9 | 12;
+
+// Spelled out so Tailwind sees every class. Below lg every panel takes the full width.
+const SPAN: Record<PanelSpan, string> = {
+  3: "lg:col-span-3",
+  4: "lg:col-span-4",
+  5: "lg:col-span-5",
+  6: "lg:col-span-6",
+  7: "lg:col-span-7",
+  8: "lg:col-span-8",
+  9: "lg:col-span-9",
+  12: "",
+};
+
+interface PanelProps extends Omit<ComponentProps<"div">, "title"> {
+  title: ReactNode;
+  /** One quiet line under the title. Long explanations belong in `info`. */
+  description?: ReactNode;
+  /** Same as `description`; `description` wins when both are set. */
   tag?: ReactNode;
+  /** Explanation behind an info icon next to the title. */
+  info?: ReactNode;
   /** Controls at the right end of the header. */
   actions?: ReactNode;
-  /** Columns of the twelve-column page grid. Default: full width. */
-  span?: 4 | 5 | 6 | 7 | 8 | 12;
+  /** Columns of the twelve-column page grid from the lg breakpoint on. Default: full width. */
+  span?: PanelSpan;
   /** No padding around the content, for tables that reach the panel edge. */
   flush?: boolean;
-  id?: string;
-  children: ReactNode;
+  /** Classes of the content wrapper. */
+  bodyClassName?: string;
 }
 
-/** The basic surface of every page: a titled box inside the page grid. */
-export function Panel({ title, tag, actions, span = 12, flush = false, id, children }: PanelProps) {
+/** The basic surface of every page: a titled card inside the page grid. */
+export function Panel({ title, description, tag, info, actions, span = 12, flush = false, className, bodyClassName, children, ...rest }: PanelProps) {
+  const caption = description ?? tag;
   return (
-    <section id={id} className={`${styles.panel} ${styles[`span${span}`]}`}>
-      <header className={styles.header}>
-        <h2 className={styles.title}>{title}</h2>
-        {tag ? <span className={styles.tag}>{tag}</span> : null}
-        {actions ? <div className={styles.actions}>{actions}</div> : null}
+    <Card className={cn("col-span-12 min-w-0 gap-0 py-0", SPAN[span], className)} {...rest}>
+      <header className="flex flex-wrap items-start gap-x-4 gap-y-2 px-5 pt-4 pb-3">
+        <div className="flex min-w-48 flex-1 flex-col gap-0.5">
+          <div className="flex items-center gap-1">
+            <h2 className="text-base leading-snug font-semibold text-foreground">{title}</h2>
+            {info ? <InfoTip label={typeof title === "string" ? `About ${title}` : undefined}>{info}</InfoTip> : null}
+          </div>
+          {caption ? <div className="truncate text-sm text-muted-foreground">{caption}</div> : null}
+        </div>
+        {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
       </header>
-      <div className={flush ? styles.flush : styles.body}>{children}</div>
-    </section>
+      <div className={cn(flush ? "min-w-0" : "flex min-w-0 flex-col gap-3 px-5 pb-5", bodyClassName)}>{children}</div>
+    </Card>
   );
 }

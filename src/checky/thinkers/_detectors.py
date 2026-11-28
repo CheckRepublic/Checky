@@ -1,0 +1,10 @@
+"""Which thinker writes which detectors of finding.candidate (docs/adr/0221)."""
+
+DETECTORS = {
+    "detector.structure": ("cycle.file", "cycle.module", "hub", "oversized_component", "unstable_dependency"),
+    "detector.change": ("hidden_coupling", "hotspot", "knowledge_island"),
+    "detector.duplicates": ("duplicates",),
+    "detector.rules": ("rule_violation",),
+    "detector.untested": ("untested_hotspot",),
+    "import.scan": ("scanner",),
+}

@@ -1,25 +1,34 @@
+import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { Fragment } from "react";
 
 import { AppLink } from "@/components/AppLink";
-import { Chip } from "@/components/Chip";
 import { DataTable, type Column } from "@/components/DataTable";
+import { EmptyState } from "@/components/EmptyState";
+import { InfoTip } from "@/components/InfoTip";
 import { MascotCallout } from "@/components/MascotCallout";
 import { NoteLink } from "@/components/NoteLink";
+import { PageGrid } from "@/components/PageGrid";
 import { PageHeader } from "@/components/PageHeader";
 import { Panel } from "@/components/Panel";
 import { PayloadView } from "@/components/PayloadView";
-import { ThinkerChip } from "@/components/ThinkerChip";
+import { RESULT_LINK, ResultAction } from "@/components/ResultCard";
+import { RankNumeral, ScoreBadge } from "@/components/ScoreBadge";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { getManifest, getNoteIndex, getNotes } from "@/lib/board";
+import { detectorNoun } from "@/lib/detectors";
 import { getFindingIndex, getFindings, type Finding } from "@/lib/findings";
-import { formatDate, shortCommit, thinkerTypes } from "@/lib/format";
+import { formatDate, thinkerTypes } from "@/lib/format";
 import { getModuleGraph } from "@/lib/graph";
 import { findingHref, findingsHref, mapHref, moduleHref } from "@/lib/links";
 import { MASCOT_MOODS, type MascotMood } from "@/lib/mascot";
-import { personaInfo, type Persona } from "@/lib/persona";
+import type { Persona } from "@/lib/persona";
 import { pickSnapshot, previousSnapshot } from "@/lib/snapshots";
 import type { Manifest, Note, Snapshot } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
-import styles from "./Briefing.module.css";
 import { FindingList } from "./FindingList";
 import { JudgmentView } from "./JudgmentView";
 import { formatMeasure, Measures } from "./Measures";
@@ -29,29 +38,6 @@ import { ScoreFactors } from "./ScoreFactors";
 import { ToneBadge, type BadgeTone } from "./ToneBadge";
 
 const MAX_FIX_FIRST = 10;
-
-/** What one finding of a detector is called, singular and plural, for "and 12 more hotspots". */
-const DETECTOR_NOUN: Record<string, [string, string]> = {
-  "cycle.file": ["file cycle", "file cycles"],
-  "cycle.module": ["module cycle", "module cycles"],
-  duplicates: ["duplicate", "duplicates"],
-  hidden_coupling: ["hidden coupling", "hidden couplings"],
-  hotspot: ["hotspot", "hotspots"],
-  hub: ["hub", "hubs"],
-  knowledge_island: ["knowledge island", "knowledge islands"],
-  new_usage: ["new usage", "new usages"],
-  oversized_component: ["oversized component", "oversized components"],
-  rule_violation: ["rule violation", "rule violations"],
-  scanner: ["scanner finding", "scanner findings"],
-  unstable_dependency: ["unstable dependency", "unstable dependencies"],
-  untested_hotspot: ["untested hotspot", "untested hotspots"],
-};
-
-function detectorNoun(detector: string, count: number): string {
-  const noun = DETECTOR_NOUN[detector];
-  if (noun) return count === 1 ? noun[0] : noun[1];
-  return `${detector.replace(/[._]/g, " ")} ${count === 1 ? "finding" : "findings"}`;
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -85,76 +71,96 @@ function FixFirstCard({
   entry,
   snapshot,
   notes,
-  warning = false,
+  open = false,
 }: {
   repo: string;
   entry: Entry;
   snapshot?: string;
   notes: ReadonlyMap<string, Note>;
-  /** Draws the card as a warning for a reader who is new to the code. */
-  warning?: boolean;
+  /** Shows the details without a click. Only the first card does, so the list stays scannable. */
+  open?: boolean;
 }) {
   const { finding, position } = entry;
+  const meta = [finding.detector, finding.category ? finding.category.replace(/_/g, " ") : ""].filter(Boolean);
   return (
-    <article className={`${styles.card} ${warning ? styles.warningCard : ""}`}>
-      <header className={styles.cardHead}>
-        <span className={styles.position}>{position}</span>
-        <div className={styles.cardTitle}>
-          <h3>
-            <AppLink href={findingHref(repo, finding.id)}>{finding.title}</AppLink>
+    <Card className="gap-0 py-0">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-3 px-5 pt-4 pb-3 md:grid-cols-[auto_minmax(0,1fr)_auto]">
+        <RankNumeral rank={position} className="pt-0.5" />
+        <div className="flex min-w-0 flex-col gap-1">
+          <h3 className="text-base leading-snug font-semibold [overflow-wrap:anywhere]">
+            <AppLink href={findingHref(repo, finding.id)} className="text-foreground no-underline hover:text-primary hover:underline">
+              {finding.title}
+            </AppLink>
           </h3>
-          <div className={styles.cardMeta}>
-            {finding.detector ? <Chip tone="det" title="Detector: deterministic, no model involved">{finding.detector}</Chip> : null}
-            {warning ? <ToneBadge tone="warn">handle with care</ToneBadge> : null}
-            {finding.category ? <span>{finding.category.replace(/_/g, " ")}</span> : null}
-            {finding.rank !== null && finding.rank !== position ? <span className={styles.overall}>rank {finding.rank} of all findings</span> : null}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+            {meta.length > 0 ? <span>{meta.join(" · ")}</span> : null}
             {finding.modules.length > 0 ? (
-              <span className={styles.modules}>
+              <span className="flex flex-wrap items-center gap-x-2 font-mono">
+                <span aria-hidden="true" className="font-sans">
+                  ·
+                </span>
                 {finding.modules.slice(0, 5).map((name) => (
-                  <AppLink key={name} href={moduleHref(repo, name, snapshot)}>
+                  <AppLink key={name} href={moduleHref(repo, name, snapshot)} className="text-muted-foreground no-underline hover:text-primary hover:underline">
                     {name}
                   </AppLink>
                 ))}
-                {finding.modules.length > 5 ? <span className="faint">+{finding.modules.length - 5}</span> : null}
+                {finding.modules.length > 5 ? <span className="text-faint">+{finding.modules.length - 5}</span> : null}
               </span>
             ) : null}
-            {finding.ranked ? <NoteLink repo={repo} id={finding.ranked.id} className={styles.noteId} /> : null}
+            {finding.rank !== null && finding.rank !== position ? <span className="text-faint">· rank {finding.rank} overall</span> : null}
           </div>
         </div>
-        <div className={styles.buttons}>
+        <div className="col-start-2 flex items-center justify-end gap-3 md:col-start-3">
+          <ScoreFactors factors={finding.factors} missing={finding.missing} score={finding.score} />
+          {finding.score !== null ? <ScoreBadge score={finding.score} /> : null}
+        </div>
+      </div>
+
+      <Collapsible defaultOpen={open}>
+        {/* One primary action per card, as on a Check24 result; everything else is a plain text link. */}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3 px-5 pb-4 pl-[4.5rem] max-md:pl-5">
           {finding.modules.length > 0 ? (
-            <AppLink href={mapHref(repo, { snapshot, highlight: finding.modules })} className={styles.button}>
+            <AppLink href={mapHref(repo, { snapshot, highlight: finding.modules })} className={RESULT_LINK}>
               Show in graph
             </AppLink>
           ) : null}
-          <AppLink href={findingHref(repo, finding.id, "code")} className={`${styles.button} ${styles.primary}`}>
+          <CollapsibleTrigger asChild>
+            <button type="button" className={cn(RESULT_LINK, "group inline-flex items-center gap-1")}>
+              Details
+              <ChevronDownIcon className="size-4 transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
+            </button>
+          </CollapsibleTrigger>
+          <ResultAction href={findingHref(repo, finding.id, "code")} className="md:ml-auto">
             Show code
-          </AppLink>
+          </ResultAction>
         </div>
-      </header>
-
-      <div className={styles.cardBody}>
-        <section className={styles.part}>
-          <h4 className={styles.partTitle}>Why it ranks here</h4>
-          <ScoreFactors factors={finding.factors} missing={finding.missing} score={finding.score} layout="rows" />
-        </section>
-        <section className={styles.part}>
-          <h4 className={styles.partTitle}>Measured</h4>
-          <Measures measures={finding.measures} limit={6} />
-          {finding.candidate ? (
-            <p className={styles.partNote}>
-              <NoteLink repo={repo} id={finding.candidate.id}>
-                Measurement note
-              </NoteLink>
-            </p>
-          ) : null}
-        </section>
-        <section className={styles.part}>
-          <h4 className={styles.partTitle}>What the model says</h4>
-          <JudgmentView repo={repo} finding={finding} notes={notes} />
-        </section>
-      </div>
-    </article>
+        {/* forceMount keeps the details in the server HTML. Radix then never hides the content itself, so the class does. */}
+        <CollapsibleContent forceMount className="data-[state=closed]:hidden">
+          {/* The two short sections share the narrow column, so the long model text does not leave a gap under them. */}
+          <div className="grid gap-6 border-t border-border px-5 py-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+            <div className="flex min-w-0 flex-col gap-6">
+              <section className="flex min-w-0 flex-col gap-2">
+                <h4 className="text-[13px] font-semibold">Why it ranks here</h4>
+                <ScoreFactors factors={finding.factors} missing={finding.missing} score={finding.score} layout="rows" />
+              </section>
+              <section className="flex min-w-0 flex-col gap-2">
+                <h4 className="text-[13px] font-semibold">Measured</h4>
+                <Measures measures={finding.measures} limit={6} />
+                {finding.candidate ? (
+                  <NoteLink repo={repo} id={finding.candidate.id} className="w-fit text-xs text-primary no-underline hover:underline">
+                    Measurement note
+                  </NoteLink>
+                ) : null}
+              </section>
+            </div>
+            <section className="flex min-w-0 flex-col gap-2">
+              <h4 className="text-[13px] font-semibold">What the model says</h4>
+              <JudgmentView repo={repo} finding={finding} notes={notes} />
+            </section>
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
+    </Card>
   );
 }
 
@@ -173,7 +179,7 @@ interface TrendPoint {
 interface TrendRow {
   key: string;
   label: string;
-  /** The metric name, shown below the label when the label is a readable name. */
+  /** The metric name, the hover text of the label when the label is a readable name. */
   metric: string;
   before: unknown;
   after: unknown;
@@ -242,7 +248,7 @@ const SPARK_HEIGHT = 30;
 
 /** The value of one metric at every snapshot, as a small line. Key snapshots get a dot, the last one a filled dot. */
 function Sparkline({ points }: { points: TrendPoint[] }) {
-  if (points.length < 2) return <span className="faint">one snapshot</span>;
+  if (points.length < 2) return <span className="text-faint">one snapshot</span>;
   const values = points.map((point) => point.value);
   const low = Math.min(...values);
   const high = Math.max(...values);
@@ -254,12 +260,12 @@ function Sparkline({ points }: { points: TrendPoint[] }) {
   const last = points.at(-1)!;
   const title = `${formatMeasure(first.value)} at ${first.label} (${formatDate(first.date)}) to ${formatMeasure(last.value)} at ${last.label} (${formatDate(last.date)}), ${points.length} snapshots, lowest ${formatMeasure(low)}, highest ${formatMeasure(high)}`;
   return (
-    <svg className={styles.spark} width={SPARK_WIDTH} height={SPARK_HEIGHT} viewBox={`0 0 ${SPARK_WIDTH} ${SPARK_HEIGHT}`} role="img" aria-label={title}>
+    <svg className="block overflow-visible" width={SPARK_WIDTH} height={SPARK_HEIGHT} viewBox={`0 0 ${SPARK_WIDTH} ${SPARK_HEIGHT}`} role="img" aria-label={title}>
       <title>{title}</title>
-      <polyline points={points.map((point, index) => `${x(index).toFixed(1)},${y(point.value).toFixed(1)}`).join(" ")} />
+      <polyline className="fill-none stroke-chart-1 [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.5]" points={points.map((point, index) => `${x(index).toFixed(1)},${y(point.value).toFixed(1)}`).join(" ")} />
       {points.map((point, index) =>
         point.key || index === points.length - 1 ? (
-          <circle key={`${point.label}:${index}`} cx={x(index).toFixed(1)} cy={y(point.value).toFixed(1)} r={index === points.length - 1 ? 3 : 2.2} className={index === points.length - 1 ? styles.sparkLast : undefined} />
+          <circle key={`${point.label}:${index}`} cx={x(index).toFixed(1)} cy={y(point.value).toFixed(1)} r={index === points.length - 1 ? 3 : 2.2} className={cn("stroke-chart-1 [stroke-width:1.5]", index === points.length - 1 ? "fill-chart-1" : "fill-card")} />
         ) : null,
       )}
     </svg>
@@ -303,6 +309,7 @@ async function trendFromMetrics(repo: string, manifest: Manifest | null, snapsho
 
 const DIRECTION_TONE: Record<string, BadgeTone> = { worse: "red", better: "green", steady: "muted", neutral: "muted" };
 const LIGHT_ORDER: Record<string, number> = { red: 0, amber: 1, green: 2 };
+const LAMP: Record<string, string> = { red: "bg-destructive", amber: "bg-warning-strong", green: "bg-success" };
 
 async function Trend({ repo, note, manifest, snapshot }: { repo: string; note: Note; manifest: Manifest | null; snapshot: Snapshot | null }) {
   const trend = isRecord(note.payload.trend) ? note.payload.trend : {};
@@ -339,10 +346,7 @@ async function Trend({ repo, note, manifest, snapshot }: { repo: string; note: N
       id: "label",
       header: "Measure",
       cell: (row) => (
-        <span className={styles.trendName}>
-          {row.label}
-          {row.metric ? <span className={styles.trendMetric}>{row.metric}</span> : null}
-        </span>
+        <span title={row.metric || undefined}>{row.label}</span>
       ),
     },
     ...(hasSeries ? [{ id: "series", header: "Over time", nowrap: true, cell: (row: TrendRow) => <Sparkline points={row.series} /> }] : []),
@@ -373,12 +377,12 @@ async function Trend({ repo, note, manifest, snapshot }: { repo: string; note: N
             numeric: true,
             cell: (row: TrendRow) =>
               row.change !== null ? (
-                <span className={styles.trendChange} title={row.relativeTo ? `Both values were divided by ${row.relativeTo} first, so plain growth of the repository is not read as decline.` : undefined}>
+                <span className="inline-flex flex-col items-end" title={row.relativeTo ? `Both values were divided by ${row.relativeTo} first, so plain growth of the repository is not read as decline.` : undefined}>
                   {formatChange(row.change)}
-                  {row.relativeTo ? <span className={styles.trendMetric}>per {SIZE_UNIT[row.relativeTo] ?? row.relativeTo}</span> : null}
+                  {row.relativeTo ? <span className="font-mono text-[11px] text-faint">per {SIZE_UNIT[row.relativeTo] ?? row.relativeTo}</span> : null}
                 </span>
               ) : row.delta === null ? (
-                <span className="faint">none</span>
+                <span className="text-faint">none</span>
               ) : (
                 `${row.delta > 0 ? "+" : ""}${formatMeasure(row.delta)}`
               ),
@@ -387,7 +391,7 @@ async function Trend({ repo, note, manifest, snapshot }: { repo: string; note: N
             id: "direction",
             header: "Reading",
             nowrap: true,
-            cell: (row: TrendRow) => (row.direction ? <ToneBadge tone={DIRECTION_TONE[row.direction] ?? "muted"}>{row.direction}</ToneBadge> : <span className="faint">not set</span>),
+            cell: (row: TrendRow) => (row.direction ? <ToneBadge tone={DIRECTION_TONE[row.direction] ?? "muted"}>{row.direction}</ToneBadge> : <span className="text-faint">not set</span>),
           },
         ]
       : []),
@@ -396,18 +400,20 @@ async function Trend({ repo, note, manifest, snapshot }: { repo: string; note: N
   return (
     <Panel
       title="Trend"
-      tag={rows.length > 0 ? [compared && from && to ? `${from} to ${to}` : compared ? "" : "no earlier key snapshot to compare with", span, source].filter(Boolean).join(", ") : undefined}
+      span={7}
+      description={rows.length > 0 ? (compared && from && to ? `${from} to ${to}` : compared ? undefined : "No earlier key snapshot") : undefined}
+      info={rows.length > 0 ? [span, source].filter(Boolean).join(", ") : undefined}
       actions={overall ? <ToneBadge tone={DIRECTION_TONE[overall] ?? "muted"}>overall {overall}</ToneBadge> : undefined}
       flush
     >
       {rows.length > 0 ? (
         <DataTable columns={columns} rows={rows} rowKey={(row) => row.key} />
       ) : Object.keys(trend).length > 0 ? (
-        <div className={styles.padded}>
+        <div className="px-5 pb-5">
           <PayloadView repo={repo} value={trend} />
         </div>
       ) : (
-        <p className={styles.padded}>No trend: the export holds one snapshot only, or no metric that exists in both.</p>
+        <p className="px-5 pb-5 text-muted-foreground">No trend: the export holds one snapshot only, or no metric that exists in both.</p>
       )}
     </Panel>
   );
@@ -430,30 +436,32 @@ function Lights({ repo, note, snapshot }: { repo: string; note: Note; snapshot?:
   return (
     <Panel
       title="Modules"
-      tag={lights.length > 0 ? `${count("red")} red, ${count("amber")} amber, ${count("green")} green` : undefined}
+      span={5}
+      description={lights.length > 0 ? `${count("red")} red · ${count("amber")} amber · ${count("green")} green` : undefined}
+      info="The light per module comes from the briefing note. The number counts the ranked findings that name the module. Hover a module for details."
       actions={
-        <AppLink href={mapHref(repo, { snapshot })} className={styles.action}>
+        <AppLink href={mapHref(repo, { snapshot })} className="text-[13px] no-underline hover:underline">
           Open the map
         </AppLink>
       }
     >
       {lights.length === 0 ? (
-        <p className="muted">The briefing carries no light per module.</p>
+        <p className="text-muted-foreground">The briefing carries no light per module.</p>
       ) : (
-        <ul className={styles.lights}>
+        <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-1.5 p-0">
           {lights.map((entry) => (
             <li key={entry.module}>
               <AppLink
                 href={moduleHref(repo, entry.module, snapshot)}
-                className={styles.light}
+                className="grid grid-cols-[10px_minmax(0,1fr)_max-content] items-center gap-2 rounded-md bg-muted px-2.5 py-1.5 text-foreground no-underline transition-colors hover:bg-accent"
                 title={`${entry.module}: ${entry.light || "no light"}, ${entry.findings} ${entry.findings === 1 ? "finding" : "findings"}${
                   entry.inTop > 0 ? `, ${entry.inTop} in the top of the ranking` : ""
                 }${entry.alarms > 0 ? `, ${entry.alarms} about rules or module cycles` : ""}`}
               >
-                <i className={`${styles.lamp} ${styles[entry.light] ?? ""}`} aria-hidden="true" />
-                <span className={styles.lightName}>{entry.module}</span>
-                <span className={styles.lightCount}>{entry.findings}</span>
-                <span className={styles.srOnly}>
+                <i className={cn("size-2.5 rounded-full", LAMP[entry.light] ?? "bg-border-strong")} aria-hidden="true" />
+                <span className="truncate font-mono text-xs">{entry.module}</span>
+                <span className="font-mono text-xs text-muted-foreground tabular-nums">{entry.findings}</span>
+                <span className="sr-only">
                   {entry.light}, {entry.findings} findings
                 </span>
               </AppLink>
@@ -466,7 +474,7 @@ function Lights({ repo, note, snapshot }: { repo: string; note: Note; snapshot?:
 }
 
 // ---------------------------------------------------------------------------
-// Developer: one module
+// Engineer: one module
 // ---------------------------------------------------------------------------
 
 async function NewUsages({ repo, module, snapshot }: { repo: string; module: string; snapshot: Snapshot | null }) {
@@ -480,23 +488,25 @@ async function NewUsages({ repo, module, snapshot }: { repo: string; module: str
 
   const list = (rows: Note[], other: "src" | "dst", empty: string) =>
     rows.length === 0 ? (
-      <p className="muted">{empty}</p>
+      <p className="text-muted-foreground">{empty}</p>
     ) : (
-      <ul className={styles.usages}>
+      <ul className="m-0 flex list-none flex-col divide-y divide-border p-0 text-[13px]">
         {rows.map((note) => {
           const name = text(measure(note, other));
           const src = text(measure(note, "src"));
           const dst = text(measure(note, "dst"));
           return (
-            <li key={note.id}>
-              <AppLink href={moduleHref(repo, name, snapshot?.label)} className={styles.usageModule}>
+            <li key={note.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2 first:pt-0">
+              <AppLink href={moduleHref(repo, name, snapshot?.label)} className="font-mono font-semibold text-foreground no-underline hover:text-primary hover:underline">
                 {name}
               </AppLink>
-              <span className="num muted">{formatMeasure(measure(note, "weight_after"))} references</span>
+              <span className="font-mono tabular-nums whitespace-nowrap text-muted-foreground">{formatMeasure(measure(note, "weight_after"))} references</span>
               <NoteLink repo={repo} id={note.id}>
                 {text(note.payload.title) || note.summary}
               </NoteLink>
-              <AppLink href={mapHref(repo, { snapshot: snapshot?.label, edge: `${src}->${dst}`, highlight: [src, dst] })}>Show the edge</AppLink>
+              <AppLink href={mapHref(repo, { snapshot: snapshot?.label, edge: `${src}->${dst}`, highlight: [src, dst] })} className="ml-auto no-underline hover:underline">
+                Show the edge
+              </AppLink>
             </li>
           );
         })}
@@ -504,14 +514,14 @@ async function NewUsages({ repo, module, snapshot }: { repo: string; module: str
     );
 
   return (
-    <Panel title="New usages" tag={`of ${module}, compared with the snapshot before`}>
-      <div className={styles.usageColumns}>
-        <div className={styles.part}>
-          <h4 className={styles.partTitle}>Modules that use {module} for the first time</h4>
+    <Panel title="New usages" description={`Of ${module}, since the snapshot before`}>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,380px),1fr))] gap-x-8 gap-y-4">
+        <div className="flex min-w-0 flex-col gap-2">
+          <h3 className="text-[13px] font-semibold">Modules that started to use {module}</h3>
           {list(incoming, "src", `No module started to use ${module}.`)}
         </div>
-        <div className={styles.part}>
-          <h4 className={styles.partTitle}>Modules that {module} uses for the first time</h4>
+        <div className="flex min-w-0 flex-col gap-2">
+          <h3 className="text-[13px] font-semibold">Modules {module} started to use</h3>
           {list(outgoing, "dst", `${module} started to use no new module.`)}
         </div>
       </div>
@@ -528,19 +538,20 @@ interface BriefingProps {
   persona: Persona;
   /** The briefing note, from getBriefing. */
   note: Note;
-  /** Module chosen by the developer, from the search param "module". */
+  /** Module chosen by the engineer, from the search param "module". */
   module?: string;
 }
 
 /**
- * The start page of a repo: the precomputed answer to the question of one persona.
- * It opens with what to fix first. The view spec in payload.view is not used here.
+ * The start page of a repo when no briefing of the day exists: the precomputed answer to the questions of one role.
+ * The CTO sees what to fix first, the trend and the modules. The engineer sees the module picker, the module map,
+ * what to fix first, the new usages of the chosen module, and the rules and decisions. Of payload.view only the
+ * modules the map marks are read.
  */
 export async function Briefing({ repo, persona, note, module }: BriefingProps) {
   const [manifest, index, notes] = await Promise.all([getManifest(repo), getFindingIndex(repo), getNoteIndex(repo)]);
   const snapshot = manifest?.snapshots.find((entry) => entry.frame === note.frame) ?? pickSnapshot(manifest, text(note.payload.snapshot) || undefined);
   const label = snapshot?.label;
-  const role = personaInfo(persona);
   const types = thinkerTypes(manifest);
   const payload = note.payload;
   const mood: MascotMood = (MASCOT_MOODS as readonly string[]).includes(text(payload.mood)) ? (payload.mood as MascotMood) : "attentive";
@@ -555,9 +566,9 @@ export async function Briefing({ repo, persona, note, module }: BriefingProps) {
   }
 
   const all = await getFindings(repo, label);
-  const graph = persona === "developer" || persona === "newcomer" ? await getModuleGraph(repo, label) : null;
+  const graph = persona === "engineer" ? await getModuleGraph(repo, label) : null;
   const moduleNames = graph ? graph.modules.map((entry) => entry.name).sort((a, b) => a.localeCompare(b)) : [...new Set(all.ranked.flatMap((finding) => finding.modules))].sort((a, b) => a.localeCompare(b));
-  const chosen = persona === "developer" && module && (moduleNames.includes(module) || all.ranked.some((finding) => finding.modules.includes(module))) ? module : "";
+  const chosen = persona === "engineer" && module && (moduleNames.includes(module) || all.ranked.some((finding) => finding.modules.includes(module))) ? module : "";
   const inModule = chosen ? all.ranked.filter((finding) => finding.modules.includes(chosen)) : [];
   const entries: Entry[] = chosen ? inModule.slice(0, MAX_FIX_FIRST).map((finding, position) => ({ position: position + 1, finding })) : fromBriefing;
 
@@ -568,131 +579,98 @@ export async function Briefing({ repo, persona, note, module }: BriefingProps) {
     : Object.entries(isRecord(payload.passed_over) ? payload.passed_over : {})
         .filter((entry): entry is [string, number] => typeof entry[1] === "number" && entry[1] > 0)
         .sort(([a, x], [b, y]) => y - x || a.localeCompare(b));
-  // The modules the briefing marks in the map of the newcomer, from the ModuleMap block of its view spec.
+  // The modules the briefing marks in the map of the engineer, from the ModuleMap block of its view spec.
   const viewBlocks = isRecord(payload.view) && Array.isArray(payload.view.blocks) ? payload.view.blocks.filter(isRecord) : [];
   const marked = viewBlocks.find((block) => block.component === "ModuleMap")?.highlight;
   const highlight = Array.isArray(marked) ? marked.filter((name): name is string => typeof name === "string") : [];
 
   const first = fromBriefing[0]?.finding;
   const pointed = first ? (first.ranked ?? first.candidate) : null;
-  const violations = persona === "architect" ? all.ranked.filter((finding) => finding.detector === "rule_violation") : [];
+  const violations = persona === "engineer" ? (chosen ? inModule : all.ranked).filter((finding) => finding.detector === "rule_violation") : [];
   const kinds = manifest?.kinds ?? {};
 
   const fixFirst = (title: string, tag: string | undefined) => (
-    <section className={styles.section} aria-label={title}>
-      <header className={styles.sectionHead}>
-        <h2>{title}</h2>
-        {tag ? <span className={styles.sectionTag}>{tag}</span> : null}
-        <AppLink href={findingsHref(repo, { module: chosen || undefined })} className={styles.sectionLink}>
+    <section className="flex min-w-0 flex-col gap-3" aria-label={title}>
+      <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h2 className="text-lg font-semibold">{title}</h2>
+        {tag ? <span className="text-[13px] text-muted-foreground">{tag}</span> : null}
+        <AppLink href={findingsHref(repo, { module: chosen || undefined })} className="ml-auto text-sm font-medium no-underline hover:underline">
           All {chosen ? inModule.length : all.ranked.length} findings
         </AppLink>
       </header>
       {entries.length === 0 ? (
-        <p className={styles.nothing}>
-          {chosen ? `No ranked finding names the module ${chosen}.` : "The briefing names no finding to fix first."} That is a statement about the detectors that ran, not a
-          proof that nothing is wrong.
-        </p>
+        <EmptyState title={chosen ? `No ranked finding names ${chosen}` : "Nothing to fix first"} mood="calm">
+          That is a statement about the detectors that ran, not a proof that nothing is wrong.
+        </EmptyState>
       ) : (
-        <div className={styles.cards}>
-          {entries.map((entry) => (
-            <FixFirstCard key={entry.finding.id} repo={repo} entry={entry} snapshot={label} notes={notes} warning={persona === "newcomer"} />
+        <div className="flex flex-col gap-3">
+          {entries.map((entry, position) => (
+            <FixFirstCard key={entry.finding.id} repo={repo} entry={entry} snapshot={label} notes={notes} open={position === 0} />
           ))}
         </div>
       )}
       {entries.length > 0 && passedOver.length > 0 ? (
-        <p className={styles.passedOver}>
-          and{" "}
-          {passedOver.map(([detector, count], position) => (
-            <Fragment key={detector}>
-              {position > 0 ? ", " : null}
-              <AppLink href={findingsHref(repo, { snapshot: label === pickSnapshot(manifest)?.label ? undefined : label, detector })}>
-                {count} more {detectorNoun(detector, count)}
-              </AppLink>
-            </Fragment>
-          ))}
-          <span className={styles.passedOverWhy}>The briefing limits how many findings of one detector it lists, so one detector does not fill the list.</span>
+        <p className="flex flex-wrap items-center gap-1 text-[13px] text-muted-foreground">
+          <span>
+            and{" "}
+            {passedOver.map(([detector, count], position) => (
+              <Fragment key={detector}>
+                {position > 0 ? ", " : null}
+                <AppLink href={findingsHref(repo, { snapshot: label === pickSnapshot(manifest)?.label ? undefined : label, detector })}>
+                  {count} more {detectorNoun(detector, count)}
+                </AppLink>
+              </Fragment>
+            ))}
+          </span>
+          <InfoTip label="Why are these left out?">The briefing limits how many findings of one detector it lists, so one detector does not fill the list.</InfoTip>
         </p>
       ) : null}
     </section>
   );
 
+  const reason = text(payload.mood_reason);
+  const isLlm = types[note.thinker] === "llm";
+
   return (
-    <div className="stack">
+    <div className="flex min-w-0 flex-col gap-6">
+      {/* Checky sits in the header row instead of its own card, so the first finding starts higher up. */}
       <PageHeader
-        eyebrow={
-          <>
-            <span>Briefing</span>
-            <span>{role.label}</span>
-            {types[note.thinker] === "llm" ? <Chip tone="llm">headline written by an LLM</Chip> : null}
-          </>
-        }
         title={text(payload.headline) || note.summary}
         meta={
-          <>
-            <span>{role.question}</span>
-            {snapshot ? (
-              <span>
-                {snapshot.label} {shortCommit(snapshot.commit)} {formatDate(snapshot.date)}
-              </span>
-            ) : null}
-            <NoteLink repo={repo} id={note.id} />
-            {note.thinker ? <ThinkerChip thinker={note.thinker} type={types[note.thinker]} /> : null}
-          </>
+          isLlm ? (
+            <Badge variant="llm" title="The headline was written by an LLM">
+              LLM
+            </Badge>
+          ) : undefined
+        }
+        actions={
+          pointed && first ? (
+            <MascotCallout
+              repo={repo}
+              note={pointed}
+              href={findingHref(repo, first.id)}
+              mood={mood}
+              size={52}
+              framed={false}
+              bubbleClassName="bg-card shadow-card before:bg-card"
+              text={`Fix first: ${first.title}`}
+              detail={reason || undefined}
+            />
+          ) : (
+            <MascotCallout
+              mood={mood === "alarmed" ? "attentive" : mood}
+              size={52}
+              framed={false}
+              bubbleClassName="bg-card shadow-card before:bg-card"
+              text="This briefing names no finding to fix first."
+              detail={reason || undefined}
+            />
+          )
         }
       />
 
-      <section className={styles.checky} aria-label="Checky">
-        {pointed && first ? (
-          <MascotCallout repo={repo} note={pointed} mood={mood} text={`${persona === "newcomer" ? "Take care here" : "Fix first"}: ${first.title}`} />
-        ) : (
-          <MascotCallout mood={mood === "alarmed" ? "attentive" : mood} text="This briefing names no finding to fix first." />
-        )}
-        {text(payload.mood_reason) ? (
-          <p className={styles.mood}>
-            <span className={styles.moodName}>Checky is {mood}</span>
-            {text(payload.mood_reason)}
-          </p>
-        ) : null}
-      </section>
-
-      {persona === "newcomer" ? (
-        <div className="grid">
-          <Panel title="Module map" tag={highlight.length > 0 ? "the main modules and how they connect, the modules of the hotspots are marked" : "the main modules and how they connect"}>
-            <ModuleMap repo={repo} snapshot={label} highlight={highlight} hideTable />
-          </Panel>
-        </div>
-      ) : null}
-
-      {persona === "architect" ? (
-        <div className="grid">
-          <Panel title="Rule violations" tag={`${violations.length} at ${label ?? "this snapshot"}`} span={8} flush>
-            {violations.length === 0 ? (
-              <p className={styles.padded}>No rule violation was found. Only rules that the repository states itself are checked.</p>
-            ) : (
-              <FindingList repo={repo} notes={violations.map((finding) => finding.id)} persona={persona} />
-            )}
-          </Panel>
-          <Panel title="Decisions and drift" span={4}>
-            <ul className={styles.links}>
-              <li>
-                <AppLink href={`/${repo}/adrs`}>Decisions</AppLink>
-                <span className="num muted">{(kinds.adr ?? 0) + (kinds.rule ?? 0)} decisions and rules</span>
-              </li>
-              <li>
-                <AppLink href={`/${repo}/drift`}>Drift</AppLink>
-                <span className="num muted">{kinds["drift.item"] ?? 0} differences between snapshots</span>
-              </li>
-              <li>
-                <AppLink href={mapHref(repo, { snapshot: label })}>Map</AppLink>
-                <span className="num muted">{kinds["code.dependency_graph"] ?? 0} dependency graphs</span>
-              </li>
-            </ul>
-          </Panel>
-        </div>
-      ) : null}
-
-      {persona === "developer" ? (
-        <section className={styles.picker} aria-label="Module">
+      {persona === "engineer" ? (
+        <section aria-label="Module" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-card px-5 py-3 text-[13px] shadow-card">
           <ParamSelect
             param="module"
             label="My module"
@@ -702,33 +680,79 @@ export async function Briefing({ repo, persona, note, module }: BriefingProps) {
           />
           {chosen ? (
             <>
-              <span className="muted">
-                {inModule.length} ranked {inModule.length === 1 ? "finding" : "findings"} in <b>{chosen}</b>
+              <span className="text-muted-foreground">
+                {inModule.length} ranked {inModule.length === 1 ? "finding" : "findings"} in <span className="font-mono text-foreground">{chosen}</span>
               </span>
-              <AppLink href={moduleHref(repo, chosen, label)}>Open the module</AppLink>
-              <AppLink href={mapHref(repo, { snapshot: label, select: chosen })}>Show in the map</AppLink>
+              <span className="ml-auto flex flex-wrap gap-2">
+                <Button asChild size="sm" variant="outline">
+                  <AppLink href={moduleHref(repo, chosen, label)}>Open the module</AppLink>
+                </Button>
+                <Button asChild size="sm" variant="outline">
+                  <AppLink href={mapHref(repo, { snapshot: label, select: chosen })}>Show in the map</AppLink>
+                </Button>
+              </span>
             </>
           ) : (
-            <span className="muted">Choose a module to see its findings and who started to use it.</span>
+            <span className="text-muted-foreground">Choose a module to see its findings and who started to use it.</span>
           )}
         </section>
       ) : null}
 
-      {persona === "newcomer"
-        ? fixFirst("Hotspots", "places that change often and are hard to read, handle with care")
-        : fixFirst(chosen ? `Fix first in ${chosen}` : "Fix first", chosen ? "in rank order" : `${entries.length} findings, in the order of the briefing`)}
-
-      {persona === "cto" ? (
-        <div className="grid">
-          <Trend repo={repo} note={note} manifest={manifest} snapshot={snapshot ?? null} />
-          <Lights repo={repo} note={note} snapshot={label} />
-        </div>
+      {persona === "engineer" ? (
+        <PageGrid>
+          <Panel
+            title="Module map"
+            description={
+              chosen ? `How the modules connect, ${chosen} marked` : highlight.length > 0 ? "How the modules connect, the modules of the first findings marked" : "How the modules connect"
+            }
+          >
+            <ModuleMap repo={repo} snapshot={label} highlight={chosen ? [chosen] : highlight} hideTable />
+          </Panel>
+        </PageGrid>
       ) : null}
 
-      {persona === "developer" && chosen ? (
-        <div className="grid">
-          <NewUsages repo={repo} module={chosen} snapshot={snapshot ?? null} />
-        </div>
+      {fixFirst(chosen ? `Fix first in ${chosen}` : "Fix first", chosen ? "In rank order" : `${entries.length} in the order of the briefing`)}
+
+      {persona === "engineer" && chosen ? <NewUsages repo={repo} module={chosen} snapshot={snapshot ?? null} /> : null}
+
+      {persona === "engineer" ? (
+        <PageGrid>
+          <Panel title="Rule violations" description={`${violations.length} at ${label ?? "this snapshot"}${chosen ? ` in ${chosen}` : ""}`} span={8} flush>
+            {violations.length === 0 ? (
+              <p className="px-5 pb-5 text-muted-foreground">
+                No rule violation was found{chosen ? ` in ${chosen}` : ""}. Only rules that the repository states itself are checked.
+              </p>
+            ) : (
+              <FindingList repo={repo} notes={violations.map((finding) => finding.id)} persona={persona} />
+            )}
+          </Panel>
+          <Panel title="Decisions and drift" span={4}>
+            <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
+              {[
+                { href: `/${repo}/adrs`, label: "Decisions", hint: `${(kinds.adr ?? 0) + (kinds.rule ?? 0)} decisions and rules` },
+                { href: `/${repo}/drift`, label: "Drift", hint: `${kinds["drift.item"] ?? 0} differences between snapshots` },
+                { href: mapHref(repo, { snapshot: label }), label: "Map", hint: `${kinds["code.dependency_graph"] ?? 0} dependency graphs` },
+              ].map((link) => (
+                <li key={link.label} className="py-2.5 first:pt-0 last:pb-0">
+                  <AppLink href={link.href} className="group flex items-center justify-between gap-3 no-underline">
+                    <span className="flex flex-col">
+                      <span className="font-semibold group-hover:underline">{link.label}</span>
+                      <span className="text-[13px] text-muted-foreground">{link.hint}</span>
+                    </span>
+                    <ChevronRightIcon className="size-4 shrink-0" aria-hidden="true" />
+                  </AppLink>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        </PageGrid>
+      ) : null}
+
+      {persona === "cto" ? (
+        <PageGrid>
+          <Trend repo={repo} note={note} manifest={manifest} snapshot={snapshot ?? null} />
+          <Lights repo={repo} note={note} snapshot={label} />
+        </PageGrid>
       ) : null}
     </div>
   );

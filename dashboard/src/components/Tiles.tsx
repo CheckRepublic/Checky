@@ -1,24 +1,51 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
-import styles from "./Tiles.module.css";
+import { cn } from "@/lib/utils";
+
+import { InfoTip } from "./InfoTip";
 
 export interface TileItem {
   label: string;
   value: ReactNode;
+  /** Short line under the value. */
   hint?: ReactNode;
+  /** Longer explanation behind an info icon next to the label. */
+  info?: ReactNode;
 }
 
-/** A row of key figures above the panels of a page. */
-export function Tiles({ items }: { items: readonly TileItem[] }) {
+interface StatCardProps extends Omit<ComponentProps<"dl">, "children"> {
+  label: ReactNode;
+  value: ReactNode;
+  hint?: ReactNode;
+  info?: ReactNode;
+}
+
+/** One key figure: a quiet label, a big number, and an optional hint. */
+export function StatCard({ label, value, hint, info, className, ...rest }: StatCardProps) {
   return (
-    <dl className={styles.tiles}>
-      {items.map((item) => (
-        <div key={item.label} className={styles.tile}>
-          <dt className={styles.label}>{item.label}</dt>
-          <dd className={styles.value}>{item.value}</dd>
-          {item.hint ? <dd className={styles.hint}>{item.hint}</dd> : null}
-        </div>
-      ))}
+    <dl className={cn("flex min-w-0 flex-col gap-1 rounded-lg bg-card px-5 py-4 shadow-card", className)} {...rest}>
+      {/* A long label wraps to a second line rather than losing its end; the number below stays on one. */}
+      <dt className="flex min-w-0 items-start gap-1 text-sm leading-snug text-muted-foreground">
+        <span className="line-clamp-2 [overflow-wrap:anywhere]">{label}</span>
+        {info ? <InfoTip label={typeof label === "string" ? `About ${label}` : undefined}>{info}</InfoTip> : null}
+      </dt>
+      <dd className="text-[24px] leading-tight font-semibold text-chart-1 tabular-nums [overflow-wrap:anywhere] sm:text-[28px]">{value}</dd>
+      {hint ? <dd className="text-sm text-muted-foreground">{hint}</dd> : null}
     </dl>
+  );
+}
+
+interface TilesProps extends Omit<ComponentProps<"div">, "children"> {
+  items: readonly TileItem[];
+}
+
+/** A row of key figures above the panels of a page. Wraps onto more rows on narrow screens. */
+export function Tiles({ items, className, ...rest }: TilesProps) {
+  return (
+    <div className={cn("grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-4", className)} {...rest}>
+      {items.map((item) => (
+        <StatCard key={item.label} label={item.label} value={item.value} hint={item.hint} info={item.info} />
+      ))}
+    </div>
   );
 }

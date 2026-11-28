@@ -1,9 +1,9 @@
+import { Fold } from "@/components/Fold";
 import { NoteLink } from "@/components/NoteLink";
 import { formatNumber, niceTicks } from "@/components/views/values";
 import type { Changepoint, PairInfo, TrendPoint, TrendSeries } from "@/lib/drift";
 import { formatDate } from "@/lib/format";
 
-import styles from "./OverTime.module.css";
 
 interface OverTimeProps {
   repo: string;
@@ -13,12 +13,13 @@ interface OverTimeProps {
   pair: PairInfo;
 }
 
-const SIZE = { width: 320, height: 168 };
-const MARGIN = { top: 14, right: 16, bottom: 34, left: 46 };
+// Close to the width a chart gets on a wide screen, so the 11px labels render at about that size.
+const SIZE = { width: 300, height: 170 };
+const MARGIN = { top: 12, right: 14, bottom: 36, left: 44 };
 const PLOT = { width: SIZE.width - MARGIN.left - MARGIN.right, height: SIZE.height - MARGIN.top - MARGIN.bottom };
 
 /** 716214 gives "716k", 1463672 gives "1.46M". Small numbers stay as they are. */
-function compact(value: number): string {
+export function compact(value: number): string {
   const abs = Math.abs(value);
   if (abs >= 1_000_000) return `${(value / 1_000_000).toFixed(abs >= 10_000_000 ? 1 : 2)}M`;
   if (abs >= 10_000) return `${Math.round(value / 1000)}k`;
@@ -66,28 +67,28 @@ function Chart({ series, domain, changepoints, pair }: { series: TrendSeries; do
   const bottom = MARGIN.top + PLOT.height;
 
   return (
-    <figure className={styles.chart}>
-      <figcaption className={styles.head}>
-        <span className={styles.title}>{series.title}</span>
-        <span className={styles.now}>{formatNumber(last.value)}</span>
-        <span className={styles.delta} title={`${formatNumber(first.value)} at ${first.label}, ${formatNumber(last.value)} at ${last.label}`}>
+    <figure className="m-0 flex min-w-0 flex-col gap-1">
+      <figcaption className="flex flex-wrap items-baseline gap-x-2">
+        <span className="basis-full text-[13px] text-muted-foreground">{series.title}</span>
+        <span className="text-lg font-semibold text-foreground tabular-nums">{formatNumber(last.value)}</span>
+        <span className="text-xs text-muted-foreground" title={`${formatNumber(first.value)} at ${first.label}, ${formatNumber(last.value)} at ${last.label}`}>
           {relative(first.value, last.value)} since {first.label}
         </span>
       </figcaption>
-      <svg className={styles.svg} viewBox={`0 0 ${SIZE.width} ${SIZE.height}`} role="img" aria-label={`${series.title} at ${series.points.length} snapshots from ${formatDate(first.date)} to ${formatDate(last.date)}`}>
+      <svg className="block h-auto w-full overflow-visible" viewBox={`0 0 ${SIZE.width} ${SIZE.height}`} role="img" aria-label={`${series.title} at ${series.points.length} snapshots from ${formatDate(first.date)} to ${formatDate(last.date)}`}>
         {changepoints.map((point) => {
           const from = x(domain, Date.parse(point.windowFrom));
           const to = x(domain, Date.parse(point.windowTo));
           return (
-            <rect key={point.note.id} className={styles.band} x={from} y={MARGIN.top} width={Math.max(3, to - from)} height={PLOT.height}>
+            <rect key={point.note.id} className="fill-warning-strong/20" x={from} y={MARGIN.top} width={Math.max(3, to - from)} height={PLOT.height}>
               <title>{`Changepoint between ${point.labelFrom} and ${point.labelTo}`}</title>
             </rect>
           );
         })}
         {ticks.map((tick) => (
           <g key={tick}>
-            <line className={styles.grid} x1={MARGIN.left} x2={SIZE.width - MARGIN.right} y1={y(tick)} y2={y(tick)} />
-            <text className={styles.tick} x={MARGIN.left - 7} y={y(tick) + 3.5} textAnchor="end">
+            <line className="stroke-border" x1={MARGIN.left} x2={SIZE.width - MARGIN.right} y1={y(tick)} y2={y(tick)} />
+            <text className="fill-muted-foreground text-[11px] tabular-nums" x={MARGIN.left - 7} y={y(tick) + 3.5} textAnchor="end">
               {compact(tick)}
             </text>
           </g>
@@ -96,33 +97,33 @@ function Chart({ series, domain, changepoints, pair }: { series: TrendSeries; do
           const at = x(domain, Date.UTC(year, 0, 1));
           return (
             <g key={year}>
-              <line className={styles.yearLine} x1={at} x2={at} y1={bottom} y2={bottom + 4} />
-              <text className={styles.tick} x={at} y={bottom + 14} textAnchor="middle">
+              <line className="stroke-border-strong" x1={at} x2={at} y1={bottom} y2={bottom + 4} />
+              <text className="fill-muted-foreground text-[11px] tabular-nums" x={at} y={bottom + 14} textAnchor="middle">
                 {year}
               </text>
             </g>
           );
         })}
         {marks.map((mark, index) => (
-          <line key={`${mark.label}:${index}`} className={styles.pairLine} x1={mark.at} x2={mark.at} y1={MARGIN.top} y2={bottom + 16} />
+          <line key={`${mark.label}:${index}`} className="stroke-faint [stroke-dasharray:3_3]" x1={mark.at} x2={mark.at} y1={MARGIN.top} y2={bottom + 16} />
         ))}
         {close ? (
-          <text className={styles.pairLabel} x={Math.min(SIZE.width - 4, ((marks[0]?.at ?? 0) + (marks[1]?.at ?? 0)) / 2)} y={SIZE.height - 4} textAnchor="middle">
+          <text className="fill-foreground font-mono text-[11px] font-semibold" x={Math.min(SIZE.width - 4, ((marks[0]?.at ?? 0) + (marks[1]?.at ?? 0)) / 2)} y={SIZE.height - 4} textAnchor="middle">
             {pair.label}
           </text>
         ) : (
           marks.map((mark, index) => (
-            <text key={`${mark.label}:${index}`} className={styles.pairLabel} x={mark.at} y={SIZE.height - 4} textAnchor={mark.at > SIZE.width - 40 ? "end" : mark.at < MARGIN.left + 12 ? "start" : "middle"}>
+            <text key={`${mark.label}:${index}`} className="fill-foreground font-mono text-[11px] font-semibold" x={mark.at} y={SIZE.height - 4} textAnchor={mark.at > SIZE.width - 40 ? "end" : mark.at < MARGIN.left + 12 ? "start" : "middle"}>
               {mark.label}
             </text>
           ))
         )}
-        {series.points.length > 1 ? <path className={styles.line} d={path} /> : null}
+        {series.points.length > 1 ? <path className="fill-none stroke-chart-1 [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:2]" d={path} /> : null}
         {series.points.map((point) => (
-          <circle key={point.noteId} className={point.key ? styles.keyMarker : styles.marker} {...at(point)} r={point.key ? 4 : 2.5} />
+          <circle key={point.noteId} className={point.key ? "fill-chart-1 stroke-card [stroke-width:2]" : "fill-chart-1"} {...at(point)} r={point.key ? 4 : 2.5} />
         ))}
         {series.points.map((point) => (
-          <circle key={`hit:${point.noteId}`} className={styles.hit} {...at(point)} r={9}>
+          <circle key={`hit:${point.noteId}`} className="fill-transparent hover:fill-chart-1/20" {...at(point)} r={9}>
             <title>{`${point.label} (${formatDate(point.date)}): ${formatNumber(point.value)}`}</title>
           </circle>
         ))}
@@ -137,7 +138,7 @@ function Chart({ series, domain, changepoints, pair }: { series: TrendSeries; do
  */
 export function OverTime({ repo, series, changepoints, pair }: OverTimeProps) {
   const times = series.flatMap((entry) => entry.points.map((point) => Date.parse(point.date))).filter((time) => !Number.isNaN(time));
-  if (times.length === 0) return <p className="muted">The export holds no repo metric per snapshot, so there is no history to draw.</p>;
+  if (times.length === 0) return <p className="text-[13px] text-muted-foreground">The export holds no repo metric per snapshot, so there is no history to draw.</p>;
   const min = Math.min(...times);
   const max = Math.max(...times);
   const years: number[] = [];
@@ -148,40 +149,39 @@ export function OverTime({ repo, series, changepoints, pair }: OverTimeProps) {
   const value = (entry: TrendSeries, label: string) => entry.points.find((point) => point.label === label);
 
   return (
-    <div className={styles.overTime}>
-      <div className={styles.charts}>
+    <div className="flex min-w-0 flex-col gap-4">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] gap-x-6 gap-y-5">
         {series.map((entry) => (
           <Chart key={entry.metric} series={entry} domain={domain} changepoints={changepoints} pair={pair} />
         ))}
       </div>
-      <p className={styles.legend}>
+      <p className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground [&>span]:inline-flex [&>span]:items-center [&>span]:gap-2">
         <span>
-          <i className={styles.keyDot} />
-          snapshot with full analysis
+          <i className="block size-2 rounded-full bg-chart-1" />
+          full snapshot
         </span>
         <span>
-          <i className={styles.lightDot} />
-          quarterly snapshot, metrics only
+          <i className="mx-0.5 block size-1.5 rounded-full bg-chart-1" />
+          quarterly, metrics only
         </span>
         <span>
-          <i className={styles.bandKey} />
-          changepoint: a step in which the module graph changed more than in the other steps
+          <i className="block size-3 rounded-sm bg-warning-strong/20" />
+          changepoint
         </span>
         <span>
-          <i className={styles.pairKey} />
-          the two snapshots of {pair.label}
+          <i className="mx-1 block h-3 w-0 border-l border-dashed border-faint" />
+          {pair.label}
         </span>
       </p>
-      <details className={styles.data}>
-        <summary>Data of these charts: {snapshots.length} snapshots</summary>
-        <div className={styles.dataScroll}>
-          <table>
+      <Fold summary="Show the data" count={snapshots.length} className="text-[13px]" contentClassName="mt-2">
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse [&_td]:border-b [&_td]:border-border [&_td]:py-1.5 [&_td]:pr-4 [&_td]:whitespace-nowrap [&_th]:border-b [&_th]:border-border [&_th]:py-1.5 [&_th]:pr-4 [&_th]:text-left [&_th]:text-xs [&_th]:font-medium [&_th]:whitespace-nowrap [&_th]:text-muted-foreground">
             <thead>
               <tr>
                 <th>Snapshot</th>
                 <th>Date</th>
                 {series.map((entry) => (
-                  <th key={entry.metric} className={styles.right}>
+                  <th key={entry.metric} className="text-right!">
                     {entry.title}
                   </th>
                 ))}
@@ -190,18 +190,18 @@ export function OverTime({ repo, series, changepoints, pair }: OverTimeProps) {
             <tbody>
               {snapshots.map((snapshot) => (
                 <tr key={snapshot.label}>
-                  <td className="mono">{snapshot.label}</td>
-                  <td className="num">{formatDate(snapshot.date)}</td>
+                  <td className="font-mono">{snapshot.label}</td>
+                  <td className="tabular-nums">{formatDate(snapshot.date)}</td>
                   {series.map((entry) => {
                     const point = value(entry, snapshot.label);
                     return (
-                      <td key={entry.metric} className={styles.right}>
+                      <td key={entry.metric} className="text-right tabular-nums">
                         {point ? (
                           <NoteLink repo={repo} id={point.noteId} title="Open the metric note with its trace">
                             {formatNumber(point.value)}
                           </NoteLink>
                         ) : (
-                          <span className="faint">none</span>
+                          <span className="text-faint">none</span>
                         )}
                       </td>
                     );
@@ -211,7 +211,7 @@ export function OverTime({ repo, series, changepoints, pair }: OverTimeProps) {
             </tbody>
           </table>
         </div>
-      </details>
+      </Fold>
     </div>
   );
 }

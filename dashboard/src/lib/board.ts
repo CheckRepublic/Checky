@@ -50,18 +50,63 @@ export function safe(segment: string): boolean {
   return SAFE_SEGMENT.test(segment) && !segment.includes("..");
 }
 
-async function stampOf(file: string): Promise<string | null> {
-  try {
-    const stat = await fs.stat(file);
-    return stat.isFile() ? `${stat.mtimeMs}:${stat.size}` : null;
-  } catch {
-    return null;
+async function exists(file: string): Promise<boolean> {
+  return fs.stat(file).then(
+    () => true,
+    () => false,
+  );
+}
+
+/**
+ * An export swaps the folder of a repo with two renames: the old folder to `.<repo>.old`, the new one in its place
+ * (export.py). Between the two the folder is missing for a moment. A file of the repo that is missing then is read
+ * again once the new folder is there, so a page does not render empty. Waits at most about half a second.
+ */
+async function waitForSwap(file: string): Promise<void> {
+  const repo = path.relative(resultsDir(), file).split(path.sep)[0];
+  if (!repo || !safe(repo)) return;
+  const folder = path.join(resultsDir(), repo);
+  const old = path.join(resultsDir(), `.${repo}.old`);
+  for (let i = 0; i < 20 && !(await exists(folder)) && (await exists(old)); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 25));
   }
+}
+
+function detectorCaps(byFrame: Record<string, unknown>): Record<string, Record<string, number | null>> {
+  const out: Record<string, Record<string, number | null>> = {};
+  for (const [frame, caps] of Object.entries(byFrame)) {
+    if (!isRecord(caps)) continue;
+    out[frame] = Object.fromEntries(Object.entries(caps).map(([detector, cap]) => [detector, typeof cap === "number" ? cap : null]));
+  }
+  return out;
+}
+
+/**
+ * The cap a detector wrote its findings under at one snapshot frame: from the cap per frame and detector, else the
+ * one cap of older exports. null: not known, so a count of it is a lower bound (docs/adr/0224, 0246).
+ */
+export function detectorCap(manifest: Manifest | null, frame: string, detector: string): number | null {
+  if (!manifest) return null;
+  const caps = manifest.detector_caps?.[frame];
+  if (caps) return caps[detector] ?? (detector in caps ? null : manifest.detector_cap);
+  return manifest.detector_cap;
+}
+
+async function stampOf(file: string): Promise<string | null> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const stat = await fs.stat(file);
+      return stat.isFile() ? `${stat.mtimeMs}:${stat.size}` : null;
+    } catch {
+      if (attempt === 0) await waitForSwap(file);
+    }
+  }
+  return null;
 }
 
 const gunzipAsync = promisify(gunzip);
 
-async function loadFile(file: string): Promise<FileEntry | null> {
+async function loadFile(file: string, retry = true): Promise<FileEntry | null> {
   const stamp = await stampOf(file);
   if (stamp === null) {
     fileCache.delete(file);
@@ -82,6 +127,12 @@ async function loadFile(file: string): Promise<FileEntry | null> {
       fileCache.set(file, entry);
       return entry;
     } catch (error) {
+      // the folder was swapped between the stat and the read: read the file of the new export
+      if (retry && (error as NodeJS.ErrnoException).code === "ENOENT") {
+        await waitForSwap(file);
+        inFlight.delete(key);
+        return loadFile(file, false);
+      }
       if (!warned.has(key)) {
         warned.add(key);
         console.warn(`[board] cannot read ${file}: ${error instanceof Error ? error.message : String(error)}`);
@@ -181,11 +232,18 @@ async function loadManifest(repo: string): Promise<Manifest | null> {
     github: asString(data.github),
     default_ref: asString(data.default_ref),
     detector_cap: isRecord(data.limits) && typeof data.limits.max_candidates_per_detector === "number" ? data.limits.max_candidates_per_detector : null,
+    detector_caps: isRecord(data.limits) && isRecord(data.limits.by_frame) ? detectorCaps(data.limits.by_frame) : null,
+    idle: asArray(data.idle).filter(isRecord) as unknown as Manifest["idle"],
     generated_at: asString(data.generated_at),
+    reviews_waiting: {
+      pending: isRecord(data.reviews) ? asNumber(data.reviews.pending) : 0,
+      since: isRecord(data.reviews) && typeof data.reviews.since === "string" ? data.reviews.since : null,
+    },
     // Views switch between key snapshots and pairs. Light ones (key false) carry only metrics and
-    // drift, so they are listed apart for charts over time.
+    // drift, so they are listed apart for charts over time. Relative ones (counted back from the head
+    // commit) are left out too: they change with every new head, and the briefing of the day reads them.
     snapshots: (asArray(data.snapshots).filter(isRecord) as unknown as Manifest["snapshots"]).filter(
-      (snapshot) => snapshot.key !== false,
+      (snapshot) => snapshot.key !== false && snapshot.relative !== true,
     ),
     pairs: (asArray(data.pairs).filter(isRecord) as unknown as Manifest["pairs"]).filter((pair) => pair.key !== false),
     all_snapshots: asArray(data.snapshots).filter(isRecord) as unknown as Manifest["snapshots"],
@@ -230,8 +288,41 @@ async function loadManifest(repo: string): Promise<Manifest | null> {
           runs: asNumber(data.usage_analysis.runs),
         }
       : null,
+    head_source: headSource(data.head_source),
+    thinkers: Array.isArray(data.thinkers) ? catalogThinkers(data.thinkers) : null,
     resolution: isRecord(data.resolution) ? data.resolution : {},
   };
+}
+
+const THINKER_TYPES = new Set<string>(["deterministic", "decision_model", "llm", "feeder"]);
+
+function headSource(value: unknown): Manifest["head_source"] {
+  if (!isRecord(value)) return null;
+  const languages: NonNullable<Manifest["head_source"]>["languages"] = {};
+  if (isRecord(value.languages)) {
+    for (const [language, stats] of Object.entries(value.languages)) {
+      if (isRecord(stats)) languages[language] = { files: asNumber(stats.files), bytes: asNumber(stats.bytes) };
+    }
+  }
+  return {
+    label: asString(value.label),
+    commit: asString(value.commit),
+    files: asNumber(value.files),
+    bytes: asNumber(value.bytes),
+    tokens_estimate: asNumber(value.tokens_estimate),
+    languages,
+  };
+}
+
+function catalogThinkers(value: unknown[]): NonNullable<Manifest["thinkers"]> {
+  return value
+    .filter(isRecord)
+    .filter((item) => typeof item.id === "string" && typeof item.type === "string" && THINKER_TYPES.has(item.type))
+    .map((item) => ({
+      id: item.id as string,
+      type: item.type as NonNullable<Manifest["thinkers"]>[number]["type"],
+      model_use: typeof item.model_use === "string" && item.model_use.length > 0 ? item.model_use : null,
+    }));
 }
 
 // ---------------------------------------------------------------------------
@@ -365,8 +456,12 @@ async function loadAllNotes(repo: string, kind: string): Promise<Note[]> {
 /** Kinds that have a notes file, read from the directory and not from the manifest. */
 export async function listKinds(repo: string): Promise<string[]> {
   if (!safe(repo)) return [];
+  const folder = path.join(resultsDir(), repo, "notes");
   try {
-    const names = await fs.readdir(path.join(resultsDir(), repo, "notes"));
+    const names = await fs.readdir(folder).catch(async () => {
+      await waitForSwap(folder);
+      return fs.readdir(folder);
+    });
     return names
       .filter((name) => name.endsWith(".json"))
       .map((name) => name.slice(0, -".json".length))

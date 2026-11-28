@@ -1,4 +1,7 @@
+# check=skip=SecretsUsedInArgOrEnv
+# (CHECKY_AUTH and CHECKY_AUTH_STATE are a switch and a file path, no secret: the secrets are in app.env.)
 # The public dashboard: the Next.js server and the Python command line it runs for a question.
+# The same image runs `checky watch` as a second container (deploy/compose.yaml).
 # Build from the repository root:  docker build -f deploy/Dockerfile -t checky .
 # The data (boards, export, usage log) is not in the image; it is the volume /data (docs/adr/0227).
 
@@ -22,6 +25,11 @@ RUN uv sync --frozen --no-dev --no-editable
 FROM python:3.13.11-slim-bookworm
 # Node is one binary; the Debian base of both images is the same.
 COPY --from=web /usr/local/bin/node /usr/local/bin/node
+# Git for `checky watch`, which fetches the clones on the volume (docs/adr/0243). The Ask page needs none.
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    # the clones on the volume may belong to another user than the one of the container
+    && git config --system --add safe.directory '*'
 RUN useradd --uid 10001 --create-home --home-dir /home/checky checky
 WORKDIR /app
 COPY --from=py /app/.venv /app/.venv
@@ -34,6 +42,7 @@ COPY --from=web /app/dashboard/public /app/dashboard/public
 # The login page reads two font files at start, because nothing behind the login reaches it.
 COPY --from=web /app/dashboard/src/fonts /app/dashboard/src/fonts
 
+# What follows a verdict on a decision has a usage log and a budget per day of its own (docs/adr/0270).
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000 \
@@ -45,7 +54,11 @@ ENV NODE_ENV=production \
     CHECKY_BOARDS=/data/boards \
     CHECKY_RESULTS_DIR=/data/results \
     CHECKY_USAGE_LOG=/data/llm-usage.jsonl \
+    CHECKY_REVIEW_USAGE_LOG=/data/review-usage.jsonl \
+    CHECKY_REVIEW_BUDGET_ANTHROPIC_PER_DAY_USD=5 \
+    CHECKY_REVIEW_BUDGET_TYPESAFE_PER_DAY_USD=1 \
     CHECKY_AUTH_STATE=/data/auth-state.json \
+    CHECKY_TRIAGE_FILE=/data/triage.json \
     CHECKY_ENV_FILE=/nonexistent \
     CHECKY_AUTH=on \
     CHECKY_REUSE_SAVED_ONLY=1

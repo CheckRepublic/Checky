@@ -17,7 +17,7 @@ The GitHub command line tool `gh` is optional: `checky fetch` uses its login whe
 
 ```sh
 uv sync
-uv run checky catalog    # the 34 thinkers in run order, and a check that the note kinds form no cycle
+uv run checky catalog    # the 39 thinkers in run order, and a check that the note kinds form no cycle
 uv run pytest            # builds a small example repository and runs every thinker on it, no network, no model
 ```
 
@@ -35,6 +35,10 @@ uv run checky fetch kafka    # pull requests, issues, CI runs, releases, deploym
 
 `fetch` sends only the public repository name to the GitHub API. Without `gh` and without `GITHUB_TOKEN` the
 anonymous rate limit stops it early. A run without the cache works: changes then come from the commit messages.
+
+For each pull request merged in the last 60 days, `fetch` also asks whether a review approved it at or before
+the merge. That is one request per pull request, asked once: the next `fetch` takes the answer from the cache
+([ADR 0255](docs/adr/0255-the-fetch-reads-once-whether-a-merged-pull-request-was-approved.md)).
 
 ## Run an analysis
 
@@ -66,14 +70,99 @@ a file `.env` in the repository root. It is not checked in and never printed.
 | `CHECKY_RESULTS_DIR` | export folder as an absolute path, also read by the dashboard | `./results` |
 | `CHECKY_LLM_MODE` | `off`, `fake` or `live` | `live` with a key, else `off` |
 
+## Keep it up to date
+
+```sh
+uv run checky watch kafka                        # a round every 60 s, the sources every hour
+uv run checky watch kafka hadoop                 # several repositories, one after the other
+uv run checky watch kafka --fetch-interval 120   # `git fetch` every two minutes, for a demonstration
+```
+
+`checky watch` is `checky run` in a loop: one process, no server and nothing else to install
+([ADR 0238](docs/adr/0238-checky-watch-is-checky-run-in-a-loop.md)). A round runs every thinker that has new
+input and writes the export when something changed. The sources are fetched at the start and then at most
+once per interval: `git fetch` on the clone every `--fetch-interval` seconds, `checky fetch` every
+`--github-interval` seconds, both 3600 by default
+([ADR 0239](docs/adr/0239-the-sources-are-fetched-at-most-once-per-fetch-interval.md)). A new commit on the
+default branch gives a new `head` snapshot, and every model thinker asks again for it (about 0.25 USD per
+repository in the three analyses here), so set `CHECKY_BUDGET_ANTHROPIC_PER_DAY_USD` for a long run. A clone that is
+missing is made from GitHub first. Without a network the rounds go on with the last state. Stop with Ctrl+C. An open dashboard page shows a new export
+within 30 seconds. To feed another source, see "Add a source".
+
+The same in containers, with the dashboard on http://127.0.0.1:3000 (`deploy/compose.local.yaml`):
+
+```sh
+CHECKY_WATCH=kafka docker compose -f deploy/compose.local.yaml up --build
+```
+
+It keeps its data in `CHECKY_DATA` (default `./.checky`), reads keys from `./.env` and runs without models
+unless `CHECKY_LLM_MODE=live` is set: the image uses the Opus models of `deploy/models.yaml`. `deploy/smoke.sh`
+starts this stack on the example repository of the tests and checks that a new commit reaches the dashboard.
+CI runs it.
+
 ## Ask a question
 
 ```sh
-uv run checky ask kafka "Which modules depend on each other in a cycle?" --persona architect --llm fake
+uv run checky ask kafka "Which modules depend on each other in a cycle?" --persona engineer --llm fake
 ```
 
 The question becomes a note, `answer.agent` builds a view from notes on the board, and the export is written
 again. `--json` prints what the dashboard reads. `docs/views.md` describes views, queries and answers.
+The roles are `cto` and `engineer`; `docs/roles.md` defines them by the questions they ask.
+
+## Decisions nobody wrote down
+
+`feed.docs` reads the decision records a repository holds, also one the team removed since an earlier snapshot.
+`adr.retro` writes drafts for the decisions it does not find there. The record is built once and then follows the
+repository, with one mechanism: every occasion is asked once, and a marker note remembers the answer.
+
+1. `triage.change` sorts every change with the decision model, from its title and the start of its pull request
+   text: architecture decision, feature or product decision, no decision, unclear. Only "architecture" and
+   "unclear" go on.
+2. `adr.retro` asks a larger model about two sorts of occasions. A step: the time between two snapshots in which
+   the module graph changed, with the measured differences and the changes of that time. A batch: up to 20 passed
+   changes of one quarter with the texts of their pull requests and issues. Before the first snapshot there is no
+   module graph, so there the drafts rest on these texts only.
+3. The model writes a draft only for a choice about structure, technology, a convention or a property of the whole
+   system, and says which and why. A feature decision gets no draft and is counted. A draft of the kind "structure"
+   without a measured change of the module graph is marked as unsure.
+4. `relate.adr` relates the decisions and finds two drafts that state the same decision.
+
+A run of `adr.retro` may use `adr_budget_tokens` tokens (400,000). When they are used up the run is partial and the
+next `checky run` or round of `checky watch` goes on. For the first run over a long history set the budget once:
+
+```sh
+CHECKY_ADR_BUDGET_TOKENS=4000000 uv run checky run artemis --llm live
+```
+
+Measured on Artemis (6,292 changes since 2023): the first sort costs 0.18 USD and takes 19 minutes, and passes 891
+changes on, in 61 occasions. They cost 5.65 USD in 23 minutes and gave 290 drafts, 285 with a reason that a pull
+request or issue states. 1,314 changes are feature decisions and 4,424 hold no decision. Five drafts restate
+another one. A run after that asks nothing and keeps every draft.
+
+A draft names what was decided, the reason a pull request or issue states (or none), the alternatives it discusses,
+and its sources. Its date is the merge date of the first change it cites and its id names that change
+(`derived-pr-12784`). A draft never causes a rule violation.
+
+A developer or architect reviews a draft on the page "Decisions" of the dashboard, or on the command line:
+
+```sh
+uv run checky review artemis derived-pr-12784 --verdict confirmed --reviewer "Ada Example"
+uv run checky review artemis derived-pr-12784 --verdict corrected --reviewer "Ada Example" --reason "Core took ten minutes to build."
+uv run checky review artemis derived-pr-12784 --verdict rejected --reviewer "Ada Example" --comment "Only a clean-up."
+uv run checky review artemis derived-pr-12784 --verdict rejected --reviewer "Ada Example" --ground not_architecture
+uv run checky review artemis derived-pr-12784 --verdict withdrawn --reviewer "Ada Example"
+```
+
+A confirmed decision has the origin `confirmed`, keeps the text the reviewer saw in every later run, and may stand
+behind a rule (`adr: derived-pr-12784` in a rule). A rejected one is not written again. Every verdict is one more
+line in `$CHECKY_DATA/reviews/<repo>.jsonl`. A verdict is shown at once and calls no model. Rule checks, drift verdicts,
+judgments and topics follow with the next `checky run`, or when someone starts them: `uv run checky apply-reviews artemis`,
+or the button on the page, which warns while verdicts wait. `CHECKY_REVIEW_APPLY=now` runs them with every verdict
+([ADR 0270](docs/adr/0270-a-verdict-is-shown-at-once-and-the-analysis-follows-when-asked.md)).
+The page says how many changes were checked and what they were, groups the decisions by year with the documented,
+confirmed and reasoned ones first and the guesses in a fold, folds a draft that restates another decision into it,
+and lists the rejected ones. The records are `docs/adr/0231` to `0235` and `0266` to `0270`.
 
 ## Dashboard
 
@@ -85,6 +174,29 @@ pnpm dev:sample      # the same with the sample data in dashboard/sample-results
 ```
 
 `dashboard/README.md` lists the pages. The dashboard reads only the export. Its Ask page runs `checky ask`.
+An open page asks every 30 seconds when the export was written and loads its data again after a change.
+
+### Checky
+
+Checky, the small blue figure, is on every page of the dashboard
+([ADR 0261](docs/adr/0261-checky-is-one-companion-in-the-root-layout-and-a-page-offers-him-a-place.md)).
+
+![Checky greets, leads from the briefing to the finding and opens its graph and its code](docs/checky-leads.gif)
+
+- He greets you on the first page of a visit.
+- He leads you to the proof. On the briefing, "Show me" takes you to the finding to fix first. He gets
+  there by pressing the links and the tabs of the page
+  ([ADR 0262](docs/adr/0262-checky-leads-by-pressing-the-real-controls-and-a-question-to-him-runs-the-existing-ask-action.md)).
+- He answers questions. Click him or the field "Ask Checky" in the top bar and type. A view name such as
+  "drift" or "show me the map" takes you to that view. Anything else is a question, and he ends at its
+  answer on the Ask page. A saved question opens its stored answer at once.
+- "Show me around" is a tour of Map, Findings, Drift and Decisions, as far as the repository has data for
+  them, with one sentence at each stop.
+
+Every reply says how he knows it: "from the board, no model" or "a model chose the blocks, facts from the
+board" ([ADR 0263](docs/adr/0263-checky-speaks-in-character-lines-and-fact-lines-and-at-most-once-per-page-unasked.md)).
+An answer to a typed question takes about 7 seconds and costs about 0.05 USD, measured on Artemis with Opus
+at effort `low` ([ADR 0260](docs/adr/0260-the-answer-agent-asks-opus-at-low-effort.md)).
 
 ## Public deployment
 
@@ -95,11 +207,21 @@ https://checky.rocks runs the dashboard for the presentation ([ADR 0227](docs/ad
   `admin` may also save a question and sees every question. A login lasts 24 hours; "Log out" in the top bar of every page ends it.
 - Each login sees its own typed questions and the saved ones. Asking is limited to one question per login every
   15 seconds and 12 per minute for all logins together; the model budget stops at 45 of 50 USD.
-- Every green CI run on `main` deploys: `.github/workflows/deploy.yml` builds `deploy/Dockerfile`, pushes it to
+- Every green CI run on `main` deploys ([ADR 0271](docs/adr/0271-ci-builds-the-image-once-and-deploys-it.md)): `.github/workflows/ci.yml` builds `deploy/Dockerfile` once, tests it, pushes it to
   `ghcr.io/checkrepublic/checky` and starts it on the server through the restricted user `checky-deploy`.
 - On the server, `/opt/checky` holds `compose.yaml` and `nginx.conf` from `deploy/`, the root-only `app.env`
   (keys, `CHECKY_JWT_SECRET`, `CHECKY_PASSWORD_HASHES` from `dashboard/scripts/hash-password.mjs`) and `data/`
   (boards, export, usage log). Copy boards with `sqlite3 <board> ".backup <file>"`, not while a run writes.
+
+- The container `watch` runs `checky watch artemis --fetch-interval 120` from the same image
+  ([ADR 0243](docs/adr/0243-the-watcher-is-a-container-of-the-same-image.md)): a new commit on the default branch
+  of Artemis shows on the dashboard a few minutes later. It clones Artemis into `data/repos/artemis` on its
+  first start; `data/repos` must be writable for uid 10001. Its model calls have a usage log of their own (`data/watch-usage.jsonl`) with 30 USD in all and
+  10 USD per day, apart from the budget of the Ask page. A `GITHUB_TOKEN` in `app.env` lets it read pull
+  requests and issues; without one the GitHub cache stays as it is. To watch another
+  repository or fetch at another interval, change the defaults in the `command` line of `watch` in the
+  `compose.yaml` on the server, not `image.env`: the deploy script writes that file again on every deploy. The new
+  `compose.yaml` must be copied to the server by hand once.
 
 To try the login locally: `CHECKY_AUTH=on CHECKY_COOKIE_SECURE=off CHECKY_JWT_SECRET=<32+ characters>
 CHECKY_PASSWORD_HASHES=read:<hash>,ask:<hash>,admin:<hash> pnpm start` in `dashboard/`.
@@ -125,6 +247,12 @@ config is `deploy/models.yaml`, read through `CHECKY_CONFIG` ([ADR 0226](docs/ad
 The new decision drafts changed what Jev knows about the goals, so 27 drift items were classified again. For
 Kafka and Hadoop only `answer.agent` ran again with Opus, so the saved questions carry the answers the
 deployed dashboard gives. The table counts the current runs, questions typed on the Ask page included.
+Since then `adr.retro` asks Sonnet in `deploy/models.yaml`, because the watcher builds the whole record of
+decisions ([ADR 0232](docs/adr/0232-adr-retro-uses-sonnet.md)), and `answer.agent` asks Opus at effort `low`, because a person waits for its
+answer ([ADR 0260](docs/adr/0260-the-answer-agent-asks-opus-at-low-effort.md)); the answers in `results/`
+are still the ones written at `xhigh` until the next run.
+These analyses are older than `docs/adr/0231` to `0235`: their decision drafts are one per step of the history.
+A new run writes them again in the new form.
 
 | Repository | Snapshot before the cutoff (`t0`) | Newest snapshot (`head`) | Snapshots | Runs | Findings at `head` | Tokens in | Tokens out | Cost |
 |---|---|---|---|---|---|---|---|---|
@@ -139,7 +267,9 @@ The token use of an analysis is in its `manifest.json`: `usage_analysis` is the 
 `usage`, with `by_thinker` and `by_model`, is everything ever spent on the board, also by runs that a later run
 replaced. The boards were run more than once, so the table states the runs that are current, and `usage`
 states 1.847 USD (Artemis), 0.707 USD (Kafka) and 0.471 USD (Hadoop) in all. Every entry of `runs` has its own tokens, cost
-and model. The page "Runs and cost" of the dashboard shows the same numbers. More than nine tenths of the cost are
+and model. The page "Runs and cost" of the dashboard shows the same numbers, and next to them the source at `head`
+in estimated tokens (bytes over four): Checky sends a few percent of what putting every source file into a
+model would (`head_source` in the manifest, docs/adr/0264). More than nine tenths of the cost are
 the ten judgments and the topics per repository that Sonnet writes. With Haiku for every thinker an analysis costs
 about 0.02 USD (`CHECKY_CLAUDE_MODEL=claude-haiku-5-5`, or the lines in `config/models.yaml`).
 
@@ -161,14 +291,27 @@ the later snapshot. These measures describe observed differences. They establish
 Write `config/repos/<name>.yaml`. `config/repos/hadoop.yaml` is the shortest example. The fields:
 
 - `name`, `path` (may use `${CHECKY_REPOS}`), `github` (`owner/name`), `default_ref`, `history_since`, `cutoff`
-- `snapshots`: labels with `before: <date>`, `commit: <sha>` or `ref: <ref>`. `compare`: the pairs to compare.
-  `quarterly_since` adds a light snapshot at every quarter start, for charts over time
+- `snapshots`: labels with `before: <date>`, `commit: <sha>`, `ref: <ref>` or `days_before_head: <N>`.
+  `compare`: the pairs to compare. `quarterly_since` adds a light snapshot at every quarter start, for charts
+  over time
+- `days_before_head: N` is the last commit before 00:00 UTC of the day of the head commit minus N days. 0 is
+  the day before the head (label `prev`), 30 is a month back (label `d30`). `daily_light: 13` adds one light
+  snapshot per day before `prev`, with the date as its label. These snapshots move with the head. They are
+  compared only through `compare`, so add `[d30, head]` and `[prev, head]` after the first pair
+  ([ADR 0251](docs/adr/0251-relative-snapshots-are-counted-back-from-the-day-of-the-head-commit.md))
 - `languages` (`java`, `typescript`), `source_roots`, `test_patterns`, `generated`, `exclude`
 - `modules`: path patterns, first match wins. `{module}` takes one path segment
 - optional: `rules` (architecture rules the repository states), `questions` (saved questions), `sarif`
   (scanner result files), `ranking` (other numbers than `config/ranking.yaml`), `limits`
 
 Then clone it to `$CHECKY_REPOS/<name>`, run `checky fetch <name>` and `checky run <name>`.
+
+## Add a source
+
+A new source of events is a file and a feeder ([ADR 0242](docs/adr/0242-a-new-source-is-a-file-in-the-cache-folder-and-a-feeder.md)):
+whatever knows the events writes JSON lines into a file of its own in the cache folder of the repository
+(`$CHECKY_DATA/github-cache/<repo>/`, whole file, then rename), and one feeder reads that file. `checky watch`
+runs the feeder in the next round after the file changed. `docs/thinkers.md` has the steps.
 
 ## Add a thinker
 
@@ -182,7 +325,7 @@ One module in `src/checky/thinkers/` with one `Thinker` subclass, and one test m
 | `src/checky/board`, `runner` | The board (notes, relations, runs, write gate), the thinker contract and the run loop |
 | `src/checky/kinds`, `thinkers` | One schema per note kind, one module per feeder or thinker |
 | `src/checky/llm` | The one door to the models: off, fake, live, budget and usage log |
-| `src/checky/commands` | `fetch`, `ask`, `usage` |
+| `src/checky/commands` | `fetch`, `ask`, `usage`, `watch` |
 | `src/checky/export.py`, `views.py`, `retrieve.py` | The export, view specs and queries, finding notes for a question |
 | `config` | `repos/` (one file per repository), `ranking.yaml`, `personas.yaml`, `models.yaml` |
 | `dashboard`, `results` | The Next.js dashboard, and the export per repository that it reads |

@@ -3,7 +3,12 @@
 from __future__ import annotations
 
 import json
+import os
+import signal
+import subprocess
+import sys
 import threading
+from datetime import UTC, datetime, timedelta
 
 import anthropic
 import httpx
@@ -16,7 +21,7 @@ from checky.commands.usage import usage_report
 from checky.llm.gateway import BudgetExceeded, ModelRefused, ModelUnavailable, build_gateway, check_answers
 from checky.llm.live import LiveGateway, LiveSettings
 from checky.llm.schema import validate
-from checky.llm.usage import Price, UsageLog, load_prices, price_for, read_entries
+from checky.llm.usage import Price, UsageLog, budgets_per_day, load_prices, price_for, read_entries
 from checky.runner.manifest import Thinker
 from checky.runner.runner import Runner
 
@@ -188,6 +193,28 @@ def test_budget_is_per_provider(tmp_path):
     assert not jev_server.requests
     ask(gateway)
     assert len(claude_server.requests) == 1
+
+
+def test_budget_per_day_counts_only_today(tmp_path):
+    today = datetime.now(UTC).strftime("%Y-%m-%dT00:00:01Z")
+    lines = [{"timestamp": "2020-01-01T00:00:00Z", "provider": "anthropic", "cost_usd": 5.0},
+             {"timestamp": today, "provider": "anthropic", "cost_usd": 0.4}]
+    (tmp_path / "usage.jsonl").write_text("".join(json.dumps(line) + "\n" for line in lines))
+    answer = message('{"verdict": "confirmed", "confidence": 0.8}')
+    gateway, server, _, _ = make(tmp_path, claude=[answer], per_day_usd={"anthropic": 1.0})
+    assert ask(gateway).data["verdict"] == "confirmed"  # 5 USD of an earlier day do not count
+    report = "\n".join(usage_report(gateway.log))
+    assert "USD of 1.00 USD per day" in report
+
+    (tmp_path / "usage.jsonl").write_text(json.dumps({**lines[1], "cost_usd": 1.0}) + "\n")
+    with pytest.raises(BudgetExceeded, match="limit per day is 1.00 USD"):
+        ask(gateway)
+    assert len(server.requests) == 1  # the second request was not sent
+
+
+def test_budget_per_day_comes_from_the_environment():
+    assert budgets_per_day({"CHECKY_BUDGET_ANTHROPIC_PER_DAY_USD": "6"}) == {"anthropic": 6.0}
+    assert budgets_per_day({}) == {}
 
 
 def test_a_request_whose_worst_case_crosses_the_limit_is_refused(tmp_path):
@@ -758,9 +785,11 @@ def test_usage_command(tmp_path, monkeypatch):
     result = CliRunner().invoke(app, ["usage", "--log", str(tmp_path / "usage.jsonl")])
     assert result.exit_code == 0
     assert "typesafe: 1 calls" in result.output and "budget 2.00 USD, limit 1.80 USD" in result.output
-    # the file in the repository: Haiku by default, Sonnet for the judgments (docs/adr/0196)
-    assert ("claude model of the next run (config/models.yaml): claude-haiku-5-5, judge.finding: claude-sonnet-5-5, "
-            "topic.cluster: claude-sonnet-5-5\n" in result.output)
+    # the file in the repository: Haiku by default, Sonnet for the judgments, the drafts of decisions and the
+    # topics (docs/adr/0196, 0232) and for the briefing of the day (docs/adr/0253)
+    assert ("claude model of the next run (config/models.yaml): claude-haiku-5-5, adr.retro: claude-sonnet-5-5, "
+            "briefing.today: claude-sonnet-5-5, "
+            "judge.finding: claude-sonnet-5-5, topic.cluster: claude-sonnet-5-5\n" in result.output)
     assert "A retry is a new call with a new reservation." in result.output
 
 
@@ -846,3 +875,72 @@ def test_the_effort_per_thinker_comes_from_the_config(tmp_path, monkeypatch):
     assert settings.claude_efforts == {"judge.finding": "xhigh"}
     assert settings.claude_effort_for("judge.finding", "low") == "xhigh"
     assert settings.claude_effort_for("adr.retro", "medium") == "medium" and settings.claude_effort_for("adr.retro") == "low"
+
+
+def test_an_abandoned_reservation_becomes_a_line_of_its_own_day(tmp_path):
+    # a process stopped while its request was open left this reservation behind, yesterday
+    yesterday = (datetime.now(UTC) - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    fresh = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    (tmp_path / "usage.jsonl.open").write_text(
+        json.dumps({"id": "old", "timestamp": yesterday, "provider": "anthropic", "model": "m", "purpose": "p",
+                    "cost_usd": 0.7}) + "\n"
+        + json.dumps({"id": "new", "timestamp": fresh, "provider": "anthropic", "model": "m", "purpose": "p",
+                      "cost_usd": 0.1}) + "\n")
+    log = UsageLog(tmp_path / "usage.jsonl", {"anthropic": 50.0, "typesafe": 10.0}, {"anthropic": 0.5})
+    log.reserve("anthropic", "m", "p", 0.3)  # today: 0.1 open + 0.3 fit under 0.5; yesterday's 0.7 does not count
+    lines = read_entries(tmp_path / "usage.jsonl")
+    assert lines == [{"timestamp": yesterday, "provider": "anthropic", "model": "m", "purpose": "p", "cost_usd": 0.7,
+                      "status": "abandoned", "reservation": "old"}]
+    assert "old" not in {r["id"] for r in log.open_reservations()} and len(log.open_reservations()) == 2
+    assert log.spent("anthropic") == pytest.approx(1.1)  # the overall limit still counts its worst case
+    assert log.spent_today("anthropic") == pytest.approx(0.4)
+
+
+def test_sigterm_lets_an_open_request_settle(tmp_path):
+    # the dashboard stops a slow question with SIGTERM: the finally of the open request must still run
+    script = tmp_path / "stop.py"
+    script.write_text(
+        "import sys, time\n"
+        "from checky.cli import _main\n"
+        "_main()\n"
+        "try:\n"
+        "    print('ready', flush=True)\n"
+        "    time.sleep(30)\n"
+        "finally:\n"
+        f"    open({str(tmp_path / 'settled')!r}, 'w').write('yes')\n")
+    proc = subprocess.Popen([sys.executable, str(script)], stdout=subprocess.PIPE, text=True,
+                            env={**os.environ, "CHECKY_ENV_FILE": "/nonexistent"})
+    assert proc.stdout.readline().strip() == "ready"
+    proc.send_signal(signal.SIGTERM)
+    assert proc.wait(timeout=10) == 128 + signal.SIGTERM
+    assert (tmp_path / "settled").read_text() == "yes"
+
+
+def test_a_reservation_is_counted_once_also_after_a_stop_or_a_late_answer(tmp_path):
+    old = (datetime.now(UTC) - timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    reservation = {"id": "r1", "timestamp": old, "provider": "anthropic", "model": "m", "purpose": "p", "cost_usd": 0.7}
+    log_path = tmp_path / "usage.jsonl"
+    # a stop came after the abandoned line was written and before the reservation was dropped
+    log_path.write_text(json.dumps({**{k: v for k, v in reservation.items() if k != "id"}, "status": "abandoned",
+                                    "reservation": "r1"}) + "\n")
+    (tmp_path / "usage.jsonl.open").write_text(json.dumps(reservation) + "\n")
+    log = UsageLog(log_path, {"anthropic": 50.0, "typesafe": 10.0})
+    assert log.spent("anthropic") == pytest.approx(0.7)
+    log.reserve("anthropic", "m", "p", 0.1)
+    assert len(read_entries(log_path)) == 1 and log.spent("anthropic") == pytest.approx(0.8)
+    # the request was not dead: it answers late and settles with its real cost, which replaces the worst case
+    log.settle("r1", {"timestamp": old, "provider": "anthropic", "model": "m", "purpose": "p", "cost_usd": 0.05,
+                      "status": "end_turn"})
+    assert [e["status"] for e in read_entries(log_path)] == ["end_turn"]
+    assert log.spent("anthropic") == pytest.approx(0.15)
+
+
+def test_jev_waits_no_longer_than_the_cap_whatever_the_service_asks(tmp_path):
+    from checky.llm.live import MAX_WAIT_SECONDS
+    slept: list[float] = []
+    calls = iter([httpx.Response(429, headers={"retry-after": "3601"}), httpx.Response(429, headers={"retry-after": "3601"})])
+    settings = LiveSettings(typesafe_key="k", usage_log=tmp_path / "usage.jsonl", budgets_usd={"anthropic": 1.0, "typesafe": 1.0})
+    gateway = LiveGateway(settings, jev_transport=httpx.MockTransport(lambda request: next(calls, httpx.Response(500))),
+                          sleep=slept.append)
+    gateway._jev_send(b"{}")
+    assert slept and max(slept) <= MAX_WAIT_SECONDS

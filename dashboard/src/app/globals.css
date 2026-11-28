@@ -1,191 +1,334 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 /*
-  Tokens of the Checky concept page.
-  Colour carries one meaning in the whole app: who wrote a note.
-    --det  blue          deterministic thinker
-    --llm  amber         LLM thinker
-    --dm   grey, dashed  decision model
-  A second scale says how urgent a place is: --out red, --warn orange, --core green.
-  Orange is not amber, so a warning is never read as "written by an LLM".
-  Pages and components use these variables and add no colours of their own.
+  React Flow ships its CSS inside `@layer xyflow`. Loaded on its own, that layer would be declared
+  after Tailwind's and beat every utility, so it is nested into base here: the classes on the
+  custom nodes, edges and controls win, and the order no longer depends on which file loads first.
+*/
+@import "@xyflow/react/dist/base.css" layer(base);
+
+/* The exported sample JSON is large and contains no class names. */
+@source not "../../sample-results";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+  Check24 tokens, as hex or rgb so they can be compared with the brand sheet.
+  The React Flow canvases use them through Tailwind classes and the --xy-* variables
+  set in src/components/flow, so they follow the .dark class without any bridge.
+
+  Blue (--primary) means only "interactive": buttons, links, focus, selection.
+  Who wrote a note:
+    --det  neutral grey    deterministic thinker (the default, so it stays quiet)
+    --llm  amber           LLM thinker
+    --dm   slate, dashed   decision model
+  Urgency uses --destructive, --warning and --success. Warning is orange, not
+  amber, so a warning is never read as "written by an LLM".
+  Data marks (factor bars, sparklines, score badges) use --chart-1, brand navy.
+
+  The shadcn quiet surface is stored as --surface-muted and mapped to the
+  Tailwind colour "muted" in @theme, so bg-muted is the surface and
+  text-muted-foreground is the secondary text colour. The plain --muted name is
+  left unused so it cannot be read as either of the two.
 */
 :root {
-  --bg: #eef2f7;
-  --panel: #ffffff;
-  --panel-2: #f6f8fb;
-  --line: #cbd5e1;
-  --line-soft: #e2e8f0;
-  --fg: #0f172a;
-  --muted: #475569;
-  --faint: #64748b;
-  --det: #0369a1;
-  --det-bg: #e0f2fe;
-  --llm: #a16207;
+  --background: #ffffff;
+  --foreground: #181818;
+  --card: #ffffff;
+  --card-foreground: var(--foreground);
+  --popover: #ffffff;
+  --popover-foreground: var(--foreground);
+  --primary: #0563c1;
+  --primary-foreground: #ffffff;
+  --primary-hover: #064e9c;
+  --secondary: #e6f0fa;
+  --secondary-foreground: #063773;
+  --surface-muted: #f4f4f4;
+  --muted-foreground: #666666;
+  --faint: #767676;
+  --accent: #edf7fd;
+  --accent-foreground: var(--foreground);
+  --destructive: #c82d2d;
+  --border: #dcdcdc;
+  --border-strong: #949494;
+  --input: #949494;
+  --ring: #0563c1;
+  --row-hover: #f7f7f7;
+  --surface-hover: #fafafa;
+  --chart-1: #022d94;
+  --chart-2: #5b8def;
+  --chart-3: #f6b800;
+  --chart-4: #008300;
+  --chart-5: #949494;
+
+  --brand: #022d94;
+  --brand-foreground: #ffffff;
+  --brand-muted: rgb(255 255 255 / 0.14);
+
+  --success: #008300;
+  --success-bg: #d9edd9;
+  --warning: #b35c00;
+  --warning-strong: #e47600;
+  --warning-bg: #fbead9;
+  --danger-bg: #fcdede;
+  --counter: #e30613;
+  --rating: #f6b800;
+  --cta: #ffbb1c;
+  --highlight-bg: #fff6df;
+  --info-bg: #edf7fd;
+
+  --det: #3b3b3b;
+  --det-bg: #f4f4f4;
+  --det-border: #dcdcdc;
+  --llm: #8a5300;
   --llm-bg: #fef3c7;
+  --llm-strong: #e0a100;
   --dm: #475569;
-  --dm-bg: #e2e8f0;
-  --core: #047857;
-  --core-bg: #d1fae5;
+  --dm-bg: #eef1f5;
+  --dm-border: #94a3b8;
   --bonus: #6d28d9;
   --bonus-bg: #ede9fe;
-  --out: #be123c;
-  --out-bg: #ffe4e6;
-  --warn: #c2410c;
-  --warn-bg: #ffedd5;
-  --code-bg: #0f172a;
+
+  --code-bg: #0b1120;
   --code-fg: #e2e8f0;
   --code-faint: #64748b;
-  --sans: var(--font-plex-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
-  --mono: var(--font-plex-mono), ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --radius: 6px;
-  --side: 208px;
+
+  /* Check24 result cards are flat: a white card on a white page, held by a hairline. Drawn as a
+     shadow ring, so every shadow-card surface gets it without a border changing its box. */
+  --card-shadow: 0 0 0 1px var(--border);
+  --radius: 10px;
+
+  --sidebar: var(--card);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0b1120;
-    --panel: #111a2e;
-    --panel-2: #0f172a;
-    --line: #334155;
-    --line-soft: #1e293b;
-    --fg: #e2e8f0;
-    --muted: #a3b1c6;
-    --faint: #7c8aa0;
-    --det: #38bdf8;
-    --det-bg: #0c2a3f;
-    --llm: #fbbf24;
-    --llm-bg: #3a2c0a;
-    --dm: #a3b1c6;
-    --dm-bg: #1e293b;
-    --core: #34d399;
-    --core-bg: #0b3327;
-    --bonus: #a78bfa;
-    --bonus-bg: #261c4a;
-    --out: #fb7185;
-    --out-bg: #3f1420;
-    --warn: #fb923c;
-    --warn-bg: #3b1d0b;
-    --code-bg: #060b16;
-    --code-fg: #e2e8f0;
-    --code-faint: #5b6b85;
-    color-scheme: dark;
+.dark {
+  --background: #0d1422;
+  --foreground: #e8eaef;
+  --card: #161e2e;
+  --popover: #1b2436;
+  --primary: #5aa2ff;
+  --primary-foreground: #071630;
+  --primary-hover: #7db6ff;
+  --secondary: #1c2b47;
+  --secondary-foreground: #cfe0ff;
+  --surface-muted: #1b2436;
+  --muted-foreground: #a3adbf;
+  --faint: #8592a8;
+  --accent: #1f2d48;
+  --destructive: #ff7b7b;
+  --border: #2b3650;
+  --border-strong: #4a5874;
+  --input: #4a5874;
+  --ring: #5aa2ff;
+  --row-hover: #1a2335;
+  --surface-hover: #1d2739;
+  --chart-1: #7aa7ff;
+  --chart-2: #3d6fd1;
+  --chart-3: #f6c445;
+  --chart-4: #4cc764;
+  --chart-5: #7c879b;
+
+  --brand: #0b2470;
+
+  --success: #4cc764;
+  --success-bg: #11301a;
+  --warning: #ffa24d;
+  --warning-strong: #ffa24d;
+  --warning-bg: #3a2410;
+  --danger-bg: #3d1717;
+  --counter: #ff5a63;
+  --rating: #f6c445;
+  --highlight-bg: #3a3216;
+  --info-bg: #12233d;
+
+  --det: #c9cfdb;
+  --det-bg: #222c40;
+  --det-border: #3a4660;
+  --llm: #f5c451;
+  --llm-bg: #3a2e0e;
+  --llm-strong: #d9a520;
+  --dm: #a3b1c6;
+  --dm-bg: #1f2838;
+  --dm-border: #5b6b85;
+  --bonus: #a78bfa;
+  --bonus-bg: #261c4a;
+
+  --code-bg: #070b14;
+  --code-faint: #5b6b85;
+
+  --card-shadow: 0 0 0 1px var(--border);
+
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--surface-muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-faint: var(--faint);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-row-hover: var(--row-hover);
+  --color-surface-hover: var(--surface-hover);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-muted: var(--brand-muted);
+
+  --color-success: var(--success);
+  --color-success-bg: var(--success-bg);
+  --color-warning: var(--warning);
+  --color-warning-strong: var(--warning-strong);
+  --color-warning-bg: var(--warning-bg);
+  --color-danger: var(--destructive);
+  --color-danger-bg: var(--danger-bg);
+  --color-counter: var(--counter);
+  --color-rating: var(--rating);
+  --color-cta: var(--cta);
+  --color-highlight-bg: var(--highlight-bg);
+  --color-info-bg: var(--info-bg);
+
+  --color-det: var(--det);
+  --color-det-bg: var(--det-bg);
+  --color-det-border: var(--det-border);
+  --color-llm: var(--llm);
+  --color-llm-bg: var(--llm-bg);
+  --color-llm-strong: var(--llm-strong);
+  --color-dm: var(--dm);
+  --color-dm-bg: var(--dm-bg);
+  --color-dm-border: var(--dm-border);
+  --color-bonus: var(--bonus);
+  --color-bonus-bg: var(--bonus-bg);
+
+  --color-code-bg: var(--code-bg);
+  --color-code-fg: var(--code-fg);
+  --color-code-faint: var(--code-faint);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --font-sans: var(--font-inter), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-heading: var(--font-sans);
+  --font-mono: var(--font-plex-mono), ui-monospace, "SF Mono", Menlo, monospace;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-xl: 10px;
+  --radius-2xl: 16px;
+
+  --shadow-card: var(--card-shadow);
+}
+
+/*
+  Element defaults live in the base layer. Unlayered rules here would beat
+  every Tailwind utility, so a plain `a { color }` could not be overridden by
+  text-primary-foreground on a link button.
+*/
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
   }
-}
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
 
-html {
-  -webkit-text-size-adjust: 100%;
-}
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-inter), system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
 
-body {
-  margin: 0;
-  min-height: 100vh;
-  background: var(--bg);
-  color: var(--fg);
-  font-family: var(--sans);
-  font-size: 14px;
-  line-height: 1.55;
-  -webkit-font-smoothing: antialiased;
-}
+  a {
+    color: var(--primary);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
+  }
 
-a {
-  color: var(--det);
-  text-decoration-thickness: 1px;
-  text-underline-offset: 2px;
-}
+  a:focus-visible,
+  button:focus-visible,
+  summary:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    border-radius: 3px;
+  }
 
-a:focus-visible,
-button:focus-visible,
-summary:focus-visible {
-  outline: 2px solid var(--det);
-  outline-offset: 2px;
-  border-radius: 3px;
-}
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
 
-h1,
-h2,
-h3,
-p {
-  margin: 0;
-}
+  h1 {
+    font-size: 24px;
+    font-weight: 600;
+    line-height: 1.25;
+  }
 
-h1 {
-  font-size: 20px;
-  font-weight: 600;
-  line-height: 1.3;
-  letter-spacing: -0.01em;
-}
+  /* Preflight resets heading weights; headings without their own weight class (EmptyState, map side panel) rely on this. */
+  h2,
+  h3,
+  h4 {
+    font-weight: 600;
+  }
 
-h3 {
-  font-size: 13px;
-  font-weight: 600;
-}
+  h3 {
+    font-size: 13px;
+  }
 
-code,
-kbd,
-samp,
-pre {
-  font-family: var(--mono);
-  font-size: 0.92em;
-}
+  /* The plain `a` rule above sits in base itself and so beats the nested xyflow layer; keep the credit quiet. */
+  .react-flow__attribution a {
+    color: var(--faint);
+  }
 
-/* Page grid: twelve columns of panels, as on the concept page. */
-.grid {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 14px;
-  align-items: start;
-}
-
-.grid > * {
-  grid-column: span 12;
-  min-width: 0;
-}
-
-.mono {
-  font-family: var(--mono);
-  font-size: 0.92em;
-}
-
-.muted {
-  color: var(--muted);
-}
-
-.faint {
-  color: var(--faint);
-}
-
-.num {
-  font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.eyebrow {
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--faint);
-}
-
-.stack {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-
-.row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 8px;
-  min-width: 0;
+  code,
+  kbd,
+  samp,
+  pre {
+    font-family: var(--font-plex-mono), ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 0.92em;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -195,5 +338,66 @@ pre {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
+  }
+}
+
+/*
+  The briefing of the day (docs/adr/0254). Each motion runs once and says one thing: a card arrives
+  (briefing-in), a line was measured over time (briefing-draw), a tile changed after a new export
+  (briefing-pulse, set by components/briefing/Motion.tsx). The rule at the end switches all three off.
+*/
+@keyframes briefing-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.briefing-in {
+  animation: briefing-in 0.4s ease-out both;
+}
+
+/* A wipe from the left. The negative insets keep the round line ends and the dots outside the box visible. */
+@keyframes briefing-draw {
+  from {
+    clip-path: inset(-20% 100% -20% -2%);
+  }
+  to {
+    clip-path: inset(-20% -2% -20% -2%);
+  }
+}
+
+.briefing-draw {
+  animation: briefing-draw 0.9s ease-out both;
+}
+
+/* The ring lies on a pseudo element, so it does not restart the arrival of the tile it marks. */
+@keyframes briefing-pulse {
+  from {
+    box-shadow: 0 0 0 2px var(--primary), 0 0 0 2px color-mix(in srgb, var(--primary) 30%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 2px transparent, 0 0 0 12px transparent;
+  }
+}
+
+[data-briefing-pulse]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  animation: briefing-pulse 1.4s ease-out both;
+}
+
+/*
+  The global rule shortens an animation but keeps its delay, so a tile would still be hidden for a moment
+  and then appear. With reduced motion the page is complete from the first frame.
+*/
+@media (prefers-reduced-motion: reduce) {
+  .briefing-in,
+  .briefing-draw,
+  [data-briefing-pulse]::after {
+    animation: none !important;
   }
 }

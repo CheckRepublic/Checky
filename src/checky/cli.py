@@ -8,6 +8,8 @@ from __future__ import annotations
 import importlib
 import json
 import pkgutil
+import signal
+import sys
 from contextlib import closing
 from pathlib import Path
 
@@ -24,9 +26,17 @@ from checky.runner.runner import Runner, check_catalog, discover
 app = typer.Typer(add_completion=False, no_args_is_help=True, help="Checky: visualise and judge a codebase.")
 
 
+def _stop(signum: int, _frame: object) -> None:
+    """A stop by a signal ends like an interrupt: open requests write their line in the usage log."""
+    sys.exit(128 + signum)
+
+
 @app.callback()
 def _main() -> None:
     load_env()
+    # The dashboard stops a question that takes too long with SIGTERM, and `docker stop` stops the watcher with it.
+    # Without a handler the process ends at once and its open reservation stays in the log (docs/adr/0244).
+    signal.signal(signal.SIGTERM, _stop)
 
 
 @app.command()
@@ -80,7 +90,8 @@ def catalog(as_json: bool = typer.Option(False, "--json")) -> None:
     order = check_catalog(discover(), strict=True)
     rows = [
         {"id": t.id, "type": t.type, "level": t.level, "stage": t.stage, "frame": t.frame,
-         "consumes": [c.kind + ("?" if c.optional else "") for c in t.consumes], "produces": list(t.produces)}
+         "consumes": [c.kind + ("?" if c.optional else "") for c in t.consumes], "produces": list(t.produces),
+         "model_use": t.model_use or None}
         for t in order
     ]
     if as_json:

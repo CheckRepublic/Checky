@@ -1,0 +1,117 @@
+{
+ "kind": "drift.changepoint",
+ "notes": [
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_3ac0ca078f0d54e6",
+   "kind": "drift.changepoint",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "from_commit": "60a542c8013c330608f54af31221f7d218ff5958",
+    "item_count": 4,
+    "items": [],
+    "label_from": "2026-04",
+    "label_to": "2026-07",
+    "median_score": 0.31,
+    "modules": [
+     "client-admin",
+     "client-core",
+     "client-shared",
+     "client-course"
+    ],
+    "score": 0.97,
+    "steps": 8,
+    "title": "Large restructuring between 2026-04 and 2026-07: 4 differences in the module graph, most in client-admin, client-core, client-shared, client-course",
+    "to_commit": "0386ea74d468e62229643064aba90978c5f5005e",
+    "window_from": "2026-03-31T18:00:00Z",
+    "window_to": "2026-06-30T18:00:00Z"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-admin",
+     "type": "module"
+    },
+    {
+     "ref": "client-core",
+     "type": "module"
+    },
+    {
+     "ref": "client-shared",
+     "type": "module"
+    },
+    {
+     "ref": "client-course",
+     "type": "module"
+    }
+   ],
+   "summary": "Between 2026-04 (2026-03-31) and 2026-07 (2026-06-30) the module graph changed more than in other periods: score 0.97 per quarter against a median of 0.31 over 8 steps",
+   "thinker": "drift.changepoint",
+   "time_model": "state",
+   "valid_from": "2026-06-30T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_3d37a05310fa1747",
+   "kind": "drift.changepoint",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "from_commit": "7132c2827be2744c81e114ddb688d72c2b34d224",
+    "item_count": 6,
+    "items": [],
+    "label_from": "2025-07",
+    "label_to": "2025-10",
+    "median_score": 0.31,
+    "modules": [
+     "notification",
+     "lecture",
+     "exam",
+     "assessment"
+    ],
+    "score": 1.42,
+    "steps": 8,
+    "title": "Large restructuring between 2025-07 and 2025-10: 6 differences in the module graph, most in notification, lecture, exam, assessment",
+    "to_commit": "aa9916571430560fde995aaf236780beedf99829",
+    "window_from": "2025-06-30T18:00:00Z",
+    "window_to": "2025-09-30T18:00:00Z"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "notification",
+     "type": "module"
+    },
+    {
+     "ref": "lecture",
+     "type": "module"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    },
+    {
+     "ref": "assessment",
+     "type": "module"
+    }
+   ],
+   "summary": "Between 2025-07 (2025-06-30) and 2025-10 (2025-09-30) the module graph changed more than in other periods: score 1.42 per quarter against a median of 0.31 over 8 steps",
+   "thinker": "drift.changepoint",
+   "time_model": "state",
+   "valid_from": "2025-09-30T18:00:00Z",
+   "valid_to": null
+  }
+ ]
+}

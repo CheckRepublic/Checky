@@ -1,27 +1,36 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
-import styles from "./PageHeader.module.css";
+import { cn } from "@/lib/utils";
 
-interface PageHeaderProps {
-  /** Name of the view, for example "Runs and cost". */
+interface PageHeaderProps extends Omit<ComponentProps<"header">, "title"> {
+  /** Small line above the title, for example the name of the view or a few chips. */
   eyebrow?: ReactNode;
+  /** Breadcrumb above everything else. */
+  breadcrumb?: ReactNode;
   title: ReactNode;
-  /** One line of facts below the title. */
+  /** One sentence below the title that says what the page is for. */
+  description?: ReactNode;
+  /** One line of small facts below the title. Wrap ids in `font-mono`. */
   meta?: ReactNode;
-  /** Content at the right end, for example a filter. */
+  /** Controls at the right end, for example a filter. */
+  actions?: ReactNode;
+  /** Same as `actions`; `actions` wins when both are set. */
   children?: ReactNode;
 }
 
 /** Title block at the top of a page. */
-export function PageHeader({ eyebrow, title, meta, children }: PageHeaderProps) {
+export function PageHeader({ eyebrow, breadcrumb, title, description, meta, actions, children, className, ...rest }: PageHeaderProps) {
+  const side = actions ?? children;
   return (
-    <header className={styles.header}>
-      <div className={styles.text}>
-        {eyebrow ? <div className={styles.eyebrow}>{eyebrow}</div> : null}
-        <h1 className={styles.title}>{title}</h1>
-        {meta ? <div className={styles.meta}>{meta}</div> : null}
+    <header className={cn("flex flex-wrap items-end justify-between gap-x-6 gap-y-3", className)} {...rest}>
+      <div className="flex min-w-0 flex-col gap-1">
+        {breadcrumb ? <div className="mb-1">{breadcrumb}</div> : null}
+        {eyebrow ? <div className="flex flex-wrap items-center gap-1.5 text-[13px] text-muted-foreground">{eyebrow}</div> : null}
+        <h1 className="max-w-[90ch] text-2xl leading-tight font-semibold text-foreground [overflow-wrap:anywhere]">{title}</h1>
+        {description ? <p className="max-w-[80ch] text-sm text-muted-foreground">{description}</p> : null}
+        {meta ? <div className="mt-0.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs text-muted-foreground">{meta}</div> : null}
       </div>
-      {children ? <div className={styles.side}>{children}</div> : null}
+      {side ? <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2.5 sm:shrink-0">{side}</div> : null}
     </header>
   );
 }

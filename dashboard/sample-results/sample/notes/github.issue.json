@@ -1,0 +1,57 @@
+{
+ "kind": "github.issue",
+ "notes": [
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_13275e3a38e9a674",
+   "kind": "github.issue",
+   "level": 0,
+   "locator": {
+    "commit": null,
+    "end": null,
+    "path": null,
+    "start": null,
+    "url": "https://github.com/example/sample/issues/418"
+   },
+   "payload": {
+    "author": "m-keller",
+    "author_type": "User",
+    "body": "### Describe the bug\n\nMove a lecture to another room. The exam sessions planned from it still show the old room.",
+    "body_rest": "",
+    "closed_at": null,
+    "created_at": "2026-11-20T18:55:00Z",
+    "labels": [
+     "bug",
+     "exam"
+    ],
+    "merge_commit_sha": null,
+    "merged_at": null,
+    "number": 418,
+    "state": "open",
+    "title": "Exam sessions keep the old room after a lecture is moved",
+    "url": "https://github.com/example/sample/issues/418"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "418",
+     "type": "issue"
+    },
+    {
+     "ref": "m-keller",
+     "type": "person"
+    }
+   ],
+   "summary": "Issue #418 \"Exam sessions keep the old room after a lecture is moved\" by m-keller, open.",
+   "thinker": "feed.github",
+   "time_model": "event",
+   "valid_from": "2026-11-20T18:55:00Z",
+   "valid_to": null
+  }
+ ]
+}

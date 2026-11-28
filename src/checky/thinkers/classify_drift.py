@@ -68,10 +68,13 @@ INTENDED = {
     },
 }
 AGAINST_CHANGE_CRITERIA = {
-    "true": "The change states a goal for these modules, and the difference is the opposite of it. Example: the "
-            "change wants one module to stop using another, and the difference is a new use of it.",
+    "true": "The change states a goal about this dependency or this direction of use, and the difference is the "
+            "opposite of it. Example: the change wants one module to stop using another, and the difference is a "
+            "new use of it.",
     "false": "The change states no goal that this difference breaks. The difference fits its goal, or the change "
-             "says nothing about it. That a difference looks bad is not enough.",
+             "says nothing about it. A goal about the size or the content of one module (to shrink it, declutter "
+             "it, or move code out of it) is no goal about which modules may use it: a new use of that module does "
+             "not go against it. That a difference looks bad is not enough.",
 }
 AGAINST_DECISION_CRITERIA = {
     "true": "The decision forbids or wants to remove what the difference adds, or it requires what the difference "
@@ -223,7 +226,7 @@ def _fake(item: Note, questions: dict[str, dict[str, Any]]) -> dict[str, dict[st
 
 class ClassifyDrift(Thinker):
     id = "classify.drift"
-    version = "2.4.0"
+    version = "2.5.0"  # 2.5.0: a goal about the size of a module is no goal about its users (docs/adr/0246)
     type = "decision_model"
     level = 3
     stage = 3
@@ -231,6 +234,10 @@ class ClassifyDrift(Thinker):
     consumes = needs("drift.item") + optional("change", "adr", "metric.value")
     produces = ("drift.verdict",)
     budget_tokens = 600_000
+    model_use = (
+        "Answers yes or no per large difference between two snapshots: did a merged change intend it, or go "
+        "against a stated goal? That depends on what the texts mean, so a rule cannot decide it."
+    )
 
     def _top_items(self, ctx: RunContext) -> list[Note]:
         items = sorted((n for n in ctx.inputs("drift.item") if n.payload["type"] != "api_path_unresolved"),

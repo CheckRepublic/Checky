@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 
+import { cn } from "@/lib/utils";
+
 import { AppLink } from "./AppLink";
-import styles from "./NoteLink.module.css";
 
 interface NoteLinkProps {
   repo: string;
@@ -21,7 +22,11 @@ export function NoteLink({ repo, id, children, className, title }: NoteLinkProps
   return (
     <AppLink
       href={noteHref(repo, id)}
-      className={`${children ? styles.text : styles.id}${className ? ` ${className}` : ""}`}
+      className={cn(
+        "text-primary no-underline hover:text-primary-hover hover:underline",
+        children ? null : "font-mono text-xs whitespace-nowrap",
+        className,
+      )}
       title={title ?? `Open note ${id} with its trace`}
     >
       {children ?? id}

@@ -1,98 +1,91 @@
 import { AppLink } from "@/components/AppLink";
 import { EmptyState } from "@/components/EmptyState";
-import { LevelChip } from "@/components/LevelChip";
 import { Mascot } from "@/components/Mascot";
-import { MascotCallout } from "@/components/MascotCallout";
 import { PageHeader } from "@/components/PageHeader";
+import { shellContainer, shellMain } from "@/components/shell";
 import { getBriefing } from "@/components/views/Briefing";
-import { getLevelCounts, getManifest, listRepos, resultsDir } from "@/lib/board";
-import { formatCost, formatDate, formatInt, headSnapshot, shortCommit, totalNotes } from "@/lib/format";
-import { findingHref } from "@/lib/links";
-import { isBriefingMood, type BriefingMood } from "@/lib/mascot";
+import { getManifest, listRepos, resultsDir } from "@/lib/board";
+import { getFindings } from "@/lib/findings";
+import { formatInt } from "@/lib/format";
 import { parsePersona, type Persona } from "@/lib/persona";
 import type { RepoRef } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
-import styles from "./page.module.css";
+import { HeroSearch, type HeroRepo } from "./HeroSearch";
+import { HowItWorks } from "./HowItWorks";
+import { ViewTiles } from "./ViewTiles";
 
-async function RepoCard({ repo, persona }: { repo: RepoRef; persona: Persona }) {
+interface RepoSummary extends HeroRepo {
+  hasData: boolean;
+  ranked: number;
+  /** Title of the finding the briefing names first, else the top ranked finding. Empty when there is neither. */
+  first: string;
+  /** Whether `first` comes from the briefing, which is what "Fix first" claims. */
+  fromBriefing: boolean;
+}
+
+async function summarise(repo: RepoRef, persona: Persona): Promise<RepoSummary> {
   const manifest = await getManifest(repo.name);
-  const snapshot = headSnapshot(manifest);
-  const levels = manifest ? await getLevelCounts(repo.name) : null;
-  // The first finding of the briefing for this persona, so the overview already says what to fix first.
-  const briefing = manifest ? await getBriefing(repo.name, persona) : null;
-  const payload = briefing?.note.payload ?? {};
-  const fixFirst = Array.isArray(payload.fix_first) ? (payload.fix_first[0] as Record<string, unknown> | undefined) : undefined;
-  const firstId = typeof fixFirst?.ranked === "string" ? fixFirst.ranked : typeof fixFirst?.finding === "string" ? fixFirst.finding : "";
-  const firstTitle = typeof fixFirst?.title === "string" ? fixFirst.title : "";
-  const mood: BriefingMood = isBriefingMood(payload.mood) ? payload.mood : "calm";
+  const base = {
+    name: repo.name,
+    displayName: manifest?.display_name ?? repo.display_name,
+    slug: (manifest?.github ?? repo.github ?? "").replace(/^https?:\/\/(www\.)?github\.com\//, ""),
+  };
+  if (!manifest) return { ...base, hasData: false, ranked: 0, first: "", fromBriefing: false };
 
+  // Same source as the "ranked" tab of /<repo>/findings at head, so the card and that page agree.
+  const [findings, briefing] = await Promise.all([getFindings(repo.name), getBriefing(repo.name, persona)]);
+  const fixFirst = briefing?.note.payload.fix_first;
+  const entry = Array.isArray(fixFirst) ? (fixFirst[0] as Record<string, unknown> | undefined) : undefined;
+  const briefed = typeof entry?.title === "string" ? entry.title : "";
+
+  return {
+    ...base,
+    hasData: true,
+    ranked: findings.ranked.length,
+    first: briefed || (findings.ranked[0]?.title ?? ""),
+    fromBriefing: briefed !== "",
+  };
+}
+
+function RepoCard({ repo }: { repo: RepoSummary }) {
   return (
-    <article className={styles.card}>
-      <header className={styles.cardHead}>
-        <h2 className={styles.name}>
-          <AppLink href={`/${repo.name}`}>{manifest?.display_name ?? repo.display_name}</AppLink>
-        </h2>
-        <span className={styles.github}>{manifest?.github ?? repo.github}</span>
-      </header>
-
-      {manifest && levels ? (
-        <>
-          <dl className={styles.facts}>
-            <div>
-              <dt>Notes</dt>
-              <dd>{formatInt(totalNotes(manifest))}</dd>
-            </div>
-            <div>
-              <dt>Findings</dt>
-              <dd>{formatInt(manifest.kinds["finding.ranked"] ?? 0)}</dd>
-            </div>
-            <div>
-              <dt>Runs</dt>
-              <dd>{formatInt(manifest.runs.length)}</dd>
-            </div>
-            <div>
-              <dt>Model cost</dt>
-              <dd>{formatCost(manifest.usage.cost_usd)}</dd>
-            </div>
-          </dl>
-          {briefing ? (
-            <div className={styles.first}>
-              <Mascot mood={mood} size={38} still />
-              <p>
-                <span className={styles.firstLabel}>{firstId && firstTitle ? (persona === "newcomer" ? "Know first" : "Fix first") : "Briefing"}</span>
-                {firstId && firstTitle ? (
-                  <AppLink href={findingHref(repo.name, firstId)}>{firstTitle}</AppLink>
-                ) : (
-                  <span className="muted">The briefing names no finding to fix first.</span>
-                )}
-              </p>
-            </div>
-          ) : null}
-          <ul className={styles.levels} aria-label="Notes per level">
-            {levels.map((row) => (
-              <li key={row.level}>
-                <LevelChip level={row.level} />
-                <span className="num">{formatInt(row.total)}</span>
-              </li>
-            ))}
-          </ul>
-          <footer className={styles.cardFoot}>
-            {snapshot ? (
-              <span>
-                {snapshot.label} {shortCommit(snapshot.commit)} of {formatDate(snapshot.date)}
-              </span>
-            ) : (
-              <span>no snapshot</span>
-            )}
-            <AppLink href={`/${repo.name}`}>Open</AppLink>
-          </footer>
-        </>
-      ) : (
-        <p className={styles.pending}>
-          No data yet. Run <code>checky run</code> for this repository.
-        </p>
+    <AppLink
+      href={`/${repo.name}`}
+      className={cn(
+        "group flex min-w-0 flex-col gap-6 rounded-lg bg-card p-5 text-foreground no-underline shadow-card transition-[box-shadow,translate] hover:-translate-y-0.5 hover:text-foreground hover:shadow-lg",
+        "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
       )}
-    </article>
+    >
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex min-w-0 flex-col gap-1 pt-1">
+          <h3 className="truncate text-xl leading-tight font-bold">{repo.displayName}</h3>
+          {repo.slug ? <span className="truncate font-mono text-base text-muted-foreground">{repo.slug}</span> : null}
+        </div>
+        {repo.hasData ? (
+          <div className="flex shrink-0 flex-col items-end">
+            <span className="font-sans text-[40px] leading-none font-bold tabular-nums">{formatInt(repo.ranked)}</span>
+            <span className="mt-1 text-base text-muted-foreground">{repo.ranked === 1 ? "finding" : "findings"}</span>
+          </div>
+        ) : null}
+      </div>
+
+      <p className="mt-auto flex min-w-0 items-center gap-2.5 text-base">
+        {repo.fromBriefing ? (
+          <>
+            <span className="shrink-0 rounded-full bg-secondary px-2.5 py-1 text-sm font-bold text-secondary-foreground">
+              Fix first
+            </span>
+            <span className="truncate">{repo.first}</span>
+          </>
+        ) : (
+          // Without a briefing nothing says what to fix first, so the card does not claim it either.
+          <span className="truncate text-muted-foreground">
+            {repo.first ? `Top finding: ${repo.first}` : repo.hasData ? "Open the overview" : "No data yet. Run checky run for it."}
+          </span>
+        )}
+      </p>
+    </AppLink>
   );
 }
 
@@ -102,30 +95,63 @@ export default async function HomePage(props: PageProps<"/">) {
 
   if (repos.length === 0) {
     return (
-      <div className="stack">
-        <PageHeader title="Repositories" />
-        <EmptyState title="No export found" command="checky run">
-          <p>
-            The dashboard reads <code>index.json</code> from <code>{resultsDir()}</code> and found no repository there. Run the
-            analysis, or set <code>CHECKY_RESULTS_DIR</code> to the folder with the export.
-          </p>
-        </EmptyState>
-      </div>
+      <main className={shellMain}>
+        <div className="flex flex-col gap-6">
+          <PageHeader title="Your repositories" />
+          <EmptyState title="No export found" command="checky run">
+            <p>
+              The dashboard reads <code>index.json</code> from <code>{resultsDir()}</code> and found no repository there. Run the
+              analysis, or set <code>CHECKY_RESULTS_DIR</code> to the folder with the export.
+            </p>
+          </EmptyState>
+        </div>
+      </main>
     );
   }
 
+  const summaries = await Promise.all(repos.map((repo) => summarise(repo, persona)));
+  const heroRepos: HeroRepo[] = summaries.map(({ name, displayName, slug }) => ({ name, displayName, slug }));
+  const count = summaries.length;
+  // The hero select starts on the first repository, so the tiles below start there too.
+  const start = summaries.find((repo) => repo.hasData);
+  const startManifest = start ? await getManifest(start.name) : null;
+
   return (
-    <div className="stack">
-      <PageHeader title="Repositories" meta={<span>{repos.length} on the board</span>} />
-      <MascotCallout
-        mood="calm"
-        text={`Each card says what to ${persona === "newcomer" ? "know" : "fix"} first. Open a finding and follow it down to the lines of code.`}
-      />
-      <div className={styles.cards}>
-        {repos.map((repo) => (
-          <RepoCard key={repo.name} repo={repo} persona={persona} />
-        ))}
+    <main className="min-w-0 pb-16">
+      {/* Continues the header's blue; the search pill below hangs half over its lower edge (pb = half the pill + air). */}
+      <section className="bg-brand text-brand-foreground">
+        <div className={cn(shellContainer, "flex items-center gap-8 pt-9 pb-[84px] sm:pt-12 md:pb-[96px]")}>
+          <div className="flex min-w-0 flex-1 flex-col gap-4 sm:gap-5">
+            <h1 className="text-[32px] leading-tight font-normal tracking-[-0.01em] sm:text-[38px] lg:text-[44px]">What should we fix first?</h1>
+            <p className="text-base leading-relaxed text-brand-foreground/90 sm:text-lg lg:text-[19px]">
+              Checky reads a Git repository and ranks what needs attention.
+              <br className="max-sm:hidden" /> Every statement it makes leads back to the lines of code behind it.
+            </p>
+          </div>
+          {/* The artwork has a transparent background, so it sits straight on the hero colour like Check24's product art. */}
+          <div className="shrink-0 max-sm:hidden">
+            <Mascot mood="waving" size={190} label="Checky" perch />
+          </div>
+        </div>
+      </section>
+
+      <div className={cn(shellContainer, "relative -mt-12 md:-mt-9")}>
+        <HeroSearch repos={heroRepos} action="What do I fix first?" />
       </div>
-    </div>
+
+      <section className={cn(shellContainer, "mt-12 flex flex-col gap-5")} aria-labelledby="repos-heading">
+        <h2 id="repos-heading" className="text-[22px] leading-tight font-semibold sm:text-2xl">
+          {count === 1 ? "One repository, analysed by Checky" : `${formatInt(count)} repositories, analysed by Checky`}
+        </h2>
+        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3 lg:gap-6">
+          {summaries.map((repo) => (
+            <RepoCard key={repo.name} repo={repo} />
+          ))}
+        </div>
+      </section>
+
+      {start ? <ViewTiles repo={start.name} displayName={start.displayName} kinds={startManifest?.kinds ?? {}} /> : null}
+      <HowItWorks />
+    </main>
   );
 }

@@ -1,19 +1,19 @@
-import { Chip } from "@/components/Chip";
+import { Chip, type ChipTone } from "@/components/Chip";
 import { KindChip } from "@/components/KindChip";
 import { LevelChip } from "@/components/LevelChip";
 import { NoteLink } from "@/components/NoteLink";
 import type { Finding } from "@/lib/findings";
 import type { Note } from "@/lib/types";
 
-import styles from "./JudgmentView.module.css";
 import { ModelBlock } from "./ModelBlock";
+import { CodeSpans } from "@/components/CodeSpans";
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 
-const VERDICT_TEXT: Record<string, string> = {
-  confirmed: "confirmed",
-  disputed: "disputed",
-  needs_context: "needs context",
+const VERDICT: Record<string, { label: string; tone: ChipTone }> = {
+  confirmed: { label: "Confirmed", tone: "neutral" },
+  disputed: { label: "Disputed", tone: "danger" },
+  needs_context: { label: "Needs context", tone: "warning" },
 };
 
 interface JudgmentViewProps {
@@ -35,8 +35,8 @@ export function JudgmentView({ repo, finding, detail = false, notes }: JudgmentV
   if (!judgment) {
     const rejected = finding.rejectedJudgment;
     return (
-      <div className={styles.none}>
-        <span className={styles.noneTitle}>{rejected ? "Judgment rejected" : "No judgment"}</span>
+      <div className="flex flex-col items-start gap-1 rounded-md border border-dashed border-border px-3 py-2.5 text-[13px] text-muted-foreground">
+        <span className="font-medium text-foreground">{rejected ? "Judgment rejected" : "No judgment"}</span>
         <p>
           {rejected
             ? "The model wrote a judgment, and the write gate refused it. The finding stays with its measurements."
@@ -55,10 +55,11 @@ export function JudgmentView({ repo, finding, detail = false, notes }: JudgmentV
   const evidence = (Array.isArray(payload.evidence) ? payload.evidence : []).filter(
     (item): item is Record<string, unknown> => typeof item === "object" && item !== null,
   );
-  const parts: { label: string; tag: string; value: string }[] = [
-    { label: "Claim", tag: "interpretation", value: text(payload.claim) },
-    { label: "Impact", tag: "interpretation", value: text(payload.impact) },
-    { label: "Action", tag: "proposal", value: text(payload.action) },
+  const verdictEntry = verdict ? (VERDICT[verdict] ?? { label: verdict, tone: "neutral" as const }) : null;
+  const parts: { label: string; value: string }[] = [
+    { label: "Claim", value: text(payload.claim) },
+    { label: "Impact", value: text(payload.impact) },
+    { label: "Action", value: text(payload.action) },
   ].filter((part) => part.value.length > 0);
 
   return (
@@ -68,8 +69,8 @@ export function JudgmentView({ repo, finding, detail = false, notes }: JudgmentV
       model={text(payload.model) || null}
       aside={
         <>
-          {verdict ? <Chip tone={verdict === "disputed" ? "out" : "llm"}>verdict: {VERDICT_TEXT[verdict] ?? verdict}</Chip> : null}
-          {confidence ? <Chip tone="llm">confidence: {confidence}</Chip> : null}
+          {verdictEntry ? <Chip tone={verdictEntry.tone}>{verdictEntry.label}</Chip> : null}
+          {confidence ? <span className="text-xs text-muted-foreground">confidence {confidence}</span> : null}
         </>
       }
     >
@@ -78,38 +79,37 @@ export function JudgmentView({ repo, finding, detail = false, notes }: JudgmentV
           {judgment.summary}
         </NoteLink>
       ) : (
-        <dl className={styles.parts}>
+        <div className="flex max-w-[86ch] flex-col gap-3">
           {parts.map((part) => (
-            <div key={part.label} className={styles.part}>
-              <dt>
-                {part.label}
-                <span className={styles.tag}>{part.tag}</span>
-              </dt>
-              <dd>{part.value}</dd>
+            <div key={part.label} className="flex flex-col gap-0.5">
+              <span className="text-xs font-semibold text-muted-foreground">{part.label}</span>
+              <p className="leading-relaxed [overflow-wrap:anywhere]">
+                <CodeSpans text={part.value} />
+              </p>
             </div>
           ))}
-        </dl>
+        </div>
       )}
 
       {verdict === "disputed" ? (
-        <p className={styles.remark}>The model disputes the finding. The rank stays: no model takes part in the order.</p>
+        <p className="text-[12.5px] text-muted-foreground">The model disputes the finding. The rank stays: no model takes part in the order.</p>
       ) : null}
-      {verdict === "needs_context" ? <p className={styles.remark}>The model could not decide from the evidence it was given.</p> : null}
+      {verdict === "needs_context" ? <p className="text-[12.5px] text-muted-foreground">The model could not decide from the evidence it was given.</p> : null}
 
       {detail ? (
-        <div className={styles.evidence}>
-          <span className={styles.evidenceTitle}>Cited evidence</span>
+        <div className="flex flex-col gap-1.5 border-t border-llm-strong/25 pt-2">
+          <span className="text-xs font-semibold text-foreground">Cited evidence</span>
           {evidence.length === 0 ? (
-            <p className={styles.remark}>The judgment cites no note.</p>
+            <p className="text-[12.5px] text-muted-foreground">The judgment cites no note.</p>
           ) : (
-            <ul className={styles.cites}>
+            <ul className="m-0 flex list-none flex-col gap-2 p-0">
               {evidence.map((item, index) => {
                 const id = text(item.note);
                 const cited = notes?.get(id);
                 const quote = text(item.quote);
                 return (
-                  <li key={`${id}:${index}`} className={styles.cite}>
-                    <span className="row">
+                  <li key={`${id}:${index}`} className="flex min-w-0 flex-col gap-1">
+                    <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
                       {cited ? (
                         <>
                           <LevelChip level={cited.level} />
@@ -121,11 +121,11 @@ export function JudgmentView({ repo, finding, detail = false, notes }: JudgmentV
                           {cited?.summary || id}
                         </NoteLink>
                       ) : (
-                        <span className="faint">no note id</span>
+                        <span className="text-faint">no note id</span>
                       )}
                     </span>
                     {quote ? (
-                      <blockquote className={styles.quote} title="Quote from the cited note, checked word for word by the write gate">
+                      <blockquote className="m-0 overflow-x-auto rounded-sm bg-code-bg px-2.5 py-1.5 font-mono text-xs whitespace-pre text-code-fg" title="Quote from the cited note, checked word for word by the write gate">
                         {quote}
                       </blockquote>
                     ) : null}
@@ -137,8 +137,8 @@ export function JudgmentView({ repo, finding, detail = false, notes }: JudgmentV
         </div>
       ) : null}
 
-      <div className={styles.foot}>
-        <NoteLink repo={repo} id={judgment.id} className={styles.link}>
+      <div className="flex justify-end">
+        <NoteLink repo={repo} id={judgment.id} className="text-xs text-primary no-underline hover:underline">
           Open the judgment note
         </NoteLink>
       </div>

@@ -1,7 +1,7 @@
 # 0056. Limits of the model thinkers are repo limits and part of the fingerprint
 
 ## Status
-Accepted. Refined by 0151.
+Accepted. Refined by 0151 and 0266.
 
 ## Date
 2026-11-28

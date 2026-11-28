@@ -1,10 +1,8 @@
 import { NoteLink } from "@/components/NoteLink";
 import type { DiffScope } from "@/lib/diffGraph";
-import { buildDiffGraph, listPairs, pickPair } from "@/lib/drift";
+import { buildDiffGraph, listAllPairs, listPairs, pickPair } from "@/lib/drift";
 
 import { DiffGraphCanvas } from "./DiffGraphCanvas";
-import styles from "./DiffGraph.module.css";
-import shared from "./views.module.css";
 
 interface DiffGraphProps {
   repo: string;
@@ -16,33 +14,35 @@ interface DiffGraphProps {
   scope?: DiffScope;
   /** Name of the search param that switches the scope. Without it the switch is not shown. */
   scopeParam?: string;
+  /** Also resolve `pair` among the light steps between neighbouring snapshots, not only the key pairs. */
+  withLight?: boolean;
 }
 
 /**
  * The module graph of the later snapshot with what changed since the earlier one.
  * The server computes the model from module edges and drift items; the browser only draws it.
  */
-export async function DiffGraph({ repo, pair, frame, scope, scopeParam }: DiffGraphProps) {
-  const pairs = await listPairs(repo);
+export async function DiffGraph({ repo, pair, frame, scope, scopeParam, withLight = false }: DiffGraphProps) {
+  const pairs = await (withLight ? listAllPairs(repo) : listPairs(repo));
   const chosen = frame ? pairs.find((entry) => entry.frame === frame) : pickPair(pairs, pair);
   if (!chosen) {
-    return <p className={shared.emptyBlock}>{frame ? "The graph of the recorded pair is no longer in the export." : "The export holds no pair of snapshots, so there is nothing to compare."}</p>;
+    return <p className="rounded-lg bg-muted px-4 py-3 text-[13px] text-muted-foreground">{frame ? "The graph of the recorded pair is no longer in the export." : "The export holds no pair of snapshots, so there is nothing to compare."}</p>;
   }
 
   const model = await buildDiffGraph(repo, chosen, scope);
   if (!model || model.totals.modules === 0) {
-    return <p className={shared.emptyBlock}>The export holds neither a dependency graph nor a drift item for the pair {chosen.label}.</p>;
+    return <p className="rounded-lg bg-muted px-4 py-3 text-[13px] text-muted-foreground">The export holds neither a dependency graph nor a drift item for the pair {chosen.label}.</p>;
   }
 
   return (
-    <div className={styles.diff}>
+    <div className="flex min-w-0 flex-col gap-2">
       {!frame && pair && pair !== chosen.label ? (
-        <p className={styles.basis}>
+        <p className="text-xs text-muted-foreground">
           The pair {pair} is not in the export. This is {chosen.label}.
         </p>
       ) : null}
       <DiffGraphCanvas repo={repo} model={model} scopeParam={scopeParam} />
-      <p className={styles.basis}>
+      <p className="text-xs text-muted-foreground">
         {model.basis === "graphs" ? (
           <>
             Compared:{" "}

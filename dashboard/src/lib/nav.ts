@@ -4,32 +4,41 @@
 export interface NavItem {
   id: string;
   label: string;
+  icon: NavIconId;
   /** Path below "/<repo>". The empty string is the repo start page. */
   path: string;
   /** Kinds of which at least one must exist. null: the link is always shown. */
   requires: readonly string[] | null;
   /** Label used while the required kinds are missing. Without it the link is hidden. */
   labelWithoutData?: string;
+  /** Drawn as the search field in the first header row instead of a chip in the second. */
+  search?: true;
 }
 
+/**
+ * Serializable icon id. The component behind it lives in MainNav (a client
+ * component), so this file stays importable from server and client code alike.
+ */
+export type NavIconId = "briefing" | "findings" | "drift" | "map" | "adrs" | "ask" | "topics" | "bonus" | "runs";
+
 export const NAV: readonly NavItem[] = [
-  { id: "briefing", label: "Briefing", path: "", requires: ["briefing"], labelWithoutData: "Overview" },
-  { id: "map", label: "Map", path: "/map", requires: ["code.dependency_graph"] },
-  { id: "findings", label: "Findings", path: "/findings", requires: ["finding.ranked"] },
-  { id: "drift", label: "Drift", path: "/drift", requires: ["drift.item"] },
-  { id: "adrs", label: "Decisions", path: "/adrs", requires: ["adr"] },
-  { id: "ask", label: "Ask", path: "/ask", requires: ["answer", "finding.ranked"] },
-  { id: "bonus", label: "Before/after March 2025", path: "/bonus", requires: ["cohort.report"] },
-  { id: "topics", label: "Topics", path: "/topics", requires: ["topic"] },
-  { id: "runs", label: "Runs and cost", path: "/runs", requires: null },
+  { id: "briefing", icon: "briefing", label: "Briefing", path: "", requires: ["briefing"], labelWithoutData: "Overview" },
+  { id: "findings", icon: "findings", label: "Findings", path: "/findings", requires: ["finding.ranked"] },
+  { id: "drift", icon: "drift", label: "Drift", path: "/drift", requires: ["drift.item"] },
+  { id: "map", icon: "map", label: "Map", path: "/map", requires: ["code.dependency_graph"] },
+  { id: "adrs", icon: "adrs", label: "Decisions", path: "/adrs", requires: ["adr"] },
+  { id: "ask", icon: "ask", label: "Ask", path: "/ask", requires: ["answer", "finding.ranked"], search: true },
+  { id: "topics", icon: "topics", label: "Topics", path: "/topics", requires: ["topic"] },
+  { id: "bonus", icon: "bonus", label: "Before/after March 2025", path: "/bonus", requires: ["cohort.report"] },
+  { id: "runs", icon: "runs", label: "Runs and cost", path: "/runs", requires: null },
 ];
 
 export interface NavLink {
   id: string;
   label: string;
+  icon: NavIconId;
   href: string;
-  /** Number of notes of the kind behind the link. null when the link stands for no single kind. */
-  count: number | null;
+  search: boolean;
 }
 
 /** Links for one repo, filtered by the kinds in its manifest. */
@@ -37,16 +46,20 @@ export function navFor(repo: string, kinds: Record<string, number>): NavLink[] {
   const links: NavLink[] = [];
   for (const item of NAV) {
     const href = `/${repo}${item.path}`;
-    if (item.requires === null) {
-      links.push({ id: item.id, label: item.label, href, count: null });
-      continue;
-    }
-    const count = item.requires.reduce((sum, kind) => sum + (kinds[kind] ?? 0), 0);
-    if (count > 0) {
-      links.push({ id: item.id, label: item.label, href, count: item.requires.length === 1 ? count : null });
+    const base = { id: item.id, icon: item.icon, href, search: item.search === true };
+    if (item.requires === null || item.requires.some((kind) => (kinds[kind] ?? 0) > 0)) {
+      links.push({ ...base, label: item.label });
     } else if (item.labelWithoutData) {
-      links.push({ id: item.id, label: item.labelWithoutData, href, count: null });
+      links.push({ ...base, label: item.labelWithoutData });
     }
   }
   return links;
+}
+
+/**
+ * Whether a nav link is the current page. The repo start page matches only
+ * itself; every other link also matches the pages below it.
+ */
+export function isNavActive(pathname: string, root: string, href: string): boolean {
+  return href === root ? pathname === root : pathname === href || pathname.startsWith(`${href}/`);
 }

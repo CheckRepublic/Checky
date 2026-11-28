@@ -9,7 +9,7 @@ from checky.views import validate_view
 from conftest import requires
 from tests.thinkers.stage2_support import config, frame_key, metric, ranking, run_stage2
 
-PERSONAS = ("architect", "cto", "developer", "newcomer")
+PERSONAS = ("cto", "engineer")
 SETTINGS = load_ranking()["briefing"]
 
 
@@ -46,17 +46,8 @@ def test_fix_first_follows_the_ranking_and_the_persona(shop_board):
 
     assert [(f["rank"], f["ranked"], f["finding"], f["title"]) for f in fix_first("cto")] == [
         (n.payload["rank"], n.id, n.payload["finding"], n.payload["title"]) for n in ranked[:5]]
-    assert [f["ranked"] for f in fix_first("developer")] == [n.id for n in ranked[:10]]
-    # the newcomer gets the three top hotspots
-    hotspots = [n for n in ranked if n.payload["detector"] == "hotspot"]
-    assert [f["ranked"] for f in fix_first("newcomer")] == [n.id for n in hotspots[:3]] and len(hotspots) >= 3
-    # the architect gets cycles, rule violations and unstable dependencies first, then the rest, each in rank order
-    first = ("rule_violation", "cycle.module", "cycle.file", "unstable_dependency")
-    focus = [n for n in ranked if n.payload["detector"] in first]
-    rest = [n for n in ranked if n.payload["detector"] not in first]
-    assert [f["ranked"] for f in fix_first("architect")] == [n.id for n in (focus + rest)[:10]]
-    assert [f["rank"] for f in fix_first("architect")][:len(focus)] == sorted(n.payload["rank"] for n in focus)
-    assert len(focus) >= 2 and fix_first("architect")[len(focus)]["rank"] < fix_first("architect")[len(focus) - 1]["rank"]
+    # the engineer gets the same order, with more places
+    assert [f["ranked"] for f in fix_first("engineer")] == [n.id for n in ranked[:10]] and len(ranked) > 5
     # a finding that only says a source is missing is never something to fix first
     not_analysed = {n.id for n in ranking(board, runner, "head") if n.payload["analysis_status"] != "analysed"}
     assert not_analysed and not any(f["ranked"] in not_analysed for p in PERSONAS for f in fix_first(p))
@@ -69,36 +60,33 @@ def test_fix_first_takes_at_most_three_findings_of_one_detector():
     hub = ranked_note(11, "hub", "hub:a")
     ranked = [*hotspots, cycle, *more, hub, ranked_note(12, "hotspot", "hotspot:h")]
 
-    def ranks(persona, top_n, limit):
-        chosen, passed = BriefingPersona._choose(persona, ranked, top_n, limit)
+    def ranks(top_n, limit):
+        chosen, passed = BriefingPersona._choose(ranked, top_n, limit)
         return [n.payload["rank"] for n in chosen], passed
 
     # three hotspots, then the next findings of other detectors. The six hotspots in between were passed over,
     # the hotspot behind the last finding taken was not
-    assert ranks("cto", 5, 3) == ([1, 2, 3, 8, 11], {"hotspot": 6})
-    assert ranks("cto", 4, 3) == ([1, 2, 3, 8], {"hotspot": 4})
-    assert ranks("cto", 3, 3) == ([1, 2, 3], {})
+    assert ranks(5, 3) == ([1, 2, 3, 8, 11], {"hotspot": 6})
+    assert ranks(4, 3) == ([1, 2, 3, 8], {"hotspot": 4})
+    assert ranks(3, 3) == ([1, 2, 3], {})
     # the list does not fill: every finding left out was passed over
-    assert ranks("developer", 10, 3) == ([1, 2, 3, 8, 11], {"hotspot": 7})
-    assert ranks("developer", 10, 0) == ([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], {})  # 0: no limit
-    # the architect: cycles first, then the rest with the limit. The newcomer: hotspots only, no limit
-    assert ranks("architect", 5, 2) == ([8, 1, 2, 11], {"hotspot": 8})
-    assert ranks("newcomer", 5, 3) == ([1, 2, 3, 4, 5], {})
+    assert ranks(10, 3) == ([1, 2, 3, 8, 11], {"hotspot": 7})
+    assert ranks(10, 0) == ([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], {})  # 0: no limit
 
 
 def test_the_limit_per_detector_comes_from_the_ranking_file_and_leaves_the_ranking_alone(shop, shop_board, tmp_path):
     full, full_runner = shop_board
     board, runner = run_stage2(config(shop, ranking={"briefing": {"max_per_detector": 1}}), tmp_path / "b.sqlite")
     ranked = [n for n in ranking(board, runner, "head") if n.payload["analysis_status"] == "analysed"]
-    developer = briefings(board, runner, "head")["developer"].payload
+    engineer = briefings(board, runner, "head")["engineer"].payload
     detectors = [n.payload["detector"] for n in ranked]
     first_of_each = [n.id for i, n in enumerate(ranked) if n.payload["detector"] not in detectors[:i]]
-    assert [f["ranked"] for f in developer["fix_first"]] == first_of_each[:10] and developer["max_per_detector"] == 1
+    assert [f["ranked"] for f in engineer["fix_first"]] == first_of_each[:10] and engineer["max_per_detector"] == 1
     # fewer detectors than places: the list does not fill, so every other finding of a detector was passed over
-    assert len(developer["fix_first"]) == len(set(detectors)) < 10
+    assert len(engineer["fix_first"]) == len(set(detectors)) < 10
     passed = {d: detectors.count(d) - 1 for d in sorted(set(detectors)) if detectors.count(d) > 1}
-    assert developer["passed_over"] == passed and passed["hotspot"] == 2
-    assert [f["rank"] for f in developer["fix_first"]] == sorted(f["rank"] for f in developer["fix_first"])
+    assert engineer["passed_over"] == passed and passed["hotspot"] == 2
+    assert [f["rank"] for f in engineer["fix_first"]] == sorted(f["rank"] for f in engineer["fix_first"])
     # the default of three passes nothing over on the example, and says so
     default = briefings(full, full_runner, "head")["cto"].payload
     assert (default["max_per_detector"], default["passed_over"]) == (3, {})
@@ -109,7 +97,7 @@ def test_a_judgment_is_linked_when_one_exists(shop_board):
     board, runner = shop_board
     judged = {n.payload["finding"]: n.id for n in board.notes("judgment", frames=[frame_key(runner, "head")])}
     assert judged
-    for item in briefings(board, runner, "head")["developer"].payload["fix_first"]:
+    for item in briefings(board, runner, "head")["engineer"].payload["fix_first"]:
         assert item["judgment"] == judged.get(item["finding"])
     assert any(item["judgment"] for item in briefings(board, runner, "head")["cto"].payload["fix_first"])
     assert all(item["judgment"] is None for item in briefings(board, runner, "t0")["cto"].payload["fix_first"])
@@ -201,11 +189,12 @@ def test_the_view_is_valid_and_points_at_the_first_finding(shop_board):
             assert validate_view(view, board, runner.frames) == [], (label, persona)
             components = [block["component"] for block in view["blocks"]]
             ids = [item["ranked"] for item in note.payload["fix_first"]]
-            assert components == (["ModuleMap"] if persona == "newcomer" else []) + ["MascotCallout", "FindingList"]
+            assert components == (["ModuleMap"] if persona == "engineer" else []) + ["MascotCallout", "FindingList"]
             assert view["blocks"][-2] == {"component": "MascotCallout", "note": ids[0]}
             assert view["blocks"][-1] == {"component": "FindingList", "notes": ids}
-            if persona == "newcomer":
-                assert view["blocks"][0]["snapshot"] == label and view["blocks"][0]["highlight"]
+            if persona == "engineer":  # the map marks the modules of the findings listed
+                named = {s["ref"] for n in board.get_many(ids) for s in n.subject if s["type"] == "module"}
+                assert view["blocks"][0] == {"component": "ModuleMap", "snapshot": label, "highlight": sorted(named)}
 
 
 def test_sources_are_the_persona_and_the_ranked_notes_shown(shop_board):
@@ -229,16 +218,12 @@ def test_the_briefing_exists_without_a_model(shop, tmp_path):
     board.close()
 
 
-def test_newcomer_with_no_hotspots_has_no_fallback_findings(shop, tmp_path):
-    cfg = config(shop, ranking={"thresholds": {"hotspot_percentile": 1}})
-    # The earlier snapshot precedes the history window but still has structural findings.
-    cfg.history_since = "2026-01-01"
-    board, runner = run_stage2(cfg, tmp_path / "b.sqlite")
-    newcomer = briefings(board, runner, "t0")["newcomer"].payload
-    assert newcomer["findings"] > 0 and newcomer["fix_first"] == []
-    assert newcomer["headline"] == "No hotspots at t0."
-    assert newcomer["view"]["blocks"][-1] == {"component": "Text", "text": "No hotspots at this snapshot."}
-    board.close()
+def test_the_headline_of_the_engineer_counts_the_red_modules(shop_board):
+    board, runner = shop_board
+    engineer = briefings(board, runner, "head")["engineer"].payload
+    red = sum(1 for item in engineer["module_lights"] if item["light"] == "red")
+    assert red == 3 and engineer["headline"].startswith(f"{engineer['findings']} findings at head")
+    assert engineer["headline"].endswith(f", 3 modules are red; start with: {engineer['fix_first'][0]['title']}.")
 
 
 def test_rule_and_two_module_cycle_are_red_in_a_six_module_repo():
@@ -269,3 +254,58 @@ def test_trend_stops_at_current_snapshot_when_timestamps_match(shop_config, tmp_
     assert first["after"] == first["series"][0]["value"]
     assert [point["label"] for point in last["series"]] == ["t0", "head"]
     board.close()
+
+
+def test_a_snapshot_whose_detectors_found_nothing_gets_a_calm_briefing(shop_config, board):
+    """docs/adr/0246: "the detectors ran and found nothing" gets a calm briefing; "they did not run" gets none."""
+    from checky.runner.manifest import Thinker
+    from tests.thinkers.model_stubs import frame_key as key_of
+    from tests.thinkers.model_stubs import root_note, run_thinkers
+
+    class Feed(Thinker):
+        id, type, level, stage, frame = "t.feed", "feeder", 0, 1, "snapshot"
+        produces = ("module.map", "persona", "metric.value")
+
+        def run(self, ctx):
+            root = ctx.emit(root_note())
+            ctx.emit(ctx.note("persona", "The CTO", [subject("persona", "cto")],
+                              {"persona_id": "cto", "title": "CTO", "implicit_question": "What needs attention?"},
+                              valid_from="2025-01-01T00:00:00Z"), sources=[root])
+            ctx.emit(ctx.note("metric.value", "billing has 2 files", [subject("module", "billing")],
+                              {"metric": "module.files", "scope": "module", "value": 2, "unit": "files"}), sources=[root])
+
+    class Structure(Thinker):  # the structure detector, finding nothing
+        id, type, level, stage, frame = "detector.structure", "deterministic", 1, 2, "snapshot"
+        produces = ("finding.candidate",)
+
+        def run(self, ctx):
+            pass
+
+    runner = run_thinkers(shop_config, board, [Feed(), BriefingPersona()])
+    assert not board.notes("briefing")  # the detectors did not run: no briefing, the start page shows the overview
+    runner = run_thinkers(shop_config, board, [Feed(), Structure(), BriefingPersona()])
+    head = board.notes("briefing", frames=[key_of(runner, "head")])
+    assert len(head) == 1
+    payload = head[0].payload
+    assert payload["mood"] == "calm" and payload["fix_first"] == [] and payload["findings"] == 0
+    assert payload["detectors"]["detector.structure"] is True and payload["detectors"]["detector.rules"] is False
+    assert "Not checked here: " in payload["mood_reason"] and "detector.rules" in payload["mood_reason"]
+    assert payload["view"]["blocks"][-1] == {"component": "Text", "text": "No findings at this snapshot."}
+
+
+def test_a_cap_of_detector_rules_holds_per_rule():
+    """docs/adr/0246: two rules with one violation each at a cap of 2 dropped nothing."""
+    from collections import Counter
+
+    from checky.thinkers.rank_score import Earlier, _below_cap, _cap_group
+
+    def violation(rule):
+        return Note(kind="finding.candidate", summary=rule, subject=[subject("repo", "shop")], valid_from="2025-01-01",
+                    payload={"detector": "rule_violation", "details": {"rule_id": rule}})
+
+    before = [violation("a"), violation("b")]
+    earlier = Earlier(None, set(), set(), Counter(_cap_group(n) for n in before), {"rule_violation": 2}, set())
+    assert _below_cap(earlier, violation("c")) and _below_cap(earlier, violation("a"))
+    full = Earlier(None, set(), set(), Counter(_cap_group(n) for n in before + [violation("a")]),
+                   {"rule_violation": 2}, set())
+    assert not _below_cap(full, violation("a")) and _below_cap(full, violation("b"))

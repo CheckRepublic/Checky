@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 
 // The login page. The proxy lets nothing but /login through before a login (docs/adr/0228), so the page
-// carries everything it shows: fonts, Checky's drawings and the favicon are data URIs, style and script
+// carries everything it shows: fonts, the brand assets and mascot drawings are data URIs, style and script
 // are inline. The files are read once when the module loads. A missing file costs the font or the
 // drawing, never the login itself.
 
@@ -23,14 +23,11 @@ function dataUri(file: string, type: string): string {
 
 const SVG = "image/svg+xml";
 const MOOD_SRC = Object.fromEntries(MOODS.map((mood) => [mood, dataUri(`public/checky/a/${mood}.svg`, SVG)])) as Record<Mood, string>;
-const ICON = dataUri("public/checky/a/still/calm.svg", SVG);
-const FONT_400 = dataUri("src/fonts/ibm-plex-sans-latin-400-normal.woff2", "font/woff2");
-const FONT_700 = dataUri("src/fonts/ibm-plex-sans-latin-700-normal.woff2", "font/woff2");
-
-const fontFaces = [
-  FONT_400 && `@font-face{font-family:Plex;src:url(${FONT_400}) format("woff2");font-weight:400;font-display:swap}`,
-  FONT_700 && `@font-face{font-family:Plex;src:url(${FONT_700}) format("woff2");font-weight:700;font-display:swap}`,
-].join("");
+const LOGO = dataUri("public/checky/logo-white.svg", SVG);
+const ICON = dataUri("public/checky/logo-icon.svg", SVG);
+// The app's font (src/app/layout.tsx). One variable file covers every weight.
+const INTER = dataUri("src/fonts/inter-latin-variable.woff2", "font/woff2");
+const fontFaces = INTER ? `@font-face{font-family:Inter;src:url(${INTER}) format("woff2");font-weight:100 900;font-display:swap}` : "";
 
 /** What Checky says in its bubble, per mood. Decoration: the form says the same for screen readers. */
 const SAYS: Record<Mood, string> = {
@@ -43,63 +40,72 @@ const SAYS: Record<Mood, string> = {
   confused: "Hm? Try again.",
 };
 
-// The app's tokens (src/app/globals.css), light and dark.
+// Copied from src/app/globals.css. DARK has no --cta: the yellow is the same in both themes.
+const LIGHT = `--brand:#022d94;--card:#fff;--fg:#181818;--muted:#666;--border:#dcdcdc;--hover:#fafafa;
+--ring:#0563c1;--bad:#c82d2d;--bad-bg:#fcdede;--cta:#ffbb1c;--on-cta:#181818`;
+const DARK = `--brand:#0b2470;--card:#161e2e;--fg:#e8eaef;--muted:#a3adbf;--border:#2b3650;--hover:#1d2739;
+--ring:#5aa2ff;--bad:#ff7b7b;--bad-bg:#3d1717`;
+
+// The dashboard keeps the theme choice in localStorage under "theme" (next-themes). The page is on the
+// same origin, so it reads that choice before the first paint. Without the script it follows the system.
+const THEME_SCRIPT = `try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.classList.add(t)}catch(e){}`;
+
 const TOKENS = `
-:root{color-scheme:light dark;--bg:#eef2f7;--panel:#fff;--line:#cbd5e1;--fg:#0f172a;--muted:#475569;
---det:#0369a1;--out:#be123c;--on-det:#fff;--glow:rgba(3,105,161,.14)}
-@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--panel:#111a2e;--line:#334155;--fg:#e2e8f0;--muted:#a3b1c6;
---det:#38bdf8;--out:#fb7185;--on-det:#06121f;--glow:rgba(56,189,248,.16)}}`;
+:root{color-scheme:light;${LIGHT}}
+html.dark{color-scheme:dark;${DARK}}
+@media (prefers-color-scheme:dark){html:not(.light){color-scheme:dark;${DARK}}}`;
 
 const BASE = `
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;min-height:100vh;min-height:100dvh;background:var(--bg);color:var(--fg);font:16px/1.5 Plex,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:hidden}
-::selection{background:var(--det);color:var(--on-det)}
-.form{display:grid;gap:8px}
-.form label{font-size:14px;font-weight:700}
-.field{position:relative}
-.field input{width:100%;height:48px;padding:0 52px 0 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);font:inherit;caret-color:var(--det);transition:border-color .15s,box-shadow .15s}
-.field input:hover{border-color:var(--muted)}
-.field input:focus{outline:none;border-color:var(--det);box-shadow:0 0 0 4px var(--glow)}
-.field input[aria-invalid=true]{border-color:var(--out)}
-.peek{position:absolute;top:2px;right:2px;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:8px;background:none;color:var(--muted);cursor:pointer}
-.peek:hover{color:var(--fg)}
-.peek:focus-visible,.go:focus-visible{outline:2px solid var(--det);outline-offset:2px}
+body{margin:0;min-height:100vh;min-height:100dvh;background:var(--brand);color:#fff;font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:hidden}
+::selection{background:var(--cta);color:var(--on-cta)}
+.form{display:grid;gap:12px;width:100%;max-width:640px}
+.bar{display:flex;flex-direction:column;overflow:hidden;border:3px solid var(--cta);border-radius:24px;background:var(--card);color:var(--fg);box-shadow:0 10px 15px -3px rgba(0,0,0,.12),0 4px 6px -4px rgba(0,0,0,.12)}
+.field{position:relative;display:flex;align-items:center;gap:12px;height:68px;padding:0 4px 0 16px;cursor:text;transition:background-color .15s}
+.field:hover,.field:focus-within{background:var(--hover)}
+.field:focus-within{box-shadow:inset 0 0 0 2px var(--ring)}
+.field .key{width:20px;height:20px;flex:none;color:var(--muted)}
+.field input{flex:1;width:100%;min-width:0;height:44px;padding:0;border:0;background:none;color:var(--fg);font:inherit;font-size:16px;line-height:normal;caret-color:var(--fg);outline:none}
+.field input::placeholder{color:var(--muted);opacity:1;line-height:normal}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.peek{flex:none;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:999px;background:none;color:var(--muted);cursor:pointer}
+.peek:hover{color:var(--fg);background:var(--card)}
+.peek:focus-visible,.go:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
 .peek svg{width:20px;height:20px}.peek .off{display:none}.peek[aria-pressed=true] .on{display:none}.peek[aria-pressed=true] .off{display:block}
-.go{margin-top:8px;height:48px;border:0;border-radius:10px;background:var(--det);color:var(--on-det);font:inherit;font-weight:700;cursor:pointer;transition:transform .15s cubic-bezier(.2,.8,.2,1),filter .15s}
-.go:hover{filter:brightness(1.08)}.go:active{transform:translateY(1px) scale(.99)}
+.go{margin:4px 12px 12px;height:50px;padding:0 28px;border:0;border-radius:999px;background:var(--cta);color:var(--on-cta);font:inherit;font-size:18px;cursor:pointer;transition:transform .15s cubic-bezier(.2,.8,.2,1),filter .15s}
+.go:hover{filter:brightness(.95)}.go:active{transform:translateY(1px) scale(.99)}
 .go[aria-busy=true]{cursor:progress;filter:saturate(.6)}
-.error{margin:4px 0 0;color:var(--out);font-size:14px;font-weight:700}
+.error{justify-self:start;margin:0;padding:6px 14px;border-radius:999px;background:var(--bad-bg);color:var(--bad);font-size:14px;font-weight:600}
+@media (min-width:768px){
+.bar{flex-direction:row;align-items:center;height:66px;padding:4px;border-radius:999px}
+.field{flex:1;gap:14px;height:100%;padding:0 8px 0 24px;border-radius:999px}
+.field input{font-size:17px}
+.go{margin:0;min-width:180px}}
 .walker{position:absolute;left:0;bottom:100%;width:var(--ck);height:var(--ck);margin-bottom:calc(var(--ck) * -.06);pointer-events:none;will-change:transform;z-index:2}
 .walker img{display:block;width:100%;height:100%;transition:transform .2s}
 .walker.left img{transform:scaleX(-1)}
-.bubble{position:absolute;letter-spacing:0;line-height:1.4;left:calc(100% - var(--ck) * .1);bottom:calc(var(--ck) * .62);white-space:nowrap;padding:6px 12px;border:1px solid var(--line);border-radius:14px 14px 14px 4px;background:var(--panel);color:var(--fg);font-size:13px;font-weight:700;box-shadow:0 6px 18px -8px rgba(2,6,23,.45);transition:opacity .2s}
+.bubble{position:absolute;letter-spacing:0;line-height:1.4;left:calc(100% - var(--ck) * .1);bottom:calc(var(--ck) * .62);white-space:nowrap;padding:6px 12px;border:1px solid var(--border);border-radius:14px 14px 14px 4px;background:var(--card);color:var(--fg);font-size:13px;font-weight:600;box-shadow:0 6px 18px -8px rgba(2,6,23,.45);transition:opacity .2s}
 .walker.bl .bubble{left:auto;right:calc(100% - var(--ck) * .1);border-radius:14px 14px 4px 14px}
 .bubble:empty{opacity:0}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}`;
 
-// The name as big as the screen allows, Checky walking on top of its letters.
+// The name as big as the screen allows, Checky walking on top of its letters, on the brand blue of the home hero.
 const PAGE_CSS = `
-.page{--ck:clamp(72px,11vw,140px);min-height:100vh;min-height:100dvh;display:grid;align-content:center;justify-items:center;gap:40px;padding:120px 16px 64px;position:relative;isolation:isolate;overflow:hidden}
-.page::before{content:"";position:absolute;inset:0;z-index:-1;background-image:radial-gradient(var(--line) 1.2px,transparent 1.2px);background-size:28px 28px;-webkit-mask:radial-gradient(70% 60% at 50% 45%,#000,transparent);mask:radial-gradient(70% 60% at 50% 45%,#000,transparent);opacity:.8}
-.page::after{content:"";position:absolute;left:50%;top:38%;width:min(900px,120vw);aspect-ratio:2;transform:translate(-50%,-50%);z-index:-1;background:radial-gradient(closest-side,var(--glow),transparent);filter:blur(10px)}
-.word{position:relative;margin:0;font-weight:700;font-size:clamp(64px,19vw,232px);line-height:1;letter-spacing:-.05em;text-box:trim-both cap alphabetic}
-.word b{color:var(--det)}
+.page{--ck:clamp(72px,11vw,140px);min-height:100vh;min-height:100dvh;display:grid;grid-template-columns:minmax(0,1fr);align-content:center;justify-items:center;gap:40px;padding:120px 16px 64px;position:relative;isolation:isolate;overflow:hidden}
+.page::before{content:"";position:absolute;inset:0;z-index:-1;background-image:radial-gradient(rgba(255,255,255,.16) 1.2px,transparent 1.2px);background-size:28px 28px;-webkit-mask:radial-gradient(70% 60% at 50% 45%,#000,transparent);mask:radial-gradient(70% 60% at 50% 45%,#000,transparent)}
+.page::after{content:"";position:absolute;left:50%;top:38%;width:min(900px,120vw);aspect-ratio:2;transform:translate(-50%,-50%);z-index:-1;background:radial-gradient(closest-side,rgba(255,255,255,.1),transparent);filter:blur(10px)}
+.word{position:relative;width:min(760px,100%);margin:0;color:#fff;text-align:center}
+.word .logo{display:block;width:100%;height:auto}
 .word .track{position:absolute;left:0;right:0;top:0;height:0}
-.sub{margin:-12px 0 0;color:var(--muted);font-size:18px;text-align:center;text-wrap:balance}
-.row{width:100%;max-width:520px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 24px 60px -28px rgba(2,6,23,.55)}
-.row .form{grid-template-columns:1fr auto;column-gap:10px}
-.row .form label{grid-column:1/-1}
-.row .go{margin-top:0;padding:0 22px}
-.row .error{grid-column:1/-1;order:1}
-@media (max-width:480px){.row .form{grid-template-columns:1fr}.row .go{margin-top:8px}.row .error{order:0}}`;
+.sub{margin:-12px 0 0;color:rgba(255,255,255,.9);font-size:18px;text-align:center;text-wrap:balance}`;
 
 function pageBody(form: string): string {
+  const wordmark = LOGO ? `<img class="logo" src="${LOGO}" width="1903" height="457" alt="Checky">` : "Checky";
   return `<div class="page"><main style="display:contents">
-<h1 class="word"><span class="sr">checky</span><span aria-hidden="true">CHECK<b>Y</b></span><span class="track" data-track>${WALKER}</span></h1>
+<h1 class="word">${wordmark}<span class="track" data-track>${WALKER}</span></h1>
 <p class="sub">Notes about a codebase, each one traced to a line of code.</p>
-<section class="row" aria-label="Log in">${form}</section></main></div>`;
+<section style="display:contents" aria-label="Log in">${form}</section></main></div>`;
 }
 
 const WALKER = `<div class="walker" id="checky" aria-hidden="true"><div class="bubble" id="says"></div><img alt="" src="__MOOD__" draggable="false"></div>`;
@@ -107,14 +113,18 @@ const WALKER = `<div class="walker" id="checky" aria-hidden="true"><div class="b
 const EYE = `<svg class="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>`;
 const EYE_OFF = `<svg class="off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.6 5.1A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-2.2 3.1M6.6 6.6A17.6 17.6 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M2 2l20 20"/></svg>`;
 
+const KEY = `<svg class="key" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg>`;
+
+// Looks like the repo search on the home page. The label is hidden because the placeholder says the
+// same thing, but screen readers still need it.
 function form(message: string): string {
   const invalid = message ? ` aria-invalid="true" aria-describedby="error"` : "";
   return `<form class="form" method="post" action="/login" id="login">
-<label for="password">Password from your invite link</label>
-<div class="field"><input id="password" name="password" type="password" autocomplete="current-password" autocorrect="off" autocapitalize="none" spellcheck="false" required autofocus maxlength="200"${invalid}>
+<div class="bar"><div class="field">${KEY}<label class="sr" for="password">Password from your invite link</label>
+<input id="password" name="password" type="password" placeholder="Password from your invite link" autocomplete="current-password" autocorrect="off" autocapitalize="none" spellcheck="false" required autofocus maxlength="200"${invalid}>
 <button class="peek" type="button" aria-label="Show password" aria-pressed="false" aria-controls="password">${EYE}${EYE_OFF}</button></div>
-${message ? `<p class="error" id="error" role="alert">${message}</p>` : ""}
-<button class="go" type="submit">Let me in</button></form>`;
+<button class="go" type="submit">Let me in</button></div>
+${message ? `<p class="error" id="error" role="alert">${message}</p>` : ""}</form>`;
 }
 
 /** Walks Checky along its track, and changes its mood with what happens in the form. */
@@ -170,6 +180,9 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 pw.addEventListener("input", () => { typedAt = performance.now(); free(); });
+// Clicks anywhere in the pill should land in the input, not just on the text.
+const field = pw.closest(".field");
+if (field) field.addEventListener("click", (e) => { if (!e.target.closest(".peek")) pw.focus(); });
 if (peek) peek.addEventListener("click", () => {
   const on = peek.getAttribute("aria-pressed") !== "true";
   peek.setAttribute("aria-pressed", String(on));
@@ -196,7 +209,7 @@ const START: Record<LoginState, [Mood, number]> = {
 export function loginHtml(message: string, state: LoginState): string {
   const [start, holdMs] = START[state];
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><title>checky · login</title>${ICON ? `<link rel="icon" href="${ICON}">` : ""}
+<meta name="robots" content="noindex"><script>${THEME_SCRIPT}</script><title>checky · login</title>${ICON ? `<link rel="icon" href="${ICON}">` : ""}
 <style>${fontFaces}${TOKENS}${BASE}${PAGE_CSS}</style></head><body>
 ${pageBody(form(message)).replace("__MOOD__", MOOD_SRC[start] || MOOD_SRC.walk)}
 <script>${SCRIPT(start, holdMs)}</script>

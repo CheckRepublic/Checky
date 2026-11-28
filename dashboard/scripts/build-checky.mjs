@@ -132,6 +132,11 @@ const DRAWINGS = {
     `<g class="hd">${hair}${body}<g class="fc">${eye(46, 79, 6.5)}${eye(74, 79, 6.5)}` +
     `<path d="M54 93q3-2.5 6 0q3 2.5 6 0" ${S(3)}/><g class="bls">${blush(89, 34, 86, 1.25)}</g>` +
     `<g class="hL">${mitt(45, 78, -1)}</g><g class="hR"><g class="pk">${mitt(75, 78, 1)}</g></g></g></g>`,
+  waving:
+    shadow + feet + arm("aL", [21, 78, 12, 25, 70]) + arm("aR", [106, 50, 28, 99, 60]) +
+    `<g class="hd">${hair}${body}<g class="fc"><g class="bk fb">${eye(46, 78, 6.5)}</g><g class="bk fb">${eye(74, 78, 6.5)}</g>` +
+    `<path d="M53 87q7 9 14 0z" fill="${u("e")}" ${S(3)}/><path d="M56.5 91q3.5-2.2 7 0q-3.5 2.6-7 0z" fill="#fb7185"/>${blush(88, 34, 86, 1)}</g></g>` +
+    `<g class="dash"><path d="M101 33l-3-4M109 29v-6M117 33l3-4" ${S(3.5, "#38bdf8")}/></g>`,
 };
 
 // Motion. Parts move on their own: arms turn at the shoulder, eyes blink, the head breathes or tilts.
@@ -184,6 +189,11 @@ const RULES = {
   shy: `.shy .hd{animation:yTilt 1.8s ease-in-out infinite alternate}.shy .hair{animation:hsw 1.8s ease-in-out infinite alternate}
 .shy .hL,.shy .hR{animation:yHand .9s ease-in-out infinite alternate}.shy .hR{animation-delay:-.45s}
 .shy .pk{animation:yPeek 3.6s ease-in-out infinite}.shy .bls{animation:fade 1.8s ease-in-out infinite alternate}`,
+  // One 6s loop: the right arm waves and drops to its side, then the left arm jabs down at the search button below while the body bounces.
+  waving: `.waving .aR{animation:wave 6s ease-in-out infinite}.waving .hd{animation:wHd 6s ease-in-out infinite}
+.waving .fc{animation:wLook 6s ease-in-out infinite}
+.waving .aL{animation:wPt 6s ease-in-out infinite}.waving .hair{animation:hsw 1.2s ease-in-out infinite alternate}
+.waving .dash{animation:wDash 6s ease-in-out infinite}`,
 };
 
 const KEYFRAMES = {
@@ -253,6 +263,11 @@ const KEYFRAMES = {
   yTilt: "from{transform:rotate(-2deg)}to{transform:rotate(2.5deg) translateY(.6px)}",
   yHand: "from{transform:translateY(-.6px)}to{transform:translateY(.6px)}",
   yPeek: "0%,50%,100%{transform:none}60%,84%{transform:translate(1.5px,9px) rotate(8deg)}",
+  wave: "0%,100%{transform:none}4%,12%,20%{transform:rotate(-18deg)}8%,16%{transform:rotate(12deg)}26%,90%{transform:rotate(130deg)}",
+  wPt: "0%,28%,90%,100%{transform:none}36%,48%,60%,72%{transform:rotate(55deg)}42%,54%,66%{transform:translateY(4px) rotate(22deg)}80%{transform:rotate(30deg)}",
+  wHd: "0%,28%,36%,48%,60%,72%,100%{transform:none}5%,20%{transform:rotate(2.5deg)}42%,54%,66%{transform:scale(1.03,.95)}",
+  wLook: "0%,28%,88%,100%{transform:none}36%,80%{transform:translate(-1.5px,2.5px)}",
+  wDash: "0%,26%,100%{opacity:0}4%,20%{opacity:1}",
 };
 
 function style(mood) {

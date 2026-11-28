@@ -1,9 +1,11 @@
 """judge.finding: a model judges the top findings of a snapshot from an evidence pack.
 
-The pack holds the ranked note, the candidate, the code spans the candidate points to, the
-dependency graph note, the triage note and the drift verdicts that share a module with the
-finding. Whole files and attachments are never sent. The answer is a judgment next to the
-finding. Rank and score stay as they are.
+The pack holds the candidate, the code spans the candidate points to, the dependency graph note,
+the triage note and the drift verdicts that share a module with the finding. The ranked notes only
+choose which findings are judged: the model reads no rank, so a finding that moves to another rank
+keeps its judgment, and the judgment is derived from the candidate (docs/adr/0246). Whole files and
+attachments are never sent. The answer is a judgment next to the finding. Rank and score stay as
+they are.
 
 What the model sees of a pack note (``model_support.quote_entry``): "quotable", the only texts a
 quote may be copied from, "payload", the fields as data, and "pointers", navigation data that is
@@ -60,8 +62,8 @@ The pack is a JSON list of notes. Each note has:
 - "pointers" (some notes): navigation data, for example "selectors" that name edges of the dependency graph as
   "from->to". A pointer is no text of the note and no name. Never quote it and never put it in back-ticks.
 
-What the pack holds: the ranked finding, the finding itself (kind finding.candidate: measures, modules, files,
-locations, details) and the code at its locations (kind code.span). Where they exist also the dependency graph,
+What the pack holds: the finding (kind finding.candidate: measures, modules, files, locations, details) and the
+code at its locations (kind code.span). The order of the findings is not part of the pack. Where they exist also the dependency graph,
 a triage and drift verdicts for the same modules. For a module cycle the measures of the candidate name the
 dependency with the fewest references ("weakest_edge") and a code span shows its import lines. For a hotspot the
 locations name functions of the file with their complexity.
@@ -73,8 +75,15 @@ Your answer keeps the measurement, your interpretation and your proposal apart:
 - "impact" says what this means for the next person who changes this code.
 - "action" is your proposal for the next step. Phrase it as a proposal ("Consider ...", "Check whether ...").
   Name the dependency, file or function from the pack to look at first.
-- "verdict": "confirmed" when the pack shows the problem. "disputed" when the pack speaks against a problem,
-  for example test code, generated code or a measuring artefact. "needs_context" when the pack cannot tell.
+- "verdict":
+  - "confirmed": the pack shows the problem, and nothing in the pack weakens it.
+  - "disputed": the pack shows that the measurement misleads here. For example test code or generated code;
+    a high churn percentile behind few commits; complexity spread over many small functions with no complex
+    one; an import or dependency that only a comment or Javadoc uses; a structure that the pack shows as the
+    intended design.
+  - "needs_context": the measurement is right, but whether it is a problem depends on facts the pack does not
+    hold.
+  If your claim names a reason that weakens the finding, the verdict is not "confirmed".
 - "evidence": one to three pack notes that support the claim. "note" is the id of the pack note. "quote" is
   optional: one line, or a part of one line, copied character for character from one text in "quotable" of
   that note. Use null when you have no exact quote.
@@ -157,7 +166,7 @@ def _fake(candidate: Note, spans: list[Note]) -> dict[str, Any]:
 
 class JudgeFinding(Thinker):
     id = "judge.finding"
-    version = "1.2.1"
+    version = "1.3.0"  # 1.3.0: no rank in the pack, verdicts that weigh the doubts (docs/adr/0246)
     type = "llm"
     level = 3
     stage = 2
@@ -165,6 +174,10 @@ class JudgeFinding(Thinker):
     consumes = needs("finding.ranked", "code.span") + optional("finding.triage", "drift.verdict")
     produces = ("judgment",)
     budget_tokens = 300_000
+    model_use = (
+        "Reads the code and history behind each top finding and writes a judgment that quotes them. Whether a "
+        "finding is a real problem cannot be counted, it takes reading the code."
+    )
 
     def fingerprint(self, ctx: RunContext) -> Any:
         top_n = ctx.repo.limit("judge_top_n", 10)
@@ -195,10 +208,10 @@ class JudgeFinding(Thinker):
                 continue
             if candidate.payload.get("analysis_status") == "not_analysed":
                 continue  # the finding only says that a source is missing: nothing to judge
-            used_spans, entries, pack = self._pack(ctx, ranked, candidate, spans, triage, drift)
+            used_spans, entries, pack = self._pack(ctx, candidate, spans, triage, drift)
             # the key covers what is sent, in its order: a changed selector or a cut text is another input
             key = input_key(ctx, pack, sent=entries)
-            old = earlier(ctx, ranked, key)
+            old = earlier(ctx, candidate, key)
             if old:
                 ctx.keep(old[0])
                 kept += 1
@@ -227,7 +240,7 @@ class JudgeFinding(Thinker):
                           "impact": answer.get("impact"), "action": answer.get("action"),
                           "confidence": answer["confidence"], "evidence": evidence, "model": result.model,
                           "input_key": key}),
-                sources=[ranked, candidate, *used_spans], pack=pack)
+                sources=[candidate, *used_spans], pack=pack)
             if note is None:
                 refused += 1
                 continue
@@ -251,7 +264,7 @@ class JudgeFinding(Thinker):
         return sorted(out, key=lambda t: (-t[0], t[1].id))
 
     @staticmethod
-    def _pack(ctx: RunContext, ranked: Note, candidate: Note, spans: dict[str, Note], triage: dict[str, Note],
+    def _pack(ctx: RunContext, candidate: Note, spans: dict[str, Note], triage: dict[str, Note],
               drift: list[tuple[float, Note, set[str]]]) -> tuple[list[Note], list[dict[str, Any]], list[Note]]:
         """The evidence pack of one finding: the spans used, the entries the model sees, and the notes behind them."""
         relations = ctx.board.outgoing(candidate.id, "evidence")
@@ -259,8 +272,8 @@ class JudgeFinding(Thinker):
         used_spans = sorted(
             {spans[r.dst].id: spans[r.dst] for r in relations if r.dst in spans}.values(),
             key=lambda s: (order.get((s.payload["path"], s.payload["start"]), len(order)), s.id))[:MAX_SPANS]
-        entries = [quote_entry(ranked), quote_entry(candidate), *(span_entry(s) for s in used_spans)]
-        pack = [ranked, candidate, *used_spans]
+        entries = [quote_entry(candidate), *(span_entry(s) for s in used_spans)]
+        pack = [candidate, *used_spans]
         graph_ids = sorted({r.dst for r in relations if r.dst not in spans})
         for graph in ctx.board.get_many(graph_ids):
             if graph.kind != "code.dependency_graph":

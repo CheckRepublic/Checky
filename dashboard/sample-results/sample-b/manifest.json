@@ -49,6 +49,23 @@
  },
  "generated_at": "2026-11-28T02:00:00Z",
  "github": "example/campus",
+ "head_source": {
+  "bytes": 9416000,
+  "commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+  "files": 1562,
+  "label": "head",
+  "languages": {
+   "java": {
+    "bytes": 6904100,
+    "files": 1041
+   },
+   "typescript": {
+    "bytes": 2511900,
+    "files": 521
+   }
+  },
+  "tokens_estimate": 2354000
+ },
  "kinds": {
   "adr": 5,
   "answer": 4,
@@ -518,6 +535,113 @@
    "date": "2026-11-20T15:20:00Z",
    "frame": "snap:e7a3d05c9b1f",
    "label": "head"
+  }
+ ],
+ "thinkers": [
+  {
+   "id": "adr.retro",
+   "model_use": "Drafts the architecture decision nobody wrote down behind a large restructuring, from the pull requests of that time. What the team wanted is only in those texts, and a rule cannot read them.",
+   "type": "llm"
+  },
+  {
+   "id": "answer.agent",
+   "model_use": "Picks the views that answer a free question, and asks the decision model to route it. A question in plain words has no fixed form for a rule to parse. The numbers shown come from the analysis.",
+   "type": "llm"
+  },
+  {
+   "id": "classify.drift",
+   "model_use": "Answers yes or no per large difference between two snapshots: did a merged change intend it, or go against a stated goal? That depends on what the texts mean, so a rule cannot decide it.",
+   "type": "decision_model"
+  },
+  {
+   "id": "cohort.ai",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "detector.change",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "detector.rules",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "detector.structure",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "drift.changepoints",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "drift.diff",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "evidence.spans",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "feeder.adr",
+   "model_use": null,
+   "type": "feeder"
+  },
+  {
+   "id": "feeder.git",
+   "model_use": null,
+   "type": "feeder"
+  },
+  {
+   "id": "feeder.questions",
+   "model_use": null,
+   "type": "feeder"
+  },
+  {
+   "id": "feeder.rules",
+   "model_use": null,
+   "type": "feeder"
+  },
+  {
+   "id": "judge.findings",
+   "model_use": "Reads the code and history behind each top finding and writes a judgment that quotes them. Whether a finding is a real problem cannot be counted, it takes reading the code.",
+   "type": "llm"
+  },
+  {
+   "id": "link.changes",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "model.api",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "model.dependencies",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "model.metrics",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "rank.findings",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "topic.compose",
+   "model_use": "Groups the judgments of a snapshot under a few named headings. Grouping free text by meaning has no fixed rule.",
+   "type": "llm"
   }
  ],
  "usage": {

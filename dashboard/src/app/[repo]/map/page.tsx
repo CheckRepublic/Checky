@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 
 import { EmptyState } from "@/components/EmptyState";
 import { PageHeader } from "@/components/PageHeader";
+import { shellWideAlign } from "@/components/shell";
 import { ModuleMap } from "@/components/views/ModuleMap";
 import { SnapshotSwitch } from "@/components/views/SnapshotSwitch";
 import { getManifest } from "@/lib/board";
-import { formatDate, shortCommit } from "@/lib/format";
 import { getModuleGraph } from "@/lib/graph";
 import { SNAPSHOT_PARAM, firstParam, pickSnapshot, withParams } from "@/lib/snapshots";
 
@@ -26,29 +26,25 @@ export default async function MapPage(props: PageProps<"/[repo]/map">) {
   const hrefFor = (label: string) => withParams(`/${repo}/map`, { [SNAPSHOT_PARAM]: label, highlight: highlight.join(",") || undefined });
 
   return (
-    <div className="stack">
-      <PageHeader
-        eyebrow="Map"
-        title="Modules and their dependencies"
-        meta={
-          graph ? (
-            <>
-              <span>{graph.modules.length} modules</span>
-              <span>{graph.edges.length} edges</span>
-              <span>
-                {graph.cycles.length} {graph.cycles.length === 1 ? "cycle" : "cycles"}
-              </span>
-              {snapshot ? (
+    <div className="flex flex-col gap-4" data-shell-wide>
+      <div className={shellWideAlign}>
+        <PageHeader
+          title="Map"
+          description="Modules as nodes, references between them as weighted edges."
+          meta={
+            graph ? (
+              <>
+                <span>{graph.modules.length} modules</span>
+                <span>{graph.edges.length} edges</span>
                 <span>
-                  {snapshot.label} {shortCommit(snapshot.commit)} {formatDate(snapshot.date)}
+                  {graph.cycles.length} {graph.cycles.length === 1 ? "cycle" : "cycles"}
                 </span>
-              ) : null}
-            </>
-          ) : undefined
-        }
-      >
-        <SnapshotSwitch snapshots={manifest?.snapshots ?? []} current={snapshot?.label} hrefFor={hrefFor} />
-      </PageHeader>
+              </>
+            ) : undefined
+          }
+          actions={<SnapshotSwitch snapshots={manifest?.snapshots ?? []} current={snapshot?.label} hrefFor={hrefFor} />}
+        />
+      </div>
 
       {graph ? (
         <ModuleMap

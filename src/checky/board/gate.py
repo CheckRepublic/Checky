@@ -48,6 +48,12 @@ _CODE_NAME = re.compile(
     r"|[a-z][a-z0-9]*[A-Z][A-Za-z0-9]*"  # getInvoice
     r"|[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]+)\b"  # invoice_mailer
     r"|\b[A-Za-z_][\w.]*\(\)"  # send()
+    # HTTPClient, IOException: an acronym, then words that end in a part of a class name. Not APIs, OAuth, JUnit,
+    # RESTful or product names such as CAMPUSOnline (docs/adr/0245)
+    r"|\b[A-Z]{2,}(?:[A-Z][a-z0-9]+)*?(?:Client|Parser|Exception|Error|Service|Factory|Context|Utils?|Repository"
+    r"|Manager|Handler|Controller|Config|Configuration|Request|Response|Object|Builder|Mapper|View|Listener"
+    r"|Connection|Stream|Reader|Writer|Helper|Provider|Adapter|Resource|Entity|Component|Module|Test|Dto|Event"
+    r"|Filter|Interceptor|Converter|Serializer|Deserializer|Validator|Template|Session|Socket|Channel|Server)\b"
 )
 # Free text a person wrote about a change. It may name anything, so it vouches for no name.
 FREE_TEXT_FIELDS = {"github.pull_request": ("body", "body_rest"), "github.issue": ("body", "body_rest"),
@@ -106,6 +112,10 @@ class PackRefs:
     commit fields of payloads (COMMIT_FIELDS). ``names``: the text of the notes without the free text of
     pull requests, issues, commits and changes (FREE_TEXT_FIELDS). ``places``: every place a locator or a
     payload names, with the commit and the repository of that same place.
+
+    For a decision draft the text of pull requests, issues and changes vouches for names too
+    (``change_text_names``, docs/adr/0231): the draft is written from what people said about a change, and a
+    name that stands there word for word is not made up. The body of a commit still vouches for nothing.
     """
 
     prs: set[int] = field(default_factory=set)
@@ -120,7 +130,11 @@ def _ints(value: Any) -> list[int]:
     return [int(v) for v in values if isinstance(v, int) and not isinstance(v, bool)]
 
 
-def pack_refs(notes: Any) -> PackRefs:
+# Kinds whose free text may vouch for a name in a decision draft
+CHANGE_TEXT_KINDS = ("github.pull_request", "github.issue", "change")
+
+
+def pack_refs(notes: Any, change_text_names: bool = False) -> PackRefs:
     refs = PackRefs()
     names: list[str] = []
     for note in notes:
@@ -145,7 +159,8 @@ def pack_refs(notes: Any) -> PackRefs:
         for name in COMMIT_FIELDS:
             values = p.get(name)
             refs.commits.update(v for v in (values if isinstance(values, list) else [values]) if isinstance(v, str))
-        names.append(note_text(note, FREE_TEXT_FIELDS.get(note.kind, ())))
+        whole = change_text_names and note.kind in CHANGE_TEXT_KINDS
+        names.append(note_text(note, () if whole else FREE_TEXT_FIELDS.get(note.kind, ())))
         # the commit and the repository of the note itself hold for its places, unless a place states its own
         locator = note.locator or {}
         commit = _text(locator.get("commit")) or _text(p.get("commit"))
@@ -214,6 +229,8 @@ def _named_pull_requests(text: str) -> list[tuple[int, int]]:
     found: list[tuple[int, int]] = []
     for label in _PR_LABEL.finditer(text):
         plural, position = label.group(1).lower().endswith("s"), label.end()
+        if plural and _status_count(text, label):
+            continue  # "Merged PRs: 37." states how many, it names no pull request
         while item := _LIST_ITEM.match(text, position):
             if position != label.end() and not item.group(1) and (
                     not plural or _counts(int(item.group(2)), text[item.end():])):
@@ -227,12 +244,42 @@ def _named_pull_requests(text: str) -> list[tuple[int, int]]:
     return found
 
 
+# A state of pull requests that a heading counts: "Merged PRs: 37", "Open pull requests: 5"
+_STATUS = frozenset(("merged", "open", "opened", "closed", "new", "total"))
+
+
+def _status_count(text: str, label: re.Match[str]) -> bool:
+    """True for a count behind a heading of a state of pull requests: a state word, a plural label, a colon, one
+    bare number that ends the sentence or the line ("Merged PRs: 37.", "**Open pull requests:** 5"). Anything
+    else after the number keeps it a pull request: "Merged PRs: 14 was the cache fix" and "Merged PRs: 12, 14
+    and 15" are checked. "Merged PRs: 2, 1 of them automated" is a count too (docs/adr/0245)."""
+    state = re.search(r"([A-Za-z]+)[ *_`]*$", text[max(0, label.start() - 40):label.start()])  # right before the label
+    if not state or state.group(1).lower() not in _STATUS or ":" not in text[label.end(1):label.end()]:
+        return False
+    item = _LIST_ITEM.match(text, label.end())
+    if not item or item.group(1):
+        return False
+    rest = text[item.end():]
+    more = re.match(r",\s*(?:and\s+)?[*_`]*\d{1,6}\s+of\s+(?:them|these|those|which)\b", rest, re.IGNORECASE)
+    if more:
+        return True  # "Merged PRs: 2, 1 of them automated"
+    if _LIST_SEP.match(rest) or re.match(r"\s*\n\s*[*_`]*#\d", rest):
+        return False  # the list goes on, also on the next line: "Merged PRs: 13013\nand 14"
+    return re.match(r"[*_`]*\s*(?:\.\s*(?:\n|$)|\.?\s*\n|\.?$)", rest) is not None  # the end of a line
+
+
 # What a text counts next to pull requests. Only these words make a bare number a count: any other word may be
 # a verb ("PRs 12 and 99 address the same regression"), and then the number is a pull request and is checked.
 _COUNTED = frozenset((
     "others", "commits", "files", "modules", "changes", "lines", "tests", "issues",
     "classes", "packages", "edges", "findings", "imports", "reviews", "comments", "regressions", "bugs", "functions",
-    "methods", "endpoints", "cycles", "authors", "days", "weeks", "months", "years", "times"))
+    "methods", "endpoints", "cycles", "authors", "days", "weeks", "months", "years", "times",
+    # nouns only: none of them is the form of a verb after a plural ("PRs 12 and 14 address ...") (docs/adr/0245)
+    "services", "components", "dependencies", "references", "contributors", "developers", "violations",
+    "hotspots", "decisions", "snapshots", "rules", "releases", "versions", "branches", "quarters", "hours",
+    "minutes", "seconds", "teams", "owners", "repositories", "repos", "folders", "directories", "interfaces",
+    "layers", "adrs", "failures", "errors", "warnings", "revisions", "migrations", "tables", "entities",
+    "controllers", "resources", "pages", "routes", "events", "messages", "topics", "partitions", "nodes"))
 # The same in the singular. It reads as a count only behind the number 1: "change" and "test" are verbs too.
 _ONE_OF = frozenset(("commit", "file", "module", "change", "line", "test", "issue", "class", "package", "edge",
                      "finding", "import", "review", "comment", "regression", "bug", "function", "method", "endpoint",
@@ -253,7 +300,19 @@ def _counts(number: int, rest: str) -> bool:
         words = words[1:]  # "2 more commits", "2 more of those"
     if words[:2] in (["of", "them"], ["of", "these"], ["of", "those"], ["of", "which"]):
         return True  # "2 of them". "PRs 12 and 14 of the series" names two pull requests
+    # more pull requests are counted only behind a word that says so: "3 other PRs", "2 more pull requests".
+    # "PRs 12 and 14 pull requests from the queue" names two pull requests
+    marked = bool(rest) and re.match(r"\s+(?:other|more|further|additional)\s", rest, re.IGNORECASE) is not None
+    if marked and (words[:1] == ["prs"] or words[:2] == ["pull", "requests"]):
+        return True
     return bool(words) and (words[0] in _COUNTED or (number == 1 and words[0] in _ONE_OF))
+
+
+def _whole_address(ticked: str) -> bool:
+    """True when the text between two back-ticks is one whole GitHub address and nothing else."""
+    address = _BLOB.search(ticked)
+    return bool(address) and re.fullmatch(r"(?:https?://)?(?:www\.)?" + re.escape(address.group(0)),
+                                          ticked.strip()) is not None
 
 
 def check_references(texts: list[str], pack: Any) -> str | None:
@@ -279,6 +338,12 @@ def check_references(texts: list[str], pack: Any) -> str | None:
                 return f"cites commit {sha}, which is not in the evidence pack"
         for ticked in _TICK.finditer(text):
             name = ticked.group(1)
+            if _whole_address(name):
+                # a whole address in back-ticks is checked as an address, exactly as written, not as a name
+                problem = _address_problem(name.strip(), refs, exact=True)
+                if problem:
+                    return problem
+                continue
             # a label in back-ticks that introduces a number is no name of code: "`PRs`: #12 and #13"
             label = _LABEL_NAME.fullmatch(name.strip()) and re.match(r"[\s:*_`]*#?\d", text[ticked.end():])
             if len(name) >= 2 and not label and not _has_name(name, refs.names):
@@ -310,16 +375,45 @@ def _cited_path(path: str) -> str:
     return unquote(path)
 
 
-def _address_problem(text: str, refs: PackRefs) -> str | None:
+_MARKS = "`*_~"  # the marks of Markdown code and emphasis
+
+
+def _opening_marks(text: str, start: int) -> str:
+    """The marks of code or emphasis directly before an address that starts at ``start`` ("`", "**", "_"), when
+    they open it: a blank, a bracket or the start of the text stands before them. Marks inside another address
+    ("https://docs.example/*github.com/...") open nothing."""
+    for scheme in ("https://www.", "http://www.", "https://", "http://", "www."):
+        if text[:start].endswith(scheme):
+            start -= len(scheme)
+            break
+    begin = start
+    while begin > 0 and text[begin - 1] in _MARKS:
+        begin -= 1
+    if begin == start or (begin > 0 and not (text[begin - 1].isspace() or text[begin - 1] in "([<>\"'")):
+        return ""
+    return text[begin:start]
+
+
+def _address_problem(text: str, refs: PackRefs, exact: bool = False) -> str | None:
     """A whole address states a repository, a revision, a path and maybe lines. One place of the pack must
-    show all of them together: the lines of another commit, or the file of another repository, do not count."""
-    for repository, revision, path, line, last in _BLOB.findall(text):
-        path, revision = _cited_path(path), revision.lower()
+    show all of them together: the lines of another commit, or the file of another repository, do not count.
+
+    The marks that open an address ("`", "**") close it again: only those are cut from the end of its path,
+    so a path that really ends in such a sign keeps it. With ``exact`` (an address alone in back-ticks) no sign
+    is cut, because no sentence ends inside back-ticks. The revision must be a commit hash (docs/adr/0245)."""
+    for match in _BLOB.finditer(text):
+        repository, revision, path, line, last = match.groups()
+        closing = _opening_marks(text, match.start())[::-1]
+        if closing and not line and path.rstrip(".,;:!?\"'>)").endswith(closing):
+            path = path.rstrip(".,;:!?\"'>)")[:-len(closing)]  # "See `.../Scheduler.java`."
+        path, revision = (unquote(path) if exact else _cited_path(path)), revision.lower()
         first, final = (int(line), int(last or line)) if line else (None, None)
 
         def shows(place: Place, revision=revision, path=path, repository=repository, first=first, final=final) -> bool:
-            if place.path != path or place.repository != repository.lower() or len(revision) < 7 or not place.commit:
+            if place.path != path or place.repository != repository.lower() or not place.commit:
                 return False
+            if not re.fullmatch(r"[0-9a-f]{7,40}", revision):
+                return False  # "1a2b3c4-preview" is a branch, not the commit 1a2b3c4
             if not (place.commit.startswith(revision) or revision.startswith(place.commit)):
                 return False
             # a cited line is 1 or more: a place without lines (0 to 0) shows no line, also not "line 0"
@@ -343,6 +437,12 @@ def check_code_mentions(texts: list[str], pack: Any, names: bool = True) -> str 
     """
     refs = pack if isinstance(pack, PackRefs) else pack_refs(pack)
     for text in texts:
+        # an address alone in back-ticks is read exactly as written, then taken out of the text
+        for ticked in [t for t in _TICK.finditer(text) if _whole_address(t.group(1))]:
+            problem = _address_problem(ticked.group(1).strip(), refs, exact=True)
+            if problem:
+                return problem
+        text = _TICK.sub(lambda t: " " if _whole_address(t.group(1)) else t.group(0), text)
         problem = _address_problem(text, refs)
         if problem:
             return problem
@@ -554,7 +654,7 @@ class WriteGate:
                 return f"cited note {note_id} is not in the evidence pack"
             if quote and quote not in note_text(target):
                 return f"quote is not in note {target.id} word for word"
-        refs = pack_refs(pack_notes.values())
+        refs = pack_refs(pack_notes.values(), change_text_names=note.kind == "adr")
         # a file with a line and a file path must come from the pack in every model text, a code name
         # without back-ticks in the kinds that have no code of their own
         return check_references(texts, refs) or check_code_mentions(texts, refs, names=note.kind in CODE_NAME_KINDS)

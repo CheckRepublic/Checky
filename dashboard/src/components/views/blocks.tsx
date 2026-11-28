@@ -2,24 +2,30 @@ import type { ReactNode } from "react";
 
 import { CodeExcerpt } from "@/components/CodeExcerpt";
 import { MascotCallout } from "@/components/MascotCallout";
-import { ModelTag } from "@/components/ModelText";
 import { NoteRef } from "@/components/NoteRef";
 import { githubUrl } from "@/lib/format";
 import { num, str } from "@/lib/payload";
 import type { Note } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
-import styles from "./views.module.css";
+/** Frame of a generic block: its caption on top, then the drawing. */
+export const blockFrame = "m-0 flex min-w-0 flex-col gap-3";
+
+/** The quiet line a block shows instead of its drawing when there is nothing to draw. */
+export function BlockEmpty({ children, className }: { children: ReactNode; className?: string }) {
+  return <p className={cn("rounded-lg bg-muted px-4 py-3 text-[13px] text-muted-foreground", className)}>{children}</p>;
+}
 
 /** Children one below the other. The Stack component of a view spec. */
 export function Stack({ children }: { children: ReactNode }) {
-  return <div className={styles.stack}>{children}</div>;
+  return <div className="flex min-w-0 flex-col gap-5">{children}</div>;
 }
 
 /** The lines of a code.span note, with a link to the note and to GitHub. */
 export function CodeSpanBlock({ repo, note, github }: { repo: string; note: Note; github: string }) {
   const payload = note.payload;
   return (
-    <div className={styles.codeBlock}>
+    <div className="flex min-w-0 flex-col gap-1.5 text-[13px]">
       <CodeExcerpt
         path={str(payload.path, note.locator?.path ?? "")}
         start={num(payload.start) ?? note.locator?.start ?? 1}
@@ -43,16 +49,14 @@ interface CalloutBlockProps {
   text?: string;
 }
 
-/** Checky pointing at a note. A sentence the model wrote carries the mark. */
+/**
+ * Checky pointing at a note. A sentence the model wrote is not tagged again here: the answer that holds
+ * this block carries the model tag once at its head.
+ */
 export function CalloutBlock({ repo, note, id, text }: CalloutBlockProps) {
   return (
-    <div className={styles.calloutBlock}>
+    <div className="flex min-w-0 flex-col">
       <MascotCallout repo={repo} note={note ?? id} text={text || undefined} />
-      {text ? (
-        <span className={styles.calloutMark}>
-          <ModelTag type="llm" note="sentence of the answer" />
-        </span>
-      ) : null}
     </div>
   );
 }

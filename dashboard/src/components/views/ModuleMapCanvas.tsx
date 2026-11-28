@@ -1,15 +1,28 @@
 "use client";
 
-import type cytoscape from "cytoscape";
+import { ReactFlowProvider, useReactFlow, type EdgeTypes, type NodeTypes } from "@xyflow/react";
+import { Search } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { AppLink } from "@/components/AppLink";
+import { spreadAnchors } from "@/components/flow/anchors";
+import { FlowEdge, type FlowEdgeType } from "@/components/flow/FlowEdge";
+import { FlowFrame } from "@/components/flow/FlowFrame";
+import { elkOptions, layoutGraph, type LayoutResult } from "@/components/flow/layout";
+import { CounterSwatch, EdgeSwatch, LegendDivider, LegendItem, LegendRow, NodeSwatch } from "@/components/flow/Legend";
+import { NODE_CYCLE, NODE_MARKED, NODE_SELECTED, edgeWidth, type EdgeTone } from "@/components/flow/marks";
+import { BoxNode, CARD_WRAPPER, CARD_Z, CardNode, type BoxNodeType, type CardNodeType } from "@/components/flow/nodes";
 import { NoteLink } from "@/components/NoteLink";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Slider } from "@/components/ui/slider";
 import { mapHref, moduleHref } from "@/lib/links";
 import { PERSONA_PARAM, parsePersona, withPersona } from "@/lib/persona";
+import { cn } from "@/lib/utils";
 
-import styles from "./ModuleMap.module.css";
 import type { EdgeDetail, MapData, MapInitial, MapNode } from "./mapTypes";
 
 interface ModuleMapCanvasProps {
@@ -23,13 +36,19 @@ interface ModuleMapCanvasProps {
 
 type EdgeRef = { src: string; dst: string };
 type Status = "loading" | "ready" | "failed";
+type MapFlowNode = CardNodeType | BoxNodeType;
 
 const INT = new Intl.NumberFormat("en-US");
+const COMPACT = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+
+// Module scope, so React Flow sees the same objects on every render and does not remount the nodes.
+const NODE_TYPES: NodeTypes = { card: CardNode, box: BoxNode };
+const EDGE_TYPES: EdgeTypes = { flow: FlowEdge };
 
 // The layout is fixed: the same graph gives the same picture in every run and at every window size.
-const ELK_OPTIONS = {
-  algorithm: "layered",
-  aspectRatio: 1.6,
+const LAYOUT = {
+  "elk.algorithm": "layered",
+  "elk.aspectRatio": 1.6,
   "elk.direction": "RIGHT",
   "elk.randomSeed": 1,
   "elk.hierarchyHandling": "INCLUDE_CHILDREN",
@@ -37,55 +56,28 @@ const ELK_OPTIONS = {
   "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX",
   "elk.layered.layering.strategy": "COFFMAN_GRAHAM",
   "elk.layered.thoroughness": 12,
-  "elk.layered.spacing.nodeNodeBetweenLayers": 68,
-  "elk.spacing.nodeNode": 26,
-  "elk.spacing.componentComponent": 48,
-  // The edges are drawn as straight lines by Cytoscape, so the layout reserves no room for edge routes.
+  "elk.layered.spacing.nodeNodeBetweenLayers": 56,
+  "elk.spacing.nodeNode": 22,
+  "elk.spacing.componentComponent": 40,
+  // Edges are drawn as curves between the sides of the cards, not along ELK's routes. Room that ELK
+  // would reserve for its own edge channels only pushes the layers apart, so it is kept minimal.
   "elk.spacing.edgeNode": 2,
   "elk.spacing.edgeEdge": 1,
   "elk.layered.spacing.edgeNodeBetweenLayers": 2,
   "elk.layered.spacing.edgeEdgeBetweenLayers": 1,
-  "elk.padding": "[top=34,left=18,bottom=18,right=18]",
+  "elk.padding": "[top=16,left=16,bottom=16,right=16]",
 };
 
-let elkRegistered = false;
-
-/** Below this zoom only the largest and the active modules show their name, in a size that stays readable. */
-const FAR_ZOOM = 0.6;
-const MAJOR_LABELS = 14;
-const LABEL_SIZE = 13;
-const MAX_FIT_ZOOM = 1.25;
-/** A long module name wraps at this width, so it does not push the layers apart. */
-const LABEL_WIDTH = 118;
-
-/** Brings everything that is shown into view. A few modules are not blown up to fill the canvas. */
-function fitView(cy: cytoscape.Core): void {
-  const shown = cy.elements(":visible");
-  cy.fit(shown, 28);
-  if (cy.zoom() > MAX_FIT_ZOOM) {
-    cy.zoom(MAX_FIT_ZOOM);
-    cy.center(shown);
-  }
-}
-
-/** Names of modules by zoom level: all of them when close, the important ones when the whole graph is in view. */
-function applyLabels(cy: cytoscape.Core): void {
-  const zoom = cy.zoom();
-  const far = zoom < FAR_ZOOM;
-  const size = far ? Math.min(36, Math.round(12 / zoom)) : LABEL_SIZE;
-  cy.batch(() => {
-    cy.nodes(".module").forEach((node) => {
-      const show = !far || node.hasClass("major") || node.hasClass("sel") || node.hasClass("hl") || node.hasClass("lit");
-      node.style({
-        "text-opacity": show ? 1 : 0,
-        "font-size": show ? size : LABEL_SIZE,
-        "text-max-width": `${Math.round((LABEL_WIDTH * (show ? size : LABEL_SIZE)) / LABEL_SIZE)}px`,
-        "z-index": show && far ? 20 : 10,
-      });
-    });
-    cy.nodes(".group").style("font-size", far ? Math.min(40, Math.round(13 / zoom)) : 12);
-  });
-}
+/** Card sizes in three modest steps by lines of code (or files), so size hints at weight. */
+const STEP_WIDTH = [120, 136, 152] as const;
+const STEP_HEIGHT = [44, 50, 56] as const;
+/** IBM Plex Mono at 13px is about 7.9px per character; a long name widens its card up to a limit and then truncates. */
+const CHAR = 7.9;
+const MAX_WIDTH = 260;
+const GROUP_LABEL = 44;
+const MAX_FIT_ZOOM = 1.2;
+/** In screen pixels; more at the bottom, where the zoom buttons sit. */
+const FIT_PADDING = { top: 28, left: 28, right: 28, bottom: 60 };
 
 function parseEdge(value: string | undefined): EdgeRef | null {
   if (!value) return null;
@@ -94,197 +86,116 @@ function parseEdge(value: string | undefined): EdgeRef | null {
   return { src: value.slice(0, at), dst: value.slice(at + 2) };
 }
 
-function readTokens(element: HTMLElement) {
-  const computed = getComputedStyle(element);
-  const token = (name: string, fallback: string) => computed.getPropertyValue(name).trim() || fallback;
-  return {
-    font: computed.fontFamily || "sans-serif",
-    fg: token("--fg", "#0f172a"),
-    muted: token("--muted", "#475569"),
-    faint: token("--faint", "#64748b"),
-    line: token("--line", "#cbd5e1"),
-    lineSoft: token("--line-soft", "#e2e8f0"),
-    panel: token("--panel", "#ffffff"),
-    panel2: token("--panel-2", "#f6f8fb"),
-    det: token("--det", "#0369a1"),
-    detBg: token("--det-bg", "#e0f2fe"),
-    out: token("--out", "#be123c"),
-    outBg: token("--out-bg", "#ffe4e6"),
-    warn: token("--warn", "#c2410c"),
-  };
-}
+const edgeIdOf = (src: string, dst: string) => `e:${src}->${dst}`;
+const groupIdOf = (name: string) => `g:${name}`;
 
-function buildStyle(t: ReturnType<typeof readTokens>): cytoscape.StylesheetJson {
-  return [
-    {
-      selector: "node.module",
-      style: {
-        shape: "ellipse",
-        width: "data(size)",
-        height: "data(size)",
-        "background-color": t.panel,
-        "border-width": 1.5,
-        "border-color": t.faint,
-        label: "data(label)",
-        "text-wrap": "wrap",
-        "text-max-width": `${LABEL_WIDTH}px`,
-        "line-height": 1.05,
-        "font-family": t.font,
-        "font-size": 13,
-        color: t.fg,
-        "text-valign": "bottom",
-        "text-margin-y": 4,
-        "text-background-color": t.panel2,
-        "text-background-opacity": 0.85,
-        "text-background-padding": "2px",
-        "text-background-shape": "roundrectangle",
-        "min-zoomed-font-size": 6,
-        "z-index": 10,
-      },
-    },
-    { selector: "node.module.cycle", style: { "border-color": t.out, "border-width": 3, "background-color": t.outBg } },
-    {
-      selector: "node.module.hl",
-      style: { "underlay-color": t.det, "underlay-opacity": 0.28, "underlay-padding": 7, "underlay-shape": "ellipse", "border-color": t.det, "border-width": 3 },
-    },
-    { selector: "node.module.cycle.hl", style: { "border-color": t.out } },
-    { selector: "node.module.sel", style: { "border-color": t.fg, "border-width": 3.5, "font-weight": 600 } },
-    {
-      selector: "node.group",
-      style: {
-        shape: "round-rectangle",
-        "background-color": t.panel2,
-        "background-opacity": 0.7,
-        "border-width": 1,
-        "border-style": "dashed",
-        "border-color": t.line,
-        label: "data(label)",
-        "font-family": t.font,
-        "font-size": 12,
-        "font-weight": 600,
-        color: t.muted,
-        "text-valign": "top",
-        "text-halign": "center",
-        "text-margin-y": 18,
-        "text-transform": "uppercase",
-        padding: "18px",
-        events: "no",
-      },
-    },
-    {
-      selector: "node.badge",
-      style: {
-        shape: "round-rectangle",
-        width: "data(width)",
-        height: 18,
-        "background-color": t.faint,
-        "border-width": 1.5,
-        "border-color": t.panel,
-        label: "data(label)",
-        "font-family": t.font,
-        "font-size": 11.5,
-        "font-weight": 700,
-        color: t.panel,
-        "text-valign": "center",
-        "text-halign": "center",
-        "z-index": 30,
-        events: "no",
-      },
-    },
-    { selector: "node.badge.red", style: { "background-color": t.out } },
-    { selector: "node.badge.warn", style: { "background-color": t.warn } },
-    {
-      selector: "edge",
-      style: {
-        width: "data(width)",
-        "line-color": t.faint,
-        "line-opacity": 0.5,
-        "curve-style": "bezier",
-        "control-point-step-size": 34,
-        "target-arrow-shape": "triangle",
-        "target-arrow-color": t.faint,
-        "arrow-scale": 0.9,
-        "z-index": 1,
-      },
-    },
-    { selector: "edge.cycle", style: { "line-color": t.out, "target-arrow-color": t.out, "line-opacity": 0.6 } },
-    { selector: "edge.near", style: { "line-color": t.fg, "target-arrow-color": t.fg, "line-opacity": 0.9 } },
-    { selector: "edge.cycle.near", style: { "line-color": t.out, "target-arrow-color": t.out, "line-opacity": 1 } },
-    {
-      selector: "edge.sel",
-      style: { "line-color": t.det, "target-arrow-color": t.det, "line-opacity": 1, "underlay-color": t.det, "underlay-opacity": 0.2, "underlay-padding": 4 },
-    },
-    { selector: ".dim", style: { opacity: 0.14 } },
-    { selector: "node.group.dim", style: { opacity: 0.5 } },
-    { selector: ".gone", style: { display: "none" } },
-  ] as unknown as cytoscape.StylesheetJson;
+const SIDE_TITLE = "text-sm font-semibold text-foreground";
+const DIM_TEXT = "text-[13px] text-muted-foreground";
+const SIDE_LINK = "text-[13px] text-primary hover:underline";
+const MEMBER_LINK = "font-mono text-xs text-foreground hover:text-primary hover:underline";
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3 border-b border-border py-1.5 text-[13px] last:border-b-0">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="m-0 text-right font-mono tabular-nums">{children}</dd>
+    </div>
+  );
 }
 
 function Facts({ node }: { node: MapNode }) {
   return (
-    <dl className={styles.facts}>
-      <div>
-        <dt>Group</dt>
-        <dd>{node.group || "none"}</dd>
-      </div>
-      <div>
-        <dt>Files</dt>
-        <dd className="num">{INT.format(node.files)}</dd>
-      </div>
-      <div>
-        <dt>Lines of code</dt>
-        <dd className="num">{INT.format(node.loc)}</dd>
-      </div>
-      <div>
-        <dt>Used by</dt>
-        <dd className="num">{node.fanIn} modules</dd>
-      </div>
-      <div>
-        <dt>Uses</dt>
-        <dd className="num">{node.fanOut} modules</dd>
-      </div>
-      <div>
-        <dt>Cycle</dt>
-        <dd>{node.cycle === -1 ? "no" : "yes"}</dd>
-      </div>
-      <div>
-        <dt>Findings</dt>
-        <dd className="num">{node.findings}</dd>
-      </div>
+    <dl className="m-0 flex flex-col">
+      <Fact label="Group">{node.group || "none"}</Fact>
+      <Fact label="Files">{INT.format(node.files)}</Fact>
+      <Fact label="Lines of code">{INT.format(node.loc)}</Fact>
+      <Fact label="Used by">{node.fanIn} modules</Fact>
+      <Fact label="Uses">{node.fanOut} modules</Fact>
+      <Fact label="Cycle">{node.cycle === -1 ? "no" : "yes"}</Fact>
+      <Fact label="Findings">{node.findings}</Fact>
     </dl>
   );
 }
 
-/** The interactive part of the module map: Cytoscape canvas, controls and the panel next to it. */
-export function ModuleMapCanvas({ data, highlight, initial, syncUrl = false }: ModuleMapCanvasProps) {
+function SideBlock({ title, count, action, children }: { title: ReactNode; count?: number; action?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="flex min-w-0 flex-col gap-2 border-b border-border p-4 last:border-b-0">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className={SIDE_TITLE}>
+          {title}
+          {count !== undefined ? <span className="ml-1.5 font-mono font-normal text-muted-foreground tabular-nums">{count}</span> : null}
+        </h3>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function CloseButton({ onClick }: { onClick: () => void }) {
+  return (
+    <Button type="button" variant="ghost" size="xs" onClick={onClick}>
+      Close
+    </Button>
+  );
+}
+
+const ALL_GROUPS = "__all__";
+/*
+  The canvas takes the shape of the graph (aspect-ratio from the layout), between a floor that leaves
+  room for the controls and a ceiling of about one screen. A wide, flat graph then gets a flat canvas
+  instead of a tall one that is mostly empty.
+*/
+const CANVAS_SIZE = "min-h-[280px] max-h-[440px] md:min-h-[360px] md:max-h-[max(520px,calc(100vh-15rem))]";
+const CANVAS_LOADING = "h-[420px] md:h-[max(520px,calc(100vh-15rem))]";
+const STATE = "absolute top-1/2 left-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-card px-3 py-1.5 text-center shadow-card";
+
+/** The interactive part of the module map: React Flow canvas, controls and the panel next to it. */
+export function ModuleMapCanvas(props: ModuleMapCanvasProps) {
+  return (
+    <ReactFlowProvider>
+      <ModuleMapFlow {...props} />
+    </ReactFlowProvider>
+  );
+}
+
+function ModuleMapFlow({ data, highlight, initial, syncUrl = false }: ModuleMapCanvasProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const persona = parsePersona(searchParams.get(PERSONA_PARAM));
-  const personaRef = useRef(persona);
-  const container = useRef<HTMLDivElement>(null);
-  const cyRef = useRef<cytoscape.Core | null>(null);
-  const controlsId = useId();
-  /** True until the first fit after the layout, which also covers filters set from the address. */
-  const initialFit = useRef(true);
+  const flow = useReactFlow<MapFlowNode, FlowEdgeType>();
+  const minLabel = useId();
 
   const byId = useMemo(() => new Map(data.nodes.map((node) => [node.id, node])), [data]);
-  const startIndex = useMemo(() => {
-    const wanted = initial?.min ?? data.startWeight;
-    const index = data.weights.findIndex((weight) => weight >= wanted);
-    return index === -1 ? Math.max(0, data.weights.length - 1) : index;
-  }, [data, initial?.min]);
+  const indexFor = useCallback(
+    (wanted: number) => {
+      const index = data.weights.findIndex((weight) => weight >= wanted);
+      return index === -1 ? Math.max(0, data.weights.length - 1) : index;
+    },
+    [data],
+  );
+  const startIndex = useMemo(() => indexFor(initial?.min ?? data.startWeight), [indexFor, initial?.min, data.startWeight]);
+  // The weight the map shows without a `min` param. The address names `min` only when it differs,
+  // so a map that was never touched keeps a clean address even when its lightest edge weighs more than 1.
+  const defaultWeight = data.weights[indexFor(data.startWeight)] ?? 1;
 
-  const [status, setStatus] = useState<Status>("loading");
+  const [layout, setLayout] = useState<LayoutResult | null>(null);
+  const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState(initial?.q ?? "");
   const [group, setGroup] = useState(initial?.group && data.groups.includes(initial.group) ? initial.group : "");
   const [minIndex, setMinIndex] = useState(startIndex);
+  // The address follows the slider when it is let go (or a key sets it), not on every step of a drag.
+  const [committedIndex, setCommittedIndex] = useState(startIndex);
   const [cyclesOnly, setCyclesOnly] = useState(initial?.cycles === true && data.cycles.length > 0);
   const [selected, setSelected] = useState<string | null>(initial?.select && byId.has(initial.select) ? initial.select : null);
   const [edge, setEdge] = useState<EdgeRef | null>(parseEdge(initial?.edge));
   const [hover, setHover] = useState<string | null>(null);
+  const [focused, setFocused] = useState<string | null>(null);
   const [detail, setDetail] = useState<{ key: string; value: EdgeDetail | null; stale?: boolean } | null>(null);
+  const status: Status = failed ? "failed" : layout ? "ready" : "loading";
 
   const minWeight = data.weights[minIndex] ?? 1;
+  const committedWeight = data.weights[committedIndex] ?? 1;
   const needle = query.trim().toLowerCase();
   const matches = useMemo(() => (needle ? data.nodes.filter((node) => node.id.toLowerCase().includes(needle)).map((node) => node.id) : []), [data, needle]);
   // One hit of the search counts as a selection.
@@ -314,257 +225,215 @@ export function ModuleMapCanvas({ data, highlight, initial, syncUrl = false }: M
       if (shown) edges++;
       return shown;
     });
-    return { nodeShown, edgeShown, nodes: nodeShown.filter(Boolean).length, edges, kept };
+    return { nodeShown, edgeShown, nodes: nodeShown.filter(Boolean).length, edges, kept, selectedIndex };
   }, [data, group, cyclesOnly, minWeight, edge]);
 
-  useEffect(() => {
-    personaRef.current = persona;
-  }, [persona]);
+  // Card sizes depend only on the data, so the layout runs once per data set. Filters only hide
+  // elements afterwards; the positions never move.
+  const sizes = useMemo(() => {
+    const metric = (node: MapNode) => (data.nodes.some((other) => other.loc > 0) ? node.loc : node.files);
+    const max = Math.max(1, ...data.nodes.map(metric));
+    return new Map(
+      data.nodes.map((node) => {
+        const share = metric(node) / max;
+        const step = share >= 0.45 ? 2 : share >= 0.12 ? 1 : 0;
+        const width = Math.min(MAX_WIDTH, Math.max(STEP_WIDTH[step], Math.ceil(node.id.length * CHAR + 44)));
+        return [node.id, { width, height: STEP_HEIGHT[step] }];
+      }),
+    );
+  }, [data]);
 
-  // Build the graph once per data set. Filters below only hide elements, so the layout never moves.
   useEffect(() => {
-    const element = container.current;
-    if (!element) return;
     let cancelled = false;
-    let cy: cytoscape.Core | null = null;
-    let observer: ResizeObserver | null = null;
-    const scheme = window.matchMedia("(prefers-color-scheme: dark)");
-    const restyle = () => cy?.style(buildStyle(readTokens(element)));
-
-    (async () => {
-      // The layout counts the width of each name. It must not start before the font is there,
-      // or the picture would depend on how fast the font arrived.
-      const family = getComputedStyle(element).fontFamily;
-      const fonts = [400, 600, 700].map((weight) => document.fonts.load(`${weight} ${LABEL_SIZE}px ${family}`).catch(() => undefined));
-      const [{ default: create }, { default: elk }] = await Promise.all([import("cytoscape"), import("cytoscape-elk"), document.fonts.ready, ...fonts]);
-      if (cancelled) return;
-      if (!elkRegistered) {
-        create.use(elk);
-        elkRegistered = true;
-      }
-
-      const sizeOf = (node: MapNode) => (data.nodes.some((other) => other.loc > 0) ? node.loc : node.files);
-      const maxSize = Math.max(1, ...data.nodes.map(sizeOf));
-      const maxWeight = Math.max(2, ...data.edges.map((item) => item[2]));
-      const elements: cytoscape.ElementDefinition[] = [];
-      if (data.boxed) {
-        for (const name of data.groups) elements.push({ group: "nodes", data: { id: `g:${name}`, label: name }, classes: "group" });
-      }
-      // The largest modules keep their name when the whole graph is in view.
-      const major = new Set(
-        [...data.nodes]
-          .sort((x, y) => sizeOf(y) - sizeOf(x) || x.id.localeCompare(y.id))
-          .slice(0, MAJOR_LABELS)
-          .map((node) => node.id),
-      );
-      for (const node of data.nodes) {
-        elements.push({
-          group: "nodes",
-          data: {
-            id: node.id,
-            // A zero-width space after a separator lets a long name wrap there.
-            label: node.id.replace(/([-._/])/g, "$1\u200b"),
-            parent: data.boxed && node.group ? `g:${node.group}` : undefined,
-            size: Math.round(26 + 50 * Math.sqrt(sizeOf(node) / maxSize)),
-          },
-          classes: `module${node.cycle === -1 ? "" : " cycle"}${major.has(node.id) ? " major" : ""}`,
-        });
-      }
-      for (const [src, dst, weight] of data.edges) {
+    // Many modules use only one or two central modules. Without a bound they would all sit in one long layer.
+    const groupSizes = new Map<string, number>();
+    for (const node of data.nodes) {
+      const key = data.boxed ? node.group : "";
+      groupSizes.set(key, (groupSizes.get(key) ?? 0) + 1);
+    }
+    const layerBound = Math.max(5, Math.ceil(Math.sqrt(Math.max(...groupSizes.values())) * 1.3));
+    const options = elkOptions({ ...LAYOUT, "elk.layered.layering.coffmanGraham.layerBound": layerBound });
+    const grouped = (node: MapNode) => data.boxed && node.group !== "";
+    layoutGraph({
+      boxes: data.nodes.map((node) => ({ id: node.id, ...(sizes.get(node.id) ?? { width: STEP_WIDTH[0], height: STEP_HEIGHT[0] }), parent: grouped(node) ? groupIdOf(node.group) : undefined })),
+      groups: data.boxed ? data.groups.map((name) => ({ id: groupIdOf(name), labelHeight: GROUP_LABEL })) : [],
+      // Weak edges are left out of the layout of a large graph. They are drawn when the slider goes down.
+      edges: data.edges.flatMap(([src, dst, weight]) => {
         const a = data.nodes[src];
         const b = data.nodes[dst];
-        if (!a || !b) continue;
-        elements.push({
-          group: "edges",
-          data: { id: `e:${a.id}->${b.id}`, source: a.id, target: b.id, weight, width: Number((1 + (3.2 * Math.log(weight)) / Math.log(maxWeight)).toFixed(2)) },
-          classes: a.cycle !== -1 && a.cycle === b.cycle ? "cycle" : undefined,
-        });
-      }
-
-      cy = create({
-        container: element,
-        elements,
-        style: buildStyle(readTokens(element)),
-        minZoom: 0.12,
-        maxZoom: 2.6,
-        autoungrabify: true,
-        boxSelectionEnabled: false,
-        layout: { name: "preset" },
+        return a && b && weight >= data.startWeight ? [{ id: edgeIdOf(a.id, b.id), source: a.id, target: b.id }] : [];
+      }),
+      options,
+      // ELK 0.10+ refuses a model order strategy on a nested graph laid out with its parent.
+      groupOptions: Object.fromEntries(Object.entries(options).filter(([key]) => !key.includes("considerModelOrder"))),
+    })
+      .then((result) => {
+        if (!cancelled) setLayout(result);
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
       });
-      cyRef.current = cy;
-      const graph = cy;
-
-      graph.on("mouseover", "node.module", (event) => {
-        element.style.cursor = "pointer";
-        setHover(event.target.id());
-      });
-      graph.on("mouseout", "node.module", () => {
-        element.style.cursor = "";
-        setHover(null);
-      });
-      graph.on("mouseover", "edge", () => {
-        element.style.cursor = "pointer";
-      });
-      graph.on("mouseout", "edge", () => {
-        element.style.cursor = "";
-      });
-      graph.on("tap", "node.module", (event) => {
-        router.push(withPersona(moduleHref(data.repo, event.target.id(), data.snapshot || undefined), personaRef.current));
-      });
-      graph.on("tap", "edge", (event) => {
-        setEdge({ src: event.target.data("source"), dst: event.target.data("target") });
-      });
-      graph.on("tap", (event) => {
-        if (event.target === graph) {
-          setEdge(null);
-          setSelected(null);
-        }
-      });
-      let frame = 0;
-      graph.on("zoom", () => {
-        cancelAnimationFrame(frame);
-        frame = requestAnimationFrame(() => {
-          if (!cancelled) applyLabels(graph);
-        });
-      });
-
-      // Many modules use only one or two central modules. Without a bound they would all sit in one long layer.
-      const groupSizes = new Map<string, number>();
-      for (const node of data.nodes) {
-        const key = data.boxed ? node.group : "";
-        groupSizes.set(key, (groupSizes.get(key) ?? 0) + 1);
-      }
-      const layerBound = Math.max(5, Math.ceil(Math.sqrt(Math.max(...groupSizes.values())) * 1.3));
-
-      const elkOptions = { ...ELK_OPTIONS, "elk.layered.layering.coffmanGraham.layerBound": layerBound };
-
-      // Weak edges are left out of the layout of a large graph. They are drawn when the slider goes down.
-      const layoutElements = graph.nodes().union(graph.edges().filter((item) => item.data("weight") >= data.startWeight));
-      const layout = layoutElements.layout({
-        name: "elk",
-        nodeDimensionsIncludeLabels: true,
-        fit: false,
-        animate: false,
-        elk: elkOptions,
-        // ELK reads the options of a nested graph from its parent node, so every group gets them too.
-        nodeLayoutOptions: (node: cytoscape.NodeSingular) => (node.isParent() ? elkOptions : undefined),
-      } as unknown as cytoscape.LayoutOptions);
-      layout.one("layoutstop", () => {
-        if (cancelled) return;
-        // Badges are placed after the layout, at the upper right of their module.
-        for (const node of data.nodes) {
-          if (node.findings === 0) continue;
-          const host = graph.getElementById(node.id);
-          const position = host.position();
-          const radius = host.width() / 2;
-          const label = String(node.findings);
-          graph.add({
-            group: "nodes",
-            data: { id: `b:${node.id}`, host: node.id, label, width: 12 + label.length * 7 },
-            position: { x: position.x + radius * 0.74, y: position.y - radius * 0.74 },
-            classes: `badge ${node.tone ?? "muted"}`,
-          });
-        }
-        fitView(graph);
-        setStatus("ready");
-      });
-      layout.run();
-
-      observer = new ResizeObserver(() => graph.resize());
-      observer.observe(element);
-      scheme.addEventListener("change", restyle);
-    })().catch(() => {
-      if (!cancelled) setStatus("failed");
-    });
-
     return () => {
       cancelled = true;
-      observer?.disconnect();
-      scheme.removeEventListener("change", restyle);
-      cy?.destroy();
-      cyRef.current = null;
     };
-  }, [data, router]);
+  }, [data, sizes]);
 
-  // Apply filters, search, highlight and selection as classes.
-  useEffect(() => {
-    const cy = cyRef.current;
-    if (!cy || status !== "ready") return;
-    const shownNode = new Map(data.nodes.map((node, index) => [node.id, visibility.nodeShown[index] === true]));
-    const active = hover ?? pinned;
-    const marked = new Set(highlight);
-    const found = new Set(matches);
-    const edgeId = edge ? `e:${edge.src}->${edge.dst}` : null;
+  const active = hover ?? focused ?? pinned;
 
-    cy.batch(() => {
-      cy.elements().removeClass("gone dim near sel hl lit");
-      cy.nodes(".module").forEach((node) => {
-        if (!shownNode.get(node.id())) node.addClass("gone");
-        if (marked.has(node.id())) node.addClass("hl");
-        if (node.id() === pinned) node.addClass("sel");
-      });
-      cy.nodes(".badge").forEach((node) => {
-        if (!shownNode.get(node.data("host"))) node.addClass("gone");
-      });
-      cy.nodes(".group").forEach((node) => {
-        if (node.children().filter((child) => !child.hasClass("gone")).empty()) node.addClass("gone");
-      });
+  // Who stays at full strength: the module in focus and its neighbours, or the two ends of the
+  // selected edge, or the search hits. Everything else fades.
+  const focus = useMemo(() => {
+    const keep = new Set<string>();
+    const near = new Set<number>();
+    const activeIndex = active ? data.nodes.findIndex((node) => node.id === active) : -1;
+    if (activeIndex !== -1 && visibility.nodeShown[activeIndex]) {
+      keep.add(active as string);
       data.edges.forEach(([src, dst], index) => {
-        const a = data.nodes[src];
-        const b = data.nodes[dst];
-        if (!a || !b || visibility.edgeShown[index]) return;
-        cy.getElementById(`e:${a.id}->${b.id}`).addClass("gone");
+        if (!visibility.edgeShown[index] || (src !== activeIndex && dst !== activeIndex)) return;
+        near.add(index);
+        keep.add(data.nodes[src]?.id ?? "");
+        keep.add(data.nodes[dst]?.id ?? "");
       });
+      return { dimming: true, keep, near };
+    }
+    if (edge && visibility.selectedIndex !== -1) {
+      keep.add(edge.src);
+      keep.add(edge.dst);
+      return { dimming: true, keep, near };
+    }
+    if (matches.length > 0) {
+      for (const id of matches) keep.add(id);
+      return { dimming: true, keep, near };
+    }
+    return { dimming: false, keep, near };
+  }, [data, active, edge, matches, visibility]);
 
-      const keep = new Set<string>();
-      let dimming = false;
-      if (active && shownNode.get(active)) {
-        dimming = true;
-        keep.add(active);
-        cy.getElementById(active)
-          .connectedEdges()
-          .forEach((item) => {
-            if (item.hasClass("gone")) return;
-            item.addClass("near");
-            keep.add(item.data("source"));
-            keep.add(item.data("target"));
-          });
-      } else if (edge && edgeId && cy.getElementById(edgeId).nonempty()) {
-        dimming = true;
-        keep.add(edge.src);
-        keep.add(edge.dst);
-      } else if (found.size > 0) {
-        dimming = true;
-        found.forEach((id) => keep.add(id));
-      }
-      if (edgeId) cy.getElementById(edgeId).addClass("sel");
+  const marked = useMemo(() => new Set(highlight), [highlight]);
 
-      if (dimming) {
-        cy.nodes(".module").forEach((node) => {
-          node.addClass(keep.has(node.id()) ? "lit" : "dim");
-        });
-        cy.nodes(".badge").forEach((node) => {
-          if (!keep.has(node.data("host"))) node.addClass("dim");
-        });
-        cy.edges().forEach((item) => {
-          if (!item.hasClass("near") && !item.hasClass("sel")) item.addClass("dim");
-        });
-      }
+  const nodes = useMemo<MapFlowNode[]>(() => {
+    if (!layout) return [];
+    const out: MapFlowNode[] = [];
+    const groupShown = new Set(data.nodes.filter((_, index) => visibility.nodeShown[index]).map((node) => node.group));
+    // A parent must come before its children in the list React Flow gets.
+    for (const name of data.boxed ? data.groups : []) {
+      const box = layout.groups.get(groupIdOf(name));
+      if (!box) continue;
+      out.push({
+        id: groupIdOf(name),
+        type: "box",
+        position: { x: box.x, y: box.y },
+        width: box.width,
+        height: box.height,
+        data: { label: name },
+        hidden: !groupShown.has(name),
+        selectable: false,
+        focusable: false,
+        // The group lies under its modules and must not catch the clicks that clear a selection.
+        style: { pointerEvents: "none" },
+        className: cn("transition-opacity duration-150", focus.dimming && "opacity-60"),
+      });
+    }
+    data.nodes.forEach((node, index) => {
+      const position = layout.positions.get(node.id);
+      const size = sizes.get(node.id);
+      if (!position || !size) return;
+      const inGroup = data.boxed && node.group !== "" && layout.groups.has(groupIdOf(node.group));
+      const files = `${INT.format(node.files)} ${node.files === 1 ? "file" : "files"}`;
+      const findings = node.findings > 0 ? `, ${node.findings} ${node.findings === 1 ? "finding" : "findings"}` : "";
+      out.push({
+        id: node.id,
+        type: "card",
+        position,
+        width: size.width,
+        height: size.height,
+        parentId: inGroup ? groupIdOf(node.group) : undefined,
+        hidden: !visibility.nodeShown[index],
+        className: CARD_WRAPPER,
+        zIndex: CARD_Z,
+        ariaLabel: `${node.id}: ${files}${findings}${node.cycle !== -1 ? ", part of a cycle" : ""}`,
+        data: {
+          title: node.id,
+          // One quiet number keeps the cards narrow, so deep graphs still fit at a readable zoom; the side panel has the rest.
+          subtitle: node.loc > 0 ? `${COMPACT.format(node.loc)} lines` : files,
+          tone: cn(node.cycle !== -1 && NODE_CYCLE, marked.has(node.id) && NODE_MARKED, node.id === pinned && NODE_SELECTED),
+          faded: focus.dimming && !focus.keep.has(node.id),
+          count: node.findings,
+          countTone: node.tone ?? "muted",
+          countLabel: `${node.findings} ${node.findings === 1 ? "finding" : "findings"}`,
+        },
+      });
     });
-    applyLabels(cy);
-  }, [data, status, visibility, hover, pinned, edge, matches, highlight]);
+    return out;
+  }, [data, layout, sizes, visibility, focus, marked, pinned]);
 
-  // A filter that removes modules changes what is worth looking at, so the view is fitted again. The positions stay.
-  const fitted = useRef(`${group}|${cyclesOnly}`);
+  const maxWeight = useMemo(() => Math.max(2, ...data.edges.map((item) => item[2])), [data]);
+
+  const anchors = useMemo(() => {
+    if (!layout) return new Map<string, { source: number; target: number }>();
+    const boxes = new Map(
+      data.nodes.map((node) => {
+        const group = data.boxed ? layout.groups.get(groupIdOf(node.group)) : undefined;
+        return [node.id, { y: (layout.positions.get(node.id)?.y ?? 0) + (group?.y ?? 0), height: sizes.get(node.id)?.height ?? STEP_HEIGHT[0] }];
+      }),
+    );
+    const shown = data.edges.flatMap(([src, dst], index) => {
+      const a = data.nodes[src];
+      const b = data.nodes[dst];
+      return a && b && visibility.edgeShown[index] ? [{ id: edgeIdOf(a.id, b.id), source: a.id, target: b.id }] : [];
+    });
+    return spreadAnchors(shown, boxes);
+  }, [data, layout, sizes, visibility]);
+
+  const edges = useMemo<FlowEdgeType[]>(() => {
+    if (!layout) return [];
+    return data.edges.flatMap(([src, dst, weight], index) => {
+      const a = data.nodes[src];
+      const b = data.nodes[dst];
+      if (!a || !b) return [];
+      const isSelected = index === visibility.selectedIndex;
+      const isNear = focus.near.has(index);
+      const inCycle = a.cycle !== -1 && a.cycle === b.cycle;
+      const tone: EdgeTone = isSelected ? "selected" : inCycle ? "cycle" : isNear ? "near" : "plain";
+      const title = `${a.id} uses ${b.id}: ${INT.format(weight)} ${weight === 1 ? "reference" : "references"}`;
+      return [
+        {
+          id: edgeIdOf(a.id, b.id),
+          type: "flow",
+          source: a.id,
+          target: b.id,
+          hidden: !visibility.edgeShown[index],
+          className: "cursor-pointer",
+          ariaLabel: title,
+          zIndex: isSelected ? 3 : isNear ? 2 : 1,
+          data: {
+            tone,
+            width: edgeWidth(weight, maxWeight) + (isSelected ? 0.5 : 0),
+            faded: focus.dimming && !isNear && !isSelected,
+            label: isSelected ? INT.format(weight) : undefined,
+            title,
+            sourceOffset: anchors.get(edgeIdOf(a.id, b.id))?.source,
+            targetOffset: anchors.get(edgeIdOf(a.id, b.id))?.target,
+          },
+        },
+      ];
+    });
+  }, [data, layout, visibility, focus, maxWeight, anchors]);
+
+  // The view follows the filters that remove modules: fitted again with the positions kept.
+  // Filters given by the address are part of the first fit, which the fitView prop does.
+  const fitNodes = useMemo(() => {
+    const shown = data.nodes.filter((_, index) => visibility.nodeShown[index]);
+    const groups = data.boxed ? [...new Set(shown.map((node) => node.group).filter((name) => name !== ""))].map((name) => ({ id: groupIdOf(name) })) : [];
+    return [...groups, ...shown.map((node) => ({ id: node.id }))];
+  }, [data, visibility]);
+  const fit = useMemo(() => ({ padding: FIT_PADDING, maxZoom: MAX_FIT_ZOOM, nodes: fitNodes }), [fitNodes]);
+  const fittedFor = useRef(`${group}|${cyclesOnly}`);
   useEffect(() => {
-    const cy = cyRef.current;
     const key = `${group}|${cyclesOnly}`;
-    if (!cy || status !== "ready") return;
-    if (fitted.current === key && !(initialFit.current && key !== "|false")) return;
-    initialFit.current = false;
-    fitted.current = key;
-    fitView(cy);
-  }, [status, group, cyclesOnly, visibility]);
+    if (status !== "ready" || fittedFor.current === key) return;
+    fittedFor.current = key;
+    void flow.fitView({ ...fit, duration: 300 });
+  }, [flow, fit, group, cyclesOnly, status]);
 
   // The samples of an edge stay on the server until the edge is opened.
   const edgeKey = edge ? `${edge.src}->${edge.dst}` : null;
@@ -598,276 +467,302 @@ export function ModuleMapCanvas({ data, highlight, initial, syncUrl = false }: M
     set("q", query.trim() || null);
     set("group", group || null);
     set("cycles", cyclesOnly ? "1" : null);
-    set("min", minWeight !== data.startWeight ? String(minWeight) : null);
+    set("min", committedWeight !== defaultWeight ? String(committedWeight) : null);
     set("select", selected);
     set("edge", edgeKey);
     const next = `${url.pathname}${url.search}`;
     if (next !== `${window.location.pathname}${window.location.search}`) window.history.replaceState(null, "", next);
-  }, [syncUrl, query, group, cyclesOnly, minWeight, selected, edgeKey, data.startWeight]);
+  }, [syncUrl, query, group, cyclesOnly, committedWeight, selected, edgeKey, defaultWeight]);
 
-  const fit = useCallback(() => {
-    const cy = cyRef.current;
-    if (cy) fitView(cy);
+  const openModule = useCallback(
+    (id: string) => router.push(withPersona(moduleHref(data.repo, id, data.snapshot || undefined), persona)),
+    [router, data.repo, data.snapshot, persona],
+  );
+  const pickEdge = useCallback((id: string) => {
+    const parsed = parseEdge(id.startsWith("e:") ? id.slice(2) : id);
+    if (parsed) setEdge(parsed);
+  }, []);
+  const clear = useCallback(() => {
+    setEdge(null);
+    setSelected(null);
   }, []);
 
   const shownDetail = detail && detail.key === edgeKey ? detail : null;
-  const panelNode = !edge ? (hover ? byId.get(hover) : pinned ? byId.get(pinned) : undefined) : undefined;
+  const panelNode = !edge ? (active ? byId.get(active) : undefined) : undefined;
   const hidden = data.edges.length - visibility.edges;
+  const hasTone = (tone: "red" | "warn") => data.nodes.some((node) => node.findings > 0 && node.tone === tone);
 
   return (
-    <div className={styles.map}>
-      <div className={styles.controls} role="group" aria-label="Map controls">
-        <label className={styles.control}>
-          <span>Search</span>
-          <input
+    <div className="flex min-w-0 flex-col overflow-hidden rounded-lg bg-card shadow-card">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-2.5" role="group" aria-label="Map controls">
+        <label className="relative flex items-center max-sm:w-full">
+          <span className="sr-only">Search modules</span>
+          <Search className="pointer-events-none absolute left-3 size-3.5 text-muted-foreground" aria-hidden="true" />
+          <Input
             type="search"
             value={query}
-            placeholder="module name"
+            placeholder="Search modules"
             onChange={(event) => {
               setQuery(event.target.value);
               setSelected(null);
             }}
-            className={styles.input}
+            className="h-8 w-48 rounded-full pl-8 text-[13px] max-sm:w-full"
           />
         </label>
         {data.groups.length > 1 ? (
-          <label className={styles.control}>
-            <span>Group</span>
-            <select value={group} onChange={(event) => setGroup(event.target.value)} className={styles.input}>
-              <option value="">all</option>
+          <Select value={group || ALL_GROUPS} onValueChange={(next) => setGroup(next === ALL_GROUPS ? "" : next)}>
+            <SelectTrigger size="sm" className="max-w-56 rounded-full text-[13px]" aria-label="Group">
+              <span className="text-muted-foreground">Group:</span>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent position="popper" align="start" className="max-h-80">
+              <SelectItem value={ALL_GROUPS}>all</SelectItem>
               {data.groups.map((name) => (
-                <option key={name} value={name}>
+                <SelectItem key={name} value={name}>
                   {name}
-                </option>
+                </SelectItem>
               ))}
-            </select>
-          </label>
+            </SelectContent>
+          </Select>
         ) : null}
-        <label className={styles.control}>
-          <span>Minimum weight</span>
-          <input
-            type="range"
+        <div className="inline-flex items-center gap-2.5 text-[13px]">
+          <span className="whitespace-nowrap text-muted-foreground" id={minLabel}>
+            Min references
+          </span>
+          <Slider
+            className="w-28"
             min={0}
             max={Math.max(0, data.weights.length - 1)}
             step={1}
-            value={minIndex}
-            onChange={(event) => setMinIndex(Number(event.target.value))}
-            aria-valuetext={`${minWeight} references`}
-            aria-describedby={`${controlsId}-min`}
-            className={styles.range}
+            value={[minIndex]}
+            onValueChange={([next]) => setMinIndex(next ?? 0)}
+            onValueCommit={([next]) => setCommittedIndex(next ?? 0)}
             disabled={data.weights.length < 2}
+            aria-labelledby={minLabel}
+            thumbProps={{ "aria-labelledby": minLabel, "aria-valuetext": `${INT.format(minWeight)} ${minWeight === 1 ? "reference" : "references"}` }}
           />
-          <output id={`${controlsId}-min`} className={styles.rangeValue}>
+          <output className="min-w-[3ch] rounded-full bg-muted px-2 py-0.5 text-center font-mono text-xs font-semibold text-foreground tabular-nums" aria-live="polite">
             {INT.format(minWeight)}
           </output>
-        </label>
-        <label className={`${styles.control} ${styles.toggle}`}>
-          <input type="checkbox" checked={cyclesOnly} onChange={(event) => setCyclesOnly(event.target.checked)} disabled={data.cycles.length === 0} />
-          <span>Cycles only</span>
-        </label>
-        <button type="button" onClick={fit} className={styles.button}>
+        </div>
+        <Button
+          type="button"
+          variant={cyclesOnly ? "default" : "secondary"}
+          size="sm"
+          aria-pressed={cyclesOnly}
+          disabled={data.cycles.length === 0}
+          onClick={() => setCyclesOnly((value) => !value)}
+        >
+          Cycles only
+        </Button>
+        <Button type="button" variant="ghost" size="sm" onClick={() => void flow.fitView({ ...fit, duration: 300 })} disabled={status !== "ready"}>
           Fit to view
-        </button>
-        <span className={styles.counts} aria-live="polite">
-          {visibility.nodes} of {data.nodes.length} modules, {INT.format(visibility.edges)} of {INT.format(data.edges.length)} edges
+        </Button>
+        <span className="ml-auto font-mono text-xs whitespace-nowrap text-muted-foreground tabular-nums max-lg:ml-0" aria-live="polite">
+          {visibility.nodes} of {data.nodes.length} modules · {INT.format(visibility.edges)} of {INT.format(data.edges.length)} edges
         </span>
       </div>
 
       {data.startWeight > 1 ? (
-        <p className={styles.note}>
-          This graph has {INT.format(data.edges.length)} edges. The map starts at a minimum weight of {INT.format(data.startWeight)} references, so the picture
+        <p className="border-b border-border bg-accent px-4 py-2 text-[13px] text-foreground">
+          This graph has {INT.format(data.edges.length)} edges. The map starts at a minimum of {INT.format(data.startWeight)} references per edge, so the picture
           stays readable. Move the slider to the left to see weaker edges.
         </p>
       ) : null}
 
-      <div className={styles.stage}>
-        <div className={styles.canvasWrap}>
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_300px] max-lg:grid-cols-1">
+        <div className="flex min-w-0 flex-col">
           <div
-            ref={container}
-            className={styles.canvas}
-            role="img"
-            aria-label={`Module graph with ${data.nodes.length} modules and ${data.edges.length} edges. The table below lists the same modules.`}
-          />
-          {status === "loading" ? <p className={styles.state}>Computing the layout</p> : null}
-          {status === "failed" ? <p className={styles.state}>The graph could not be drawn. The table below lists all modules.</p> : null}
-          {status === "ready" && needle && matches.length === 0 ? <p className={styles.state}>No module name contains &quot;{query.trim()}&quot;.</p> : null}
-          <ul className={styles.legend} aria-label="Legend">
-            <li>
-              <i className={styles.legendNode} />
-              size: lines of code
-            </li>
-            <li>
-              <i className={`${styles.legendNode} ${styles.legendCycle}`} />
-              part of a cycle
-            </li>
-            <li>
-              <i className={`${styles.legendBadge} ${styles.red}`}>3</i>
-              findings, one of them in the first ten
-            </li>
-            <li>
-              <i className={`${styles.legendBadge} ${styles.warn}`}>1</i>
-              findings of lower rank
-            </li>
-            <li>
-              <i className={styles.legendEdge} />
-              width: references
-            </li>
-          </ul>
+            className={cn("relative w-full min-w-0 overflow-hidden", layout ? CANVAS_SIZE : CANVAS_LOADING)}
+            style={layout ? { aspectRatio: `${Math.round(layout.width + 56)} / ${Math.round(layout.height + 88)}` } : undefined}
+          >
+            {status === "ready" ? (
+              <FlowFrame<MapFlowNode, FlowEdgeType>
+                nodes={nodes}
+                edges={edges}
+                nodeTypes={NODE_TYPES}
+                edgeTypes={EDGE_TYPES}
+                label={`Module graph with ${data.nodes.length} modules and ${data.edges.length} edges. The table below lists the same modules.`}
+                nodeHint="Press Enter to open the module. Tab moves to the next module."
+                edgeHint="Press Enter to show the references behind this edge."
+                fit={fit}
+                minimap={data.nodes.length > 40}
+                onNodeClick={(_, node) => {
+                  if (node.type === "card") openModule(node.id);
+                }}
+                onEdgeClick={(_, item) => pickEdge(item.id)}
+                onPaneClick={clear}
+                onNodeMouseEnter={(_, node) => {
+                  if (node.type === "card") setHover(node.id);
+                }}
+                onNodeMouseLeave={() => setHover(null)}
+                onNodeFocus={setFocused}
+                onActivate={(kind, id) => (kind === "node" ? openModule(id) : pickEdge(id))}
+                onEscape={clear}
+              />
+            ) : (
+              <Skeleton className="absolute inset-4 rounded-lg" />
+            )}
+            {status === "loading" ? <p className={cn(STATE, DIM_TEXT)}>Laying out {data.nodes.length} modules</p> : null}
+            {status === "failed" ? <p className={cn(STATE, DIM_TEXT)}>The graph could not be drawn. The table below lists all modules.</p> : null}
+            {status === "ready" && needle && matches.length === 0 ? <p className={cn(STATE, DIM_TEXT)}>No module name contains &quot;{query.trim()}&quot;.</p> : null}
+          </div>
+          <LegendRow className="border-t border-border px-4 py-2.5">
+            <LegendItem mark={<NodeSwatch />}>module</LegendItem>
+            <LegendItem mark={<NodeSwatch tone={NODE_CYCLE} />}>in a cycle</LegendItem>
+            {marked.size > 0 ? <LegendItem mark={<NodeSwatch tone={NODE_MARKED} />}>marked</LegendItem> : null}
+            {hasTone("red") ? <LegendItem mark={<CounterSwatch tone="red" />}>findings, one in the first ten</LegendItem> : null}
+            {hasTone("warn") ? <LegendItem mark={<CounterSwatch tone="warn" />}>lower-rank findings</LegendItem> : null}
+            <LegendDivider />
+            <LegendItem mark={<EdgeSwatch tone="plain" />}>uses · thicker: more references</LegendItem>
+            {data.cycles.length > 0 ? <LegendItem mark={<EdgeSwatch tone="cycle" />}>edge in a cycle</LegendItem> : null}
+            <LegendItem mark={<EdgeSwatch tone="selected" />}>selected edge</LegendItem>
+          </LegendRow>
         </div>
 
-        <aside className={styles.side} aria-label="Details">
-          {edge ? (
-            <div className={styles.block}>
-              <div className={styles.blockHead}>
-                <span className={styles.blockTitle}>Edge</span>
-                <button type="button" className={styles.close} onClick={() => setEdge(null)}>
-                  Close
-                </button>
-              </div>
-              <p className={styles.edgeName}>
-                <AppLink href={moduleHref(data.repo, edge.src, data.snapshot || undefined)}>{edge.src}</AppLink>
-                <span aria-label="depends on"> → </span>
-                <AppLink href={moduleHref(data.repo, edge.dst, data.snapshot || undefined)}>{edge.dst}</AppLink>
-              </p>
-              {visibility.kept ? <p className={styles.dimText}>The filters would hide this edge. It is shown because it is selected.</p> : null}
-              {!shownDetail ? (
-                <p className={styles.dimText}>Loading the references</p>
-              ) : shownDetail.stale ? (
-                <p className={styles.dimText}>The data of this snapshot changed after this page was loaded. Reload the page to see the references of this edge.</p>
-              ) : !shownDetail.value ? (
-                <p className={styles.dimText}>The graph of this snapshot has no such edge.</p>
-              ) : (
-                <>
-                  <dl className={styles.facts}>
-                    <div>
-                      <dt>Weight</dt>
-                      <dd className="num">{INT.format(shownDetail.value.weight)} references</dd>
-                    </div>
-                    <div>
-                      <dt>Back edge</dt>
-                      <dd className="num">{shownDetail.value.reverseWeight > 0 ? `${INT.format(shownDetail.value.reverseWeight)} references` : "none"}</dd>
-                    </div>
-                    <div>
-                      <dt>Cycle</dt>
-                      <dd>{shownDetail.value.inCycle ? "part of a cycle" : "no"}</dd>
-                    </div>
-                  </dl>
-                  <span className={styles.blockTitle}>
-                    Sample references, {shownDetail.value.samples.length} of {INT.format(shownDetail.value.weight)}
-                  </span>
-                  {shownDetail.value.samples.length === 0 ? (
-                    <p className={styles.dimText}>The export holds no sample for this edge.</p>
-                  ) : (
-                    <ol className={styles.samples}>
-                      {shownDetail.value.samples.map((sample, index) => (
-                        <li key={index}>
-                          <span className={styles.file} title={sample.srcFile}>
-                            {sample.url ? (
-                              <a href={sample.url} target="_blank" rel="noreferrer">
-                                {sample.srcFile.split("/").at(-1)}
-                                {sample.line ? `:${sample.line}` : ""}
-                              </a>
-                            ) : (
-                              <>
-                                {sample.srcFile.split("/").at(-1)}
-                                {sample.line ? `:${sample.line}` : ""}
-                              </>
-                            )}
-                          </span>
-                          <span className={styles.fileTarget} title={sample.dstFile}>
-                            uses {sample.dstFile.split("/").at(-1)}
-                            {sample.heuristic ? <em> by heuristic</em> : null}
-                          </span>
-                        </li>
-                      ))}
-                    </ol>
-                  )}
-                  <p className={styles.links}>
-                    <NoteLink repo={data.repo} id={shownDetail.value.graphNote}>
-                      Graph note
-                    </NoteLink>
-                    <AppLink href={moduleHref(data.repo, edge.src, data.snapshot || undefined)}>All file edges of {edge.src}</AppLink>
-                  </p>
-                </>
-              )}
-            </div>
-          ) : panelNode ? (
-            <div className={styles.block}>
-              <div className={styles.blockHead}>
-                <span className={styles.blockTitle}>Module</span>
-                {selected ? (
-                  <button type="button" className={styles.close} onClick={() => setSelected(null)}>
-                    Close
-                  </button>
-                ) : null}
-              </div>
-              <p className={styles.edgeName}>{panelNode.id}</p>
-              <Facts node={panelNode} />
-              <p className={styles.links}>
-                <AppLink href={moduleHref(data.repo, panelNode.id, data.snapshot || undefined)}>Open the module</AppLink>
-              </p>
-            </div>
-          ) : (
-            <div className={styles.block}>
-              <span className={styles.blockTitle}>How to read</span>
-              <p className={styles.dimText}>An arrow points from a module to a module it uses. Point at a module to see its neighbours. Click a module to open it. Click an edge to see the lines behind it.</p>
-            </div>
-          )}
-
-          <div className={styles.block}>
-            <span className={styles.blockTitle}>
-              Cycles <span className={styles.count}>{data.cycles.length}</span>
-            </span>
-            {data.cycles.length === 0 ? (
-              <p className={styles.dimText}>No cycle between modules.</p>
-            ) : (
-              <ol className={styles.cycles}>
-                {data.cycles.slice(0, 8).map((members, index) => (
-                  <li key={index}>
-                    <span className={styles.cycleSize}>{members.length} modules</span>
-                    <span className={styles.cycleMembers}>
-                      {members.slice(0, 12).map((name) => (
-                        <AppLink key={name} href={moduleHref(data.repo, name, data.snapshot || undefined)}>
-                          {name}
-                        </AppLink>
-                      ))}
-                      {members.length > 12 ? <span className={styles.dimText}>+{members.length - 12}</span> : null}
-                    </span>
-                    <AppLink href={mapHref(data.repo, { snapshot: data.snapshot || undefined, highlight: members.slice(0, 40) })} className={styles.cycleShow}>
-                      Mark in the map
-                    </AppLink>
-                  </li>
-                ))}
-                {data.cycles.length > 8 ? <li className={styles.dimText}>{data.cycles.length - 8} more cycles</li> : null}
-              </ol>
-            )}
-          </div>
-
-          {highlight.length > 0 ? (
-            <div className={styles.block}>
-              <span className={styles.blockTitle}>Marked</span>
-              <p className={styles.cycleMembers}>
-                {highlight.map((name) =>
-                  byId.has(name) ? (
-                    <AppLink key={name} href={moduleHref(data.repo, name, data.snapshot || undefined)}>
-                      {name}
-                    </AppLink>
-                  ) : (
-                    <span key={name} className={styles.dimText} title="Not a module of this snapshot">
-                      {name}
-                    </span>
-                  ),
+        {/* On wide screens the panel scrolls inside the height of the canvas column, so opening a long edge
+            detail never stretches the row, resizes the canvas and throws away the reader's zoom. */}
+        <div className="relative min-w-0 border-border max-lg:border-t lg:border-l">
+          <aside className="flex min-w-0 flex-col lg:absolute lg:inset-0 lg:overflow-y-auto" aria-label="Details">
+            {edge ? (
+              <SideBlock title="Edge" action={<CloseButton onClick={() => setEdge(null)} />}>
+                <p className="font-mono text-[13px] font-semibold [overflow-wrap:anywhere]">
+                  <AppLink href={moduleHref(data.repo, edge.src, data.snapshot || undefined)} className="text-primary hover:underline">
+                    {edge.src}
+                  </AppLink>
+                  <span aria-label="depends on" className="text-muted-foreground"> → </span>
+                  <AppLink href={moduleHref(data.repo, edge.dst, data.snapshot || undefined)} className="text-primary hover:underline">
+                    {edge.dst}
+                  </AppLink>
+                </p>
+                {visibility.kept ? <p className={DIM_TEXT}>The filters would hide this edge. It is shown because it is selected.</p> : null}
+                {!shownDetail ? (
+                  <p className={DIM_TEXT}>Loading the references</p>
+                ) : shownDetail.stale ? (
+                  <p className={DIM_TEXT}>The data of this snapshot changed after this page was loaded. Reload the page to see the references of this edge.</p>
+                ) : !shownDetail.value ? (
+                  <p className={DIM_TEXT}>The graph of this snapshot has no such edge.</p>
+                ) : (
+                  <>
+                    <dl className="m-0 flex flex-col">
+                      <Fact label="Weight">{INT.format(shownDetail.value.weight)} references</Fact>
+                      <Fact label="Back edge">{shownDetail.value.reverseWeight > 0 ? `${INT.format(shownDetail.value.reverseWeight)} references` : "none"}</Fact>
+                      <Fact label="Cycle">{shownDetail.value.inCycle ? "part of a cycle" : "no"}</Fact>
+                    </dl>
+                    <h4 className={cn(SIDE_TITLE, "mt-1")}>
+                      Sample references
+                      <span className="ml-1.5 font-mono font-normal text-muted-foreground tabular-nums">
+                        {shownDetail.value.samples.length} of {INT.format(shownDetail.value.weight)}
+                      </span>
+                    </h4>
+                    {shownDetail.value.samples.length === 0 ? (
+                      <p className={DIM_TEXT}>The export holds no sample for this edge.</p>
+                    ) : (
+                      <ol className="m-0 flex list-none flex-col gap-2 p-0">
+                        {shownDetail.value.samples.map((sample, index) => (
+                          <li key={index} className="flex min-w-0 flex-col border-l-2 border-border-strong pl-2">
+                            <span className="font-mono text-xs [overflow-wrap:anywhere]" title={sample.srcFile}>
+                              {sample.url ? (
+                                <a href={sample.url} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                                  {sample.srcFile.split("/").at(-1)}
+                                  {sample.line ? `:${sample.line}` : ""}
+                                </a>
+                              ) : (
+                                <>
+                                  {sample.srcFile.split("/").at(-1)}
+                                  {sample.line ? `:${sample.line}` : ""}
+                                </>
+                              )}
+                            </span>
+                            <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]" title={sample.dstFile}>
+                              uses {sample.dstFile.split("/").at(-1)}
+                              {sample.heuristic ? <em className="text-faint not-italic"> by heuristic</em> : null}
+                            </span>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                    <p className="flex flex-wrap gap-x-3.5 gap-y-1">
+                      <NoteLink repo={data.repo} id={shownDetail.value.graphNote}>
+                        Graph note
+                      </NoteLink>
+                      <AppLink href={moduleHref(data.repo, edge.src, data.snapshot || undefined)} className={SIDE_LINK}>
+                        All file edges of {edge.src}
+                      </AppLink>
+                    </p>
+                  </>
                 )}
-              </p>
-            </div>
-          ) : null}
+              </SideBlock>
+            ) : panelNode ? (
+              <SideBlock title="Module" action={selected ? <CloseButton onClick={() => setSelected(null)} /> : undefined}>
+                <p className="font-mono text-[13px] font-semibold [overflow-wrap:anywhere]">{panelNode.id}</p>
+                <Facts node={panelNode} />
+                <p>
+                  <AppLink href={moduleHref(data.repo, panelNode.id, data.snapshot || undefined)} className={SIDE_LINK}>
+                    Open the module
+                  </AppLink>
+                </p>
+              </SideBlock>
+            ) : (
+              <SideBlock title="How to read">
+                <p className={DIM_TEXT}>
+                  Arrows point to the modules a module uses. Hover a module to see its neighbours, click it to open it. Click an edge to see the lines behind it.
+                  Zoom with pinch or Ctrl/Cmd + scroll, drag to pan.
+                </p>
+              </SideBlock>
+            )}
 
-          {hidden > 0 ? (
-            <p className={styles.dimText}>
-              {INT.format(hidden)} {hidden === 1 ? "edge is" : "edges are"} hidden by the filters.
-            </p>
-          ) : null}
-        </aside>
+            <SideBlock title="Cycles" count={data.cycles.length}>
+              {data.cycles.length === 0 ? (
+                <p className={DIM_TEXT}>No cycle between modules.</p>
+              ) : (
+                <ol className="m-0 flex list-none flex-col gap-3 p-0">
+                  {data.cycles.slice(0, 8).map((members, index) => (
+                    <li key={index} className="flex flex-col gap-0.5 border-l-[3px] border-destructive pl-2">
+                      <span className="font-mono text-[11px] text-faint">{members.length} modules</span>
+                      <span className="flex flex-wrap gap-x-2.5 gap-y-0.5">
+                        {members.slice(0, 12).map((name) => (
+                          <AppLink key={name} href={moduleHref(data.repo, name, data.snapshot || undefined)} className={MEMBER_LINK}>
+                            {name}
+                          </AppLink>
+                        ))}
+                        {members.length > 12 ? <span className="text-xs text-muted-foreground">+{members.length - 12}</span> : null}
+                      </span>
+                      <AppLink href={mapHref(data.repo, { snapshot: data.snapshot || undefined, highlight: members.slice(0, 40) })} className="text-xs text-primary hover:underline">
+                        Mark in the map
+                      </AppLink>
+                    </li>
+                  ))}
+                  {data.cycles.length > 8 ? <li className={DIM_TEXT}>{data.cycles.length - 8} more cycles</li> : null}
+                </ol>
+              )}
+            </SideBlock>
+
+            {highlight.length > 0 ? (
+              <SideBlock title="Marked">
+                <p className="flex flex-wrap gap-x-2.5 gap-y-0.5">
+                  {highlight.map((name) =>
+                    byId.has(name) ? (
+                      <AppLink key={name} href={moduleHref(data.repo, name, data.snapshot || undefined)} className={MEMBER_LINK}>
+                        {name}
+                      </AppLink>
+                    ) : (
+                      <span key={name} className="font-mono text-xs text-muted-foreground" title="Not a module of this snapshot">
+                        {name}
+                      </span>
+                    ),
+                  )}
+                </p>
+              </SideBlock>
+            ) : null}
+
+            {hidden > 0 ? (
+              <p className={cn(DIM_TEXT, "p-4")}>
+                {INT.format(hidden)} {hidden === 1 ? "edge is" : "edges are"} hidden by the filters.
+              </p>
+            ) : null}
+          </aside>
+        </div>
       </div>
     </div>
   );

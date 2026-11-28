@@ -10,6 +10,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any, ClassVar
 
+from checky.board.caps import finding_caps
 from checky.board.gate import WriteGate
 from checky.board.model import ALWAYS, Frame, Note, Rejection, Relation
 from checky.board.store import Board
@@ -55,6 +56,14 @@ class Thinker:
     produces: ClassVar[tuple[str, ...]] = ()
     trigger: ClassVar[str] = "on_new_input"  # on_new_input | schedule | on_question
     budget_tokens: ClassVar[int] = 0  # model thinkers: tokens one run may use
+    # model thinkers only: what the model does here and why a rule cannot do that job, in one or two plain
+    # sentences of about 25 words. The manifest of an export carries it, and the Runs page shows it next to
+    # the thinker chip, which already says LLM or decision model: start with the verb, not with "A model".
+    model_use: ClassVar[str] = ""
+
+    def token_budget(self, ctx: RunContext) -> int:
+        """Tokens one run may use, 0 for no limit. A thinker whose budget is a setting overrides this."""
+        return self.budget_tokens
 
     def fingerprint(self, ctx: RunContext) -> Any:
         """Anything besides the input notes that changes the result: configuration, or for a
@@ -99,6 +108,10 @@ class ReadOnlyBoard:
     def attachment(self, note: Note) -> Any:
         return self._board.attachment(note)
 
+    def finding_caps(self, frames: list[str] | None = None) -> dict[str, dict[str, int | None]]:
+        """The cap per snapshot and detector that the current findings were written under (board/caps.py)."""
+        return finding_caps(self._board, frames)
+
 
 class BoundModels:
     """The model gateway of one run. Adds usage to the run and enforces the thinker's token budget.
@@ -125,7 +138,7 @@ class BoundModels:
         return result
 
     def _check_budget(self) -> None:
-        budget = self._ctx.thinker.budget_tokens
+        budget = self._ctx.thinker.token_budget(self._ctx)
         if budget and self._ctx.input_tokens + self._ctx.output_tokens >= budget:
             raise BudgetExceeded(f"token budget of {self._ctx.thinker.id} reached ({budget})")
 
@@ -192,6 +205,10 @@ class RunContext:
 
     def attachment(self, note: Note) -> Any:
         return self._board.attachment(note)
+
+    def finding_caps(self, frames: list[str] | None = None) -> dict[str, dict[str, int | None]]:
+        """The cap per snapshot and detector that the current findings were written under (board/caps.py)."""
+        return finding_caps(self._board, frames)
 
     def snapshot_frames(self) -> list[Frame]:
         return [f for f in self.frames if f.type == "snapshot"]

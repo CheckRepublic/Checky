@@ -46,17 +46,15 @@ final code.
   "increased by 38%" when a note says "(-38%)". A value before or after a change is no change: "20" in "fell
   from 32 to 20" does not vouch for "by 20". When the notes hold a rise and a fall of the same size, the
   sentence could mean either and is refused: the reason tells the model to state the values before and
-  after. Only the wording with "by" is read. Any other wording of a direction is not read. The blocks of a
+  after. 0245 binds a change to its measure and reads more wordings. The blocks of a
   view show the recorded values themselves, and the dashboard marks a text as written by a model (0109).
 
 ## Consequences
 
 - An ordinal is its number: "22nd" and "99.4th" need 22 and 99.4 in a note.
-- "x" behind a number stays a unit of its own. "44.9x" is refused for a note that writes "44.9 times": a
-  note also writes "22 times" for a count of occurrences, and "22x as many" would then pass. The reason
-  names the number, and the model is asked once more.
+- "x" behind a number stays a unit of its own. 0245 reads "N times" before a word of comparison as "x".
 - A text that adds a unit of measure to a number that a note holds without one ("42 seconds" for a payload
-  value 42) is refused. The reason names the number, and the model is asked once more.
+  value 42) is refused, unless the key of the value names the unit (0245).
 - The version of `answer.agent` rises, so answers kept under the weaker rule are asked again.
 - A short hash made of digits and at most three letters at its end reads as a number. A commit is cited with
   the word "commit", and the write gate checks that form.
