@@ -152,18 +152,23 @@ a.ruleTitle {
   color: var(--muted);
 }
 
+/* Lane, number, imports. The number columns have a fixed width, so the lane is equally wide in every row. */
 .barTrack {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px 170px;
   align-items: center;
   gap: 8px;
   min-width: 0;
 }
 
-/* The bar leaves room for its number at the end of the row. */
-.barTrack i {
+/* The bar width is a share of the lane: linear in the count, the largest count fills the lane. */
+.barLane {
   display: block;
-  flex: 0 0 auto;
-  max-width: calc(100% - 230px);
+  min-width: 0;
+}
+
+.barLane i {
+  display: block;
   height: 14px;
   min-width: 3px;
   border-radius: 0 4px 4px 0;

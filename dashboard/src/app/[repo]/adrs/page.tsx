@@ -13,11 +13,11 @@ import { Tiles } from "@/components/Tiles";
 import { VerdictCell } from "@/components/VerdictCell";
 import { AdrTimeline } from "@/components/views/AdrTimeline";
 import { getManifest, getNoteIndex, getNotes } from "@/lib/board";
-import { CANDIDATE_CAP, cappedCount, loadDecisions, loadRules, violationsByTarget, type RuleInfo, type Violation } from "@/lib/decisions";
+import { CANDIDATE_CAP, loadDecisions, loadRules, ruleTotals, type RuleInfo } from "@/lib/decisions";
 import { driftItems, driftVerdicts, listPairs, type DriftItem, type PairInfo, type Verdict } from "@/lib/drift";
 import { formatDate, formatInt, githubUrl, headSnapshot } from "@/lib/format";
 import { findingsHref } from "@/lib/links";
-import { num, rec, str } from "@/lib/payload";
+import { str } from "@/lib/payload";
 import type { Note, Snapshot } from "@/lib/types";
 
 import styles from "./page.module.css";
@@ -40,28 +40,34 @@ const plural = (count: number, one: string, many: string) => `${formatInt(count)
 
 interface SnapshotCount {
   snapshot: Snapshot;
-  /** Findings of the detector rule_violation at the snapshot. */
+  /** Rule violations at the snapshot: module pairs that break a rule, as the detector states them. */
   count: number;
-  /** True when a rule reached the cap of the detector at the snapshot: the count is a lower bound. */
+  /** True when the export states no totals and a rule reached the cap of the detector: the count is a lower bound. */
   capped: boolean;
-  /** Imports behind these findings. */
+  /** Imports behind these violations. */
   imports: number;
+  /** False when the imports are only a lower bound. */
+  importsExact: boolean;
+  /** Violations that are findings in the export. Fewer than the count when the cap of the detector cut the list. */
+  written: number;
 }
+
+/** "at least 40" for a lower bound, else the number. */
+const countText = (count: number, exact: boolean) => (exact ? formatInt(count) : `at least ${formatInt(count)}`);
 
 /** How a count moved from the first to the last snapshot, as one sentence. */
 function movement(first: SnapshotCount, last: SnapshotCount): string {
-  const text = (entry: SnapshotCount) => `${entry.capped ? `${formatInt(entry.count)} or more` : formatInt(entry.count)} at ${entry.snapshot.label} (${formatDate(entry.snapshot.date)})`;
+  const text = (entry: SnapshotCount) => `${countText(entry.count, !entry.capped)} at ${entry.snapshot.label} (${formatDate(entry.snapshot.date)})`;
   if (first.count === last.count) return `Rule violations stayed at ${text(first)} and ${text(last)}.`;
   return `Rule violations ${last.count < first.count ? "fell" : "rose"} from ${text(first)} to ${text(last)}.`;
 }
 
 export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
   const { repo } = await props.params;
-  const [manifest, { decisions }, rules, violations, pairs, verdicts, index, changepoints] = await Promise.all([
+  const [manifest, { decisions }, rules, pairs, verdicts, index, changepoints] = await Promise.all([
     getManifest(repo),
     loadDecisions(repo),
     loadRules(repo),
-    violationsByTarget(repo),
     listPairs(repo),
     driftVerdicts(repo),
     getNoteIndex(repo),
@@ -106,17 +112,17 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
   const head = headSnapshot(manifest);
   const commit = head?.commit;
 
-  // A finding belongs to one snapshot. Counted once per snapshot, also when it breaks a rule and a decision.
-  const unique = new Map<string, Violation>();
-  for (const list of violations.values()) for (const violation of list) unique.set(violation.finding.id, violation);
-  const countAt = (rule: RuleInfo, snapshot: Snapshot) => rule.violations.filter((violation) => violation.frame === snapshot.frame).length;
+  // A violation is a module pair that breaks a rule at one snapshot. The detector states the true numbers per
+  // rule and snapshot, because it writes only the largest pairs as findings.
   const perSnapshot: SnapshotCount[] = snapshots.map((snapshot) => {
-    const found = [...unique.values()].filter((violation) => violation.frame === snapshot.frame);
+    const totals = rules.map((rule) => ruleTotals(rule, snapshot.frame));
     return {
       snapshot,
-      count: found.length,
-      capped: rules.some((rule) => countAt(rule, snapshot) >= CANDIDATE_CAP),
-      imports: found.reduce((sum, violation) => sum + (num(rec(violation.finding.payload.measures).edges) ?? 0), 0),
+      count: totals.reduce((sum, entry) => sum + entry.pairs, 0),
+      capped: totals.some((entry) => !entry.exact),
+      imports: totals.reduce((sum, entry) => sum + entry.imports, 0),
+      importsExact: totals.every((entry) => entry.importsExact),
+      written: totals.reduce((sum, entry) => sum + entry.written, 0),
     };
   });
   const highest = Math.max(1, ...perSnapshot.map((entry) => entry.count));
@@ -125,6 +131,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
   const atHead = head ? (perSnapshot.find((entry) => entry.snapshot.frame === head.frame)?.count ?? 0) : 0;
   const anyViolation = perSnapshot.some((entry) => entry.count > 0);
   const anyCapped = perSnapshot.some((entry) => entry.capped);
+  const cut = perSnapshot.filter((entry) => entry.written < entry.count);
 
   const ruleColumns: Column<RuleInfo>[] = [
     {
@@ -180,10 +187,11 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
           <span className={styles.violations}>
             <span className={styles.counts}>
               {snapshots.map((snapshot) => {
-                const count = countAt(rule, snapshot);
+                const totals = ruleTotals(rule, snapshot.frame);
+                const title = `${countText(totals.pairs, totals.exact)} ${totals.pairs === 1 ? "violation" : "violations"} with ${totals.importsExact ? "" : "at least "}${plural(totals.imports, "import", "imports")} at ${snapshot.label} (${formatDate(snapshot.date)})`;
                 return (
-                  <span key={snapshot.frame} className={count > 0 ? styles.broken : styles.kept} title={`${plural(count, "violation", "violations")} at ${snapshot.label} (${formatDate(snapshot.date)})`}>
-                    {snapshot.label} <b>{cappedCount(count)}</b>
+                  <span key={snapshot.frame} className={totals.pairs > 0 ? styles.broken : styles.kept} title={title}>
+                    {snapshot.label} <b>{countText(totals.pairs, totals.exact)}</b>
                   </span>
                 );
               })}
@@ -296,7 +304,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
           {
             label: `Violations at ${head?.label ?? "head"}`,
             value: formatInt(atHead),
-            hint: first && last && first !== last ? `${first.capped ? `${formatInt(first.count)} or more` : formatInt(first.count)} at ${first.snapshot.label}` : "of rules and documented decisions",
+            hint: first && last && first !== last ? `${countText(first.count, !first.capped)} at ${first.snapshot.label}` : "of rules and documented decisions",
           },
           { label: "Drift against decisions", value: formatInt(against.length), hint: `${against.filter((row) => row.verdict.againstDerivedAdr).length} of them signals only` },
         ]}
@@ -304,7 +312,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
 
       <div className="grid">
         {rules.length > 0 && perSnapshot.length > 0 ? (
-          <Panel title="Rule violations per snapshot" tag="findings of the detector rule_violation, counted at each key snapshot" id="violations">
+          <Panel title="Rule violations per snapshot" tag="module pairs that break a rule, as the detector rule_violation counts them at each key snapshot" id="violations">
             {anyViolation && first && last ? (
               <>
                 <p className={styles.lead}>{first === last ? `${plural(first.count, "rule violation", "rule violations")} at ${first.snapshot.label}.` : movement(first, last)}</p>
@@ -316,25 +324,29 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
                         <span className="num">{formatDate(entry.snapshot.date)}</span>
                       </span>
                       <span className={styles.barTrack}>
-                        {entry.count > 0 ? <i style={{ width: `${((entry.count / highest) * 100).toFixed(2)}%` }} /> : null}
+                        {/* the bar has a lane of its own, so its length is linear in the count */}
+                        <span className={styles.barLane}>{entry.count > 0 ? <i style={{ width: `${((entry.count / highest) * 100).toFixed(2)}%` }} /> : null}</span>
                         <AppLink
                           href={findingsHref(repo, { snapshot: entry.snapshot.label, detector: "rule_violation" })}
                           className={styles.barValue}
                           title={`Open the rule violations at ${entry.snapshot.label}`}
                         >
-                          {entry.capped ? `${formatInt(entry.count)} or more` : formatInt(entry.count)}
+                          {countText(entry.count, !entry.capped)}
                         </AppLink>
                         <span className={styles.barImports}>
-                          {entry.count > 0 ? `${entry.capped ? "at least " : ""}${plural(entry.imports, "import", "imports")}` : ""}
+                          {entry.count > 0 ? `${entry.importsExact ? "" : "at least "}${plural(entry.imports, "import", "imports")}` : ""}
                         </span>
                       </span>
                     </li>
                   ))}
                 </ol>
                 <p className={styles.barNote}>
-                  One finding per rule, source module and target module. Each count opens the findings of that snapshot, down to the import lines.
+                  One violation per rule, source module and target module. Each count opens the findings of that snapshot, down to the import lines.
+                  {cut.length > 0
+                    ? ` The detector writes only the largest violations of a rule as findings: ${cut.map((entry) => `${formatInt(entry.written)} of ${formatInt(entry.count)} at ${entry.snapshot.label}`).join(", ")}. The counts and the imports are the true numbers.`
+                    : ""}
                   {anyCapped
-                    ? ` The detector writes at most ${CANDIDATE_CAP} findings per rule and snapshot, the largest first, so a count of ${CANDIDATE_CAP} means ${CANDIDATE_CAP} or more.`
+                    ? ` This export does not state the true numbers. The counts come from the ranking, and the detector writes at most ${CANDIDATE_CAP} findings per rule and snapshot, the largest first, so a count of ${CANDIDATE_CAP} means at least ${CANDIDATE_CAP}.`
                     : ""}
                 </p>
               </>

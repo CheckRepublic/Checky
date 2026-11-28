@@ -12,6 +12,7 @@ from .model_stubs import (
     Decisions,
     Drift,
     Gateway,
+    adr,
     frame_key,
     run_record,
     run_thinkers,
@@ -84,13 +85,17 @@ def test_classify_asks_with_the_changes_and_decisions_of_the_modules(shop_config
     cycle = verdicts["New module cycle between billing and orders"]
     assert cycle.payload["verdict"] == "against_goal" and cycle.payload["against_derived_adr"] is False
     assert "against a stated goal" in cycle.summary
+    # the basis names exactly what the difference contradicts: decision 0002, not every change read
+    assert [board.get(i).payload.get("adr_id") for i in cycle.payload["basis"]] == ["0002"]
 
     call = next(c for c in gateway.calls if "billing uses orders" in c["text"])
     state = json.loads(call["text"])
     assert state["drift"]["type"] == "new_usage"
     assert state["changes"][0]["intent"].startswith("Let billing read open orders")
     assert state["decisions"][0]["decision"].startswith("The module billing may read orders")
-    assert set(call["questions"]["verdict"]["criteria"]) == {"intended", "incidental", "against_goal", "goal_unknown"}
+    assert set(call["questions"]) == {"intended", "against_change_0", "against_change_1", "against_decision_0"}
+    assert "pr:10" in call["questions"]["against_change_0"]["instructions"]
+    assert set(state["pair"]) == {"from", "to"} and state["pair"]["from"] < state["pair"]["to"]
 
 
 def test_drift_against_a_draft_decision_is_marked(shop_config, board):
@@ -116,18 +121,74 @@ def test_classify_keeps_a_verdict_while_item_and_basis_are_the_same(shop_config,
     assert gateway.count("classify.drift") == asked + 3
 
 
-def test_classify_refuses_an_answer_that_is_no_option(shop_config, board):
+def test_classify_refuses_an_answer_without_a_probability(shop_config, board):
     def answer(purpose, text, data):
-        return {"verdict": {"choice": "nice", "confidence": 0.9}} if "notifications uses billing" in text else data
+        return {"intended": {"choice": "nice"}} if "notifications uses billing" in text else data
 
     runner = run_thinkers(shop_config, board, [Drift(), Changes(), ClassifyDrift()], Gateway(answer=answer))
     assert "New usage: notifications uses billing" not in verdicts_by_title(board)
     assert len(board.notes("drift.verdict")) == 3
     rejected = run_record(board, "classify.drift", frame_key(runner, "t0..head"))["rejected"]
-    assert len(rejected) == 1 and "not one of the options" in rejected[0]["reason"]
+    assert len(rejected) == 1 and "has no probability for against_change_0" in rejected[0]["reason"]
 
 
 def test_names_module_matches_whole_words_only():
     assert names_module("Billing reads orders through the api.", ["billing"])
     assert not names_module("The rebilling job is slow.", ["billing"])
     assert not names_module("client-orders shows a list.", ["orders"])
+
+
+def test_a_decision_without_a_stated_goal_or_not_in_force_is_not_read(shop_config, board):
+    empty = {**adr("0005", "billing", "2024-06-01", "", ("billing", "orders")), "context": ""}
+    rejected = adr("0006", "Billing never reads orders", "2024-06-01", "Billing must not use orders.",
+                   ("billing", "orders"), status="rejected")
+    later = adr("0007", "Billing never reads orders", "2099-01-01", "Billing must not use orders.", ("billing", "orders"))
+    gateway = Gateway()
+    run_thinkers(shop_config, board, [Drift(), Decisions(empty, rejected, later), ClassifyDrift()], gateway)
+    # a module-name match alone, a rejected decision and one dated after the pair give no basis: no model is asked
+    assert gateway.count("classify.drift") == 0
+    assert {n.payload["verdict"] for n in board.notes("drift.verdict")} == {"goal_unknown"}
+
+
+def test_against_the_goal_of_one_change_names_that_change(shop_config, board):
+    def answer(purpose, text, data):
+        if "cycle between billing and orders" in text:
+            return {**data, "against_change_1": {"noul": 0.9}}
+        return data
+
+    run_thinkers(shop_config, board, [Drift(), Changes(), ClassifyDrift()], Gateway(answer=answer))
+    cycle = verdicts_by_title(board)["New module cycle between billing and orders"]
+    assert cycle.payload["verdict"] == "against_goal" and cycle.payload["confidence"] == 0.9
+    assert len(cycle.payload["basis"]) == 1 and board.get(cycle.payload["basis"][0]).kind == "change"
+    assert cycle.payload["probabilities"]["against_change_1"] == 0.9 and not cycle.payload["against_derived_adr"]
+
+
+def test_mode_off_writes_the_verdicts_that_need_no_model(shop_config, board):
+    class Off(Gateway):
+        mode = "off"
+
+        def identity(self):
+            return "off"
+
+    gateway = Off()
+    runner = run_thinkers(shop_config, board, [Drift(), Decisions(ADR_BILLING), ClassifyDrift()], gateway)
+    assert gateway.count("classify.drift") == 0
+    verdicts = verdicts_by_title(board)
+    assert verdicts["Fan-out of inventory fell from 2 to 1"].payload["verdict"] == "goal_unknown"
+    assert "New module cycle between billing and orders" not in verdicts  # it needs the model
+    record = run_record(board, "classify.drift", frame_key(runner, "t0..head"))
+    assert record["status"] == "partial" and "models are switched off" in record["rejected"][0]["reason"]
+
+
+def test_against_needs_a_clear_answer_above_intended(shop_config, board):
+    def answer(purpose, text, data):
+        if "cycle between billing and orders" in text:
+            return {**data, "intended": {"noul": 0.75}, "against_change_1": {"noul": 0.72}}
+        if "billing uses orders" in text:
+            return {**data, "against_change_0": {"noul": 0.65}}
+        return data
+
+    run_thinkers(shop_config, board, [Drift(), Changes(), ClassifyDrift()], Gateway(answer=answer))
+    verdicts = verdicts_by_title(board)
+    assert verdicts["New module cycle between billing and orders"].payload["verdict"] == "intended"
+    assert verdicts["New usage: billing uses orders"].payload["verdict"] != "against_goal"

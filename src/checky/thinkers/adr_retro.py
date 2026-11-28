@@ -8,9 +8,12 @@ The result is a reasoned guess. It has origin "derived" and status "proposed". A
 never causes a rule violation. Only a documented decision, or a derived one that a human confirmed,
 may do that. Drift against a derived decision stays visible as a weaker signal (see classify.drift).
 
-The write gate checks the text and the sources: every pull request number, commit and back-ticked
-name must occur in the pack, and every source must be a note of the pack. The thinker itself refuses
-a draft that cites a note outside the pack, so the run record names the reason.
+A draft can name only notes of its pack as sources: the answer schema of each call lists the ids of
+that pack as the only values of ``sources``, at least one (docs/adr/0186). The request lists the pull
+request and issue numbers of the pack. Before a draft is emitted the thinker runs the check of the
+write gate on its text (``check_references``): every pull request, issue, commit and back-ticked name
+must be in the pack, by type. When a check fails the model is asked once more with the reason. When the
+second answer fails too, it is recorded as refused. A refused call costs only its own changepoint.
 
 Same input (the model is not asked again): the changepoint, its drift items and the changes of the
 pack are unchanged, and the thinker has the same version and the same models.
@@ -25,39 +28,85 @@ import json
 from functools import partial
 from typing import Any
 
+from checky.board.gate import check_references
 from checky.board.model import Note, content_hash, subject
 from checky.llm.gateway import ModelRefused
 from checky.runner.manifest import RunContext, Thinker, needs
-from checky.thinkers.model_support import earlier, input_key, pack_entry
+from checky.thinkers.model_support import (
+    ask_checked,
+    earlier,
+    id_enum,
+    input_key,
+    pack_entry,
+    pull_requests,
+)
 
 MAX_ITEMS = 20  # drift items per changepoint
 MAX_CHANGES = 8
+
+TEXT_FIELDS = ("title", "context", "decision", "consequences")
 
 SYSTEM = """You write the draft of an architecture decision record for a codebase, after the fact.
 You get an evidence pack: a JSON list of notes, each with id, kind, summary and payload. It holds one
 changepoint (a time window in which the module structure changed a lot), the measured differences and the
 changes merged in that window. The pack is all you know.
 
-Rules:
-- The draft is a reasoned guess. Phrase it so: "The changes suggest that the team decided ...".
-- Cite pull request numbers only from the pack, in the form #123.
-- Name no file, symbol or commit that is not in the pack.
-- Invent no motives. State a reason only when a change in the pack states it.
-- "sources" lists the ids of the pack notes the draft rests on.
-- Two to four sentences each for context, decision and consequences."""
+The draft is a reasoned guess, and a reader must see that:
+- "decision" starts with "The changes suggest that the team decided ..." and says what was decided about the
+  structure: which modules were split, merged, moved or connected.
+- "context" says what the measured differences show. "consequences" says what follows for later changes.
+- State a reason only when a change in the pack states it, and name that change. Invent no motive.
+- Two to four sentences each for context, decision and consequences. "title" is a short phrase.
 
-SCHEMA: dict[str, Any] = {
-    "type": "object",
-    "additionalProperties": False,
-    "required": ["title", "context", "decision", "consequences", "sources"],
-    "properties": {
-        "title": {"type": "string"},
-        "context": {"type": "string"},
-        "decision": {"type": "string"},
-        "consequences": {"type": "string"},
-        "sources": {"type": "array", "items": {"type": "string"}},
-    },
-}
+Rules. A program checks them, and an answer that breaks one is discarded:
+- Pull requests and issues: cite only numbers from "pull_requests" and "issues" in the request. Write a pull
+  request as "PR #123" and an issue as "issue #123". A number that stands in a title is no pull request of its
+  own. When both lists are empty, cite no number.
+- Names: name only modules, files and classes that occur in the pack, spelled exactly as there. Back-ticks
+  are only for such a name. Put nothing else in back-ticks. Cite no commit hash that is not in the pack.
+- Numbers: copy measurements from the pack as they stand. Do not compute new ones.
+- "sources" lists the ids of the pack notes the draft rests on: the changepoint and the changes and
+  differences you used."""
+
+RETRY_ADVICE = ("Cite a pull request only when its number is in \"pull_requests\", an issue only when its number is in "
+                "\"issues\". Use back-ticks only for names that occur in the pack. Change nothing else without need.")
+
+
+def answer_schema(pack: list[Note]) -> dict[str, Any]:
+    """The answer schema of one call. A source can only be the id of a note of this pack."""
+    return {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["title", "context", "decision", "consequences", "sources"],
+        "properties": {
+            "title": {"type": "string"},
+            "context": {"type": "string"},
+            "decision": {"type": "string"},
+            "consequences": {"type": "string"},
+            "sources": {"type": "array", "minItems": 1, "items": id_enum(pack)},
+        },
+    }
+
+
+def read_sources(answer: dict[str, Any]) -> list[str]:
+    return sorted({s for s in answer.get("sources") or [] if isinstance(s, str)})
+
+
+def issues(pack: list[Note]) -> list[str]:
+    """The issue numbers the changes of a pack link, as "#123", sorted by number."""
+    numbers = {int(i) for n in pack if n.kind == "change" for i in n.payload.get("issue_numbers") or []}
+    return [f"#{number}" for number in sorted(numbers)]
+
+
+def answer_problem(pack: list[Note], answer: dict[str, Any]) -> str | None:
+    """Why this answer cannot become a draft, or None. The last step is the check of the write gate."""
+    sources = read_sources(answer)
+    if not sources:
+        return "the answer names no sources"
+    outside = sorted(set(sources) - {n.id for n in pack})
+    if outside:
+        return f"cited note {outside[0]} is not in the evidence pack"
+    return check_references([str(answer.get(f) or "") for f in TEXT_FIELDS], pack)
 
 
 def changes_for(changepoint: Note, changes: list[Note]) -> list[Note]:
@@ -93,7 +142,7 @@ def _fake(changepoint: Note, changes: list[Note]) -> dict[str, Any]:
 
 class AdrRetro(Thinker):
     id = "adr.retro"
-    version = "1.0.0"
+    version = "1.1.0"
     type = "llm"
     level = 3
     stage = 3
@@ -120,10 +169,11 @@ class AdrRetro(Thinker):
                 kept += 1
                 continue
             used_changes = pack[1 + len(items):]
+            user = json.dumps({"pack": [pack_entry(n) for n in pack], "pull_requests": pull_requests(pack),
+                               "issues": issues(pack)}, ensure_ascii=False)
+            ask = partial(self._ask, ctx, user, answer_schema(pack), partial(_fake, changepoint, used_changes))
             try:
-                result = ctx.models.claude(
-                    system=SYSTEM, user=json.dumps({"pack": [pack_entry(n) for n in pack]}, ensure_ascii=False),
-                    schema=SCHEMA, fake=partial(_fake, changepoint, used_changes), max_tokens=3000)
+                result, problem = ask_checked(ask, partial(answer_problem, pack), RETRY_ADVICE)
             except ModelRefused as err:  # one unusable answer must not cost the others
                 ctx.reject("answer", str(err), "adr", changepoint.summary)
                 refused += 1
@@ -131,13 +181,11 @@ class AdrRetro(Thinker):
             asked += 1
             answer = result.data
             title = str(answer.get("title", ""))
-            sources = [s for s in answer.get("sources") or [] if isinstance(s, str)]
-            outside = sorted(set(sources) - {n.id for n in pack})
-            if not sources or outside:
-                reason = f"cites {outside[0]}, which is not in the evidence pack" if outside else "names no sources"
-                ctx.reject("note", reason, "adr", title)
+            if problem:
+                ctx.reject("note", f"refused after one more request: {problem}", "adr", title)
                 refused += 1
                 continue
+            sources = read_sources(answer)
             adr_id = "derived-" + content_hash(changepoint.id, 8)
             modules = sorted(changepoint.payload.get("modules", []))
             note = ctx.emit(
@@ -146,13 +194,17 @@ class AdrRetro(Thinker):
                          {"adr_id": adr_id, "title": title, "origin": "derived", "adr_status": "proposed",
                           "date": changepoint.payload["window_to"], "context": answer.get("context"),
                           "decision": answer.get("decision"), "consequences": answer.get("consequences"),
-                          "sources": sorted(set(sources)), "model": result.model, "changepoint": changepoint.id,
+                          "sources": sources, "model": result.model, "changepoint": changepoint.id,
                           "input_key": key},
                          valid_from=changepoint.payload["window_to"], status="proposed"),
                 sources=pack, pack=pack)
             if note is None:
                 refused += 1
                 continue
-            for cited in sorted(set(sources)):
+            for cited in sources:
                 ctx.relate(note, cited, "evidence")
         ctx.log(f"{asked} drafts written, {kept} kept from an earlier run, {refused} answers refused before the gate")
+
+    @staticmethod
+    def _ask(ctx: RunContext, user: str, schema: dict[str, Any], fake: Any, extra: str) -> Any:
+        return ctx.models.claude(system=SYSTEM, user=user + extra, schema=schema, fake=fake, max_tokens=8000)

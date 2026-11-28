@@ -59,12 +59,14 @@ def test_the_planted_violations_are_found_at_head_and_not_before(shop, shop_rule
     p = finding.payload
     assert (p["detector"], p["category"]) == ("rule_violation", "architecture")
     assert p["title"] == "billing uses orders outside its api: 1 import in 1 file"
-    assert p["measures"] == {"edges": 1, "files": 1, "target_files": 1, "heuristic_edges": 0, "heuristic_share": 0.0}
+    assert p["measures"] == {"edges": 1, "files": 1, "target_files": 1, "heuristic_edges": 0, "heuristic_share": 0.0,
+                             "file_edges": 1, "heuristic_file_edges": 0}
     assert p["locations"] == [{"path": INVOICE, "start": 4, "end": 4, "role": "import of OrderService.java"}]
     assert GitRepo(shop["repo"]).read_text("main", INVOICE).splitlines()[3] == "import com.example.shop.orders.service.OrderService;"
     assert p["graph_selectors"] == ["billing->orders"] and p["modules"] == ["billing", "orders"] and p["files"] == [INVOICE]
     assert p["details"]["targets"] == [{"path": f"{JAVA}/orders/service/OrderService.java", "edges": 1}]
-    assert finding.subject == [subject("rule", "module-api-access"), subject("module", "billing"), subject("module", "orders")]
+    # the source module first: rank.score reads reach and activity from the type of the first subject
+    assert finding.subject == [subject("module", "billing"), subject("module", "orders"), subject("rule", "module-api-access")]
     assert finding.summary == ("At head billing uses orders outside the packages api, domain and dto with 1 import in "
                                "1 file, against the rule module-api-access; the check works on imports (checked on "
                                "imports, not on bytecode).")
@@ -129,6 +131,12 @@ def test_exempt_modules_the_ignore_list_and_the_cap(shop, tmp_path):
     board, runner = run(config(shop, capped), tmp_path / "c.sqlite", log=log)
     assert set(findings(board, runner, "t0")) == {f"{ACCESS}|inventory|shared"}  # two imports, the others have one
     assert "  detector.rules: rule module-api-access at t0: 4 module pairs with 5 imports, the 1 largest are written" in log
+    # the true numbers stand next to the capped findings, one note per rule and snapshot
+    checks = checks_at(board, runner, "t0")
+    assert (checks["module-api-access"].payload["violations"], checks["module-api-access"].payload["module_pairs"],
+            checks["module-api-access"].payload["findings_written"]) == (5, 4, 1)
+    assert checks["module-api-access"].summary == ("At t0 5 imports in 4 module pairs break the rule module-api-access; "
+                                                   "the 1 largest pairs are findings.")
     board.close()
 
 
@@ -168,6 +176,34 @@ GRAPH = {
 PARAMS = {"modules_under": "src", "allowed_subpackages": ["api"], "exempt_modules": [], "ignored": {}}
 
 
+def checks_at(board: Board, runner, label: str) -> dict[str, object]:
+    frame = next(f.key for f in runner.frames if f.label == label)
+    return {n.payload["rule_id"]: n for n in board.notes("rule.check", frames=[frame])}
+
+
+def test_a_rule_check_states_the_true_numbers_also_without_violations(shop_rules):
+    board, runner = shop_rules
+    t0, head = checks_at(board, runner, "t0"), checks_at(board, runner, "head")
+    assert set(t0) == set(head) == {"module-api-access", "notifications-not-billing"}
+    assert t0["module-api-access"].payload["violations"] == 0
+    assert t0["module-api-access"].summary == "At t0 no import breaks the rule module-api-access."
+    assert (head["module-api-access"].payload["violations"], head["module-api-access"].payload["module_pairs"]) == (2, 2)
+    assert head["notifications-not-billing"].subject == [subject("rule", "notifications-not-billing"), subject("repo", "shop")]
+
+
+def test_a_rejected_decision_causes_no_violation(shop, tmp_path):
+    rejected = adr("0009", "Notifications stay apart from billing", "2024-01-01", "Notifications must not use billing.",
+                   status="rejected")
+    cfg = config(shop, lambda d: d["rules"][1].update(adr="0009"))
+    board, runner = run(cfg, tmp_path / "rejected.sqlite", Decisions(rejected))
+    assert FORBIDDEN not in findings(board, runner, "head")
+    assert "notifications-not-billing" not in checks_at(board, runner, "head")
+    board.close()
+    board, runner = run(cfg, tmp_path / "accepted.sqlite", Decisions({**rejected, "adr_status": "accepted"}))
+    assert FORBIDDEN in findings(board, runner, "head")
+    board.close()
+
+
 def test_access_check_on_a_hand_built_graph():
     found = access_violations(GRAPH, PARAMS)
     # a -> b: the service, the file directly in the module (heuristic edge) and the second service.
@@ -191,3 +227,14 @@ def test_two_runs_give_the_same_findings(shop, shop_rules, tmp_path):
     again, _ = run_pipeline(cfg, tmp_path / "again.sqlite", thinkers=list(reversed(thinkers(FeedDocs()))))
     assert [n.id for n in again.notes("finding.candidate")] == [n.id for n in board.notes("finding.candidate")]
     again.close()
+
+
+def test_the_ranking_reads_modules_and_the_violating_imports_only(shop_board):
+    board, _ = shop_board
+    ranked = [n for n in board.notes("finding.ranked") if n.payload["detector"] == "rule_violation"]
+    assert ranked
+    for note in ranked:
+        finding = board.get(note.payload["finding"])
+        m = finding.payload["measures"]
+        assert note.payload["basis"] == {"reach": "module.fan_in", "activity": "module.churn_12m"}
+        assert note.payload["factors"]["confidence"] == round(1 - m["heuristic_file_edges"] / m["file_edges"], 4)

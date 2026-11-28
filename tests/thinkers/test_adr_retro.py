@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 
 from checky.board.model import content_hash, subject
-from checky.thinkers.adr_retro import SCHEMA, AdrRetro
+from checky.thinkers.adr_retro import AdrRetro
 
 from .model_stubs import Changes, Drift, Gateway, run_record, run_thinkers, sources_of
 
@@ -13,7 +13,7 @@ def drafts_by_window(board):
 
 
 def pack_of(text):
-    return json.loads(text)["pack"]
+    return json.loads(text.split("\n\nYour previous answer was refused")[0])["pack"]
 
 
 def test_retro_writes_a_draft_for_the_changepoint_with_the_highest_score(shop_config, board):
@@ -33,7 +33,11 @@ def test_retro_writes_a_draft_for_the_changepoint_with_the_highest_score(shop_co
 
     call = gateway.calls[0]
     pack = pack_of(call["text"])
-    assert call["schema"] == SCHEMA and "reasoned guess" in call["system"]
+    assert "reasoned guess" in call["system"]
+    # a source can only be a note of this pack, and there is at least one
+    sources = call["schema"]["properties"]["sources"]
+    assert sources["items"] == {"type": "string", "enum": [e["id"] for e in pack]} and sources["minItems"] == 1
+    assert json.loads(call["text"])["pull_requests"] == ["#10"] and json.loads(call["text"])["issues"] == ["#100"]
     assert [e["kind"] for e in pack] == ["drift.changepoint", "drift.item", "drift.item", "change", "change"]
     # the change with a pull request and an intent comes first. pr:5 is outside the window, pr:20 in other modules
     assert [e["payload"]["change_id"] for e in pack if e["kind"] == "change"] == ["pr:10", "commit:0a1b2c3d4e5f"]
@@ -55,12 +59,26 @@ def bad_answers(purpose, text, data):
 def test_gate_refuses_a_draft_with_a_pull_request_that_is_not_in_the_pack(shop_config, board):
     gateway = Gateway(answer=bad_answers)
     run_thinkers(shop_config, board, [Drift(changepoints=True), Changes(), AdrRetro()], gateway)
-    assert gateway.count("adr.retro") == 2
+    assert gateway.count("adr.retro") == 3  # the first window is asked once more with the reason
+    assert "cites #999" in gateway.calls[1]["text"] and "Your previous answer was refused" in gateway.calls[1]["text"]
     drafts = drafts_by_window(board)
     assert list(drafts) == ["2026-09-30"] and "#20" in drafts["2026-09-30"].payload["context"]
     reasons = [r["reason"] for r in run_record(board, "adr.retro", "repo")["rejected"]
                if r["what"] == "note"]
-    assert reasons == ["cites pull request #999, which is not in the evidence pack"]
+    assert reasons == ["refused after one more request: cites #999, which is no pull request or issue of the evidence pack"]
+
+
+def test_an_issue_is_no_pull_request(shop_config, board):
+    def answer(purpose, text, data):
+        if pack_of(text)[0]["payload"]["window_to"] == "2025-06-30":  # pr:10 links issue 100
+            return {**data, "decision": "The changes suggest that the team decided this in PR #100."}
+        return {**data, "decision": "The changes suggest that the team decided this in PR #20."}
+
+    run_thinkers(shop_config, board, [Drift(changepoints=True), Changes(), AdrRetro()], Gateway(answer=answer))
+    drafts = drafts_by_window(board)
+    reasons = [r["reason"] for r in run_record(board, "adr.retro", "repo")["rejected"] if r["what"] == "note"]
+    assert list(drafts) == ["2026-09-30"] and reasons == [
+        "refused after one more request: cites pull request #100, which is not a pull request of the evidence pack"]
 
 
 def test_gate_checks_the_title_and_the_thinker_checks_the_sources(shop_config, board):
@@ -73,8 +91,9 @@ def test_gate_checks_the_title_and_the_thinker_checks_the_sources(shop_config, b
     assert board.notes("adr") == []
     reasons = [r["reason"] for r in run_record(board, "adr.retro", "repo")["rejected"]
                if r["what"] == "note"]
-    assert sorted(reasons) == ["cites n_0000000000000000, which is not in the evidence pack",
-                               "cites pull request #999, which is not in the evidence pack"]
+    assert sorted(reasons) == ["refused after one more request: cited note n_0000000000000000 is not in the evidence pack",
+                               "refused after one more request: cites #999, which is no pull request or issue of the "
+                               "evidence pack"]
 
 
 def test_retro_keeps_a_draft_while_its_pack_is_the_same(shop_config, board):

@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Refines 0125.
+Accepted. Refines 0125. Refined by 0155 and 0185.
 
 ## Date
 
@@ -16,8 +16,8 @@ The cohort report of the real pipeline also has other field names than the sampl
 
 ## Decision
 
-- Rule violations are counted per key snapshot, by the frame of the finding. The page shows the counts as bars with one sentence above them ("fell from 40 or more at t0 to 1 at head"), each count links to the findings of that snapshot, and the sum of the imports behind the findings stands next to it.
-- The dashboard knows the default cap (`CANDIDATE_CAP` in `lib/decisions.ts`). A count at the cap reads "40 or more", and the page says why. No change and no rate per 1000 files is computed from such a count.
+- Rule violations are counted per key snapshot from the rule.check notes, and without them from the ranking (0185). The page shows the counts as bars with one sentence above them ("fell from 40 or more at t0 to 1 at head"), each count links to the findings of that snapshot, and the sum of the imports behind the findings stands next to it.
+- The dashboard knows the default cap (`CANDIDATE_CAP` in `lib/decisions.ts`). A count at the cap without a rule.check note reads "at least 40", and the page says why. No change and no rate per 1000 files is computed from such a count.
 - A decision card lists the violations of the newest snapshot only.
 - The bonus page reads the fields of `cohort.ai`. Every number of a group states the size of the group next to it ("54%, 53 of 99 changes"). Structure and findings are labelled with the snapshot they were measured at. A field the page does not know still shows under its name (0125).
 - When a repository has several cohort reports, the page shows the one of the pair that spans the cutoff.

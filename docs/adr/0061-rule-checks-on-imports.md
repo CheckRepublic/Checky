@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. Refined by 0155.
 
 ## Date
 
@@ -17,8 +17,8 @@ The repos state rules of two types (record 0035). The graph knows file edges fro
 - `allowed_access`: an edge between two production files under `modules_under` is a violation when the target lies outside the allowed sub-packages of its module. The sub-package is the first folder below the module folder. A file directly in the module folder is outside.
 - Exceptions look at the target only, like the test: a target module in `exempt_modules` is not checked, and a target class on the ignore list of its module is allowed. A class name matches the file whose path ends with the name. A nested class matches the file of its outer class. The source module and the source class play no role.
 - `forbidden_dependency`: every production file edge from module `from` to module `to`.
-- One finding per rule, source module and target module, with up to ten import lines. Heuristic edges count and are named in the summary, the measures and the role of the location. Per rule the pairs with the most imports are written, up to `max_candidates_per_detector`. The log names the total.
-- A rule rests on a decision when it names one in the field `adr`, or when its `source_path` is the file of a decision. Such a rule is checked only while a decision with origin "documented" or "confirmed" that is not superseded stands behind it. The finding then also gets a `violates` relation to the decision. A rule without a decision is always checked.
+- One finding per rule, source module and target module, with up to ten import lines. Heuristic edges count and are named in the summary, the measures and the role of the location. Per rule the pairs with the most imports are written, up to `max_candidates_per_detector`. The log names the total, and a rule.check note states it (0155).
+- A rule rests on a decision when it names one in the field `adr`, or when its `source_path` is the file of a decision. Such a rule is checked only while a decision with origin "documented" or "confirmed" that is neither superseded nor rejected stands behind it. The finding then also gets a `violates` relation to the decision. A rule without a decision is always checked.
 
 ## Consequences
 
