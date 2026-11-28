@@ -65,7 +65,9 @@ The typed check of 0180 still let unsupported claims pass:
 ## Known limits
 
 These true texts are refused. Each was tried with a looser rule, and each looser rule let an unsupported
-citation pass, so the strict reading stays. The model gets the reason and one more request.
+citation pass, so the strict reading stays. A thinker that runs these checks before it emits (the model
+thinkers do, through `ask_checked`) gives the model the reason and asks once more. A text that reaches the gate
+without that step is refused there: the run ends as partial, and the next invocation asks again.
 
 - A count behind a label with a colon: "Merged PRs: 37", "Open pull requests: 5". The number is read as a
   pull request. A rule that took it for a count also took "Fixing PR: 14" for one.
@@ -75,6 +77,8 @@ citation pass, so the strict reading stays. The model gets the reason and one mo
   path. Stripping the marks also accepted a path that really ends in such a sign.
 - A count of something that is not on the list of counted things ("and 2 services") is checked as a pull
   request.
+- A whole address with lines inside back-ticks: the address passes the check of addresses, and the
+  back-ticked text is then also read as a name of code and refused.
 
 ## Consequences
 
