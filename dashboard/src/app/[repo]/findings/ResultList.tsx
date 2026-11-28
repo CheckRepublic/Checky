@@ -246,8 +246,8 @@ interface ResultListProps {
 
 /** The calm result cards of the findings page. Everything else about a finding is on its own page. */
 export function ResultList({ repo, findings, persona, snapshotOf, label, triage, primaryFirst = false }: ResultListProps) {
-  // Developers and architects work in files, so their cards name them.
-  const showFiles = persona === "developer" || persona === "architect";
+  // Engineers work in files, so their cards name them. The earlier roles developer and architect are engineer now (lib/persona.ts).
+  const showFiles = persona === "engineer";
   return (
     <ol className="m-0 flex list-none flex-col gap-3 p-0">
       {findings.map((finding, index) => (
