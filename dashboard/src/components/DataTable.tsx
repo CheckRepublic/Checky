@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
-import styles from "./DataTable.module.css";
+import { Table, TableBody, TableCaption, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { cn } from "@/lib/utils";
 
 export interface Column<Row> {
   id: string;
@@ -12,6 +13,10 @@ export interface Column<Row> {
   cell: (row: Row, index: number) => ReactNode;
   /** Cell of the totals row. */
   footer?: ReactNode;
+  /** Extra classes of every body and footer cell of the column, for example a width. */
+  className?: string;
+  /** Extra classes of the header cell. */
+  headerClassName?: string;
 }
 
 interface DataTableProps<Row> {
@@ -19,60 +24,69 @@ interface DataTableProps<Row> {
   rows: readonly Row[];
   rowKey: (row: Row, index: number) => string;
   /** Text shown when there are no rows. */
-  empty?: string;
-  caption?: string;
+  empty?: ReactNode;
+  caption?: ReactNode;
+  className?: string;
+  rowClassName?: (row: Row, index: number) => string | undefined;
 }
 
+// The outer cells line up with the 20px padding of Panel, so a table in a flush panel aligns with its title.
+const EDGE = "first:pl-5 last:pr-5";
+
 /** Dense table. Columns say how to draw a cell, so every page gets the same look. */
-export function DataTable<Row>({ columns, rows, rowKey, empty = "No rows.", caption }: DataTableProps<Row>) {
+export function DataTable<Row>({ columns, rows, rowKey, empty = "No rows.", caption, className, rowClassName }: DataTableProps<Row>) {
   const hasFooter = columns.some((column) => column.footer !== undefined);
   const cellClass = (column: Column<Row>) =>
-    [column.numeric ? styles.num : "", column.nowrap ? styles.nowrap : ""].filter(Boolean).join(" ") || undefined;
+    cn(
+      EDGE,
+      "align-top whitespace-normal",
+      column.numeric && "text-right font-mono tabular-nums whitespace-nowrap",
+      column.nowrap && "whitespace-nowrap",
+      column.className,
+    );
 
   return (
-    <div className={styles.scroll}>
-      <table className={styles.table}>
-        {caption ? <caption className={styles.caption}>{caption}</caption> : null}
-        <thead>
-          <tr>
-            {columns.map((column) => (
-              <th key={column.id} scope="col" className={column.numeric ? styles.num : undefined}>
-                {column.header}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.length === 0 ? (
-            <tr>
-              <td colSpan={columns.length} className={styles.empty}>
-                {empty}
-              </td>
-            </tr>
-          ) : (
-            rows.map((row, index) => (
-              <tr key={rowKey(row, index)}>
-                {columns.map((column) => (
-                  <td key={column.id} className={cellClass(column)}>
-                    {column.cell(row, index)}
-                  </td>
-                ))}
-              </tr>
-            ))
-          )}
-        </tbody>
-        {hasFooter && rows.length > 0 ? (
-          <tfoot>
-            <tr>
+    <Table className={cn("text-[13px]", className)}>
+      {caption ? <TableCaption className="mt-0 caption-top px-5 pt-3 pb-1 text-left text-[13px]">{caption}</TableCaption> : null}
+      <TableHeader>
+        <TableRow>
+          {columns.map((column) => (
+            <TableHead key={column.id} scope="col" className={cn(EDGE, column.numeric && "text-right", column.headerClassName)}>
+              {column.header}
+            </TableHead>
+          ))}
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.length === 0 ? (
+          <TableRow className="hover:bg-transparent">
+            <TableCell colSpan={columns.length} className="px-5 py-6 whitespace-normal text-muted-foreground">
+              {empty}
+            </TableCell>
+          </TableRow>
+        ) : (
+          rows.map((row, index) => (
+            <TableRow key={rowKey(row, index)} className={rowClassName?.(row, index)}>
               {columns.map((column) => (
-                <td key={column.id} className={cellClass(column)}>
-                  {column.footer}
-                </td>
+                <TableCell key={column.id} className={cellClass(column)}>
+                  {column.cell(row, index)}
+                </TableCell>
               ))}
-            </tr>
-          </tfoot>
-        ) : null}
-      </table>
-    </div>
+            </TableRow>
+          ))
+        )}
+      </TableBody>
+      {hasFooter && rows.length > 0 ? (
+        <TableFooter className="font-semibold">
+          <TableRow className="hover:bg-transparent">
+            {columns.map((column) => (
+              <TableCell key={column.id} className={cellClass(column)}>
+                {column.footer}
+              </TableCell>
+            ))}
+          </TableRow>
+        </TableFooter>
+      ) : null}
+    </Table>
   );
 }

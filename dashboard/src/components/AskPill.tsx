@@ -1,0 +1,36 @@
+"use client";
+
+import { SearchIcon } from "lucide-react";
+import { usePathname } from "next/navigation";
+
+import { cn } from "@/lib/utils";
+
+import { AppLink } from "./AppLink";
+import { brandFocus } from "./shell";
+
+/**
+ * Looks like a search field but is a link: the question is typed on the Ask
+ * page, which keeps its own form state. The yellow outline follows Check24.
+ */
+export function AskPill({ href, repoName }: { href: string; repoName: string }) {
+  const active = usePathname() === href;
+  const label = `Ask about ${repoName}`;
+
+  return (
+    <AppLink
+      href={href}
+      aria-label={label}
+      aria-current={active ? "page" : undefined}
+      title={label}
+      className={cn(
+        "group flex h-11 max-w-[560px] min-w-0 flex-1 items-center gap-3 rounded-full border-[3px] border-cta bg-card pr-4 pl-5 text-[15px] text-muted-foreground no-underline shadow-sm transition-shadow hover:text-muted-foreground hover:shadow-md",
+        // Below 900px the field folds into a round icon button.
+        "max-[900px]:size-10 max-[900px]:flex-none max-[900px]:justify-center max-[900px]:border-2 max-[900px]:p-0",
+        brandFocus,
+      )}
+    >
+      <span className="truncate max-[900px]:hidden">{label}</span>
+      <SearchIcon className="ml-auto size-5 shrink-0 text-muted-foreground transition-colors group-hover:text-primary max-[900px]:m-0 max-[900px]:size-4" aria-hidden="true" />
+    </AppLink>
+  );
+}

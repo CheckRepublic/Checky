@@ -1,20 +1,43 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
-import styles from "./Chip.module.css";
+import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 
-export type ChipTone = "neutral" | "det" | "llm" | "dm" | "core" | "bonus" | "out";
+/**
+ * Who wrote something (det, llm, dm), how it went (success, warning, danger) or a plain label (neutral).
+ * "core" and "out" are the older names of success and danger.
+ */
+export type ChipTone = "neutral" | "det" | "llm" | "dm" | "success" | "warning" | "danger" | "info" | "bonus" | "core" | "out";
 
-interface ChipProps {
+const VARIANT = {
+  neutral: "neutral",
+  det: "det",
+  llm: "llm",
+  dm: "dm",
+  success: "success",
+  warning: "warning",
+  danger: "danger",
+  info: "info",
+  bonus: "bonus",
+  core: "success",
+  out: "danger",
+} as const satisfies Record<ChipTone, ComponentProps<typeof Badge>["variant"]>;
+
+interface ChipProps extends Omit<ComponentProps<"span">, "children"> {
   tone?: ChipTone;
-  title?: string;
+  /** Mono type, for ids such as a thinker name or a note kind. */
+  mono?: boolean;
   children: ReactNode;
 }
 
-/** Small mono label. The tone "dm" is drawn dashed: it marks a decision model. */
-export function Chip({ tone = "neutral", title, children }: ChipProps) {
+/**
+ * Small label. Always a bare span with its text as direct content: the replaced-row test of the
+ * ask page matches `<span ...>replaced`. The tone "dm" is drawn dashed: it marks a decision model.
+ */
+export function Chip({ tone = "neutral", mono = false, className, children, ...rest }: ChipProps) {
   return (
-    <span className={`${styles.chip} ${styles[tone]}`} title={title}>
+    <Badge variant={VARIANT[tone]} className={cn("max-w-full align-middle", mono && "font-mono text-[11.5px]", className)} {...rest}>
       {children}
-    </span>
+    </Badge>
   );
 }

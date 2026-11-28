@@ -1,7 +1,5 @@
 import { DEFAULT_MASCOT_VARIANT, mascotSrc, type MascotMood, type MascotVariant } from "@/lib/mascot";
 
-import styles from "./Mascot.module.css";
-
 interface MascotProps {
   mood?: MascotMood;
   variant?: MascotVariant;
@@ -19,10 +17,10 @@ interface MascotProps {
  */
 export function Mascot({ mood = "calm", variant = DEFAULT_MASCOT_VARIANT, size = 64, still = false, label = "" }: MascotProps) {
   return (
-    <span className={styles.mascot} style={{ width: size, height: size }}>
+    <span className="inline-block flex-none leading-none" style={{ width: size, height: size }}>
       {/* A plain img keeps the SVG files swappable and needs no image optimizer. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={mascotSrc(variant, mood, still)} width={size} height={size} alt={label} draggable={false} />
+      <img className="block size-full" src={mascotSrc(variant, mood, still)} width={size} height={size} alt={label} draggable={false} />
     </span>
   );
 }

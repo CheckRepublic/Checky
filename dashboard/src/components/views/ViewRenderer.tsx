@@ -8,10 +8,10 @@ import { DEFAULT_PERSONA, type Persona } from "@/lib/persona";
 import type { Note } from "@/lib/types";
 
 import { BlockBoundary } from "./BlockBoundary";
+import { BlockEmpty } from "./blocks";
 import { BlockProblem } from "./BlockProblem";
 import { BlockError, type ViewContext } from "./context";
 import { REGISTRY } from "./registry";
-import styles from "./views.module.css";
 
 interface ViewRendererProps {
   repo: string;
@@ -48,7 +48,7 @@ async function Block({ raw, ctx }: { raw: unknown; ctx: ViewContext }) {
   if (problem !== null) return <BlockProblem component={name} kind="invalid" reason={problem} />;
   return (
     <BlockBoundary component={name}>
-      <Suspense fallback={<p className={styles.loading}>Loading {name}</p>}>{node}</Suspense>
+      <Suspense fallback={<p className="text-xs text-faint">Loading {name}</p>}>{node}</Suspense>
     </BlockBoundary>
   );
 }
@@ -56,7 +56,7 @@ async function Block({ raw, ctx }: { raw: unknown; ctx: ViewContext }) {
 function renderBlocks(blocks: unknown, ctx: ViewContext): ReactNode {
   if (!Array.isArray(blocks)) return <BlockProblem component="blocks" kind="invalid" reason="There is no list of blocks here." />;
   if (ctx.depth > MAX_DEPTH) return <BlockProblem component="blocks" kind="invalid" reason={`Blocks are nested deeper than ${MAX_DEPTH} levels.`} />;
-  if (blocks.length === 0) return <p className={styles.emptyBlock}>This part of the view is empty.</p>;
+  if (blocks.length === 0) return <BlockEmpty>This part of the view is empty.</BlockEmpty>;
   return (
     <>
       {blocks.slice(0, MAX_BLOCKS).map((raw, index) => (
@@ -88,8 +88,8 @@ export async function ViewRenderer({ repo, spec, persona = DEFAULT_PERSONA, extr
   const title = view ? str(view.title) : "";
 
   return (
-    <div className={styles.view}>
-      {showTitle && title ? <h3 className={styles.viewTitle}>{title}</h3> : null}
+    <div className="flex min-w-0 flex-col gap-5">
+      {showTitle && title ? <h3 className="text-base leading-snug font-semibold">{title}</h3> : null}
       {view ? renderBlocks(view.blocks, ctx) : <BlockProblem component="view" kind="invalid" reason="The view spec is not an object with a title and blocks." />}
     </div>
   );

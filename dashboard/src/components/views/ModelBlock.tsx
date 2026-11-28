@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
 
-import styles from "./ModelBlock.module.css";
+import { MODEL_FRAME, ModelTag } from "@/components/ModelText";
+import { cn } from "@/lib/utils";
 
 interface ModelBlockProps {
-  /** Who wrote the text: an LLM (amber) or a decision model (grey, dashed). */
+  /** Who wrote the text: an LLM (amber) or a decision model (slate, dashed). */
   source: "llm" | "dm";
   /** What the text is, for example "Interpretation". */
   label: string;
@@ -16,15 +17,15 @@ interface ModelBlockProps {
 
 /** Frame for everything a model wrote, so it is never mistaken for a measurement. */
 export function ModelBlock({ source, label, model, aside, children }: ModelBlockProps) {
+  const type = source === "llm" ? "llm" : "decision_model";
   return (
-    <div className={`${styles.block} ${styles[source]}`}>
-      <div className={styles.head}>
-        <span className={styles.badge}>{source === "llm" ? "LLM" : "decision model"}</span>
-        <span className={styles.label}>{label}</span>
-        {model ? <span className={styles.model}>{model}</span> : null}
-        {aside ? <span className={styles.aside}>{aside}</span> : null}
+    <div className={cn("flex min-w-0 flex-col gap-2.5 rounded-r-lg px-4 py-3", MODEL_FRAME[type])}>
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+        <span className="text-[15px] font-semibold text-foreground">{label}</span>
+        <ModelTag type={type} model={model ?? undefined} />
+        {aside ? <span className="ml-auto inline-flex flex-wrap items-center gap-2">{aside}</span> : null}
       </div>
-      <div className={styles.body}>{children}</div>
+      <div className="flex min-w-0 flex-col gap-2.5 text-foreground">{children}</div>
     </div>
   );
 }

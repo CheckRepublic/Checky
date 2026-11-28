@@ -2,12 +2,15 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { AppLink } from "@/components/AppLink";
-import { Chip } from "@/components/Chip";
 import { EmptyState } from "@/components/EmptyState";
+import { InfoTip } from "@/components/InfoTip";
+import { Mascot } from "@/components/Mascot";
 import { ModelTag } from "@/components/ModelText";
 import { NoteLink } from "@/components/NoteLink";
-import { PageHeader } from "@/components/PageHeader";
+import { PageGrid } from "@/components/PageGrid";
 import { Panel } from "@/components/Panel";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Card } from "@/components/ui/card";
 import { ViewRenderer } from "@/components/views/ViewRenderer";
 import { askedQuestions, recallResult, type AskedQuestion } from "@/lib/ask";
 import { getManifest, getNote, getNotesById } from "@/lib/board";
@@ -15,10 +18,10 @@ import { formatCost, formatDateTime, formatInt } from "@/lib/format";
 import { rec, recList, str, strList } from "@/lib/payload";
 import { PERSONAS, parsePersona, personaInfo } from "@/lib/persona";
 import type { Note } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { canAsk, currentViewer, questionVisible } from "@/lib/viewer";
 
 import { AskForm } from "./AskForm";
-import styles from "./page.module.css";
 
 export const metadata: Metadata = { title: "Ask" };
 
@@ -63,44 +66,41 @@ function citedIds(blocks: unknown): string[] {
 
 function QuestionList({ repo, questions, active }: { repo: string; questions: readonly AskedQuestion[]; active: string | undefined }) {
   return (
-    <ul className={styles.questions}>
+    <ul className="m-0 flex list-none flex-col p-0">
       {questions.map((question) => {
         const implicit = PERSONAS.find((persona) => persona.id === question.persona)?.question;
         const answerHref = question.answer ? `/${repo}/ask?answer=${encodeURIComponent(question.answer.id)}` : null;
         const isActive = question.answer !== null && question.answer.id === active;
+        const label = question.text ?? implicit ?? "Implicit question";
+        const failed = question.answer !== null && str(question.answer.payload.error) !== "";
+        const asked = when(question.askedAt);
         return (
-          <li key={question.note.id} className={`${styles.question} ${isActive ? styles.active : ""}`}>
-            <div className={styles.questionHead}>
-              <Chip>{personaLabel(question.persona)}</Chip>
-              {question.saved ? <Chip tone="core" title="Answered again on every run">saved</Chip> : null}
-              {question.saved && Date.parse(question.askedAt) === 0 ? <span className={styles.when}>from the repo file</span> : null}
-              {question.text === null ? <Chip title="The question a persona asks without typing it">implicit</Chip> : null}
-              <span className={styles.when}>{when(question.askedAt)}</span>
-              <NoteLink repo={repo} id={question.note.id} className={styles.noteId} title="Open the question note" />
-            </div>
+          <li
+            key={question.note.id}
+            aria-current={isActive ? "true" : undefined}
+            className={cn(
+              "flex flex-col gap-1 border-b border-border px-5 py-3 shadow-[inset_3px_0_0_transparent] last:border-0",
+              isActive && "bg-accent shadow-[inset_3px_0_0_var(--primary)]",
+            )}
+          >
             {answerHref ? (
-              <AppLink href={answerHref} className={styles.questionText} scroll>
-                {question.text ?? implicit ?? "Implicit question"}
+              <AppLink href={answerHref} className="text-sm leading-snug font-medium [overflow-wrap:anywhere] hover:underline" scroll>
+                {label}
               </AppLink>
             ) : (
-              <span className={styles.questionText}>{question.text ?? implicit ?? "Implicit question"}</span>
+              <span className="text-sm leading-snug font-medium [overflow-wrap:anywhere]">{label}</span>
             )}
-            {question.answer && str(question.answer.payload.error) ? (
-              <div className={styles.answerLine}>
-                <span className="muted">No answer yet: the last try failed.</span>
-                <span className={styles.when}>{when(question.answer.valid_from)}</span>
-              </div>
-            ) : question.answer ? (
-              <div className={styles.answerLine}>
-                <ModelTag type="llm" model={str(question.answer.payload.model)} />
-                <span className={styles.answerTitle}>{str(question.answer.payload.title, question.answer.summary)}</span>
-                <span className={styles.when}>{when(question.answer.valid_from)}</span>
-              </div>
-            ) : (
-              <div className={styles.answerLine}>
-                <span className="muted">No answer in the export.</span>
-              </div>
-            )}
+            <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
+              <span>{personaLabel(question.persona)}</span>
+              {question.text === null ? <span title="The question a persona asks without typing it">· implicit</span> : null}
+              {question.saved && Date.parse(question.askedAt) === 0 ? <span>· from the repo file</span> : null}
+              {asked ? <span className="tabular-nums">· {asked}</span> : null}
+              <span>
+                ·{" "}
+                {failed ? "the last try failed" : question.answer ? str(question.answer.payload.title, question.answer.summary) : "no answer in the export"}
+              </span>
+              <NoteLink repo={repo} id={question.note.id} className="ml-auto text-[11px] text-faint no-underline hover:text-primary" title="Open the question note" />
+            </div>
           </li>
         );
       })}
@@ -137,116 +137,116 @@ export default async function AskPage(props: PageProps<"/[repo]/ask">) {
 
   const saved = questions.filter((question) => question.saved);
   const earlier = questions.filter((question) => !question.saved);
+  const info = personaInfo(persona);
+  const answerTitle = answer ? str(answer.payload.title, answer.summary) : "";
+  const answerError = answer ? str(answer.payload.error) : "";
+  const answeredAt = answer ? when(answer.valid_from) : "";
 
   return (
-    <div className="stack">
-      <PageHeader eyebrow="Ask" title={`Ask about ${name}`} meta={<span>{personaInfo(persona).label} asks by default: {personaInfo(persona).question}</span>} />
+    <div className="flex flex-col gap-5">
+      <Card id="question-panel" className="gap-4 px-6 py-6 sm:px-8">
+        <div className="flex items-center gap-4">
+          <Mascot mood="calm" size={56} />
+          <div className="flex min-w-0 flex-col gap-1">
+            <h1 className="text-2xl leading-tight font-semibold [overflow-wrap:anywhere]">Ask Checky about {name}</h1>
+            <p className="text-[13px] text-muted-foreground">
+              Asking as {info.label}. Without a question, {info.label} asks: {info.question}
+            </p>
+          </div>
+        </div>
+        {canAsk(viewer?.role) ? (
+          <Suspense fallback={null}>
+            <AskForm key={answerId ?? "new"} repo={repo} canSave={viewer?.role === "admin"} />
+          </Suspense>
+        ) : (
+          <p className="text-sm text-muted-foreground">This login can read every answer, but it cannot ask. Use the login for asking.</p>
+        )}
+      </Card>
 
-      <div className="grid">
-        <Panel title="Question" tag="runs checky ask on this machine" id="question-panel">
-          {canAsk(viewer?.role) ? (
-            <Suspense fallback={null}>
-              <AskForm key={answerId ?? "new"} repo={repo} canSave={viewer?.role === "admin"} />
-            </Suspense>
-          ) : (
-            <p className={styles.hint}>This login can read every answer, but it cannot ask. Use the login for asking.</p>
-          )}
-        </Panel>
-
-        {answerId ? (
-          <Panel title="Answer" tag={answer ? `for ${personaLabel(answerPersona)}` : undefined} id="answer">
-            {answer ? (
-              <>
-                <header className={styles.answerHead}>
-                  {questionText ? <p className={styles.asked}>{questionText}</p> : null}
-                  <h3 className={styles.answerHeading}>{str(answer.payload.title, answer.summary)}</h3>
-                  {str(answer.payload.error) ? null : (
-                    <div className={styles.answerMeta}>
-                      <ModelTag type="llm" model={str(answer.payload.model)} note="chose the blocks and wrote the title. Numbers, graphs and code come from the board." />
-                    </div>
+      {answerId ? (
+        <Card id="answer" className="scroll-mt-6 gap-5 px-5 py-5 sm:px-6">
+          {answer ? (
+            <>
+              <header className="flex min-w-0 flex-col gap-1.5">
+                <h2 className="text-lg leading-snug font-semibold [overflow-wrap:anywhere]">{questionText ?? answerTitle}</h2>
+                {questionText && answerTitle && answerTitle !== questionText ? <p className="text-sm text-muted-foreground">{answerTitle}</p> : null}
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                  {answerError ? null : <ModelTag type="llm" model={str(answer.payload.model)} />}
+                  <span>for {personaLabel(answerPersona)}</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="tabular-nums">{answeredAt ? `answered ${answeredAt}` : "answered with the last run of the pipeline"}</span>
+                  <span aria-hidden="true">·</span>
+                  {recalled?.usage ? (
+                    <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+                      {formatInt(recalled.usage.input_tokens)} in, {formatInt(recalled.usage.output_tokens)} out, {formatCost(recalled.usage.cost_usd)}
+                      <InfoTip label="About token use">Tokens and cost cover the whole ask run. It may have rebuilt earlier answers.</InfoTip>
+                    </span>
+                  ) : (
+                    <span>
+                      token use in <AppLink href={`/${repo}/runs`}>Runs and cost</AppLink>
+                    </span>
                   )}
-                  <dl className={styles.facts}>
-                    <div>
-                      <dt>Answered</dt>
-                      <dd>{when(answer.valid_from) || "with the last run of the pipeline"}</dd>
-                    </div>
-                    {recalled?.usage ? (
-                      <>
-                        <div>
-                          <dt>Input tokens</dt>
-                          <dd>{formatInt(recalled.usage.input_tokens)}</dd>
-                        </div>
-                        <div>
-                          <dt>Output tokens</dt>
-                          <dd>{formatInt(recalled.usage.output_tokens)}</dd>
-                        </div>
-                        <div>
-                          <dt>Ask run cost</dt>
-                          <dd>{formatCost(recalled.usage.cost_usd)}</dd>
-                        </div>
-                      </>
-                    ) : (
-                      <div>
-                        <dt>Token use</dt>
-                        <dd className={styles.plain}>
-                          not recorded per question, see <AppLink href={`/${repo}/runs`}>Runs and cost</AppLink>
-                        </dd>
-                      </div>
-                    )}
-                    <div>
-                      <dt>Note</dt>
-                      <dd>{exported ? <NoteLink repo={repo} id={answer.id} /> : <span className={styles.plain}>not in the export yet</span>}</dd>
-                    </div>
-                  </dl>
-                  {recalled?.usage ? <p className={styles.hint}>Tokens and cost cover the whole ask run. It may have rebuilt earlier answers.</p> : null}
-                </header>
-                {replaced.length > 0 ? (
-                  <div className={styles.gone}>
-                    <p>{replaced.length === 1
+                  <span aria-hidden="true">·</span>
+                  {exported ? (
+                    <NoteLink repo={repo} id={answer.id} className="text-faint no-underline hover:text-primary" />
+                  ) : (
+                    <span>not in the export yet</span>
+                  )}
+                  {answerError ? null : (
+                    <InfoTip label="What the model wrote">The model chose the blocks and wrote the title and the text. Numbers, graphs and code come from the board.</InfoTip>
+                  )}
+                </div>
+              </header>
+              {replaced.length > 0 ? (
+                <Alert variant="warning" role="note">
+                  <AlertTitle className="font-medium">
+                    {replaced.length === 1
                       ? "1 of the notes this answer shows was replaced since it was written."
-                      : `${replaced.length} of the notes this answer shows were replaced since it was written.`}</p>
-                    <ul>
+                      : `${replaced.length} of the notes this answer shows were replaced since it was written.`}
+                  </AlertTitle>
+                  <AlertDescription>
+                    <ul className="m-0 mt-1 flex list-none flex-col gap-0.5 p-0">
                       {replaced.map((note) => (
-                        <li key={note.id}><NoteLink repo={repo} id={note.id}>{note.summary}</NoteLink></li>
+                        <li key={note.id}>
+                          <NoteLink repo={repo} id={note.id}>{note.summary}</NoteLink>
+                        </li>
                       ))}
                     </ul>
-                  </div>
-                ) : null}
-                {str(answer.payload.error) ? (
-                  <div className={styles.gone}>
-                    <p>No answer yet. The last try failed, and the question is asked again when the notes it found change.</p>
-                    {viewer?.role === "admin" ? <p>Reason: {str(answer.payload.error)}</p> : null}
-                  </div>
-                ) : (
-                  <ViewRenderer repo={repo} spec={answer.payload}
-                    persona={persona} extraNotes={recalled?.notes} replacedNotes={replaced} decisionBounds={decisionBounds} />
-                )}
-              </>
-            ) : (
-              <p className={styles.gone}>
-                The answer <code>{answerId}</code> is not in the export, and this server did not create it. It may belong to an older export.
-              </p>
-            )}
-          </Panel>
-        ) : null}
-
-        {questions.length === 0 ? (
-          <div className={styles.full}>
-            <EmptyState title="No question asked yet" mood="calm">
-              <p>Questions and their answers are notes on the board. After the first question they are listed here, and saved questions are answered again on every run.</p>
+                  </AlertDescription>
+                </Alert>
+              ) : null}
+              {answerError ? (
+                <Alert variant="warning" role="note">
+                  <AlertTitle className="font-medium">No answer yet. The last try failed, and the question is asked again when the notes it found change.</AlertTitle>
+                  {viewer?.role === "admin" ? <AlertDescription>Reason: {answerError}</AlertDescription> : null}
+                </Alert>
+              ) : (
+                <ViewRenderer repo={repo} spec={answer.payload}
+                  persona={persona} extraNotes={recalled?.notes} replacedNotes={replaced} decisionBounds={decisionBounds} />
+              )}
+            </>
+          ) : (
+            <EmptyState title="Answer not found" mood="oops" variant="plain" className="py-4">
+              The answer <code>{answerId}</code> is not in the export, and this server did not create it. It may belong to an older export.
             </EmptyState>
-          </div>
-        ) : (
-          <>
-            <Panel title="Saved questions" tag="answered again on every run" span={5} id="saved">
-              {saved.length === 0 ? <p className="muted">No question is saved.</p> : <QuestionList repo={repo} questions={saved} active={answerId} />}
-            </Panel>
-            <Panel title="Earlier questions" tag="newest first" span={7} id="earlier">
-              {earlier.length === 0 ? <p className="muted">No other question in the export.</p> : <QuestionList repo={repo} questions={earlier} active={answerId} />}
-            </Panel>
-          </>
-        )}
-      </div>
+          )}
+        </Card>
+      ) : null}
+
+      {questions.length === 0 ? (
+        <EmptyState title="No question asked yet" mood="calm">
+          <p>Questions and their answers are notes on the board. After the first question they are listed here, and saved questions are answered again on every run.</p>
+        </EmptyState>
+      ) : (
+        <PageGrid>
+          <Panel title="Saved questions" description="Answered again on every run" span={5} id="saved" flush>
+            {saved.length === 0 ? <p className="px-5 pb-5 text-[13px] text-muted-foreground">No question is saved.</p> : <QuestionList repo={repo} questions={saved} active={answerId} />}
+          </Panel>
+          <Panel title="Earlier questions" description="Newest first" span={7} id="earlier" flush>
+            {earlier.length === 0 ? <p className="px-5 pb-5 text-[13px] text-muted-foreground">No other question in the export.</p> : <QuestionList repo={repo} questions={earlier} active={answerId} />}
+          </Panel>
+        </PageGrid>
+      )}
     </div>
   );
 }

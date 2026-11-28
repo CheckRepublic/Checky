@@ -2,16 +2,19 @@ import { AppLink } from "@/components/AppLink";
 import { Chip } from "@/components/Chip";
 import { DataTable, type Column } from "@/components/DataTable";
 import { NoteLink } from "@/components/NoteLink";
+import { HashTabs } from "@/components/HashTabs";
+import { PageGrid } from "@/components/PageGrid";
 import { Panel } from "@/components/Panel";
+import { Tiles } from "@/components/Tiles";
 import { getManifest, query } from "@/lib/board";
 import { getFindings } from "@/lib/findings";
 import { formatInt } from "@/lib/format";
 import { fileUrl, getModuleFileEdges, getModuleGraph, type FileEdge, type GraphEdge } from "@/lib/graph";
 import { mapHref, moduleHref } from "@/lib/links";
 import type { Note } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 import { FindingList } from "./FindingList";
-import styles from "./GraphFocus.module.css";
 import { formatMeasure } from "./Measures";
 
 interface GraphFocusProps {
@@ -25,6 +28,10 @@ interface GraphFocusProps {
 }
 
 const FILE_EDGES = 30;
+
+const MISSING = "rounded-lg border border-dashed border-border-strong px-4 py-3.5 text-sm text-muted-foreground";
+const PADDED = "px-5 pb-5 text-[13px] text-muted-foreground";
+const MONO_LINK = "font-mono text-xs text-primary hover:underline [overflow-wrap:anywhere]";
 
 const baseName = (path: string): string => path.split("/").at(-1) ?? path;
 
@@ -43,27 +50,33 @@ function Neighbours({
 }) {
   const max = Math.max(1, ...edges.map((edge) => edge.weight));
   return (
-    <div className={styles.column}>
-      <h3 className={styles.columnTitle}>
-        {title} <span className={styles.count}>{edges.length}</span>
+    <div className="flex min-w-0 flex-col gap-1.5 self-start">
+      <h3 className="text-sm font-semibold text-foreground">
+        {title} <span className="ml-1 font-mono font-normal text-muted-foreground tabular-nums">{edges.length}</span>
       </h3>
       {edges.length === 0 ? (
-        <p className={styles.none}>none</p>
+        <p className="text-[13px] text-faint">none</p>
       ) : (
-        <ul className={styles.neighbours}>
+        <ul className="m-0 grid list-none grid-cols-[minmax(0,max-content)_minmax(40px,1fr)_max-content] gap-x-2.5 p-0">
           {edges.map((edge) => {
             const other = edge[side];
             return (
-              <li key={other} className={edge.inCycle ? styles.inCycle : undefined}>
-                <AppLink href={moduleHref(repo, other, snapshot)} className={styles.neighbour}>
+              <li key={other} className="col-span-full grid grid-cols-subgrid items-center border-b border-border py-1.5 last:border-b-0">
+                <AppLink
+                  href={moduleHref(repo, other, snapshot)}
+                  className={cn("font-mono text-[13px] text-foreground hover:text-primary hover:underline [overflow-wrap:anywhere]", edge.inCycle && "text-destructive")}
+                >
                   {other}
                 </AppLink>
-                <span className={styles.track}>
-                  <i style={{ width: `${Math.max(2, Math.round((edge.weight / max) * 100))}%` }} />
+                <span className="h-1.5 overflow-hidden rounded-full bg-border">
+                  <i
+                    className={cn("block h-full rounded-full bg-chart-1", edge.inCycle && "bg-destructive")}
+                    style={{ width: `${Math.max(2, Math.round((edge.weight / max) * 100))}%` }}
+                  />
                 </span>
                 <AppLink
                   href={mapHref(repo, { snapshot, edge: `${edge.src}->${edge.dst}` })}
-                  className={styles.weight}
+                  className="min-w-[4ch] text-right font-mono text-xs text-muted-foreground tabular-nums no-underline hover:text-primary hover:underline"
                   title={`${edge.weight} references from ${edge.src} to ${edge.dst}. Show the edge in the map.`}
                 >
                   {formatInt(edge.weight)}
@@ -86,11 +99,13 @@ export async function GraphFocus({ repo, module, snapshot, frame }: GraphFocusPr
   const info = graph?.byName.get(module);
   if (!graph || !info) {
     return (
-      <p className={styles.missing}>
+      <p className={MISSING}>
         {graph ? (
           <>
             The dependency graph of {graph.snapshot?.label ?? "this snapshot"} has no module named <code>{module}</code>.{" "}
-            <AppLink href={mapHref(repo, { snapshot: graph.snapshot?.label })}>Open the map</AppLink>
+            <AppLink href={mapHref(repo, { snapshot: graph.snapshot?.label })} className="text-primary hover:underline">
+              Open the map
+            </AppLink>
           </>
         ) : frame ? "The graph of the recorded snapshot is no longer in the export." : (
           <>The export holds no dependency graph{snapshot ? ` for the snapshot ${snapshot}` : ""}.</>
@@ -123,15 +138,15 @@ export async function GraphFocus({ repo, module, snapshot, frame }: GraphFocusPr
         const url = fileUrl(github, graph.commit, row.srcFile, row.line);
         const text = `${baseName(row.srcFile)}${row.line > 0 ? `:${row.line}` : ""}`;
         return (
-          <span className={styles.fileCell} title={row.srcFile}>
+          <span className="flex min-w-0 flex-col" title={row.srcFile}>
             {url ? (
-              <a href={url} target="_blank" rel="noreferrer" className={styles.file}>
+              <a href={url} target="_blank" rel="noreferrer" className={MONO_LINK}>
                 {text}
               </a>
             ) : (
-              <span className={styles.file}>{text}</span>
+              <span className="font-mono text-xs [overflow-wrap:anywhere]">{text}</span>
             )}
-            {direction === "in" ? <span className={styles.fileModule}>{row.srcModule}</span> : null}
+            {direction === "in" ? <span className="text-[11px] text-faint">{row.srcModule}</span> : null}
           </span>
         );
       },
@@ -142,15 +157,15 @@ export async function GraphFocus({ repo, module, snapshot, frame }: GraphFocusPr
       cell: (row) => {
         const url = fileUrl(github, graph.commit, row.dstFile);
         return (
-          <span className={styles.fileCell} title={row.dstFile}>
+          <span className="flex min-w-0 flex-col" title={row.dstFile}>
             {url ? (
-              <a href={url} target="_blank" rel="noreferrer" className={styles.file}>
+              <a href={url} target="_blank" rel="noreferrer" className={MONO_LINK}>
                 {baseName(row.dstFile)}
               </a>
             ) : (
-              <span className={styles.file}>{baseName(row.dstFile)}</span>
+              <span className="font-mono text-xs [overflow-wrap:anywhere]">{baseName(row.dstFile)}</span>
             )}
-            {direction === "out" ? <span className={styles.fileModule}>{row.dstModule}</span> : null}
+            {direction === "out" ? <span className="text-[11px] text-faint">{row.dstModule}</span> : null}
           </span>
         );
       },
@@ -161,20 +176,16 @@ export async function GraphFocus({ repo, module, snapshot, frame }: GraphFocusPr
       nowrap: true,
       cell: (row) =>
         row.heuristic ? (
-          <span className={`${styles.resolved} ${styles.heuristic}`} title="Found by a heuristic: same package, wildcard import or index file">
+          <span className="rounded-sm bg-dm-bg px-1.5 font-mono text-[11px] whitespace-nowrap text-foreground" title="Found by a heuristic: same package, wildcard import or index file">
             heuristic
           </span>
         ) : (
-          <span className={styles.resolved} title="Resolved through an import">
+          <span className="font-mono text-[11px] whitespace-nowrap text-faint" title="Resolved through an import">
             import
           </span>
         ),
     },
   ];
-  // The export holds one row per file pair, so the list has no weight to sort by.
-  const fileTag = (total: number): string =>
-    total > FILE_EDGES ? `first ${FILE_EDGES} of ${formatInt(total)} file dependencies, in path order` : `${formatInt(total)} file dependencies, in path order`;
-
   const metricColumns: Column<Note>[] = [
     {
       id: "metric",
@@ -194,7 +205,7 @@ export async function GraphFocus({ repo, module, snapshot, frame }: GraphFocusPr
       cell: (row) => (
         <>
           {formatMeasure(row.payload.value)}
-          {typeof row.payload.unit === "string" && row.payload.unit ? <span className={styles.unit}> {row.payload.unit}</span> : null}
+          {typeof row.payload.unit === "string" && row.payload.unit ? <span className="font-sans text-xs text-faint"> {row.payload.unit}</span> : null}
         </>
       ),
     },
@@ -205,119 +216,125 @@ export async function GraphFocus({ repo, module, snapshot, frame }: GraphFocusPr
         const details = row.payload.details;
         const entries = typeof details === "object" && details !== null ? Object.entries(details as Record<string, unknown>) : [];
         return entries.length === 0 ? (
-          <span className="faint">none</span>
+          <span className="text-faint">none</span>
         ) : (
-          <span className="mono">{entries.map(([key, value]) => `${key} ${formatMeasure(value)}`).join(", ")}</span>
+          <span className="font-mono text-xs">{entries.map(([key, value]) => `${key} ${formatMeasure(value)}`).join(", ")}</span>
         );
       },
     },
   ];
 
+  const fileTable = (direction: "in" | "out") =>
+    fileEdges.available ? (
+      <DataTable
+        columns={fileColumns(direction)}
+        rows={direction === "in" ? fileEdges.incoming : fileEdges.outgoing}
+        rowKey={(row) => `${row.srcFile}|${row.dstFile}`}
+        empty={direction === "in" ? "No file of another module refers to this module." : "This module refers to no file of another module."}
+      />
+    ) : (
+      <p className={PADDED}>The export holds no attachment for the dependency graph, so file-level edges cannot be listed.</p>
+    );
+
   return (
-    <div className="grid">
-      <Panel
-        title="Neighbours"
-        tag={`direct dependencies at ${label ?? "this snapshot"}`}
-        actions={
-          <AppLink href={mapHref(repo, { snapshot: label, select: module })} className={styles.action}>
-            Show in the map
-          </AppLink>
-        }
-      >
-        <div className={styles.bowtie}>
-          <Neighbours repo={repo} title="Used by" edges={incoming} side="src" snapshot={label} />
-          <div className={styles.centre}>
-            <span className={styles.arrow} aria-hidden="true">
-              →
-            </span>
-            <div className={`${styles.self} ${info.cycle === -1 ? "" : styles.selfCycle}`}>
-              <span className={styles.selfName}>{info.name}</span>
-              <span className={styles.selfMeta}>
-                {info.group ? `${info.group}, ` : ""}
-                {formatInt(info.files)} files, {formatInt(info.loc)} lines
-              </span>
-              <span className={styles.selfMeta}>
-                {formatInt(info.weightIn)} references in, {formatInt(info.weightOut)} out
-              </span>
-              {fileEdges.available ? <span className={styles.selfMeta}>{formatInt(fileEdges.internal)} references inside the module</span> : null}
-            </div>
-            <span className={styles.arrow} aria-hidden="true">
-              →
-            </span>
-          </div>
-          <Neighbours repo={repo} title="Uses" edges={outgoing} side="dst" snapshot={label} />
-        </div>
-        {cycleMembers.length > 0 ? (
-          <p className={styles.cycle}>
-            <Chip tone="out">cycle</Chip>
-            <span>
-              This module is part of a cycle of {cycleMembers.length} modules:{" "}
-              {cycleMembers.map((name, index) => (
-                <span key={name}>
-                  {index > 0 ? ", " : ""}
-                  {name === module ? (
-                    <b>{name}</b>
-                  ) : (
-                    <AppLink href={moduleHref(repo, name, label)}>{name}</AppLink>
-                  )}
-                </span>
-              ))}
-              . Edges inside the cycle are red.
-            </span>
+    <div className="flex flex-col gap-4">
+      <Tiles
+        items={[
+          { label: "Files", value: formatInt(info.files) },
+          { label: "Lines of code", value: formatInt(info.loc) },
+          { label: "References in", value: formatInt(info.weightIn), hint: `from ${incoming.length} ${incoming.length === 1 ? "module" : "modules"}` },
+          { label: "References out", value: formatInt(info.weightOut), hint: `to ${outgoing.length} ${outgoing.length === 1 ? "module" : "modules"}` },
+          ...(fileEdges.available ? [{ label: "Inside the module", value: formatInt(fileEdges.internal), hint: "references" }] : []),
+        ]}
+      />
+      <PageGrid>
+        <Panel
+          title="Neighbours"
+          description={`direct dependencies at ${label ?? "this snapshot"}`}
+          info="The number on the right of a neighbour is the count of references; it opens the edge in the map."
+          actions={
+            <AppLink href={mapHref(repo, { snapshot: label, select: module })} className="text-[13px] text-primary hover:underline">
+              Show in the map
+            </AppLink>
+          }
+        >
+          {/* Kept in the page itself, not in the tooltip: an answer has to show which graph note it was drawn from. */}
+          <p className="order-last text-xs text-faint">
+            Source:{" "}
+            <NoteLink repo={repo} id={graph.note.id}>
+              {graph.note.summary || graph.note.id}
+            </NoteLink>
           </p>
-        ) : null}
-        <p className={styles.sourceLine}>
-          Source: <NoteLink repo={repo} id={graph.note.id}>{graph.note.summary || graph.note.id}</NoteLink>
-        </p>
-      </Panel>
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(220px,max-content)_minmax(0,1fr)] items-center gap-4 max-lg:grid-cols-1">
+            <Neighbours repo={repo} title="Used by" edges={incoming} side="src" snapshot={label} />
+            <div className="flex items-center justify-center gap-2.5">
+              <span className="text-lg text-faint" aria-hidden="true">
+                →
+              </span>
+              <div className={cn("flex flex-col gap-0.5 rounded-lg border border-border-strong bg-muted px-4 py-3", info.cycle !== -1 && "border-destructive bg-danger-bg")}>
+                <span className="font-mono text-base font-semibold">{info.name}</span>
+                {info.group ? <span className="text-xs text-muted-foreground">{info.group}</span> : null}
+              </div>
+              <span className="text-lg text-faint" aria-hidden="true">
+                →
+              </span>
+            </div>
+            <Neighbours repo={repo} title="Uses" edges={outgoing} side="dst" snapshot={label} />
+          </div>
+          {cycleMembers.length > 0 ? (
+            <p className="flex items-baseline gap-2 text-[13px]">
+              <Chip tone="danger" className="shrink-0">
+                cycle
+              </Chip>
+              <span>
+                This module is part of a cycle of {cycleMembers.length} modules:{" "}
+                {cycleMembers.map((name, index) => (
+                  <span key={name}>
+                    {index > 0 ? ", " : ""}
+                    {name === module ? (
+                      <b className="font-semibold">{name}</b>
+                    ) : (
+                      <AppLink href={moduleHref(repo, name, label)} className="text-primary hover:underline">
+                        {name}
+                      </AppLink>
+                    )}
+                  </span>
+                ))}
+                . Edges inside the cycle are red.
+              </span>
+            </p>
+          ) : null}
+        </Panel>
 
-      <Panel
-        title="File edges in"
-        tag={fileEdges.available ? fileTag(fileEdges.incomingTotal) : undefined}
-        span={6}
-        flush
-      >
-        {fileEdges.available ? (
-          <DataTable
-            columns={fileColumns("in")}
-            rows={fileEdges.incoming}
-            rowKey={(row) => `${row.srcFile}|${row.dstFile}`}
-            empty="No file of another module refers to this module."
+        <Panel title="Findings" description={`${own.length} at ${label ?? "this snapshot"}`} span={7} flush>
+          {own.length === 0 ? (
+            <p className={PADDED}>No finding names this module. That is a statement about the detectors that ran, not a proof that nothing is wrong.</p>
+          ) : (
+            <FindingList repo={repo} notes={own.map((finding) => finding.id)} />
+          )}
+        </Panel>
+
+        <Panel title="Metrics" description="values recorded for this module" span={5} flush>
+          <DataTable columns={metricColumns} rows={metrics} rowKey={(row) => row.id} empty="The export holds no metric for this module at this snapshot." />
+        </Panel>
+
+        <Panel
+          title="File dependencies"
+          description={fileEdges.available ? "one row per file pair, in path order" : undefined}
+          info={fileEdges.available ? `Showing at most ${FILE_EDGES} rows per direction. The export holds one row per file pair, so there is no weight to sort by.` : undefined}
+          flush
+        >
+          <HashTabs
+            label="File dependencies"
+            defaultValue={fileEdges.available && fileEdges.incomingTotal === 0 && fileEdges.outgoingTotal > 0 ? "files-out" : "files-in"}
+            listClassName="mx-5"
+            tabs={[
+              { value: "files-in", label: "Used by", count: fileEdges.available ? formatInt(fileEdges.incomingTotal) : undefined, content: fileTable("in") },
+              { value: "files-out", label: "Uses", count: fileEdges.available ? formatInt(fileEdges.outgoingTotal) : undefined, content: fileTable("out") },
+            ]}
           />
-        ) : (
-          <p className={styles.padded}>The export holds no attachment for the dependency graph, so file-level edges cannot be listed.</p>
-        )}
-      </Panel>
-
-      <Panel
-        title="File edges out"
-        tag={fileEdges.available ? fileTag(fileEdges.outgoingTotal) : undefined}
-        span={6}
-        flush
-      >
-        {fileEdges.available ? (
-          <DataTable
-            columns={fileColumns("out")}
-            rows={fileEdges.outgoing}
-            rowKey={(row) => `${row.srcFile}|${row.dstFile}`}
-            empty="This module refers to no file of another module."
-          />
-        ) : (
-          <p className={styles.padded}>The export holds no attachment for the dependency graph, so file-level edges cannot be listed.</p>
-        )}
-      </Panel>
-
-      <Panel title="Metrics" tag="metric.value notes of this module" span={5} flush>
-        <DataTable columns={metricColumns} rows={metrics} rowKey={(row) => row.id} empty="The export holds no metric for this module at this snapshot." />
-      </Panel>
-
-      <Panel title="Findings" tag={`${own.length} at ${label ?? "this snapshot"}`} span={7} flush>
-        {own.length === 0 ? (
-          <p className={styles.padded}>No finding names this module. That is a statement about the detectors that ran, not a proof that nothing is wrong.</p>
-        ) : (
-          <FindingList repo={repo} notes={own.map((finding) => finding.id)} />
-        )}
-      </Panel>
+        </Panel>
+      </PageGrid>
     </div>
   );
 }
