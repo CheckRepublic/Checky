@@ -7,6 +7,7 @@ import json
 import select
 import subprocess
 import sys
+import time
 from contextlib import ExitStack
 
 import pytest
@@ -272,43 +273,146 @@ def test_ask_uses_stored_frames_after_moving_refs(cli, tmp_path):
     assert next(s for s in manifest["snapshots"] if s["label"] == "head")["commit"] == head
 
 
-def test_run_and_three_processes_share_a_lock_and_publish_whole_answers(cli):
-    base = [sys.executable, "-m", "checky.cli"]
+CLI = [sys.executable, "-m", "checky.cli"]
+
+# A round of the analysis in a process of its own: it holds the board lock, and a thinker works for as long
+# as a model call takes, with its run recorded on the board (docs/adr/0290).
+SLOW_ROUND = """
+import sys, time
+from contextlib import closing
+from pathlib import Path
+from checky.board.lock import board_lock
+from checky.board.store import Board
+from checky.config import load_repo
+from checky.llm.gateway import FakeGateway
+from checky.runner.manifest import Thinker
+from checky.runner.runner import Runner
+
+board, repo, stop = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])
+
+
+class Slow(Thinker):
+    id, type, level, stage, frame = "test.slow", "feeder", 0, 1, "repo"
+    produces = ("module.map",)
+
+    def run(self, ctx):
+        print("thinking", flush=True)
+        deadline = time.monotonic() + 60
+        while not stop.exists() and time.monotonic() < deadline:
+            time.sleep(0.05)
+
+
+with board_lock(board, lambda: None), closing(Board(board)) as store:
+    runner = Runner(load_repo(repo), store, gateway=FakeGateway(), thinkers=[Slow()], log=lambda _m: None,
+                    use_recorded_frames=True)
+    print(runner.run()[0]["status"], flush=True)
+"""
+
+
+def test_a_question_does_not_wait_for_a_round_whose_thinker_is_working(cli, tmp_path):
+    stop = tmp_path / "stop"
+    with ExitStack() as cleanup:
+        round_ = subprocess.Popen([sys.executable, "-c", SLOW_ROUND, str(cli.board_file), str(cli.repo_file), str(stop)],
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        cleanup.callback(round_.wait)
+        cleanup.callback(round_.kill)
+        cleanup.callback(stop.touch)
+        assert select.select([round_.stdout], [], [], 30)[0] and round_.stdout.readline() == "thinking\n"
+        started = time.monotonic()
+        asked = subprocess.run([*CLI, "ask", str(cli.repo_file), "Where are the hotspots?", "--board",
+                                str(cli.board_file), "--llm", "fake", "--json"], capture_output=True, text=True,
+                               timeout=30)
+        seconds = time.monotonic() - started
+        print(f"a question beside a working round: {seconds:.2f} s")
+        assert asked.returncode == 0, asked.stderr
+        out = json.loads(asked.stdout)
+        assert out["error"] is None and out["answer"]["payload"]["question"] == out["question"]["id"]
+        assert "Waiting for another command" not in asked.stderr and "Export skipped" in asked.stderr
+        assert round_.poll() is None  # the round still works: the question did not wait for it
+        stop.touch()
+        assert round_.communicate(timeout=30)[0] == "done\n" and round_.returncode == 0
+    store = Board(cli.board_file)
+    try:
+        runs = {r["thinker"]: r for r in store.runs()}
+        assert runs["test.slow"]["status"] == "done"
+        assert [n.id for n in store.notes("answer") if n.payload["question"] == out["question"]["id"]] == [out["answer"]["id"]]
+    finally:
+        store.close()
+
+
+def test_four_questions_at_once_answer_beside_a_command_that_holds_the_board(cli):
     repo_options = ["--board", str(cli.board_file), "--llm", "fake"]
-    subprocess.run([*base, "run", str(cli.repo_file), *repo_options, "--only", "feed.config,feed.git",
-                    "--no-export"], check=True, capture_output=True, timeout=30)
-    questions = ["What is wrong in billing?", "Where are the hotspots?", "What changed since March?"]
-    commands = [[*base, "ask", str(cli.repo_file), text, *repo_options, "--json"] for text in questions]
-    commands.append([*base, "run", str(cli.repo_file), *repo_options, "--only", "feed.config,feed.git"])
+    subprocess.run([*CLI, "run", str(cli.repo_file), *repo_options, "--only", "feed.config,feed.git"],
+                   check=True, capture_output=True, timeout=30)
+    manifest = cli.results / "shop" / "manifest.json"
+    exported = manifest.read_bytes()
+    questions = ["What is wrong in billing?", "Where are the hotspots?", "What changed since March?",
+                 "Which modules depend on each other in a cycle?"]
     with ExitStack() as cleanup:
         with cli.board_file.with_name(f"{cli.board_file.name}.lock").open("a") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
-            processes = []
-            for command in commands:
-                proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            fcntl.flock(lock, fcntl.LOCK_EX)  # a round of checky watch, for example
+            waiting = subprocess.Popen([*CLI, "run", str(cli.repo_file), *repo_options, "--only", "feed.config,feed.git"],
+                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            cleanup.callback(waiting.wait)
+            cleanup.callback(waiting.kill)
+            started = time.monotonic()
+            asks = [subprocess.Popen([*CLI, "ask", str(cli.repo_file), text, *repo_options, "--json"],
+                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for text in questions]
+            for proc in asks:
                 cleanup.callback(proc.wait)
                 cleanup.callback(proc.kill)
-                processes.append(proc)
-            for proc in processes:
-                assert select.select([proc.stderr], [], [], 15)[0], "the child did not wait on the board lock"
-                assert proc.stderr.readline() == "Waiting for another command on shop.\n"
-        results = [proc.communicate(timeout=30) for proc in processes]
-        assert [proc.returncode for proc in processes] == [0, 0, 0, 0], results
-    answers = [json.loads(stdout) for stdout, _ in results[:3]]
+            results = [proc.communicate(timeout=30) for proc in asks]
+            print(f"four questions at once beside a held board lock: {time.monotonic() - started:.2f} s")
+            assert [proc.returncode for proc in asks] == [0, 0, 0, 0], results
+            for _, stderr in results:
+                assert "Waiting for another command" not in stderr and "Export skipped: another command works on shop" in stderr
+            assert manifest.read_bytes() == exported  # no export in the middle of the round
+            # run, export, review and watch still wait for each other
+            assert select.select([waiting.stderr], [], [], 15)[0]
+            assert waiting.stderr.readline() == "Waiting for another command on shop.\n" and waiting.poll() is None
+        assert waiting.wait(timeout=30) == 0
+    answers = [json.loads(stdout) for stdout, _ in results]
     expected = {out["question"]["id"]: out["answer"]["id"] for out in answers}
-    assert len(expected) == 3
+    assert len(expected) == 4 and all(out["error"] is None for out in answers)
     store = Board(cli.board_file)
     try:
         assert {n.id for n in store.notes("question") if n.thinker == "ask.cli"} == set(expected)
         assert {n.payload["question"]: n.id for n in store.notes("answer") if n.payload["question"] in expected} == expected
+        assert [r["id"] for r in store.runs() if r["status"] == "running"] == []
     finally:
         store.close()
     out = cli.results / "shop"
     assert not (cli.results / ".shop.new").exists() and not (cli.results / ".shop.old").exists()
-    assert json.loads((out / "manifest.json").read_text())["repo"] == "shop"
     exported = json.loads((out / "notes" / "answer.json").read_text())["notes"]
     assert {n["payload"]["question"]: n["id"] for n in exported
             if n["current"] and n["payload"]["question"] in expected} == expected
+
+
+def test_a_question_answers_only_itself_and_leaves_the_other_answers_to_the_analysis(cli, shop_config):
+    first = json.loads(cli("Which modules depend on each other in a cycle?", "--json", "--llm", "fake").stdout)
+    store = Board(cli.board_file)
+    stubs = [StubFeed(), StubSnapshot(score=0.43), AnswerAgent()]
+    # a finding the first answer shows is replaced, and a question is on the board whose command was stopped
+    Runner(shop_config, store, gateway=FakeGateway(), log=lambda _line: None, only={"s.feed", "s.snapshot"},
+           thinkers=stubs).run()
+    stopped, _ = write_question(shop_config, store, "Where is the hotspot in orders?")
+    store.close()
+
+    second = json.loads(cli("What changed since March?", "--json", "--llm", "fake").stdout)
+    assert second["error"] is None
+    store = Board(cli.board_file)
+    try:
+        current = {n.payload["question"]: n.id for n in store.notes("answer")}
+        # the stale answer stays as it is and the open question stays open: the question paid for itself only
+        assert current == {first["question"]["id"]: first["answer"]["id"], second["question"]["id"]: second["answer"]["id"]}
+        Runner(shop_config, store, gateway=FakeGateway(), log=lambda _line: None, only={"answer.agent"},
+               thinkers=stubs).run()  # the next round of the analysis
+        current = {n.payload["question"]: n.id for n in store.notes("answer")}
+        assert set(current) == {first["question"]["id"], stopped.id, second["question"]["id"]}
+        assert current[first["question"]["id"]] != first["answer"]["id"]  # built again
+        assert current[second["question"]["id"]] == second["answer"]["id"]  # kept
+    finally:
+        store.close()
 
 
 def test_ask_registers_the_answer_thinker_on_an_earlier_board(cli):
