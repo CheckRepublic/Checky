@@ -6,6 +6,7 @@ attachments/<note_id>.json. ``results/index.json`` lists the repos.
 
 from __future__ import annotations
 
+import fcntl
 import gzip
 import json
 import shutil
@@ -42,9 +43,19 @@ def _dump_lines(path: Path, head: str, items: list[dict[str, Any]], tail: str) -
     path.write_text(f"{head}\n{lines}\n{tail}\n", encoding="utf-8")
 
 
+def _light_detail(note: Note, light_frames: set[str]) -> bool:
+    """A note of a light frame whose content is not exported."""
+    return note.frame in light_frames and (
+        note.kind not in LIGHT_FRAME_KINDS or note.payload.get("scope") == "file_table")
+
+
 def select_notes(board: Board, light_frames: set[str] | None = None,
-                 ) -> tuple[dict[str, Note], list[dict[str, Any]], dict[str, dict[str, int]]]:
-    """Current notes of exported kinds, plus every note they point to, plus the relations between them."""
+                 ) -> tuple[dict[str, Note], set[str], list[dict[str, Any]], dict[str, dict[str, int]]]:
+    """Current notes of exported kinds, plus every note they point to, plus the relations between them.
+
+    Returns the notes, the ids among them that are exported as an envelope without payload (detail of
+    light frames that a chain still leads through), the relations, and counts of omitted mass sources.
+    """
     current = board.current_note_ids()
     specs = kinds.all_kinds()
     light_frames = light_frames or set()
@@ -52,17 +63,18 @@ def select_notes(board: Board, light_frames: set[str] | None = None,
     for kind, spec in specs.items():
         if spec.export:
             for note in board.notes(kind):
-                if note.frame in light_frames and (
-                        kind not in LIGHT_FRAME_KINDS or note.payload.get("scope") == "file_table"):
-                    continue
-                selected[note.id] = note
+                if not _light_detail(note, light_frames):
+                    selected[note.id] = note
+    stubs: set[str] = set()
     omitted: dict[str, dict[str, int]] = {}
     relations: list[dict[str, Any]] = []
     queue = sorted(selected)
     seen_rel: set[tuple[str, str, str, str]] = set()
     while queue:
         note_id = queue.pop()
-        outgoing = board.outgoing(note_id)
+        note = selected[note_id]
+        # a replaced note is traced through the relations of the run that wrote it
+        outgoing = board.outgoing(note_id) if note_id in current else board.outgoing(note_id, run_id=note.run_id)
         derived = [r for r in outgoing if r.type == "derived_from"]
         skip_mass = len(derived) > DERIVED_EXPORT_LIMIT
         for rel in outgoing:
@@ -70,12 +82,13 @@ def select_notes(board: Board, light_frames: set[str] | None = None,
                 target = board.get(rel.dst)
                 if target is None:
                     continue
-                if (rel.type == "derived_from" and skip_mass and not specs[target.kind].export) or (
-                        target.frame in light_frames):
+                if rel.type == "derived_from" and skip_mass and not specs[target.kind].export:
                     counts = omitted.setdefault(note_id, {})
                     counts[target.kind] = counts.get(target.kind, 0) + 1
                     continue
                 selected[target.id] = target
+                if _light_detail(target, light_frames):
+                    stubs.add(target.id)
                 queue.append(target.id)
             key = (rel.src, rel.dst, rel.type, rel.selector)
             if key not in seen_rel:
@@ -88,7 +101,7 @@ def select_notes(board: Board, light_frames: set[str] | None = None,
             seen_rel.add(key)
             relations.append(rel.to_json())
     relations.sort(key=lambda r: (r["from"], r["to"], r["type"], r["selector"]))
-    return selected, relations, omitted
+    return selected, stubs, relations, omitted
 
 
 def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: dict[str, Note]) -> dict[str, Any]:
@@ -147,7 +160,11 @@ def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: d
 
 
 def frames_from_board(board: Board) -> list[Frame]:
-    """The frames the current runs recorded. An export describes what was analysed, not where the clone is now."""
+    """The frames of the last analysis, as the runner resolved and stored them. An export describes what
+    was analysed, not where the clone is now. Boards without that record fall back to the frames of their runs."""
+    stored = board.get_meta("frames")
+    if stored:
+        return [Frame.from_json(f) for f in stored]
     current = board.current_run_ids()
     frames: dict[str, Frame] = {}
     for run in board.runs():
@@ -169,7 +186,7 @@ def export_board(repo: RepoConfig, board: Board, frames: list[Frame] | None = No
     if out.exists():
         shutil.rmtree(out)
     light = {f.key for f in frames if not f.key_frame}
-    notes, relations, omitted = select_notes(board, light)
+    notes, stubs, relations, omitted = select_notes(board, light)
     current = board.current_note_ids()
     specs = kinds.all_kinds()
     by_kind: dict[str, list[dict[str, Any]]] = {}
@@ -180,6 +197,10 @@ def export_board(repo: RepoConfig, board: Board, frames: list[Frame] | None = No
         item["current"] = note_id in current
         if note_id in omitted:
             item["omitted_sources"] = dict(sorted(omitted[note_id].items()))
+        if note_id in stubs:
+            # detail of a light frame: the envelope stays, so a chain that leads through it can be followed
+            item["payload"] = {}
+            item["payload_omitted"] = True
         by_kind.setdefault(note.kind, []).append(item)
         if note.attachment_hash and specs[note.kind].export_attachment and note.frame not in light:
             path = out / "attachments" / f"{note.id}.json.gz"
@@ -191,7 +212,8 @@ def export_board(repo: RepoConfig, board: Board, frames: list[Frame] | None = No
     for kind, items in by_kind.items():
         _dump_lines(out / "notes" / f"{kind}.json", '{"kind":' + json.dumps(kind) + ',"notes":[', items, "]}")
     _dump_lines(out / "relations.json", "[", relations, "]")
-    _dump(out / "manifest.json", build_manifest(repo, board, frames, notes))
+    listed = {i: n for i, n in notes.items() if i not in stubs}
+    _dump(out / "manifest.json", build_manifest(repo, board, frames, listed))
     old = out_root / f".{repo.name}.old"
     if old.exists():
         shutil.rmtree(old)
@@ -202,11 +224,19 @@ def export_board(repo: RepoConfig, board: Board, frames: list[Frame] | None = No
         shutil.rmtree(old)
     out = final
     index_path = out_root / "index.json"
+    with open(out_root / ".index.lock", "w") as lock:  # two repos may be exported at the same time
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        _update_index(index_path, repo)
+    return out
+
+
+def _update_index(index_path: Path, repo: RepoConfig) -> None:
     index = json.loads(index_path.read_text(encoding="utf-8")) if index_path.exists() else {"repos": []}
     entry = {"name": repo.name, "display_name": repo.display_name, "github": repo.github}
     index["repos"] = sorted([r for r in index["repos"] if r["name"] != repo.name] + [entry], key=lambda r: r["name"])
-    _dump(index_path, index)
-    return out
+    partial = index_path.with_suffix(".partial")
+    _dump(partial, index)
+    partial.replace(index_path)
 
 
 def top_findings(board: Board, frame_key: str, limit: int = 20) -> list[tuple[int, str]]:

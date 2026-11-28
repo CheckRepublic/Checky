@@ -103,4 +103,9 @@ class Answer(Payload):
     model: str = ""
 
 
-register(KindSpec("answer", (4,), "state", Answer, 4, "A view built for one question.", text_fields=("title",)))
+register(
+    KindSpec(
+        "answer", (4,), "state", Answer, 4, "A view built for one question.",
+        text_fields=("title",), reference_fields=("question",),
+    )
+)

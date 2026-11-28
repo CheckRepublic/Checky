@@ -32,6 +32,7 @@ class KindSpec:
     export_attachment: bool = False
     text_fields: tuple[str, ...] = ()  # payload fields with model-written text, checked by the gate
     citation_fields: tuple[str, ...] = ()  # payload fields that cite notes: ids, or objects with "note"
+    reference_fields: tuple[str, ...] = ()  # payload fields that hold the id of the note this one is about
 
 
 REGISTRY: dict[str, KindSpec] = {}

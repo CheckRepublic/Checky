@@ -293,3 +293,14 @@ def test_typescript_base_url_and_hand_written_alias():
     assert edges == {("web/app/a.ts", "web/app/b.ts"): (0, 1),
                      ("web/app/a.ts", "packages/kit/src/lib/button/index.ts"): (1, 2)}
     assert (result["resolved"], result["heuristic"], result["external"], result["unresolved"]) == (1, 1, 1, 0)
+
+
+def test_an_alias_written_by_hand_gives_a_heuristic_edge():
+    from checky.thinkers.resolve_imports import TypeScriptResolver
+
+    files = {"a/use.ts": {"language": "typescript", "imports": []}, "pkg/src/api.ts": {"language": "typescript", "imports": []}}
+    tree = set(files)
+    by_hand = TypeScriptResolver(files, tree, {"aliases": {"@pkg/ui": "pkg/src/api.ts"}}, {})
+    assert by_hand.lookup("a/use.ts", "@pkg/ui") == ("resolved", "pkg/src/api.ts", True)
+    from_tsconfig = TypeScriptResolver(files, tree, {}, {"paths": {"@pkg/ui": ["pkg/src/api.ts"]}})
+    assert from_tsconfig.lookup("a/use.ts", "@pkg/ui") == ("resolved", "pkg/src/api.ts", False)

@@ -20,15 +20,23 @@ current; a switch of the model mode reused output of the other mode.
 ## Decision
 
 - The frame is part of the note id. The same statement about two frames is two notes.
-- A relation belongs to the last run that stated it. Reads follow only relations of current runs.
-  Notes a thinker keeps carry their relations over to the new run.
+- A relation is stored once, and the table `run_relations` records every run that stated it. Reads
+  follow only relations that a current run stated. When an earlier run is selected again, all its
+  relations are back. Notes a thinker keeps take along the relations the earlier run stated to or
+  from them. The trace of a replaced note follows the relations of the run that wrote it.
+- A thinker that writes only relations is retired like one that writes notes.
+- The runner stores the resolved frames of an analysis on the board (table `meta`).
 - When an input set returns, its earlier run is selected again instead of running the thinker.
 - When a required input of a thinker is gone, the runner records a completed run without output for
   that thinker and frame, so its earlier notes leave every view.
 - Events get no special treatment. A feeder that reads a mutable source replaces its earlier output.
   The command that records typed questions keeps the earlier questions in each of its runs.
 - The mode and the models of the gateway are part of the input set of a model thinker.
-- The export takes its frames from the runs on the board, not from the clone.
+- The export takes its frames from that record, not from the clone. Detail of light frames is left
+  out, but a note of a light frame that a chain leads through is exported as an envelope without
+  payload, so the chain can still be followed.
+- A note that is about another note (a rank, a judgment, a verdict, an answer) names it in a reference
+  field, and the gate checks that this note exists. A model may state evidence only with an evidence pack.
 
 ## Consequences
 

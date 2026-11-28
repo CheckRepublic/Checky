@@ -140,7 +140,12 @@ class FindingRanked(Payload):
     missing: list[str] = Field(default_factory=list)  # factors that fell back to the default
 
 
-register(KindSpec("finding.ranked", (2,), "state", FindingRanked, 2, "A finding with score and rank."))
+register(
+    KindSpec(
+        "finding.ranked", (2,), "state", FindingRanked, 2, "A finding with score and rank.",
+        reference_fields=("finding",),
+    )
+)
 
 
 class FindingTriage(Payload):
@@ -152,7 +157,10 @@ class FindingTriage(Payload):
 
 
 register(
-    KindSpec("finding.triage", (2,), "state", FindingTriage, 2, "Decision-model pre-sorting of one finding.")
+    KindSpec(
+        "finding.triage", (2,), "state", FindingTriage, 2, "Decision-model pre-sorting of one finding.",
+        reference_fields=("finding",),
+    )
 )
 
 
@@ -175,7 +183,7 @@ class Judgment(Payload):
 register(
     KindSpec(
         "judgment", (3,), "state", Judgment, 2, "A model's judgment of one ranked finding.",
-        text_fields=("claim", "impact", "action"), citation_fields=("evidence",),
+        text_fields=("claim", "impact", "action"), citation_fields=("evidence",), reference_fields=("finding",),
     )
 )
 

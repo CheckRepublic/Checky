@@ -78,6 +78,17 @@ CREATE TABLE IF NOT EXISTS runs (
     error TEXT
 );
 CREATE INDEX IF NOT EXISTS runs_thinker ON runs(thinker, frame_key, status);
+CREATE TABLE IF NOT EXISTS run_relations (
+    run_id TEXT NOT NULL,
+    src TEXT NOT NULL,
+    dst TEXT NOT NULL,
+    type TEXT NOT NULL,
+    selector TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (run_id, src, dst, type, selector)
+);
+CREATE INDEX IF NOT EXISTS run_relations_src ON run_relations(src);
+CREATE INDEX IF NOT EXISTS run_relations_dst ON run_relations(dst);
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE VIRTUAL TABLE IF NOT EXISTS notes_fts USING fts5(id UNINDEXED, kind UNINDEXED, summary);
 """
 
@@ -172,11 +183,17 @@ class Board:
         return True
 
     def insert_relation(self, rel: Relation, run_id: str) -> None:
-        # a relation belongs to the last run that stated it, so a view can follow only current ones
+        # The relation itself is stored once. Which runs stated it is stored per run, so the relations of
+        # a run stay complete when another run states some of them too, and come back whole when the run
+        # is selected again.
         self.db.execute(
             "INSERT INTO relations (src, dst, type, selector, confidence, run_id) VALUES (?, ?, ?, ?, ?, ?) "
-            "ON CONFLICT(src, dst, type, selector) DO UPDATE SET run_id=excluded.run_id, confidence=excluded.confidence",
+            "ON CONFLICT(src, dst, type, selector) DO UPDATE SET confidence=excluded.confidence",
             (rel.src, rel.dst, rel.type, rel.selector, rel.confidence, run_id),
+        )
+        self.db.execute(
+            "INSERT OR IGNORE INTO run_relations (run_id, src, dst, type, selector) VALUES (?, ?, ?, ?, ?)",
+            (run_id, rel.src, rel.dst, rel.type, rel.selector),
         )
 
     def put_attachment(self, content_hash: str, obj: Any) -> None:
@@ -202,6 +219,7 @@ class Board:
 
     def start_run(self, run: dict[str, Any]) -> None:
         seq = self.db.execute("SELECT COALESCE(MAX(seq), 0) + 1 AS s FROM runs").fetchone()["s"]
+        self.db.execute("DELETE FROM run_relations WHERE run_id=?", (run["id"],))  # a retry starts clean
         self.db.execute(
             "INSERT OR REPLACE INTO runs (id, thinker, version, type, frame, frame_key, input_hash, input_count, "
             "status, started_at, seq) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'running', ?, ?)",
@@ -242,16 +260,29 @@ class Board:
         ).fetchone()
         return {"id": row["id"], "output_ids": json.loads(row["output_ids"])} if row else None
 
-    def carry_relations(self, note_ids: list[str], thinker: str, run_id: str) -> None:
-        """Relations of kept notes, stated by earlier runs of the same thinker, now belong to this run."""
-        for start in range(0, len(note_ids), 500):
-            chunk = note_ids[start : start + 500]
+    def carry_relations(self, note_ids: list[str], from_run: str, to_run: str) -> None:
+        """Kept notes take the relations along that the earlier run stated to or from them."""
+        for start in range(0, len(note_ids), 400):
+            chunk = note_ids[start : start + 400]
+            marks = ",".join("?" * len(chunk))
             self.db.execute(
-                f"UPDATE relations SET run_id=? WHERE src IN ({','.join('?' * len(chunk))}) "
-                "AND run_id IN (SELECT id FROM runs WHERE thinker=?)",
-                (run_id, *chunk, thinker),
+                "INSERT OR IGNORE INTO run_relations (run_id, src, dst, type, selector) "
+                f"SELECT ?, src, dst, type, selector FROM run_relations WHERE run_id=? "
+                f"AND (src IN ({marks}) OR dst IN ({marks}))",
+                (to_run, from_run, *chunk, *chunk),
             )
         self.db.commit()
+
+    def run_has_relations(self, run_id: str) -> bool:
+        return self.db.execute("SELECT 1 FROM run_relations WHERE run_id=? LIMIT 1", (run_id,)).fetchone() is not None
+
+    def set_meta(self, key: str, value: Any) -> None:
+        self.db.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", (key, canonical(value)))
+        self.db.commit()
+
+    def get_meta(self, key: str) -> Any:
+        row = self.db.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
+        return json.loads(row["value"]) if row else None
 
     def runs(self) -> list[dict[str, Any]]:
         rows = self.db.execute("SELECT * FROM runs ORDER BY seq").fetchall()
@@ -355,28 +386,37 @@ class Board:
                 self._attachment_cache[note.attachment_hash] = json.load(fh)
         return self._attachment_cache[note.attachment_hash]
 
-    def outgoing(self, note_id: str, type_: str | None = None, current_only: bool = True) -> list[Relation]:
-        """Relations that start at a note. By default only those a current run stated."""
-        sql, args = "SELECT * FROM relations WHERE src=?", [note_id]
-        if type_:
-            sql += " AND type=?"
-            args.append(type_)
-        return self._rels(self.db.execute(sql + " ORDER BY dst, type, selector", args), current_only)
+    _REL_SQL = (
+        "SELECT r.src, r.dst, r.type, r.selector, r.confidence, m.run_id AS member FROM relations r "
+        "JOIN run_relations m ON m.src=r.src AND m.dst=r.dst AND m.type=r.type AND m.selector=r.selector"
+    )
 
-    def incoming(self, note_id: str, type_: str | None = None, current_only: bool = True) -> list[Relation]:
-        sql, args = "SELECT * FROM relations WHERE dst=?", [note_id]
-        if type_:
-            sql += " AND type=?"
-            args.append(type_)
-        return self._rels(self.db.execute(sql + " ORDER BY src, type, selector", args), current_only)
+    def outgoing(self, note_id: str, type_: str | None = None, current_only: bool = True,
+                 run_id: str | None = None) -> list[Relation]:
+        """Relations that start at a note. By default those a current run stated.
+
+        run_id: the relations of exactly that run, for the trace of a replaced note.
+        """
+        return self._rels("r.src=?", [note_id], type_, current_only, run_id)
+
+    def incoming(self, note_id: str, type_: str | None = None, current_only: bool = True,
+                 run_id: str | None = None) -> list[Relation]:
+        return self._rels("r.dst=?", [note_id], type_, current_only, run_id)
 
     def relations(self, current_only: bool = True) -> list[Relation]:
-        rows = self.db.execute("SELECT * FROM relations ORDER BY src, dst, type, selector")
-        return self._rels(rows, current_only)
+        return self._rels("", [], None, current_only, None)
 
-    def _rels(self, rows: Iterable[sqlite3.Row], current_only: bool) -> list[Relation]:
-        current = self.current_run_ids() if current_only else None
-        return [self._rel(r) for r in rows if current is None or r["run_id"] in current]
+    def _rels(self, where: str, args: list[Any], type_: str | None, current_only: bool,
+              run_id: str | None) -> list[Relation]:
+        clauses = [c for c in (where, "r.type=?" if type_ else "", "m.run_id=?" if run_id else "") if c]
+        args = args + ([type_] if type_ else []) + ([run_id] if run_id else [])
+        sql = self._REL_SQL + (" WHERE " + " AND ".join(clauses) if clauses else "")
+        current = self.current_run_ids() if current_only and not run_id else None
+        found: dict[tuple[str, str, str, str], Relation] = {}
+        for row in self.db.execute(sql, args):
+            if current is None or row["member"] in current:
+                found[(row["src"], row["dst"], row["type"], row["selector"])] = self._rel(row)
+        return [found[key] for key in sorted(found)]
 
     @staticmethod
     def _rel(row: sqlite3.Row) -> Relation:

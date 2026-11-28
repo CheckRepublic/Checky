@@ -136,6 +136,6 @@ class DriftVerdict(Payload):
 register(
     KindSpec(
         "drift.verdict", (3,), "state", DriftVerdict, 3, "How one drift item relates to the goal.",
-        citation_fields=("basis",),
+        citation_fields=("basis",), reference_fields=("drift_item",),
     )
 )

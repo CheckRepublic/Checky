@@ -211,3 +211,7 @@ def test_a_type_parameter_is_not_a_reference():
     source = b"package a.b;\n\npublic class Box<Item> {\n    Item value;\n    Other other;\n}\n"
     refs = {r["name"] for r in parse_source("java", source)["refs"]}
     assert "Item" not in refs and "Other" in refs
+    # a method type parameter hides the name only inside that method
+    scoped = b"package a.b;\n\npublic class Box {\n    Item concrete;\n    <Item> void consume(Item p) {}\n}\n"
+    found = {r["name"]: r["line"] for r in parse_source("java", scoped)["refs"]}
+    assert found.get("Item") == 4

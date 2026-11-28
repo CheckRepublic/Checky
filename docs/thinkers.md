@@ -76,7 +76,8 @@ at it. `pair`: once per pair of snapshots (`t0..head`), sees both snapshots, the
 - A view shows the current notes: the output of the selected run per thinker and frame. That is the last
   completed run, or an earlier one whose input set came back. A thinker that works item by item re-emits or
   keeps (`ctx.keep`) what is still valid, otherwise it drops out. Relations follow the same rule: reads see
-  only relations a current run stated.
+  only relations a current run stated, so a thinker states its relations again in every run. Kept notes take
+  along the relations the earlier run stated to or from them.
 - The frame is part of the note id: the same statement about two snapshots is two notes.
 - The kinds a thinker reads and writes must not form a cycle. `uv run checky catalog` checks this.
 

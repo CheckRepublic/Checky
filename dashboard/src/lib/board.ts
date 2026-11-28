@@ -212,6 +212,7 @@ function toNote(raw: unknown, kind: string): Note | null {
     thinker: asString(raw.thinker),
     has_attachment: raw.has_attachment === true,
     current: raw.current !== false,
+    payload_omitted: raw.payload_omitted === true,
     omitted_sources: isRecord(raw.omitted_sources)
       ? Object.fromEntries(Object.entries(raw.omitted_sources).map(([kind, count]) => [kind, asNumber(count)]))
       : null,
@@ -230,7 +231,7 @@ export async function getNotes(repo: string, kind: string): Promise<Note[]> {
   const all = await getAllNotes(repo, kind);
   let current = currentCache.get(all);
   if (!current) {
-    current = all.filter((note) => note.current);
+    current = all.filter((note) => note.current && !note.payload_omitted);
     currentCache.set(all, current);
   }
   return current;
@@ -314,7 +315,7 @@ export async function getLevelCounts(repo: string): Promise<LevelCount[]> {
 
   const perLevel = new Map<Level, Map<string, number>>();
   for (const note of index.values()) {
-    if (!note.current) continue;
+    if (!note.current || note.payload_omitted) continue;
     let kinds = perLevel.get(note.level);
     if (!kinds) {
       kinds = new Map();
@@ -428,7 +429,10 @@ function timeBound(value: string | undefined, endOfDay: boolean): number | null 
 
 /** Notes that match all given filters, in the order of the export. */
 export async function query(repo: string, q: NoteQuery): Promise<Note[]> {
-  const notes = q.kind ? await getNotes(repo, q.kind) : [...(await getNoteIndex(repo)).values()];
+  // a query reads the current state; a replaced note is reachable only by id
+  const notes = q.kind
+    ? await getNotes(repo, q.kind)
+    : [...(await getNoteIndex(repo)).values()].filter((note) => note.current && !note.payload_omitted);
   const from = timeBound(q.from, false);
   const to = timeBound(q.to, true);
   const where = Object.entries(q.where ?? {});

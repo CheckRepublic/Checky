@@ -34,3 +34,6 @@ next-env.d.ts
 
 # local agent worktrees
 .claude/
+
+# lock file of the export
+results/.index.lock

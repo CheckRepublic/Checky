@@ -151,15 +151,19 @@ def parse_source(grammar: str, data: bytes) -> dict[str, Any]:
         for node in captures.get("import", []):
             imports.append(_java_import(node.text.decode("utf-8", "replace"), line(node)))
         qualified = {n.start_byte for n in captures.get("qualified", [])}
-        # a type parameter such as <Item> is no reference to a class Item. The whole file drops the name:
-        # that can hide a real use of a class with the same name, but never invents an edge.
-        type_params = {n.text.decode("utf-8", "replace") for n in captures.get("tparam", [])}
+        # A type parameter such as <Item> is no reference to a class Item. It hides the name only inside
+        # the class or method that declares it (the parent of its type_parameters list).
+        type_params: list[tuple[str, int, int]] = []
+        for node in captures.get("tparam", []):
+            scope = node.parent.parent.parent if node.parent and node.parent.parent else None
+            if scope is not None:
+                type_params.append((node.text.decode("utf-8", "replace"), scope.start_byte, scope.end_byte))
         for node in captures.get("ref", []):
             start = node.start_byte
             if not 65 <= data[start] <= 90 or start in qualified:  # A-Z, and not the tail of "a.b.Name"
                 continue
             name = data[start:node.end_byte].decode("utf-8", "replace")
-            if name in type_params:
+            if any(name == bound and begin <= start < end for bound, begin, end in type_params):
                 continue
             row = node.start_point[0] + 1
             if name not in refs or row < refs[name]:

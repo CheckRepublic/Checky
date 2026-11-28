@@ -189,6 +189,8 @@ class Runner:
     def run(self) -> list[dict[str, Any]]:
         """Run until no thinker has a new input set. Returns one report line per executed run."""
         attempted: set[str] = set()
+        # the export describes this analysis, so it needs the frames as they were resolved now
+        self.board.set_meta("frames", [f.to_json() for f in self.frames])
         for _ in range(10):
             executed = 0
             for thinker in self.active:
@@ -216,7 +218,7 @@ class Runner:
         """A required input is gone. What the thinker wrote for this frame before must not stay current:
         record a completed run without output, so its earlier notes drop out of every view."""
         current = self.board.current_run(thinker.id, frame.key)
-        if not current or not current["output_ids"]:
+        if not current or not (current["output_ids"] or self.board.run_has_relations(current["id"])):
             return 0
         input_hash = content_hash({"thinker": thinker.id, "version": thinker.version, "frame": frame.key,
                                    "inputs": None}, 32)
@@ -260,6 +262,7 @@ class Runner:
                 return 1
             return 0
         started, t0 = now_iso(), time.monotonic()
+        previous = self.board.current_run(thinker.id, frame.key)
         self.board.start_run({"id": run_id, "thinker": thinker.id, "version": thinker.version, "type": thinker.type,
                               "frame": frame.to_json(), "frame_key": frame.key, "input_hash": input_hash,
                               "input_count": len(input_ids), "started_at": started})
@@ -279,8 +282,8 @@ class Runner:
                                       thinker_level=thinker.level, frame_key=frame.key, recorded_at=started,
                                       notes=ctx.notes, relations=ctx.relations, packs=ctx.packs)
             accepted, rejected = result.accepted, rejected + result.rejected
-        if status == "done" and ctx.kept:
-            self.board.carry_relations(sorted(ctx.kept), thinker.id, run_id)
+        if status == "done" and ctx.kept and previous:
+            self.board.carry_relations(sorted(ctx.kept), previous["id"], run_id)
         self.board.finish_run(
             run_id, status=status, finished_at=now_iso(), input_tokens=ctx.input_tokens,
             output_tokens=ctx.output_tokens, cost_usd=round(ctx.cost_usd, 6),

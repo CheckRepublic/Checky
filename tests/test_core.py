@@ -353,11 +353,144 @@ def test_export_reads_frames_from_the_board_and_refuses_unsafe_names(shop_config
 
     runner = play(shop_config, board, ("a",))
     recorded = frames_from_board(board)
-    assert [f.key for f in recorded] == ["repo"] and recorded[0].label == "repo"
+    assert [f.key for f in recorded] == [f.key for f in runner.frames] and recorded[0].label == "repo"
+    assert [f.label for f in recorded if f.type == "pair"] == ["t0..head"]  # pairs are kept without a pair thinker
     out = export_board(shop_config, board, None, tmp_path / "results")
     (out / "marker").write_text("old export")
     out = export_board(shop_config, board, runner.frames, tmp_path / "results")
     assert not (out / "marker").exists() and (out / "manifest.json").exists()
-    assert sorted(p.name for p in (tmp_path / "results").iterdir()) == ["index.json", "shop"]
+    assert sorted(p.name for p in (tmp_path / "results").iterdir()) == [".index.lock", "index.json", "shop"]
     with pytest.raises(pydantic.ValidationError):
         shop_config.model_validate({**shop_config.model_dump(), "name": "../elsewhere"})
+
+
+def test_a_reselected_run_brings_all_its_relations_back(shop_config, board):
+    play(shop_config, board, ("a", "b"))
+    play(shop_config, board, ("a", "c"))
+    play(shop_config, board, ("a", "b"))
+    metric, = board.notes("metric.value")
+    sources = {board.get(r.dst).payload["rule_id"] for r in board.outgoing(metric.id, "derived_from")}
+    assert sources == {"a", "b"}  # the run in between shared the edge to "a" and did not take it away
+
+
+class LinkRules(Thinker):
+    """Writes relations only: every rule relates to the first one."""
+
+    id, level, stage, frame = "t.links", 2, 1, "repo"
+    consumes, produces = needs("rule"), ()
+
+    def run(self, ctx):
+        rules = ctx.inputs("rule")
+        for rule in rules[1:]:
+            ctx.relate(rule, rules[0], "relates_to")
+
+
+def test_a_thinker_that_writes_only_relations_is_retired_too(shop_config, board):
+    def go(rules):
+        RuleFeed.rules = rules
+        Runner(shop_config, board, gateway=FakeGateway(), thinkers=[RuleFeed(), LinkRules()], log=lambda _m: None).run()
+
+    go(("a", "b"))
+    assert len(board.relations()) == 1
+    go(())
+    assert board.relations() == [] and len(board.relations(current_only=False)) == 1
+
+
+class SpanMaker(Thinker):
+    """Like an evidence thinker: one span per rule, with a relation from the rule to its span. Keeps old spans."""
+
+    id, level, stage, frame = "t.spans", 0, 1, "repo"
+    consumes, produces = needs("rule"), ("code.span",)
+
+    def run(self, ctx):
+        for rule in ctx.inputs("rule"):
+            old = [n for n in ctx.board.get_many(r.dst for r in ctx.board.outgoing(rule.id, "evidence"))
+                   if n.thinker == self.id]
+            if old:
+                ctx.keep(old[0])
+                continue
+            name = rule.payload["rule_id"]
+            span = ctx.emit(Note(kind="code.span", summary=f"Line for {name}", subject=[subject("file", name)],
+                                 valid_from=ALWAYS, locator={"commit": "abc1234", "path": name, "start": 1, "end": 1},
+                                 payload={"path": name, "start": 1, "end": 1, "text": name, "commit": "abc1234"}))
+            ctx.relate(rule, span, "evidence")
+
+
+def test_a_kept_note_keeps_the_relations_that_point_to_it(shop_config, board):
+    def go(rules):
+        RuleFeed.rules = rules
+        Runner(shop_config, board, gateway=FakeGateway(), thinkers=[RuleFeed(), SpanMaker()], log=lambda _m: None).run()
+
+    go(("a",))
+    go(("a", "b"))
+    rule_a = next(n for n in board.notes("rule") if n.payload["rule_id"] == "a")
+    assert len(board.notes("code.span")) == 2
+    assert len(board.outgoing(rule_a.id, "evidence")) == 1  # the span of "a" was kept, and so was the link to it
+
+
+def test_gate_checks_what_a_note_is_about_and_model_evidence(board):
+    rule = Note(kind="rule", summary="Rule a", subject=[subject("rule", "a")], valid_from=ALWAYS,
+                payload={"rule_id": "a", "title": "a", "type": "forbidden_dependency"})
+    submit(board, [rule])
+
+    def verdict(item):
+        note = Note(kind="drift.verdict", summary="Verdict", subject=[subject("repo", "r")], valid_from=ALWAYS,
+                    payload={"drift_item": item, "verdict": "goal_unknown"})
+        note.frame = "repo"
+        WriteGate(board).check_note(note, "decision_model", 3)
+        return note
+
+    missing = verdict("n_missing")
+    result = submit(board, [missing], [Relation(missing.id, rule.id, "derived_from")], thinker_type="decision_model", level=3)
+    assert not result.accepted and "drift_item" in result.rejected[0].reason
+    good = verdict(rule.id)  # any note on the board will do for this check
+    result = submit(board, [good], [Relation(good.id, rule.id, "derived_from"), Relation(good.id, rule.id, "evidence")],
+                    thinker_type="decision_model", level=3)
+    assert [n.id for n in result.accepted] == [good.id]
+    assert any("without an evidence pack" in r.reason for r in result.rejected)
+    assert [r.type for r in board.outgoing(good.id, current_only=False)] == ["derived_from"]  # the evidence was refused
+
+
+def test_export_keeps_the_chain_through_light_frames_and_replaced_notes(shop_config, board, tmp_path):
+    cfg = shop_config.model_copy(update={"quarterly_since": "2025-10-01"})
+
+    class Snap(Thinker):
+        id, type, level, stage, frame, produces = "t.snap", "feeder", 0, 1, "repo", ("repo.snapshot",)
+
+        def run(self, ctx):
+            for f in ctx.snapshot_frames():
+                ctx.emit(Note(kind="repo.snapshot", summary=f"Snapshot {f.label}", subject=[subject("repo", "shop")],
+                              valid_from=f.date, locator={"commit": f.commit},
+                              payload={"label": f.label, "commit": f.commit, "date": f.date, "files": 1}))
+
+    class Symbols(Thinker):
+        id, level, stage, frame, detail = "t.symbols", 1, 1, "snapshot", "all"
+        consumes, produces = needs("repo.snapshot"), ("code.symbols",)
+
+        def run(self, ctx):
+            ctx.emit(ctx.note("code.symbols", f"Symbols at {ctx.frame.label}", [subject("repo", "shop")],
+                              {"commit": ctx.frame.commit, "files": 1, "parsed": 1}), sources=[ctx.one("repo.snapshot")])
+
+    class Size(Thinker):
+        id, level, stage, frame, detail = "t.size", 2, 1, "snapshot", "all"
+        consumes, produces = needs("code.symbols"), ("metric.value",)
+
+        def run(self, ctx):
+            ctx.emit(ctx.note("metric.value", f"Files at {ctx.frame.label}", [subject("repo", "shop")],
+                              {"metric": "repo.files", "scope": "repo", "value": 1}))
+
+    runner = Runner(cfg, board, gateway=FakeGateway(), thinkers=[Snap(), Symbols(), Size()], log=lambda _m: None)
+    runner.run()
+    light = [f for f in runner.frames if f.type == "snapshot" and not f.key_frame]
+    assert light, "the example needs at least one quarterly snapshot"
+    out = export_board(cfg, board, None, tmp_path / "results")  # frames come from the board
+    manifest = json.loads((out / "manifest.json").read_text())
+    assert {s["label"] for s in manifest["snapshots"]} == {f.label for f in runner.frames if f.type == "snapshot"}
+    symbols = json.loads((out / "notes" / "code.symbols.json").read_text())["notes"]
+    stub = next(n for n in symbols if n["frame"] == light[0].key)
+    assert stub["payload"] == {} and stub["payload_omitted"] is True
+    relations = json.loads((out / "relations.json").read_text())
+    metric = next(n for n in json.loads((out / "notes" / "metric.value.json").read_text())["notes"]
+                  if n["frame"] == light[0].key)
+    assert {"from": metric["id"], "to": stub["id"]} in [{"from": r["from"], "to": r["to"]} for r in relations]
+    assert manifest["kinds"]["code.symbols"] == len([n for n in symbols if not n.get("payload_omitted")])

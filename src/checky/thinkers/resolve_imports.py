@@ -261,8 +261,11 @@ class TypeScriptResolver:
         root = self.base_url if self.base_url is not None else posixpath.normpath(config_dir or ".")
         for pattern, targets in (options.get("paths") or {}).items():
             self._alias(pattern, [posixpath.normpath(posixpath.join(root, t)) for t in targets])
+        self.by_hand: set[tuple[str, str, bool]] = set()
         for pattern, target in (settings.get("aliases") or {}).items():  # stated by hand, relative to the repo root
             self._alias(pattern, [posixpath.normpath(t) for t in ([target] if isinstance(target, str) else target)])
+            prefix, star, suffix = pattern.partition("*")
+            self.by_hand.add((prefix, suffix, bool(star)))
         self.aliases.sort(key=lambda a: (-len(a[0]), a[0]))
 
     def _alias(self, pattern: str, targets: list[str]) -> None:
@@ -300,7 +303,8 @@ class TypeScriptResolver:
             for target in targets:
                 found = self.probe(target.replace("*", middle))
                 if found:
-                    return found
+                    # an alias written by hand is not read from the build: its edges count as heuristic
+                    return (found[0], found[1], True) if (prefix, suffix, star) in self.by_hand else found
             return "unresolved", "", False
         if self.base_url is not None:
             found = self.probe(posixpath.normpath(posixpath.join(self.base_url, spec)))

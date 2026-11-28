@@ -91,6 +91,8 @@ class WriteGate:
         for note in notes:
             note.frame = frame_key
             reason = self.check_note(note, thinker_type, thinker_level)
+            if reason is None:
+                reason = self._check_references(note, batch)
             if reason is None and thinker_type in MODEL_TYPES:
                 reason = self._check_model_note(note, packs.get(note.id), batch)
             if reason:
@@ -104,7 +106,9 @@ class WriteGate:
             reason = self._check_relation(rel, batch)
             if reason is None and thinker_type in MODEL_TYPES and rel.type == "evidence" and rel.src in batch:
                 pack = packs.get(rel.src)
-                if pack is not None and rel.dst not in pack:
+                if pack is None:
+                    reason = "a model states evidence without an evidence pack"
+                elif rel.dst not in pack:
                     reason = "evidence points to a note outside the evidence pack"
             if reason:
                 result.rejected.append(Rejection("relation", reason, rel.type, f"{rel.src} -> {rel.dst}"))
@@ -169,6 +173,15 @@ class WriteGate:
             return f"payload does not match the schema: {'.'.join(str(p) for p in first['loc'])}: {first['msg']}"
         note.payload = validated.model_dump(mode="json")
         note.compute_id()
+        return None
+
+    def _check_references(self, note: Note, batch: dict[str, Note]) -> str | None:
+        """The note a finding rank, a judgment or a verdict is about must be on the board."""
+        spec = kinds.get(note.kind)
+        for name in spec.reference_fields:
+            target = note.payload.get(name)
+            if not target or (target not in batch and not self.board.has(target)):
+                return f"{name} {target!r} is not a note on the board"
         return None
 
     def _check_model_note(self, note: Note, pack: list[str] | None, batch: dict[str, Note]) -> str | None:

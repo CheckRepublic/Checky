@@ -54,6 +54,8 @@ export interface Note {
   has_attachment: boolean;
   /** False for a replaced note that the export keeps only because a current note still points to it. */
   current: boolean;
+  /** True for a note of a light snapshot that is exported without its payload, so a trace can pass through it. */
+  payload_omitted: boolean;
   /** Sources the exporter left out because there are too many: kind to count. */
   omitted_sources: Record<string, number> | null;
 }
