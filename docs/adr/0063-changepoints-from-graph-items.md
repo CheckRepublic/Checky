@@ -14,8 +14,8 @@ A changepoint is a period in which the module graph changed a lot. adr.retro wri
 
 ## Decision
 
-- A step is the pair of two neighbouring snapshots. Other pairs, for example t0..head, are comparisons and are not scored.
-- Only items about the module graph count: `new_usage`, `edge_removed`, `edge_weight`, `edge_targets`, `cycle_added`, `cycle_removed`, and `metric_delta` on `repo.modules`, `repo.module_edges`, `repo.cross_module_refs` and `repo.cycle_count`.
+- A step is the pair of two neighbouring snapshots. Include it in the baseline only when both snapshots have a dependency graph. A measured step with no qualifying changes has a score of zero. Other pairs, for example t0..head, are only scored when used as a fallback.
+- Only items about the module graph count: `new_usage`, `edge_removed`, `edge_weight`, `edge_targets`, `cycle_added`, `cycle_removed`, `cycle_merged`, `cycle_split`, and `metric_delta` on `repo.modules`, `repo.module_edges`, `repo.cross_module_refs` and `repo.cycle_count`.
 - Only items at or above `drift_light_min_magnitude` count. A light step holds no smaller ones, so every step is measured the same way.
 - Score = sum of the magnitudes times 90 divided by the days of the step. A step shorter than 90 days is not scaled up.
 - With at least `changepoint_min_steps` (4) steps: a step is a changepoint when its score is at least `changepoint_min_factor` (2) times the median of all step scores and it is among the `changepoint_top` (3) highest. A score of zero is never a changepoint.
@@ -24,7 +24,7 @@ A changepoint is a period in which the module graph changed a lot. adr.retro wri
 
 ## Consequences
 
-- Measured: Artemis has three changepoints (2024-07 to 2024-10 with score 3.76 against a median of 0.37, 2026-04 to the commit before pull request 13013, t0 to 2025-04). Kafka has one (2024-07 to 2024-10). Hadoop has none.
+- Measured: Artemis has two changepoints (2026-04 to the commit before pull request 13013 with score 2.303, and t0 to 2025-04 with score 1.920, both against a median of 0.345). Its quarterly snapshots start at 2024-10. Kafka has one (2024-07 to 2024-10, score 0.584). Hadoop has none.
 - Before the limit to graph items, Hadoop had two changepoints that came from hotspot items and commit counts only.
 - The step around pull request 13013 has a score of zero: its one graph item is below the floor.
 

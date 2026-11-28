@@ -25,9 +25,11 @@ for the repo, while the API descriptions belong to a commit.
   `json`) and must be a mapping with a top-level `openapi` or `swagger` key. Reading all 930 YAML and JSON blobs of the Artemis head
   tree took less than a second.
 - A parsed blob is kept in memory by its blob id, so a file that did not change between snapshots is parsed once.
-- Endpoints: every `get put post delete options head patch trace` operation under `paths`, as `{method, path, operation_id}`,
+- Endpoints: every `get put post delete options head patch trace` operation under `paths`, as `{method, path, operation_id, line}`,
   sorted by path then method, stored as the attachment `{"endpoints": [...]}`. `payload.endpoints` is their count. `format` is
   `openapi` for both families; the version string is kept in `payload.version`.
+- The line is the one-based source position of the operation key in a YAML or JSON spec, when available. It is null
+  if the key has no position under its path, for example when it came from a YAML merge.
 - Locator: `{commit, path, start 1, end last line, url}`.
 - `fingerprint()` is the sorted list of the snapshot commits.
 

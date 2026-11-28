@@ -58,6 +58,14 @@ class GitRepo:
     def commit_date(self, sha: str) -> str:
         return iso_utc(self._git("show", "-s", "--format=%ct", sha).strip())
 
+    def merged_commits(self, sha: str) -> list[str]:
+        """Non-merge commits brought in by the second parent of a cached merge."""
+        try:
+            return self._git("rev-list", "--no-merges", f"{sha}^1..{sha}^2", "--").splitlines()
+        except subprocess.CalledProcessError:
+            # The cache can refer to a squash merge or a commit outside this clone.
+            return []
+
     def ls_tree(self, commit: str) -> list[TreeEntry]:
         out = subprocess.run(
             ["git", "-C", str(self.path), "ls-tree", "-r", "-l", "-z", commit],
