@@ -49,18 +49,18 @@ def cli(shop, shop_config, tmp_path, monkeypatch):
 
 
 def test_prints_one_json_object_with_the_answer(cli):
-    result = cli("Which modules depend on each other in a cycle?", "--persona", "architect", "--json", "--llm", "fake")
+    result = cli("Which modules depend on each other in a cycle?", "--persona", "engineer", "--json", "--llm", "fake")
     assert result.exit_code == 0, result.output
     out = json.loads(result.stdout)
     assert set(out) == {"question", "answer", "notes", "relations", "error", "usage"}
     assert out["error"] is None and out["usage"] == {"input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0}
     question, answer = out["question"], out["answer"]
     assert question["kind"] == "question" and question["thinker"] == "ask.cli" and question["level"] == 0
-    assert question["subject"] == [{"type": "persona", "ref": "architect"}, {"type": "repo", "ref": "shop"}]
-    assert question["payload"] == {"text": "Which modules depend on each other in a cycle?", "persona": "architect",
+    assert question["subject"] == [{"type": "persona", "ref": "engineer"}, {"type": "repo", "ref": "shop"}]
+    assert question["payload"] == {"text": "Which modules depend on each other in a cycle?", "persona": "engineer",
                                    "scope": "", "as_of": None, "intent": "question", "saved": False}
     assert answer["kind"] == "answer" and answer["thinker"] == "answer.agent"
-    assert answer["payload"]["question"] == question["id"] and answer["payload"]["persona"] == "architect"
+    assert answer["payload"]["question"] == question["id"] and answer["payload"]["persona"] == "engineer"
     assert [b["component"] for b in answer["payload"]["blocks"]] == ["FindingList", "Table", "Text"]
     shown = {r["to"] for r in out["relations"] if r["type"] == "relates_to"}
     assert shown and {n["id"] for n in out["notes"]} == shown
@@ -139,7 +139,7 @@ def test_saves_scopes_and_prints_text(cli):
     assert question.payload["saved"] is True and question.payload["scope"] == "module:orders"
     assert question.subject == [{"type": "repo", "ref": "shop"}]  # no persona given: the agent decides
     [answer] = store.notes("answer")
-    assert answer.payload["persona"] in ("cto", "developer", "newcomer", "architect")
+    assert answer.payload["persona"] in ("cto", "engineer")
     shown = store.get_many(r.dst for r in store.outgoing(answer.id, "relates_to"))
     assert shown and all(n.valid_from <= "2025-06-01" for n in shown)  # as of that day the later snapshot did not exist
     store.close()

@@ -14,7 +14,7 @@ def config(shop, **changes) -> RepoConfig:
 
 def test_module_map_rules_personas_and_questions(shop, tmp_path):
     cfg = config(shop, questions=[
-        {"text": "Which modules depend on each other in a cycle?", "persona": "architect", "saved": True},
+        {"text": "Which modules depend on each other in a cycle?", "persona": "engineer", "saved": True},
         {"text": "A question nobody saved", "persona": "cto"},
     ])
     board, runner = run_pipeline(cfg, tmp_path / "board.sqlite", only={"feed.config"})
@@ -38,13 +38,13 @@ def test_module_map_rules_personas_and_questions(shop, tmp_path):
     assert rules["notifications-not-billing"].payload["params"] == {"from": "notifications", "to": "billing"}
 
     # the example configuration names no personas, so the shared ones of config/personas.yaml are used
-    assert sorted(n.payload["persona_id"] for n in board.notes("persona")) == ["architect", "cto", "developer", "newcomer"]
+    assert sorted(n.payload["persona_id"] for n in board.notes("persona")) == ["cto", "engineer"]
 
     (question,) = board.notes("question")
     assert question.payload["text"] == "Which modules depend on each other in a cycle?"
-    assert question.payload["saved"] is True and question.payload["persona"] == "architect"
+    assert question.payload["saved"] is True and question.payload["persona"] == "engineer"
     assert question.payload["scope"] == "repo:shop"
-    assert {"type": "persona", "ref": "architect"} in question.subject
+    assert {"type": "persona", "ref": "engineer"} in question.subject
     assert all(n.level == 0 and n.frame == "repo" for kind in ("module.map", "rule", "persona", "question")
                for n in board.notes(kind))
     board.close()

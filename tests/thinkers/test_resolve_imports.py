@@ -145,7 +145,7 @@ def test_two_runs_on_two_empty_boards_give_the_same_note_ids(shop, tmp_path):
         assert all(r["status"] == "done" and r["rejected"] == 0 for r in runner.report)
         ids.append(sorted(n.id for n in board.notes()))
         board.close()
-    assert ids[0] == ids[1] and len(ids[0]) == 21 + 2 + 1 + 2 + 4 + 1 + 2 + 2
+    assert ids[0] == ids[1] and len(ids[0]) == 21 + 2 + 1 + 2 + 2 + 1 + 2 + 2  # the fifth number: the two personas
 
 
 def test_broken_tsconfig_is_recorded_and_the_graph_is_still_written(shop, tmp_path):

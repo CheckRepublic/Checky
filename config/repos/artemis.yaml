@@ -13,6 +13,11 @@ snapshots:
   - {label: pre-13013, commit: 3c318f8bfe64056960089a10eca58fd7470c2839}
   - {label: post-13013, commit: f159eb7b90e7c8be261ce8ad6e4e71d8ebbf518a}
   - {label: head, ref: origin/develop}
+  # counted back from the day of the head commit (UTC): 30 days before, and the day before
+  - {label: d30, days_before_head: 30}
+  - {label: prev, days_before_head: 0}
+# 13 light snapshots, one per day before "prev": two weeks of metrics, day by day
+daily_light: 13
 # light snapshots at every quarter start: metrics and drift over time.
 # Not before October 2024: earlier snapshots keep the server under the package root de/tum/in/www1/artemis,
 # in a layout by layer (domain, service, web). The module patterns below do not cover it, and a pattern
@@ -21,6 +26,8 @@ quarterly_since: "2024-10-01"
 compare:
   - [t0, head]
   - [pre-13013, post-13013]
+  - [d30, head]
+  - [prev, head]
 
 languages: [java, typescript]
 source_roots:
@@ -122,5 +129,5 @@ rules:
     params: {from: aiworker, to: hyperion}
 
 questions:
-  - {text: "Which modules depend on each other in a cycle?", persona: architect, saved: true}
+  - {text: "Which modules depend on each other in a cycle?", persona: engineer, saved: true}
   - {text: "What changed in the architecture since March 2025?", persona: cto, saved: true}

@@ -225,7 +225,7 @@ then the newer note, then the id. Exact matches put ranked findings first, newes
 ## `checky ask`
 
 ```
-uv run checky ask <repo> "<text>" [--persona cto|developer|newcomer|architect] [--scope module:exam]
+uv run checky ask <repo> "<text>" [--persona cto|engineer] [--scope module:exam]
                   [--as-of 2025-03-01] [--save] [--json] [--llm off|fake|live] [--board FILE] [--no-export]
 ```
 

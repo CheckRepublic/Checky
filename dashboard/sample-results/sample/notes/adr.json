@@ -43,6 +43,46 @@
    "time_model": "decision",
    "valid_from": "2024-02-05T00:00:00Z",
    "valid_to": null
+  },
+  {
+   "confidence": 0.6,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_f42f79bcd2865843",
+   "kind": "adr",
+   "level": 3,
+   "locator": null,
+   "payload": {
+    "adr_id": "derived-7c1e52aa",
+    "adr_status": "proposed",
+    "changepoint": "n_3d37a05310fa1747",
+    "consequences": "Later changes are expected to call notification for every message.",
+    "context": "Between July and October 2025 the module notification appeared. Lecture, exam and assessment started to call it.",
+    "date": "2025-09-30",
+    "decision": "A module that tells a user something calls notification. It does not send mail itself.",
+    "model": "llm-large",
+    "origin": "derived",
+    "path": null,
+    "sources": [
+     "n_3d37a05310fa1747"
+    ],
+    "title": "Messages to users go through the notification module"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "proposed",
+   "subject": [
+    {
+     "ref": "derived-7c1e52aa",
+     "type": "adr"
+    }
+   ],
+   "summary": "derived-7c1e52aa: Messages to users go through the notification module",
+   "thinker": "adr.retro",
+   "time_model": "decision",
+   "valid_from": "2025-09-30T18:00:00Z",
+   "valid_to": null
   }
  ]
 }

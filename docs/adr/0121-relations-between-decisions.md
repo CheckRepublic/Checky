@@ -1,7 +1,7 @@
 # 0121. relate.adr writes relations only, for pairs that share a module or a title word
 
 ## Status
-Accepted. Superseded in part by 0130 and 0136.
+Accepted. Superseded in part by 0130 and 0136. Refined by 0235 and 0269.
 
 ## Date
 2026-11-28

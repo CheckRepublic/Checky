@@ -1,4 +1,4 @@
-"""feed.review: how merged pull requests were reviewed, from ``reviews.jsonl`` that ``checky fetch`` fills.
+"""feed.pull_review: how merged pull requests were reviewed, from ``reviews.jsonl`` that ``checky fetch`` fills.
 
 A feeder of its own and not a part of feed.github: the notes of feed.github feed model thinkers, and a new field
 there would run them again on every board (docs/adr/0280).
@@ -15,8 +15,8 @@ COUNTS = ("additions", "deletions", "changed_files", "approvals", "changes_reque
           "bot_review_comments", "review_threads", "comments", "reviews")
 
 
-class FeedReview(Thinker):
-    id = "feed.review"
+class FeedPullReview(Thinker):
+    id = "feed.pull_review"
     version = "1.0.0"
     type = "feeder"
     level = 0

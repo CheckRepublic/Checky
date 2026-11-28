@@ -74,6 +74,8 @@ class GithubItem(Payload):
     closed_at: str | None = None
     merged_at: str | None = None
     merge_commit_sha: str | None = None  # pull requests only, and only when the pull request was merged
+    # merged pull requests only: a review approved it at or before the merge. None: the reviews were not read
+    approved: bool | None = None
     url: str = ""
 
 
@@ -164,7 +166,7 @@ register(KindSpec("rule", (0,), "decision", Rule, 1, "An architecture rule the r
 
 
 class Persona(Payload):
-    persona_id: str  # cto | developer | newcomer | architect
+    persona_id: str  # cto | engineer (docs/roles.md)
     title: str
     implicit_question: str
     levels: list[int] = Field(default_factory=list)

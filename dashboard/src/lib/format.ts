@@ -90,3 +90,18 @@ export function thinkerTypes(manifest: Manifest | null): Record<string, ThinkerT
 export function totalNotes(manifest: Manifest | null): number {
   return Object.values(manifest?.kinds ?? {}).reduce((sum, count) => sum + count, 0);
 }
+
+/** A share with one decimal below ten percent, where whole percent would round 1.3% and 0.8% to the same "1%". */
+export function formatFineShare(share: number): string {
+  if (!Number.isFinite(share) || share <= 0) return "0%";
+  const percent = share * 100;
+  if (percent < 0.1) return "<0.1%";
+  return percent < 9.95 ? `${percent.toFixed(1)}%` : `${Math.round(percent)}%`;
+}
+
+const COMPACT = new Intl.NumberFormat("en-US", { notation: "compact", compactDisplay: "long", maximumSignificantDigits: 3 });
+
+/** A large count in words, for an estimate: 23006593 gives "23 million", 18740042 gives "18.7 million". */
+export function formatCompact(value: number): string {
+  return COMPACT.format(value);
+}

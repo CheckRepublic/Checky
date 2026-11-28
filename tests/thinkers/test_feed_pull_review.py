@@ -1,4 +1,4 @@
-"""feed.review on the example cache."""
+"""feed.pull_review on the example cache."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from conftest import run_pipeline
 
 def feed(cfg, tmp_path, name="b.sqlite"):
     lines: list[str] = []
-    board, runner = run_pipeline(cfg, tmp_path / name, only={"feed.review"}, log=lines.append)
+    board, runner = run_pipeline(cfg, tmp_path / name, only={"feed.pull_review"}, log=lines.append)
     return board, runner, lines
 
 
@@ -19,7 +19,7 @@ def test_every_row_becomes_a_note(shop_config, shop, tmp_path):
     rows = [json.loads(line) for line in (shop["cache"] / "reviews.jsonl").read_text().splitlines()]
     assert sorted(notes) == sorted(r["number"] for r in rows) and 20 not in notes  # #20 has no row
     ten = notes[10]
-    assert ten.level == 0 and ten.frame == "repo" and ten.thinker == "feed.review"
+    assert ten.level == 0 and ten.frame == "repo" and ten.thinker == "feed.pull_review"
     assert {(s["type"], s["ref"]) for s in ten.subject} == {("pr", "10"), ("person", "ben")}
     assert ten.locator == {"url": "https://github.com/example/shop/pull/10"}
     assert ten.valid_from == "2025-04-07T10:00:00Z"
@@ -35,7 +35,7 @@ def test_no_file_emits_nothing_and_logs_one_line(shop_config, tmp_path):
     board, runner, lines = feed(cfg, tmp_path)
     assert board.notes("github.review") == []
     assert runner.report[0]["status"] == "done" and runner.report[0]["notes"] == 0
-    assert len([line for line in lines if "feed.review" in line and "nothing to feed" in line]) == 1
+    assert len([line for line in lines if "feed.pull_review" in line and "nothing to feed" in line]) == 1
 
 
 def test_odd_rows(shop_config, tmp_path):
@@ -52,7 +52,7 @@ def test_odd_rows(shop_config, tmp_path):
 
 
 def test_the_fingerprint_reads_only_reviews_jsonl(shop_config, shop, tmp_path):
-    """feed.github must not run again for review data, and feed.review not for a changed pulls.jsonl."""
+    """feed.github must not run again for review data, and feed.pull_review not for a changed pulls.jsonl."""
     from checky.thinkers.feed_github import FILES as GITHUB_FILES
 
     cache = tmp_path / "cache"

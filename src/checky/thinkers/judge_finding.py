@@ -174,6 +174,10 @@ class JudgeFinding(Thinker):
     consumes = needs("finding.ranked", "code.span") + optional("finding.triage", "drift.verdict")
     produces = ("judgment",)
     budget_tokens = 300_000
+    model_use = (
+        "Reads the code and history behind each top finding and writes a judgment that quotes them. Whether a "
+        "finding is a real problem cannot be counted, it takes reading the code."
+    )
 
     def fingerprint(self, ctx: RunContext) -> Any:
         top_n = ctx.repo.limit("judge_top_n", 10)

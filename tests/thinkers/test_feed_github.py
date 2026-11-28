@@ -41,6 +41,25 @@ def test_pull_requests_and_issues_become_notes(shop_config, shop, tmp_path):
     assert issue.summary.startswith("Issue #100") and "closed on 2025-04-07" in issue.summary
 
 
+def test_the_approval_of_a_merged_pull_request_is_passed_on(shop_config, tmp_path):
+    board, _, _ = feed(shop_config, tmp_path)
+    approved = {n.payload["number"]: n.payload["approved"] for n in board.notes("github.pull_request")}
+    # the example has every third pull request merged without an approval
+    assert sorted(number for number, value in approved.items() if value is False) == [3, 6, 12, 15, 18, 21]
+    assert all(value is True for number, value in approved.items() if number % 3)
+    assert board.notes("github.issue")[0].payload["approved"] is None  # an issue has no approval
+
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    row = {"title": "t", "author": "a", "created_at": "2025-01-01T00:00:00Z", "merged_at": "2025-01-02T00:00:00Z"}
+    rows = [{**row, "number": 1, "approved": True}, {**row, "number": 2, "approved": False},
+            {**row, "number": 3, "approved": None}, {**row, "number": 4}]  # 4: a cache from before the field
+    (cache / "pulls.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    board, _, _ = feed(shop_config.model_copy(update={"github_cache": str(cache)}), tmp_path, "c.sqlite")
+    notes = board.notes("github.pull_request")
+    assert {n.payload["number"]: n.payload["approved"] for n in notes} == {1: True, 2: False, 3: None, 4: None}
+
+
 def test_no_cache_emits_nothing_and_logs_one_line(shop_config, tmp_path):
     cfg = shop_config.model_copy(update={"github_cache": str(tmp_path / "missing")})
     board, runner, lines = feed(cfg, tmp_path)

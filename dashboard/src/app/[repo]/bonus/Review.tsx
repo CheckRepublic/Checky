@@ -11,7 +11,7 @@ import type { Finding } from "@/lib/findings";
 import { num, type Dict } from "@/lib/payload";
 import { formatDate, formatInt, formatPercent } from "@/lib/format";
 import { findingHref, findingsHref } from "@/lib/links";
-import { comparedQuarters, formatMinutes, formatQuarter, movement, type ReviewBlock, type ReviewQuarter } from "@/lib/review";
+import { comparedQuarters, formatMinutes, formatQuarter, movement, type ReviewBlock, type ReviewQuarter } from "@/lib/reviewDepth";
 
 const TITLE = "Review of merged pull requests";
 const RATE = "Review comments per 100 changed lines";

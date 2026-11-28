@@ -33,10 +33,12 @@ def links(board):
 def test_relate_writes_relations_from_the_newer_to_the_older_decision(shop_config, board):
     gateway = Gateway()
     run_thinkers(shop_config, board, [Decisions(ADR_API, ADR_BILLING, ADR_INVOICES, ADR_PACKAGE), RelateAdr()], gateway)
-    # pairs: 0001/0004 share the title word "package", 0002/0003 share the module billing
+    # pairs: 0002/0003 share the module billing and the title word "billing", 0001/0004 only the word "package".
+    # The pair with more in common is asked first.
     assert gateway.count("relate.adr") == 2
-    older, newer = json.loads(gateway.calls[0]["text"])["older"], json.loads(gateway.calls[0]["text"])["newer"]
-    assert (older["adr"], newer["adr"]) == ("0001", "0004") and older["date"] < newer["date"]
+    asked = [(json.loads(c["text"])["older"], json.loads(c["text"])["newer"]) for c in gateway.calls]
+    assert [(older["adr"], newer["adr"]) for older, newer in asked] == [("0002", "0003"), ("0001", "0004")]
+    assert all(older["date"] < newer["date"] for older, newer in asked)
     assert set(gateway.calls[0]["questions"]["relation"]["criteria"]) == {"supersedes", "patches", "relates_to",
                                                                          "unrelated"}
     # the fake answers "unrelated" for a shared word and "relates_to" for a shared module
@@ -159,7 +161,8 @@ def test_relate_refuses_an_answer_that_is_no_option(shop_config, board):
     assert "not one of the options" in run_record(board, "relate.adr", "repo")["rejected"][0]["reason"]
 
 
-def test_relate_asks_at_most_30_pairs_older_decisions_first(shop_config, board):
+def test_relate_asks_at_most_the_limit_of_pairs_older_decisions_first(shop_config, board):
+    shop_config.limits["relate_max_pairs"] = 30
     many = [adr(f"01{i:02d}", f"Rule {i} for billing", f"2025-01-{i + 1:02d}", "Billing stays small.", ("billing",))
             for i in range(9)]  # 36 pairs
     gateway = Gateway()
@@ -179,3 +182,61 @@ def test_relate_keeps_the_relations_written_before_the_budget_ran_out(shop_confi
 
 def test_keywords_drop_short_and_filler_words():
     assert keywords("Modules talk through their api package") == {"talk", "package"}
+
+
+def test_a_draft_close_in_time_to_a_written_decision_can_restate_it(shop_config, board):
+    written = adr("0007", "Events between services", "2025-01-10", "Services talk through events.")
+    draft = adr("derived-pr-30", "Migrate the shop to the event bus", "2025-01-20",
+                "The changes suggest that the team decided to use an event bus.", origin="derived", status="proposed")
+    late = adr("derived-pr-40", "Move pricing rules", "2025-09-01",
+               "The changes suggest that the team decided to move pricing.", origin="derived", status="proposed")
+
+    def answer(purpose, text, data):
+        return {"relation": {"choice": "same_decision", "confidence": 0.7}}
+
+    gateway = Gateway(answer=answer)
+    run_thinkers(shop_config, board, [Decisions(written, draft, late), RelateAdr()], gateway)
+    # no shared module, no shared title word: only the ten days between them make 0007 and the draft a pair
+    assert gateway.count("relate.adr") == 1
+    assert "same_decision" in gateway.calls[0]["questions"]["relation"]["criteria"]
+    (relation,) = board.outgoing(decision(board, "derived-pr-30").id, "relates_to")
+    assert (relation.dst, relation.selector, relation.confidence) == (decision(board, "0007").id, "same decision", 0.7)
+    # the answer is stated again in the next run, with its selector, and nothing is asked
+    run_thinkers(shop_config, board, [Decisions(written, draft, late, ADR_API), RelateAdr()], gateway)
+    assert gateway.count("relate.adr") == 1
+    assert board.outgoing(decision(board, "derived-pr-30").id, "relates_to")[0].selector == "same decision"
+
+
+def test_two_written_decisions_cannot_restate_each_other(shop_config, board):
+    def answer(purpose, text, data):
+        return {"relation": {"choice": "same_decision", "confidence": 0.7}}
+
+    gateway = Gateway(answer=answer)
+    run_thinkers(shop_config, board, [Decisions(ADR_BILLING, ADR_INVOICES), RelateAdr()], gateway)
+    assert "same_decision" not in gateway.calls[0]["questions"]["relation"]["criteria"]
+    assert links(board) == [] and "is not one of the options" in run_record(board, "relate.adr", "repo")["rejected"][0]["reason"]
+
+
+def test_with_many_drafts_the_pairs_of_the_same_module_and_period_come_first(shop_config, board):
+    def draft(number, date, title):
+        return adr(f"derived-pr-{number}", title, date, "The changes suggest that the team decided this.", ("billing",),
+                   origin="derived", status="proposed")
+
+    old = draft(1, "2023-02-01", "Move invoices to a queue")
+    twin = draft(2, "2023-03-01", "Send invoices through a queue")
+    late = draft(3, "2025-06-01", "Cache the price list")
+    shop_config.limits["relate_max_pairs"] = 1
+
+    def answer(purpose, text, data):
+        return {"relation": {"choice": "same_decision", "confidence": 0.8}}
+
+    gateway = Gateway(answer=answer)
+    run_thinkers(shop_config, board, [Decisions(old, twin, late), RelateAdr()], gateway)
+    # three pairs share the module. The one dated within 120 days is asked, the two across years are cut
+    assert gateway.count("relate.adr") == 1
+    asked = json.loads(gateway.calls[0]["text"])
+    assert (asked["older"]["adr"], asked["newer"]["adr"]) == ("derived-pr-1", "derived-pr-2")
+    # two drafts can state the same decision: the same choice came from two occasions
+    assert "same_decision" in gateway.calls[0]["questions"]["relation"]["criteria"]
+    (relation,) = board.outgoing(decision(board, "derived-pr-2").id, "relates_to")
+    assert (relation.dst, relation.selector) == (decision(board, "derived-pr-1").id, "same decision")

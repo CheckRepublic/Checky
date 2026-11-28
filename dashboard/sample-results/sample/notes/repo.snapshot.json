@@ -4,6 +4,636 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:4c304557bde0",
+   "has_attachment": false,
+   "id": "n_0038b67e6d37af86",
+   "kind": "repo.snapshot",
+   "level": 0,
+   "locator": {
+    "commit": "4c304557bde0f843839cd23074aa32540e3496ec",
+    "end": null,
+    "path": null,
+    "start": null,
+    "url": "https://github.com/example/sample/tree/4c304557bde0f843839cd23074aa32540e3496ec"
+   },
+   "payload": {
+    "by_language": {},
+    "by_role": {},
+    "commit": "4c304557bde0f843839cd23074aa32540e3496ec",
+    "date": "2026-11-19T17:05:00Z",
+    "files": 290,
+    "label": "prev"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    },
+    {
+     "ref": "4c304557bde0f843839cd23074aa32540e3496ec",
+     "type": "commit"
+    }
+   ],
+   "summary": "Snapshot prev: commit 4c304557 of 2026-11-19 with 290 source files",
+   "thinker": "feeder.git",
+   "time_model": "state",
+   "valid_from": "2026-11-19T17:05:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:60a542c8013c",
+   "has_attachment": false,
+   "id": "n_1cc156759c0e9734",
+   "kind": "repo.snapshot",
+   "level": 0,
+   "locator": {
+    "commit": "60a542c8013c330608f54af31221f7d218ff5958",
+    "end": null,
+    "path": null,
+    "start": null,
+    "url": "https://github.com/example/sample/tree/60a542c8013c330608f54af31221f7d218ff5958"
+   },
+   "payload": {
+    "by_language": {},
+    "by_role": {},
+    "commit": "60a542c8013c330608f54af31221f7d218ff5958",
+    "date": "2026-03-31T18:00:00Z",
+    "files": 255,
+    "label": "2026-04"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    },
+    {
+     "ref": "60a542c8013c330608f54af31221f7d218ff5958",
+     "type": "commit"
+    }
+   ],
+   "summary": "Snapshot 2026-04: commit 60a542c8 of 2026-03-31 with 255 source files",
+   "thinker": "feeder.git",
+   "time_model": "state",
+   "valid_from": "2026-03-31T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:b757744059db",
+   "has_attachment": false,
+   "id": "n_2d5cf7c7944fcc73",
+   "kind": "repo.snapshot",
+   "level": 0,
+   "locator": {
+    "commit": "b757744059dbeff0070c79f73b11516aed6df1a2",
+    "end": null,
+    "path": null,
+    "start": null,
+    "url": "https://github.com/example/sample/tree/b757744059dbeff0070c79f73b11516aed6df1a2"
+   },
+   "payload": {
+    "by_language": {},
+    "by_role": {},
+    "commit": "b757744059dbeff0070c79f73b11516aed6df1a2",
+    "date": "2026-11-13T18:00:00Z",
+    "files": 288,
+    "label": "2026-11-13"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    },
+    {
+     "ref": "b757744059dbeff0070c79f73b11516aed6df1a2",
+     "type": "commit"
+    }
+   ],
+   "summary": "Snapshot 2026-11-13: commit b7577440 of 2026-11-13 with 288 source files",
+   "thinker": "feeder.git",
+   "time_model": "state",
+   "valid_from": "2026-11-13T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:97e2702992a2",
+   "has_attachment": false,
+   "id": "n_2e8329d844ea4be6",
+   "kind": "repo.snapshot",
+   "level": 0,
+   "locator": {
+    "commit": "97e2702992a2a95ef491c5e9075613d31453ebe6",
+    "end": null,
+    "path": null,
+    "start": null,
+    "url": "https://github.com/example/sample/tree/97e2702992a2a95ef491c5e9075613d31453ebe6"
+   },
+   "payload": {
+    "by_language": {},
+    "by_role": {},
+    "commit": "97e2702992a2a95ef491c5e9075613d31453ebe6",
+    "date": "2025-03-31T18:00:00Z",
+    "files": 216,
+    "label": "2025-04"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    },
+    {
+     "ref": "97e2702992a2a95ef491c5e9075613d31453ebe6",
+     "type": "commit"
+    }
+   ],
+   "summary": "Snapshot 2025-04: commit 97e27029 of 2025-03-31 with 216 source files",
+   "thinker": "feeder.git",
+   "time_model": "state",
+   "valid_from": "2025-03-31T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:bb06467f267f",
+   "has_attachment": false,
+   "id": "n_32885b3cec1ec229",
+   "kind": "repo.snapshot",
+   "level": 0,
+   "locator": {
+    "commit": "bb06467f267fddc0cc1416f9201aa43148d824c8",
+    "end": null,
+    "path": null,
+    "start": null,
+    "url": "https://github.com/example/sample/tree/bb06467f267fddc0cc1416f9201aa43148d824c8"
+   },
+   "payload": {
+    "by_language": {},
+    "by_role": {},
+    "commit": "bb06467f267fddc0cc1416f9201aa43148d824c8",
+    "date": "2026-11-18T18:00:00Z",
+    "files": 290,
+    "label": "2026-11-18"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    },
+    {
+     "ref": "bb06467f267fddc0cc1416f9201aa43148d824c8",
+     "type": "commit"
+    }
+   ],
+   "summary": "Snapshot 2026-11-18: commit bb06467f of 2026-11-18 with 290 source files",
+   "thinker": "feeder.git",
+   "time_model": "state",
+   "valid_from": "2026-11-18T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:0d4eb0100e3c",
+   "has_attachment": false,
+   "id": "n_3576c28a17e31f5d",
+   "kind": "repo.snapshot",
+   "level": 0,
+   "locator": {
+    "commit": "0d4eb0100e3ceb0054b9ff847a313b9e0ba9fa98",
+    "end": null,
+    "path": null,
+    "start": null,
+    "url": "https://github.com/example/sample/tree/0d4eb0100e3ceb0054b9ff847a313b9e0ba9fa98"
+   },
+   "payload": {
+    "by_language": {},
+    "by_role": {},
+    "commit": "0d4eb0100e3ceb0054b9ff847a313b9e0ba9fa98",
+    "date": "2026-11-12T18:00:00Z",
+    "files": 287,
+    "label": "2026-11-12"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    },
+    {
+     "ref": "0d4eb0100e3ceb0054b9ff847a313b9e0ba9fa98",
+     "type": "commit"
+    }
+   ],
+   "summary": "Snapshot 2026-11-12: commit 0d4eb010 of 2026-11-12 with 287 source files",
+   "thinker": "feeder.git",
+   "time_model": "state",
+   "valid_from": "2026-11-12T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:0386ea74d468",
+   "has_attachment": false,
+   "id": "n_35fa55d7125a6ca5",
+   "kind": "repo.snapshot",
+   "level": 0,
+   "locator": {
+    "commit": "0386ea74d468e62229643064aba90978c5f5005e",
+    "end": null,
+    "path": null,
+    "start": null,
+    "url": "https://github.com/example/sample/tree/0386ea74d468e62229643064aba90978c5f5005e"
+   },
+   "payload": {
+    "by_language": {},
+    "by_role": {},
+    "commit": "0386ea74d468e62229643064aba90978c5f5005e",
+    "date": "2026-06-30T18:00:00Z",
+    "files": 270,
+    "label": "2026-07"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    },
+    {
+     "ref": "0386ea74d468e62229643064aba90978c5f5005e",
+     "type": "commit"
+    }
+   ],
+   "summary": "Snapshot 2026-07: commit 0386ea74 of 2026-06-30 with 270 source files",
+   "thinker": "feeder.git",
+   "time_model": "state",
+   "valid_from": "2026-06-30T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:7132c2827be2",
+   "has_attachment": false,
+   "id": "n_52e3187ee59f9055",
+   "kind": "repo.snapshot",
+   "level": 0,
+   "locator": {
+    "commit": "7132c2827be2744c81e114ddb688d72c2b34d224",
+    "end": null,
+    "path": null,
+    "start": null,
+    "url": "https://github.com/example/sample/tree/7132c2827be2744c81e114ddb688d72c2b34d224"
+   },
+   "payload": {
+    "by_language": {},
+    "by_role": {},
+    "commit": "7132c2827be2744c81e114ddb688d72c2b34d224",
+    "date": "2025-06-30T18:00:00Z",
+    "files": 224,
+    "label": "2025-07"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    },
+    {
+     "ref": "7132c2827be2744c81e114ddb688d72c2b34d224",
+     "type": "commit"
+    }
+   ],
+   "summary": "Snapshot 2025-07: commit 7132c282 of 2025-06-30 with 224 source files",
+   "thinker": "feeder.git",
+   "time_model": "state",
+   "valid_from": "2025-06-30T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:1b03f7e07a76",
+   "has_attachment": false,
+   "id": "n_5a9acca497a3fecc",
+   "kind": "repo.snapshot",
+   "level": 0,
+   "locator": {
+    "commit": "1b03f7e07a766ae2fa442210cfda42b222308285",
+    "end": null,
+    "path": null,
+    "start": null,
+    "url": "https://github.com/example/sample/tree/1b03f7e07a766ae2fa442210cfda42b222308285"
+   },
+   "payload": {
+    "by_language": {},
+    "by_role": {},
+    "commit": "1b03f7e07a766ae2fa442210cfda42b222308285",
+    "date": "2026-11-10T18:00:00Z",
+    "files": 286,
+    "label": "2026-11-10"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    },
+    {
+     "ref": "1b03f7e07a766ae2fa442210cfda42b222308285",
+     "type": "commit"
+    }
+   ],
+   "summary": "Snapshot 2026-11-10: commit 1b03f7e0 of 2026-11-10 with 286 source files",
+   "thinker": "feeder.git",
+   "time_model": "state",
+   "valid_from": "2026-11-10T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:dd2aa92ef48c",
+   "has_attachment": false,
+   "id": "n_62c1b2cb8ffd4f36",
+   "kind": "repo.snapshot",
+   "level": 0,
+   "locator": {
+    "commit": "dd2aa92ef48c20725b7cc9753da8eae760354bdc",
+    "end": null,
+    "path": null,
+    "start": null,
+    "url": "https://github.com/example/sample/tree/dd2aa92ef48c20725b7cc9753da8eae760354bdc"
+   },
+   "payload": {
+    "by_language": {},
+    "by_role": {},
+    "commit": "dd2aa92ef48c20725b7cc9753da8eae760354bdc",
+    "date": "2026-11-09T18:00:00Z",
+    "files": 286,
+    "label": "2026-11-09"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    },
+    {
+     "ref": "dd2aa92ef48c20725b7cc9753da8eae760354bdc",
+     "type": "commit"
+    }
+   ],
+   "summary": "Snapshot 2026-11-09: commit dd2aa92e of 2026-11-09 with 286 source files",
+   "thinker": "feeder.git",
+   "time_model": "state",
+   "valid_from": "2026-11-09T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e95f0197bf4f",
+   "has_attachment": false,
+   "id": "n_66e509c42ac45713",
+   "kind": "repo.snapshot",
+   "level": 0,
+   "locator": {
+    "commit": "e95f0197bf4fa917de16152176478e08259886eb",
+    "end": null,
+    "path": null,
+    "start": null,
+    "url": "https://github.com/example/sample/tree/e95f0197bf4fa917de16152176478e08259886eb"
+   },
+   "payload": {
+    "by_language": {},
+    "by_role": {},
+    "commit": "e95f0197bf4fa917de16152176478e08259886eb",
+    "date": "2026-11-16T18:00:00Z",
+    "files": 289,
+    "label": "2026-11-16"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    },
+    {
+     "ref": "e95f0197bf4fa917de16152176478e08259886eb",
+     "type": "commit"
+    }
+   ],
+   "summary": "Snapshot 2026-11-16: commit e95f0197 of 2026-11-16 with 289 source files",
+   "thinker": "feeder.git",
+   "time_model": "state",
+   "valid_from": "2026-11-16T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:c5cf52ecfb9b",
+   "has_attachment": false,
+   "id": "n_771167c13989a1e1",
+   "kind": "repo.snapshot",
+   "level": 0,
+   "locator": {
+    "commit": "c5cf52ecfb9bf6cdf984b1cb7b13d35a5ee29235",
+    "end": null,
+    "path": null,
+    "start": null,
+    "url": "https://github.com/example/sample/tree/c5cf52ecfb9bf6cdf984b1cb7b13d35a5ee29235"
+   },
+   "payload": {
+    "by_language": {},
+    "by_role": {},
+    "commit": "c5cf52ecfb9bf6cdf984b1cb7b13d35a5ee29235",
+    "date": "2025-12-31T18:00:00Z",
+    "files": 248,
+    "label": "2026-01"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    },
+    {
+     "ref": "c5cf52ecfb9bf6cdf984b1cb7b13d35a5ee29235",
+     "type": "commit"
+    }
+   ],
+   "summary": "Snapshot 2026-01: commit c5cf52ec of 2025-12-31 with 248 source files",
+   "thinker": "feeder.git",
+   "time_model": "state",
+   "valid_from": "2025-12-31T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e74e902f4efd",
+   "has_attachment": false,
+   "id": "n_7d03a33ee8d99f3a",
+   "kind": "repo.snapshot",
+   "level": 0,
+   "locator": {
+    "commit": "e74e902f4efd0281f4550e09401a248ca3f8bd6c",
+    "end": null,
+    "path": null,
+    "start": null,
+    "url": "https://github.com/example/sample/tree/e74e902f4efd0281f4550e09401a248ca3f8bd6c"
+   },
+   "payload": {
+    "by_language": {},
+    "by_role": {},
+    "commit": "e74e902f4efd0281f4550e09401a248ca3f8bd6c",
+    "date": "2026-11-14T18:00:00Z",
+    "files": 288,
+    "label": "2026-11-14"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    },
+    {
+     "ref": "e74e902f4efd0281f4550e09401a248ca3f8bd6c",
+     "type": "commit"
+    }
+   ],
+   "summary": "Snapshot 2026-11-14: commit e74e902f of 2026-11-14 with 288 source files",
+   "thinker": "feeder.git",
+   "time_model": "state",
+   "valid_from": "2026-11-14T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:d364d9291fc6",
+   "has_attachment": false,
+   "id": "n_7f48152c92c794ec",
+   "kind": "repo.snapshot",
+   "level": 0,
+   "locator": {
+    "commit": "d364d9291fc6abf51abd5b8199cb51afbb187e08",
+    "end": null,
+    "path": null,
+    "start": null,
+    "url": "https://github.com/example/sample/tree/d364d9291fc6abf51abd5b8199cb51afbb187e08"
+   },
+   "payload": {
+    "by_language": {},
+    "by_role": {},
+    "commit": "d364d9291fc6abf51abd5b8199cb51afbb187e08",
+    "date": "2026-09-30T18:00:00Z",
+    "files": 279,
+    "label": "2026-10"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    },
+    {
+     "ref": "d364d9291fc6abf51abd5b8199cb51afbb187e08",
+     "type": "commit"
+    }
+   ],
+   "summary": "Snapshot 2026-10: commit d364d929 of 2026-09-30 with 279 source files",
+   "thinker": "feeder.git",
+   "time_model": "state",
+   "valid_from": "2026-09-30T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:3046c2e8f8d3",
+   "has_attachment": false,
+   "id": "n_7fdb684c7449fce4",
+   "kind": "repo.snapshot",
+   "level": 0,
+   "locator": {
+    "commit": "3046c2e8f8d3e9986d222bc295b6c4d72d91362c",
+    "end": null,
+    "path": null,
+    "start": null,
+    "url": "https://github.com/example/sample/tree/3046c2e8f8d3e9986d222bc295b6c4d72d91362c"
+   },
+   "payload": {
+    "by_language": {},
+    "by_role": {},
+    "commit": "3046c2e8f8d3e9986d222bc295b6c4d72d91362c",
+    "date": "2026-11-15T18:00:00Z",
+    "files": 289,
+    "label": "2026-11-15"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    },
+    {
+     "ref": "3046c2e8f8d3e9986d222bc295b6c4d72d91362c",
+     "type": "commit"
+    }
+   ],
+   "summary": "Snapshot 2026-11-15: commit 3046c2e8 of 2026-11-15 with 289 source files",
+   "thinker": "feeder.git",
+   "time_model": "state",
+   "valid_from": "2026-11-15T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:9b8c7d6e5f4a",
    "has_attachment": false,
    "id": "n_9464e6d2c9c4b75e",
@@ -58,6 +688,216 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:8982857ba8c4",
+   "has_attachment": false,
+   "id": "n_b3d7270730a3b75e",
+   "kind": "repo.snapshot",
+   "level": 0,
+   "locator": {
+    "commit": "8982857ba8c4d3f7ff1022af90c802ef857623f5",
+    "end": null,
+    "path": null,
+    "start": null,
+    "url": "https://github.com/example/sample/tree/8982857ba8c4d3f7ff1022af90c802ef857623f5"
+   },
+   "payload": {
+    "by_language": {},
+    "by_role": {},
+    "commit": "8982857ba8c4d3f7ff1022af90c802ef857623f5",
+    "date": "2026-11-08T18:00:00Z",
+    "files": 283,
+    "label": "2026-11-08"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    },
+    {
+     "ref": "8982857ba8c4d3f7ff1022af90c802ef857623f5",
+     "type": "commit"
+    }
+   ],
+   "summary": "Snapshot 2026-11-08: commit 8982857b of 2026-11-08 with 283 source files",
+   "thinker": "feeder.git",
+   "time_model": "state",
+   "valid_from": "2026-11-08T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:b66311f18781",
+   "has_attachment": false,
+   "id": "n_b4a80e298dc41565",
+   "kind": "repo.snapshot",
+   "level": 0,
+   "locator": {
+    "commit": "b66311f18781f2bdd866528f956acb6b49543df2",
+    "end": null,
+    "path": null,
+    "start": null,
+    "url": "https://github.com/example/sample/tree/b66311f18781f2bdd866528f956acb6b49543df2"
+   },
+   "payload": {
+    "by_language": {},
+    "by_role": {},
+    "commit": "b66311f18781f2bdd866528f956acb6b49543df2",
+    "date": "2026-10-20T15:20:00Z",
+    "files": 281,
+    "label": "d30"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    },
+    {
+     "ref": "b66311f18781f2bdd866528f956acb6b49543df2",
+     "type": "commit"
+    }
+   ],
+   "summary": "Snapshot d30: commit b66311f1 of 2026-10-20 with 281 source files",
+   "thinker": "feeder.git",
+   "time_model": "state",
+   "valid_from": "2026-10-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:aa9916571430",
+   "has_attachment": false,
+   "id": "n_cc4981ed9df9a351",
+   "kind": "repo.snapshot",
+   "level": 0,
+   "locator": {
+    "commit": "aa9916571430560fde995aaf236780beedf99829",
+    "end": null,
+    "path": null,
+    "start": null,
+    "url": "https://github.com/example/sample/tree/aa9916571430560fde995aaf236780beedf99829"
+   },
+   "payload": {
+    "by_language": {},
+    "by_role": {},
+    "commit": "aa9916571430560fde995aaf236780beedf99829",
+    "date": "2025-09-30T18:00:00Z",
+    "files": 241,
+    "label": "2025-10"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    },
+    {
+     "ref": "aa9916571430560fde995aaf236780beedf99829",
+     "type": "commit"
+    }
+   ],
+   "summary": "Snapshot 2025-10: commit aa991657 of 2025-09-30 with 241 source files",
+   "thinker": "feeder.git",
+   "time_model": "state",
+   "valid_from": "2025-09-30T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:2247f884a44a",
+   "has_attachment": false,
+   "id": "n_d9a6eff4e1e183c5",
+   "kind": "repo.snapshot",
+   "level": 0,
+   "locator": {
+    "commit": "2247f884a44af76cc626d6e3dc18421c4bc13e13",
+    "end": null,
+    "path": null,
+    "start": null,
+    "url": "https://github.com/example/sample/tree/2247f884a44af76cc626d6e3dc18421c4bc13e13"
+   },
+   "payload": {
+    "by_language": {},
+    "by_role": {},
+    "commit": "2247f884a44af76cc626d6e3dc18421c4bc13e13",
+    "date": "2026-11-07T18:00:00Z",
+    "files": 283,
+    "label": "2026-11-07"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    },
+    {
+     "ref": "2247f884a44af76cc626d6e3dc18421c4bc13e13",
+     "type": "commit"
+    }
+   ],
+   "summary": "Snapshot 2026-11-07: commit 2247f884 of 2026-11-07 with 283 source files",
+   "thinker": "feeder.git",
+   "time_model": "state",
+   "valid_from": "2026-11-07T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:7231165a8201",
+   "has_attachment": false,
+   "id": "n_ed20fce26f434185",
+   "kind": "repo.snapshot",
+   "level": 0,
+   "locator": {
+    "commit": "7231165a82015415073bf855cc0c41b47b24899e",
+    "end": null,
+    "path": null,
+    "start": null,
+    "url": "https://github.com/example/sample/tree/7231165a82015415073bf855cc0c41b47b24899e"
+   },
+   "payload": {
+    "by_language": {},
+    "by_role": {},
+    "commit": "7231165a82015415073bf855cc0c41b47b24899e",
+    "date": "2026-11-11T18:00:00Z",
+    "files": 287,
+    "label": "2026-11-11"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    },
+    {
+     "ref": "7231165a82015415073bf855cc0c41b47b24899e",
+     "type": "commit"
+    }
+   ],
+   "summary": "Snapshot 2026-11-11: commit 7231165a of 2026-11-11 with 287 source files",
+   "thinker": "feeder.git",
+   "time_model": "state",
+   "valid_from": "2026-11-11T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:4f2a9c1e7b3d",
    "has_attachment": false,
    "id": "n_edb8521d9d7ed7d3",
@@ -107,6 +947,90 @@
    "thinker": "feeder.git",
    "time_model": "state",
    "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:1ef5a9b5a3dd",
+   "has_attachment": false,
+   "id": "n_eea50526835ed2ef",
+   "kind": "repo.snapshot",
+   "level": 0,
+   "locator": {
+    "commit": "1ef5a9b5a3dd9a64af439114525ac47288df5a52",
+    "end": null,
+    "path": null,
+    "start": null,
+    "url": "https://github.com/example/sample/tree/1ef5a9b5a3dd9a64af439114525ac47288df5a52"
+   },
+   "payload": {
+    "by_language": {},
+    "by_role": {},
+    "commit": "1ef5a9b5a3dd9a64af439114525ac47288df5a52",
+    "date": "2026-11-17T18:00:00Z",
+    "files": 290,
+    "label": "2026-11-17"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    },
+    {
+     "ref": "1ef5a9b5a3dd9a64af439114525ac47288df5a52",
+     "type": "commit"
+    }
+   ],
+   "summary": "Snapshot 2026-11-17: commit 1ef5a9b5 of 2026-11-17 with 290 source files",
+   "thinker": "feeder.git",
+   "time_model": "state",
+   "valid_from": "2026-11-17T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e3524c040c85",
+   "has_attachment": false,
+   "id": "n_eeff4cd7fcca1cda",
+   "kind": "repo.snapshot",
+   "level": 0,
+   "locator": {
+    "commit": "e3524c040c85e8c534eb37979054b6d63363d285",
+    "end": null,
+    "path": null,
+    "start": null,
+    "url": "https://github.com/example/sample/tree/e3524c040c85e8c534eb37979054b6d63363d285"
+   },
+   "payload": {
+    "by_language": {},
+    "by_role": {},
+    "commit": "e3524c040c85e8c534eb37979054b6d63363d285",
+    "date": "2026-11-06T18:00:00Z",
+    "files": 283,
+    "label": "2026-11-06"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    },
+    {
+     "ref": "e3524c040c85e8c534eb37979054b6d63363d285",
+     "type": "commit"
+    }
+   ],
+   "summary": "Snapshot 2026-11-06: commit e3524c04 of 2026-11-06 with 283 source files",
+   "thinker": "feeder.git",
+   "time_model": "state",
+   "valid_from": "2026-11-06T18:00:00Z",
    "valid_to": null
   }
  ]

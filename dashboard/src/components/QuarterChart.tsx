@@ -1,6 +1,6 @@
 import { niceTicks } from "@/components/views/values";
 import { formatDate } from "@/lib/format";
-import { formatQuarter, quarterYear } from "@/lib/review";
+import { formatQuarter, quarterYear } from "@/lib/reviewDepth";
 
 export interface QuarterPoint {
   /** "2026-Q4". */

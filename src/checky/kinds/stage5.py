@@ -1,10 +1,11 @@
-"""Kinds of build stage 5: AI markers, the comparison of marked and unmarked changes, topics."""
+"""Kinds of build stage 5: AI markers, the comparison of marked and unmarked changes, topics, the balance against
+the time before the cutoff, the briefing of the day."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from pydantic import Field
+from pydantic import ConfigDict, Field
 
 from checky.kinds import KindSpec, Payload, register
 
@@ -59,5 +60,184 @@ register(
     KindSpec(
         "topic", (4,), "state", Topic, 5, "Several insights under one heading.",
         text_fields=("title", "description"), citation_fields=("members",),
+    )
+)
+
+
+class NewsFacts(Payload):
+    """What happened between a comparison snapshot and the newest snapshot, measured. No model wrote any of it.
+
+    One note per comparison that ends at the newest snapshot, in the frame of that pair.
+    window: {"from_label", "to_label": the labels of the two snapshots in the repo file, internal names that
+    no sentence uses; "from_day", "to_day": the days of the two commits as a reader names them, with the
+    weekday ("Thursday 26 Nov 2026"); "from_commit", "to_commit", "from_date", "to_date": dates of the two
+    commits; "events_from", "events_to": the time span of issues, pull requests and merged changes (events
+    carry their own time; the span runs from the date of the earlier commit to the date of the later commit,
+    and an event after the later commit counts with the next commit); "days": length of the event span;
+    "changes": merged changes in the span, without the change that is the earlier commit}.
+    figures: the fixed key figures, in display order. Each is {"id": rule_breaks | merged_changes |
+    bug_reports | ai_marker_prs | unapproved_merges, "label", "value": number or null when not measured,
+    "of": the base of a share or null, "unit": it agrees with "of" when that is set, else with "value" ("1
+    issue", "3 issues", "1 of 17 changes"), "usual": {"value", "of", "basis"} or null (null with fewer than
+    14 days of history), "state": better | same | watch | none, "series": [{"date", "value"}] one point per
+    day for the 14 days up to the day of the later commit, or [], "hint": one short measured sentence}.
+    candidates: one entry per thing that happened, sorted by tier, then by a fixed order of types. Each is
+    {"type": rule-break | structure | large-change | ai-marker | bug-reports | review | decision | findings |
+    endpoints | hotspot-change, "tier": 1 target broken, 2 one change needs a look, 3 unusual rate, 4 standing,
+    "unusual": false when the count is inside the usual range, "direction": worse | better | neutral,
+    "roles": [cto, engineer], "title": a measured sentence, "value", "of", "unit", "usual" as in figures
+    (structure has no value: its title counts dependencies and modules), "facts": measured sentences, each
+    with its numbers and units written out, "modules": [...], "entries": at most 8 of {"ref": "pr:14808" |
+    "issue:14834" | "file:<path>" | "module:<name>" | "rule:<id>" |
+    "endpoint:<METHOD path>" | "adr:<id>", "note": note id or null, "title", "date", "labels": [...],
+    "modules": [...], "files": number or null, "url", "detail": one measured sentence or ""}, "more": entries
+    left out}. No body text of an issue or a pull request is stored here: the reader of the briefing
+    fetches it from the notes named in "note".
+    lines: {"repo.module_edges" | "repo.file_cycle_count" | "modules_in_cycle" | "repo.files": [{"date",
+    "label", "value"}]}: one point per daily snapshot of the last 14 days, oldest first.
+    coverage: {"compared": [short measured phrases], "not_covered": [what Checky does not look at]}.
+    known: standing facts that are not news, as measured sentences.
+    More payload fields, measured data for two charts. They are not sent to the model of the briefing:
+    landed: one entry per module at the newer snapshot, sorted by module: {"module", "loc": lines of code,
+    "changes": merged changes of the event span that touched the module, "news": the candidate types
+    rule-break and structure that name this module, without the candidates that got better. Of the structure
+    only a module that is new in a cycle or that uses another module newly is named}.
+    files: the 300 files with the highest hotspot value at the newer snapshot and every file of a ranked
+    hotspot finding there, sorted by path: {"path", "module": name or null, "commits": commits in the twelve
+    months before, "complexity", "hotspot": rank of its ranked hotspot finding or null, "touched": true when
+    a merged change of the event span changed the file}.
+    """
+
+    compare: str  # label of the comparison snapshot: prev | d30 | t0 | ...
+    window: dict[str, Any] = Field(default_factory=dict)
+    figures: list[dict[str, Any]] = Field(default_factory=list)
+    candidates: list[dict[str, Any]] = Field(default_factory=list)
+    lines: dict[str, list[dict[str, Any]]] = Field(default_factory=dict)
+    coverage: dict[str, list[str]] = Field(default_factory=dict)
+    known: list[str] = Field(default_factory=list)
+
+
+register(
+    KindSpec(
+        "news.facts", (3,), "state", NewsFacts, 5,
+        "The measured facts between a comparison snapshot and the newest one: key figures and candidates.",
+    )
+)
+
+
+class _Aliased(Payload):
+    """"from" is a Python keyword: the field is named from_ and the payload carries it as "from"."""
+
+    model_config = ConfigDict(extra="allow", serialize_by_alias=True, validate_by_name=True, validate_by_alias=True)
+
+
+class BalanceEnd(Payload):
+    label: str
+    commit: str
+    date: str  # YYYY-MM-DD
+
+
+class BalanceSide(Payload):
+    count: int | float | None = None  # the raw figure: violations, findings, lines, modules in a cycle, the median
+    value: int | float | None = None  # the figure that is compared, rounded to 6 decimals
+    at_least: bool = False  # the count hit the finding cap, so it is a lower bound
+
+
+class BalanceVerdict(Payload):
+    note: str  # id of the drift.verdict note
+    drift_item: str
+    title: str
+    verdict: str  # intended | incidental | against_goal | goal_unknown
+
+
+class BalanceRow(_Aliased):
+    id: str  # rule_violations | untested_hotspots | duplicated_lines | modules_in_cycle | files_per_change
+    label: str
+    basis: str  # per_kloc | share | raw
+    good: str = "lower"
+    from_: BalanceSide = Field(alias="from")
+    to: BalanceSide
+    status: str  # better | same | worse | not_comparable | not_measured
+    reason: str = ""  # one plain sentence when the status is not_comparable or not_measured
+    detector: str | None = None
+    verdicts: list[BalanceVerdict] = Field(default_factory=list)
+
+
+class VerdictBalance(_Aliased):
+    """Is the project better than before? A ledger of a few measures between the snapshot before the cutoff and
+    the newest snapshot. Every count, status and the headline are deterministic; the headline is a count of rows.
+    Only the attached verdicts come from a model: classify.drift wrote them with the decision model.
+
+    One note, in the frame of the key pair that spans the cutoff and ends at the newest snapshot.
+    rows: in a fixed order, each with a fixed good direction (lower). basis "per_kloc" is the count per 1,000
+    lines of code of the same snapshot, so growth does not count as decay; "share" is a share 0..1 of the
+    modules; "raw" is the figure itself (the median files per change, of the changes merged before the cutoff
+    against those merged from the cutoff on; not_measured when either period has fewer than
+    ``verdict.min_changes`` changes). A side that could not be measured has count and value null.
+    status: same when the relative change of the value lies within ``same_band``, or both are zero; worse from
+    zero to non-zero; else better or worse by the direction. A count at the finding cap is a lower bound
+    (``at_least``): the status stands only when that side is the worse one, else the row is not_comparable.
+    verdicts: only on a worse row, at most 5 drift.verdict notes of the pair whose drift item belongs to the
+    measure, largest item first. A verdict "intended" means the decision model read in a change or its pull
+    request that the difference was wanted; it is no recorded decision of the team. worse_with_decision: the
+    number of worse rows with at least one verdict "intended".
+    verdict: better | worse | mixed | unchanged | not_measured, a fixed function of counts.
+    """
+
+    from_: BalanceEnd = Field(alias="from")
+    to: BalanceEnd
+    cutoff: str
+    loc: dict[str, int | float | None] = Field(default_factory=dict)  # {"from", "to"}: repo.loc at the two snapshots
+    same_band: float
+    verdict: str
+    counts: dict[str, int] = Field(default_factory=dict)  # better, same, worse, not_comparable, not_measured
+    worse_with_decision: int = 0
+    rows: list[BalanceRow] = Field(default_factory=list)
+
+
+register(
+    KindSpec(
+        "verdict.balance", (3,), "state", VerdictBalance, 5,
+        "Better or worse than before the cutoff: a few measures per size of the code, counted.",
+    )
+)
+
+
+class BriefingTile(Payload):
+    type: str  # the candidate type that leads the tile
+    candidates: list[str] = Field(default_factory=list)  # candidate types the tile covers
+    title: str
+    rows: list[dict[str, Any]] = Field(default_factory=list)  # {"text", "note": id or null, "tag": better|same|watch}
+    why: str = ""  # one sentence: why this is here for the role
+
+
+class BriefingToday(Payload):
+    """The briefing of one role for one comparison: a model read the facts, weighed them and wrote it.
+
+    The model chooses and orders the tiles and writes headline, detail, titles, rows and reasons. The
+    program checks every number, date, pull request, issue, file and module against the facts, refuses a
+    stated cause the notes do not name and a text that names a snapshot label, puts a new rule break first
+    and sets the mood by rule.
+    usual: candidate types in no tile whose candidates are all inside the usual range ("unusual": false), for
+    the strip "within the usual range".
+    More payload fields: mood_reason, model, input_key, and left_out: candidate types in no tile that are
+    not inside the usual range (there are three tiles at most). They are no part of that strip.
+    """
+
+    role: str  # cto | engineer
+    compare: str  # label of the comparison snapshot, as in the facts
+    facts: str  # id of the news.facts note this was written from
+    mood: str  # calm | attentive | alarmed | happy
+    headline: str
+    detail: str = ""
+    tiles: list[BriefingTile] = Field(default_factory=list)
+    usual: list[str] = Field(default_factory=list)
+
+
+register(
+    KindSpec(
+        "briefing.today", (4,), "state", BriefingToday, 5,
+        "The briefing of one role for one comparison, written by a model from the measured facts.",
+        text_fields=("headline", "detail"), text_trees=("tiles",), reference_fields=("facts",),
     )
 )

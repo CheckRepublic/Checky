@@ -9,7 +9,7 @@ import pytest
 from checky.thinkers.review_depth import thinly_reviewed
 from conftest import run_pipeline
 
-CHAIN = {"feed.git", "feed.github", "feed.review", "link.change", "review.depth"}
+CHAIN = {"feed.git", "feed.github", "feed.pull_review", "link.change", "review.depth"}
 RULE = {"review_thin_min_lines": 50, "review_thin_max_approvals": 1, "review_thin_max_comments_per_100": 0.25}
 
 

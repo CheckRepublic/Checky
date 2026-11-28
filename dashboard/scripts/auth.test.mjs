@@ -1,7 +1,7 @@
 // Tests of the login tokens and passwords (src/lib/auth.ts). Run: pnpm test:auth
 import assert from "node:assert/strict";
 import { createHmac, randomBytes, scryptSync } from "node:crypto";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -86,4 +86,27 @@ test("rate limit: a key is refused over its limit and free again after the windo
     if (hit(`t:login:${i}`, 1, 15_000, t0) === 0 && hit("t:all", 12, 60_000, t0 + i) === 0) shared += 1;
   }
   assert.equal(shared, 12);
+});
+
+test("only an admin may give a verdict on a decision, and a dashboard without a login is its own admin", () => {
+  assert.equal(auth.canReview("admin"), true);
+  assert.equal(auth.canReview("ask"), false);
+  assert.equal(auth.canReview("read"), false);
+  assert.equal(auth.canReview(undefined), false);
+  assert.equal(auth.canReview(auth.OPEN_VIEWER.role), true);
+});
+
+test("the actions behind a verdict check the role before they read the form or start a command", () => {
+  // An action needs the Next.js runtime, so this reads the sources: the check must come first, because an
+  // action can be called without the page that hides the form and the button.
+  for (const [file, name] of [["reviewAction.ts", "reviewDecision"], ["applyReviewsAction.ts", "applyReviews"]]) {
+    const source = readFileSync(new URL(`../src/lib/${file}`, import.meta.url), "utf8");
+    const body = source.slice(source.indexOf(`export async function ${name}`));
+    const check = body.indexOf("if (!canReview(viewer.role)) return");
+    assert.ok(check > 0, `${name} refuses a viewer who may not review`);
+    for (const later of ["form.get(", "field(form", "runReview(", "startApplyReviews(", "listRepos("]) {
+      const at = body.indexOf(later);
+      assert.ok(at === -1 || at > check, `${name}: ${later} comes after the role check`);
+    }
+  }
 });

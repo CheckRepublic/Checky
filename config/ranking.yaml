@@ -76,3 +76,12 @@ briefing:
   trend_relative_to:        # the metric is divided by this size before two snapshots are compared
     repo.cross_module_refs: repo.files
     repo.module_edges: repo.modules
+
+# The balance against the time before the cutoff (verdict.balance). Fixed functions of the notes, no model.
+verdict:
+  # Counts per 1,000 lines move a little with every commit. A row whose relative change stays within this band
+  # counts as unchanged, so noise does not turn into "better" or "worse".
+  same_band: 0.02
+  # The median files per change of a period with only a handful of merged changes swings with one large change.
+  # Below this many changes in either period the row is not measured.
+  min_changes: 20

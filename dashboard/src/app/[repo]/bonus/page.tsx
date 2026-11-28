@@ -20,7 +20,7 @@ import { detectorCap, getManifest, getNotes } from "@/lib/board";
 import { driftCounts, driftItems, listPairs, shownCount, type DriftItem } from "@/lib/drift";
 import { getFindingIndex } from "@/lib/findings";
 import { formatDate, formatInt, githubUrl, headSnapshot } from "@/lib/format";
-import { readReview } from "@/lib/review";
+import { readReview } from "@/lib/reviewDepth";
 import { cn } from "@/lib/utils";
 import { num, rec, str, strList, type Dict } from "@/lib/payload";
 

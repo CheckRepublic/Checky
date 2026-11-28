@@ -920,15 +920,15 @@ function answer(key, title, persona, answeredAt, blocks, shown) {
   return answerNote[key];
 }
 
-question("coupling", "Which modules started to depend on each other since March 2025?", "architect", "2026-11-21T09:14:00Z", true);
-answer("coupling", "New dependencies between modules since March 2025", "architect", "2026-11-28T02:00:00Z", [
+question("coupling", "Which modules started to depend on each other since March 2025?", "engineer", "2026-11-21T09:14:00Z", true);
+answer("coupling", "New dependencies between modules since March 2025", "engineer", "2026-11-28T02:00:00Z", [
   { component: "Text", text: "Seven module edges are new. Four of them belong to the billing split. Two close a cycle or break a rule.", notes: [driftNote["new_usage:exam->grading"], driftNote["new_usage:search->exam"], changepointNote.cp1] },
   { component: "DiffGraph", pair: PAIR.label },
   { component: "Table", query: { kind: "drift.item", where: { type: "new_usage" }, frame: PAIR.label }, columns: ["summary", "measures.weight_after", "magnitude", "direction"] },
 ], [driftNote["new_usage:exam->grading"], driftNote["new_usage:search->exam"], changepointNote.cp1]);
 
-question("fix-first", "What should I fix first in exam?", "developer", "2026-11-24T14:02:00Z");
-answer("fix-first", "Fix first in exam", "developer", "2026-11-24T14:02:30Z", [
+question("fix-first", "What should I fix first in exam?", "engineer", "2026-11-24T14:02:00Z");
+answer("fix-first", "Fix first in exam", "engineer", "2026-11-24T14:02:30Z", [
   { component: "MascotCallout", note: rankedNote["rule_violation:exam|grading"], text: "Start with the call from exam into grading. It breaks ADR-0002 and closes a cycle." },
   { component: "FindingList", notes: [rankedNote["rule_violation:exam|grading"], rankedNote["cycle.module:exam|grading"], rankedNote["hotspot:ExamSessionService"]] },
   {
@@ -942,8 +942,8 @@ answer("fix-first", "Fix first in exam", "developer", "2026-11-24T14:02:30Z", [
   { component: "Text", text: "The three findings share one cause: pull request #431 made exam call the grade calculator.", notes: [changeNote[431], judgmentNote["cycle.module:exam|grading"]] },
 ], [rankedNote["rule_violation:exam|grading"], rankedNote["cycle.module:exam|grading"], rankedNote["hotspot:ExamSessionService"], spanNote["exam-grading-call"], changeNote[431], judgmentNote["cycle.module:exam|grading"]]);
 
-question("decisions", "Which decisions were derived from the history, and what are they based on?", "architect", "2026-11-25T10:40:00Z");
-answer("decisions", "Decisions derived from the history", "architect", "2026-11-25T10:40:40Z", [
+question("decisions", "Which decisions were derived from the history, and what are they based on?", "engineer", "2026-11-25T10:40:00Z");
+answer("decisions", "Decisions derived from the history", "engineer", "2026-11-25T10:40:40Z", [
   { component: "AdrTimeline", notes: [adrNote.a2, adrNote.d1, adrNote.d2, adrNote.d3] },
   { component: "Timeline", query: { kind: "change" }, at: "merged_at" },
 ], [adrNote.a2, adrNote.d1, adrNote.d2, adrNote.d3]);
@@ -970,7 +970,7 @@ answer("overview", "Structure since March 2025", "cto", "2026-11-26T08:20:50Z", 
   { component: "Sparkline", query: { kind: "metric.value" } },
 ], [driftNote["cycle_added:exam|grading"], driftNote["cycle_removed:auth|core"]]);
 
-question("owners", "Who owns the billing module?", "newcomer", "2026-11-27T17:55:00Z");
+question("owners", "Who owns the billing module?", "engineer", "2026-11-27T17:55:00Z");
 
 // ---------------------------------------------------------------------------
 // Manifest and files
@@ -1037,6 +1037,26 @@ const driftCounts = (field) => {
   return { [PAIR.frame]: counts };
 };
 
+// The yardstick of the Runs page, as src/checky/export.py writes it: the source at head, and the catalogue.
+const headSource = (payload) => {
+  const languages = Object.fromEntries(Object.entries(payload.by_language).sort(([a], [b]) => a.localeCompare(b)).map(([language, stats]) => [language, { files: stats.files, bytes: stats.bytes }]));
+  const bytes = Object.values(languages).reduce((sum, stats) => sum + stats.bytes, 0);
+  const files = Object.values(languages).reduce((sum, stats) => sum + stats.files, 0);
+  return { label: payload.label, commit: payload.commit, files, bytes, tokens_estimate: Math.floor(bytes / 4), languages };
+};
+const MODEL_USE = {
+  "triage.findings": "Answers two typed questions per top finding: is it a plausible problem, and how severe. That takes judgment, and the answer never moves the rank.",
+  "judge.findings": "Reads the code and history behind each top finding and writes a judgment that quotes them. Whether a finding is a real problem cannot be counted, it takes reading the code.",
+  "classify.drift": "Answers yes or no per large difference between two snapshots: did a merged change intend it, or go against a stated goal? That depends on what the texts mean, so a rule cannot decide it.",
+  "topic.compose": "Groups the judgments of a snapshot under a few named headings. Grouping free text by meaning has no fixed rule.",
+  "adr.retro": "Drafts the architecture decision nobody wrote down behind a large restructuring, from the pull requests of that time. What the team wanted is only in those texts, and a rule cannot read them.",
+  "answer.agent": "Picks the views that answer a free question, and asks the decision model to route it. A question in plain words has no fixed form for a rule to parse. The numbers shown come from the analysis.",
+};
+const catalogue = (runs) =>
+  [...new Map(runs.map((run) => [run.thinker, run.type])).entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([id, type]) => ({ id, type, model_use: type === "llm" || type === "decision_model" ? MODEL_USE[id] : null }));
+
 const manifest = {
   repo: REPO,
   display_name: "Sample B",
@@ -1052,6 +1072,8 @@ const manifest = {
   board_kinds: { ...kinds, "git.commit": 3318, "github.pull_request": 2907, change: 3318, "code.symbols": 2, "change.ai_signal": 41, "github.review": 2611, "change.review": 2611 },
   runs,
   usage,
+  head_source: headSource(notes.find((item) => item.id === snapshotNote.head).payload),
+  thinkers: catalogue(runs),
   resolution: { [frameOf(T0)]: byKind["code.dependency_graph"].find((item) => item.frame === frameOf(T0)).payload.resolution, [frameOf(HEAD)]: byKind["code.dependency_graph"].find((item) => item.frame === frameOf(HEAD)).payload.resolution },
 };
 

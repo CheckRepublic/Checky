@@ -1,12 +1,10 @@
 import { AppLink } from "@/components/AppLink";
 import { Fold } from "@/components/Fold";
 import { NoteLink } from "@/components/NoteLink";
-import { Panel } from "@/components/Panel";
-import { Button } from "@/components/ui/button";
 import { pullRequestUrl } from "@/lib/drift";
 import { formatInt } from "@/lib/format";
 import { num, rec, str } from "@/lib/payload";
-import { formatMinutes } from "@/lib/review";
+import { formatMinutes } from "@/lib/reviewDepth";
 import type { Note } from "@/lib/types";
 
 const plural = (count: number, one: string, many: string) => `${formatInt(count)} ${count === 1 ? one : many}`;
@@ -43,26 +41,21 @@ export function PullRequests({ repo, github, reviews, total, module, trendHref }
   const shown = reviews.length;
   const all = total !== null && total >= shown ? total : shown;
   const order = module ? `the largest by lines added to ${module}` : "the largest first";
-  // In the body, not as the panel description: a description is cut to one line, and this one must be read whole.
   const coverage = all > shown ? `${formatInt(shown)} of ${formatInt(all)} shown, ${order}.` : `${all === 1 ? "The one pull request" : `All ${formatInt(all)}`}, ${order}.`;
   const list = (part: readonly Note[]) => <List repo={repo} github={github} module={module} reviews={part} />;
   return (
-    <Panel
-      id="pull-requests"
-      title="Pull requests behind it"
-      info="From the change.review notes the detector cites. Approvals and review comments count people, not bots; changed lines are what GitHub reports for the whole pull request, tests included."
-      actions={
-        trendHref ? (
-          <Button asChild variant="outline" size="sm">
-            <AppLink href={trendHref}>Review per quarter</AppLink>
-          </Button>
-        ) : undefined
-      }
-    >
-      <p className="text-[13px] text-muted-foreground">{coverage}</p>
+    <div className="flex min-w-0 flex-col gap-2">
+      <p className="max-w-[72ch] text-[13px] text-muted-foreground">
+        {coverage} Approvals and review comments count people, not bots. Changed lines are what GitHub reports for the whole pull request, tests included.
+      </p>
       {list(reviews.slice(0, OPEN))}
       {reviews.length > OPEN ? <Fold summary={`Show ${plural(reviews.length - OPEN, "more pull request", "more pull requests")}`}>{list(reviews.slice(OPEN))}</Fold> : null}
-    </Panel>
+      {trendHref ? (
+        <AppLink href={trendHref} className="text-[13px]">
+          Review per quarter
+        </AppLink>
+      ) : null}
+    </div>
   );
 }
 

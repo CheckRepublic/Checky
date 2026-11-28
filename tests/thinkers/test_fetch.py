@@ -99,6 +99,10 @@ def graphql_pulls():
     ]
 
 
+def review(state, at):
+    return {"state": state, "submitted_at": at, "user": {"login": "rita"}, "body": ""}
+
+
 def routes():
     return {
         "graphql": graphql_pulls(),
@@ -106,6 +110,9 @@ def routes():
         "repos/example/shop/pulls": [raw_pull(6, "2025-03-01T00:00:00Z"), raw_pull(5, "2025-02-01T00:00:00Z", merged=True),
                                      raw_pull(4, "2025-01-01T00:00:00Z", user="dependabot[bot]", bot=True),
                                      raw_pull(3, "2023-12-31T23:00:00Z"), raw_pull(2, "2023-01-01T00:00:00Z")],
+        "repos/example/shop/pulls/5/reviews": [review("COMMENTED", "2025-01-30T00:00:00Z"),
+                                               review("CHANGES_REQUESTED", "2025-01-30T10:00:00Z"),
+                                               review("APPROVED", "2025-01-31T00:00:00Z")],
         "repos/example/shop/issues": [
             {**raw_pull(7, "2025-03-02T00:00:00Z"), "pull_request": {"url": "u"}},
             {**raw_pull(1, "2025-01-05T00:00:00Z"), "user": None, "merge_commit_sha": None},
@@ -151,8 +158,11 @@ def test_fetch_writes_the_cache_files(cfg, tmp_path, monkeypatch):
                         "author": "ada", "author_type": "User",
                         "labels": ["a", "b"], "state": "closed", "created_at": "2025-02-01T00:00:00Z",
                         "closed_at": "2025-02-01T00:00:00Z", "merged_at": "2025-02-01T00:00:00Z", "merge_commit_sha": SHA,
-                        "url": "https://github.com/example/shop/pull/5"}
+                        "approved": True, "url": "https://github.com/example/shop/pull/5"}
     assert pulls[0]["author_type"] == "Bot" and pulls[0]["merge_commit_sha"] is None  # open: no real merge commit
+    assert pulls[0]["approved"] is None and pulls[2]["approved"] is None  # open: nothing to approve yet
+    # the approval is the third review, so it is on the second page of two
+    assert [p["page"] for path, p in transport.calls if path.endswith("/pulls/5/reviews")] == [1, 2]
     assert pulls[2]["body"] == "" and pulls[2]["body_rest"] == ""
     pulls_calls = [p for path, p in transport.calls if path.endswith("/pulls")]
     assert [p["page"] for p in pulls_calls] == [1, 2]  # stopped at the first page with an old item
@@ -199,7 +209,7 @@ def test_fetch_writes_the_cache_files(cfg, tmp_path, monkeypatch):
 
 def test_the_cache_files_are_what_the_feeders_read(cfg, tmp_path):
     fetch.run_fetch(cfg, list(fetch.WHAT), "2024-01-01", FakeTransport(routes()), lambda _m: None)
-    board, _ = run_pipeline(cfg, tmp_path / "b.sqlite", only={"feed.github", "feed.review"})
+    board, _ = run_pipeline(cfg, tmp_path / "b.sqlite", only={"feed.github", "feed.pull_review"})
     assert len(board.notes("github.pull_request")) == 3 and len(board.notes("github.issue")) == 1
     assert sorted(n.payload["number"] for n in board.notes("github.review")) == [7, 8, 9]
 
@@ -307,6 +317,75 @@ def test_a_slow_review_query_is_asked_again_with_a_smaller_page(cfg, tmp_path):
     lines = []
     assert fetch.run_fetch(cfg, ["reviews"], "2024-01-01", FakeTransport(always), lines.append) == 1
     assert lines[-1].startswith("reviews: failed (HTTP 502")
+
+
+def merged_pulls():
+    """The newest merge is on 1 March at noon, so the 60 days start on 31 December at noon."""
+    return {
+        **routes(),
+        "repos/example/shop/pulls": [
+            raw_pull(14, "2025-03-05T00:00:00Z"),  # open
+            raw_pull(13, "2025-03-01T12:00:00Z", merged=True), raw_pull(12, "2025-02-20T12:00:00Z", merged=True),
+            raw_pull(11, "2024-12-31T12:00:00Z", merged=True),  # the first moment of the 60 days
+            raw_pull(10, "2024-12-31T11:59:59Z", merged=True)],  # one second too old
+        "repos/example/shop/pulls/13/reviews": [review("APPROVED", "2025-03-01T12:00:00Z")],  # at the merge
+        "repos/example/shop/pulls/12/reviews": [review("COMMENTED", "2025-02-19T00:00:00Z"),
+                                                review("APPROVED", "2025-02-20T12:00:01Z")],  # after the merge
+        "repos/example/shop/pulls/11/reviews": [],
+    }
+
+
+def approvals(cache):
+    return {p["number"]: p["approved"] for p in read(cache, "pulls.jsonl")}
+
+
+def review_calls(transport):
+    return [path.split("/")[-2] for path, _ in transport.calls if path.endswith("/reviews")]
+
+
+def test_an_approval_counts_only_at_or_before_the_merge(cfg, tmp_path):
+    transport = FakeTransport(merged_pulls())
+    assert fetch.run_fetch(cfg, ["pulls"], "2024-01-01", transport, lambda _m: None) == 0
+    # 12 was approved one second after the merge, 11 never; 10 is older than 60 days and 14 is open: not asked
+    assert approvals(tmp_path / "cache") == {10: None, 11: False, 12: False, 13: True, 14: None}
+    assert review_calls(transport) == ["13", "12", "11"]  # the newest merge first
+
+
+def test_a_known_approval_is_not_asked_again(cfg, tmp_path):
+    fetch.run_fetch(cfg, ["pulls"], "2024-01-01", FakeTransport(merged_pulls()), lambda _m: None)
+    again = FakeTransport(merged_pulls())
+    assert fetch.run_fetch(cfg, ["pulls"], "2024-01-01", again, lambda _m: None) == 0
+    assert review_calls(again) == []  # true and false both come from the old file
+    assert approvals(tmp_path / "cache") == {10: None, 11: False, 12: False, 13: True, 14: None}
+
+    # an hour later 14 is merged: one request, for 14 alone. 11 is now older than 60 days and keeps its answer.
+    table = merged_pulls()
+    table["repos/example/shop/pulls"][0] = raw_pull(14, "2025-03-05T00:00:00Z", merged=True)
+    table["repos/example/shop/pulls/14/reviews"] = [review("APPROVED", "2025-03-04T00:00:00Z")]
+    later = FakeTransport(table)
+    assert fetch.run_fetch(cfg, ["pulls"], "2024-01-01", later, lambda _m: None) == 0
+    assert review_calls(later) == ["14"]
+    assert approvals(tmp_path / "cache") == {10: None, 11: False, 12: False, 13: True, 14: True}
+
+
+def test_rate_limit_during_the_reviews_keeps_the_list(cfg, tmp_path):
+    table = merged_pulls()
+    table["repos/example/shop/pulls/12/reviews"] = fetch.Response(
+        403, {"x-ratelimit-remaining": "0", "x-ratelimit-reset": "1795834802"}, {"message": "API rate limit exceeded"})
+    transport, lines = FakeTransport(table), []
+    assert fetch.run_fetch(cfg, list(fetch.WHAT), "2024-01-01", transport, lines.append) == 1
+    cache = tmp_path / "cache"
+    # the list is written with the one answer that came; the rest stays empty and is asked by the next fetch
+    assert approvals(cache) == {10: None, 11: None, 12: None, 13: True, 14: None}
+    assert review_calls(transport) == ["13", "12"]
+    assert any(line.startswith("pulls: 5 rows, then stopped, rate limit reached") for line in lines)
+    assert not (cache / "issues.jsonl").exists()
+    assert all(not path.endswith(("issues", "runs")) for path, _ in transport.calls)  # no more requests
+
+    again = FakeTransport(merged_pulls())
+    assert fetch.run_fetch(cfg, ["pulls"], "2024-01-01", again, lambda _m: None) == 0
+    assert review_calls(again) == ["12", "11"]
+    assert approvals(cache) == {10: None, 11: False, 12: False, 13: True, 14: None}
 
 
 def test_rate_limit_stops_the_command_and_keeps_old_files(cfg, tmp_path):

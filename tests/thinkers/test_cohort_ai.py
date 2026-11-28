@@ -9,7 +9,7 @@ from checky.runner.runner import Runner
 from checky.thinkers.api_surface import ApiSurface
 from checky.thinkers.cohort_ai import CohortAi
 from checky.thinkers.detector_untested import DetectorUntested
-from checky.thinkers.feed_review import FeedReview
+from checky.thinkers.feed_pull_review import FeedPullReview
 from checky.thinkers.import_scan import ImportScan
 from checky.thinkers.review_depth import ReviewDepth
 from checky.thinkers.signal_ai_marker import SignalAiMarker
@@ -128,7 +128,7 @@ def test_reports_shop_periods_cohorts_and_metric_sources(shop_config, board, tmp
 def test_review_cohorts_and_quarters(shop_config, board):
     """Thinly reviewed against reviewed changes after the cutoff, on the base of changes with a review record."""
     run(shop_config, board, FixtureSnapshots(), FixtureSymbols(), FixtureCommits(), FixtureChanges(), HotspotMetrics(),
-        StructureMetrics(), FeedReview(), ReviewDepth(), CohortAi())
+        StructureMetrics(), FeedPullReview(), ReviewDepth(), CohortAi())
     note, = board.notes("cohort.report")
     cohorts, review = note.payload["cohorts"], note.payload["review"]
     assert cohorts["thin_review"] == {"n": 5, "base": 12, "share": 5 / 12, "median_files_per_change": 3,

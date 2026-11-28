@@ -48,7 +48,7 @@ page):
   rate limit, the rest as failed. A page whose `rateLimit.remaining` is below its cost is the last one: the walk
   stops at the next page with the reset time, as 0111 does for REST. A 502 or 504 is asked again with half the
   page, down to 12.
-- A feeder `feed.review` of its own reads `reviews.jsonl` into notes of the kind `github.review`, with a
+- A feeder `feed.pull_review` of its own reads `reviews.jsonl` into notes of the kind `github.review`, with a
   fingerprint over that file only (0242).
 - `checky watch` fetches the reviews on an interval of their own, `--review-interval`, one day by default. The
   hourly fetch of `--github-interval` leaves them out.

@@ -1,12 +1,16 @@
 """``checky fetch <repo>``: copy pull requests, issues, CI runs, releases, deployments and the reviews of merged
 pull requests of a public GitHub repo into the cache folder as JSON lines. The feeders ``feed.github``,
-``feed.ci`` and ``feed.review`` read them.
+``feed.ci`` and ``feed.pull_review`` read them.
 
 Only the public repo name goes to the API. Files are written whole (temp file, then rename), so a failed or
 interrupted run leaves the old file in place. One failing endpoint does not stop the others, a rate limit does.
 
 The reviews come from the GraphQL API, which needs a login: without ``gh`` and without ``GITHUB_TOKEN`` the
 endpoint is not available and its file stays as it is (docs/adr/0280).
+
+A pull request merged in the last 60 days of the list also gets ``approved``: did a review approve it at or
+before the merge? That is one request per pull request, asked once: the next fetch takes the answer from the
+old file.
 """
 
 from __future__ import annotations
@@ -19,6 +23,7 @@ import subprocess
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Protocol
 from urllib.parse import urlencode
@@ -27,6 +32,7 @@ import httpx
 import typer
 
 from checky.config import RepoConfig, load_repo
+from checky.sources import read_jsonl
 
 WHAT = ("pulls", "issues", "runs", "releases", "deployments", "reviews")
 PER_PAGE = 100
@@ -41,11 +47,14 @@ BODY_MAX = 65536  # the longest text GitHub stores for a pull request
 MAX_RUNS = 1000
 MAX_DEPLOYMENTS = 300
 MAX_TAG_PAGES = 30
+REVIEW_DAYS = 60  # approvals are read for the pull requests merged in this many days before the newest merge
 _SHA = re.compile(r"^[0-9a-f]{40}$")
 
 
 class RateLimited(Exception):
     """The API says no more requests for now. The command stops instead of waiting."""
+
+    rows: list[dict] | None = None  # set when the list is complete and only a detail of some rows is missing
 
 
 class ApiError(Exception):
@@ -275,6 +284,7 @@ def pull_row(item: dict) -> dict[str, Any]:
     row["body_rest"] = (item.get("body") or "")[BODY_LIMIT:BODY_MAX]
     # the API also fills this field for an open pull request (merged_at is null there), so it only counts when merged
     row["merge_commit_sha"] = item.get("merge_commit_sha") if item.get("merged_at") else None
+    row["approved"] = None  # not known from the list, see add_approvals
     return row
 
 
@@ -344,9 +354,35 @@ def deployment_row(item: dict) -> dict[str, Any]:
 # ---- endpoints ----
 
 
-def fetch_pulls(t: Transport, repo: str, since: str, **_: Any) -> list[dict]:
+def fetch_pulls(t: Transport, repo: str, since: str, folder: Path, **_: Any) -> list[dict]:
+    old = read_jsonl(folder / "pulls.jsonl")
     items = newest_first(t, f"repos/{repo}/pulls", {"state": "all", "sort": "created", "direction": "desc"}, since)
-    return sorted((pull_row(i) for i in items), key=lambda r: r["number"])
+    rows = sorted((pull_row(i) for i in items), key=lambda r: r["number"])
+    try:
+        add_approvals(t, repo, rows, old)
+    except RateLimited as err:
+        err.rows = rows  # the list is complete: it is written, and the approvals not read yet stay null
+        raise
+    return rows
+
+
+def add_approvals(t: Transport, repo: str, rows: list[dict], old: list[dict]) -> None:
+    """Set ``approved`` on the merged rows. An answer in the old file is kept without a request. The pull
+    requests merged in the REVIEW_DAYS days before the newest merge are asked, the newest merge first. All
+    other rows stay null."""
+    known = {r.get("number"): r["approved"] for r in old if r.get("merged_at") and r.get("approved") is not None}
+    merged = [r for r in rows if r["merged_at"]]
+    for row in merged:
+        row["approved"] = known.get(row["number"])
+    if not merged:
+        return
+    newest = datetime.fromisoformat(max(r["merged_at"] for r in merged))
+    start = (newest - timedelta(days=REVIEW_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    ask = [r for r in merged if r["approved"] is None and r["merged_at"] >= start]
+    for row in sorted(ask, key=lambda r: (r["merged_at"], r["number"]), reverse=True):
+        reviews = [r for items in pages(t, f"repos/{repo}/pulls/{row['number']}/reviews", {}) for r in items]
+        # an approval that came after the merge did not let the change in, so it does not count
+        row["approved"] = any(r["state"] == "APPROVED" and r["submitted_at"] <= row["merged_at"] for r in reviews)
 
 
 def fetch_issues(t: Transport, repo: str, since: str, meta: dict, **_: Any) -> list[dict]:
@@ -467,9 +503,14 @@ def run_fetch(cfg: RepoConfig, what: list[str], since: str, transport: Transport
     for name in what:
         started = time.monotonic()
         try:
-            rows = ENDPOINTS[name](transport, cfg.github, since=since, meta=meta)
+            rows = ENDPOINTS[name](transport, cfg.github, since=since, meta=meta, folder=folder)
         except RateLimited as err:
-            say(f"{name}: stopped, {err}. The file was not changed. Remaining endpoints were not tried.")
+            if err.rows is None:
+                say(f"{name}: stopped, {err}. The file was not changed. Remaining endpoints were not tried.")
+            else:
+                write_jsonl(folder / f"{name}.jsonl", err.rows)
+                say(f"{name}: {len(err.rows)} rows, then stopped, {err}. The approvals not read yet stay empty. "
+                    "Remaining endpoints were not tried.")
             return 1
         except ApiError as err:
             unavailable = isinstance(err, LoginNeeded) or err.status in (403, 404, 410)

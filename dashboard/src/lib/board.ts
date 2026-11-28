@@ -235,10 +235,15 @@ async function loadManifest(repo: string): Promise<Manifest | null> {
     detector_caps: isRecord(data.limits) && isRecord(data.limits.by_frame) ? detectorCaps(data.limits.by_frame) : null,
     idle: asArray(data.idle).filter(isRecord) as unknown as Manifest["idle"],
     generated_at: asString(data.generated_at),
+    reviews_waiting: {
+      pending: isRecord(data.reviews) ? asNumber(data.reviews.pending) : 0,
+      since: isRecord(data.reviews) && typeof data.reviews.since === "string" ? data.reviews.since : null,
+    },
     // Views switch between key snapshots and pairs. Light ones (key false) carry only metrics and
-    // drift, so they are listed apart for charts over time.
+    // drift, so they are listed apart for charts over time. Relative ones (counted back from the head
+    // commit) are left out too: they change with every new head, and the briefing of the day reads them.
     snapshots: (asArray(data.snapshots).filter(isRecord) as unknown as Manifest["snapshots"]).filter(
-      (snapshot) => snapshot.key !== false,
+      (snapshot) => snapshot.key !== false && snapshot.relative !== true,
     ),
     pairs: (asArray(data.pairs).filter(isRecord) as unknown as Manifest["pairs"]).filter((pair) => pair.key !== false),
     all_snapshots: asArray(data.snapshots).filter(isRecord) as unknown as Manifest["snapshots"],
@@ -283,8 +288,41 @@ async function loadManifest(repo: string): Promise<Manifest | null> {
           runs: asNumber(data.usage_analysis.runs),
         }
       : null,
+    head_source: headSource(data.head_source),
+    thinkers: Array.isArray(data.thinkers) ? catalogThinkers(data.thinkers) : null,
     resolution: isRecord(data.resolution) ? data.resolution : {},
   };
+}
+
+const THINKER_TYPES = new Set<string>(["deterministic", "decision_model", "llm", "feeder"]);
+
+function headSource(value: unknown): Manifest["head_source"] {
+  if (!isRecord(value)) return null;
+  const languages: NonNullable<Manifest["head_source"]>["languages"] = {};
+  if (isRecord(value.languages)) {
+    for (const [language, stats] of Object.entries(value.languages)) {
+      if (isRecord(stats)) languages[language] = { files: asNumber(stats.files), bytes: asNumber(stats.bytes) };
+    }
+  }
+  return {
+    label: asString(value.label),
+    commit: asString(value.commit),
+    files: asNumber(value.files),
+    bytes: asNumber(value.bytes),
+    tokens_estimate: asNumber(value.tokens_estimate),
+    languages,
+  };
+}
+
+function catalogThinkers(value: unknown[]): NonNullable<Manifest["thinkers"]> {
+  return value
+    .filter(isRecord)
+    .filter((item) => typeof item.id === "string" && typeof item.type === "string" && THINKER_TYPES.has(item.type))
+    .map((item) => ({
+      id: item.id as string,
+      type: item.type as NonNullable<Manifest["thinkers"]>[number]["type"],
+      model_use: typeof item.model_use === "string" && item.model_use.length > 0 ? item.model_use : null,
+    }));
 }
 
 // ---------------------------------------------------------------------------
