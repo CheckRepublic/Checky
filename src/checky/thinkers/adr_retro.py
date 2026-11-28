@@ -299,7 +299,8 @@ class AdrRetro(Thinker):
     frame = "repo"
     consumes = needs("change") + optional("drift.changepoint", "github.pull_request", "github.issue", "adr.review")
     produces = ("adr",)
-    budget_tokens = 200_000
+    # ten occasions with the texts of their pull requests: on Artemis three changepoints alone used 200,000
+    budget_tokens = 800_000
 
     def fingerprint(self, ctx: RunContext) -> Any:
         return {"max_changepoints": ctx.repo.limit("adr_max_changepoints", 4),

@@ -18,6 +18,7 @@ Accepted. Refines 0120 and 0186.
 - `confidence` of the note is computed: 0.4 for a draft that passed the checks, plus 0.3 for a stated reason, plus 0.2 for two cited changes or more, plus 0.1 for a cited drift item.
 - After the second answer the entries that pass are written and the others are recorded as refused.
 - The thinker has version 2.0.0, so every changepoint is asked again once.
+- The token budget of the thinker is 800,000. With the pull request texts one changepoint of Artemis takes about 65,000 tokens, and the earlier 200,000 ended the run before a single change was asked about.
 
 ## Consequences
 - The same number of model calls as before. The request is longer by the pull request texts, the answer by the extra entries.
