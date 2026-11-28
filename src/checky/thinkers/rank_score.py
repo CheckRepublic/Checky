@@ -9,7 +9,7 @@ score = severity x reach x activity x confidence. Every number comes from config
   files. A module finding takes the highest percentile of ``module.fan_in`` and of
   ``module.churn_12m`` over its modules, because nearly every module holds one file that many
   others reach, so the file table would not tell modules apart. ``basis`` in the payload names
-  the tables used. Both factors have the floor ``min_factor``.
+  the tables used. A rule violation uses its modules. Both factors have the floor ``min_factor``.
 - confidence: the share of the edges involved that the resolver found through an import and not
   through a heuristic. It is read from ``measures.file_edges`` and
   ``measures.heuristic_file_edges`` when the detector gives them, otherwise from the file edges
@@ -21,11 +21,13 @@ Order: score, then the fields of ``tie_break``. A finding that only says a sourc
 (``analysis_status`` not_analysed) has score 0 and comes last.
 
 ``new_since`` marks a finding whose key did not exist at the earlier snapshot of the comparison
-that ends here (a key pair with drift items). It does not change the score. See docs/adr/0044.
+that ends here (a key pair with drift items), when the earlier detector had coverage.
+It does not change the score. See docs/adr/0044.
 """
 
 from __future__ import annotations
 
+from collections import Counter
 from typing import Any
 
 from checky.board.model import Frame, Note
@@ -34,6 +36,8 @@ from checky.thinkers._graphs import GraphView
 from checky.thinkers._stats import Metrics, percentile_ranks
 
 BASIS = {"file": ("file.reach", "file.churn_12m"), "module": ("module.fan_in", "module.churn_12m")}
+# These writers check every key snapshot whenever their run completes.
+SNAPSHOT_DETECTORS = {"detector.change", "detector.duplicates", "detector.structure"}
 
 
 def _graph(ctx: RunContext) -> Note | None:
@@ -41,22 +45,36 @@ def _graph(ctx: RunContext) -> Note | None:
     return notes[-1] if notes else None
 
 
-def _earlier(ctx: RunContext) -> tuple[Frame, list[str]] | None:
-    """The earlier snapshot of the comparison that ends here, with the finding keys it had."""
+def _coverage_group(note: Note) -> tuple[str, str, str]:
+    # Rule violations are capped per rule. The other detectors are capped per finding type.
+    rule = note.subject[0]["ref"] if note.subject[0]["type"] == "rule" else ""
+    return note.thinker, note.payload["detector"], rule
+
+
+def _earlier(ctx: RunContext) -> tuple[Frame, set[str], set[tuple[str, str, str]]] | None:
+    """The earlier key snapshot, with its finding keys and comparable groups."""
     starts = {n.payload.get("from_commit") for n in ctx.inputs("drift.item")
               if n.payload.get("to_commit") == ctx.frame.commit}
     for frame in ctx.frames:
-        if frame.type == "pair" and frame.key_frame and frame.commit == ctx.frame.commit \
-                and frame.commit_from in starts:
-            before = ctx.board.notes("finding.candidate", frames=[f"snap:{frame.commit_from[:12]}"])
-            if before:
-                return frame, sorted({n.finding_key for n in before if n.finding_key})
+        if frame.type != "pair" or not frame.key_frame or frame.commit != ctx.frame.commit \
+                or frame.commit_from not in starts:
+            continue
+        source = f"snap:{frame.commit_from[:12]}"
+        before = ctx.board.notes("finding.candidate", frames=[source])
+        seen = Counter(_coverage_group(n) for n in before)
+        unavailable = {_coverage_group(n) for n in before if n.payload.get("analysis_status") == "not_analysed"}
+        here = {_coverage_group(n) for n in ctx.inputs("finding.candidate", frame=ctx.frame.key)}
+        completed = {writer for writer in {g[0] for g in here} if ctx.board.analysis_completed(writer, source)}
+        cap = ctx.repo.limit("max_candidates_per_detector", 40)
+        comparable = {group for group in here - unavailable if group[0] in completed and seen[group] < cap
+                      and (seen[group] or group[0] in SNAPSHOT_DETECTORS)}
+        return frame, {n.finding_key for n in before if n.finding_key}, comparable
     return None
 
 
 class RankScore(Thinker):
     id = "rank.score"
-    version = "1.0.0"
+    version = "1.1.0"
     type = "deterministic"
     level = 2
     stage = 2
@@ -67,7 +85,7 @@ class RankScore(Thinker):
     def fingerprint(self, ctx: RunContext) -> Any:
         graph, earlier = _graph(ctx), _earlier(ctx)
         return {"ranking": ctx.settings["ranking"], "graph": graph.id if graph else None,
-                "earlier": [earlier[0].label, earlier[1]] if earlier else None}
+                "earlier": [earlier[0].label, sorted(earlier[1]), sorted(earlier[2])] if earlier else None}
 
     def run(self, ctx: RunContext) -> None:
         ranking = ctx.settings["ranking"]
@@ -82,7 +100,6 @@ class RankScore(Thinker):
         view = GraphView(graph, ctx.attachment(graph), ctx.repo.role_of) if graph else None
         file_flags = {(s, d): flag for s, d, _line, flag in view.named_edges()} if view else {}
         earlier = _earlier(ctx)
-        known = set(earlier[1]) if earlier else set()
 
         def confidence(payload: dict[str, Any]) -> float | None:
             measures = payload.get("measures", {})
@@ -109,9 +126,13 @@ class RankScore(Thinker):
         for candidate in candidates:
             p = candidate.payload
             about = candidate.subject[0]["type"]
-            refs = [s["ref"] for s in candidate.subject if s["type"] == about]
-            refs = sorted(set(refs) | set(p.get("files" if about == "file" else "modules", []))) \
-                if about in BASIS else []
+            if about == "rule":
+                about = "module"
+            refs = {s["ref"] for s in candidate.subject if s["type"] == about}
+            if about == "file":
+                refs.update(p.get("members", p.get("files", [])))
+            elif about == "module":
+                refs.update(p.get("modules", []))
             factors: dict[str, float | None] = {
                 "severity": ranking["severity"].get(p["detector"], ranking["default_severity"])}
             for name, table in zip(("reach", "activity"), BASIS.get(about, (None, None)), strict=True):
@@ -138,14 +159,15 @@ class RankScore(Thinker):
                 "finding": candidate.id, "finding_key": candidate.finding_key, "detector": p["detector"],
                 "title": p["title"], "rank": rank, "score": score, "factors": final, "missing": missing,
                 "category": p["category"], "analysis_status": "analysed" if analysed else "not_analysed",
-                "of": len(scored), "commit": ctx.frame.commit,
+                "commit": ctx.frame.commit,
                 "basis": dict(zip(("reach", "activity"), BASIS[about], strict=True)) if about in BASIS else {},
             }
-            if earlier and analysed and candidate.finding_key not in known:
+            if earlier and analysed and candidate.finding_key not in earlier[1] \
+                    and _coverage_group(candidate) in earlier[2]:
                 payload["new_since"] = earlier[0].label_from
                 new += 1
             hint = f", {' and '.join(missing)} not known" if missing else ""
-            summary = (f"Rank {rank} of {len(scored)} at {ctx.frame.label}: {p['title']} "
+            summary = (f"Rank {rank} at {ctx.frame.label}: {p['title']} "
                        f"(score {score:.3f}{hint}).")
             ctx.emit(ctx.note("finding.ranked", summary, candidate.subject, payload), sources=[candidate])
         since = f", {new} new since {earlier[0].label_from}" if earlier else ""

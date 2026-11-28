@@ -8,7 +8,7 @@ import { FindingList } from "@/components/views/FindingList";
 import { ParamSelect } from "@/components/views/ParamSelect";
 import { SnapshotSwitch } from "@/components/views/SnapshotSwitch";
 import { getManifest } from "@/lib/board";
-import { compareFindings, getFindings, type Finding } from "@/lib/findings";
+import { compareFindings, findingsAnalysed, getFindings, type Finding } from "@/lib/findings";
 import { formatDate, shortCommit } from "@/lib/format";
 import { findingHref, findingsHref } from "@/lib/links";
 import { parsePersona } from "@/lib/persona";
@@ -52,22 +52,6 @@ export default async function FindingsPage(props: PageProps<"/[repo]/findings">)
   const base = { snapshot: snapshotParam };
   const hrefFor = (label: string) => findingsHref(repo, { snapshot: label, detector: detector || undefined, category: category || undefined });
 
-  if (total === 0) {
-    return (
-      <div className="stack">
-        <PageHeader eyebrow="Findings" title="Findings in rank order">
-          <SnapshotSwitch snapshots={manifest?.snapshots ?? []} current={snapshot?.label} hrefFor={hrefFor} />
-        </PageHeader>
-        <EmptyState title="No finding for this snapshot" command="checky run">
-          <p>
-            The export holds no note of the kind <code>finding.ranked</code> or <code>finding.candidate</code>
-            {snapshot ? ` for the snapshot ${snapshot.label}` : ""}. That means the detectors did not run. It does not mean the code has no problem.
-          </p>
-        </EmptyState>
-      </div>
-    );
-  }
-
   const matches = (finding: Finding) =>
     (detector === "" || finding.detector === detector) && (category === "" || finding.category === category) && (moduleFilter === "" || finding.modules.includes(moduleFilter));
   const ranked = findings.ranked.filter(matches);
@@ -90,9 +74,10 @@ export default async function FindingsPage(props: PageProps<"/[repo]/findings">)
   const gone = comparison ? comparison.gone.filter(matches) : [];
 
   const analysed = [...findings.ranked, ...findings.unranked];
-  const detectors = countBy(analysed, (finding) => [finding.detector]);
-  const categories = countBy(analysed, (finding) => [finding.category]);
-  const modules = countBy([...analysed, ...findings.notAnalysed], (finding) => finding.modules).sort((a, b) => a.value.localeCompare(b.value));
+  const filterFindings = total > 0 ? analysed : comparison?.gone ?? [];
+  const detectors = countBy(filterFindings, (finding) => [finding.detector]);
+  const categories = countBy(filterFindings, (finding) => [finding.category]);
+  const modules = countBy([...filterFindings, ...findings.notAnalysed], (finding) => finding.modules).sort((a, b) => a.value.localeCompare(b.value));
 
   const filterHref = (change: { detector?: string; category?: string }) =>
     findingsHref(repo, {
@@ -111,7 +96,7 @@ export default async function FindingsPage(props: PageProps<"/[repo]/findings">)
           <>
             <span>{findings.ranked.length} ranked</span>
             {findings.notAnalysed.length > 0 ? <span>{findings.notAnalysed.length} not analysed</span> : null}
-            <span>{detectors.length} detectors</span>
+            {total > 0 ? <span>{detectors.length} detectors</span> : null}
             {snapshot ? (
               <span>
                 {snapshot.label} {shortCommit(snapshot.commit)} {formatDate(snapshot.date)}
@@ -123,56 +108,58 @@ export default async function FindingsPage(props: PageProps<"/[repo]/findings">)
         <SnapshotSwitch snapshots={manifest?.snapshots ?? []} current={snapshot?.label} hrefFor={hrefFor} />
       </PageHeader>
 
-      <section className={styles.filters} aria-label="Filters">
-        <div className={styles.filterRow}>
-          <span className={styles.filterLabel}>Detector</span>
-          <div className={styles.options}>
-            <AppLink href={filterHref({ detector: "" })} className={styles.option} aria-current={detector === "" ? "true" : undefined} scroll={false}>
-              all <span className={styles.optionCount}>{analysed.length}</span>
-            </AppLink>
-            {detectors.map((entry) => (
-              <AppLink
-                key={entry.value}
-                href={filterHref({ detector: entry.value === detector ? "" : entry.value })}
-                className={styles.option}
-                aria-current={entry.value === detector ? "true" : undefined}
-                scroll={false}
-              >
-                {entry.value} <span className={styles.optionCount}>{entry.count}</span>
+      {total > 0 || comparison?.gone.length ? (
+        <section className={styles.filters} aria-label="Filters">
+          <div className={styles.filterRow}>
+            <span className={styles.filterLabel}>Detector</span>
+            <div className={styles.options}>
+              <AppLink href={filterHref({ detector: "" })} className={styles.option} aria-current={detector === "" ? "true" : undefined} scroll={false}>
+                all <span className={styles.optionCount}>{filterFindings.length}</span>
               </AppLink>
-            ))}
+              {detectors.map((entry) => (
+                <AppLink
+                  key={entry.value}
+                  href={filterHref({ detector: entry.value === detector ? "" : entry.value })}
+                  className={styles.option}
+                  aria-current={entry.value === detector ? "true" : undefined}
+                  scroll={false}
+                >
+                  {entry.value} <span className={styles.optionCount}>{entry.count}</span>
+                </AppLink>
+              ))}
+            </div>
           </div>
-        </div>
-        <div className={styles.filterRow}>
-          <span className={styles.filterLabel}>Category</span>
-          <div className={styles.options}>
-            <AppLink href={filterHref({ category: "" })} className={styles.option} aria-current={category === "" ? "true" : undefined} scroll={false}>
-              all
-            </AppLink>
-            {categories.map((entry) => (
-              <AppLink
-                key={entry.value}
-                href={filterHref({ category: entry.value === category ? "" : entry.value })}
-                className={styles.option}
-                aria-current={entry.value === category ? "true" : undefined}
-                scroll={false}
-              >
-                {entry.value.replace(/_/g, " ")} <span className={styles.optionCount}>{entry.count}</span>
+          <div className={styles.filterRow}>
+            <span className={styles.filterLabel}>Category</span>
+            <div className={styles.options}>
+              <AppLink href={filterHref({ category: "" })} className={styles.option} aria-current={category === "" ? "true" : undefined} scroll={false}>
+                all
               </AppLink>
-            ))}
+              {categories.map((entry) => (
+                <AppLink
+                  key={entry.value}
+                  href={filterHref({ category: entry.value === category ? "" : entry.value })}
+                  className={styles.option}
+                  aria-current={entry.value === category ? "true" : undefined}
+                  scroll={false}
+                >
+                  {entry.value.replace(/_/g, " ")} <span className={styles.optionCount}>{entry.count}</span>
+                </AppLink>
+              ))}
+            </div>
+            <div className={styles.moduleFilter}>
+              <ParamSelect
+                param="module"
+                label="Module"
+                value={moduleFilter}
+                allLabel="all modules"
+                options={modules.map((entry) => ({ value: entry.value, label: `${entry.value} (${entry.count})` }))}
+                reset={["page"]}
+              />
+            </div>
           </div>
-          <div className={styles.moduleFilter}>
-            <ParamSelect
-              param="module"
-              label="Module"
-              value={moduleFilter}
-              allLabel="all modules"
-              options={modules.map((entry) => ({ value: entry.value, label: `${entry.value} (${entry.count})` }))}
-              reset={["page"]}
-            />
-          </div>
-        </div>
-      </section>
+        </section>
+      ) : null}
 
       {comparison ? (
         <p className={styles.compare}>
@@ -199,43 +186,55 @@ export default async function FindingsPage(props: PageProps<"/[repo]/findings">)
       ) : null}
 
       <div className="grid">
-        <Panel
-          title="Ranked"
-          tag={`${filtered ? `${ranked.length} of ${findings.ranked.length}` : findings.ranked.length}, score = severity x reach x activity x confidence`}
-          actions={
-            filtered ? (
-              <AppLink href={findingsHref(repo, base)} className={styles.clear} scroll={false}>
-                Clear filters
-              </AppLink>
-            ) : undefined
-          }
-          flush
-        >
-          {ranked.length === 0 ? (
-            <p className={styles.nothing}>
-              No ranked finding matches the filters. {findings.ranked.length} ranked findings exist for this snapshot.
-            </p>
+        {total === 0 ? (
+          findingsAnalysed(manifest, snapshot) ? (
+            <EmptyState title="No findings for this snapshot">
+              <p>Completed detector runs reported no findings.</p>
+            </EmptyState>
           ) : (
-            <FindingList repo={repo} notes={shown.map((finding) => finding.id)} persona={persona} />
-          )}
-          {pages > 1 ? (
-            <nav className={styles.more} aria-label="Pages of the ranked findings">
-              <span>
-                Rank places {(page - 1) * PAGE + 1} to {(page - 1) * PAGE + shown.length} of {ranked.length}.
-              </span>
-              {page > 1 ? (
-                <AppLink href={pageHref(page - 1)} scroll={false}>
-                  Previous {PAGE}
+            <EmptyState title="Findings analysis unavailable" command="checky run">
+              <p>The export has no completed detector run for this snapshot.</p>
+            </EmptyState>
+          )
+        ) : (
+          <Panel
+            title="Ranked"
+            tag={`${filtered ? `${ranked.length} of ${findings.ranked.length}` : findings.ranked.length}, score = severity x reach x activity x confidence`}
+            actions={
+              filtered ? (
+                <AppLink href={findingsHref(repo, base)} className={styles.clear} scroll={false}>
+                  Clear filters
                 </AppLink>
-              ) : null}
-              {page < pages ? (
-                <AppLink href={pageHref(page + 1)} scroll={false}>
-                  Next {Math.min(PAGE, ranked.length - page * PAGE)}
-                </AppLink>
-              ) : null}
-            </nav>
-          ) : null}
-        </Panel>
+              ) : undefined
+            }
+            flush
+          >
+            {ranked.length === 0 ? (
+              <p className={styles.nothing}>
+                No ranked finding matches the filters. {findings.ranked.length} ranked findings exist for this snapshot.
+              </p>
+            ) : (
+              <FindingList repo={repo} notes={shown.map((finding) => finding.id)} persona={persona} />
+            )}
+            {pages > 1 ? (
+              <nav className={styles.more} aria-label="Pages of the ranked findings">
+                <span>
+                  Rank places {(page - 1) * PAGE + 1} to {(page - 1) * PAGE + shown.length} of {ranked.length}.
+                </span>
+                {page > 1 ? (
+                  <AppLink href={pageHref(page - 1)} scroll={false}>
+                    Previous {PAGE}
+                  </AppLink>
+                ) : null}
+                {page < pages ? (
+                  <AppLink href={pageHref(page + 1)} scroll={false}>
+                    Next {Math.min(PAGE, ranked.length - page * PAGE)}
+                  </AppLink>
+                ) : null}
+              </nav>
+            ) : null}
+          </Panel>
+        )}
 
         {comparison && gone.length > 0 ? (
           <Panel

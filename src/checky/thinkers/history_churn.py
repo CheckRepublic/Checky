@@ -4,13 +4,11 @@ One run per snapshot writes three notes. The window is ``history_since`` up to t
 of the snapshot. A commit belongs to the window by its author date.
 
 Rules, as this thinker defines them:
-- Only files that exist in the snapshot have a row. A renamed file starts at its new name:
-  renames are not followed, so the history before the rename is lost for that file.
+- Only files that exist in the snapshot have a row. Churn and co-change are per path.
+  Ownership follows Git-detected renames back through the observed history.
 - commits_12m counts the 365 days before the snapshot.
-- A commit note lists at most 300 files. A larger commit counts for the files it lists.
-  ``cut_commits`` in the payload says how many such commits the window has.
-- An author is the hash of the e-mail (``author_key``). The name shown is the name this author
-  used most often in the window.
+- Large commits count all their files. The payload tracks the commit notes with overflow.
+- An author uses the key from the commit note, based on the Git mailmap when available.
 - Co-change counts pairs of production source files in the same commit. A commit with more than
   ``cochange_max_files`` files does not count, neither for the pair nor for the commits of a
   file. share = shared commits / commits of the less often changed file. Only pairs with at
@@ -30,7 +28,7 @@ from itertools import combinations
 from typing import Any
 
 from checky.board.model import Note, content_hash, subject
-from checky.runner.manifest import RunContext, Thinker, needs
+from checky.runner.manifest import RunContext, Thinker, needs, optional
 
 MAX_PAIRS = 5000  # pairs stored in the co-change attachment
 _PREPARED: dict[str, Prepared] = {}
@@ -46,20 +44,24 @@ class Prepared:
         self.source: list[bool] = []  # production source file
         self.module: list[str | None] = []
         commits = []
+        self.ownership = list(ctx.git.path_history(cfg.default_ref, cfg.history_since))
         for note in notes:
             p = note.payload
             files = []
-            for item in p["files"]:
-                path = item["path"]
+            listed = [(item["path"], item["added"], item["deleted"]) for item in p["files"]]
+            cut = p["n_files"] > len(listed)
+            if cut:
+                extra = (ctx.attachment(note) or {}).get("remaining_files")
+                listed = listed + extra if extra is not None else ctx.git.commit_stats(p["sha"])
+            for path, added, deleted in listed:
                 number = self.index.get(path)
                 if number is None:
                     number = self.index[path] = len(self.paths)
                     self.paths.append(path)
                     self.source.append(cfg.role_of(path) == "production" and cfg.language_of(path) is not None)
                     self.module.append(cfg.module_of(path)[0])
-                files.append((number, item["added"], item["deleted"]))
-            commits.append((p["author_date"], p["sha"], note, p["author_key"], p["author_name"],
-                            max(p["n_files"], len(files)), files))
+                files.append((number, added, deleted))
+            commits.append((p["author_date"], p["sha"], note, p["author_key"], p["author_name"], cut, files))
         commits.sort(key=lambda c: (c[0], c[1]))
         self.commits = commits
 
@@ -73,28 +75,66 @@ def _layout(ctx: RunContext) -> str:
         "modules": [m.model_dump() for m in cfg.modules]})
 
 
+def _origin(ctx: RunContext) -> dict[str, Any]:
+    return {"layout": _layout(ctx), "history_since": ctx.repo.history_since,
+            "head": ctx.git.rev_parse(ctx.repo.default_ref)}
+
+
 def prepared(ctx: RunContext, notes: list[Note]) -> Prepared:
-    key = content_hash([_layout(ctx), [n.id for n in notes]])
+    key = content_hash([_origin(ctx), [n.id for n in notes]])
     if key not in _PREPARED:
         _PREPARED.clear()  # one repo per run of the program: keep one entry
         _PREPARED[key] = Prepared(ctx, notes)
     return _PREPARED[key]
 
 
+def _owners(data: Prepared, exists: set[int], authors: dict[str, str],
+            names: dict[str, str]) -> dict[str, dict[str, Any]]:
+    """Walk backward from paths at the snapshot, following renames until a file's creation."""
+    if not authors:
+        return {}
+    active = {data.paths[number]: data.paths[number] for number in exists}
+    counts: dict[str, Counter[str]] = {}
+    for sha, changes in data.ownership:
+        author = authors.get(sha)
+        if author is None:
+            continue
+        touched = set()
+        moved = {}
+        for code, before, after in changes:
+            path = active.get(after)
+            if path is None or code == "D":
+                continue
+            touched.add(path)
+            if code in ("A", "R"):
+                del active[after]
+            if code == "R":
+                moved[before] = path
+        active.update(moved)
+        for path in touched:
+            counts.setdefault(path, Counter())[author] += 1
+    files = {}
+    for path, by_author in sorted(counts.items()):
+        top = min(by_author, key=lambda a: (-by_author[a], names[a], a))
+        commits = by_author.total()
+        files[path] = {"authors": len(by_author), "top_author": names[top], "top_author_key": top,
+                       "top_commits": by_author[top], "commits": commits, "top_share": round(by_author[top] / commits, 4)}
+    return files
+
+
 class HistoryChurn(Thinker):
     id = "history.churn"
-    version = "1.0.0"
+    version = "1.1.0"
     type = "deterministic"
     level = 1
     stage = 2
     frame = "snapshot"
     detail = "all"
-    consumes = needs("git.commit")
+    consumes = needs("git.commit") + optional("repo.snapshot")
     produces = ("history.churn", "history.cochange", "history.ownership")
 
     def fingerprint(self, ctx: RunContext) -> Any:
-        return {"history_since": ctx.repo.history_since, "layout": _layout(ctx),
-                "max_files": ctx.repo.limit("cochange_max_files", 50),
+        return {**_origin(ctx), "max_files": ctx.repo.limit("cochange_max_files", 50),
                 "min_shared": ctx.settings["ranking"]["thresholds"]["cochange_min_shared"]}
 
     def run(self, ctx: RunContext) -> None:
@@ -114,14 +154,16 @@ class HistoryChurn(Thinker):
         pairs: Counter[tuple[int, int]] = Counter()
         counted: Counter[int] = Counter()  # commits per file among the commits that count for co-change
         window: list[Note] = []
+        window_authors: dict[str, str] = {}
         cut_commits = 0
-        for date, _sha, note, author, name, n_files, files in data.commits:
+        for date, sha, note, author, name, cut, files in data.commits:
             if date < window_from or date > window_to:
                 continue
             window.append(note)
             recent = date >= year_ago
             names.setdefault(author, Counter())[name] += 1
-            cut_commits += n_files > len(files)
+            window_authors[sha] = author
+            cut_commits += cut
             touched = set()
             together = []
             for number, added, deleted in files:
@@ -145,7 +187,7 @@ class HistoryChurn(Thinker):
                 stats = modules.setdefault(module, [0, 0])
                 stats[0] += 1
                 stats[1] += recent
-            if n_files <= max_files and together:
+            if len(files) <= max_files and together:
                 together.sort()
                 counted.update(together)
                 pairs.update(combinations(together, 2))
@@ -153,16 +195,14 @@ class HistoryChurn(Thinker):
         paths = data.paths
         shown = {author: min(used, key=lambda n: (-used[n], n)) for author, used in names.items()}
         churn_files = {}
-        owner_files = {}
         for number in sorted(rows, key=paths.__getitem__):
             commits, commits_12m, added, deleted, last_change = rows[number]
-            by_author = authors[number]
-            top = min(by_author, key=lambda a: (-by_author[a], shown[a], a))
             churn_files[paths[number]] = {"commits": commits, "commits_12m": commits_12m, "added": added,
-                                          "deleted": deleted, "authors": len(by_author), "last_change": last_change}
-            owner_files[paths[number]] = {"authors": len(by_author), "top_author": shown[top], "top_author_key": top,
-                                          "top_commits": by_author[top], "commits": commits,
-                                          "top_share": round(by_author[top] / commits, 4)}
+                                          "deleted": deleted, "authors": len(authors[number]),
+                                          "last_change": last_change}
+        ancestors = ctx.git.history_ancestors(ctx.frame.commit, cfg.history_since) if window else set()
+        owner_files = _owners(data, exists, {sha: key for sha, key in window_authors.items() if sha in ancestors},
+                              shown)
         strong = []
         for (a, b), shared in pairs.items():
             if shared >= min_shared:
@@ -174,15 +214,20 @@ class HistoryChurn(Thinker):
         label, repo = ctx.frame.label, [subject("repo", cfg.name)]
         frame = {"window_from": window_from, "window_to": window_to, "commit": ctx.frame.commit}
         recent_files = sum(1 for f in churn_files.values() if f["commits_12m"])
+        snapshot = ctx.one("repo.snapshot")
+        sources = window or ([snapshot] if snapshot else [])
+        churn_summary = (f"Between {window_from[:10]} and {window_to[:10]}, {len(window)} commits changed "
+                         f"{len(churn_files)} of the files that exist at {label}; {recent_files} of these files "
+                         "changed in the last twelve months.")
+        if not window:
+            churn_summary = f"No commits in the configured history window for {label}."
         churn = ctx.emit(ctx.note(
-            "history.churn",
-            f"Between {window_from[:10]} and {window_to[:10]}, {len(window)} commits changed {len(churn_files)} of "
-            f"the files that exist at {label}; {recent_files} of these files changed in the last twelve months.",
+            "history.churn", churn_summary,
             repo, {**frame, "commits": len(window), "files": len(churn_files), "files_12m": recent_files,
                    "cut_commits": cut_commits},
             attachment={"files": churn_files,
                         "modules": {m: {"commits": s[0], "commits_12m": s[1]} for m, s in sorted(modules.items())}},
-        ), sources=window)
+        ), sources=sources)
         if churn is None:
             return
         cap = (f"; the {MAX_PAIRS} strongest are stored" if len(strong) > MAX_PAIRS else "")
@@ -195,10 +240,10 @@ class HistoryChurn(Thinker):
             attachment={"pairs": [list(p) for p in stored]},
         ), sources=[churn])
         single = sum(1 for f in owner_files.values() if f["authors"] == 1)
+        window_summary = (f"At {label}, {len(shown)} authors changed {len(owner_files)} files in the recorded "
+                          f"history; {single} of these files were changed by one author only.")
         ctx.emit(ctx.note(
-            "history.ownership",
-            f"At {label}, {len(shown)} authors changed {len(owner_files)} files since {window_from[:10]}; "
-            f"{single} of these files were changed by one author only.",
+            "history.ownership", window_summary,
             repo, {**frame, "files": len(owner_files), "authors": len(shown), "files_with_one_author": single},
             attachment={"files": owner_files},
         ), sources=[churn])

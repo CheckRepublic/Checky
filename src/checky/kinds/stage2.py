@@ -104,8 +104,9 @@ class FindingCandidate(Payload):
     graph_selectors point into the dependency graph note, for example "moduleA->moduleB".
     status "not_analysed" marks a finding that only says a source is missing (scanner without a run).
 
-    The first subject says what the finding is about: a module or a file. rank.score reads reach and
-    activity from the tables of that type. measures.file_edges and measures.heuristic_file_edges, when
+    rank.score uses the tables of the first subject's type, or the module tables for rule violations.
+    A file cycle can add a full members list when files only holds the display paths.
+    measures.file_edges and measures.heuristic_file_edges, when
     given, are the file edges involved and how many of them came from a heuristic: rank.score reads its
     confidence from them. The detectors of stage 2 also write the payload field commit.
     """
@@ -147,7 +148,7 @@ register(
 class FindingRanked(Payload):
     """The place of a finding in the order of its snapshot. Fixed before any model runs.
 
-    More payload fields: category, analysis_status, of (number of ranked findings), commit,
+    More payload fields: commit,
     basis {"reach": table, "activity": table} (the metric tables the two factors were read from),
     new_since (label of the earlier snapshot, only when the finding key did not exist there).
     """
@@ -156,6 +157,8 @@ class FindingRanked(Payload):
     finding_key: str
     detector: str
     title: str
+    category: str = ""
+    analysis_status: str = "analysed"
     rank: int  # 1 = fix first
     score: float
     factors: dict[str, float]  # severity, reach, activity, confidence

@@ -24,7 +24,7 @@ One finding per pair of files: the longest run, with the number and size of the 
 the pair in the measures. See docs/adr/0042.
 
 Files above ``duplicate_max_file_bytes`` and files that are not production source are skipped.
-Tokens are kept per blob for the run of the program, so a file that two snapshots share is
+Tokens are kept per language and blob for the run of the program, so a file that two snapshots share is
 read once.
 """
 
@@ -40,46 +40,64 @@ from checky.thinkers._findings import Draft, location, short, write
 
 MAX_GROUP = 8
 CLOSING = ("}", ")", "]", ";", ",")
-_SKIP = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|`(?:\\.|[^`\\])*`'
-                   r"|//[^\n]*|/\*[\s\S]*?\*/")
 _IMPORT = {
-    "java": re.compile(r"^[ \t]*(?:import|package)\s[^;]*;", re.MULTILINE),
-    "typescript": re.compile(r"^[ \t]*(?:import\s*['\"][^'\"\n]*['\"]"
-                             r"|(?:import|export)\b[^;'\"`=()]*?\bfrom\s*['\"][^'\"\n]*['\"]);?", re.MULTILINE),
+    "java": r"^[ \t]*(?:import|package)\s[^;]*;",
+    "typescript": (r"^[ \t]*(?:import\s*['\"][^'\"\n]*['\"]"
+                   r"|(?:import|export)\b[^;'\"\x60=()]*?\bfrom\s*['\"][^'\"\n]*['\"]);?"),
 }
-_TOKEN = re.compile(r"[A-Za-z_$][\w$]*|\d[\w.]*|\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'|\S")
+_STRING = r'"(?:\\[\s\S]|[^"\\\n])*"' + r"|'(?:\\[\s\S]|[^'\\\n])*'"
+_BLOCK_STRING = {"java": r'"""(?:\\[\s\S]|[^"\\]|"(?!""))*"""',
+                 "typescript": r"\x60(?:\\[\s\S]|[^\x60\\])*\x60"}
+# Base-prefixed and decimal literals, including exponents and suffixes.
+_NUMBER = (r"0[xX][\da-fA-F_]+(?:\.[\da-fA-F_]*)?(?:[pP][+-]?\d[\d_]*[fFdD]?)?[lLn]?"
+           r"|0[bB][01_]+[lLn]?|0[oO][0-7_]+n?|(?:\d[\d_]*(?:\.[\d_]*)?|\.\d[\d_]*)"
+           r"(?:[eE][+-]?\d[\d_]*)?[fFdDlLn]?")
+_OPERATORS = "++ -- += -= *= /= %= &= |= ^= == != <= >= && || >> << >>> >>= <<= >>>= ...".split()
+_LANGUAGE_OPERATORS = {"java": ["->", "::"],
+                       "typescript": ["=>", "===", "!==", "**", "**=", "??", "??=", "?.", "&&=", "||="]}
+_TOKEN = {}
+for _language, _imports in _IMPORT.items():
+    _operators = sorted([*_OPERATORS, *_LANGUAGE_OPERATORS[_language]], key=lambda op: (-len(op), op))
+    _ops = "|".join(map(re.escape, _operators))
+    _TOKEN[_language] = re.compile(
+        rf"({_imports}|//[^\n]*|/\*[\s\S]*?\*/|\n+)"
+        rf"|({_BLOCK_STRING[_language]}|{_STRING}|{_NUMBER}|[^\W\d][\w$]*|[$][\w$]*|{_ops}|\S)",
+        re.MULTILINE,
+    )
+
 _WORDS: dict[str, int] = {}  # token text -> number, the same for the whole run of the program
-_TOKENS: dict[str, tuple[array, array, array]] = {}  # blob -> tokens, first token of each line, line numbers
-File = tuple[str, str | None, array, array, array]  # path, module, then the three arrays of ``tokenize``
+Tokens = tuple[array, array, array, dict[int, tuple[int, int]]]
+_TOKENS: dict[tuple[str, str], Tokens] = {}  # (language, blob) -> tokens
+File = tuple[str, str | None, *Tokens]
 Run = tuple[int, int, int, int, int, int, int, bool]  # file a, file b, tokens, lines a, lines b, whole lines
 
 
-def _blank(match: re.Match[str]) -> str:
-    """Keep strings, drop comments. The line breaks of a comment stay, so line numbers hold."""
-    text = match.group(0)
-    return "\n" * text.count("\n") if text.startswith(("//", "/*")) else text
-
-
-def tokenize(text: str, language: str) -> tuple[array, array, array]:
-    """Token numbers of a file, the index of the first token of every line that has one, and its line number."""
-    text = _SKIP.sub(_blank, text)
-    pattern = _IMPORT.get(language)
-    if pattern:
-        text = pattern.sub(lambda m: "\n" * m.group(0).count("\n"), text)
+def tokenize(text: str, language: str) -> Tokens:
+    """Token numbers, line starts and numbers, and locations at multiline literal boundaries."""
     tokens, starts, lines = array("I"), array("I"), array("I")
+    locations: dict[int, tuple[int, int]] = {}
     words = _WORDS
-    for number, line in enumerate(text.split("\n"), start=1):
-        found = _TOKEN.findall(line)
-        if not found:
+    line, last = 1, 0
+    for skipped, word in _TOKEN[language].findall(text):
+        if skipped:
+            line += skipped.count("\n")
             continue
-        starts.append(len(tokens))
-        lines.append(number)
-        for word in found:
-            code = words.get(word)
-            if code is None:
-                code = words[word] = len(words)
-            tokens.append(code)
-    return tokens, starts, lines
+        if line != last:
+            starts.append(len(tokens))
+            lines.append(line)
+        elif line != lines[-1]:
+            # A token after a closing quote is on that line but is not its first token.
+            locations[len(tokens)] = (line, line)
+        code = words.get(word)
+        if code is None:
+            code = words[word] = len(words)
+        tokens.append(code)
+        if "\n" in word:
+            end = line + word.count("\n")
+            locations[len(tokens) - 1] = (line, end)
+            line = end
+        last = line
+    return tokens, starts, lines, locations
 
 
 def _grow(a: array, i: int, b: array, j: int, size: int) -> tuple[int, int]:
@@ -97,7 +115,10 @@ def _grow(a: array, i: int, b: array, j: int, size: int) -> tuple[int, int]:
     return back, length + back
 
 
-def _line(starts: array, lines: array, token: int) -> int:
+def _line(file: File, token: int, *, end: bool = False) -> int:
+    starts, lines, locations = file[3:]
+    if token in locations:
+        return locations[token][end]
     return lines[bisect_right(starts, token) - 1]
 
 
@@ -165,15 +186,15 @@ def common_runs(files: list[File], size: int) -> list[Run]:
                 if whole:
                     start_a, start_b, length = start_a + cut[0], start_b + cut[0], cut[1]
                 runs.add((a, b, length,
-                          _line(file_a[3], file_a[4], start_a), _line(file_a[3], file_a[4], start_a + length - 1),
-                          _line(file_b[3], file_b[4], start_b), _line(file_b[3], file_b[4], start_b + length - 1),
+                          _line(file_a, start_a), _line(file_a, start_a + length - 1, end=True),
+                          _line(file_b, start_b), _line(file_b, start_b + length - 1, end=True),
                           whole))
     return sorted(runs)
 
 
 class DetectorDuplicates(Thinker):
     id = "detector.duplicates"
-    version = "1.0.0"
+    version = "1.1.0"
     type = "deterministic"
     level = 2
     stage = 2
@@ -195,15 +216,17 @@ class DetectorDuplicates(Thinker):
         files: list[File] = []
         skipped = 0
         for entry in ctx.attachment(snapshot)["files"]:  # sorted by path
-            if entry["role"] != "production" or not entry["language"]:
+            language = entry["language"]
+            if entry["role"] != "production" or language not in _TOKEN:
                 continue
             if entry["size"] > max_bytes:
                 skipped += 1
                 continue
-            if entry["blob"] not in _TOKENS:
+            key = (language, entry["blob"])
+            if key not in _TOKENS:
                 text = ctx.git.read_blob(entry["blob"]).decode("utf-8", errors="replace")
-                _TOKENS[entry["blob"]] = tokenize(text, entry["language"])
-            files.append((entry["path"], entry["module"], *_TOKENS[entry["blob"]]))
+                _TOKENS[key] = tokenize(text, language)
+            files.append((entry["path"], entry["module"], *_TOKENS[key]))
 
         runs = common_runs(files, size)
         by_pair: dict[tuple[int, int], list[tuple[int, int, int, int, int, bool]]] = {}
@@ -251,5 +274,7 @@ class DetectorDuplicates(Thinker):
             drafts.append(Draft("duplicates", f"{path_a}:{start_a}|{path_b}:{start_b}", (-tokens, path_a, path_b),
                                 summary, payload, about="file"))
         written = write(ctx, drafts, [snapshot])
-        ctx.log(f"{ctx.frame.label}: {len(files)} files, {skipped} skipped for their size, {len(runs)} common runs "
+        tokens = sum(len(file[2]) for file in files)
+        ctx.log(f"{ctx.frame.label}: {len(files)} files, {tokens} tokens, {skipped} skipped for their size, "
+                f"{len(runs)} common runs "
                 f"in {len(by_pair)} pairs of files, {written.get('duplicates', 0)} findings")

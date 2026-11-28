@@ -21,14 +21,15 @@ per pair of files.
 - A module cycle names the module edge with the lowest weight (ties: by name) and shows up to
   five of its import lines. Its key is the sorted list of its modules.
 - A file cycle of up to five files is named by its files, and its key is the sorted list of the
-  paths. Its locations are its edges.
+  paths. Its locations are its edges. An unmapped cycle still has a file-based title and locations.
 - A larger file cycle gets the key `<modules>|<size class>`, with the classes 6-20, 21-100,
   101-500 and over-500. So the key stays the same when one file joins. A second cycle with the
   same modules and class gets `#2`.
 - For a larger file cycle the edges are grouped into links: from one module to another, or inside
   a module from one folder to another, or inside one folder. The five links with the fewest
   references are named, links between modules first, each with one import line.
-- The payload lists at most 30 files of a large cycle: the ends of the thinnest links first.
+- The display lists at most 30 files of a large cycle: the ends of the thinnest links first.
+  When this list is cut, the payload stores every member separately for rank.score.
 - Cycle findings carry `file_edges` and `heuristic_file_edges` in their measures.
 
 ## Consequences

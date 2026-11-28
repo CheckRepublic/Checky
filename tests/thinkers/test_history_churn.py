@@ -89,7 +89,7 @@ def test_ownership_names_the_top_author(shop_board):
     assert note.payload["authors"] == 3
 
 
-def test_a_renamed_file_starts_again_and_the_old_name_has_no_row(shop, tmp_path):
+def test_churn_keeps_only_the_new_path_and_ownership_follows_the_rename(shop, tmp_path):
     renamed = ORDER_EXPORT.replace("OrderExport", "OrderExporter")
     repo = clone_with_commit(shop, tmp_path / "repo", lambda git: git("mv", ORDER_EXPORT, renamed))
     board, runner = run_stage2(config(shop, path=repo), tmp_path / "b.sqlite", only=HISTORY)
@@ -97,6 +97,8 @@ def test_a_renamed_file_starts_again_and_the_old_name_has_no_row(shop, tmp_path)
     assert ORDER_EXPORT not in files and files[renamed]["commits"] == 1 and files[renamed]["authors"] == 1
     pairs = board.attachment(one(board, runner, "history.cochange", "head"))["pairs"]
     assert not any(ORDER_EXPORT in pair[:2] or renamed in pair[:2] for pair in pairs)
+    owners = board.attachment(one(board, runner, "history.ownership", "head"))["files"]
+    assert ORDER_EXPORT not in owners and owners[renamed]["commits"] == 14 and owners[renamed]["authors"] > 1
     board.close()
 
 
@@ -112,4 +114,61 @@ def test_commit_notes_are_prepared_once_for_all_snapshots(shop, tmp_path, monkey
     history_churn._PREPARED.clear()
     board, runner = run_stage2(config(shop), tmp_path / "b.sqlite", only=HISTORY)
     assert built == [21] and len(board.notes("history.churn")) == 2
+    board.close()
+
+
+def test_snapshot_before_window_gets_metrics_and_empty_history(shop, tmp_path):
+    from tests.thinkers.stage2_support import metric
+
+    cfg = config(shop)
+    cfg.history_since = "2026-01-01"
+    board, runner = run_stage2(cfg, tmp_path / "b.sqlite", only=HISTORY | {"metric.change"})
+    churn = one(board, runner, "history.churn", "t0")
+    assert churn.payload["commits"] == churn.payload["files"] == 0
+    source, = board.outgoing(churn.id, "derived_from")
+    assert board.get(source.dst).kind == "repo.snapshot"
+    assert board.get(source.dst).payload["commit"] == churn.payload["commit"]
+    assert board.attachment(metric(board, runner, "t0", "file.loc"))["rows"][ORDER_SERVICE] > 0
+    assert board.attachment(metric(board, runner, "t0", "file.complexity"))["rows"][ORDER_SERVICE] > 0
+    assert board.attachment(metric(board, runner, "t0", "file.churn_12m"))["rows"][ORDER_SERVICE] == 0
+    board.close()
+
+
+def test_large_commit_recovers_stats_for_paths_after_the_first_300(shop, tmp_path):
+    paths = [f"first-{i:03}.txt" for i in range(305)]
+    repo = tmp_path / "repo"
+
+    def change(git):
+        for path in paths:
+            (repo / path).write_text("one line\n")
+        with (repo / ORDER_SERVICE).open("a") as out:
+            out.write("// one more line\n")
+        git("add", *paths, ORDER_SERVICE)
+
+    clone_with_commit(shop, repo, change)
+    board, runner = run_stage2(config(shop, path=repo), tmp_path / "b.sqlite", only=HISTORY)
+    commit = next(note for note in board.notes("git.commit") if note.payload["sha"] == runner.git.rev_parse("HEAD"))
+    assert commit.payload["n_files"] == 306 and len(commit.payload["files"]) == 300
+    assert all(entry["path"] != ORDER_SERVICE for entry in commit.payload["files"])
+    churn = one(board, runner, "history.churn", "head")
+    assert churn.payload["cut_commits"] == 1
+    rows = board.attachment(churn)["files"]
+    assert rows[ORDER_SERVICE]["commits"] == 17 and rows[ORDER_SERVICE]["last_change"] == churn.payload["window_to"]
+    assert rows[paths[-1]]["added"] == 1
+    board.close()
+
+
+def test_mailmap_unifies_two_emails_for_ownership(shop, tmp_path):
+    repo = tmp_path / "repo"
+
+    def change(git):
+        (repo / ".mailmap").write_text("Ada Arslan <ada@example.org> <dan@example.org>\n")
+        with (repo / ORDER_SERVICE).open("a") as out:
+            out.write("// commit under an alias\n")
+        git("add", ".mailmap", ORDER_SERVICE)
+
+    clone_with_commit(shop, repo, change)
+    board, runner = run_stage2(config(shop, path=repo), tmp_path / "b.sqlite", only=HISTORY)
+    owner = board.attachment(one(board, runner, "history.ownership", "head"))["files"][ORDER_SERVICE]
+    assert owner["top_author"] == "Ada Arslan" and owner["top_commits"] == 15 and owner["authors"] == 3
     board.close()
