@@ -52,6 +52,10 @@ class GitRepo:
         )
         return out.stdout.decode("utf-8", errors="replace")
 
+    def fetch(self) -> None:
+        """Update the remote-tracking refs of the clone. Nothing is checked out."""
+        self._git("fetch", "--quiet", "--prune")
+
     def rev_parse(self, ref: str) -> str:
         return self._git("rev-parse", "--verify", f"{ref}^{{commit}}").strip()
 

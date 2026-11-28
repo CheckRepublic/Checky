@@ -8,7 +8,15 @@ from pathlib import Path
 
 import typer
 
-from checky.llm.usage import LIMIT_SHARE, PROVIDERS, UsageLog, budgets, claude_models, usage_log_path
+from checky.llm.usage import (
+    LIMIT_SHARE,
+    PROVIDERS,
+    UsageLog,
+    budgets,
+    budgets_per_day,
+    claude_models,
+    usage_log_path,
+)
 
 WORST_CASE_STATUS = ("unknown", "usage_unreadable")  # sent, and nobody knows what it cost
 
@@ -35,6 +43,8 @@ def usage_report(log: UsageLog) -> list[str]:
             lines.append(f"  {free} calls were not billed (error answer or no connection)")
         lines.append(f"  budget {log.budgets[provider]:.2f} USD, limit {limit:.2f} USD ({LIMIT_SHARE:.0%}), "
                      f"open reservations {reserved:.6f} USD, left until the limit {max(limit - logged - reserved, 0.0):.6f} USD")
+        if provider in log.per_day:
+            lines.append(f"  today {log.spent_today(provider, entries):.6f} USD of {log.per_day[provider]:.2f} USD per day")
     rows: dict[tuple[str, str, str], list[float]] = {}
     for e in entries:
         row = rows.setdefault((str(e.get("provider")), str(e.get("model")), str(e.get("purpose"))), [0, 0, 0, 0.0])
@@ -62,5 +72,5 @@ def register(app: typer.Typer) -> None:
     @app.command()
     def usage(log: Path | None = typer.Option(None, help="Usage log. Default: CHECKY_USAGE_LOG, else <data dir>/llm-usage.jsonl")) -> None:
         """Totals of the model calls per provider, model and purpose, and what is left until the limits."""
-        for line in usage_report(UsageLog(log or usage_log_path(), budgets())) + model_lines():
+        for line in usage_report(UsageLog(log or usage_log_path(), budgets(), budgets_per_day())) + model_lines():
             typer.echo(line)

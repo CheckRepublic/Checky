@@ -10,6 +10,7 @@ Thinkers reach paid models only through `ctx.models`. `CHECKY_LLM_MODE` or `chec
 | `TYPESAFE_API_KEY`, `TYPESAFE_BASE_URL` | key and endpoint for Jev | `https://api.typesafe.ai` |
 | `CHECKY_JEV_MODEL`, `CHECKY_JEV_PATH` | Jev model and request path | `jev-latest`, `/v1/systemone` |
 | `CHECKY_BUDGET_ANTHROPIC_USD`, `CHECKY_BUDGET_TYPESAFE_USD` | budget per provider in USD | 50, 10 |
+| `CHECKY_BUDGET_ANTHROPIC_PER_DAY_USD`, `CHECKY_BUDGET_TYPESAFE_PER_DAY_USD` | budget per provider and UTC day in USD, for `checky watch` | no limit per day |
 | `CHECKY_USAGE_LOG`, `CHECKY_PRICES` | usage log, price set in `config/models.yaml` | `<data dir>/llm-usage.jsonl`, `direct` |
 
 Model per thinker: the section `claude_models` of `config/models.yaml` names the Claude model per thinker id, and `default` for every thinker without a line. The default is `claude-haiku-5-5`, and `judge.finding`, `topic.cluster` and `adr.retro` use `claude-sonnet-5-5` (the reasons are in `docs/adr/0196` and `docs/adr/0232`). To judge findings with another model, change that one line. Only that thinker then asks again, the others keep their runs and their notes. `CHECKY_CLAUDE_MODEL` overrides the whole section. Jev has one model for all thinkers (`CHECKY_JEV_MODEL`). `uv run checky usage` prints the models the next run uses.
@@ -19,6 +20,8 @@ Effort per thinker: the section `claude_efforts` of `config/models.yaml` names a
 Every request writes one JSON line to the usage log: time, provider, model, purpose (the thinker id), tokens, cost in USD, status. No prompt text and no key is logged. Prices per model are in `config/models.yaml`. A model without a price is not called.
 
 Before each request the gateway adds up the log. It stops with `BudgetExceeded` at 90% of the budget, and it refuses a request whose worst case (prompt size plus `max_tokens`) would cross that line. Requests in flight count with their worst case (`<log>.open`). `uv run checky usage` shows the totals per provider, model and purpose and what is left.
+
+A budget per day is a second limit (`docs/adr/0240`): the cost of the log lines of the current UTC day plus every open reservation. A request whose worst case would cross it is refused. It has no 90% margin. A run it stops is partial or skipped, and the first round of the next day runs it again.
 
 Requests, retries and reservations: one reservation covers one request that is sent once. The Anthropic SDK client is built with `max_retries=0`, so it never sends a request again by itself. The gateway does that itself, at most three tries per request, each with a new reservation and a line of its own in the log:
 

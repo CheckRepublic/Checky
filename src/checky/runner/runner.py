@@ -193,6 +193,7 @@ class Runner:
                        if use_recorded_frames else resolve_frames(repo, self.git))
         self.settings: dict[str, Any] = {"ranking": load_ranking(repo)}
         self.report: list[dict[str, Any]] = []
+        self.changed = False  # a run was executed, selected again or retired: the export is out of date
 
     def run(self) -> list[dict[str, Any]]:
         """Run until no thinker has a new input set. Returns one report line per executed run."""
@@ -221,6 +222,7 @@ class Runner:
                     executed += self._maybe_run(thinker, frame, attempted)
             if executed == 0:
                 break
+            self.changed = True
         self.git.close()
         return self.report
 

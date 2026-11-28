@@ -1,4 +1,5 @@
 # The public dashboard: the Next.js server and the Python command line it runs for a question.
+# The same image runs `checky watch` as a second container (deploy/compose.yaml).
 # Build from the repository root:  docker build -f deploy/Dockerfile -t checky .
 # The data (boards, export, usage log) is not in the image; it is the volume /data (docs/adr/0227).
 
@@ -22,6 +23,11 @@ RUN uv sync --frozen --no-dev --no-editable
 FROM python:3.13.11-slim-bookworm
 # Node is one binary; the Debian base of both images is the same.
 COPY --from=web /usr/local/bin/node /usr/local/bin/node
+# Git for `checky watch`, which fetches the clones on the volume (docs/adr/0243). The Ask page needs none.
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    # the clones on the volume may belong to another user than the one of the container
+    && git config --system --add safe.directory '*'
 RUN useradd --uid 10001 --create-home --home-dir /home/checky checky
 WORKDIR /app
 COPY --from=py /app/.venv /app/.venv

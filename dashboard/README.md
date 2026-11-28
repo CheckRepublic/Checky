@@ -35,6 +35,7 @@ pnpm lint && pnpm typecheck
 | `/<repo>/ask` | A question field that runs `checky ask`, the answer as a view, and the saved and earlier questions. Search params: `answer` (id of an answer note). |
 | `/<repo>/bonus` | The time before and after the cutoff date, and changes with and without a visible AI marker, from the `cohort.report` note of the pair that spans the cutoff. |
 | `/<repo>/topics` | The topics with their member notes. |
+| `/api/<repo>/stamp` | When the export was written (`generated_at` of the manifest), as JSON. An open page asks every 30 seconds and loads its data again after a change. |
 | `/api/<repo>/edge?src=&dst=&graph=&snapshot=` | One module edge with its sample references, as JSON. `graph` is the id of the graph note the map was drawn from. Status 400: `graph` is not a note id (`n_` and 16 hex characters). Status 409: the snapshot has another graph note now. |
 
 The building blocks are in `src/components/views/`: `ModuleMap`, `GraphFocus`, `FindingList`, and the pieces they share. The joins behind them are in `src/lib/graph.ts` and `src/lib/findings.ts`.
