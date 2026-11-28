@@ -291,6 +291,16 @@ class Board:
         ).fetchone()
         return {"id": row["id"], "output_ids": json.loads(row["output_ids"])} if row else None
 
+    def analysis_completed(self, thinker: str, frame_key: str) -> bool:
+        """An observed successful run, including one that emitted zero notes."""
+        row = self.db.execute(
+            "SELECT id, status, error, rejected FROM runs WHERE thinker=? AND frame_key=? "
+            "ORDER BY seq DESC LIMIT 1",
+            (thinker, frame_key),
+        ).fetchone()
+        return (row is not None and row["status"] == "done" and row["error"] is None
+                and not json.loads(row["rejected"]) and row["id"] in self.current_run_ids())
+
     def carry_relations(self, note_ids: list[str], thinker: str, frame_key: str, to_run: str) -> None:
         """Kept notes take the relations along that an earlier run of the thinker stated to or from them.
 

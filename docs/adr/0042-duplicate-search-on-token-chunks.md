@@ -18,7 +18,9 @@ millions of dictionary entries.
 ## Decision
 
 - Tokens: comments, whitespace and import and package statements are dropped. Identifiers and
-  literals stay. Only word-for-word copies count.
+  literals stay. Java and TypeScript operators use the longest matching token.
+  Numeric, string and character literals stay whole, and the tokenizer records their lines.
+  Only word-for-word copies count.
 - Every file is cut into chunks of N/2 tokens. The chunks go into an index, keyed by the tokens
   themselves. Then a window of N/2 tokens slides over every file, token by token, and is looked
   up. A common run of N tokens always holds one whole chunk of the other file, so no such run is
@@ -30,12 +32,12 @@ millions of dictionary entries.
   `whole_lines` false.
 - One finding per pair of files: the longest run. The measures count the other runs of the pair
   and the pairs and tokens of the pair of modules. The key holds both paths and both first lines.
-- Tokens are kept per blob for the run of the program.
+- Tokens are kept per language and blob for the run of the program.
 
 ## Consequences
 
-- Measured: Hadoop at head takes 2.5 seconds to tokenise 8,172 files and 1.2 seconds to search.
-  Checked against a search over every window of 120 tokens on Artemis at head: no pair missed.
+- Measured with cold token caches at Hadoop head: 2.80 seconds to read and tokenize 8,172 files
+  (5,639,616 tokens), and 0.81 seconds to search.
 - Renamed variants of a block are not found. That is a limit of the method, stated in the
   module text.
 - A block with hundreds of copies (the protobuf wrappers of Hadoop) shows as a chain of pairs,
