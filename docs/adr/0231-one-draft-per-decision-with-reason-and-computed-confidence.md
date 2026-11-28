@@ -17,7 +17,8 @@ Accepted. Refines 0120 and 0186.
 - The pack also holds the pull request and issue notes the changes link, with title, text and labels, cut like every pack entry. At most 8 issues.
 - `confidence` of the note is computed: 0.4 for a draft that passed the checks, plus 0.3 for a stated reason, plus 0.2 for two cited changes or more, plus 0.1 for a cited drift item.
 - After the second answer the entries that pass are written and the others are recorded as refused.
-- The thinker has version 2.0.0, so every changepoint is asked again once.
+- For a note of kind `adr` the text of the pull requests, issues and changes of its pack vouches for names (`pack_refs(..., change_text_names=True)`). This refines 0180 for decisions only: on Artemis two drafts were refused for naming `WebSocket` and `PrimeNG`, which stand in the pull request texts they were written from. Commit bodies still vouch for nothing, and topics keep the strict rule.
+- The thinker has version 2.1.0, so every changepoint is asked again once.
 - The token budget of the thinker is 800,000. With the pull request texts one changepoint of Artemis takes about 65,000 tokens, and the earlier 200,000 ended the run before a single change was asked about.
 
 ## Consequences
@@ -25,6 +26,7 @@ Accepted. Refines 0120 and 0186.
 - The id of a draft no longer changes when a new snapshot moves the median of the changepoints.
 - A draft can be older than the end of its window. `classify.drift` counts it as in force from its merge date on.
 - The kind `adr` checks `reason` and `alternatives` like the other text fields, and `reason_sources` like `sources`.
+- A draft can name a class that only the author of a pull request mentioned and that the code no longer has.
 
 ## Alternatives rejected
 - Group the changes of a window by shared modules first and ask once per group: more calls, and large refactorings share most modules.

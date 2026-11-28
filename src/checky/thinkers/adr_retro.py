@@ -39,7 +39,7 @@ import re
 from functools import partial
 from typing import Any
 
-from checky.board.gate import check_code_mentions, check_references
+from checky.board.gate import check_code_mentions, check_references, pack_refs
 from checky.board.model import Note, content_hash, subject
 from checky.llm.gateway import ModelRefused
 from checky.reviews import ACCEPTING
@@ -95,9 +95,9 @@ Rules. A program checks them, and an answer that breaks one is discarded:
 - Pull requests and issues: cite only numbers from "pull_requests" and "issues" in the request. Write a pull
   request as "PR #123" and an issue as "issue #123". A number that stands in a title is no pull request of its
   own. When both lists are empty, cite no number.
-- Names: name only modules, files and classes that occur in the pack, spelled exactly as there. Back-ticks
-  are only for such a name, and only when it stands in a changepoint, a difference or the title of a change.
-  Put nothing else in back-ticks. Cite no commit hash that is not in the pack.
+- Names: name only modules, files, classes and libraries that occur in the pack, spelled exactly as there.
+  Back-ticks are only for such a name. Put nothing else in back-ticks. Cite no commit hash that is not in
+  the pack.
 - Numbers: copy measurements from the pack as they stand. Do not compute new ones.
 - "sources" lists the ids of the pack notes the entry rests on. When the pack holds changes, every entry cites
   at least one note of kind "change", and no two entries start from the same change."""
@@ -176,7 +176,8 @@ def decision_problem(pack: list[Note], entry: dict[str, Any]) -> str | None:
         if wrong:
             return f"note {wrong[0]} in \"reason_sources\" is no change, pull request or issue, so it states no reason"
     texts = [str(entry.get(field) or "") for field in TEXT_FIELDS]
-    return check_references(texts, pack) or check_code_mentions(texts, pack)
+    refs = pack_refs(pack, change_text_names=True)  # as the gate checks a decision: PR and issue texts count
+    return check_references(texts, refs) or check_code_mentions(texts, refs)
 
 
 def accepted(pack: list[Note], answer: dict[str, Any]) -> tuple[list[dict[str, Any]], list[tuple[str, str]]]:
@@ -292,7 +293,7 @@ def _fake(anchor: Note, changes: list[Note]) -> dict[str, Any]:
 
 class AdrRetro(Thinker):
     id = "adr.retro"
-    version = "2.0.0"
+    version = "2.1.0"
     type = "llm"
     level = 3
     stage = 3

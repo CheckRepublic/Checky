@@ -355,3 +355,35 @@ def test_a_rejected_draft_is_not_written_and_a_withdrawn_verdict_brings_it_back(
     run_thinkers(shop_config, board, [*thinkers, Reviews(*no, back), AdrRetro()], gateway)
     assert sorted(drafts(board)) == [FIRST, SECOND] and gateway.count("adr.retro") == 3  # kept, not asked
     assert drafts(board)[FIRST].id == before[FIRST].id
+
+
+def test_a_draft_may_name_what_the_pull_request_text_names_and_nothing_else(shop_config, board, monkeypatch):
+    pull = {**model_stubs.DECISION_PULL, "body": model_stubs.DECISION_PULL["body"] + " The OrderEventBus replaces RestClient calls."}
+    monkeypatch.setattr(model_stubs, "DECISION_PULL", pull)
+
+    def answer(purpose, text, data):
+        if "Your previous answer was refused" in text:
+            return edit(data, decision="The changes suggest that the team decided to send orders through the OrderEventBus.")
+        return edit(data, decision="The changes suggest that the team decided to use the OrderEventBus and a GhostBroker.")
+
+    gateway = Gateway(answer=answer)
+    run_thinkers(shop_config, board, [Changes(decision=True), AdrRetro()], gateway)
+    # the name from the pull request text passes, also at the gate. The made-up one costs a second request.
+    assert gateway.count("adr.retro") == 2 and "names GhostBroker" in gateway.calls[1]["text"]
+    (draft,) = board.notes("adr")
+    assert "OrderEventBus" in draft.payload["decision"] and rejections(board) == []
+
+
+def test_only_for_a_decision_the_text_of_a_pull_request_vouches_for_a_name():
+    from checky.board.gate import pack_refs
+    from checky.board.model import Note
+
+    pull = Note(kind="github.pull_request", summary="Pull request #30.", subject=[subject("pr", "30")],
+                payload={"number": 30, "title": "Migrate", "body": "The OrderEventBus replaces direct calls."},
+                valid_from="2026-01-05T10:00:00Z")
+    commit = Note(kind="git.commit", summary="Commit abc.", subject=[subject("commit", "a" * 40)],
+                  payload={"sha": "a" * 40, "subject": "Migrate", "body": "Adds the LegacyBridge."},
+                  valid_from="2026-01-05T10:00:00Z")
+    strict, decision = pack_refs([pull, commit]), pack_refs([pull, commit], change_text_names=True)
+    assert "OrderEventBus" not in strict.names and "OrderEventBus" in decision.names
+    assert "LegacyBridge" not in decision.names  # the body of a commit vouches for nothing
