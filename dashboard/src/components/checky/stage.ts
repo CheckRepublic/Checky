@@ -15,7 +15,7 @@ export const EDGE = 8;
 export const BOX_SELECTOR = "[data-checky-box], [data-checky-target]";
 /**
  * One cycle of a drawing. After it a strong drawing gives way to the drawing he rests in (restingMood),
- * which loops. Only without motion does he show a still copy (docs/adr/0304).
+ * which loops. Only without motion does he show a still copy (docs/adr/0306).
  */
 export const CYCLE_MS = 2400;
 /** The farthest he strolls right of his seat in the bar, and the least room for a stroll. */
@@ -245,7 +245,7 @@ export function createStage() {
   let cycleOf = "";
 
   /**
-   * His small actions of his own (docs/adr/0304). They never move the anchor: a stroll only shifts him
+   * His small actions of his own (docs/adr/0306). They never move the anchor: a stroll only shifts him
    * right of his seat, a look only changes the drawing and the side he faces.
    */
   let strollX = 0;
@@ -564,7 +564,7 @@ export function createStage() {
     if (parts && parts.body.dataset.effect !== "wiggle") delete parts.body.dataset.effect;
   }
 
-  // ---- his own small actions (docs/adr/0304) -----------------------------------------------------
+  // ---- his own small actions (docs/adr/0306) -----------------------------------------------------
 
   /** He stands in his seat in the bar: the only spot where he strolls. */
   function inSeat(): boolean {

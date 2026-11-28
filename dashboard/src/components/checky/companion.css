@@ -184,7 +184,7 @@ html[data-checky="on"] [data-checky-perch]:not([data-checky-extra]) img {
   animation: checky-squash 300ms ease-out;
 }
 
-/* He shifts his weight from one foot to the other: a small action of his own (docs/adr/0304). */
+/* He shifts his weight from one foot to the other: a small action of his own (docs/adr/0306). */
 .checky-body[data-effect="sway"] {
   transform-origin: 50% 92%;
   animation: checky-sway 1400ms ease-in-out;

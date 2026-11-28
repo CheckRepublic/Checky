@@ -114,7 +114,7 @@ export interface CheckyApi {
   pressing(): boolean;
 
   /**
-   * Whether he is free for a small action of his own (docs/adr/0304), and which: "seat" (he may stroll in
+   * Whether he is free for a small action of his own (docs/adr/0306), and which: "seat" (he may stroll in
    * the bar), "spot" (he stays on his spot), "small" (a phone: looks only). null while anything real
    * happens (a walk, a press, a drag, a bubble, a question, the tour, the spotlight) and without motion.
    */

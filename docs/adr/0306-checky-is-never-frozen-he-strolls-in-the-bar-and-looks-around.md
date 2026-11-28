@@ -1,4 +1,4 @@
-# 0304. Checky is never frozen: he strolls in the bar and looks around
+# 0306. Checky is never frozen: he strolls in the bar and looks around
 
 ## Status
 

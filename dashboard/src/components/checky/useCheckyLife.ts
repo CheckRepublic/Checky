@@ -23,7 +23,7 @@ const HOVER_GAP_MS = 20_000;
 const LINE_MS = 3_500;
 /** One cycle of a drawing, plus a margin so the companion has ended its own `once` before. */
 const CYCLE_MS = 2_400 + 100;
-/** A small action of his own comes every 3 to 7 s while nothing real happens (docs/adr/0304). */
+/** A small action of his own comes every 3 to 7 s while nothing real happens (docs/adr/0306). */
 const ACT_MIN_MS = 3_000;
 const ACT_MAX_MS = 7_000;
 /** A stroll goes 60 to 120 px right of his seat, as far as the bar is free. */
