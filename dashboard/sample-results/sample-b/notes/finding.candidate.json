@@ -58,6 +58,99 @@
   },
   {
    "confidence": 1,
+   "finding_key": "thin_review:exam",
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_5b930de4c1dacc84",
+   "kind": "finding.candidate",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "action": "Read the largest of these pull requests after the fact, starting with #431 (431 lines added to exam), or require a second approval for changes to exam.",
+    "analysis_status": "analysed",
+    "category": "change_risk",
+    "details": {
+     "pull_requests": [
+      431,
+      439,
+      447,
+      452,
+      418,
+      456,
+      423,
+      460,
+      427,
+      463,
+      434,
+      466,
+      442,
+      469,
+      444,
+      472,
+      449,
+      475,
+      454,
+      478
+     ]
+    },
+    "detector": "thin_review",
+    "files": [
+     "src/main/java/campus/exam/service/ExamSessionService.java",
+     "src/main/java/campus/exam/service/ExamSubmissionService.java"
+    ],
+    "graph_selectors": [],
+    "impact": "1,840 lines that at most one person approved and that drew 3 inline review comments in all landed in exam, which 3 of the 8 other modules depend on. A mistake in them can reach those 3 modules, and the review record shows next to no discussion of them.",
+    "locations": [
+     {
+      "end": 9,
+      "path": "src/main/java/campus/exam/service/ExamSessionService.java",
+      "role": "took 1,105 of these lines",
+      "start": 1
+     },
+     {
+      "end": 4,
+      "path": "src/main/java/campus/exam/service/ExamSubmissionService.java",
+      "role": "took 735 of these lines",
+      "start": 1
+     }
+    ],
+    "measures": {
+     "added_lines": 2710,
+     "fan_in": 3,
+     "fan_in_rank": 3,
+     "modules": 9,
+     "reach_percentile": 0.625,
+     "review_comments": 3,
+     "self_merged": 8,
+     "thin_lines": 1840,
+     "thin_pull_requests": 23,
+     "thin_share": 0.679,
+     "window_from": "2025-11-20T15:20:00Z",
+     "window_to": "2026-11-20T15:20:00Z",
+     "without_approval": 6
+    },
+    "modules": [
+     "exam"
+    ],
+    "title": "exam took 1,840 lines through 23 thinly reviewed pull requests"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "exam took 1,840 lines through 23 thinly reviewed pull requests in the 365 days up to 2026-11-20. That is 68% of the 2,710 lines added to exam by pull requests with a review record in that time. Of these pull requests 6 had no approval and 8 were merged by the author; together they drew 3 review comments. exam ranks 3 of 9 modules by fan-in (modules that depend on it). Thinly reviewed means at most 1 approval and at most 0.25 review comments per 100 changed lines, on a pull request of at least 50 changed lines.",
+   "thinker": "detector.review",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
    "finding_key": "hotspot:ExamSessionService",
    "frame": "snap:e7a3d05c9b1f",
    "has_attachment": false,

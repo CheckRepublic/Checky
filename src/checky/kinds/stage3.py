@@ -80,6 +80,54 @@ register(
 )
 
 
+class ChangeReview(Payload):
+    """How a change that came from a pull request was reviewed (review.depth, docs/adr/0281).
+
+    A lone commit and a pull request without a row in ``reviews.jsonl`` get no note: no review record is
+    not the same as no review. Counts are of people, see github.review.
+    changed_lines: additions and deletions GitHub reports (lines_source "github"), else the sum of the commit
+    numstat (lines_source "git"). comments_per_100_lines: review comments per 100 changed lines, None for 0 lines.
+    minutes_to_merge: from opening to merging, None when the opening time is not known.
+    thin: the rule of review.depth with the thresholds review_thin_* of config/ranking.yaml. Always false for a
+    pull request opened by a bot (bot true): views and the report leave those out.
+    module_added / file_added: lines added to production files per module and per path, from the commit numstat
+    (at most 300 files per commit).
+    """
+
+    change_id: str
+    pr_number: int
+    title: str = ""  # of the change, so a view can name the pull request without the change note
+    merged_at: str
+    opened_at: str | None = None
+    author: str = ""
+    merged_by: str | None = None
+    bot: bool = False
+    self_merge: bool = False
+    approvals: int = 0
+    changes_requested: int = 0
+    reviewers: int = 0
+    review_comments: int = 0
+    review_threads: int = 0
+    conversation_comments: int = 0
+    changed_lines: int = 0
+    lines_source: str = "github"  # github | git
+    comments_per_100_lines: float | None = None
+    minutes_to_merge: int | None = None
+    thin: bool = False
+    reviews_complete: bool = True
+    modules: list[str] = Field(default_factory=list)
+    module_added: dict[str, int] = Field(default_factory=dict)
+    file_added: dict[str, int] = Field(default_factory=dict)
+
+
+register(
+    KindSpec(
+        "change.review", (1,), "event", ChangeReview, 3, "How one change from a pull request was reviewed.",
+        half_life_days=365, export=False,
+    )
+)
+
+
 class DriftItem(Payload):
     """One difference between two snapshots (the pair frame). A measurement, not a judgment.
 

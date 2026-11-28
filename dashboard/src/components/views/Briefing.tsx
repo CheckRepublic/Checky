@@ -51,6 +51,7 @@ const DETECTOR_NOUN: Record<string, [string, string]> = {
   oversized_component: ["oversized component", "oversized components"],
   rule_violation: ["rule violation", "rule violations"],
   scanner: ["scanner finding", "scanner findings"],
+  thin_review: ["thinly reviewed module", "thinly reviewed modules"],
   unstable_dependency: ["unstable dependency", "unstable dependencies"],
   untested_hotspot: ["untested hotspot", "untested hotspots"],
 };
@@ -171,7 +172,7 @@ function FixFirstCard({
               </section>
               <section className="flex min-w-0 flex-col gap-2">
                 <h4 className="text-[13px] font-semibold">Measured</h4>
-                <Measures measures={finding.measures} limit={6} />
+                <Measures measures={finding.measures} detector={finding.detector} limit={6} />
                 {finding.candidate ? (
                   <NoteLink repo={repo} id={finding.candidate.id} className="w-fit text-xs text-primary no-underline hover:underline">
                     Measurement note

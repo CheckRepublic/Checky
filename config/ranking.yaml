@@ -12,6 +12,7 @@ severity:            # per detector, 0..1
   unstable_dependency: 0.5
   new_usage: 0.5
   scanner: 0.5
+  thin_review: 0.5
   oversized_component: 0.4
   duplicates: 0.4
   knowledge_island: 0.4
@@ -50,6 +51,17 @@ thresholds:
   changepoint_min_steps: 4             # fewer steps: no median, the key comparison is the changepoint
   changepoint_min_factor: 2            # score of a step against the median score of all steps
   changepoint_top: 3                   # at most this many changepoints
+  # review depth (review.depth, detector.review, cohort.ai). A pull request is thinly reviewed when it changed at
+  # least review_thin_min_lines lines, at most review_thin_max_approvals people approved it, and it drew at most
+  # review_thin_max_comments_per_100 inline review comments per 100 changed lines (docs/adr/0281)
+  review_thin_min_lines: 50
+  review_thin_max_approvals: 1
+  review_thin_max_comments_per_100: 0.25
+  # detector.review: thinly reviewed lines of the days before the snapshot, per module
+  review_thin_window_days: 365
+  review_thin_reach_percentile: 0.8    # only a module at or above this percentile of the module fan-in
+  review_thin_min_module_lines: 500    # lines added to its production files by thinly reviewed pull requests
+  review_thin_min_share: 0.5           # share of the lines added there by pull requests with a review record
 
 # Briefing: mood of the mascot, module lights and trend. Fixed functions of the notes, no model.
 briefing:

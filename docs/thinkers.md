@@ -100,6 +100,10 @@ A new source of events needs no change to the runner (`docs/adr/0242`):
    thinker that reads the kind.
 4. A missing file is no error: the feeder logs it and emits nothing.
 
+`feed.review` (`reviews.jsonl`, kind `github.review`) is one such feeder next to `feed.github`. It has a file of
+its own because the notes of `feed.github` feed model thinkers: a new field there would run them again
+(`docs/adr/0280`).
+
 ## Subjects
 
 | type | ref |

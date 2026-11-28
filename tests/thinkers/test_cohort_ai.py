@@ -9,7 +9,9 @@ from checky.runner.runner import Runner
 from checky.thinkers.api_surface import ApiSurface
 from checky.thinkers.cohort_ai import CohortAi
 from checky.thinkers.detector_untested import DetectorUntested
+from checky.thinkers.feed_review import FeedReview
 from checky.thinkers.import_scan import ImportScan
+from checky.thinkers.review_depth import ReviewDepth
 from checky.thinkers.signal_ai_marker import SignalAiMarker
 from checky.thinkers.test_map import TestMap
 from tests.thinkers.test_api_surface_routes import FixtureSpec
@@ -104,6 +106,10 @@ def test_reports_shop_periods_cohorts_and_metric_sources(shop_config, board, tmp
                            "first_change": "2025-08-04T10:00:00Z", "last_change": "2026-06-01T10:00:00Z"}
     assert any("not adjusted for time" in text for text in note.payload["caveats"])
     assert "4 changes" in note.summary and "9 had no visible marker" in note.summary
+    # no review notes: the report has the keys and the text of before
+    assert set(note.payload["cohorts"]) == {"marked", "unmarked", "unmarked_same_period"} and "review" not in note.payload
+    assert note.summary == "After the cutoff, 4 changes had a visible AI marker and 9 had no visible marker."
+    assert len(note.payload["caveats"]) == 8
     assert any("fewer than 30" in text for text in note.payload["caveats"])
     sources = [board.get(r.dst) for r in board.outgoing(note.id, "derived_from")]
     assert len(sources) == 12
@@ -117,6 +123,46 @@ def test_reports_shop_periods_cohorts_and_metric_sources(shop_config, board, tmp
             assert [n.id for n in board.notes(kind)] == [n.id for n in replay.notes(kind)]
     finally:
         replay.close()
+
+
+def test_review_cohorts_and_quarters(shop_config, board):
+    """Thinly reviewed against reviewed changes after the cutoff, on the base of changes with a review record."""
+    run(shop_config, board, FixtureSnapshots(), FixtureSymbols(), FixtureCommits(), FixtureChanges(), HotspotMetrics(),
+        StructureMetrics(), FeedReview(), ReviewDepth(), CohortAi())
+    note, = board.notes("cohort.report")
+    cohorts, review = note.payload["cohorts"], note.payload["review"]
+    assert cohorts["thin_review"] == {"n": 5, "base": 12, "share": 5 / 12, "median_files_per_change": 3,
+                                      "share_multi_module": 1, "share_hotspot": 1, "rework_share": 0,
+                                      "rework_eligible": 5, "first_change": "2025-06-16T10:00:00Z",
+                                      "last_change": "2026-04-06T10:00:00Z"}
+    assert cohorts["reviewed"]["n"] == 7 and cohorts["reviewed"]["base"] == 12
+    assert cohorts["reviewed"]["first_change"] == "2025-04-07T10:00:00Z"
+    assert cohorts["reviewed"]["last_change"] == "2026-10-05T10:00:00Z"
+    assert cohorts["marked"]["n"] + cohorts["unmarked"]["n"] == 13  # the marker groups are unchanged
+    # #20 is not in the cache: it has no record and is in neither review group
+    assert review["coverage"] == {"changes": 13, "pull_request_changes": 13, "with_record": 12, "bot_pull_requests": 0,
+                                  "base": 12, "share_with_record": 12 / 13}
+    assert review["rule"] == {"min_lines": 20, "max_approvals": 1, "max_comments_per_100_lines": 0.25}
+
+    quarters = {q["quarter"]: q for q in review["quarters"]}
+    assert list(quarters)[0] == "2024-Q1" and list(quarters)[-1] == "2026-Q4" and len(quarters) == 12
+    assert quarters["2025-Q2"] == {
+        "quarter": "2025-Q2", "from": "2025-04-01T00:00:00Z", "to": "2025-07-01T00:00:00Z", "partial": False,
+        "changes": 3, "with_record": 3, "bot_pull_requests": 0, "merged_pull_requests": 3, "changed_lines": 75,
+        "review_comments": 9, "review_comments_per_100_lines": 12, "median_minutes_to_merge": 90,
+        "share_thin": 1 / 3, "share_self_merged": 0, "share_without_approval": 0}
+    q3 = quarters["2026-Q3"]
+    assert (q3["changes"], q3["with_record"], q3["changed_lines"], q3["share_self_merged"]) == (3, 2, 211, 0.5)
+    last = quarters["2026-Q4"]
+    assert last["partial"] and last["to"] == "2026-10-05T10:00:00Z" and last["merged_pull_requests"] == 1
+    assert quarters["2024-Q1"]["merged_pull_requests"] == 0 and quarters["2024-Q1"]["share_thin"] is None
+
+    caveats = note.payload["caveats"]
+    assert "Review measures describe the review activity GitHub recorded, not what caused it and not its quality." in caveats
+    assert any(c.startswith("Inline review comments are not the only form of review") for c in caveats)
+    assert any(c.startswith("12 of the 13 changes after the cutoff have a review record.") for c in caveats)
+    assert "The last quarter ends at the later snapshot and is partial." in caveats
+    assert note.summary.endswith(" 5 of the 12 changes with a review record were thinly reviewed.")
 
 
 def test_detector_coverage_changes_when_the_writer_finishes_without_findings(shop_config, board):
@@ -274,6 +320,7 @@ def test_the_detector_table_names_what_the_detectors_write():
 
     files = {"detector.structure": "detector_structure.py", "detector.change": "detector_change.py",
              "detector.duplicates": "detector_duplicates.py", "detector.rules": "detector_rules.py",
+             "detector.review": "detector_review.py",
              "detector.untested": "detector_untested.py", "import.scan": "import_scan.py"}
     folder = Path(__file__).parents[2] / "src" / "checky" / "thinkers"
     for thinker, name in files.items():

@@ -21,21 +21,25 @@ import { TraceChain } from "@/components/TraceChain";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
-import { formatMeasure, isStructured, measureLabel } from "@/components/views/Measures";
+import { ThinkerTypeChip } from "@/components/ThinkerChip";
+import { formatMeasure, isStructured, measureRows } from "@/components/views/Measures";
 import { MiniGraph } from "@/components/views/MiniGraph";
 import { ModelBlock } from "@/components/views/ModelBlock";
 import { ScoreFactors } from "@/components/views/ScoreFactors";
-import { getManifest, getNoteIndex, getRelations, traceChain, traceDependents } from "@/lib/board";
+import { getManifest, getNoteIndex, getNotes, getRelations, traceChain, traceDependents } from "@/lib/board";
 import { FACTORS, getFinding, getFindings } from "@/lib/findings";
 import { githubUrl, lineRange, thinkerTypes } from "@/lib/format";
 import { fileUrl, getModuleGraph, parseSelector } from "@/lib/graph";
 import { RELATION_LABEL } from "@/lib/levels";
 import { findingsHref, mapHref, moduleHref } from "@/lib/links";
 import { CodeSpans } from "@/components/CodeSpans";
+import { readReview } from "@/lib/review";
 import { pickSnapshot } from "@/lib/snapshots";
+import { rec } from "@/lib/payload";
 import type { Note, Relation } from "@/lib/types";
 
 import { Judgment, judgmentParts, verdictChip } from "./Judgment";
+import { PullRequests, reviewEvidence } from "./PullRequests";
 import { Triage } from "./Triage";
 
 type Props = PageProps<"/[repo]/findings/[id]">;
@@ -46,8 +50,8 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   return { title: finding ? `Finding: ${finding.title}` : "Finding" };
 }
 
-/** Kinds that count as "related": decisions, rules, drift and the notes that group findings. */
-const RELATED_KINDS = new Set(["rule", "adr", "drift.item", "drift.verdict", "drift.changepoint", "topic", "change", "git.commit", "github.pull_request", "github.issue"]);
+/** Kinds that count as "related": decisions, rules, drift, the notes that group findings, and changes with their review. */
+const RELATED_KINDS = new Set(["rule", "adr", "drift.item", "drift.verdict", "drift.changepoint", "topic", "change", "change.review", "git.commit", "github.pull_request", "github.issue"]);
 
 interface Related {
   note: Note;
@@ -96,11 +100,12 @@ export default async function FindingPage(props: Props) {
   const anchor = (finding.ranked ?? finding.candidate)!;
   const [manifest, index, relations] = await Promise.all([getManifest(repo), getNoteIndex(repo), getRelations(repo)]);
   const snapshot = manifest?.snapshots.find((entry) => entry.frame === finding.frame) ?? null;
-  const [graph, inSnapshot, sources, dependents] = await Promise.all([
+  const [graph, inSnapshot, sources, dependents, reports] = await Promise.all([
     snapshot ? getModuleGraph(repo, snapshot.label) : Promise.resolve(null),
     snapshot ? getFindings(repo, snapshot.label) : Promise.resolve(null),
     traceChain(repo, anchor.id),
     traceDependents(repo, anchor.id),
+    getNotes(repo, "cohort.report"),
   ]);
   const types = thinkerTypes(manifest);
   const github = manifest?.github;
@@ -175,6 +180,14 @@ export default async function FindingPage(props: Props) {
     }
     observations.sort((a, b) => (a.locator?.path ?? "").localeCompare(b.locator?.path ?? "") || a.id.localeCompare(b.id));
   }
+  // Pull requests: the review notes the candidate cites, in the order the detector weighed them.
+  const reviewNotes: Note[] = [];
+  if (finding.candidate) {
+    for (const relation of relations.outgoing(finding.candidate.id)) {
+      const target = index.get(relation.to);
+      if (relation.type === "evidence" && target?.kind === "change.review" && !reviewNotes.some((note) => note.id === target.id)) reviewNotes.push(target);
+    }
+  }
   const rawDetails = finding.candidate?.payload.details;
   // Measured values that are a table of their own (the thinnest links of a file cycle) are drawn with the details.
   const details: Record<string, unknown> = {
@@ -234,11 +247,18 @@ export default async function FindingPage(props: Props) {
   const present = FACTORS.filter((factor) => typeof finding.factors[factor] === "number");
   const claim = judgmentParts(finding).find((part) => part.label === "Claim");
 
-  const measureRows = Object.entries(finding.measures).filter(([, value]) => !isStructured(value));
-  const measureColumns: Column<[string, unknown]>[] = [
-    { id: "name", header: "Measure", cell: ([key]) => measureLabel(key) },
-    { id: "value", header: "Value", numeric: true, cell: ([, value]) => formatMeasure(value) },
+  const measureList = measureRows(Object.fromEntries(Object.entries(finding.measures).filter(([, value]) => !isStructured(value))), finding.detector);
+  const measureColumns: Column<(typeof measureList)[number]>[] = [
+    { id: "name", header: "Measure", cell: (row) => row.label },
+    { id: "value", header: "Value", numeric: true, cell: (row) => row.value },
   ];
+  // The risk and the next step a detector states itself, without a model (detector.review writes them).
+  const stated = [
+    { label: "Why it matters", value: text(finding.candidate?.payload.impact) },
+    { label: "What to do", value: text(finding.candidate?.payload.action) },
+  ].filter((part) => part.value.length > 0);
+  const orderedReviews = reviewEvidence(reviewNotes, rec(finding.candidate?.payload.details).pull_requests, finding.modules[0]);
+  const trendHref = reports.some((note) => readReview(note.payload) !== null) ? `/${repo}/bonus#review` : null;
   const metricColumns: Column<Note>[] = [
     { id: "metric", header: "Metric", nowrap: true, cell: (row) => <span className="font-mono text-[13px]">{text(row.payload.metric)}</span> },
     {
@@ -378,7 +398,7 @@ export default async function FindingPage(props: Props) {
       text: !graph ? "The export holds no dependency graph for the snapshot of this finding." : "This finding names no module, so there is no part of the graph to show.",
     });
   }
-  if (relatedList.length === 0) absent.push({ id: "related", text: "No decision, rule or drift note is tied to this finding." });
+  if (relatedList.length === 0) absent.push({ id: "related", text: "No decision, rule, drift or change note is tied to this finding." });
 
   const statementPanel = (
     <Panel
@@ -405,6 +425,20 @@ export default async function FindingPage(props: Props) {
         </span>
       </div>
       <p className="text-[15px] leading-relaxed">{(finding.candidate ?? finding.detailOmitted ?? anchor).summary}</p>
+      {stated.length > 0 ? (
+        <div className="flex min-w-0 flex-col gap-2 rounded-lg bg-muted px-3.5 py-2.5">
+          <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+            <ThinkerTypeChip type="deterministic" />
+            <span className="text-xs text-muted-foreground">stated by the detector from its measures, no model</span>
+          </span>
+          {stated.map((part) => (
+            <div key={part.label} className="flex flex-col gap-0.5">
+              <span className="text-sm font-semibold">{part.label}</span>
+              <p className="text-[14px] leading-relaxed [overflow-wrap:anywhere]">{part.value}</p>
+            </div>
+          ))}
+        </div>
+      ) : null}
       {finding.notAnalysed ? (
         <p className="text-[13px] text-muted-foreground">Nothing was analysed, so this entry has no score and no place in the order.</p>
       ) : present.length > 0 ? (
@@ -475,8 +509,8 @@ export default async function FindingPage(props: Props) {
       ) : null}
       <DataTable
         columns={measureColumns}
-        rows={measureRows}
-        rowKey={([key]) => key}
+        rows={measureList}
+        rowKey={(row) => row.key}
         empty={finding.detailOmitted ? "The measured values of this finding are not in the export." : "The candidate carries no measured value."}
       />
       <div className="flex flex-col gap-3 border-t px-5 py-4">
@@ -676,7 +710,7 @@ export default async function FindingPage(props: Props) {
 
   const relatedPanel =
     relatedList.length > 0 ? (
-      <Panel title="Related" description="Decisions, rules and drift tied to this finding">
+      <Panel title="Related" description="Decisions, rules, drift and changes tied to this finding">
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,380px),1fr))] items-start gap-3">
           {relatedList.map((entry) => (
             <NoteCard
@@ -705,6 +739,16 @@ export default async function FindingPage(props: Props) {
         <PageGrid>
           {statementPanel}
           {measurementPanel}
+          {orderedReviews.length > 0 ? (
+            <PullRequests
+              repo={repo}
+              github={github}
+              reviews={orderedReviews}
+              total={finding.detector === "thin_review" && typeof finding.measures.thin_pull_requests === "number" ? finding.measures.thin_pull_requests : null}
+              module={finding.detector === "thin_review" ? finding.modules[0] : undefined}
+              trendHref={trendHref}
+            />
+          ) : null}
         </PageGrid>
       ),
     },

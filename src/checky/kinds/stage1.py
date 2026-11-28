@@ -91,6 +91,46 @@ register(
 )
 
 
+class PullReview(Payload):
+    """How one merged pull request was reviewed, from the GraphQL API (``reviews.jsonl``, docs/adr/0280).
+
+    People only: a bot is no reviewer, its inline comments are in bot_review_comments. The author's own replies
+    in review threads are not counted. approvals and changes_requested count the latest approving or requesting
+    review of each person. review_comments counts the inline comments of the latest 50 reviews:
+    reviews_complete is false when there were more. comments counts the conversation, bots included.
+    """
+
+    number: int
+    author: str = ""
+    author_type: str = "User"  # User | Bot
+    merged_by: str | None = None
+    merged_by_type: str | None = None  # User | Bot, None when unknown
+    created_at: str = ""
+    merged_at: str | None = None
+    additions: int = 0  # the whole pull request, tests and generated files included
+    deletions: int = 0
+    changed_files: int = 0
+    approvals: int = 0
+    approvers: list[str] = Field(default_factory=list)
+    changes_requested: int = 0
+    reviewers: list[str] = Field(default_factory=list)  # logins with a review, an approval or a change request
+    review_comments: int = 0
+    bot_review_comments: int = 0
+    review_threads: int = 0
+    comments: int = 0
+    reviews: int = 0
+    reviews_complete: bool = True
+    url: str = ""
+
+
+register(
+    KindSpec(
+        "github.review", (0,), "event", PullReview, 1, "How one merged pull request was reviewed.",
+        half_life_days=365, needs_locator=True, export=False,
+    )
+)
+
+
 class ModuleMap(Payload):
     """How files map to modules. Hand-written per repo, see config/repos/*.yaml."""
 

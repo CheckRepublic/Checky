@@ -17,7 +17,7 @@ The GitHub command line tool `gh` is optional: `checky fetch` uses its login whe
 
 ```sh
 uv sync
-uv run checky catalog    # the 34 thinkers in run order, and a check that the note kinds form no cycle
+uv run checky catalog    # the 37 thinkers in run order, and a check that the note kinds form no cycle
 uv run pytest            # builds a small example repository and runs every thinker on it, no network, no model
 ```
 
@@ -30,11 +30,14 @@ export CHECKY_DATA=~/checky-data
 git clone https://github.com/ls1intum/Artemis.git $CHECKY_DATA/repos/artemis
 git clone https://github.com/apache/kafka.git $CHECKY_DATA/repos/kafka
 git clone https://github.com/apache/hadoop.git $CHECKY_DATA/repos/hadoop
-uv run checky fetch kafka    # pull requests, issues, CI runs, releases, deployments -> $CHECKY_DATA/github-cache/kafka
+uv run checky fetch kafka    # pull requests, issues, CI runs, releases, deployments, reviews -> $CHECKY_DATA/github-cache/kafka
 ```
 
 `fetch` sends only the public repository name to the GitHub API. Without `gh` and without `GITHUB_TOKEN` the
 anonymous rate limit stops it early. A run without the cache works: changes then come from the commit messages.
+The reviews of merged pull requests (`reviews.jsonl`) come from the GraphQL API, which needs a login: without one
+they are "not available" and the review views stay empty. On Kafka they take about 15 minutes and 171 of the 5000
+GraphQL points per hour ([ADR 0280](docs/adr/0280-reviews-come-from-the-graphql-api-into-a-file-and-a-feeder-of-their-own.md)).
 
 ## Run an analysis
 
@@ -78,7 +81,7 @@ uv run checky watch kafka --fetch-interval 120   # `git fetch` every two minutes
 ([ADR 0238](docs/adr/0238-checky-watch-is-checky-run-in-a-loop.md)). A round runs every thinker that has new
 input and writes the export when something changed. The sources are fetched at the start and then at most
 once per interval: `git fetch` on the clone every `--fetch-interval` seconds, `checky fetch` every
-`--github-interval` seconds, both 3600 by default
+`--github-interval` seconds, both 3600 by default, and the reviews every `--review-interval` seconds (one day)
 ([ADR 0239](docs/adr/0239-the-sources-are-fetched-at-most-once-per-fetch-interval.md)). A new commit on the
 default branch gives a new `head` snapshot, and every model thinker asks again for it (about 0.25 USD per
 repository in the three analyses here), so set `CHECKY_BUDGET_ANTHROPIC_PER_DAY_USD` for a long run. A clone that is
@@ -221,6 +224,15 @@ A change without a visible marker may still involve an AI tool.
 Each group shows its observed dates. The same-period comparison uses the date range of the group
 with a visible AI marker. The 14-day rework share counts only changes with 14 days of follow-up by
 the later snapshot. These measures describe observed differences. They establish no cause.
+
+A third comparison needs no marker: thinly reviewed changes after the cutoff against reviewed ones. A pull request
+is thinly reviewed when it changed at least 50 lines, at most one person approved it and it drew at most one
+inline review comment per 400 changed lines (`review_thin_*` in `config/ranking.yaml`). Only changes with a review
+record count: a lone commit or a pull request missing from the cache is in neither group. A series per quarter
+shows merged pull requests, changed lines and review comments since `history_since`. The finding `thin_review`
+names a module with high fan-in that took many such lines in the year before a snapshot
+([ADR 0281](docs/adr/0281-thinly-reviewed-lines-are-placed-per-module-by-fan-in.md),
+[ADR 0282](docs/adr/0282-the-bonus-report-compares-thinly-reviewed-changes-and-shows-review-per-quarter.md)).
 
 ## Add a repository
 
