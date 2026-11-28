@@ -1,6 +1,6 @@
 import "server-only";
 
-import { getManifest, getNoteIndex } from "./board";
+import { detectorCap, getManifest, getNoteIndex } from "./board";
 import { pickSnapshot } from "./snapshots";
 import type { Manifest, Note, Snapshot } from "./types";
 
@@ -230,12 +230,15 @@ const writerOf = (finding: Finding): string => (finding.candidate ?? finding.det
  * is absent: they only say "not analysed", or they wrote as many findings as the cap allows, so a weaker one
  * may have been dropped. Without a stated cap no detector counts as complete.
  */
-function keysOf(findings: SnapshotFindings, cap: number | null): { keys: Set<string>; unchecked: Set<string> } {
+function keysOf(findings: SnapshotFindings, manifest: Manifest): { keys: Set<string>; unchecked: Set<string> } {
   const all = [...findings.ranked, ...findings.unranked, ...findings.notAnalysed];
   const unchecked = new Set(findings.notAnalysed.map((finding) => finding.detector));
   const written = new Map<string, number>();
   for (const finding of all) written.set(finding.detector, (written.get(finding.detector) ?? 0) + 1);
-  for (const [detector, count] of written) if (cap === null || count >= cap) unchecked.add(detector);
+  for (const [detector, count] of written) {
+    const cap = findings.snapshot ? detectorCap(manifest, findings.snapshot.frame, detector) : manifest.detector_cap;
+    if (cap === null || count >= cap) unchecked.add(detector);
+  }
   return { keys: new Set(all.map((finding) => finding.key).filter((key) => key.length > 0)), unchecked };
 }
 
@@ -266,7 +269,7 @@ export async function compareFindings(repo: string, snapshotLabel?: string | nul
   if (!earlier) return null;
   const before = await getFindings(repo, earlier.label);
   if (!hasAnalysis(manifest, before)) return null;
-  const now = keysOf(here, manifest.detector_cap);
+  const now = keysOf(here, manifest);
   return {
     earlier,
     // the mark of the ranking: it is set only when the earlier snapshot was checked for the finding
