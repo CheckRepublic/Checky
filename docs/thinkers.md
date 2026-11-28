@@ -50,7 +50,7 @@ at it. `pair`: once per pair of snapshots (`t0..head`), sees both snapshots, the
 | Call | Meaning |
 |---|---|
 | `ctx.inputs(kind, frame=None)` | current notes of a consumed kind, sorted by id |
-| `ctx.one(kind)` | the single note of a kind for this snapshot |
+| `ctx.one(kind)` | the single note of a kind for this snapshot: from the snapshot's frame, or a repo-frame note whose `payload.commit` is the snapshot commit |
 | `ctx.attachment(note)` | the large structure of a note (dependency graph, symbol table) |
 | `ctx.note(kind, summary, subject, payload, **fields)` | build a note, `valid_from` defaults to the frame's commit date |
 | `ctx.emit(note, sources=None, pack=None)` | hand a note to the write gate, returns it with its id, or `None` when the schema check failed |

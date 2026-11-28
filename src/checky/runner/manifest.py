@@ -153,10 +153,20 @@ class RunContext:
         return [n for n in notes if n.frame == frame] if frame else notes
 
     def one(self, kind: str, frame: str | None = None) -> Note | None:
-        """The single note of a kind for this frame, for example the dependency graph of the snapshot."""
-        frame = frame or (self.frame.key if self.frame.type == "snapshot" else None)
-        notes = self.inputs(kind, frame)
-        return notes[-1] if notes else None
+        """The single note of a kind for this snapshot, for example its dependency graph.
+
+        Notes of the snapshot's own frame come first. Feeders run in the repo frame and mark the
+        snapshot in ``payload.commit``, so a note with the commit of this snapshot matches too.
+        """
+        notes = self.inputs(kind)
+        if frame is None and self.frame.type != "snapshot":
+            return notes[-1] if notes else None
+        key = frame or self.frame.key
+        own = [n for n in notes if n.frame == key]
+        if not own:
+            commit = self.frame.commit if frame is None else None
+            own = [n for n in notes if commit and n.payload.get("commit") == commit]
+        return own[-1] if own else None
 
     def attachment(self, note: Note) -> Any:
         return self._board.attachment(note)
