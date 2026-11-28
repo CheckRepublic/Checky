@@ -22,9 +22,11 @@ Record the first and last change in each group in UTC. When a marked group exist
 changes without a visible marker in its inclusive date range. Compute rework across the whole
 after period. Include only changes with 14 days of follow-up in the base, and record that base.
 
-Use current finding candidates for detector coverage. A candidate marked `not_analysed` has no
-count. The thinker's read-only board has no run lookup, so no candidate also means no known
-count. Show neither case as zero or calculate a delta from it.
+Find each detector's writer in the current finding candidates from either snapshot. A completed
+run gives a count, including zero. The scanner import checks only the newest snapshot. An
+explicit `not_analysed` candidate takes priority and shows as “not analysed”. If coverage is
+unknown, show “no finding recorded”. Calculate a delta only when both counts are known and below
+the cap.
 
 ## Consequences
 

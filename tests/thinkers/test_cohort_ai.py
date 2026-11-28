@@ -3,7 +3,9 @@ import pytest
 from checky.board.model import subject
 from checky.board.store import Board
 from checky.config import SnapshotConfig
+from checky.llm.gateway import FakeGateway
 from checky.runner.manifest import Thinker, needs
+from checky.runner.runner import Runner
 from checky.thinkers.api_surface import ApiSurface
 from checky.thinkers.cohort_ai import CohortAi
 from checky.thinkers.detector_untested import DetectorUntested
@@ -83,9 +85,11 @@ def test_reports_shop_periods_cohorts_and_metric_sources(shop_config, board, tmp
     assert before["metrics"]["repo.cycle_count"] == 0
     assert after["metrics"]["repo.cycle_count"] == 1
     assert after["per_1000_files"]["repo.cross_module_refs"] == 13 * 1000 / 19
-    assert before["findings_by_detector"] == {"untested_hotspot": 1}
+    assert before["findings_by_detector"] == {"untested_hotspot": 1, "scanner": None}
     assert after["findings_by_detector"] == {"untested_hotspot": 1, "scanner": None}
     assert before["detectors_analysed"] == after["detectors_analysed"] == ["untested_hotspot"]
+    assert before["detectors_not_analysed"] == []
+    assert after["detectors_not_analysed"] == ["scanner"]
 
     marked, unmarked, same_period = (note.payload["cohorts"][key]
                                      for key in ("marked", "unmarked", "unmarked_same_period"))
@@ -113,6 +117,46 @@ def test_reports_shop_periods_cohorts_and_metric_sources(shop_config, board, tmp
             assert [n.id for n in board.notes(kind)] == [n.id for n in replay.notes(kind)]
     finally:
         replay.close()
+
+
+def test_detector_coverage_changes_when_the_writer_finishes_without_findings(shop_config, board):
+    class KnowledgeIslands(Thinker):
+        id = "stub.detector"
+        level = 2
+        consumes = needs("repo.snapshot")
+        produces = ("finding.candidate",)
+        fail_at_head = True
+
+        def run(self, ctx):
+            if ctx.frame.label == "head":
+                if self.fail_at_head:
+                    raise ValueError("missing ownership")
+                return
+            snapshot = ctx.one("repo.snapshot")
+            ctx.emit(ctx.note(
+                "finding.candidate", "Shop knowledge island.", [subject("repo", ctx.repo.name)],
+                {"detector": "knowledge_island", "category": "change_risk", "title": "Shop knowledge island"},
+                finding_key="knowledge_island:shop",
+            ), sources=[snapshot])
+
+    detector = KnowledgeIslands()
+    thinkers = [FixtureSnapshots(), FixtureSymbols(), StructureMetrics(), detector, CohortAi()]
+    runner = Runner(shop_config, board, thinkers=thinkers, gateway=FakeGateway(), log=lambda _: None)
+    failed = [r for r in runner.run() if r["status"] != "done"]
+    assert [(r["thinker"], r["frame"]) for r in failed] == [(detector.id, "head")]
+    report, = board.notes("cohort.report")
+    before, after = (report.payload["periods"][key] for key in ("before", "after"))
+    assert before["findings_by_detector"] == {"knowledge_island": 1}
+    assert after["findings_by_detector"] == {"knowledge_island": None}
+    assert after["detectors_analysed"] == after["detectors_not_analysed"] == []
+
+    detector.fail_at_head = False
+    run(shop_config, board, *thinkers)
+    updated, = board.notes("cohort.report")
+    after = updated.payload["periods"]["after"]
+    assert after["findings_by_detector"] == {"knowledge_island": 0}
+    assert after["detectors_analysed"] == ["knowledge_island"]
+    assert after["detectors_not_analysed"] == []
 
 
 def test_pr_link_and_rework_at_cutoff_and_fourteen_days(shop_config, board):

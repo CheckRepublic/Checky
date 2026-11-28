@@ -48,7 +48,7 @@ interface CohortMeasure {
 }
 
 /** Fields of a period that have their own rows. Any other number of a period is listed under "Other measures". */
-const PERIOD_KNOWN = new Set(["changes", "changes_per_month", "median_files_per_change", "share_multi_module", "metrics", "per_1000_files", "findings_by_detector", "detectors_analysed"]);
+const PERIOD_KNOWN = new Set(["changes", "changes_per_month", "median_files_per_change", "share_multi_module", "metrics", "per_1000_files", "findings_by_detector", "detectors_analysed", "detectors_not_analysed"]);
 /** A field that holds a share of a group, by its name. */
 const isShare = (key: string) => key.startsWith("share_") || key.endsWith("_share");
 
@@ -101,7 +101,14 @@ interface PeriodRow {
   share: boolean;
   /** A count of findings can sit at the cap of its detector: then it is a lower bound. */
   capped: boolean;
+  notAnalysed?: { before: boolean; after: boolean };
   first: boolean;
+}
+
+function notAnalysedDetectors(period: Dict, findings: Dict): Set<string> {
+  const detectors = period.detectors_not_analysed;
+  // Older reports used null only for an explicit note that a check was unavailable.
+  return new Set(Array.isArray(detectors) ? strList(detectors) : Object.keys(findings).filter((key) => findings[key] === null));
 }
 
 function periodRows(before: Dict, after: Dict, labels: { before: string; after: string }): PeriodRow[] {
@@ -140,6 +147,8 @@ function periodRows(before: Dict, after: Dict, labels: { before: string; after: 
   const per = (count: number | null, files: number | null) => (count !== null && files !== null && files > 0 ? (count / files) * 1000 : null);
   const foundBefore = rec(before.findings_by_detector);
   const foundAfter = rec(after.findings_by_detector);
+  const notAnalysedBefore = notAnalysedDetectors(before, foundBefore);
+  const notAnalysedAfter = notAnalysedDetectors(after, foundAfter);
   for (const detector of [...new Set([...Object.keys(foundBefore), ...Object.keys(foundAfter)])].sort()) {
     const a = num(foundBefore[detector]);
     const b = num(foundAfter[detector]);
@@ -155,6 +164,7 @@ function periodRows(before: Dict, after: Dict, labels: { before: string; after: 
       perAfter: capped ? null : per(b, filesAfter),
       share: false,
       capped,
+      notAnalysed: { before: notAnalysedBefore.has(detector), after: notAnalysedAfter.has(detector) },
     });
   }
   // A measure the page does not know yet still shows, under its field name.
@@ -225,9 +235,14 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
 
   /** Values per 1000 files are computed, so they are rounded to what can be read. */
   const per = (value: number | null) => (value === null ? null : Math.abs(value) >= 100 ? Math.round(value) : Math.round(value * 100) / 100);
-  const periodCell = (row: PeriodRow, value: number | null, beside: number | null) => {
+  const periodCell = (row: PeriodRow, period: "before" | "after") => {
+    const value = row[period];
+    const beside = row[period === "before" ? "after" : "before"];
     const finding = row.id.startsWith("findings.");
-    if (value === null) return <span className="faint">{finding ? "not analysed" : "none"}</span>;
+    if (value === null) {
+      const label = row.notAnalysed?.[period] ? "not analysed" : finding ? "no finding recorded" : "none";
+      return <span className="faint">{label}</span>;
+    }
     if (finding && value >= CANDIDATE_CAP) return `${formatInt(value)} or more`;
     return show(value, row.share, beside);
   };
@@ -247,13 +262,13 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
       id: "before",
       header: "Before",
       numeric: true,
-      cell: (row) => periodCell(row, row.before, row.after),
+      cell: (row) => periodCell(row, "before"),
     },
     {
       id: "after",
       header: "After",
       numeric: true,
-      cell: (row) => periodCell(row, row.after, row.before),
+      cell: (row) => periodCell(row, "after"),
     },
     { id: "change", header: "Change", numeric: true, cell: (row) => <span className="muted">{row.capped ? "" : change(row.before, row.after)}</span> },
     { id: "perBefore", header: "Before per 1000 files", numeric: true, cell: (row) => show(per(row.perBefore), false, per(row.perAfter)) },
