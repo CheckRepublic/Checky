@@ -219,7 +219,7 @@ function hasAnalysis(manifest: Manifest, findings: SnapshotFindings): boolean {
 export interface SnapshotComparison {
   /** The earlier snapshot of the key pair that ends at this snapshot. */
   earlier: Snapshot;
-  /** Ranked findings of this snapshot whose key the earlier snapshot did not have. */
+  /** Ranked findings marked new since the earlier snapshot. */
   fresh: Finding[];
   /** Ranked findings of the earlier snapshot whose key this snapshot no longer has, in their order there. */
   gone: Finding[];
@@ -239,11 +239,10 @@ export async function compareFindings(repo: string, snapshotLabel?: string | nul
   if (!earlier) return null;
   const before = await getFindings(repo, earlier.label);
   if (!hasAnalysis(manifest, before)) return null;
-  const keysBefore = new Set(before.ranked.map((finding) => finding.key).filter((key) => key.length > 0));
   const keysHere = new Set(here.ranked.map((finding) => finding.key).filter((key) => key.length > 0));
   return {
     earlier,
-    fresh: here.ranked.filter((finding) => finding.key.length > 0 && !keysBefore.has(finding.key)),
+    fresh: here.ranked.filter((finding) => finding.newSince === earlier.label),
     gone: before.ranked.filter((finding) => finding.key.length > 0 && !keysHere.has(finding.key)),
   };
 }

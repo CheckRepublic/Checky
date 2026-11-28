@@ -28,7 +28,7 @@ It does not change the score. See docs/adr/0044.
 from __future__ import annotations
 
 from collections import Counter
-from typing import Any
+from typing import Any, NamedTuple
 
 from checky.board.model import Frame, Note
 from checky.runner.manifest import RunContext, Thinker, needs, optional
@@ -36,8 +36,6 @@ from checky.thinkers._graphs import GraphView
 from checky.thinkers._stats import Metrics, percentile_ranks
 
 BASIS = {"file": ("file.reach", "file.churn_12m"), "module": ("module.fan_in", "module.churn_12m")}
-# These writers check every key snapshot whenever their run completes.
-SNAPSHOT_DETECTORS = {"detector.change", "detector.duplicates", "detector.structure"}
 
 
 def _graph(ctx: RunContext) -> Note | None:
@@ -46,13 +44,22 @@ def _graph(ctx: RunContext) -> Note | None:
 
 
 def _coverage_group(note: Note) -> tuple[str, str, str]:
-    # Rule violations are capped per rule. The other detectors are capped per finding type.
+    # Rule violations are capped per rule. A missing-input marker applies to its own rule or finding type.
     rule = note.subject[0]["ref"] if note.subject[0]["type"] == "rule" else ""
     return note.thinker, note.payload["detector"], rule
 
 
-def _earlier(ctx: RunContext) -> tuple[Frame, set[str], set[tuple[str, str, str]]] | None:
-    """The earlier key snapshot, with its finding keys and comparable groups."""
+class Earlier(NamedTuple):
+    frame: Frame
+    keys: set[str]
+    writers: set[str]
+    counts: Counter[str]
+    cap: int
+    unavailable: set[tuple[str, str, str]]
+
+
+def _earlier(ctx: RunContext) -> Earlier | None:
+    """The earlier key snapshot and the candidate coverage recorded there."""
     starts = {n.payload.get("from_commit") for n in ctx.inputs("drift.item")
               if n.payload.get("to_commit") == ctx.frame.commit}
     for frame in ctx.frames:
@@ -61,20 +68,18 @@ def _earlier(ctx: RunContext) -> tuple[Frame, set[str], set[tuple[str, str, str]
             continue
         source = f"snap:{frame.commit_from[:12]}"
         before = ctx.board.notes("finding.candidate", frames=[source])
-        seen = Counter(_coverage_group(n) for n in before)
+        writers = {note.thinker for note in before}
+        completed = {writer for writer in writers if ctx.board.analysis_completed(writer, source)}
+        counts = Counter(note.payload["detector"] for note in before)
         unavailable = {_coverage_group(n) for n in before if n.payload.get("analysis_status") == "not_analysed"}
-        here = {_coverage_group(n) for n in ctx.inputs("finding.candidate", frame=ctx.frame.key)}
-        completed = {writer for writer in {g[0] for g in here} if ctx.board.analysis_completed(writer, source)}
-        cap = ctx.repo.limit("max_candidates_per_detector", 40)
-        comparable = {group for group in here - unavailable if group[0] in completed and seen[group] < cap
-                      and (seen[group] or group[0] in SNAPSHOT_DETECTORS)}
-        return frame, {n.finding_key for n in before if n.finding_key}, comparable
+        return Earlier(frame, {n.finding_key for n in before if n.finding_key}, completed, counts,
+                       ctx.repo.limit("max_candidates_per_detector", 40), unavailable)
     return None
 
 
 class RankScore(Thinker):
     id = "rank.score"
-    version = "1.1.0"
+    version = "1.2.0"
     type = "deterministic"
     level = 2
     stage = 2
@@ -85,7 +90,8 @@ class RankScore(Thinker):
     def fingerprint(self, ctx: RunContext) -> Any:
         graph, earlier = _graph(ctx), _earlier(ctx)
         return {"ranking": ctx.settings["ranking"], "graph": graph.id if graph else None,
-                "earlier": [earlier[0].label, sorted(earlier[1]), sorted(earlier[2])] if earlier else None}
+                "earlier": [earlier.frame.label_from, sorted(earlier.keys), sorted(earlier.writers),
+                            sorted(earlier.counts.items()), earlier.cap, sorted(earlier.unavailable)] if earlier else None}
 
     def run(self, ctx: RunContext) -> None:
         ranking = ctx.settings["ranking"]
@@ -162,13 +168,14 @@ class RankScore(Thinker):
                 "commit": ctx.frame.commit,
                 "basis": dict(zip(("reach", "activity"), BASIS[about], strict=True)) if about in BASIS else {},
             }
-            if earlier and analysed and candidate.finding_key not in earlier[1] \
-                    and _coverage_group(candidate) in earlier[2]:
-                payload["new_since"] = earlier[0].label_from
+            if (earlier and analysed and candidate.finding_key not in earlier.keys
+                    and candidate.thinker in earlier.writers and earlier.counts[p["detector"]] < earlier.cap
+                    and _coverage_group(candidate) not in earlier.unavailable):
+                payload["new_since"] = earlier.frame.label_from
                 new += 1
             hint = f", {' and '.join(missing)} not known" if missing else ""
             summary = (f"Rank {rank} at {ctx.frame.label}: {p['title']} "
                        f"(score {score:.3f}{hint}).")
             ctx.emit(ctx.note("finding.ranked", summary, candidate.subject, payload), sources=[candidate])
-        since = f", {new} new since {earlier[0].label_from}" if earlier else ""
+        since = f", {new} new since {earlier.frame.label_from}" if earlier else ""
         ctx.log(f"{ctx.frame.label}: {len(scored)} findings ranked{since}")

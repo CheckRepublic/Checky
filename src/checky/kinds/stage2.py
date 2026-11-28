@@ -150,7 +150,7 @@ class FindingRanked(Payload):
 
     More payload fields: commit,
     basis {"reach": table, "activity": table} (the metric tables the two factors were read from),
-    new_since (label of the earlier snapshot, only when the finding key did not exist there).
+    new_since (label of the earlier snapshot, when the key was absent and the detector had coverage).
     """
 
     finding: str  # note id of the finding.candidate
