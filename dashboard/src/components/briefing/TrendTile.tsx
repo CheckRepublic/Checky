@@ -1,4 +1,5 @@
 import { Segmented } from "@/components/Segmented";
+import { counted, joinClauses, seriesSummary } from "@/lib/chartSummary";
 import type { Changepoint } from "@/lib/drift";
 import { fullDay, MEASURES, monthLabel, type MeasureId, type MeasurePoint } from "@/lib/today";
 import { cn } from "@/lib/utils";
@@ -66,6 +67,13 @@ export function TrendTile({ repo, series, measure, hrefFor, marks, className }: 
   // An axis number next to the first value of the line would be printed into it.
   const axisTicks = first ? ticks.filter((tick) => Math.abs(y(tick) - y(first.value)) >= 12) : ticks;
   const daily = drawable ? points.filter((point) => point.relative && to - Date.parse(point.date) <= 15 * DAY_MS).length : 0;
+  // What Checky reads of the line: its peak, its two ends, its low, and the shaded restructurings.
+  const data = drawable
+    ? joinClauses([
+        seriesSummary(chosen.title, points.map((point) => ({ at: fullDay(point.date), value: point.value })), formatCount),
+        bands.length > 0 ? `${counted(bands.length, "restructuring")} shaded: ${bands.map((band) => band.span).join(", ")}` : "",
+      ])
+    : "";
 
   return (
     <section data-checky-target="trend" className={cn("flex min-w-0 flex-col gap-3 rounded-lg bg-card px-5 py-4 shadow-card", className)}>
@@ -97,7 +105,7 @@ export function TrendTile({ repo, series, measure, hrefFor, marks, className }: 
       {drawable ? (
         <>
           <BandLabels repo={repo} bands={bands} />
-          <div className="relative h-44 sm:h-56" role="img" aria-label={`${chosen.title}: ${formatCount(first!.value)} on ${fullDay(first!.date)}, ${formatCount(last!.value)} on ${fullDay(last!.date)}, lowest ${formatCount(Math.min(...values))}, highest ${formatCount(Math.max(...values))}`}>
+          <div className="relative h-44 sm:h-56" data-checky-data={data} role="img" aria-label={`${chosen.title}: ${formatCount(first!.value)} on ${fullDay(first!.date)}, ${formatCount(last!.value)} on ${fullDay(last!.date)}, lowest ${formatCount(Math.min(...values))}, highest ${formatCount(Math.max(...values))}`}>
             <div className="absolute inset-y-3 left-0 w-10 text-right text-[11px] text-faint tabular-nums" aria-hidden="true">
               {axisTicks.map((tick) => (
                 <span key={tick} className="absolute right-0 -translate-y-1/2" style={{ top: `${y(tick)}%` }}>

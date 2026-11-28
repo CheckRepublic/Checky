@@ -3,6 +3,7 @@ import { ArrowRightLeftIcon, MinusIcon, PlusIcon } from "lucide-react";
 import { Chip } from "@/components/Chip";
 import { NoteLink } from "@/components/NoteLink";
 import { formatNumber } from "@/components/views/values";
+import { joinClauses } from "@/lib/chartSummary";
 import type { CodeLine, DriftItem, PairInfo, Verdict } from "@/lib/drift";
 import { num } from "@/lib/payload";
 import type { Note } from "@/lib/types";
@@ -90,8 +91,28 @@ function Mark({ item }: { item: DriftItem }) {
 
 /** The largest changes of the pair, one row each. */
 export function Shifts({ repo, items, verdicts, pair, github, code, notes, stepNames }: ShiftsProps) {
+  // What Checky reads of the slopes: the largest step against its own value first, then how the rows read.
+  const steps = items.flatMap((item) => {
+    const slope = SLOPE[item.type];
+    const before = slope ? num(item.measures[slope.before]) : null;
+    const after = slope ? num(item.measures[slope.after]) : null;
+    return before !== null && after !== null ? [{ item, before, after, size: before === 0 ? Math.abs(after) : Math.abs((after - before) / before) }] : [];
+  });
+  const largest = [...steps].sort((a, b) => b.size - a.size)[0];
+  const readings = new Map<string, number>();
+  for (const item of items) {
+    const verdict = verdicts.get(item.note.id);
+    const label = (verdict ? (VERDICT_READING[verdict.verdict] ?? UNCLEAR) : DIRECTION_READING[item.direction]).label;
+    readings.set(label, (readings.get(label) ?? 0) + 1);
+  }
+  const data = joinClauses([
+    // A title often names the two values already ("0.22 to 0.81").
+    largest ? `largest step: ${largest.item.title}${largest.item.title.includes(formatNumber(largest.after)) ? "" : `, ${formatNumber(largest.before)} before, ${formatNumber(largest.after)} now`}` : "",
+    `${items.length} shifts: ${[...readings].map(([label, count]) => `${count} ${label}`).join(", ")}`,
+    `${items.filter((item) => ADDED.has(item.type)).length} new, ${items.filter((item) => REMOVED.has(item.type)).length} removed`,
+  ]);
   return (
-    <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
+    <ul className="m-0 flex list-none flex-col divide-y divide-border p-0" data-checky-data={data}>
       {items.map((item) => {
         const slope = SLOPE[item.type];
         const before = slope ? num(item.measures[slope.before]) : null;

@@ -85,8 +85,8 @@ function factOf(all: readonly string[], isTitle: (line: string) => boolean): str
     if (BARE.test(line)) {
       // A number without a name above it or words after it is the tick of a chart axis.
       if (!label && !phrase) continue;
-      // "1" + "made things worse": one phrase.
-      if (!label && /^[a-z]/.test(phrase)) return `${line} ${phrase}`;
+      // "1" + "made things worse": one phrase. "6" + "usual 5 a day" are two: a value and its usual one.
+      if (!label && /^[a-z]/.test(phrase) && !/^usual\b/.test(phrase)) return `${line} ${phrase}`;
     }
     return phrase ? `${base}, ${phrase}` : base;
   }
@@ -114,24 +114,60 @@ export function contentLines(title: string, lines: readonly string[]): string[] 
 }
 
 /**
- * The one sentence Checky says about a box, from its title and its visible lines, without a model:
- * 'This is "Merged changes": 6, usual 5 a day.' Only words of the box are used. Pure, for the tests.
+ * The first clause of a chart summary (lib/chartSummary.ts: the most notable fact comes first), without
+ * the name in front when the sentence uses it as a label already: "Merged changes: highest 8 on 12 Nov"
+ * after "Merged changes: 6" becomes "highest 8 on 12 Nov". A name that is only a word of the sentence
+ * stays: "worse: Rule violations ..." after "Better on 1 count, worse on 2".
  */
-export function boxLine(title: string, lines: readonly string[]): string {
+function chartClause(summary: string, said: string, fact: string): string {
+  const [first = ""] = clean(summary).split("; ");
+  const named = /^([^:]{2,80}): (.+)$/.exec(first);
+  if (!named) return first;
+  const label = named[1]!.toLowerCase();
+  const used = said.toLowerCase().includes(`${label}:`) || said.toLowerCase().includes(`"${label}"`) || fact.toLowerCase().startsWith(label);
+  return used ? named[2]! : first;
+}
+
+/**
+ * The one sentence Checky says about a box, from its title, its visible lines and the data summaries of
+ * its charts (data-checky-data), without a model: 'This is "Merged changes": 6, usual 5 a day; highest 8
+ * on 12 Nov.' The first chart adds its first clause when it fits, after the first sentence of the fact,
+ * so the line stays one sentence; a box with no fact of its own is told by its chart. Only words of the
+ * box are used. Pure, for the tests.
+ */
+export function boxLine(title: string, lines: readonly string[], charts: readonly string[] = []): string {
   const name = clean(title);
   const isTitle = (line: string) => name !== "" && line.toLowerCase() === name.toLowerCase();
   const fact = factOf(lines.map(clean).filter(Boolean), isTitle) || descriptionOf(contentLines(name, lines));
-  if (!name && !fact) return NOTHING;
-  if (!fact) return `This is "${name}".`;
-  const said = name ? `This is "${name}": ${fact}` : fact;
+  const chart = charts.map(clean).find(Boolean);
+  if (!name && !fact && !chart) return NOTHING;
+  if (!fact && !chart) return `This is "${name}".`;
+  let said = name ? `This is "${name}"${fact ? `: ${fact}` : ""}` : fact;
+  if (chart) {
+    // "14 modules. Size is lines of code": the clause goes after the first sentence, not after the second.
+    const short = withoutStop(fact.split(/(?<=[.!?])\s+/)[0] ?? "");
+    const base = name ? `This is "${name}"${short ? `: ${short}` : ""}` : short;
+    const clause = chartClause(chart, base, short);
+    const joined = !base ? clause : short ? `${base}; ${clause}` : `${base}: ${clause}`;
+    // A fact of the box comes first: the chart only adds to it when both fit.
+    if (!fact || joined.length <= MAX_LINE) said = joined;
+  }
   const line = cut(said, MAX_LINE);
   return /[.!?…]$/.test(line) ? line : `${line}.`;
 }
 
-/** The text of a box for the agent: its title, then its lines, at most 600 characters. */
-export function boxContext(title: string, lines: readonly string[]): string {
+/** The most chart text in the context: after the first chart, the others give their first clause only. */
+const MAX_CHART_CONTEXT = 300;
+
+/** The text of a box for the agent: its title, the data of its charts, then its lines, at most 600 characters. */
+export function boxContext(title: string, lines: readonly string[], charts: readonly string[] = []): string {
   const name = clean(title);
-  return cut([name, ...contentLines(name, lines)].filter(Boolean).join("\n"), MAX_CONTEXT);
+  // The charts first: their axis ticks in the lines say little, their summary much. Several charts keep
+  // room for the words of the box: the first one whole, the others by their first clause.
+  const all = charts.map(clean).filter(Boolean);
+  const long = all.join("\n").length > MAX_CHART_CONTEXT;
+  const data = all.map((summary, at) => `Chart: ${long && at > 0 ? (summary.split("; ")[0] ?? "") : summary}`);
+  return cut([name, ...data, ...contentLines(name, lines)].filter(Boolean).join("\n"), MAX_CONTEXT);
 }
 
 /** The index of the title that `text` names, the longest one when several do, or -1. Whole words only. */
@@ -247,16 +283,31 @@ export function boxTitle(element: HTMLElement): string {
   return firstLine(element.querySelector("h1, h2, h3"));
 }
 
+/** What a chart root carries: a summary of the data it draws (lib/chartSummary.ts, docs/adr/0301). */
+const CHARTS = "[data-checky-data]";
+
+/**
+ * The data summaries of the charts of a box that the reader sees, in page order, each once. A chart drawn
+ * twice for two widths (a hidden layout has no boxes) counts once.
+ */
+function chartsOf(element: HTMLElement): string[] {
+  const roots = [...(element.matches(CHARTS) ? [element] : []), ...Array.from(element.querySelectorAll<HTMLElement>(CHARTS))];
+  const shown = roots.filter((root) => root.getClientRects().length > 0).map((root) => clean(root.dataset.checkyData ?? ""));
+  return [...new Set(shown.filter(Boolean))];
+}
+
 /**
  * What Checky says about a box and what the agent gets with a question about it. `line` is one sentence
- * from the title, the description and the first numbers of the box (data-checky-say wins when it is set);
- * `context` is up to 600 characters of its visible text.
+ * from the title, the description, the first numbers and the first chart of the box (data-checky-say wins
+ * when it is set); `context` is up to 600 characters of its chart summaries and visible text; `charts` are
+ * the summaries alone.
  */
-export function describeBox(element: HTMLElement): { title: string; line: string; context: string } {
+export function describeBox(element: HTMLElement): { title: string; line: string; context: string; charts: string[] } {
   const title = boxTitle(element);
   const lines = linesOf(element);
+  const charts = chartsOf(element);
   const said = element.dataset.checkySay;
-  return { title, line: said ? clean(said) : boxLine(title, lines), context: boxContext(title, lines) };
+  return { title, line: said ? clean(said) : boxLine(title, lines, charts), context: boxContext(title, lines, charts), charts };
 }
 
 /**
