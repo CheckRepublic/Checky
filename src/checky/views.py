@@ -24,7 +24,9 @@ MARKS = ("line", "bar")
 BASE_FIELDS = ("summary", "valid_from", "status", "level", "confidence", "id", "subject", "subject.ref")
 QUERY_KEYS = ("kind", "where", "from", "to", "frame", "limit")
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}Z)?$")
-_NUMBER = re.compile(r"(?<![\w.])\d+(?:\.\d+)?(?!\w)")  # not the digits inside an id, a hash or a name
+# A number, also with a unit of up to three letters behind it ("42ms", "120k", "37x"). Not the digits inside an
+# id, a hash or a name: "v2", "n_12ab", "1eee080c" (docs/adr/0222).
+_NUMBER = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)(?:[A-Za-z]{1,3})?(?!\w)")
 
 
 @dataclass(frozen=True)
