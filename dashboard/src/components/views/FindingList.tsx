@@ -26,7 +26,7 @@ interface FindingListProps {
   repo: string;
   /** Ids of finding.ranked notes (ids of candidates work too), in the order to show. */
   notes: string[];
-  /** Reading role. Developer and architect also see the files of a finding. */
+  /** Reading role. The engineer also sees the files of a finding. */
   persona?: string;
   /** Only answers can show their historical evidence. */
   replaced?: ReadonlyMap<string, Note>;
@@ -252,7 +252,7 @@ export async function FindingList({ repo, notes, persona, replaced, layout = "ro
     if (finding.candidate) byId.set(finding.candidate.id, finding);
   }
   const frames = new Map((manifest?.snapshots ?? []).map((snapshot) => [snapshot.frame, snapshot.label]));
-  const showFiles = persona === "developer" || persona === "architect";
+  const showFiles = persona === "engineer";
   const seen = new Set<string>();
   const rows = notes.map((id) => {
     const earlier = replaced?.get(id);

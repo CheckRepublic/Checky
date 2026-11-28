@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 
+import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -54,6 +55,17 @@ function Menu({ pathname, query, active }: { pathname: string; query: string; ac
             </DropdownMenuItem>
           );
         })}
+        {/* Not built yet. It is named so the reader knows it comes: no link, and not a role in PERSONAS. */}
+        <DropdownMenuItem disabled className="items-start gap-2.5 px-2.5 py-2 data-disabled:opacity-100">
+          <CheckIcon className="invisible mt-0.5" aria-hidden="true" />
+          <span className="flex min-w-0 flex-col gap-0.5 text-muted-foreground">
+            <span className="flex items-center gap-2 font-medium">
+              Operator
+              <Badge variant="neutral">soon</Badge>
+            </span>
+            <span className="text-[13px] leading-snug">Checky watches the code, not the running platform yet.</span>
+          </span>
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

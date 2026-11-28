@@ -190,8 +190,9 @@ export async function RepoOverview({ repo, embedded = false }: { repo: string; e
           label: "Snapshots",
           value: formatInt(manifest.snapshots.length),
           hint:
-            manifest.all_snapshots.length > manifest.snapshots.length
-              ? `${manifest.all_snapshots.length - manifest.snapshots.length} more with metrics only`
+            // "prev" and "d30" are relative and analysed in full: only light snapshots hold metrics only
+            manifest.all_snapshots.some((snapshot) => snapshot.key === false)
+              ? `${manifest.all_snapshots.filter((snapshot) => snapshot.key === false).length} more with metrics only`
               : `${manifest.pairs.length} ${manifest.pairs.length === 1 ? "pair" : "pairs"}`,
         },
         { label: "Runs", value: formatInt(manifest.runs.length), hint: `${Object.keys(types).length} thinkers` },

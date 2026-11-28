@@ -6,134 +6,6 @@
    "finding_key": null,
    "frame": "snap:4f2a9c1e7b3d",
    "has_attachment": false,
-   "id": "n_575e65c3ec50631c",
-   "kind": "briefing",
-   "level": 4,
-   "locator": null,
-   "payload": {
-    "fix_first": [
-     {
-      "finding": "n_2568af8ac139d25d",
-      "judgment": "n_12b62f8c16b4ad69",
-      "rank": 1,
-      "ranked": "n_8b2d7df8ba3f538e",
-      "title": "Cycle between lecture and exam"
-     },
-     {
-      "finding": "n_b72131f4e91e935e",
-      "judgment": "n_d0b7a755d58bbc3b",
-      "rank": 2,
-      "ranked": "n_609db02d44d97371",
-      "title": "Hotspot ExamService.java"
-     },
-     {
-      "finding": "n_144bf795aa373a9a",
-      "judgment": "n_051cfd0b9510bf45",
-      "rank": 3,
-      "ranked": "n_a50e9087f9fa47ee",
-      "title": "admin depends on exam against the rule admin-not-on-exam"
-     },
-     {
-      "finding": "n_cea478849ed61548",
-      "judgment": null,
-      "rank": 4,
-      "ranked": "n_f933abaee2868f71",
-      "title": "ExamService.java and exam.service.ts change together"
-     },
-     {
-      "finding": "n_1577f9b54b22ce6f",
-      "judgment": null,
-      "rank": 5,
-      "ranked": "n_b032afb357d993dc",
-      "title": "Hotspot CourseResource.java"
-     },
-     {
-      "finding": "n_e2c9175831853d00",
-      "judgment": "n_fc17c410e94c3cb6",
-      "rank": 6,
-      "ranked": "n_7ac902d10dfe8020",
-      "title": "ExamService.java is changed by one person"
-     },
-     {
-      "finding": "n_d9893dc592270232",
-      "judgment": "n_377a5b4598d63675",
-      "rank": 7,
-      "ranked": "n_e4e217d50d67cd47",
-      "title": "exam is much larger than the other modules"
-     },
-     {
-      "finding": "n_190100dbc21474a0",
-      "judgment": null,
-      "rank": 8,
-      "ranked": "n_0ab1a2228bbfbd56",
-      "title": "course is a hub"
-     },
-     {
-      "finding": "n_0f98b68fd6bebe1b",
-      "judgment": null,
-      "rank": 9,
-      "ranked": "n_0b41531ff6fe8f04",
-      "title": "exam depends on lecture, which is less stable"
-     },
-     {
-      "finding": "n_6e1c23190f1684b7",
-      "judgment": null,
-      "rank": 10,
-      "ranked": "n_c4a3aa03203b3a65",
-      "title": "client-exam uses client-lecture for the first time"
-     }
-    ],
-    "headline": "11 findings, 8 of them touch exam",
-    "module_lights": [],
-    "mood": "attentive",
-    "persona": "developer",
-    "snapshot": "head",
-    "trend": {},
-    "view": {
-     "blocks": [
-      {
-       "component": "FindingList",
-       "notes": [
-        "n_8b2d7df8ba3f538e",
-        "n_609db02d44d97371",
-        "n_a50e9087f9fa47ee",
-        "n_f933abaee2868f71",
-        "n_b032afb357d993dc",
-        "n_7ac902d10dfe8020",
-        "n_e4e217d50d67cd47",
-        "n_0ab1a2228bbfbd56",
-        "n_0b41531ff6fe8f04",
-        "n_c4a3aa03203b3a65"
-       ]
-      }
-     ],
-     "title": "11 findings, 8 of them touch exam"
-    }
-   },
-   "recorded_at": "2026-11-28T01:10:00Z",
-   "schema_version": 1,
-   "status": "active",
-   "subject": [
-    {
-     "ref": "developer",
-     "type": "persona"
-    },
-    {
-     "ref": "sample",
-     "type": "repo"
-    }
-   ],
-   "summary": "Briefing for developer at head: 11 findings, 8 of them touch exam",
-   "thinker": "briefing.compose",
-   "time_model": "state",
-   "valid_from": "2026-11-20T16:42:10Z",
-   "valid_to": null
-  },
-  {
-   "confidence": 1,
-   "finding_key": null,
-   "frame": "snap:4f2a9c1e7b3d",
-   "has_attachment": false,
    "id": "n_6608ad0d3f785bd7",
    "kind": "briefing",
    "level": 4,
@@ -379,131 +251,87 @@
    "finding_key": null,
    "frame": "snap:4f2a9c1e7b3d",
    "has_attachment": false,
-   "id": "n_7db6bd790608db3e",
+   "id": "n_99f069de69010f88",
    "kind": "briefing",
    "level": 4,
    "locator": null,
    "payload": {
     "fix_first": [
      {
+      "finding": "n_2568af8ac139d25d",
+      "judgment": "n_12b62f8c16b4ad69",
+      "rank": 1,
+      "ranked": "n_8b2d7df8ba3f538e",
+      "title": "Cycle between lecture and exam"
+     },
+     {
       "finding": "n_b72131f4e91e935e",
       "judgment": "n_d0b7a755d58bbc3b",
-      "rank": 1,
+      "rank": 2,
       "ranked": "n_609db02d44d97371",
       "title": "Hotspot ExamService.java"
      },
      {
+      "finding": "n_144bf795aa373a9a",
+      "judgment": "n_051cfd0b9510bf45",
+      "rank": 3,
+      "ranked": "n_a50e9087f9fa47ee",
+      "title": "admin depends on exam against the rule admin-not-on-exam"
+     },
+     {
+      "finding": "n_cea478849ed61548",
+      "judgment": null,
+      "rank": 4,
+      "ranked": "n_f933abaee2868f71",
+      "title": "ExamService.java and exam.service.ts change together"
+     },
+     {
       "finding": "n_1577f9b54b22ce6f",
       "judgment": null,
-      "rank": 2,
+      "rank": 5,
       "ranked": "n_b032afb357d993dc",
       "title": "Hotspot CourseResource.java"
      },
      {
       "finding": "n_e2c9175831853d00",
       "judgment": "n_fc17c410e94c3cb6",
-      "rank": 3,
+      "rank": 6,
       "ranked": "n_7ac902d10dfe8020",
       "title": "ExamService.java is changed by one person"
-     }
-    ],
-    "headline": "14 modules in two groups, with core and client-core at the bottom",
-    "module_lights": [],
-    "mood": "calm",
-    "persona": "newcomer",
-    "snapshot": "head",
-    "trend": {},
-    "view": {
-     "blocks": [
-      {
-       "component": "FindingList",
-       "notes": [
-        "n_609db02d44d97371",
-        "n_b032afb357d993dc",
-        "n_7ac902d10dfe8020"
-       ]
-      }
-     ],
-     "title": "14 modules in two groups, with core and client-core at the bottom"
-    }
-   },
-   "recorded_at": "2026-11-28T01:10:00Z",
-   "schema_version": 1,
-   "status": "active",
-   "subject": [
-    {
-     "ref": "newcomer",
-     "type": "persona"
-    },
-    {
-     "ref": "sample",
-     "type": "repo"
-    }
-   ],
-   "summary": "Briefing for newcomer at head: 14 modules in two groups, with core and client-core at the bottom",
-   "thinker": "briefing.compose",
-   "time_model": "state",
-   "valid_from": "2026-11-20T16:42:10Z",
-   "valid_to": null
-  },
-  {
-   "confidence": 1,
-   "finding_key": null,
-   "frame": "snap:4f2a9c1e7b3d",
-   "has_attachment": false,
-   "id": "n_a55c0f2a2ec3842a",
-   "kind": "briefing",
-   "level": 4,
-   "locator": null,
-   "payload": {
-    "fix_first": [
-     {
-      "finding": "n_144bf795aa373a9a",
-      "judgment": "n_051cfd0b9510bf45",
-      "rank": 1,
-      "ranked": "n_a50e9087f9fa47ee",
-      "title": "admin depends on exam against the rule admin-not-on-exam"
-     },
-     {
-      "finding": "n_2568af8ac139d25d",
-      "judgment": "n_12b62f8c16b4ad69",
-      "rank": 2,
-      "ranked": "n_8b2d7df8ba3f538e",
-      "title": "Cycle between lecture and exam"
      },
      {
       "finding": "n_d9893dc592270232",
       "judgment": "n_377a5b4598d63675",
-      "rank": 3,
+      "rank": 7,
       "ranked": "n_e4e217d50d67cd47",
       "title": "exam is much larger than the other modules"
      },
      {
       "finding": "n_190100dbc21474a0",
       "judgment": null,
-      "rank": 4,
+      "rank": 8,
       "ranked": "n_0ab1a2228bbfbd56",
       "title": "course is a hub"
      },
      {
       "finding": "n_0f98b68fd6bebe1b",
       "judgment": null,
-      "rank": 5,
+      "rank": 9,
       "ranked": "n_0b41531ff6fe8f04",
       "title": "exam depends on lecture, which is less stable"
      },
      {
       "finding": "n_6e1c23190f1684b7",
       "judgment": null,
-      "rank": 6,
+      "rank": 10,
       "ranked": "n_c4a3aa03203b3a65",
       "title": "client-exam uses client-lecture for the first time"
      }
     ],
-    "headline": "Two places deviate from written decisions",
+    "headline": "11 findings, 8 of them touch exam",
     "module_lights": [],
-    "mood": "alarmed",
-    "persona": "architect",
+    "mood": "attentive",
+    "persona": "engineer",
     "snapshot": "head",
     "trend": {},
     "view": {
@@ -511,8 +339,12 @@
       {
        "component": "FindingList",
        "notes": [
-        "n_a50e9087f9fa47ee",
         "n_8b2d7df8ba3f538e",
+        "n_609db02d44d97371",
+        "n_a50e9087f9fa47ee",
+        "n_f933abaee2868f71",
+        "n_b032afb357d993dc",
+        "n_7ac902d10dfe8020",
         "n_e4e217d50d67cd47",
         "n_0ab1a2228bbfbd56",
         "n_0b41531ff6fe8f04",
@@ -520,7 +352,7 @@
        ]
       }
      ],
-     "title": "Two places deviate from written decisions"
+     "title": "11 findings, 8 of them touch exam"
     }
    },
    "recorded_at": "2026-11-28T01:10:00Z",
@@ -528,7 +360,7 @@
    "status": "active",
    "subject": [
     {
-     "ref": "architect",
+     "ref": "engineer",
      "type": "persona"
     },
     {
@@ -536,7 +368,7 @@
      "type": "repo"
     }
    ],
-   "summary": "Briefing for architect at head: Two places deviate from written decisions",
+   "summary": "Briefing for engineer at head: 11 findings, 8 of them touch exam",
    "thinker": "briefing.compose",
    "time_model": "state",
    "valid_from": "2026-11-20T16:42:10Z",

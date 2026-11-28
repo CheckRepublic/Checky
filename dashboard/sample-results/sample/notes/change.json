@@ -1,0 +1,141 @@
+{
+ "kind": "change",
+ "notes": [
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_b8fa1031723155c8",
+   "kind": "change",
+   "level": 1,
+   "locator": null,
+   "payload": {
+    "authors": [
+     "Sample Author"
+    ],
+    "change_id": "pr:409",
+    "ci": {
+     "failed": 0,
+     "runs": 4
+    },
+    "commits": [
+     "f55c35f7b6de5f5a32769d41e709d44eb61b1017"
+    ],
+    "external_refs": [],
+    "files": 212,
+    "intent": "The export services of lecture, exam and assessment move into one package in core. The behaviour stays the same.",
+    "issue_numbers": [],
+    "labels": [],
+    "merged_at": "2026-11-20T09:12:00Z",
+    "modules": [
+     "core",
+     "lecture",
+     "exam",
+     "assessment",
+     "course",
+     "admin"
+    ],
+    "pr_number": 409,
+    "release": "",
+    "title": "Move the export services into a shared package"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "409",
+     "type": "pr"
+    },
+    {
+     "ref": "core",
+     "type": "module"
+    },
+    {
+     "ref": "lecture",
+     "type": "module"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    },
+    {
+     "ref": "assessment",
+     "type": "module"
+    },
+    {
+     "ref": "course",
+     "type": "module"
+    },
+    {
+     "ref": "admin",
+     "type": "module"
+    }
+   ],
+   "summary": "Pull request #409: Move the export services into a shared package",
+   "thinker": "link.change",
+   "time_model": "event",
+   "valid_from": "2026-11-20T09:12:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_dd7e467291f458ec",
+   "kind": "change",
+   "level": 1,
+   "locator": null,
+   "payload": {
+    "authors": [
+     "Sample Author"
+    ],
+    "change_id": "pr:412",
+    "ci": {
+     "failed": 0,
+     "runs": 4
+    },
+    "commits": [
+     "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1"
+    ],
+    "external_refs": [],
+    "files": 2,
+    "intent": "Lecture tells exam when a lecture is moved. Exam reads the lecture service to plan its sessions again.",
+    "issue_numbers": [],
+    "labels": [],
+    "merged_at": "2026-11-20T16:42:10Z",
+    "modules": [
+     "exam",
+     "lecture"
+    ],
+    "pr_number": 412,
+    "release": "",
+    "title": "Add exam hook to lecture service"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "412",
+     "type": "pr"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    },
+    {
+     "ref": "lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "Pull request #412: Add exam hook to lecture service",
+   "thinker": "link.change",
+   "time_model": "event",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  }
+ ]
+}

@@ -86,8 +86,10 @@ export interface Snapshot {
   commit: string;
   date: string;
   frame: string;
-  /** False for a light snapshot (a quarter start): metrics only. */
+  /** False for a light snapshot (a quarter start, or a day of the last two weeks): metrics only. */
   key?: boolean;
+  /** True for a snapshot counted back from the head commit ("prev", "d30", a day). It moves with the head. */
+  relative?: boolean;
 }
 
 export interface Pair {
@@ -160,10 +162,10 @@ export interface Manifest {
    * time of the oldest such verdict. The decisions page shows the verdict itself already.
    */
   reviews_waiting: { pending: number; since: string | null };
-  /** Key snapshots and pairs: the ones with full detail, which views switch between. */
+  /** Key snapshots and pairs: the ones with full detail, which views switch between. No relative snapshots. */
   snapshots: Snapshot[];
   pairs: Pair[];
-  /** All snapshots and pairs, light ones included (metrics and drift over time). */
+  /** All snapshots and pairs, light and relative ones included (metrics and drift over time). */
   all_snapshots: Snapshot[];
   all_pairs: Pair[];
   /** Exported notes per kind. */

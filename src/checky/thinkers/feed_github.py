@@ -8,12 +8,12 @@ from checky.sources import hash_files, read_jsonl, repo_url, short
 
 FILES = (("pulls.jsonl", "github.pull_request", "pr", "Pull request"), ("issues.jsonl", "github.issue", "issue", "Issue"))
 FIELDS = ("number", "title", "body", "body_rest", "author", "author_type", "labels", "state", "created_at", "closed_at",
-          "merged_at", "merge_commit_sha", "url")
+          "merged_at", "merge_commit_sha", "approved", "url")
 
 
 class FeedGithub(Thinker):
     id = "feed.github"
-    version = "1.1.0"
+    version = "1.2.0"
     type = "feeder"
     level = 0
     stage = 1

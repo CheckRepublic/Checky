@@ -93,15 +93,12 @@ function FixFirstCard({
   entry,
   snapshot,
   notes,
-  warning = false,
   open = false,
 }: {
   repo: string;
   entry: Entry;
   snapshot?: string;
   notes: ReadonlyMap<string, Note>;
-  /** Marks the card as a warning for a reader who is new to the code. */
-  warning?: boolean;
   /** Shows the details without a click. Only the first card does, so the list stays scannable. */
   open?: boolean;
 }) {
@@ -118,7 +115,6 @@ function FixFirstCard({
             </AppLink>
           </h3>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-            {warning ? <ToneBadge tone="warn">handle with care</ToneBadge> : null}
             {meta.length > 0 ? <span>{meta.join(" · ")}</span> : null}
             {finding.modules.length > 0 ? (
               <span className="flex flex-wrap items-center gap-x-2 font-mono">
@@ -500,7 +496,7 @@ function Lights({ repo, note, snapshot }: { repo: string; note: Note; snapshot?:
 }
 
 // ---------------------------------------------------------------------------
-// Developer: one module
+// Engineer: one module
 // ---------------------------------------------------------------------------
 
 async function NewUsages({ repo, module, snapshot }: { repo: string; module: string; snapshot: Snapshot | null }) {
@@ -564,13 +560,15 @@ interface BriefingProps {
   persona: Persona;
   /** The briefing note, from getBriefing. */
   note: Note;
-  /** Module chosen by the developer, from the search param "module". */
+  /** Module chosen by the engineer, from the search param "module". */
   module?: string;
 }
 
 /**
- * The start page of a repo: the precomputed answer to the question of one persona.
- * It opens with what to fix first. The view spec in payload.view is not used here.
+ * The start page of a repo when no briefing of the day exists: the precomputed answer to the questions of one role.
+ * The CTO sees what to fix first, the trend and the modules. The engineer sees the module picker, the module map,
+ * what to fix first, the new usages of the chosen module, and the rules and decisions. Of payload.view only the
+ * modules the map marks are read.
  */
 export async function Briefing({ repo, persona, note, module }: BriefingProps) {
   const [manifest, index, notes] = await Promise.all([getManifest(repo), getFindingIndex(repo), getNoteIndex(repo)]);
@@ -590,9 +588,9 @@ export async function Briefing({ repo, persona, note, module }: BriefingProps) {
   }
 
   const all = await getFindings(repo, label);
-  const graph = persona === "developer" || persona === "newcomer" ? await getModuleGraph(repo, label) : null;
+  const graph = persona === "engineer" ? await getModuleGraph(repo, label) : null;
   const moduleNames = graph ? graph.modules.map((entry) => entry.name).sort((a, b) => a.localeCompare(b)) : [...new Set(all.ranked.flatMap((finding) => finding.modules))].sort((a, b) => a.localeCompare(b));
-  const chosen = persona === "developer" && module && (moduleNames.includes(module) || all.ranked.some((finding) => finding.modules.includes(module))) ? module : "";
+  const chosen = persona === "engineer" && module && (moduleNames.includes(module) || all.ranked.some((finding) => finding.modules.includes(module))) ? module : "";
   const inModule = chosen ? all.ranked.filter((finding) => finding.modules.includes(chosen)) : [];
   const entries: Entry[] = chosen ? inModule.slice(0, MAX_FIX_FIRST).map((finding, position) => ({ position: position + 1, finding })) : fromBriefing;
 
@@ -603,14 +601,14 @@ export async function Briefing({ repo, persona, note, module }: BriefingProps) {
     : Object.entries(isRecord(payload.passed_over) ? payload.passed_over : {})
         .filter((entry): entry is [string, number] => typeof entry[1] === "number" && entry[1] > 0)
         .sort(([a, x], [b, y]) => y - x || a.localeCompare(b));
-  // The modules the briefing marks in the map of the newcomer, from the ModuleMap block of its view spec.
+  // The modules the briefing marks in the map of the engineer, from the ModuleMap block of its view spec.
   const viewBlocks = isRecord(payload.view) && Array.isArray(payload.view.blocks) ? payload.view.blocks.filter(isRecord) : [];
   const marked = viewBlocks.find((block) => block.component === "ModuleMap")?.highlight;
   const highlight = Array.isArray(marked) ? marked.filter((name): name is string => typeof name === "string") : [];
 
   const first = fromBriefing[0]?.finding;
   const pointed = first ? (first.ranked ?? first.candidate) : null;
-  const violations = persona === "architect" ? all.ranked.filter((finding) => finding.detector === "rule_violation") : [];
+  const violations = persona === "engineer" ? (chosen ? inModule : all.ranked).filter((finding) => finding.detector === "rule_violation") : [];
   const kinds = manifest?.kinds ?? {};
 
   const fixFirst = (title: string, tag: string | undefined) => (
@@ -629,7 +627,7 @@ export async function Briefing({ repo, persona, note, module }: BriefingProps) {
       ) : (
         <div className="flex flex-col gap-3">
           {entries.map((entry, position) => (
-            <FixFirstCard key={entry.finding.id} repo={repo} entry={entry} snapshot={label} notes={notes} warning={persona === "newcomer"} open={position === 0} />
+            <FixFirstCard key={entry.finding.id} repo={repo} entry={entry} snapshot={label} notes={notes} open={position === 0} />
           ))}
         </div>
       )}
@@ -677,7 +675,7 @@ export async function Briefing({ repo, persona, note, module }: BriefingProps) {
               size={52}
               framed={false}
               bubbleClassName="bg-card shadow-card before:bg-card"
-              text={`${persona === "newcomer" ? "Take care here" : "Fix first"}: ${first.title}`}
+              text={`Fix first: ${first.title}`}
               detail={reason || undefined}
             />
           ) : (
@@ -693,49 +691,7 @@ export async function Briefing({ repo, persona, note, module }: BriefingProps) {
         }
       />
 
-      {persona === "newcomer" ? (
-        <PageGrid>
-          <Panel
-            title="Module map"
-            description={highlight.length > 0 ? "Main modules, hotspots marked" : "Main modules and how they connect"}
-          >
-            <ModuleMap repo={repo} snapshot={label} highlight={highlight} hideTable />
-          </Panel>
-        </PageGrid>
-      ) : null}
-
-      {persona === "architect" ? (
-        <PageGrid>
-          <Panel title="Rule violations" description={`${violations.length} at ${label ?? "this snapshot"}`} span={8} flush>
-            {violations.length === 0 ? (
-              <p className="px-5 pb-5 text-muted-foreground">No rule violation was found. Only rules that the repository states itself are checked.</p>
-            ) : (
-              <FindingList repo={repo} notes={violations.map((finding) => finding.id)} persona={persona} />
-            )}
-          </Panel>
-          <Panel title="Decisions and drift" span={4}>
-            <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
-              {[
-                { href: `/${repo}/adrs`, label: "Decisions", hint: `${(kinds.adr ?? 0) + (kinds.rule ?? 0)} decisions and rules` },
-                { href: `/${repo}/drift`, label: "Drift", hint: `${kinds["drift.item"] ?? 0} differences between snapshots` },
-                { href: mapHref(repo, { snapshot: label }), label: "Map", hint: `${kinds["code.dependency_graph"] ?? 0} dependency graphs` },
-              ].map((link) => (
-                <li key={link.label} className="py-2.5 first:pt-0 last:pb-0">
-                  <AppLink href={link.href} className="group flex items-center justify-between gap-3 no-underline">
-                    <span className="flex flex-col">
-                      <span className="font-semibold group-hover:underline">{link.label}</span>
-                      <span className="text-[13px] text-muted-foreground">{link.hint}</span>
-                    </span>
-                    <ChevronRightIcon className="size-4 shrink-0" aria-hidden="true" />
-                  </AppLink>
-                </li>
-              ))}
-            </ul>
-          </Panel>
-        </PageGrid>
-      ) : null}
-
-      {persona === "developer" ? (
+      {persona === "engineer" ? (
         <section aria-label="Module" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-card px-5 py-3 text-[13px] shadow-card">
           <ParamSelect
             param="module"
@@ -764,9 +720,55 @@ export async function Briefing({ repo, persona, note, module }: BriefingProps) {
         </section>
       ) : null}
 
-      {persona === "newcomer"
-        ? fixFirst("Hotspots", "Places that change often and are hard to read")
-        : fixFirst(chosen ? `Fix first in ${chosen}` : "Fix first", chosen ? "In rank order" : `${entries.length} in the order of the briefing`)}
+      {persona === "engineer" ? (
+        <PageGrid>
+          <Panel
+            title="Module map"
+            description={
+              chosen ? `How the modules connect, ${chosen} marked` : highlight.length > 0 ? "How the modules connect, the modules of the first findings marked" : "How the modules connect"
+            }
+          >
+            <ModuleMap repo={repo} snapshot={label} highlight={chosen ? [chosen] : highlight} hideTable />
+          </Panel>
+        </PageGrid>
+      ) : null}
+
+      {fixFirst(chosen ? `Fix first in ${chosen}` : "Fix first", chosen ? "In rank order" : `${entries.length} in the order of the briefing`)}
+
+      {persona === "engineer" && chosen ? <NewUsages repo={repo} module={chosen} snapshot={snapshot ?? null} /> : null}
+
+      {persona === "engineer" ? (
+        <PageGrid>
+          <Panel title="Rule violations" description={`${violations.length} at ${label ?? "this snapshot"}${chosen ? ` in ${chosen}` : ""}`} span={8} flush>
+            {violations.length === 0 ? (
+              <p className="px-5 pb-5 text-muted-foreground">
+                No rule violation was found{chosen ? ` in ${chosen}` : ""}. Only rules that the repository states itself are checked.
+              </p>
+            ) : (
+              <FindingList repo={repo} notes={violations.map((finding) => finding.id)} persona={persona} />
+            )}
+          </Panel>
+          <Panel title="Decisions and drift" span={4}>
+            <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
+              {[
+                { href: `/${repo}/adrs`, label: "Decisions", hint: `${(kinds.adr ?? 0) + (kinds.rule ?? 0)} decisions and rules` },
+                { href: `/${repo}/drift`, label: "Drift", hint: `${kinds["drift.item"] ?? 0} differences between snapshots` },
+                { href: mapHref(repo, { snapshot: label }), label: "Map", hint: `${kinds["code.dependency_graph"] ?? 0} dependency graphs` },
+              ].map((link) => (
+                <li key={link.label} className="py-2.5 first:pt-0 last:pb-0">
+                  <AppLink href={link.href} className="group flex items-center justify-between gap-3 no-underline">
+                    <span className="flex flex-col">
+                      <span className="font-semibold group-hover:underline">{link.label}</span>
+                      <span className="text-[13px] text-muted-foreground">{link.hint}</span>
+                    </span>
+                    <ChevronRightIcon className="size-4 shrink-0" aria-hidden="true" />
+                  </AppLink>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        </PageGrid>
+      ) : null}
 
       {persona === "cto" ? (
         <PageGrid>
@@ -774,8 +776,6 @@ export async function Briefing({ repo, persona, note, module }: BriefingProps) {
           <Lights repo={repo} note={note} snapshot={label} />
         </PageGrid>
       ) : null}
-
-      {persona === "developer" && chosen ? <NewUsages repo={repo} module={chosen} snapshot={snapshot ?? null} /> : null}
     </div>
   );
 }

@@ -89,7 +89,9 @@ class Rules:
     """The rules above for one board: which note starts the export, and which one is only an envelope."""
 
     def __init__(self, board: Board, frames: list[Frame]):
-        self.light = {f.key for f in frames if not f.key_frame}
+        # a light and a key snapshot may name the same commit ("prev" on the first day of a quarter): its notes
+        # hold the full analysis, so the frame is not light
+        self.light = {f.key for f in frames if not f.key_frame} - {f.key for f in frames if f.key_frame}
         # by date, and in the order of the analysis for snapshots of the same moment (the sort is stable)
         key_snapshots = sorted((f for f in frames if f.type == "snapshot" and f.key_frame), key=lambda f: f.date or "")
         self.last = key_snapshots[-1].key if key_snapshots else None
@@ -341,7 +343,9 @@ def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: d
         "reviews": waiting(board),
         "snapshots": [
             # key false: a light snapshot, exported with its metrics only (no graph, no findings)
-            {"label": f.label, "commit": f.commit, "date": f.date, "frame": f.key, "key": f.key_frame}
+            # relative true: counted back from the head commit, so it is another commit after the next head
+            {"label": f.label, "commit": f.commit, "date": f.date, "frame": f.key, "key": f.key_frame,
+             "relative": f.relative}
             for f in frames if f.type == "snapshot"
         ],
         "pairs": [

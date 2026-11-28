@@ -16,6 +16,31 @@ const T0 = { label: "t0", commit: "9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c", da
 const HEAD = { label: "head", commit: "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1", date: "2026-11-20T16:42:10Z", frame: "snap:4f2a9c1e7b3d" };
 const PAIR = { label: "t0..head", frame: "pair:9b8c7d6e5f4a..4f2a9c1e7b3d" };
 
+// More snapshots for the briefing of the day. They carry repo metrics only.
+// Relative ones are counted back from the head commit: the day before ("prev"), 30 days before ("d30"),
+// and one light snapshot per day in between. The quarter starts give the trend its line.
+const snap = (label, date, flags = {}) => {
+  const commit = createHash("sha1").update(`snapshot|${label}`).digest("hex");
+  return { label, commit, date, frame: `snap:${commit.slice(0, 12)}`, ...flags };
+};
+const QUARTERS = [
+  ["2025-04", "2025-03-31"],
+  ["2025-07", "2025-06-30"],
+  ["2025-10", "2025-09-30"],
+  ["2026-01", "2025-12-31"],
+  ["2026-04", "2026-03-31"],
+  ["2026-07", "2026-06-30"],
+  ["2026-10", "2026-09-30"],
+].map(([label, day]) => snap(label, `${day}T18:00:00Z`, { key: false }));
+const D30 = snap("d30", "2026-10-20T15:20:00Z", { relative: true });
+const DAILY = Array.from({ length: 13 }, (_, index) => `2026-11-${String(6 + index).padStart(2, "0")}`).map((day) =>
+  snap(day, `${day}T18:00:00Z`, { key: false, relative: true }),
+);
+const PREV = snap("prev", "2026-11-19T17:05:00Z", { relative: true });
+const pairWithHead = (from) => ({ label: `${from.label}..head`, frame: `pair:${from.commit.slice(0, 12)}..${HEAD.commit.slice(0, 12)}`, from });
+const PAIR_D30 = pairWithHead(D30);
+const PAIR_PREV = pairWithHead(PREV);
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -1397,25 +1422,10 @@ const BRIEFINGS = [
     list: analysed.slice(0, 5),
   },
   {
-    persona: "developer",
+    persona: "engineer",
     headline: `${analysed.length} findings, ${analysed.filter((finding) => finding.modules.includes("exam")).length} of them touch exam`,
     mood: "attentive",
     list: analysed.slice(0, 10),
-  },
-  {
-    persona: "newcomer",
-    headline: "14 modules in two groups, with core and client-core at the bottom",
-    mood: "calm",
-    list: analysed.filter((finding) => ["hotspot", "knowledge_island"].includes(finding.detector)).slice(0, 3),
-  },
-  {
-    persona: "architect",
-    headline: "Two places deviate from written decisions",
-    mood: "alarmed",
-    list: [
-      ...analysed.filter((finding) => finding.detector === "rule_violation"),
-      ...analysed.filter((finding) => finding.category === "architecture" && finding.detector !== "rule_violation"),
-    ].slice(0, 10),
   },
 ];
 
@@ -1447,6 +1457,649 @@ for (const briefing of BRIEFINGS) {
 }
 
 // ---------------------------------------------------------------------------
+// The briefing of the day: repo metrics over time, the facts of three comparisons, a briefing per role
+// ---------------------------------------------------------------------------
+
+// Repo metrics at the snapshots without a graph: modules, dependencies between modules, file cycles,
+// files, modules in a cycle. One dependency went on 6 Nov, admin -> exam came on 9 Nov and
+// client-exam -> client-lecture on 17 Nov. exam -> lecture, and with it the cycle, is new at head.
+const DAILY_FILES = [283, 283, 283, 286, 286, 287, 287, 288, 288, 289, 289, 290, 290];
+const HISTORY = [
+  [QUARTERS[0], 12, 23, 3, 216, 0],
+  [QUARTERS[1], 12, 24, 3, 224, 0],
+  [QUARTERS[2], 13, 28, 2, 241, 0],
+  [QUARTERS[3], 13, 29, 2, 248, 0],
+  [QUARTERS[4], 13, 29, 3, 255, 0],
+  [QUARTERS[5], 14, 32, 3, 270, 0],
+  [QUARTERS[6], 14, 32, 3, 279, 0],
+  [D30, 14, 32, 3, 281, 0],
+  ...DAILY.map((day, index) => [day, 14, index < 3 ? 31 : index < 11 ? 32 : 33, 3, DAILY_FILES[index], 0]),
+  [PREV, 14, 33, 3, 290, 0],
+];
+
+const lightSnapshotNotes = {};
+for (const [snapshot, moduleCount, edges, fileCycles, files, inCycle] of HISTORY) {
+  const source = note("repo.snapshot", snapshot.label, {
+    level: 0,
+    summary: `Snapshot ${snapshot.label}: commit ${snapshot.commit.slice(0, 8)} of ${snapshot.date.slice(0, 10)} with ${files} source files`,
+    subject: [subject("repo", REPO), subject("commit", snapshot.commit)],
+    valid_from: snapshot.date,
+    payload: { label: snapshot.label, commit: snapshot.commit, date: snapshot.date, files, by_language: {}, by_role: {} },
+    locator: { commit: snapshot.commit, path: null, start: null, end: null, url: `https://github.com/${GITHUB}/tree/${snapshot.commit}` },
+    frame: snapshot.frame,
+    thinker: "feeder.git",
+  });
+  lightSnapshotNotes[snapshot.label] = source;
+  const values = [
+    ["repo.modules", moduleCount, "modules"],
+    ["repo.module_edges", edges, "edges"],
+    ["repo.file_cycle_count", fileCycles, "cycles"],
+    ["repo.files", files, "files"],
+    ["repo.cycle_count", inCycle > 0 ? 1 : 0, "cycles", inCycle > 0 ? { sizes: [inCycle] } : {}],
+  ];
+  for (const [name, value, unit, details = {}] of values) {
+    const item = note("metric.value", `${snapshot.label}|${name}|${REPO}`, {
+      level: 2,
+      summary: `Repository at ${snapshot.label}: ${name.split(".")[1].replace(/_/g, " ")} ${value} ${unit}`,
+      subject: [subject("repo", REPO)],
+      valid_from: snapshot.date,
+      payload: { metric: name, scope: "repo", value, unit, details },
+      frame: snapshot.frame,
+      thinker: "metric.structure",
+    });
+    relate(item, source, "derived_from");
+  }
+}
+
+function changepoint(from, to, count, moduleNames, score) {
+  const item = note("drift.changepoint", `${from.label}..${to.label}`, {
+    level: 2,
+    summary: `Between ${from.label} (${from.date.slice(0, 10)}) and ${to.label} (${to.date.slice(0, 10)}) the module graph changed more than in other periods: score ${score} per quarter against a median of 0.31 over 8 steps`,
+    subject: modules(...moduleNames),
+    valid_from: to.date,
+    payload: {
+      window_from: from.date,
+      window_to: to.date,
+      from_commit: from.commit,
+      to_commit: to.commit,
+      score,
+      modules: moduleNames,
+      items: [],
+      title: `Large restructuring between ${from.label} and ${to.label}: ${count} differences in the module graph, most in ${moduleNames.join(", ")}`,
+      label_from: from.label,
+      label_to: to.label,
+      item_count: count,
+      median_score: 0.31,
+      steps: 8,
+    },
+    frame: "repo",
+    thinker: "drift.changepoint",
+  });
+  relate(item, lightSnapshotNotes[from.label], "derived_from");
+  relate(item, lightSnapshotNotes[to.label], "derived_from");
+  return item;
+}
+const notificationStep = changepoint(QUARTERS[1], QUARTERS[2], 6, ["notification", "lecture", "exam", "assessment"], 1.42);
+changepoint(QUARTERS[4], QUARTERS[5], 4, ["client-admin", "client-core", "client-shared", "client-course"], 0.97);
+
+// A decision a model derived from the first restructuring. Nobody confirmed it: the CTO page asks to raise it.
+const draft = note("adr", "derived-7c1e52aa", {
+  level: 3,
+  summary: "derived-7c1e52aa: Messages to users go through the notification module",
+  subject: [subject("adr", "derived-7c1e52aa")],
+  time_model: "decision",
+  valid_from: QUARTERS[2].date,
+  status: "proposed",
+  confidence: 0.6,
+  payload: {
+    adr_id: "derived-7c1e52aa",
+    title: "Messages to users go through the notification module",
+    origin: "derived",
+    adr_status: "proposed",
+    date: QUARTERS[2].date.slice(0, 10),
+    context: "Between July and October 2025 the module notification appeared. Lecture, exam and assessment started to call it.",
+    decision: "A module that tells a user something calls notification. It does not send mail itself.",
+    consequences: "Later changes are expected to call notification for every message.",
+    sources: [notificationStep.id],
+    changepoint: notificationStep.id,
+    path: null,
+    model: "llm-large",
+  },
+  frame: "repo",
+  thinker: "adr.retro",
+});
+relate(draft, notificationStep, "derived_from");
+
+// Events. The real export holds these kinds only where another note names them, as here.
+const PULLS = `https://github.com/${GITHUB}/pull`;
+const ISSUES = `https://github.com/${GITHUB}/issues`;
+
+function change(number, title, mergedAt, files, moduleNames, intent, commits) {
+  return note("change", `pr:${number}`, {
+    level: 1,
+    summary: `Pull request #${number}: ${title}`,
+    subject: [subject("pr", String(number)), ...modules(...moduleNames)],
+    time_model: "event",
+    valid_from: mergedAt,
+    payload: {
+      authors: ["Sample Author"],
+      change_id: `pr:${number}`,
+      ci: { failed: 0, runs: 4 },
+      commits,
+      external_refs: [],
+      files,
+      intent,
+      issue_numbers: [],
+      labels: [],
+      merged_at: mergedAt,
+      modules: moduleNames,
+      pr_number: number,
+      release: "",
+      title,
+    },
+    frame: "repo",
+    thinker: "link.change",
+  });
+}
+
+function githubItem(kind, number, title, author, createdAt, labels, body, mergedAt = null) {
+  const pull = kind === "github.pull_request";
+  const url = `${pull ? PULLS : ISSUES}/${number}`;
+  return note(kind, String(number), {
+    level: 0,
+    summary: `${pull ? "Pull request" : "Issue"} #${number} "${title}" by ${author}, ${mergedAt ? `merged on ${mergedAt.slice(0, 10)}` : "open"}.`,
+    subject: [subject(pull ? "pr" : "issue", String(number)), subject("person", author)],
+    time_model: "event",
+    valid_from: createdAt,
+    confidence: null,
+    payload: { author, author_type: "User", body, body_rest: "", closed_at: mergedAt, created_at: createdAt, labels, merge_commit_sha: null, merged_at: mergedAt, number, state: mergedAt ? "closed" : "open", title, url },
+    locator: { commit: null, path: null, start: null, end: null, url },
+    frame: "repo",
+    thinker: "feed.github",
+  });
+}
+
+const EXPORT_MODULES = ["core", "lecture", "exam", "assessment", "course", "admin"];
+const largeChange = change(409, "Move the export services into a shared package", "2026-11-20T09:12:00Z", 212, EXPORT_MODULES,
+  "The export services of lecture, exam and assessment move into one package in core. The behaviour stays the same.", [snap("pr-409").commit]);
+const hookChange = change(412, "Add exam hook to lecture service", HEAD.date, 2, ["exam", "lecture"],
+  "Lecture tells exam when a lecture is moved. Exam reads the lecture service to plan its sessions again.", [HEAD.commit]);
+relate(hookChange, commitNote, "derived_from");
+const markedPull = githubItem("github.pull_request", 415, "Cache course lookups in the exam scheduler", "t-arnold", "2026-11-20T08:40:00Z", ["exam"],
+  "The scheduler asked for the same course once per session. It now asks once per run.\n\nGenerated with an AI coding tool.", "2026-11-20T15:02:00Z");
+// Opened after the code snapshot of the day: events carry their own time.
+const bugIssue = githubItem("github.issue", 418, "Exam sessions keep the old room after a lecture is moved", "m-keller", "2026-11-20T18:55:00Z", ["bug", "exam"],
+  "### Describe the bug\n\nMove a lecture to another room. The exam sessions planned from it still show the old room.");
+
+function pairDrift(pair, key, type, title, direction, magnitude, measures, moduleNames, selectors) {
+  const item = note("drift.item", `${pair.label}|${key}`, {
+    level: 2,
+    summary: title,
+    subject: modules(...moduleNames),
+    payload: { type, title, from_commit: pair.from.commit, to_commit: HEAD.commit, direction, magnitude, measures, modules: moduleNames, graph_selectors: selectors, locations: [], changes: [] },
+    frame: pair.frame,
+    thinker: "drift.diff",
+  });
+  relate(item, graphNotes.head, "derived_from");
+  return item;
+}
+const sinceDrift = (pair) => ({
+  usage: pairDrift(pair, "new_usage|exam->lecture", "new_usage", "New usage: exam now uses lecture (3 references)", "neutral", 0.21, { src: "exam", dst: "lecture", weight_after: 3 }, ["exam", "lecture"], ["exam->lecture"]),
+  cycle: pairDrift(pair, "cycle_added|exam+lecture", "cycle_added", "New cycle between exam and lecture", "worse", 0.82, { modules: ["exam", "lecture"] }, ["exam", "lecture"], ["exam->lecture", "lecture->exam"]),
+});
+const prevDrift = sinceDrift(PAIR_PREV);
+const d30Drift = {
+  ...sinceDrift(PAIR_D30),
+  adminExam: pairDrift(PAIR_D30, "new_usage|admin->exam", "new_usage", "New usage: admin now uses exam (4 references)", "neutral", 0.24, { src: "admin", dst: "exam", weight_after: 4 }, ["admin", "exam"], ["admin->exam"]),
+};
+
+// The shapes of the news.facts payload (src/checky/kinds/stage5.py).
+const BOTH = ["cto", "engineer"];
+const figure = (id, label, unit, fields) => ({ id, label, value: null, of: null, unit, usual: null, state: "none", series: [], hint: "", ...fields });
+const entry = (ref, title, fields = {}) => ({ ref, note: null, title, date: "", labels: [], modules: [], files: null, url: "", detail: "", ...fields });
+const candidate = (type, tier, roles, title, fields = {}) => ({
+  type, tier, unusual: tier < 3, direction: "neutral", roles, title, value: null, of: null, unit: "", usual: null, facts: [], modules: [], entries: [], more: 0, ...fields,
+});
+const perDay = (value) => ({ value, of: null, basis: "median per day, 30 days before" });
+const before = (value, days, of = null) => ({ value, of, basis: `the ${days} days before` });
+
+// One point per day for the 14 days up to the newest event (7 to 20 Nov): merged changes, bug reports, marked pull requests.
+const LAST_DAYS = Array.from({ length: 14 }, (_, index) => `2026-11-${String(7 + index).padStart(2, "0")}`);
+const series = (values) => LAST_DAYS.map((date, index) => ({ date, value: values[index] }));
+const MERGED = series([1, 0, 6, 5, 7, 4, 6, 2, 0, 5, 8, 4, 5, 6]);
+const BUGS = series([0, 0, 1, 2, 0, 1, 1, 0, 0, 1, 3, 1, 0, 2]);
+const MARKED = series([0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 2, 2, 3, 3]);
+const NO_REVIEWS = figure("unapproved_merges", "Merged without an approval", "pull requests", { hint: "Reviews are not fetched" });
+
+// The structure of the last 14 days: one point per daily snapshot, then the day before and the newest.
+const recent = [...HISTORY.slice(-14).map(([snapshot, , edges, fileCycles, files, inCycle]) => ({ snapshot, edges, fileCycles, files, inCycle })), { snapshot: HEAD, edges: repoValue("head", "repo.module_edges"), fileCycles: repoValue("head", "repo.file_cycle_count"), files: repoValue("head", "repo.files"), inCycle: graphs.head.cycles.flat().length }];
+const line = (field) => recent.map((row) => ({ date: row.snapshot.date.slice(0, 10), label: row.snapshot.label, value: row[field] }));
+const LINES = { "repo.module_edges": line("edges"), "repo.file_cycle_count": line("fileCycles"), modules_in_cycle: line("inCycle"), "repo.files": line("files") };
+
+const ruleFinding = byKey.get("rule_violation:admin|exam");
+const unstable = byKey.get("unstable_dependency:exam|lecture");
+const firstUse = byKey.get("new_usage:client-exam|client-lecture");
+const hotspots = headFindings.filter((finding) => finding.detector === "hotspot");
+const resolved = `${Math.round(repoValue("head", "repo.resolution_rate") * 100)}% of imports resolved`;
+const EVENTS_TO = "2026-11-20T21:30:00Z";
+
+const decisionCandidate = candidate("decision", 4, BOTH, "1 decision was derived from the changes and is not confirmed.", {
+  unusual: false,
+  value: 1,
+  unit: "decision draft",
+  facts: ["1 decision draft is open. A model derived it from the restructuring between July and October 2025."],
+  entries: [entry(`adr:${draft.payload.adr_id}`, draft.payload.title, { note: draft.id, date: draft.payload.date, detail: "Derived from 6 differences in the module graph." })],
+});
+const largeEntry = entry("pr:409", largeChange.payload.title, { note: largeChange.id, date: largeChange.payload.merged_at, modules: EXPORT_MODULES, files: 212, url: `${PULLS}/409`, detail: "212 files in 6 modules." });
+const hookEntry = entry("pr:412", hookChange.payload.title, { note: hookChange.id, date: HEAD.date, modules: ["exam", "lecture"], files: 2, url: `${PULLS}/412`, detail: "2 files in 2 modules." });
+const ruleEntry = entry(`rule:${rule.payload.rule_id}`, ruleFinding.title, { note: ruleFinding.candidate.id, date: HEAD.date, modules: ["admin", "exam"], detail: "4 references from admin to exam." });
+const usageEntries = (drift) => [
+  entry("module:exam", "exam now uses lecture", { note: drift.usage.id, date: HEAD.date, modules: ["exam", "lecture"], detail: "3 references, none before." }),
+  entry("module:lecture", "New cycle between exam and lecture", { note: drift.cycle.id, date: HEAD.date, modules: ["exam", "lecture"], detail: "1 new cycle of 2 modules." }),
+];
+const hotspotFact = `It touched ${hotspots.length} of the ${hotspots.length} hotspot files.`;
+
+// Where the changes landed (field `landed` of the facts): the merged changes of each comparison that touched a module.
+// A change counts for every module it touched, so the counts of one comparison add up to more than its changes.
+const LANDED_CHANGES = {
+  prev: { account: 1, admin: 1, assessment: 1, "client-course": 1, "client-exam": 1, core: 1, course: 2, exam: 3, lecture: 2 },
+  d30: { account: 12, admin: 9, assessment: 14, "client-core": 11, "client-course": 18, "client-exam": 24, "client-lecture": 8, "client-shared": 9, core: 22, course: 31, exam: 46, lecture: 27, notification: 6 },
+  t0: { account: 118, admin: 74, assessment: 127, "client-admin": 12, "client-core": 133, "client-course": 171, "client-exam": 214, "client-lecture": 88, "client-shared": 96, core: 240, course: 301, exam: 388, lecture: 262, notification: 41 },
+};
+// One entry per module at head, sorted by name. `news`: the candidate types rule-break and structure of the same facts that name the module.
+const landed = (compare, candidates) =>
+  graphs.head.moduleRows
+    .map((row) => row.name)
+    .sort()
+    .map((name) => ({
+      module: name,
+      loc: headValue("module.loc", name),
+      changes: LANDED_CHANGES[compare][name] ?? 0,
+      news: ["rule-break", "structure"].filter((type) => candidates.some((entry) => entry.type === type && entry.modules.includes(name))),
+    }));
+
+// The files of the file chart (field `files` of the facts), sorted by path. The sample has fewer than 300 files, so the list holds all of them.
+// `touched`: a merged change of the comparison touched the file. Since the day before: six files, two of them of pull request 412
+// and both ranked hotspot files, as the facts of pull request 409 say.
+// In 30 days: also every file with 20 or more commits in twelve months. Since t0: every file with a commit in twelve months.
+const TOUCHED_PREV = [`${J}/exam/ExamService.java`, `${J}/lecture/LectureService.java`, `${J}/course/CourseResource.java`, `${J}/course/CourseService.java`, `${J}/admin/AdminExamResource.java`, `${W}/exam/exam.service.ts`];
+const TOUCHED = {
+  prev: (file) => TOUCHED_PREV.includes(file),
+  d30: (file) => TOUCHED_PREV.includes(file) || graphs.head.churn.get(file) >= 20,
+  t0: (file) => graphs.head.churn.get(file) > 0,
+};
+const hotspotRank = new Map(hotspots.map((finding) => [finding.files[0], finding.rank]));
+const chartFiles = (compare) =>
+  [...graphs.head.perModule]
+    .flatMap(([module, files]) => files.map((file) => ({ path: file, module })))
+    .sort((a, b) => a.path.localeCompare(b.path))
+    .map(({ path: file, module }) => ({
+      path: file,
+      module,
+      commits: graphs.head.churn.get(file),
+      complexity: graphs.head.complexity.get(file),
+      hotspot: hotspotRank.get(file) ?? null,
+      touched: TOUCHED[compare](file),
+    }));
+
+function newsFacts(pair, compare, payload) {
+  const breaks = payload.figures[0].value;
+  const item = note("news.facts", pair.label, {
+    level: 3,
+    summary: `Facts between ${compare} and head: ${payload.window.changes.toLocaleString("en-US")} merged changes, ${breaks} new rule ${breaks === 1 ? "break" : "breaks"}, ${payload.candidates.length} candidates.`,
+    subject: [subject("repo", REPO)],
+    payload: { compare, ...payload, landed: landed(compare, payload.candidates), files: chartFiles(compare) },
+    frame: pair.frame,
+    thinker: "news.facts",
+  });
+  const named = new Set(payload.candidates.flatMap((entry) => entry.entries.map((row) => row.note)).filter(Boolean));
+  for (const source of notes.filter((other) => named.has(other.id))) relate(item, source, "derived_from");
+  return item;
+}
+
+const window = (from, days, changes) => ({
+  from_label: from.label, to_label: "head", from_commit: from.commit, to_commit: HEAD.commit, from_date: from.date, to_date: HEAD.date, events_from: from.date, events_to: EVENTS_TO, days, changes,
+});
+
+const factsPrev = newsFacts(PAIR_PREV, "prev", {
+  window: window(PREV, 1, 6),
+  figures: [
+    figure("rule_breaks", "New rule breaks", "rule breaks", { value: 0, state: "same", hint: "1 rule checked" }),
+    figure("merged_changes", "Merged changes", "changes", { value: 6, usual: perDay(5), state: "same", series: MERGED, hint: "The largest change has 212 files." }),
+    figure("bug_reports", "New bug reports", "issues", { value: 2, usual: perDay(1), state: "same", series: BUGS, hint: "Issues with the label bug." }),
+    figure("ai_marker_prs", "Pull requests opened with an AI marker", "pull requests", { value: 3, of: 7, usual: before(9, 30, 148), state: "watch", series: MARKED, hint: "A marker is a lower bound." }),
+    NO_REVIEWS,
+  ],
+  candidates: [
+    candidate("structure", 1, BOTH, "exam started to use lecture, and the two modules now form a cycle.", {
+      direction: "worse",
+      value: 1,
+      unit: "new dependency between modules",
+      facts: ["exam uses lecture at 3 places. It did not on Thursday.", "exam and lecture now form 1 cycle of 2 modules.", "No module was in a cycle on Thursday."],
+      modules: ["exam", "lecture"],
+      entries: usageEntries(prevDrift),
+    }),
+    candidate("large-change", 2, BOTH, "#409 changed 212 files in 6 modules.", {
+      value: 212,
+      unit: "files",
+      facts: ["#409 changed 212 files in 6 modules.", hotspotFact, "99 of 100 changes merged in the last 90 days have fewer than 96 files."],
+      modules: EXPORT_MODULES,
+      entries: [largeEntry],
+    }),
+    candidate("ai-marker", 3, ["cto"], "3 of 7 pull requests opened since Thursday carry an AI marker.", {
+      unusual: true,
+      value: 3,
+      of: 7,
+      unit: "pull requests",
+      usual: before(9, 30, 148),
+      facts: ["3 of 7 pull requests opened since Thursday carry a visible AI marker.", "The 3 pull requests come from 2 authors.", "1 of the 3 is merged.", "In the 30 days before, 9 of 148 pull requests carried a marker."],
+      entries: [
+        entry("pr:415", markedPull.payload.title, { note: markedPull.id, date: markedPull.payload.created_at, labels: ["exam"], url: `${PULLS}/415`, detail: "Marker of an AI coding tool in the text. Merged." }),
+        entry("pr:416", "Paginate the lecture list", { date: "2026-11-20T11:20:00Z", labels: ["lecture"], url: `${PULLS}/416`, detail: "Marker of an AI coding tool in the text. Open." }),
+        entry("pr:417", "Add a room filter to the exam page", { date: "2026-11-20T13:48:00Z", labels: ["exam"], url: `${PULLS}/417`, detail: "Marker of an AI coding tool in a commit. Open." }),
+      ],
+    }),
+    candidate("bug-reports", 3, BOTH, "2 bug reports came in since Thursday.", {
+      unusual: false,
+      value: 2,
+      unit: "bug reports",
+      usual: perDay(1),
+      facts: ["2 issues with the label bug were opened since Thursday.", "The median of the 30 days before is 1 a day."],
+      entries: [
+        entry("issue:418", bugIssue.payload.title, { note: bugIssue.id, date: bugIssue.payload.created_at, labels: ["bug", "exam"], url: `${ISSUES}/418` }),
+        entry("issue:419", "The course list shows archived courses", { date: "2026-11-20T10:15:00Z", labels: ["bug", "course"], url: `${ISSUES}/419` }),
+      ],
+    }),
+    candidate("findings", 3, ["engineer"], "1 finding is new since Thursday and none is gone.", {
+      unusual: true,
+      value: 1,
+      unit: "new finding",
+      facts: [`Rank ${unstable.rank} is new: ${unstable.title}.`, "No finding of Thursday is gone."],
+      modules: ["exam", "lecture"],
+      entries: [entry("module:exam", unstable.title, { note: unstable.ranked.id, date: HEAD.date, modules: unstable.modules, detail: `Rank ${unstable.rank}, detector ${unstable.detector}.` })],
+    }),
+    candidate("endpoints", 3, ["engineer"], "1 endpoint was added since Thursday.", {
+      unusual: true,
+      value: 1,
+      unit: "new endpoint",
+      facts: ["GET /api/exams/{id}/lecture is new in the module exam."],
+      modules: ["exam"],
+      entries: [entry("endpoint:GET /api/exams/{id}/lecture", "GET /api/exams/{id}/lecture", { date: HEAD.date, modules: ["exam"], detail: "Handler ExamResource.getLecture." })],
+    }),
+    candidate("hotspot-change", 3, ["engineer"], "2 of 6 merged changes touched a hotspot file.", {
+      unusual: true,
+      value: 2,
+      of: 6,
+      unit: "merged changes",
+      facts: ["2 of 6 merged changes touched a hotspot file.", "Both touched ExamService.java."],
+      modules: ["exam"],
+      entries: [largeEntry, hookEntry],
+    }),
+    decisionCandidate,
+  ],
+  lines: LINES,
+  coverage: { compared: ["6 merged changes", "1 rule", resolved], not_covered: ["production", "CI results", "reviews"] },
+  known: ["1 dependency breaks the rule admin-not-on-exam. It is not new.", "The repository had 3 file cycles at t0."],
+});
+
+const factsD30 = newsFacts(PAIR_D30, "d30", {
+  window: window(D30, 31, 148),
+  figures: [
+    figure("rule_breaks", "New rule breaks", "rule breaks", { value: 1, state: "watch", hint: "1 rule checked" }),
+    figure("merged_changes", "Merged changes", "changes", { value: 148, usual: before(131, 31), state: "same", series: MERGED, hint: "The largest change has 212 files." }),
+    figure("bug_reports", "New bug reports", "issues", { value: 21, usual: before(17, 31), state: "same", series: BUGS, hint: "Issues with the label bug." }),
+    figure("ai_marker_prs", "Pull requests opened with an AI marker", "pull requests", { value: 12, of: 155, usual: before(4, 31, 139), state: "watch", series: MARKED, hint: "A marker is a lower bound." }),
+    NO_REVIEWS,
+  ],
+  candidates: [
+    candidate("rule-break", 1, BOTH, "1 dependency breaks the rule admin-not-on-exam. It did not 30 days ago.", {
+      direction: "worse",
+      value: 1,
+      unit: "new rule break",
+      facts: ["admin depends on exam against the rule admin-not-on-exam: 4 references.", "The snapshot of 20 Oct has no break of this rule.", "1 rule checked."],
+      modules: ["admin", "exam"],
+      entries: [ruleEntry],
+    }),
+    candidate("structure", 1, BOTH, "3 dependencies between modules are new, and exam now forms a cycle with lecture.", {
+      direction: "worse",
+      value: 3,
+      unit: "new dependencies between modules",
+      facts: ["admin started to use exam: 4 references.", "client-exam started to use client-lecture: 7 references.", "exam started to use lecture: 3 references.", "exam and lecture now form 1 cycle of 2 modules."],
+      modules: ["admin", "client-exam", "client-lecture", "exam", "lecture"],
+      entries: [
+        entry("module:admin", "admin now uses exam", { note: d30Drift.adminExam.id, date: "2026-11-09", modules: ["admin", "exam"], detail: "4 references, none before." }),
+        entry("module:client-exam", "client-exam now uses client-lecture", { date: "2026-11-17", modules: ["client-exam", "client-lecture"], detail: "7 references, none before." }),
+        ...usageEntries(d30Drift),
+      ],
+    }),
+    candidate("large-change", 2, BOTH, "2 merged changes have more files than 99 of 100 changes.", {
+      value: 212,
+      unit: "files in the largest change",
+      facts: ["#409 changed 212 files in 6 modules.", "#377 changed 131 files in 4 modules.", "99 of 100 changes merged in the last 90 days have fewer than 96 files."],
+      modules: EXPORT_MODULES,
+      entries: [largeEntry, entry("pr:377", "Rename the course roles", { date: "2026-10-29T14:05:00Z", modules: ["course", "account", "admin", "client-course"], files: 131, url: `${PULLS}/377`, detail: "131 files in 4 modules." })],
+    }),
+    candidate("ai-marker", 3, ["cto"], "12 of 155 pull requests opened in the last 30 days carry an AI marker.", {
+      unusual: true,
+      value: 12,
+      of: 155,
+      unit: "pull requests",
+      usual: before(4, 31, 139),
+      facts: ["12 of 155 pull requests opened in the last 30 days carry a visible AI marker.", "The 12 pull requests come from 4 authors.", "7 of the 12 are merged.", "In the 31 days before, 4 of 139 pull requests carried a marker."],
+      entries: [entry("pr:415", markedPull.payload.title, { note: markedPull.id, date: markedPull.payload.created_at, labels: ["exam"], url: `${PULLS}/415`, detail: "Marker of an AI coding tool in the text. Merged." })],
+      more: 11,
+    }),
+    candidate("bug-reports", 3, BOTH, "21 bug reports came in during the last 30 days.", {
+      unusual: false,
+      value: 21,
+      unit: "bug reports",
+      usual: before(17, 31),
+      facts: ["21 issues with the label bug were opened in the last 30 days.", "The 31 days before had 17."],
+      entries: [entry("issue:418", bugIssue.payload.title, { note: bugIssue.id, date: bugIssue.payload.created_at, labels: ["bug", "exam"], url: `${ISSUES}/418` })],
+      more: 20,
+    }),
+    candidate("findings", 3, ["engineer"], "3 findings are new since 20 Oct and 1 is gone.", {
+      unusual: true,
+      value: 3,
+      unit: "new findings",
+      facts: [`Rank ${ruleFinding.rank} is new: ${ruleFinding.title}.`, `Rank ${unstable.rank} is new: ${unstable.title}.`, `Rank ${firstUse.rank} is new: ${firstUse.title}.`, "1 finding of 20 Oct is gone: a duplicate in the lecture module."],
+      modules: ["admin", "client-exam", "client-lecture", "exam", "lecture"],
+      entries: [ruleFinding, unstable, firstUse].map((finding) =>
+        entry(`module:${finding.modules[0]}`, finding.title, { note: finding.ranked.id, date: HEAD.date, modules: finding.modules, detail: `Rank ${finding.rank}, detector ${finding.detector}.` }),
+      ),
+    }),
+    candidate("endpoints", 3, ["engineer"], "2 endpoints were added and 1 changed in the last 30 days.", {
+      unusual: true,
+      value: 3,
+      unit: "endpoints",
+      facts: ["GET /api/exams/{id}/lecture is new in the module exam.", "GET /api/admin/exams is new in the module admin.", "PUT /api/lectures/{id} has another handler."],
+      modules: ["admin", "exam", "lecture"],
+      entries: [
+        entry("endpoint:GET /api/exams/{id}/lecture", "GET /api/exams/{id}/lecture", { date: HEAD.date, modules: ["exam"], detail: "Handler ExamResource.getLecture." }),
+        entry("endpoint:GET /api/admin/exams", "GET /api/admin/exams", { date: "2026-11-09", modules: ["admin"], detail: "Handler AdminExamResource.list." }),
+        entry("endpoint:PUT /api/lectures/{id}", "PUT /api/lectures/{id}", { date: "2026-11-12", modules: ["lecture"], detail: "Handler LectureResource.update, before LectureResource.save." }),
+      ],
+    }),
+    candidate("hotspot-change", 3, ["engineer"], "19 of 148 merged changes touched a hotspot file.", {
+      unusual: true,
+      value: 19,
+      of: 148,
+      unit: "merged changes",
+      facts: ["19 of 148 merged changes touched a hotspot file.", "14 of the 19 touched ExamService.java."],
+      modules: ["course", "exam"],
+      entries: [largeEntry, hookEntry],
+      more: 17,
+    }),
+    candidate("structure", 4, BOTH, "lecture no longer uses assessment.", {
+      unusual: false,
+      direction: "better",
+      value: 1,
+      unit: "dependency removed",
+      facts: ["lecture used assessment at 2 places on 20 Oct. It does not any more."],
+      modules: ["lecture", "assessment"],
+      entries: [entry("module:lecture", "lecture no longer uses assessment", { date: "2026-11-06", modules: ["lecture", "assessment"], detail: "2 references before, none now." })],
+    }),
+    decisionCandidate,
+  ],
+  lines: LINES,
+  coverage: { compared: ["148 merged changes", "1 rule", resolved], not_covered: ["production", "CI results", "reviews"] },
+  known: ["The repository had 3 file cycles at t0."],
+});
+
+// The long comparison. No briefing is written for it below, so the page shows the earlier briefing for it.
+newsFacts(PAIR, "t0", {
+  window: window(T0, 629, 1260),
+  figures: [
+    figure("rule_breaks", "New rule breaks", "rule breaks", { value: 1, state: "watch", hint: "1 rule checked" }),
+    figure("merged_changes", "Merged changes", "changes", { value: 1260, series: MERGED, hint: "No usual value: the history before is shorter than the window." }),
+    figure("bug_reports", "New bug reports", "issues", { value: 214, series: BUGS, hint: "Issues with the label bug." }),
+    figure("ai_marker_prs", "Pull requests opened with an AI marker", "pull requests", { value: 61, of: 1302, series: MARKED, hint: "A marker is a lower bound." }),
+    NO_REVIEWS,
+  ],
+  candidates: [
+    candidate("rule-break", 1, BOTH, "1 dependency breaks the rule admin-not-on-exam. It did not at t0.", {
+      direction: "worse",
+      value: 1,
+      unit: "new rule break",
+      facts: ["admin depends on exam against the rule admin-not-on-exam: 4 references.", "1 rule checked."],
+      modules: ["admin", "exam"],
+      entries: [ruleEntry],
+    }),
+    candidate("structure", 1, BOTH, "11 dependencies between modules are new, and exam now forms a cycle with lecture.", {
+      direction: "worse",
+      value: 11,
+      unit: "new dependencies between modules",
+      facts: ["The repository has 34 dependencies between modules. It had 23 at t0.", "exam and lecture now form 1 cycle of 2 modules."],
+      modules: ["admin", "client-exam", "client-lecture", "exam", "lecture"],
+      entries: [drift.adminExam, drift.clientExamLecture, drift.examLecture, drift.cycle].map((item) =>
+        entry(`module:${item.payload.modules[0]}`, item.payload.title, { note: item.id, date: HEAD.date, modules: item.payload.modules }),
+      ),
+      more: 8,
+    }),
+    decisionCandidate,
+  ],
+  lines: LINES,
+  coverage: { compared: ["1,260 merged changes", "1 rule", resolved], not_covered: ["production", "CI results", "reviews"] },
+  known: [],
+});
+
+// What a model wrote from the facts, one note per role and comparison (kind briefing.today).
+const row = (text, tag, source = null) => ({ text, note: source?.id ?? null, tag });
+const tile = (candidates, title, rows, why, fields = {}) => ({ type: candidates[0], candidates, title, rows, why, ...fields });
+
+function briefingToday(pair, facts, role, fields) {
+  const item = note("briefing.today", `${pair.label}|${role}`, {
+    level: 4,
+    summary: `Briefing of the day for ${role === "cto" ? "CTO" : "Engineer"} against ${facts.payload.compare}: ${fields.headline}`,
+    subject: [subject("persona", role), subject("repo", REPO)],
+    payload: { role, compare: facts.payload.compare, facts: facts.id, ...fields, model: "llm-large", input_key: createHash("sha1").update(`${facts.id}|${role}`).digest("hex").slice(0, 16) },
+    frame: pair.frame,
+    thinker: "briefing.today",
+  });
+  relate(item, facts, "derived_from");
+}
+
+const cycleTile = tile(["structure"], "exam and lecture now depend on each other", [
+  row("exam started to use lecture at 3 places.", "watch", prevDrift.usage),
+  row("The two modules form 1 cycle. No module was in a cycle on Thursday.", "watch", prevDrift.cycle),
+  row("#412 was merged the same day. It has 2 files in exam and lecture.", "same", hookChange),
+], "Two modules in a cycle can no longer change apart.");
+
+briefingToday(PAIR_PREV, factsPrev, "cto", {
+  mood: "attentive",
+  mood_reason: "The module graph has 1 new cycle since Thursday.",
+  headline: "No written rule broke since Thursday. exam and lecture now depend on each other.",
+  detail: "I compared the commit of Thursday with the newest one: 6 merged changes and 1 rule. One change is very large: #409 has 212 files.",
+  tiles: [
+    cycleTile,
+    tile(["large-change"], "#409 moved the export services in one step", [
+      row("#409 changed 212 files in 6 modules.", "watch", largeChange),
+      row(hotspotFact, "watch"),
+      row("It added no dependency between modules.", "same"),
+    ], "99 of 100 changes of the last 90 days are smaller, so a review of this one takes longer."),
+    tile(["ai-marker"], "More new pull requests carry an AI marker", [
+      row("3 of 7 pull requests opened since Thursday carry a visible AI marker.", "watch"),
+      row("In the 30 days before it was 9 of 148.", "same"),
+      row("1 of the 3 is merged: #415.", "same", markedPull),
+    ], "The share is higher than usual. A marker is a lower bound, so the real share can be higher."),
+  ],
+  usual: ["bug-reports", "decision"],
+});
+
+briefingToday(PAIR_PREV, factsPrev, "engineer", {
+  mood: "attentive",
+  mood_reason: "The module graph has 1 new cycle since Thursday.",
+  headline: "exam and lecture form a cycle since Thursday. One finding is new.",
+  detail: "I compared the commit of Thursday with the newest one. #412 made exam use lecture, and #409 moved 212 files, among them both hotspot files.",
+  tiles: [
+    cycleTile,
+    tile(["large-change", "hotspot-change"], "#409 touched both hotspot files", [
+      row("#409 changed 212 files in 6 modules.", "watch", largeChange),
+      row("2 of 6 merged changes touched a hotspot file.", "watch"),
+      row("Both touched ExamService.java.", "same", hookChange),
+    ], "A rebase onto #409 will touch many open branches."),
+    tile(["findings", "endpoints"], "One new finding and one new endpoint in exam", [
+      row(`Rank ${unstable.rank} is new: ${unstable.title}.`, "watch", unstable.ranked),
+      row("GET /api/exams/{id}/lecture is new in the module exam.", "same"),
+    ], "Both come from the new use of lecture in exam."),
+  ],
+  usual: ["bug-reports", "decision"],
+});
+
+briefingToday(PAIR_D30, factsD30, "cto", {
+  mood: "alarmed",
+  mood_reason: "1 dependency breaks a written rule that held 30 days ago.",
+  headline: "One written rule broke in the last 30 days: admin now depends on exam.",
+  detail: "I compared the commit of 20 Oct with the newest one: 148 merged changes and 1 rule. 3 dependencies between modules are new, and exam forms a cycle with lecture.",
+  tiles: [
+    tile(["rule-break"], "admin depends on exam against a written rule", [
+      row("admin uses exam at 4 places. The rule admin-not-on-exam forbids it.", "watch", ruleFinding.candidate),
+      row("The snapshot of 20 Oct has no break of this rule.", "watch"),
+    ], "A written rule is broken for the first time in this window."),
+    tile(["structure"], "Three new dependencies and one new cycle", [
+      row("admin started to use exam: 4 references.", "watch", d30Drift.adminExam),
+      row("exam started to use lecture: 3 references.", "watch", d30Drift.usage),
+      row("exam and lecture now form 1 cycle of 2 modules.", "watch", d30Drift.cycle),
+      row("lecture no longer uses assessment.", "better"),
+    ], "The module graph moved more than in the 30 days before."),
+    tile(["ai-marker"], "More pull requests carry an AI marker", [
+      row("12 of 155 pull requests opened in the last 30 days carry a visible AI marker.", "watch"),
+      row("In the 31 days before it was 4 of 139.", "same"),
+      row("7 of the 12 are merged.", "same"),
+    ], "The share is about three times the share before. A marker is a lower bound."),
+  ],
+  usual: ["large-change", "bug-reports", "decision"],
+});
+
+briefingToday(PAIR_D30, factsD30, "engineer", {
+  mood: "alarmed",
+  mood_reason: "1 dependency breaks a written rule that held 30 days ago.",
+  headline: "A written rule broke in the last 30 days, and exam joined a cycle with lecture.",
+  detail: "I compared the commit of 20 Oct with the newest one. 3 findings are new, 2 endpoints were added, and 19 of 148 merged changes touched a hotspot file.",
+  tiles: [
+    // The program adds this tile when the model leaves a new rule break out: its rows are the facts.
+    tile(["rule-break"], "1 dependency breaks the rule admin-not-on-exam. It did not 30 days ago.", [
+      row("admin depends on exam against the rule admin-not-on-exam: 4 references.", "watch"),
+      row("The snapshot of 20 Oct has no break of this rule.", "watch"),
+      row("1 rule checked.", "watch"),
+    ], "A written rule is broken.", { measured: true }),
+    tile(["structure", "endpoints"], "Three new dependencies, one new cycle, three endpoints", [
+      row("admin started to use exam: 4 references.", "watch", d30Drift.adminExam),
+      row("exam started to use lecture: 3 references.", "watch", d30Drift.usage),
+      row("exam and lecture now form 1 cycle of 2 modules.", "watch", d30Drift.cycle),
+      row("2 endpoints were added and 1 changed in the last 30 days.", "same"),
+    ], "A new use of your module by another module shows up here first."),
+    tile(["findings", "hotspot-change"], "Three new findings, one gone", [
+      row(`Rank ${ruleFinding.rank} is new: ${ruleFinding.title}.`, "watch", ruleFinding.ranked),
+      row(`Rank ${unstable.rank} is new: ${unstable.title}.`, "watch", unstable.ranked),
+      row("1 finding of 20 Oct is gone: a duplicate in the lecture module.", "better"),
+      row("19 of 148 merged changes touched a hotspot file.", "same"),
+    ], "The new findings sit in exam, lecture and admin."),
+  ],
+  usual: ["large-change", "bug-reports", "decision"],
+});
+
+// ---------------------------------------------------------------------------
 // Manifest
 // ---------------------------------------------------------------------------
 
@@ -1458,6 +2111,9 @@ const TYPES = {
   "judge.findings": "llm",
   "classify.drift": "llm",
   "topic.compose": "llm",
+  "feed.github": "feeder",
+  "adr.retro": "llm",
+  "briefing.today": "llm",
 };
 const MODEL = { decision_model: "decision-small", llm: "llm-large" };
 const TOKENS = {
@@ -1465,8 +2121,13 @@ const TOKENS = {
   "judge.findings": [15900, 1320, 0.0675],
   "classify.drift": [2210, 140, 0.0087],
   "topic.compose": [1420, 96, 0.0057],
+  "adr.retro": [3880, 210, 0.0148],
+  "briefing.today": [6240, 520, 0.0265],
 };
-const FRAME_LABEL = { repo: "repo", [T0.frame]: "t0", [HEAD.frame]: "head", [PAIR.frame]: "t0..head" };
+// In the order of the commits, as the runner lists them.
+const SNAPSHOTS = [T0, ...QUARTERS, D30, ...DAILY, PREV, HEAD];
+const KEY_PAIRS = [{ ...PAIR, from: T0 }, PAIR_D30, PAIR_PREV];
+const FRAME_LABEL = Object.fromEntries([["repo", "repo"], ...[...SNAPSHOTS, ...KEY_PAIRS].map((frame) => [frame.frame, frame.label])]);
 
 const runKeys = new Map();
 for (const item of notes) {
@@ -1543,8 +2204,9 @@ const manifest = {
   default_ref: "main",
   cutoff: "2025-03-01",
   generated_at: RECORDED,
-  snapshots: [T0, HEAD],
-  pairs: [{ label: PAIR.label, from: T0.commit, to: HEAD.commit, frame: PAIR.frame, from_label: "t0", to_label: "head" }],
+  snapshots: SNAPSHOTS,
+  // The first pair stays first: the drift page opens with it.
+  pairs: KEY_PAIRS.map((pair) => ({ label: pair.label, from: pair.from.commit, to: HEAD.commit, frame: pair.frame, from_label: pair.from.label, to_label: "head" })),
   kinds: sortKeys(kinds),
   board_kinds: sortKeys({ ...kinds, "git.commit": 7917, "code.symbols": 2, change: 1260 }),
   runs,

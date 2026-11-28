@@ -782,15 +782,15 @@ function answer(key, title, persona, answeredAt, blocks, shown) {
   return answerNote[key];
 }
 
-question("coupling", "Which modules started to depend on each other since March 2025?", "architect", "2026-11-21T09:14:00Z", true);
-answer("coupling", "New dependencies between modules since March 2025", "architect", "2026-11-28T02:00:00Z", [
+question("coupling", "Which modules started to depend on each other since March 2025?", "engineer", "2026-11-21T09:14:00Z", true);
+answer("coupling", "New dependencies between modules since March 2025", "engineer", "2026-11-28T02:00:00Z", [
   { component: "Text", text: "Seven module edges are new. Four of them belong to the billing split. Two close a cycle or break a rule.", notes: [driftNote["new_usage:exam->grading"], driftNote["new_usage:search->exam"], changepointNote.cp1] },
   { component: "DiffGraph", pair: PAIR.label },
   { component: "Table", query: { kind: "drift.item", where: { type: "new_usage" }, frame: PAIR.label }, columns: ["summary", "measures.weight_after", "magnitude", "direction"] },
 ], [driftNote["new_usage:exam->grading"], driftNote["new_usage:search->exam"], changepointNote.cp1]);
 
-question("fix-first", "What should I fix first in exam?", "developer", "2026-11-24T14:02:00Z");
-answer("fix-first", "Fix first in exam", "developer", "2026-11-24T14:02:30Z", [
+question("fix-first", "What should I fix first in exam?", "engineer", "2026-11-24T14:02:00Z");
+answer("fix-first", "Fix first in exam", "engineer", "2026-11-24T14:02:30Z", [
   { component: "MascotCallout", note: rankedNote["rule_violation:exam|grading"], text: "Start with the call from exam into grading. It breaks ADR-0002 and closes a cycle." },
   { component: "FindingList", notes: [rankedNote["rule_violation:exam|grading"], rankedNote["cycle.module:exam|grading"], rankedNote["hotspot:ExamSessionService"]] },
   {
@@ -804,8 +804,8 @@ answer("fix-first", "Fix first in exam", "developer", "2026-11-24T14:02:30Z", [
   { component: "Text", text: "The three findings share one cause: pull request #431 made exam call the grade calculator.", notes: [changeNote[431], judgmentNote["cycle.module:exam|grading"]] },
 ], [rankedNote["rule_violation:exam|grading"], rankedNote["cycle.module:exam|grading"], rankedNote["hotspot:ExamSessionService"], spanNote["exam-grading-call"], changeNote[431], judgmentNote["cycle.module:exam|grading"]]);
 
-question("decisions", "Which decisions were derived from the history, and what are they based on?", "architect", "2026-11-25T10:40:00Z");
-answer("decisions", "Decisions derived from the history", "architect", "2026-11-25T10:40:40Z", [
+question("decisions", "Which decisions were derived from the history, and what are they based on?", "engineer", "2026-11-25T10:40:00Z");
+answer("decisions", "Decisions derived from the history", "engineer", "2026-11-25T10:40:40Z", [
   { component: "AdrTimeline", notes: [adrNote.a2, adrNote.d1, adrNote.d2, adrNote.d3] },
   { component: "Timeline", query: { kind: "change" }, at: "merged_at" },
 ], [adrNote.a2, adrNote.d1, adrNote.d2, adrNote.d3]);
@@ -832,7 +832,7 @@ answer("overview", "Structure since March 2025", "cto", "2026-11-26T08:20:50Z", 
   { component: "Sparkline", query: { kind: "metric.value" } },
 ], [driftNote["cycle_added:exam|grading"], driftNote["cycle_removed:auth|core"]]);
 
-question("owners", "Who owns the billing module?", "newcomer", "2026-11-27T17:55:00Z");
+question("owners", "Who owns the billing module?", "engineer", "2026-11-27T17:55:00Z");
 
 // ---------------------------------------------------------------------------
 // Manifest and files

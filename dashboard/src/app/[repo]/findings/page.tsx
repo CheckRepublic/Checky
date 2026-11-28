@@ -83,8 +83,7 @@ async function fixFirstLabel(repo: string, persona: Persona, snapshot: Snapshot 
     }
   }
   if (ids.size === 0) return undefined;
-  // The newcomer briefing lists the same findings as places to be careful with, not as work to do.
-  const label = persona === "newcomer" ? "Take care here" : "Fix first";
+  const label = "Fix first";
   return {
     ids,
     label,
