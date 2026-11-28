@@ -28,6 +28,15 @@ head asks most of them again.
   (0233). The Ask page keeps its log and its budget.
 - The models are those of the image for both containers, so the watcher does not ask a saved question again
   that the Ask page already holds.
+- Git in the image trusts every folder (`safe.directory *`): a clone on the volume may belong to another user
+  than the one of the container, and the container sees no other repositories.
+- `deploy/compose.local.yaml` runs the same image on one machine: the dashboard without login on
+  127.0.0.1:3000 and the watcher, with the data in `CHECKY_DATA`. Models are off unless `CHECKY_LLM_MODE` says
+  otherwise.
+- `deploy/smoke.sh` builds the image, starts that stack on the example repository of the tests and checks that
+  a new commit gives a new export that the dashboard serves. The CI job `image` runs it and checks that
+  `deploy/compose.yaml` is valid. The deploy starts only after CI is green, so an image that cannot watch is
+  not deployed.
 - A `GITHUB_TOKEN` in `app.env` is optional. Without it the fetch of the GitHub cache stops at the rate limit
   and the cache stays as it is.
 
@@ -39,6 +48,7 @@ head asks most of them again.
   90 seconds (0227), so a question asked during a long run can time out.
 - The new compose file is a manual step on the server (0227). Until then the deploy changes nothing.
 - The image is larger by Git.
+- CI takes a few minutes longer: it builds the image a second time, apart from the build of the deploy.
 - Only Artemis is watched. Another repo is one more name in the command.
 - The first start clones Artemis with its whole history. That takes minutes and the space of the clone.
 

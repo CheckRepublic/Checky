@@ -44,7 +44,8 @@ services:
       CHECKY_USAGE_LOG: /data/watch-usage.jsonl
       CHECKY_BUDGET_ANTHROPIC_USD: "30"
       CHECKY_BUDGET_ANTHROPIC_PER_DAY_USD: "10"
-    command: ["/app/.venv/bin/checky", "watch", "artemis", "--fetch-interval", "120"]
+    # CHECKY_WATCH and CHECKY_FETCH_INTERVAL in image.env change what is watched and how often it is fetched.
+    command: /app/.venv/bin/checky watch ${CHECKY_WATCH:-artemis} --fetch-interval ${CHECKY_FETCH_INTERVAL:-120}
     working_dir: /app
     volumes:
       - ./data:/data
