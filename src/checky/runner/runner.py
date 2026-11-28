@@ -137,7 +137,9 @@ def resolve_frames(repo: RepoConfig, git: GitRepo) -> list[Frame]:
             month += 3
             if month > 12:
                 year, month = year + 1, 1
-    snaps.sort(key=lambda f: (f.date or "", f.label))
+    # by date. Two snapshots of the same moment keep the order of the repo file, so "before" stays before
+    # "after" whatever their labels are (the sort is stable, quarterly snapshots come after the named ones).
+    snaps.sort(key=lambda f: f.date or "")
     frames.extend(snaps)
     by_label = {f.label: f for f in snaps}
     pairs: list[tuple[Frame, Frame, bool]] = []
@@ -201,6 +203,10 @@ class Runner:
             self.board.set_meta("frames", [f.to_json() for f in self.frames])
             # A thinker that was left out because an input kind lost its writer is not live: its old output must go.
             self.board.set_meta("thinkers", sorted({t.id for t in self.order} | EXTERNAL_WRITERS))
+        elif any(t.id == "answer.agent" for t in self.active):
+            recorded = self.board.get_meta("thinkers")
+            if recorded and "answer.agent" not in recorded:
+                self.board.set_meta("thinkers", [*recorded, "answer.agent"])
         for _ in range(10):
             executed = 0
             for thinker in self.active:

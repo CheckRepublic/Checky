@@ -25,8 +25,8 @@ It writes no line numbers for lock files.
   The level mapping is a convention of ours, not part of SARIF.
 - Package and advisory: the `Package '<name>' is vulnerable to` message of osv-scanner gives `package`, and the rule id is
   then the `advisory`; other tools give them through the result or rule properties `package` and `advisory`, or not at all.
-- Paths, revisions, result filtering and duplicate selection follow 0162. Findings are sorted by severity before
-  the cap of 2000. The log states how many were dropped.
+- Paths, revisions, result filtering and duplicate selection follow 0162. Head results take the first slots under the cap of 2000 (0217). Within each group,
+  results are sorted by severity. The log states how many were dropped.
 - A file that is not JSON is recorded as refused.
 
 ## Consequences

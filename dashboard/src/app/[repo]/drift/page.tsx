@@ -149,7 +149,7 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
     );
   }
 
-  const [items, verdicts, points, trend, index, surfaces, decisions] = await Promise.all([
+  const [pairItems, verdicts, points, trend, index, surfaces, decisions] = await Promise.all([
     driftItems(repo, pair),
     driftVerdicts(repo),
     changepoints(repo),
@@ -175,6 +175,7 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
     return `/${repo}/drift?${params.toString()}#${anchor}`;
   };
 
+  const items = pairItems.filter((item) => item.type !== "api_path_unresolved");
   const { count, direction, exact, exactDirections, total } = driftCounts(manifest, pair, items);
   const differenceCount = `${formatInt(total)} ${exact ? "measured" : "exported"} ${total === 1 ? "difference" : "differences"}`;
   const better = items.filter((item) => item.direction === "better");
@@ -303,7 +304,7 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
   const apiTotal = count(...API_TYPES);
   const apiCoverage = shownCount(apiItems.length, apiTotal);
   // endpoints whose path could not be resolved are left out of the comparison: say how many
-  const unresolved = items.find((item) => item.type === "api_path_unresolved") ?? null;
+  const unresolved = pairItems.find((item) => item.type === "api_path_unresolved") ?? null;
   const moduleOf = (item: DriftItem) => item.modules[0] ?? NO_MODULE;
   const byModule = new Map<string, ApiModule>();
   for (const item of apiItems) {

@@ -2,13 +2,19 @@
 
 from __future__ import annotations
 
+import fcntl
 import json
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from threading import Event
 
 import pytest
 
 from checky import kinds
 from checky.board.gate import WriteGate, check_model_text
+from checky.board.lock import board_lock
 from checky.board.model import ALWAYS, Note, Relation, subject
+from checky.board.store import Board
 from checky.export import export_board
 from checky.llm.gateway import FakeGateway
 from checky.runner.manifest import Thinker, needs
@@ -359,7 +365,7 @@ def test_export_reads_frames_from_the_board_and_refuses_unsafe_names(shop_config
     (out / "marker").write_text("old export")
     out = export_board(shop_config, board, runner.frames, tmp_path / "results")
     assert not (out / "marker").exists() and (out / "manifest.json").exists()
-    assert sorted(p.name for p in (tmp_path / "results").iterdir()) == [".index.lock", "index.json", "shop"]
+    assert sorted(p.name for p in (tmp_path / "results").iterdir()) == [".index.lock", ".shop.export.lock", "index.json", "shop"]
     with pytest.raises(pydantic.ValidationError):
         shop_config.model_validate({**shop_config.model_dump(), "name": "../elsewhere"})
 
@@ -816,7 +822,7 @@ class Answers(FakeGateway):
 
 
 class AskPerPersona(Thinker):
-    """One paid answer per persona. Keeps the answers it has, as the model thinkers do."""
+    """One paid answer per persona. Keeps the answers it has before it asks, as the model thinkers do."""
 
     id, type, level, stage, frame = "t.items", "llm", 2, 1, "repo"
     consumes, produces = needs("persona"), ("metric.value",)
@@ -824,13 +830,16 @@ class AskPerPersona(Thinker):
     def run(self, ctx):
         from checky.llm.gateway import ModelRefused
 
-        for persona in ctx.inputs("persona"):
-            pid = persona.payload["persona_id"]
+        missing = []
+        for persona in ctx.inputs("persona"):  # keep first: a stop at one item must not hide the answers after it
             history = ctx.board.incoming(persona.id, "derived_from", current_only=False)
             old = [n for n in ctx.board.get_many(r.src for r in history) if n.thinker == self.id]
             if old:
                 ctx.keep(old[0])
-                continue
+            else:
+                missing.append(persona)
+        for persona in missing:
+            pid = persona.payload["persona_id"]
             try:
                 ctx.models.claude(system="s", user=pid, schema={"type": "object"}, fake=dict)
             except ModelRefused as err:
@@ -899,6 +908,20 @@ def test_a_service_error_in_the_middle_does_not_lose_the_paid_answers(shop_confi
     assert len(answers_on(board)) == 3
 
 
+def test_a_retry_that_stops_early_keeps_the_answers_it_did_not_reach(shop_config, board):
+    def go(gateway):
+        Runner(shop_config, board, gateway=gateway, thinkers=[ThreePersonas(), AskPerPersona()], log=lambda _m: None).run()
+        return gateway.calls
+
+    # architect and developer are answered, cto is refused
+    go(Answers(refuse={"cto"}))
+    assert answers_on(board) == ["Answer for architect", "Answer for developer"]
+    # the retry asks only for cto, and the service is down: the answer for developer, which comes after cto, stays
+    assert go(Answers(down={"cto"})) == ["cto"]
+    assert answers_on(board) == ["Answer for architect", "Answer for developer"]
+    assert item_runs(board)[-1] == ("partial", 2, 0)
+
+
 def test_a_model_run_that_got_nowhere_is_skipped_and_tried_again(shop_config, board):
     from checky.llm.gateway import BudgetExceeded
 
@@ -929,7 +952,9 @@ def _pack_notes():
                            "author_date": "2025-01-02", "subject": "Fix the scheduler", "body": "Touches `ShadowJob`."})
     span = Note(kind="code.span", summary="Lines 10 to 12 of src/sched/Scheduler.java", subject=[subject("file", "src/sched/Scheduler.java")],
                 valid_from="2025-01-02T00:00:00Z",
-                payload={"path": "src/sched/Scheduler.java", "start": 10, "end": 12, "text": "class Scheduler { void runJob() {} }"})
+                locator={"commit": "1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d", "path": "src/sched/Scheduler.java", "start": 10, "end": 12},
+                payload={"path": "src/sched/Scheduler.java", "start": 10, "end": 12, "text": "class Scheduler { void runJob() {} }",
+                         "commit": "1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d"})
     return [pull, commit, span]
 
 
@@ -990,3 +1015,145 @@ def test_code_mentions_in_plain_prose_must_come_from_the_pack():
     assert "InvoiceMailer" in check_code_mentions(["InvoiceMailer fails often."], pack)
     assert "send_invoice" in check_code_mentions(["It calls send_invoice."], pack)
     assert check_code_mentions(["Modules depend on each other. Billing grows."], pack) is None
+
+
+def test_the_gate_reads_lists_spellings_and_whole_names():
+    from checky.board.gate import check_code_mentions, check_references
+
+    pack = _pack_notes()
+    change = Note(kind="change", summary="Pull request #13013", subject=[subject("pr", "13013")],
+                  valid_from="2025-01-02T00:00:00Z",
+                  payload={"change_id": "pr:13013", "title": "Fix issue #42", "pr_number": 13013, "issue_numbers": [42],
+                           "commits": ["1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d"], "intent": ""})
+    with_issue = [*pack, change]
+    # the label covers every number of a list, in any spelling
+    for text in ("PRs #13013 and #42", "PRs 13013, 42", "pr #42", "PULL REQUEST #42", "Pull  requests #13013 or #42"):
+        assert "pull request #42" in check_references([text], with_issue), text
+    assert check_references(["PRs #13013 and #13013, and issue #42."], with_issue) is None
+    # a name must stand in the pack as a whole name
+    assert "`Schedule`" in check_references(["The class `Schedule`."], pack)
+    assert "`sched/Sched`" in check_references(["In `sched/Sched`."], pack)
+    assert check_references(["`Scheduler`, `runJob` and `sched/Scheduler.java`."], pack) is None
+    assert "runJo" in check_code_mentions(["It calls runJo() in the class."], pack)  # runJo is not runJob
+    # a hash of digits only after the word "commit"
+    assert "1234567" in check_references(["See commit 1234567."], pack)
+    assert check_references(["It has 1234567 lines."], pack) is None
+    # a file name with several dots
+    assert "src/ghost.component.ts:991" in check_code_mentions(["See src/ghost.component.ts:991."], pack)
+    assert "src/app/ghost.component.ts" in check_code_mentions(["See src/app/ghost.component.ts."], pack)
+    # a file name without a folder
+    assert "Ghost.java" in check_code_mentions(["The class in Ghost.java grows."], pack, names=False)
+    assert check_code_mentions(["Scheduler.java runs on Node.js, see README.md."], pack, names=False) is None
+    # without the name check only files and lines count
+    assert check_code_mentions(["InvoiceMailer fails often."], pack, names=False) is None
+    assert "src/ghost.py:99" in check_code_mentions(["InvoiceMailer fails at src/ghost.py:99."], pack, names=False)
+
+
+def test_the_gate_refuses_code_that_the_pack_does_not_show(board):
+    pack = _pack_notes()
+    submit(board, pack)
+    ids = [n.id for n in pack]
+
+    def model_note(kind, payload, level):
+        note = Note(kind=kind, summary=f"A {kind}", subject=[subject("repo", "shop")], valid_from="2025-01-02T00:00:00Z",
+                    payload=payload)
+        note.frame = "repo"
+        WriteGate(board).check_note(note, "llm", level)
+        return submit(board, [note], [Relation(note.id, ids[0], "derived_from")], thinker_type="llm", level=level,
+                      packs={note.id: ids})
+
+    def draft(decision):
+        return model_note("adr", {"adr_id": "derived-1", "title": "Scheduler", "origin": "derived",
+                                  "adr_status": "proposed", "decision": decision, "sources": ids[:1]}, 3)
+
+    # a draft decision: no file with a line, no file and no code name that the pack does not show
+    for text, part in (("The changes suggest a move to src/billing/InvoiceAdapter.java:100.", "InvoiceAdapter.java:100"),
+                       ("The changes suggest that InvoiceAdapter took over.", "InvoiceAdapter"),
+                       ("The changes suggest this since commit 1234567.", "commit 1234567")):
+        result = draft(text)
+        assert result.accepted == [] and part in result.rejected[0].reason, text
+    assert len(draft("The changes suggest that the Scheduler in src/sched/Scheduler.java:11 runs every job.").accepted) == 1
+
+
+def test_snapshots_of_the_same_moment_keep_the_order_of_the_repo_file(shop_config):
+    from checky.config import RepoConfig
+    from checky.runner.runner import resolve_frames
+
+    class SameMoment:
+        """A stand-in for the clone: every commit has the same date."""
+
+        def rev_parse(self, ref):
+            return {"aaa": "a" * 40, "bbb": "b" * 40}[ref]
+
+        def commit_date(self, sha):
+            return "2026-06-28T10:00:00Z"
+
+    cfg = shop_config.model_copy(update={"quarterly_since": None})
+    cfg = RepoConfig.model_validate({**cfg.model_dump(), "snapshots": [{"label": "pre-x", "commit": "bbb"},
+                                                                         {"label": "post-x", "commit": "aaa"}],
+                                     "compare": [["pre-x", "post-x"]]})
+    frames = resolve_frames(cfg, SameMoment())
+    # "post-x" sorts before "pre-x" by its label, and it is the later snapshot all the same
+    assert [f.label for f in frames if f.type == "snapshot"] == ["pre-x", "post-x"]
+    assert [(f.label, f.commit_from[:1], f.commit[:1]) for f in frames if f.type == "pair"] == [("pre-x..post-x", "b", "a")]
+
+
+def test_the_last_snapshot_is_never_an_earlier_one_in_the_export(board):
+    from checky.export import Rules
+    from checky.runner.manifest import Frame
+
+    def snap(label, sha, date):
+        return Frame("snapshot", f"snap:{sha}", label, commit=sha, date=date, key_frame=True)
+
+    # "t0" and "head" name the same commit: the detail of that snapshot must stay in the export
+    rules = Rules(board, [snap("t0", "c" * 12, "2026-01-01T00:00:00Z"), snap("head", "c" * 12, "2026-01-01T00:00:00Z")])
+    assert rules.last == "snap:" + "c" * 12 and rules.earlier == set()
+    rules = Rules(board, [snap("t0", "a" * 12, "2025-01-01T00:00:00Z"), snap("head", "c" * 12, "2026-01-01T00:00:00Z")])
+    assert rules.last == "snap:" + "c" * 12 and rules.earlier == {"snap:" + "a" * 12}
+
+
+def test_exports_from_different_boards_take_the_same_publication_lock(shop_config, tmp_path, monkeypatch):
+    from checky import export
+
+    first_board, other_board = tmp_path / "first.sqlite", tmp_path / "other.sqlite"
+    for path in (first_board, other_board):
+        with closing(Board(path)) as store:
+            play(shop_config, store, ("a",))
+    results = tmp_path / "results"
+    results.mkdir()
+    alias = tmp_path / "results-alias"
+    alias.symlink_to(results, target_is_directory=True)
+    staging, release, second_started = Event(), Event(), Event()
+    dump_lines = export._dump_lines
+
+    def pause_in_staging(path, *args):
+        dump_lines(path, *args)
+        if path.name == "relations.json" and not staging.is_set():
+            staging.set()
+            assert release.wait(10)
+
+    def publish(path, results, display_name):
+        config = shop_config.model_copy(update={"display_name": display_name})
+        with board_lock(path, lambda: None), closing(Board(path)) as store:
+            if path == other_board:
+                second_started.set()
+            return export_board(config, store, out_root=results)
+
+    monkeypatch.setattr(export, "_dump_lines", pause_in_staging)
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        first = workers.submit(publish, first_board, results, "First board")
+        try:
+            assert staging.wait(5)
+            assert (results / ".shop.new" / "relations.json").is_file()
+            second = workers.submit(publish, other_board, alias, "Second board")
+            assert second_started.wait(5)
+            with (results / ".shop.export.lock").open("a") as handle:
+                with pytest.raises(BlockingIOError):
+                    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        finally:
+            release.set()
+        final = results / "shop"
+        assert first.result(timeout=5) == second.result(timeout=5) == final
+    assert json.loads((final / "manifest.json").read_text())["display_name"] == "Second board"
+    assert json.loads((results / "index.json").read_text())["repos"][0]["display_name"] == "Second board"
+    assert not (results / ".shop.new").exists() and not (results / ".shop.old").exists()

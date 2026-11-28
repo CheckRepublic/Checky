@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. Refined by 0193.
 
 ## Date
 
@@ -19,7 +19,8 @@ millions of dictionary entries.
 
 - Tokens: comments, whitespace and import and package statements are dropped. Identifiers and
   literals stay. Java and TypeScript operators use the longest matching token.
-  Numeric, string and character literals stay whole, and the tokenizer records their lines.
+  Numeric, string and character literals stay whole, as do TypeScript regular expression
+  literals. The tokenizer records their lines.
   Only word-for-word copies count.
 - Every file is cut into chunks of N/2 tokens. The chunks go into an index, keyed by the tokens
   themselves. Then a window of N/2 tokens slides over every file, token by token, and is looked

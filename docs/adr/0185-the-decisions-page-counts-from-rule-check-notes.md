@@ -19,7 +19,7 @@ CSS: every count above about 58 percent of the largest was drawn at the same len
 
 - The page reads the true numbers of each rule and snapshot from `rule.check` (0155): module pairs, imports,
   findings written. It names how many of the pairs are findings.
-- Without such a note it counts the ranked findings of the rule (`finding_key` "rule_violation:<rule id>|...").
+- In a current export, a rule without a check is shown as “not checked” (0208). In a legacy export the page counts the ranked findings of the rule (`finding_key` "rule_violation:<rule id>|...").
   The ranking is exported in full. That count is exact below the cap and "at least" at it. The imports are then
   "at least" when a ranked finding has no detail in the export.
 - The bar has a lane of its own with fixed columns for the number and the imports, so its length is linear in

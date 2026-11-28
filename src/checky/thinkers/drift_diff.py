@@ -400,7 +400,8 @@ def metric_items(old: Side, new: Side, t: dict[str, Any], between: str,
             continue
         note = f", from {part_before * 100:.1f}% to {part_after * 100:.1f}% {of}"
         # fan-in and fan-out count module edges, so they weigh like the edges they stand for
-        size = share(abs(after - before), len(new.edges)) if metric in OF_OTHER_MODULES else abs(part_after - part_before)
+        size = (share(abs(after - before), len(new.edges) or len(old.edges))
+                if metric in OF_OTHER_MODULES else abs(part_after - part_before))
         out.append(_metric_item(metric, module, first, second, relative,
                                 {"share_before": round(part_before, 4), "share_after": round(part_after, 4)}, between,
                                 min(1.0, size), note))
@@ -521,7 +522,7 @@ def api_items(ctx: RunContext, old: Side, new: Side, between: str) -> list[Item]
 
 class DriftDiff(Thinker):
     id = "drift.diff"
-    version = "1.1.0"
+    version = "1.2.0"
     type = "deterministic"
     level = 2
     stage = 3

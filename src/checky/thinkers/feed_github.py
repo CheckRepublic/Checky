@@ -7,13 +7,13 @@ from checky.runner.manifest import RunContext, Thinker
 from checky.sources import hash_files, read_jsonl, repo_url, short
 
 FILES = (("pulls.jsonl", "github.pull_request", "pr", "Pull request"), ("issues.jsonl", "github.issue", "issue", "Issue"))
-FIELDS = ("number", "title", "body", "author", "author_type", "labels", "state", "created_at", "closed_at",
+FIELDS = ("number", "title", "body", "body_rest", "author", "author_type", "labels", "state", "created_at", "closed_at",
           "merged_at", "merge_commit_sha", "url")
 
 
 class FeedGithub(Thinker):
     id = "feed.github"
-    version = "1.0.0"
+    version = "1.1.0"
     type = "feeder"
     level = 0
     stage = 1
@@ -38,6 +38,7 @@ class FeedGithub(Thinker):
                 payload = {k: row[k] for k in FIELDS if k in row}
                 payload["title"] = payload.get("title") or ""
                 payload["body"] = (payload.get("body") or "")[:4000]
+                payload["body_rest"] = (payload.get("body_rest") or "")[:61536]  # what the cache holds after the limit
                 payload["url"] = payload.get("url") or f"{repo_url(ctx.repo.github)}/{'pull' if ref_type == 'pr' else 'issues'}/{number}"
                 who = payload.get("author") or ""
                 subjects = [subject(ref_type, str(number))] + ([subject("person", who)] if who else [])

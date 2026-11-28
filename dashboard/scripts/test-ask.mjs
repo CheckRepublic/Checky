@@ -13,7 +13,7 @@ import { limitAsk } from "../src/lib/askThrottle.ts";
 
 const dashboard = fileURLToPath(new URL("..", import.meta.url));
 const answer = "n_regression_answer";
-let directory, server, origin, old, current, oldSpan;
+let directory, server, origin, old, current, oldSpan, historicalMetricId;
 
 async function waitFor(check, timeout = 10_000) {
   const deadline = performance.now() + timeout;
@@ -50,8 +50,54 @@ before(async () => {
     { component: "Stack", blocks: [{ component: "CodeExcerpt", note: oldSpan.id }, { component: "Text", text: "Cited twice.", notes: [old.id] }] },
     { component: "Chart", mark: "bar", query: { kind: "finding.ranked" }, x: "title", y: "testValue", color: "testSeries" },
   ];
-  await writeNotes("answer", { notes: [{ id: answer, kind: "answer", thinker: "answer.agent", level: 4,
-    summary: "Regression answer", current: true, payload: { title: "Regression answer", blocks, persona: "cto" } }] });
+  const metrics = await readNotes("metric.value");
+  const [oldMetric] = metrics.notes;
+  oldMetric.current = false;
+  await writeNotes("metric.value", metrics);
+
+  const adrs = await readNotes("adr");
+  const [decision] = adrs.notes;
+  decision.subject.push({ type: "module", ref: "course" });
+  const outside = { ...decision, id: "n_other_decision", subject: [{ type: "module", ref: "other" }],
+    payload: { ...decision.payload, adr_id: "test-other", title: "Decision from another module" } };
+  const future = { ...decision, id: "n_later_decision", valid_from: "2026-06-01T14:00:00Z",
+    payload: { ...decision.payload, adr_id: "test-later", title: "Decision after the cutoff", date: "2026-06-01" } };
+  adrs.notes.push(outside, future);
+  await writeNotes("adr", adrs);
+  const decisionIds = adrs.notes.map((note) => note.id);
+
+  const candidates = await readNotes("finding.candidate");
+  const manifest = JSON.parse(await readFile(path.join(notesDir, "../manifest.json"), "utf8"));
+  const head = manifest.snapshots.at(-1);
+  const violation = { ...candidates.notes.find((note) => note.frame === head.frame), id: "n_test_violation",
+    frame: head.frame, valid_from: head.date, current: true,
+    payload: { detector: "rule_violation", title: "Test head violation" } };
+  candidates.notes.push(violation);
+  await writeNotes("finding.candidate", candidates);
+  const relationsPath = path.join(notesDir, "../relations.json");
+  const relations = JSON.parse(await readFile(relationsPath, "utf8"));
+  relations.push({ from: violation.id, to: decision.id, type: "violates", selector: "", confidence: null });
+  await writeFile(relationsPath, JSON.stringify(relations));
+  const question = (id, payload) => ({ id, kind: "question", current: true, valid_from: "2026-11-28T00:00:00Z", payload });
+  const view = (id, blocks, question) => ({ id, kind: "answer", thinker: "answer.agent", level: 4,
+    summary: "Regression answer", current: true, payload: { title: "Regression answer", blocks, persona: "cto", question } });
+  const timeline = { component: "AdrTimeline", notes: decisionIds };
+  await writeNotes("question", { notes: [
+    question("n_scope_and_time", { scope: "module:course", as_of: "2026-06-01T12:00:00Z" }),
+    question("n_day_cutoff", { as_of: "2026-06-01" }),
+    question("n_scope_only", { scope: "module:course" }),
+  ] });
+  await writeNotes("answer", { notes: [
+    view(answer, blocks),
+    view("n_query_answer", [{ component: "Tabs", tabs: [{ title: "Metrics", blocks: [
+      { component: "Table", query: { kind: "metric.value", where: { id: oldMetric.id } }, columns: ["summary"] },
+    ] }] }]),
+    view("n_bounded_timeline", [timeline], "n_scope_and_time"),
+    view("n_day_timeline", [timeline], "n_day_cutoff"),
+    view("n_implicit_timeline", [{ component: "AdrTimeline" }], "n_scope_only"),
+    view("n_empty_timeline", [{ component: "AdrTimeline", notes: [] }]),
+  ] });
+  historicalMetricId = oldMetric.id;
 
   server = spawn(process.execPath, [path.join(dashboard, "node_modules/next/dist/bin/next"), "start", "--hostname", "127.0.0.1", "--port", "0"], {
     cwd: dashboard,
@@ -141,4 +187,27 @@ test("each repository admits one command, with a configurable interval between s
   now = 3040;
   assert.deepEqual(await limitAsk("sample", () => start("sample")), { repo: "sample" });
   assert.deepEqual(spawned, ["sample", "sample-b", "sample", "sample"]);
+});
+
+test("a literal query id links to its replaced note even when the table is empty", async () => {
+  const html = await page("sample", "ask?answer=n_query_answer");
+  assert.match(html, /1 of the notes this answer shows was replaced since it was written/);
+  assert.ok(html.includes("/sample/notes/" + historicalMetricId));
+  assert.match(html, /No note matches this query/);
+});
+
+test("a constrained timeline shows only matching named decisions and omits violations", async () => {
+  const bounded = await page("sample", "ask?answer=n_bounded_timeline");
+  assert.match(bounded, /Exam reads lecture data through course/);
+  assert.doesNotMatch(bounded, /Decision from another module|Decision after the cutoff|Violated by/);
+  const inclusiveDay = await page("sample", "ask?answer=n_day_timeline");
+  assert.match(inclusiveDay, /Decision from another module/);
+  assert.match(inclusiveDay, /Decision after the cutoff/);
+  assert.doesNotMatch(inclusiveDay, /Violated by/);
+
+  for (const id of ["n_implicit_timeline", "n_empty_timeline"]) {
+    const empty = await page("sample", "ask?answer=" + id);
+    assert.doesNotMatch(empty, /Exam reads lecture data through course|Violated by/);
+  }
+  assert.match(await page("sample", "adrs"), /Violated by/);
 });

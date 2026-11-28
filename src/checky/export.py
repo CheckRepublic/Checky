@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from checky import kinds
+from checky.board.lock import export_lock
 from checky.board.model import Frame, Note
 from checky.board.store import Board
 from checky.config import RepoConfig, project_root
@@ -87,10 +88,11 @@ class Rules:
 
     def __init__(self, board: Board, frames: list[Frame]):
         self.light = {f.key for f in frames if not f.key_frame}
-        key_snapshots = sorted((f for f in frames if f.type == "snapshot" and f.key_frame),
-                               key=lambda f: (f.date or "", f.label))
+        # by date, and in the order of the analysis for snapshots of the same moment (the sort is stable)
+        key_snapshots = sorted((f for f in frames if f.type == "snapshot" and f.key_frame), key=lambda f: f.date or "")
         self.last = key_snapshots[-1].key if key_snapshots else None
-        self.earlier = {f.key for f in key_snapshots[:-1]}
+        # two labels may name the same commit: the last snapshot is never an earlier one
+        self.earlier = {f.key for f in key_snapshots[:-1]} - {self.last}
         # the findings a reader is led to: the top of each ranking and what a briefing names
         self.shown = {n.payload["finding"] for n in board.notes("finding.ranked")
                       if n.payload["rank"] <= FINDINGS_IN_DETAIL}
@@ -282,7 +284,7 @@ def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: d
     drift_totals = {f.key: Counter() for f in frames if f.type == "pair"}
     drift_directions = {frame: Counter() for frame in drift_totals}
     for note in board.notes("drift.item"):
-        if note.frame in drift_totals:
+        if note.frame in drift_totals and note.payload["type"] != "api_path_unresolved":
             drift_totals[note.frame][note.payload["type"]] += 1
             drift_directions[note.frame][note.payload["direction"]] += 1
     return {
@@ -306,7 +308,7 @@ def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: d
         "board_kinds": board.counts_by_kind(),
         # what the export rules left out, per kind: see the top of checky/export.py
         "not_exported": left_out or {},
-        # All current drift items, before the detail limits, keyed by pair frame.
+        # Measured differences before the detail limits, keyed by pair frame.
         "drift_totals": drift_totals,
         "drift_directions": drift_directions,
         "runs": [
@@ -346,6 +348,11 @@ def export_board(repo: RepoConfig, board: Board, frames: list[Frame] | None = No
     final = out_root / repo.name
     if final.parent != out_root:
         raise ValueError(f"repo name {repo.name!r} is not a plain folder name")
+    with export_lock(out_root, repo.name):
+        return _publish_board(repo, board, frames, out_root, final)
+
+
+def _publish_board(repo: RepoConfig, board: Board, frames: list[Frame] | None, out_root: Path, final: Path) -> Path:
     frames = frames if frames is not None else frames_from_board(board)
     out = out_root / f".{repo.name}.new"
     if out.exists():

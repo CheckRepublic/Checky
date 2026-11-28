@@ -1,7 +1,7 @@
 """drift.changepoint: the steps between neighbouring snapshots in which the module graph changed most.
 
-A step is the pair of two snapshots that follow each other and both have a dependency graph. Only drift items about the module
-graph count: edges, cycles, the set of modules and the repo metrics of the graph. Growth of the
+A step is a completed comparison of two neighbouring snapshots with dependency graphs. Only
+drift items about the module graph count: edges, cycles, the set of modules and the repo metrics of the graph. Growth of the
 code, hotspots and endpoints are not a restructuring.
 
 The score of a step is the sum of the magnitudes of these items, per quarter: the sum times 90
@@ -23,7 +23,7 @@ from statistics import median
 from typing import Any
 
 from checky.board.model import Frame, Note, subject
-from checky.runner.manifest import RunContext, Thinker, needs, optional
+from checky.runner.manifest import RunContext, Thinker, optional
 
 QUARTER_DAYS = 90
 MAX_ITEMS = 30
@@ -59,17 +59,22 @@ def pick(scores: dict[str, float], factor: float, top: int) -> list[str]:
 
 class DriftChangepoint(Thinker):
     id = "drift.changepoint"
-    version = "1.1.0"
+    version = "1.2.0"
     type = "deterministic"
     level = 2
     stage = 3
     frame = "repo"
-    consumes = needs("drift.item") + optional("code.dependency_graph")
+    consumes = optional("drift.item", "code.dependency_graph")
     produces = ("drift.changepoint",)
+
+    @staticmethod
+    def _completed_pairs(ctx: RunContext) -> list[str]:
+        return [f.key for f in ctx.frames if f.type == "pair" and ctx.board.analysis_completed("drift.diff", f.key)]
 
     def fingerprint(self, ctx: RunContext) -> Any:
         thresholds = ctx.settings["ranking"]["thresholds"]
         return {"frames": [f.to_json() for f in ctx.frames if f.type != "repo"],
+                "completed_pairs": self._completed_pairs(ctx),
                 "thresholds": {k: v for k, v in sorted(thresholds.items())
                                if k.startswith(("changepoint_", "drift_light"))}}
 
@@ -80,7 +85,8 @@ class DriftChangepoint(Thinker):
             if about_the_graph(item) and float(item.payload.get("magnitude", 0.0)) >= t["drift_light_min_magnitude"]:
                 by_frame.setdefault(item.frame, []).append(item)
         graphs = {note.frame for note in ctx.inputs("code.dependency_graph")}
-        pairs = {f.key: f for f in ctx.frames if f.type == "pair"
+        completed = set(self._completed_pairs(ctx))
+        pairs = {f.key: f for f in ctx.frames if f.key in completed
                  and f"snap:{f.commit_from[:12]}" in graphs and f"snap:{f.commit[:12]}" in graphs}
         snaps = ctx.snapshot_frames()
         steps = [key for a, b in zip(snaps, snaps[1:], strict=False)

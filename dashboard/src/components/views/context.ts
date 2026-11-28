@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import type { DecisionBounds } from "@/lib/decisions";
 import type { Dict } from "@/lib/payload";
 import type { Persona } from "@/lib/persona";
 import type { Note, ThinkerType } from "@/lib/types";
@@ -18,6 +19,7 @@ export interface ViewContext {
   replaced: ReadonlyMap<string, Note>;
   /** Nesting depth of Stack and Tabs. */
   depth: number;
+  decisionBounds?: DecisionBounds;
   /** Renders a list of blocks one level deeper. Stack and Tabs use it. */
   render: (blocks: unknown, ctx: ViewContext) => ReactNode;
 }

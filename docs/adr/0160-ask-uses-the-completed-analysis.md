@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Refines 0089 and 0130.
+Accepted. Refines 0089 and 0130. Refined by 0210 and 0218.
 
 ## Date
 
@@ -20,7 +20,10 @@ board can also replace a finished export, and moved refs can change which findin
 - Ask requires recorded frames and a completed analysis of the requested repository. The analysis command
   records the repository name in board metadata. Older boards identify it through a current snapshot or
   module map. Ask checks the board read-only and exits with code 3 if there is no completed analysis.
-- The answer runner uses the recorded frames and leaves the board's frame and thinker metadata intact.
+- The answer runner uses the recorded frames and keeps the list of recorded thinkers. It adds the
+  answer thinker when it is absent (0210).
+- Publication also uses a lock per resolved results directory and repository, so two board files
+  can publish to the same destination safely (0218).
 - The CLI checks that the date and time exist. An invalid time already on a board gives notes zero
   relevance for that date.
 

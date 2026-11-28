@@ -21,6 +21,7 @@ SERIES = {
     "t0..2025-07": [("new_usage", 0.9, ["billing", "orders"]), ("cycle_added", 0.5, ["billing", "orders"]),
                     ("metric:repo.loc", 0.8, []),  # growth is no restructuring
                     ("hotspot_emerging", 0.9, ["orders"]),  # neither is a hotspot
+                    ("api_path_unresolved", 0.5, ["orders"]),  # unresolved paths are coverage
                     ("edge_weight", 0.001, ["shared"])],  # below the floor
     "2025-07..2025-10": [("edge_weight", 0.10, ["inventory"])],
     "2025-10..2026-01": [("edge_weight", 0.12, ["inventory"])],
@@ -35,16 +36,19 @@ SERIES = {
 class Steps(Thinker):
     """Hand-built drift items per pair, as drift.diff would write them."""
 
-    id, type, level, stage, frame, detail = "stub.steps", "feeder", 2, 3, "pair", "all"
+    id, type, level, stage, frame, detail = "drift.diff", "feeder", 2, 3, "pair", "all"
     produces = ("module.map", "drift.item")
 
-    def __init__(self, series):
+    def __init__(self, series, failed=()):
         self.series = series
+        self.failed = failed
 
     def fingerprint(self, ctx):
-        return self.series.get(ctx.frame.label)
+        return [self.series.get(ctx.frame.label), ctx.frame.label in self.failed]
 
     def run(self, ctx):
+        if ctx.frame.label in self.failed:
+            raise ValueError("comparison did not finish")
         root = ctx.emit(root_note())
         for index, (kind, magnitude, modules) in enumerate(self.series.get(ctx.frame.label, [])):
             metric = kind.partition(":")[2]
@@ -79,9 +83,10 @@ def quarterly(shop, **thresholds) -> RepoConfig:
     return RepoConfig.model_validate(data)
 
 
-def run(cfg, path, series, measured=None, **kwargs) -> tuple[Board, object]:
-    board, runner = run_pipeline(cfg, path, thinkers=[GraphPresence(measured), Steps(series), DriftChangepoint()], **kwargs)
-    assert [r for r in runner.report if r["status"] != "done" or r["rejected"]] == []
+def run(cfg, path, series, measured=None, failed=(), **kwargs) -> tuple[Board, object]:
+    board, runner = run_pipeline(cfg, path, thinkers=[GraphPresence(measured), Steps(series, failed), DriftChangepoint()],
+                                 **kwargs)
+    assert [r["frame"] for r in runner.report if r["status"] != "done" or r["rejected"]] == list(failed)
     return board, runner
 
 
@@ -197,3 +202,23 @@ def test_the_example_repository_has_one_changepoint_with_the_new_cycle(shop, tmp
     assert [n.id for n in again.notes("drift.changepoint")] == [changepoint.id]
     board.close()
     again.close()
+
+
+def test_a_retried_empty_comparison_changes_the_baseline_without_new_items(shop, tmp_path):
+    cfg = quarterly(shop, changepoint_min_steps=2)
+    path = tmp_path / "retried.sqlite"
+    scores = {"2026-10..head": [("new_usage", 0.2, ["orders"])],
+              "2026-01..2026-04": [("new_usage", 0.3, ["billing"])]}
+    measured = {"t0", "2025-07", "2026-01", "2026-04", "2026-10", "head"}
+    failed = ["t0..2025-07"]
+    lines = []
+    board, _ = run(cfg, path, scores, measured, failed, log=lines.append)
+    before = {n.id for n in board.notes("drift.item")}
+    assert any("2 steps, 0 changepoints, median score 0.2500" in line for line in lines), lines
+    board.close()
+
+    lines.clear()
+    board, _ = run(cfg, path, scores, measured, log=lines.append)
+    assert {n.id for n in board.notes("drift.item")} == before
+    assert any("3 steps, 0 changepoints, median score 0.2000" in line for line in lines), lines
+    board.close()

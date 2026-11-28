@@ -64,6 +64,7 @@ class GithubItem(Payload):
     number: int
     title: str
     body: str = ""  # cut to 4000 characters
+    body_rest: str = ""  # pull requests only: the text after those 4000 characters
     author: str = ""
     author_type: str = "User"  # User | Bot
     labels: list[str] = Field(default_factory=list)

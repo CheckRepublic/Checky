@@ -2,8 +2,6 @@ from __future__ import annotations
 
 import json
 
-import pytest
-
 from checky.board.gate import note_text
 from checky.llm.gateway import ModelRefused
 from checky.thinkers.judge_finding import JudgeFinding, answer_schema
@@ -76,11 +74,21 @@ def test_judge_writes_a_judgment_for_the_top_findings_of_head(shop_config, board
     assert record["rejected"] == [] and record["status"] == "done"
 
 
+def pack_thinkers():
+    """The thinkers behind a full evidence pack, and whether drift verdicts are among them.
+
+    Drift verdicts come from a thinker of build stage 3. Without it the pack has no verdicts and
+    everything else is checked all the same."""
+    try:
+        from checky.thinkers.classify_drift import ClassifyDrift
+    except ImportError:
+        return [Findings(count=3), TriageFinding(), JudgeFinding()], False
+    return [Findings(count=3), Drift(), Changes(), TriageFinding(), ClassifyDrift(), JudgeFinding()], True
+
+
 def test_judge_sends_an_evidence_pack_and_never_a_whole_file(shop_config, board):
-    # drift verdicts come from a thinker of build stage 3; without it this test has nothing to send
-    ClassifyDrift = pytest.importorskip("checky.thinkers.classify_drift").ClassifyDrift  # noqa: N806
     gateway = Gateway()
-    thinkers = [Findings(count=3), Drift(), Changes(), TriageFinding(), ClassifyDrift(), JudgeFinding()]
+    thinkers, with_drift = pack_thinkers()
     run_thinkers(shop_config, board, thinkers, gateway)
     calls = judge_calls(gateway)
     assert len(calls) == 3 and "\"quotable\"" in calls[0]["system"] and "\"pointers\"" in calls[0]["system"]
@@ -105,7 +113,8 @@ def test_judge_sends_an_evidence_pack_and_never_a_whole_file(shop_config, board)
     assert "finding.triage" in kinds
     # three drift items are about billing or orders, so their verdicts are in the pack of the cycle
     verdicts = [e for e in cycle if e["kind"] == "drift.verdict"]
-    assert len(verdicts) == 3 and all(board.get(v["id"]).thinker == "classify.drift" for v in verdicts)
+    assert len(verdicts) == (3 if with_drift else 0)
+    assert all(board.get(v["id"]).thinker == "classify.drift" for v in verdicts)
     # the hub in orders has a span of 100 lines: 60 are sent, once, as the text to quote from
     span = next(e for e in hub if e["kind"] == "code.span")
     assert len(span["quotable"][-1].splitlines()) == 60 and span["payload"]["cut_after_lines"] == 60
@@ -114,10 +123,8 @@ def test_judge_sends_an_evidence_pack_and_never_a_whole_file(shop_config, board)
 
 
 def test_every_line_the_model_may_quote_stands_in_the_text_the_gate_searches(shop_config, board):
-    ClassifyDrift = pytest.importorskip("checky.thinkers.classify_drift").ClassifyDrift  # noqa: N806
     gateway = Gateway()
-    thinkers = [Findings(count=3), Drift(), Changes(), TriageFinding(), ClassifyDrift(), JudgeFinding()]
-    run_thinkers(shop_config, board, thinkers, gateway)
+    run_thinkers(shop_config, board, pack_thinkers()[0], gateway)
     lines = 0
     for call in judge_calls(gateway):
         for entry in pack_of(call):
@@ -297,3 +304,27 @@ def test_judge_stops_at_the_token_budget_and_keeps_its_judgments(shop_config, bo
     run_thinkers(shop_config, board, thinkers, gateway)
     assert gateway.count("judge.finding") == 5 and sorted(judgments_by_rank(board, head)) == [1, 2, 3, 4, 5]
     assert run_record(board, "judge.finding", head)["status"] == "done"
+
+
+def test_a_retry_that_stops_early_keeps_the_judgments_it_did_not_reach(shop_config, board):
+    from checky.llm.gateway import ModelUnavailable
+
+    runner = run_thinkers(shop_config, board, [Findings(count=3)])
+    head = frame_key(runner, "head")
+    ranked = sorted(board.notes("finding.ranked", frames=[head]), key=lambda n: n.payload["rank"])
+    second = ranked[1].payload["finding"]
+
+    def failing(error):
+        def answer(purpose, text, data):
+            if json.loads(text)["finding"] == second:
+                raise error
+            return data
+        return answer
+
+    run_thinkers(shop_config, board, [Findings(count=3), JudgeFinding()], Gateway(answer=failing(ModelRefused("refused"))))
+    assert sorted(judgments_by_rank(board, head)) == [1, 3]
+    # the retry asks only for the second finding, and the service is down: the third judgment stays current
+    down = Gateway(answer=failing(ModelUnavailable("the service is down")))
+    run_thinkers(shop_config, board, [Findings(count=3), JudgeFinding()], down)
+    assert down.count("judge.finding") == 1 and sorted(judgments_by_rank(board, head)) == [1, 3]
+    assert run_record(board, "judge.finding", head)["status"] == "partial"

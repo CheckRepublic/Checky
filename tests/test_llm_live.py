@@ -758,7 +758,9 @@ def test_usage_command(tmp_path, monkeypatch):
     result = CliRunner().invoke(app, ["usage", "--log", str(tmp_path / "usage.jsonl")])
     assert result.exit_code == 0
     assert "typesafe: 1 calls" in result.output and "budget 2.00 USD, limit 1.80 USD" in result.output
-    assert "claude model of the next run (config/models.yaml): claude-haiku-5-5\n" in result.output
+    # the file in the repository: Haiku by default, Sonnet for the judgments (docs/adr/0196)
+    assert ("claude model of the next run (config/models.yaml): claude-haiku-5-5, judge.finding: claude-sonnet-5-5\n"
+            in result.output)
     assert "A retry is a new call with a new reservation." in result.output
 
 
@@ -801,3 +803,16 @@ def test_schema_check():
     assert validate({"evidence": ["n_123", "x"]}, nested) == "$.evidence[1] is shorter than 3 characters"
     assert validate({"evidence": ["n_123"], "quote": 5}, nested) == "$.quote matches none of the allowed forms"
     assert validate({"evidence": ["n_123"], "extra": 1}, nested) == "$.extra is not allowed"
+
+
+@pytest.mark.parametrize("tokens", [-1000, 0.5, True, "150", None])
+def test_a_jev_answer_with_a_wrong_token_count_keeps_its_worst_case(tmp_path, tokens):
+    answer = httpx.Response(200, json={"model": "jev-1.14.0", "answers": ANSWERS,
+                                       "usage": {"input_tokens": tokens, "output_tokens": 9}})
+    gateway, _, _, _ = make(tmp_path, jev=[answer])
+    with pytest.raises(ModelRefused, match="without readable usage") as caught:
+        ask_jev(gateway)
+    [line] = [json.loads(text) for text in (tmp_path / "usage.jsonl").read_text().splitlines() if '"reserved"' not in text]
+    # never a credit and never zero: the reserved worst case stays spent
+    assert line["status"] == "usage_unreadable" and line["cost_usd"] > 0
+    assert caught.value.result.cost_usd == line["cost_usd"]

@@ -1,7 +1,7 @@
 from checky.board.model import subject
 from checky.board.store import Board
 from checky.runner.manifest import Thinker
-from checky.thinkers.feed_scan import FeedScan
+from checky.thinkers.feed_scan import MAX_FINDINGS, FeedScan
 from checky.thinkers.import_scan import ImportScan
 from tests.thinkers.test_feed_scan import report, revision, with_sarif
 from tests.thinkers.test_test_map import INVOICE, ORDER, FixtureSnapshots, run
@@ -117,3 +117,21 @@ def test_unknown_revision_imports_but_never_links_code(shop_config, board, tmp_p
     file.with_suffix(".sarif.commit").write_text(revision(shop_config))
     run(cfg, board, FixtureSnapshots(), FeedScan(), ImportScan())
     assert any(n.payload["locations"] for n in board.notes("finding.candidate"))
+
+
+def test_old_errors_do_not_fill_the_scan_cap_before_a_head_warning(shop_config, board, tmp_path):
+    head = revision(shop_config)
+    prior = report(tmp_path, {"runs": [{"results": [
+        {"ruleId": f"old-{index}", "level": "error"} for index in range(MAX_FINDINGS)
+    ]}]}, commit=revision(shop_config, "HEAD^"), name="prior.sarif")
+    current = report(tmp_path, {"runs": [{"results": [
+        {"ruleId": "at-head", "level": "warning"},
+    ]}]}, commit=head[:12], name="current.sarif")
+    cfg = with_sarif(shop_config, prior, current)
+    run(cfg, board, FixtureSnapshots(), FeedScan(), ImportScan())
+    assert len(board.notes("scan.finding")) == MAX_FINDINGS
+    finding, = board.notes("finding.candidate")
+    assert finding.finding_key == "scanner:unknown|at-head|shop"
+    assert finding.payload["scan_revision"] == head
+    evidence, = board.outgoing(finding.id, "evidence")
+    assert board.get(evidence.dst).payload["rule_id"] == "at-head"

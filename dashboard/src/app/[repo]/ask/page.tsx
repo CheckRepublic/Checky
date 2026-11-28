@@ -12,7 +12,7 @@ import { ViewRenderer } from "@/components/views/ViewRenderer";
 import { askedQuestions, recallResult, type AskedQuestion } from "@/lib/ask";
 import { getManifest, getNote, getNotesById } from "@/lib/board";
 import { formatCost, formatDateTime, formatInt } from "@/lib/format";
-import { recList, str, strList } from "@/lib/payload";
+import { rec, recList, str, strList } from "@/lib/payload";
 import { PERSONAS, parsePersona, personaInfo } from "@/lib/persona";
 import type { Note } from "@/lib/types";
 
@@ -32,7 +32,7 @@ function personaLabel(id: string): string {
   return PERSONAS.find((persona) => persona.id === id)?.label ?? (id || "unknown");
 }
 
-/** IDs explicitly cited by an answer. Queries read current notes and do not cite IDs. */
+/** IDs explicitly cited by an answer, including literal query filters. */
 function citedIds(blocks: unknown): string[] {
   return recList(blocks).flatMap((block) => {
     switch (block.component) {
@@ -43,6 +43,13 @@ function citedIds(blocks: unknown): string[] {
       case "CodeExcerpt":
       case "MascotCallout":
         return typeof block.note === "string" ? [block.note] : [];
+      case "Table":
+      case "Chart":
+      case "Graph":
+      case "Timeline": {
+        const id = rec(rec(block.query).where).id;
+        return typeof id === "string" ? [id] : [];
+      }
       case "Stack":
         return citedIds(block.blocks);
       case "Tabs":
@@ -115,6 +122,13 @@ export default async function AskPage(props: PageProps<"/[repo]/ask">) {
   const questionNote = questionId ? ((await getNote(repo, questionId)) ?? (recalled?.question?.id === questionId ? recalled.question : null)) : null;
   const questionText = questionNote && typeof questionNote.payload.text === "string" ? questionNote.payload.text : null;
   const answerPersona = answer ? str(answer.payload.persona) : "";
+  const rawScope = str(questionNote?.payload.scope);
+  const separator = rawScope.indexOf(":");
+  const scope = separator >= 0 && separator < rawScope.length - 1 && rawScope.slice(0, separator) !== "repo"
+    ? rawScope
+    : undefined;
+  const asOf = str(questionNote?.payload.as_of) || undefined;
+  const decisionBounds = scope || asOf ? { scope, asOf } : undefined;
   const cited = answer ? [...new Set(citedIds(answer.payload.blocks))] : [];
   const replaced = cited.length > 0 ? (await getNotesById(repo, cited)).filter((note) => !note.current) : [];
 
@@ -198,7 +212,7 @@ export default async function AskPage(props: PageProps<"/[repo]/ask">) {
                   </div>
                 ) : (
                   <ViewRenderer repo={repo} spec={{ title: answer.payload.title, blocks: answer.payload.blocks }}
-                    persona={persona} extraNotes={recalled?.notes} replacedNotes={replaced} />
+                    persona={persona} extraNotes={recalled?.notes} replacedNotes={replaced} decisionBounds={decisionBounds} />
                 )}
               </>
             ) : (

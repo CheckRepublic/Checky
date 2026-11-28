@@ -1,6 +1,6 @@
 import "server-only";
 
-import { getNoteIndex, getNotes, getRelations } from "./board";
+import { getManifest, getNoteIndex, getNotes, getRelations } from "./board";
 import { num, rec, str, strList } from "./payload";
 import type { Note, RelationType } from "./types";
 
@@ -70,15 +70,23 @@ function toDecision(note: Note, index: Map<string, Note>): Decision {
   };
 }
 
-/**
- * Decisions in the order of their date, with the relations between them.
- * With ids, only these decisions are returned, still ordered by date.
- */
-export async function loadDecisions(repo: string, ids?: readonly string[]): Promise<{ decisions: Decision[]; links: DecisionLink[] }> {
+export interface DecisionBounds {
+  scope?: string;
+  asOf?: string;
+}
+
+/** Decisions in date order, with relations between the decisions shown. */
+export async function loadDecisions(
+  repo: string, ids?: readonly string[], bounds?: DecisionBounds,
+): Promise<{ decisions: Decision[]; links: DecisionLink[] }> {
   const [notes, index, relations] = await Promise.all([getNotes(repo, "adr"), getNoteIndex(repo), getRelations(repo)]);
-  const wanted = ids && ids.length > 0 ? new Set(ids) : null;
+  const wanted = ids || bounds ? new Set(ids) : null;
+  const { scope, asOf } = bounds ?? {};
+  const cutoff = asOf ? Date.parse(asOf.length === 10 ? `${asOf}T23:59:59.999Z` : asOf) : null;
   const decisions = notes
     .filter((note) => wanted === null || wanted.has(note.id))
+    .filter((note) => !scope || note.subject.some(({ type, ref }) => `${type}:${ref}` === scope))
+    .filter((note) => cutoff === null || Date.parse(note.valid_from) <= cutoff)
     .map((note) => toDecision(note, index))
     .sort((a, b) => a.date.localeCompare(b.date) || a.adrId.localeCompare(b.adrId));
 
@@ -123,6 +131,7 @@ export interface RuleInfo {
   checks: Map<string, RuleTotals>;
   /** Ranked findings of the rule by frame key. The ranking is exported in full, also where the detail of a finding is not. */
   ranked: Map<string, number>;
+  legacyCounts: boolean;
 }
 
 /**
@@ -180,13 +189,14 @@ export interface RuleTotals {
 /**
  * The true numbers of a rule at one snapshot. detector.rules writes at most max_candidates_per_detector
  * findings per rule and snapshot, and one rule.check note with the totals: read them from there.
- * An export without that note falls back to the ranking, which holds every finding the detector wrote,
+ * A legacy export falls back to the ranking, which holds every finding the detector wrote,
  * also where the export keeps the detail of only the first ones. Below the cap that count is exact, at
  * the cap a lower bound. The imports are then a lower bound when a finding of the ranking has no detail.
  */
-export function ruleTotals(rule: RuleInfo, frame: string): RuleTotals {
+export function ruleTotals(rule: RuleInfo, frame: string): RuleTotals | null {
   const stated = rule.checks.get(frame);
   if (stated) return stated;
+  if (!rule.legacyCounts) return null;
   const found = rule.violations.filter((violation) => violation.frame === frame);
   const pairs = Math.max(found.length, rule.ranked.get(frame) ?? 0);
   const imports = found.reduce((sum, violation) => sum + (num(rec(violation.finding.payload.measures).edges) ?? 0), 0);
@@ -231,15 +241,21 @@ function rankOf(violation: Violation): number {
 }
 
 export async function loadRules(repo: string): Promise<RuleInfo[]> {
-  const [notes, violations, checks, ranked] = await Promise.all([
+  const [notes, violations, checks, ranked, manifest] = await Promise.all([
     getNotes(repo, "rule"),
     violationsByTarget(repo),
     ruleChecks(repo),
     rankedByRule(repo),
+    getManifest(repo),
   ]);
+  // Rule checks first appeared in detector.rules 1.1.0.
+  const ruleRuns = manifest?.runs.filter((run) => run.thinker === "detector.rules") ?? [];
+  const legacyCounts = checks.size === 0 && ruleRuns.length > 0 &&
+    ruleRuns.every((run) => run.version.startsWith("1.0."));
   return notes
     .map((note) => ({
       note,
+      legacyCounts,
       checks: checks.get(str(note.payload.rule_id)) ?? new Map<string, RuleTotals>(),
       ranked: ranked.get(str(note.payload.rule_id)) ?? new Map<string, number>(),
       ruleId: str(note.payload.rule_id) || note.id,

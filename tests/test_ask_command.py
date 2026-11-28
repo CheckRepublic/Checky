@@ -309,3 +309,20 @@ def test_run_and_three_processes_share_a_lock_and_publish_whole_answers(cli):
     exported = json.loads((out / "notes" / "answer.json").read_text())["notes"]
     assert {n["payload"]["question"]: n["id"] for n in exported
             if n["current"] and n["payload"]["question"] in expected} == expected
+
+
+def test_ask_registers_the_answer_thinker_on_an_earlier_board(cli):
+    with ExitStack() as cleanup:
+        store = Board(cli.board_file)
+        cleanup.callback(store.close)
+        frames = store.get_meta("frames")
+        thinkers = [t for t in store.get_meta("thinkers") if t != "answer.agent"]
+        store.set_meta("thinkers", thinkers)
+
+        result = cli("What should we fix first?", "--json", "--llm", "fake")
+        assert result.exit_code == 0, result.output
+        out = json.loads(result.stdout)
+        assert out["error"] is None and out["answer"]["payload"]["blocks"]
+        assert store.get_meta("frames") == frames
+        assert store.get_meta("thinkers") == [*thinkers, "answer.agent"]
+        assert [r.src for r in store.incoming(out["question"]["id"], "answers")] == [out["answer"]["id"]]

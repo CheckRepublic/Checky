@@ -3,8 +3,10 @@ from __future__ import annotations
 import json
 
 from checky.board.model import content_hash, subject
+from checky.llm.gateway import ModelUnavailable
 from checky.thinkers.adr_retro import AdrRetro
 
+from . import model_stubs
 from .model_stubs import Changes, Drift, Gateway, run_record, run_thinkers, sources_of
 
 
@@ -113,3 +115,38 @@ def test_retro_stops_at_the_token_budget_and_keeps_the_first_draft(shop_config, 
     run_thinkers(shop_config, board, [Drift(changepoints=True), Changes(), AdrRetro()], gateway)
     assert gateway.count("adr.retro") == 1 and list(drafts_by_window(board)) == ["2025-06-30"]
     assert "stopped early" in run_record(board, "adr.retro", "repo")["error"]
+
+
+def test_retro_retries_when_a_line_is_outside_the_pack(shop_config, board):
+    shop_config.limits["adr_max_changepoints"] = 1
+    bad = "The entry moved from src/billing/InvoiceAdapter.java:100."
+
+    def answer(purpose, text, data):
+        return data if "Your previous answer was refused" in text else {**data, "context": bad}
+
+    gateway = Gateway(answer=answer)
+    run_thinkers(shop_config, board, [Drift(changepoints=True), Changes(), AdrRetro()], gateway)
+    assert gateway.count("adr.retro") == 2
+    assert "cites src/billing/InvoiceAdapter.java:100" in gateway.calls[1]["text"]
+    (draft,) = board.notes("adr")
+    assert draft.payload["context"] != bad
+
+
+def test_retro_keeps_a_lower_scoring_draft_when_the_first_call_stops(shop_config, board, monkeypatch):
+    first, second = model_stubs.CHANGEPOINTS
+    thinkers = [Drift(changepoints=True), Changes(), AdrRetro()]
+    monkeypatch.setattr(model_stubs, "CHANGEPOINTS", [second])
+    run_thinkers(shop_config, board, thinkers)
+    (draft,) = board.notes("adr")
+
+    def unavailable(purpose, text, data):
+        assert pack_of(text)[0]["payload"]["window_to"] == first["window_to"]
+        raise ModelUnavailable("service stopped")
+
+    monkeypatch.setattr(model_stubs, "CHANGEPOINTS", [first, second])
+    gateway = Gateway(answer=unavailable)
+    run_thinkers(shop_config, board, [Drift(changepoints=True), Changes(extra=True), AdrRetro()], gateway)
+    assert gateway.count("adr.retro") == 1
+    assert run_record(board, "adr.retro", "repo")["status"] == "partial"
+    assert [note.id for note in board.notes("adr")] == [draft.id]
+    assert {r.dst for r in board.outgoing(draft.id, "evidence")} == set(draft.payload["sources"])

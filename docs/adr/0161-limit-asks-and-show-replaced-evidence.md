@@ -18,7 +18,8 @@ current after evidence cited in the answer has been replaced.
 - Each dashboard server process allows one ask per repository at a time. It checks before starting the
   command. Starts are at least 3000 ms apart by default, configurable via CHECKY_ASK_MIN_INTERVAL_MS.
 - The page labels usage as the total for the ask run, which can also rebuild earlier answers.
-- The page lists and links the replaced notes the answer cites, once per note. The answer renderer
+- The page lists and links the replaced notes the answer cites, once per note, including a
+  literal query ID (0219). The answer renderer
   shows replaced findings in their original positions with a label and a link to the historical note.
 
 ## Consequences

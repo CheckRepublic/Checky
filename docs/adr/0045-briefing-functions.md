@@ -42,7 +42,9 @@ cycle, and the repo has grown by half in two years.
 - Artemis at head: 9 red, 57 amber and 1 green module instead of 65 red ones.
 - Growth alone is not "worse". Artemis at head has 5% more references per file than at the
   snapshot before, and that is what the verdict says.
-- A snapshot without any ranked finding has no briefing, because the ranking is a needed input.
+- A snapshot without any ranked finding has no briefing, because the ranking is a needed input. The start
+  page then shows the repository overview. "The detectors ran and found nothing" and "the detectors did not
+  run" look the same to this thinker: it reads notes, and neither case leaves one.
 
 ## Alternatives rejected
 

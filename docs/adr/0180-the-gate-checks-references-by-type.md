@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Refines 0013 and 0082.
+Accepted. Refined by 0199. Refines 0013 and 0082.
 
 ## Date
 
