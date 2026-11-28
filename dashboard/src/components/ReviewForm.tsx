@@ -1,85 +1,78 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef } from "react";
 
 import { reviewDecision, type ReviewState } from "@/lib/reviewAction";
 
 import styles from "./ReviewForm.module.css";
 
 const INITIAL: ReviewState = { error: null, done: null };
+const NAME_KEY = "checky.reviewer";
 
 interface ReviewFormProps {
   repo: string;
   adrId: string;
   /** The decision has a verdict in force: the form then offers to take it back. */
   reviewed: boolean;
-  /** A rejected decision: only taking the verdict back and confirming make sense. */
+  /** A rejected decision: it can be confirmed, or the verdict taken back. */
   rejected?: boolean;
 }
 
-/** The verdict of a human on one derived decision: confirm, confirm with a correction, reject, or take it back. */
+/**
+ * The verdict of a human on one derived decision. Two fields: the name, which the browser remembers, and
+ * one optional note. Confirm with a note is a correction: the note is the reason in the words of the
+ * reviewer. Reject with a note keeps it as the comment.
+ */
 export function ReviewForm({ repo, adrId, reviewed, rejected = false }: ReviewFormProps) {
   const [state, action, pending] = useActionState(reviewDecision.bind(null, repo, adrId), INITIAL);
+  const name = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    // the name typed for the last verdict, so a reviewer gives it once
+    const known = window.localStorage.getItem(NAME_KEY);
+    if (known && name.current && !name.current.value) name.current.value = known;
+  }, []);
+  const remember = () => {
+    if (name.current?.value.trim()) window.localStorage.setItem(NAME_KEY, name.current.value.trim());
+  };
   return (
-    <details className={styles.review}>
-      <summary>{reviewed ? "Change the verdict" : "Review this decision"}</summary>
-      <form action={action} className={styles.form}>
-        <label>
-          <span>Your name</span>
-          <input name="reviewer" required maxLength={80} disabled={pending} autoComplete="name" />
-        </label>
-        <label>
-          <span>Comment</span>
-          <input name="comment" maxLength={2000} disabled={pending} placeholder="Why, in one sentence" />
-        </label>
-        {rejected ? null : (
-          <>
-            <label>
-              <span>Reason, in your words</span>
-              <textarea name="reason" rows={2} maxLength={2000} disabled={pending} placeholder="Only for a correction: why the team decided this" />
-            </label>
-            <label>
-              <span>Alternatives</span>
-              <textarea name="alternatives" rows={2} maxLength={2000} disabled={pending} placeholder="Only for a correction: what else was considered" />
-            </label>
-          </>
-        )}
-        <div className={styles.buttons}>
-          <button type="submit" name="verdict" value="confirmed" disabled={pending}>
-            Confirm
-          </button>
-          {rejected ? null : (
-            <>
-              <button type="submit" name="verdict" value="corrected" disabled={pending}>
-                Confirm with correction
-              </button>
-              <button type="submit" name="verdict" value="rejected" disabled={pending} className={styles.reject}>
-                Reject
-              </button>
-            </>
-          )}
-          {reviewed ? (
-            <button type="submit" name="verdict" value="withdrawn" disabled={pending} className={styles.quiet}>
-              Take the verdict back
-            </button>
-          ) : null}
-        </div>
+    <form action={action} onSubmit={remember} className={styles.form}>
+      <input ref={name} name="reviewer" required maxLength={80} disabled={pending} autoComplete="name" placeholder="Your name" aria-label="Your name" className={styles.name} />
+      <input
+        name="note"
+        maxLength={2000}
+        disabled={pending}
+        placeholder={rejected ? "Why it holds after all (optional)" : "The reason as you know it, or why you reject (optional)"}
+        aria-label="Reason or comment, optional"
+        className={styles.note}
+      />
+      <button type="submit" name="verdict" value="confirmed" disabled={pending}>
+        Confirm
+      </button>
+      {rejected ? null : (
+        <button type="submit" name="verdict" value="rejected" disabled={pending} className={styles.reject}>
+          Reject
+        </button>
+      )}
+      {reviewed ? (
+        <button type="submit" name="verdict" value="withdrawn" disabled={pending} className={styles.quiet}>
+          Take back
+        </button>
+      ) : null}
+      {pending ? (
         <p className={styles.hint} role="status">
-          {pending
-            ? "Applying the verdict. Rules, drift verdicts and topics that depend on decisions run again. This can take a few minutes."
-            : "A verdict is kept in the review log with your name and the time. It reruns the analysis that depends on decisions, which may call a model."}
+          Applying the verdict. The analysis that depends on decisions runs again, this can take a few minutes.
         </p>
-        {state.running && !pending ? (
-          <p className={styles.hint} role="status">
-            <b>The verdict is being applied.</b> The analysis behind the decisions is still running. Reload the page in a few minutes.
-          </p>
-        ) : null}
-        {state.error && !pending ? (
-          <p className={styles.error} role="alert">
-            <b>Not applied.</b> {state.error}
-          </p>
-        ) : null}
-      </form>
-    </details>
+      ) : null}
+      {state.running && !pending ? (
+        <p className={styles.hint} role="status">
+          <b>The verdict is being applied.</b> The analysis behind the decisions is still running. Reload the page in a few minutes.
+        </p>
+      ) : null}
+      {state.error && !pending ? (
+        <p className={styles.error} role="alert">
+          <b>Not applied.</b> {state.error}
+        </p>
+      ) : null}
+    </form>
   );
 }
