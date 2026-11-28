@@ -21,7 +21,10 @@ final code.
 - A number may carry letters behind it, of any length ("42ms", "120Mbps"). The digits are the value, the
   letters are its unit. A currency before the number is its unit too ("USD 42", "$42", "€42"), and it
   stays with a scale behind the number: "$42k" is not "€42k". Digits grouped by thousands are one number
-  ("$1,200", "11,152 file edges").
+  ("$1,200", "11,152 file edges"), and every item of a list is a number of its own ("[11,17]").
+- A sign directly before the quantity belongs to it. A number with a sign needs that sign in a note:
+  "+$1,200" is not "-$1,200". A number without a sign may state the size of a negative value ("fell by
+  0.12" for -0.12). The hyphen of a range or of a date is no sign.
 - Value and unit must match together. "42ms" in a note vouches for "42ms" in a text. It does not vouch for
   "42", "42s" or "42 seconds": a measure that is wrong by a factor of 1,000 must not pass because its digits
   are right. A number without a unit in a note vouches only for that number without a unit.

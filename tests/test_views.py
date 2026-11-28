@@ -210,6 +210,15 @@ def test_a_text_names_only_numbers_of_the_notes_it_lists(shop_config, board):
                           ("Then €42k.", "42EUR k"), ("It has 11,153 file edges.", "11153"),
                           ("The bundle size was 500000B.", "500000B")):
         assert check_text(words, [grouped]) == f"states the number {number}, which no listed note contains", words
+    # every item of a list is a number, a sign belongs to its quantity, and a blank may follow a currency sign
+    signed = Note(kind="metric.value", summary="Java versions [11,17]. The budget changed by -$1,200, then by $ 300.",
+                  subject=[subject("repo", "shop")], valid_from="2025-01-02T00:00:00Z", payload={"delta": -0.12})
+    for words in ("Java [11,17].", "It changed by -$1,200.", "It fell by $1,200.", "It fell by 0.12.", "Then $300.",
+                  "Lines 11-17 of version 17-11."):  # the hyphen of a range is no sign
+        assert check_text(words, [signed]) is None, words
+    for words, number in (("Java [11,99].", "99"), ("It changed by +$1,200.", "+1200USD"), ("Then € 300.", "300EUR"),
+                          ("It rose by +0.12.", "+0.12")):
+        assert check_text(words, [signed]) == f"states the number {number}, which no listed note contains", words
     from checky.views import numbers
     assert numbers("1234abc and 45fabcd are hashes, 120Mbps and £15 are not") == [("120", "Mbps"), ("15", "GBP")]
     assert numbers("1eee080c, v12, n_12ab, 2026-11-28T10:15:30Z, 42ms, 7 days and 23 commits") == [

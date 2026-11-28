@@ -26,8 +26,9 @@ QUERY_KEYS = ("kind", "where", "from", "to", "frame", "limit")
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}Z)?$")
 # A number with what stands around it: a currency before it ("USD 42", "$42") and the letters directly behind
 # it ("42ms", "120Mbps", "37x"). Not the digits inside an id or a name: "v2", "n_12ab" (docs/adr/0222).
-# The digits may be grouped by thousands: "1,200" and "11,152" are one number each.
-_NUMBER = re.compile(r"(?:\b(USD|EUR|GBP|CHF)[ \u00a0]?|([$€£])|(?<![\w.,]))"
+# The digits may be grouped by thousands: "1,200" and "11,152" are one number each. A sign directly before the
+# quantity belongs to it ("-$1,200", "-0.12"). The hyphen of a range or a date is no sign ("10-12").
+_NUMBER = re.compile(r"(?<![\w.])([-+\u2212])?(?:(USD|EUR|GBP|CHF)[ \u00a0]?|([$€£])[ \u00a0]?)?"
                      r"(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)([A-Za-z]+)?(?!\w)")
 _MONEY = {"USD": "USD", "EUR": "EUR", "GBP": "GBP", "CHF": "CHF", "$": "USD", "€": "EUR", "£": "GBP"}
 _HEX = re.compile(r"[0-9a-f]{7,40}")  # Git writes a hash in lower case: "500000B" is bytes, not a hash
@@ -69,14 +70,15 @@ def numbers(text: str) -> list[tuple[str, str]]:
     a blank ("42 milliseconds", "5 percent"), or a currency before the number ("USD 42", "$42"). Units of
     measure get one name, so "42 ms" and "42ms" are the same and "42 seconds" is another. A word that is no
     unit of measure ("23 commits") is no unit. A commit hash that starts with digits is no number. Digits
-    grouped by thousands are one number, returned without the commas ("1,200" as "1200")."""
+    grouped by thousands are one number, returned without the commas ("1,200" as "1200"). A sign directly
+    before the quantity stays in front of the value ("-1200", "+5")."""
     found = []
     for match in _NUMBER.finditer(text):
-        code, symbol, value, attached = match.groups()
+        sign, code, symbol, value, attached = match.groups()
         known = bool(attached) and (attached in _SIZES or attached.lower() in _UNITS)
         if attached and not known and _HEX.fullmatch(value + attached):
             continue  # "1234abc" is a hash, and the write gate checks hashes
-        value = value.replace(",", "")
+        value = {"+": "+", "-": "-", "\u2212": "-"}.get(sign or "", "") + value.replace(",", "")
         unit = _unit(attached, attached=True) if attached else ""
         if not unit:
             word = _UNIT_WORD.match(text, match.end())
@@ -320,7 +322,11 @@ def check_text(text: str, notes: list[Note], context: Iterable[Note] = ()) -> st
     haystack = "\n".join(note_text(n) for n in with_context)
     known = {(float(number), unit) for number, unit in numbers(haystack)}
     for number, unit in numbers(text):
-        if sum(c.isdigit() for c in number) >= 2 and (float(number), unit) not in known:
+        value = float(number)
+        # a number without a sign may state the size of a negative value of a note ("fell by 0.12" for -0.12).
+        # A number with a sign must have that sign in a note: "+$1,200" is not "-$1,200".
+        wanted = {value} if number[0] in "+-" else {value, -value}
+        if sum(c.isdigit() for c in number) >= 2 and not any((v, unit) in known for v in wanted):
             return f"states the number {number}{unit}, which no listed note contains"
     return check_references([text], with_context) or check_code_mentions([text], notes)
 
