@@ -252,6 +252,23 @@ def test_java_import_of_a_test_only_type_is_open_but_not_ambiguous():
     assert edges == {} and (result["unresolved"], result["ambiguous"]) == (2, 1)
 
 
+def test_java_import_that_only_a_comment_uses_is_no_edge():
+    target = "m1/a/Target.java"
+    sources = {
+        target: "package a;\npublic class Target { public void run() {} }\n",
+        "m2/b/Doc.java": "package b;\nimport a.Target;\n/** See {@link Target#run()}. */\nclass Doc {}\n",
+        "m2/b/Line.java": "package b;\nimport a.Target;\n// Target does the work\nclass Line {}\n",
+        "m2/b/Both.java": "package b;\nimport a.Target;\n/** Wraps a {@link Target}. */\nclass Both { Target t; }\n",
+        "m2/b/Dead.java": "package b;\nimport a.Target;\nclass Dead {}\n",
+    }
+    edges, result = resolve_java(sources)
+    # a use in code keeps the edge, and so does an import that nothing names: only the comment case is dropped
+    assert edges == {("m2/b/Both.java", target): (0, 2), ("m2/b/Dead.java", target): (0, 2)}
+    stats = result["by_language"]["java"]
+    assert (stats["resolved"], stats["comment_only"], stats["unresolved"]) == (2, 2, 0)
+    assert result["comment_only"] == 2 and result["rate"] == 1.0
+
+
 def test_java_wildcard_import_without_a_use_stays_open():
     edges, result = resolve_java({
         "m/a/One.java": "package a;\npublic class One {}\n",

@@ -11,7 +11,8 @@ Numbers, as this thinker defines them:
 - complexity of a file: number of functions + all decision points in the file.
 - line of an import: the line where the statement starts. A Java import that is split across
   lines also carries ``lines``, the line of each name segment, so the resolver can cite the
-  line that names the type.
+  line that names the type. A Java import whose type no code of the file names while a comment
+  does (a Javadoc link) carries ``comment_only``: the resolver writes no edge for it.
 - refs (Java only): capitalised names used as a type, as the target of a static call or field
   access, in a method reference or as an annotation, each with the first line. The resolver
   needs them for access inside a package, which has no import.
@@ -65,6 +66,9 @@ JAVA_QUERY = """
 (method_reference . (identifier) @ref)
 (marker_annotation name: (identifier) @ref)
 (annotation name: (identifier) @ref)
+(marker_annotation name: (scoped_identifier scope: (identifier) @ref))
+(annotation name: (scoped_identifier scope: (identifier) @ref))
+[(line_comment) (block_comment)] @comment
 """
 
 TYPESCRIPT_QUERY = """
@@ -168,6 +172,8 @@ def parse_source(grammar: str, data: bytes) -> dict[str, Any]:
             row = node.start_point[0] + 1
             if name not in refs or row < refs[name]:
                 refs[name] = row
+        if not tree.root_node.has_error:  # a syntax error may hide a use
+            _mark_comment_only(imports, refs, captures.get("comment", []))
     else:
         for kind in ("import", "export", "dynamic"):
             for node in captures.get(kind, []):
@@ -185,6 +191,20 @@ def parse_source(grammar: str, data: bytes) -> dict[str, Any]:
         "refs": [{"name": name, "line": refs[name]} for name in sorted(refs)],
         "syntax_error": tree.root_node.has_error,
     }
+
+
+def _mark_comment_only(imports: list[dict[str, Any]], refs: dict[str, int], comments: list[Any]) -> None:
+    """Mark an import whose type no code of the file names while a comment does: a Javadoc link.
+    Such an import is no dependency. A static import names a member and a lower-case name is not
+    among the refs, so both stay unmarked, and so does a dead import that no comment names."""
+    open_imports = [imp for imp in imports if not imp["static"] and not imp["wildcard"]
+                    and (simple := imp["name"].rsplit(".", 1)[-1])[:1].isupper() and simple not in refs]
+    if not open_imports:
+        return
+    words = {m.group(0) for node in comments for m in _WORD.finditer(node.text.decode("utf-8", "replace"))}
+    for imp in open_imports:
+        if imp["name"].rsplit(".", 1)[-1] in words:
+            imp["comment_only"] = True
 
 
 def _java_import(text: str, line: int) -> dict[str, Any]:
@@ -267,7 +287,7 @@ def parse_blobs(git: GitRepo, todo: list[tuple[str, str]]) -> None:
 
 class ParseTreesitter(Thinker):
     id = "parse.treesitter"
-    version = "1.0.0"
+    version = "1.1.0"
     type = "deterministic"
     level = 1
     stage = 1
