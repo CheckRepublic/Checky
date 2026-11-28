@@ -1,4 +1,5 @@
 import { niceTicks } from "@/components/views/values";
+import { joinClauses, seriesSummary } from "@/lib/chartSummary";
 import { formatDate } from "@/lib/format";
 import { formatQuarter, quarterYear } from "@/lib/reviewDepth";
 
@@ -104,8 +105,14 @@ export function QuarterChart({ title, mark, points, format, tickFormat = format,
       ? `${title}, ${formatQuarter(first.quarter)} to ${formatQuarter(last.quarter)}: ${format(firstValue.value ?? 0)} in ${formatQuarter(firstValue.quarter)}, ${format(lastValue.value ?? 0)} in ${formatQuarter(lastValue.quarter)}${lastValue.partial ? " (partial)" : ""}`
       : title;
 
+  // What Checky reads of the chart: its highest quarter, the two ends, the lowest quarter and the average,
+  // of the whole quarters only. A partial quarter is low because it is not over, so it gets its own clause.
+  const full = points.flatMap((point) => (point.value === null || point.partial ? [] : [{ at: formatQuarter(point.quarter), value: point.value }]));
+  const partial = points.filter((point) => point.value !== null && point.partial).map((point) => `${formatQuarter(point.quarter)} so far: ${format(point.value!)}, partial`);
+  const data = joinClauses([seriesSummary(title, full, format, "in"), ...partial]);
+
   return (
-    <figure className="m-0 flex min-w-0 flex-col gap-1">
+    <figure className="m-0 flex min-w-0 flex-col gap-1" data-checky-data={data}>
       {figure ? (
         <figcaption className="flex flex-wrap items-baseline gap-x-2">
           <span className="basis-full text-[13px] text-muted-foreground">{title}</span>
