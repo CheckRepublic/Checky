@@ -135,7 +135,7 @@ def _bot(author: str, author_type: str) -> tuple[str, str] | None:
 
 class SignalAiMarker(Thinker):
     id = "signal.ai_marker"
-    version = "1.1.0"
+    version = "1.2.0"
     stage = 5
     frame = "repo"
     consumes = needs("git.commit") + optional("github.pull_request")
@@ -156,7 +156,8 @@ class SignalAiMarker(Thinker):
         for pull in ctx.inputs("github.pull_request"):
             payload = pull.payload
             number = str(payload["number"])
-            body = _marker(payload["body"])
+            # the whole text: a credit often stands after the template and the words of the author (docs/adr/0220)
+            body = _marker(payload["body"] + payload.get("body_rest", ""))
             match = body or _bot(payload["author"], payload["author_type"])
             if match:
                 self._emit(ctx, f"pr:{number}", subject("pr", number), payload["merged_at"] or payload["created_at"],

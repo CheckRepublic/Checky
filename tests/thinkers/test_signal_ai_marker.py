@@ -247,3 +247,18 @@ def test_pr_update_replaces_the_marker(shop_config, board):
     run(shop_config, board, FixtureCommits(), UpdatedPull("2026-09-08T10:00:00Z", body="Fix the build"), SignalAiMarker())
     assert marker() == []
     assert len(board.notes("change.ai_signal")) == 4  # the commit markers are still there
+
+
+def test_a_credit_after_the_first_4000_characters_of_a_pull_request_counts(shop_config, board):
+    class LongPull(FixturePulls):
+        def run(self, ctx):
+            date = "2026-09-07T10:00:00Z"
+            url = "https://github.com/example/shop/pull/101"
+            ctx.emit(ctx.note("github.pull_request", "Fixture PR 101.", [subject("pr", "101")],
+                              {"number": 101, "title": "Fixture PR", "body": "Checklist\n" * 400,
+                               "body_rest": "What I did.\n\nGenerated with [Claude Code]\n", "created_at": date},
+                              valid_from=date, locator={"url": url}))
+
+    run(shop_config, board, FixtureCommits(), LongPull(), SignalAiMarker())
+    note, = board.notes("change.ai_signal", subject=("pr", "101"))
+    assert (note.payload["tool"], note.payload["source"]) == ("claude", "pr_body")

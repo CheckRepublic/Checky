@@ -13,15 +13,18 @@ from checky.thinkers.triage_finding import TriageFinding
 
 from .model_stubs import ADR_BILLING, Changes, Decisions, Drift, Findings, Gateway, run_thinkers
 
-# id: (type, level, stage, frame, required inputs, optional inputs, outputs), as the catalogue states them
+# id: (type, level, stage, frame, required inputs, optional inputs, outputs), as the catalogue states them.
+# Two inputs differ from the catalogue on purpose: classify.drift also reads the metric series of a pair
+# (docs/adr/0204), and topic.cluster needs no decision (docs/adr/0195).
 CATALOGUE = {
     "triage.finding": ("decision_model", 2, 2, "snapshot", {"finding.ranked"}, set(), ("finding.triage",)),
     "judge.finding": ("llm", 3, 2, "snapshot", {"finding.ranked", "code.span"}, {"finding.triage", "drift.verdict"},
                       ("judgment",)),
-    "classify.drift": ("decision_model", 3, 3, "pair", {"drift.item"}, {"change", "adr"}, ("drift.verdict",)),
+    "classify.drift": ("decision_model", 3, 3, "pair", {"drift.item"}, {"change", "adr", "metric.value"},
+                       ("drift.verdict",)),
     "adr.retro": ("llm", 3, 3, "repo", {"drift.changepoint", "change"}, set(), ("adr",)),
     "relate.adr": ("decision_model", 3, 3, "repo", {"adr"}, set(), ()),
-    "topic.cluster": ("llm", 4, 5, "snapshot", {"judgment", "adr"}, set(), ("topic",)),
+    "topic.cluster": ("llm", 4, 5, "snapshot", {"judgment"}, {"adr"}, ("topic",)),
 }
 
 
