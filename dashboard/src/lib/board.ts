@@ -5,6 +5,8 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { gunzip } from "node:zlib";
 
+import { cache } from "react";
+
 import { authEnabled, ownedBy } from "./auth";
 import { LEVELS } from "./levels";
 import type {
@@ -474,14 +476,24 @@ export async function listKinds(repo: string): Promise<string[]> {
 
 const indexCache = new Map<string, { stamp: string; index: Map<string, Note> }>();
 
+// One login per request: the index and the relations this login may see are cut once per request and reused
+// by every call in it, so the caches keyed by the index (findings, level counts) hit. Outside a request React's
+// cache does not memoize, which is still correct.
+const visibleIndexes = cache(() => new WeakMap<Map<string, Note>, Map<string, Note>>());
+const visibleRelations = cache(() => new WeakMap<RelationIndex, RelationIndex>());
+
 /** All notes of a repo by id that the viewer of this request may see. */
 export async function getNoteIndex(repo: string): Promise<Map<string, Note>> {
   const index = await loadNoteIndex(repo);
   const viewer = await restrictedViewer();
   if (viewer === undefined) return index;
+  const memo = visibleIndexes();
+  const hit = memo.get(index);
+  if (hit) return hit;
   const questions = byId(index.values());
   const visible = new Map<string, Note>();
   for (const [id, note] of index) if (visibleNote(viewer, note, questions)) visible.set(id, redacted(note));
+  memo.set(index, visible);
   return visible;
 }
 
@@ -587,13 +599,18 @@ export async function getRelations(repo: string): Promise<RelationIndex> {
   const relations = await loadRelations(repo);
   const viewer = await restrictedViewer();
   if (viewer === undefined) return relations;
+  const memo = visibleRelations();
+  const hit = memo.get(relations);
+  if (hit) return hit;
   const [all, visible] = await Promise.all([loadNoteIndex(repo), getNoteIndex(repo)]);
   const shown = (id: string) => {
     const note = all.get(id);
     if (!note) return false;
     return (note.kind !== "question" && note.kind !== "answer") || visible.has(id);
   };
-  return buildRelationIndex(relations.all.filter((relation) => shown(relation.from) && shown(relation.to)));
+  const filtered = buildRelationIndex(relations.all.filter((relation) => shown(relation.from) && shown(relation.to)));
+  memo.set(relations, filtered);
+  return filtered;
 }
 
 async function loadRelations(repo: string): Promise<RelationIndex> {
