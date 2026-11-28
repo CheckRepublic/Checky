@@ -13,7 +13,7 @@ from typer.testing import CliRunner
 
 from checky.board.store import Board
 from checky.commands.usage import usage_report
-from checky.llm.gateway import BudgetExceeded, ModelRefused, ModelUnavailable, build_gateway
+from checky.llm.gateway import BudgetExceeded, ModelRefused, ModelUnavailable, build_gateway, check_answers
 from checky.llm.live import LiveGateway, LiveSettings
 from checky.llm.schema import validate
 from checky.llm.usage import Price, UsageLog, load_prices, price_for, read_entries
@@ -370,27 +370,142 @@ def test_jev_errors(tmp_path):
     assert statuses == [("http_422", False), ("http_503", False), ("ok", True), ("ok", True)]
 
 
+@pytest.mark.parametrize(("answers", "reason"), [
+    ({**ANSWERS, "plausible": {"noul": 1.1}}, "plausible.noul is 1.1, outside the range 0 to 1"),
+    ({**ANSWERS, "plausible": {"noul": -0.2}}, "plausible.noul is -0.2, outside the range 0 to 1"),
+    ({**ANSWERS, "severity": {"score": 1, "confidence": 1.2}}, "severity.confidence is 1.2, outside the range 0 to 1"),
+    ({**ANSWERS, "severity": {"score": 3, "confidence": 0.5}}, "severity.score is 3, outside the range 0 to 2"),
+    ({**ANSWERS, "area": {"choice": "structure", "confidence": 7}}, "area.confidence is 7, outside the range 0 to 1"),
+])
+def test_jev_values_outside_their_range_are_refused(tmp_path, answers, reason):
+    gateway, _, _, _ = make(tmp_path, jev=[jev_ok(answers=answers)])
+    with pytest.raises(ModelRefused) as refused:
+        ask_jev(gateway)
+    assert reason in str(refused.value)
+    assert refused.value.result.cost_usd > 0  # the answer was billed all the same
+
+
+def test_check_answers_wants_finite_numbers():
+    for value in (float("nan"), float("inf"), "0.5", None, True):
+        assert check_answers(QUESTIONS, {**ANSWERS, "plausible": {"noul": value}}) == "plausible.noul is not a number"
+    assert check_answers(QUESTIONS, {**ANSWERS, "severity": {"score": 2, "confidence": 1}}) is None  # the top level
+    assert check_answers(QUESTIONS, ANSWERS) is None
+
+
 def test_a_lost_connection_counts_the_worst_case(tmp_path):
     gateway, _, _, _ = make(tmp_path, jev=[httpx.ReadTimeout("timed out"), httpx.ConnectError("refused")])
+    results = []
     for _ in range(2):
-        with pytest.raises(ModelUnavailable, match="could not be reached"):
+        with pytest.raises(ModelUnavailable, match="could not be reached") as caught:
             ask_jev(gateway)
+        results.append(caught.value.result)
     lost, never_sent = read_entries(tmp_path / "usage.jsonl")
     assert lost["status"] == "unknown" and lost["cost_usd"] > 0  # the request may have been processed
     assert (never_sent["status"], never_sent["cost_usd"]) == ("no_connection", 0.0)
+    assert results[0].cost_usd == lost["cost_usd"] and results[1] is None  # the run counts the lost request too
     assert not (tmp_path / "usage.jsonl.open").exists()
 
 
-def test_a_lost_claude_connection_counts_the_worst_case(tmp_path):
-    gateway, _, _, _ = make(tmp_path, claude=[httpx2.ReadTimeout("timed out"), httpx2.ConnectError("refused")])
-    gateway._anthropic_client().max_retries = 0  # the SDK would wait between its retries
-    for _ in range(2):
-        with pytest.raises(ModelUnavailable, match="could not be reached"):
+def count_reservations(gateway) -> list[float]:
+    reserved, reserve = [], gateway.log.reserve
+
+    def counting(provider, model, purpose, worst):
+        reserved.append(worst)
+        return reserve(provider, model, purpose, worst)
+
+    gateway.log.reserve = counting
+    return reserved
+
+
+def test_a_read_timeout_then_an_answer_are_two_requests_with_two_reservations(tmp_path):
+    # the client as production builds it: the SDK must not send the request again by itself
+    gateway, server, _, sleeps = make(tmp_path, claude=[httpx2.ReadTimeout("timed out"),
+                                                        message('{"verdict": "confirmed", "confidence": 0.8}')])
+    reserved = count_reservations(gateway)
+    assert gateway._anthropic_client().max_retries == 0
+    result = ask(gateway)
+    assert result.data["verdict"] == "confirmed" and len(server.requests) == 2 and sleeps == [1.0]
+    lost, answered = read_entries(tmp_path / "usage.jsonl")
+    assert len(reserved) == 2 and lost["cost_usd"] == reserved[0]  # the first request keeps its worst case
+    assert lost["status"] == "unknown" and lost["cost_usd"] > 2000 * 0.50 / 1_000_000
+    assert answered["status"] == "end_turn" and answered["cost_usd"] == pytest.approx(0.000027)
+    # the log and the result both hold the lost request and the answer: spending cannot pass what is counted
+    assert (result.input_tokens, result.output_tokens) == (120, 30)
+    assert result.cost_usd == pytest.approx(lost["cost_usd"] + answered["cost_usd"])
+    assert gateway.log.spent("anthropic") == pytest.approx(result.cost_usd)
+    assert not (tmp_path / "usage.jsonl.open").exists()
+
+
+def test_a_lost_claude_connection_counts_the_worst_case_of_every_try(tmp_path):
+    gateway, server, _, sleeps = make(tmp_path, claude=[httpx2.ReadTimeout("timed out")] * 3
+                                      + [httpx2.ConnectError("refused")] * 3)
+    with pytest.raises(ModelUnavailable, match="could not be reached") as lost:
+        ask(gateway)
+    entries = read_entries(tmp_path / "usage.jsonl")
+    assert [e["status"] for e in entries] == ["unknown"] * 3 and len(server.requests) == 3
+    assert all(e["cost_usd"] > 2000 * 0.50 / 1_000_000 for e in entries)  # at least max_tokens at the output price
+    assert lost.value.result.cost_usd == pytest.approx(sum(e["cost_usd"] for e in entries))
+    assert lost.value.result.cost_usd == pytest.approx(gateway.log.spent("anthropic"))
+    with pytest.raises(ModelUnavailable, match="could not be reached") as never_sent:
+        ask(gateway)
+    assert [(e["status"], e["cost_usd"]) for e in read_entries(tmp_path / "usage.jsonl")[3:]] == [("no_connection", 0.0)] * 3
+    assert never_sent.value.result is None and sleeps == [1.0, 2.0, 1.0, 2.0]
+    assert not (tmp_path / "usage.jsonl.open").exists()
+
+
+def test_claude_error_answers_are_tried_again_explicitly(tmp_path):
+    busy = httpx2.Response(429, headers={"retry-after": "3"}, json={"type": "error", "error": {
+        "type": "rate_limit_error", "message": "slow down"}})
+    gateway, server, _, sleeps = make(tmp_path, claude=[claude_error(529, "overloaded"), busy,
+                                                        message('{"verdict": "confirmed", "confidence": 0.8}'),
+                                                        *[claude_error(503, "down")] * 3])
+    reserved = count_reservations(gateway)
+    assert ask(gateway).data["verdict"] == "confirmed"
+    assert len(server.requests) == 3 and sleeps == [1.0, 3.0] and len(reserved) == 3
+    entries = read_entries(tmp_path / "usage.jsonl")
+    assert [(e["status"], e["cost_usd"] > 0) for e in entries] == [("http_529", False), ("http_429", False), ("end_turn", True)]
+    with pytest.raises(ModelUnavailable, match="HTTP 503") as down:
+        ask(gateway)
+    assert len(server.requests) == 6 and down.value.result is None  # three tries, nothing billed
+
+
+def test_an_answer_without_readable_usage_keeps_its_worst_case(tmp_path):
+    def answer(usage):
+        body = {"id": "msg_1", "type": "message", "role": "assistant", "model": "claude-haiku-5-5",
+                "content": [{"type": "text", "text": '{"verdict": "confirmed", "confidence": 0.8}'}],
+                "stop_reason": "end_turn", "stop_sequence": None}
+        return httpx2.Response(200, json=body if usage is None else {**body, "usage": usage})
+
+    cases = [None, {"input_tokens": "many", "output_tokens": 30}, {"input_tokens": 120, "output_tokens": -1}]
+    gateway, _, _, _ = make(tmp_path, claude=[answer(usage) for usage in cases])
+    reserved = count_reservations(gateway)
+    for index in range(len(cases)):
+        with pytest.raises(ModelRefused, match="without readable usage") as refused:
             ask(gateway)
-    lost, never_sent = read_entries(tmp_path / "usage.jsonl")
-    assert lost["status"] == "unknown" and lost["cost_usd"] == pytest.approx(gateway.log.spent("anthropic"))
-    assert lost["cost_usd"] > 2000 * 0.50 / 1_000_000  # at least max_tokens at the output price
-    assert (never_sent["status"], never_sent["cost_usd"]) == ("no_connection", 0.0)
+        entry = read_entries(tmp_path / "usage.jsonl")[index]
+        # the answer was billed, and nobody knows for how much: the reserved amount stays charged
+        assert entry["status"] == "usage_unreadable" and entry["cost_usd"] == reserved[index] > 0.001
+        assert refused.value.result.cost_usd == entry["cost_usd"]
+    assert gateway.log.spent("anthropic") == pytest.approx(sum(reserved))
+    assert not (tmp_path / "usage.jsonl.open").exists()
+
+
+def test_a_limit_before_the_retry_keeps_what_the_first_attempt_cost(shop_config, tmp_path):
+    # The first answer is no JSON and costs more than the limit leaves, so the retry is not sent.
+    budgets = {"anthropic": 1.0, "typesafe": 1.0}
+    gateway, server, _, _ = make(tmp_path / "one", claude=[message("not json", input_tokens=4_000_000)], budgets_usd=budgets)
+    with pytest.raises(BudgetExceeded, match="limit is 0.90 USD") as stopped:
+        ask(gateway)
+    [entry] = read_entries(tmp_path / "one" / "usage.jsonl")
+    paid = stopped.value.result
+    assert len(server.requests) == 1 and entry["cost_usd"] > 0.9
+    assert (paid.input_tokens, paid.output_tokens, paid.cost_usd) == (4_000_000, 30, entry["cost_usd"])
+    # the run on the board counts the paid attempt once
+    gateway = make(tmp_path / "two", claude=[message("not json", input_tokens=4_000_000)], budgets_usd=budgets)[0]
+    line = run_ask(shop_config, tmp_path / "a.sqlite", gateway)
+    assert line["status"] == "skipped" and line["error"].startswith("stopped early: anthropic")
+    assert (line["input_tokens"], line["output_tokens"]) == (4_000_000, 30)
+    assert line["cost_usd"] == pytest.approx(entry["cost_usd"], abs=1e-6)
 
 
 # ---- through the runner ----
@@ -419,7 +534,8 @@ def test_runner_counts_live_usage_and_stops_at_the_limit(shop_config, tmp_path):
 
     spend(tmp_path, "anthropic", 45.0)
     line = run_ask(shop_config, tmp_path / "b.sqlite", make(tmp_path)[0])
-    assert line["status"] == "done" and line["error"].startswith("stopped early: anthropic")
+    # the limit stops the run before anything was written: skipped, so it is tried again later
+    assert line["status"] == "skipped" and line["error"].startswith("stopped early: anthropic")
 
     line = run_ask(shop_config, tmp_path / "c.sqlite", make(tmp_path, anthropic_key="")[0])
     assert line["status"] == "skipped" and "ANTHROPIC_API_KEY" in line["error"]
@@ -493,7 +609,7 @@ def test_runner_counts_the_usage_of_refused_calls(shop_config, tmp_path):
     board.close()
     entries = read_entries(tmp_path / "usage.jsonl")
     assert [e["status"] for e in entries] == ["refusal", "end_turn", "ok", "ok"]
-    assert (line["status"], line["rejected"]) == ("done", 2)
+    assert (line["status"], line["rejected"]) == ("partial", 2)  # two answers are missing: not finished
     # the sums of the run are the sums of the usage log, with the two refused calls
     assert line["input_tokens"] == sum(e["input_tokens"] for e in entries) == 120 + 120 + 150 + 150
     assert line["output_tokens"] == sum(e["output_tokens"] for e in entries) == 4 + 30 + 9 + 9
@@ -508,7 +624,7 @@ def test_a_refused_call_counts_against_the_token_budget_of_the_thinker(shop_conf
     [line] = Runner(shop_config, board, gateway=gateway, thinkers=[AskAndGoOn()], log=lambda _m: None).run()
     board.close()
     assert len(claude_server.requests) == 1 and line["input_tokens"] == 120
-    assert line["status"] == "done" and line["error"].startswith("stopped early: token budget of t.ask")
+    assert line["status"] == "skipped" and line["error"].startswith("stopped early: token budget of t.ask")
 
 
 def test_identity_names_the_mode_and_the_models(tmp_path):
@@ -516,6 +632,73 @@ def test_identity_names_the_mode_and_the_models(tmp_path):
     other = make(tmp_path, claude_model="claude-sonnet-5-5", claude_effort="low", jev_model="jev-1.14")[0]
     assert other.identity() == "live:claude-sonnet-5-5:low:jev-1.14"
     assert build_gateway("fake").identity() == "fake" and build_gateway("off").identity() == "off"
+
+
+def test_a_thinker_gets_the_claude_model_the_settings_name_for_it(tmp_path):
+    ok = message('{"verdict": "confirmed", "confidence": 0.8}')
+    gateway, server, _, _ = make(tmp_path, claude=[ok, ok, ok], claude_models={"judge.finding": "claude-sonnet-5-5"})
+    judged = ask(gateway)  # the purpose of ``ask`` is judge.finding
+    other = gateway.claude(purpose="adr.retro", system="", user="u", schema=SCHEMA, fake=fail_fake)
+    named = gateway.claude(purpose="adr.retro", system="", user="u", schema=SCHEMA, fake=fail_fake, model="claude-opus-5-5")
+    assert [server.body(i)["model"] for i in range(3)] == ["claude-sonnet-5-5", "claude-haiku-5-5", "claude-opus-5-5"]
+    assert (judged.model, other.model, named.model) == ("claude-sonnet-5-5", "claude-haiku-5-5", "claude-opus-5-5")
+    assert judged.cost_usd == pytest.approx((120 * 2.00 + 30 * 10.00) / 1_000_000)  # at the price of its model
+    assert [e["model"] for e in read_entries(tmp_path / "usage.jsonl")] == [
+        "claude-sonnet-5-5", "claude-haiku-5-5", "claude-opus-5-5"]
+    # the identity of a thinker names the model it gets, and not the model of another thinker
+    assert gateway.identity_for("judge.finding") == "live:claude-sonnet-5-5:default:jev-latest"
+    assert gateway.identity_for("adr.retro") == "live:claude-haiku-5-5:default:jev-latest"
+    assert gateway.identity() == "live:claude-haiku-5-5:default:jev-latest:judge.finding=claude-sonnet-5-5"
+
+
+def test_the_model_per_thinker_comes_from_the_config_and_the_environment_overrides_it(tmp_path, monkeypatch):
+    from checky.config import config_dir, load_yaml
+
+    models = load_yaml(config_dir() / "models.yaml")
+    assert models["claude_models"]["default"] == "claude-haiku-5-5"  # the file in the repository
+    models["claude_models"] = {"default": "claude-sonnet-5-5", "judge.finding": "claude-opus-5-5", "adr.retro": None}
+    (tmp_path / "models.yaml").write_text(json.dumps(models))  # JSON is YAML
+    monkeypatch.setenv("CHECKY_CONFIG", str(tmp_path))
+    settings = LiveSettings.from_env({})
+    assert settings.claude_model == "claude-sonnet-5-5" and settings.claude_models == {"judge.finding": "claude-opus-5-5"}
+    assert settings.claude_model_for("judge.finding") == "claude-opus-5-5"
+    assert settings.claude_model_for("adr.retro") == settings.claude_model_for("unknown") == "claude-sonnet-5-5"
+    forced = LiveSettings.from_env({"CHECKY_CLAUDE_MODEL": "claude-haiku-5-5"})
+    assert forced.claude_model == "claude-haiku-5-5" and forced.claude_models == {}
+    assert forced.claude_model_for("judge.finding") == "claude-haiku-5-5"
+
+
+class AskClaude(Thinker):
+    id, type, level, stage, frame, produces = "t.ask", "llm", 3, 2, "repo", ("judgment",)
+
+    def run(self, ctx):
+        ctx.models.claude(system="You judge findings.", user="Finding: a cycle.", schema=SCHEMA, fake=fail_fake)
+
+
+class AskClaudeToo(AskClaude):
+    id = "t.other"
+
+
+def test_another_model_for_one_thinker_runs_only_that_thinker_again(shop_config, tmp_path):
+    board = Board(tmp_path / "a.sqlite")
+
+    def run(**overrides):
+        ok = message('{"verdict": "confirmed", "confidence": 0.8}')
+        gateway, server, _, _ = make(tmp_path, claude=[ok, ok], **overrides)
+        report = Runner(shop_config, board, gateway=gateway, thinkers=[AskClaude(), AskClaudeToo()],
+                        log=lambda _m: None).run()
+        return [line["thinker"] for line in report], [server.body(i)["model"] for i in range(len(server.requests))]
+
+    assert run() == (["t.ask", "t.other"], ["claude-haiku-5-5", "claude-haiku-5-5"])
+    assert run(claude_models={"t.ask": "claude-sonnet-5-5"}) == (["t.ask"], ["claude-sonnet-5-5"])
+    assert run(claude_models={"t.ask": "claude-sonnet-5-5"}) == ([], [])
+    assert run(claude_models={"t.ask": "claude-sonnet-5-5", "t.other": "claude-opus-5-5"}) == (["t.other"], ["claude-opus-5-5"])
+    assert [r["models"] for r in board.runs() if r["thinker"] == "t.ask"] == [
+        "live:claude-haiku-5-5:default:jev-latest", "live:claude-sonnet-5-5:default:jev-latest"]
+    assert run() == ([], [])  # back to the first models: their runs are selected again, nothing is asked
+    current = {r["id"]: r["models"] for r in board.runs()}[board.current_run("t.ask", "repo")["id"]]
+    assert current == "live:claude-haiku-5-5:default:jev-latest"
+    board.close()
 
 
 def test_other_models_are_a_new_input_set_for_a_model_thinker(shop_config, tmp_path):
@@ -575,6 +758,33 @@ def test_usage_command(tmp_path, monkeypatch):
     result = CliRunner().invoke(app, ["usage", "--log", str(tmp_path / "usage.jsonl")])
     assert result.exit_code == 0
     assert "typesafe: 1 calls" in result.output and "budget 2.00 USD, limit 1.80 USD" in result.output
+    assert "claude model of the next run (config/models.yaml): claude-haiku-5-5\n" in result.output
+    assert "A retry is a new call with a new reservation." in result.output
+
+
+def test_usage_command_names_worst_case_calls_and_the_model_per_thinker(tmp_path, monkeypatch):
+    gateway, _, _, _ = make(tmp_path, claude=[httpx2.ReadTimeout("timed out"), claude_error(529, "overloaded"),
+                                              message('{"verdict": "confirmed", "confidence": 0.8}')])
+    ask(gateway)
+    lost = read_entries(tmp_path / "usage.jsonl")[0]["cost_usd"]
+    lines = usage_report(gateway.log)
+    assert f"anthropic: 3 calls, tokens in 120 out 30, cost {lost + 0.000027:.6f} USD" in lines
+    assert f"  1 calls without an answer or without readable usage count with their worst case: {lost:.6f} USD" in lines
+    assert "  1 calls were not billed (error answer or no connection)" in lines
+    assert not any("worst case" in line for line in lines if line.startswith("typesafe") or "typesafe" in line)
+
+    from checky.commands.usage import model_lines
+    from checky.config import config_dir, load_yaml
+
+    models = load_yaml(config_dir() / "models.yaml")
+    models["claude_models"] = {"default": "claude-haiku-5-5", "judge.finding": "claude-sonnet-5-5",
+                               "adr.retro": "claude-haiku-5-5"}
+    (tmp_path / "models.yaml").write_text(json.dumps(models))
+    monkeypatch.setenv("CHECKY_CONFIG", str(tmp_path))
+    assert model_lines({})[0] == ("claude model of the next run (config/models.yaml): claude-haiku-5-5, "
+                                  "judge.finding: claude-sonnet-5-5")
+    assert model_lines({"CHECKY_CLAUDE_MODEL": "claude-opus-5-5"})[0] == (
+        "claude model of the next run (CHECKY_CLAUDE_MODEL): claude-opus-5-5")
 
 
 def test_schema_check():

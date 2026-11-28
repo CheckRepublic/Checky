@@ -1,7 +1,7 @@
 # 0055. Model thinkers recognise done work by an input key in the note
 
 ## Status
-Accepted. Refined by 0130 and 0131.
+Accepted. Refined by 0130, 0131, 0153 and 0177.
 
 ## Date
 2026-11-28
