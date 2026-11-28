@@ -142,7 +142,7 @@ DEFAULT_LIMITS: dict[str, Any] = {
     "max_candidates_per_detector": 40,
     "cochange_max_files": 50,
     # tokens one run of adr.retro may use: the size of a live round. The first run over a history needs
-    # more: set CHECKY_ADR_BUDGET_TOKENS for it (docs/adr/0244)
+    # more: set CHECKY_ADR_BUDGET_TOKENS for it (docs/adr/0245)
     "adr_budget_tokens": 400_000,
 }
 
