@@ -123,13 +123,17 @@ const STATUS_TONE = { accepted: "core", superseded: "neutral", proposed: "neutra
 
 /** The decisions of a repository on a time line: documented ones and derived ones, with their relations. */
 export async function AdrTimeline({ repo, notes, bounds }: AdrTimelineProps) {
-  const [{ decisions, links }, violations, manifest] = await Promise.all([
+  const [{ decisions, links, hasNamedDecision }, violations, manifest] = await Promise.all([
     loadDecisions(repo, notes, bounds),
     bounds ? null : violationsByTarget(repo),
     getManifest(repo),
   ]);
   if (decisions.length === 0) {
-    return <p className={shared.emptyBlock}>{notes && notes.length > 0 ? "None of the named decisions is in the export." : "The export holds no decision."}</p>;
+    let message = "The export holds no decision.";
+    if (notes?.length) {
+      message = hasNamedDecision ? "No decision matches this view." : "None of the named decisions is in the export.";
+    }
+    return <p className={shared.emptyBlock}>{message}</p>;
   }
   const byId = new Map(decisions.map((decision) => [decision.note.id, decision]));
   const head = headSnapshot(manifest);

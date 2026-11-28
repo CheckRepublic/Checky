@@ -115,6 +115,8 @@ before(async () => {
     ] }] }]),
     view("n_bounded_timeline", [timeline], "n_scope_and_time"),
     view("n_day_timeline", [timeline], "n_day_cutoff"),
+    view("n_filtered_timeline", [{ component: "AdrTimeline", notes: [future.id] }], "n_scope_and_time"),
+    view("n_missing_timeline", [{ component: "AdrTimeline", notes: ["n_missing_decision"] }], "n_scope_and_time"),
     view("n_implicit_timeline", [{ component: "AdrTimeline" }], "n_scope_only"),
     view("n_empty_timeline", [{ component: "AdrTimeline", notes: [] }]),
     ...graphAnswers.map(([id, block]) => {
@@ -238,6 +240,16 @@ test("a constrained timeline shows only matching named decisions and omits viola
   assert.match(await page("sample", "adrs"), /Violated by/);
 });
 
+
+test("an empty timeline distinguishes filtered decisions from missing IDs", async () => {
+  const filtered = await page("sample", "ask?answer=n_filtered_timeline");
+  assert.match(filtered, /No decision matches this view\./);
+  assert.doesNotMatch(filtered, /Decision after the cutoff|None of the named decisions is in the export/);
+
+  const missing = await page("sample", "ask?answer=n_missing_timeline");
+  assert.match(missing, /None of the named decisions is in the export\./);
+  assert.doesNotMatch(missing, /No decision matches this view/);
+});
 
 test("a historical graph follows its recorded frame when head moves", async () => {
   const { manifestPath, manifest, head, next, pair, previousGraph, nextGraph, graphAnswers } = graphHistory;

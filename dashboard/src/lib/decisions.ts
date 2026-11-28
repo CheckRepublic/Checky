@@ -78,7 +78,7 @@ export interface DecisionBounds {
 /** Decisions in date order, with relations between the decisions shown. */
 export async function loadDecisions(
   repo: string, ids?: readonly string[], bounds?: DecisionBounds,
-): Promise<{ decisions: Decision[]; links: DecisionLink[] }> {
+): Promise<{ decisions: Decision[]; links: DecisionLink[]; hasNamedDecision: boolean }> {
   const [notes, index, relations] = await Promise.all([getNotes(repo, "adr"), getNoteIndex(repo), getRelations(repo)]);
   const wanted = ids || bounds ? new Set(ids) : null;
   const { scope, asOf } = bounds ?? {};
@@ -103,7 +103,8 @@ export async function loadDecisions(
     }
   }
   links.sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to) || a.type.localeCompare(b.type));
-  return { decisions, links };
+  const hasNamedDecision = ids?.some((id) => index.get(id)?.kind === "adr") ?? false;
+  return { decisions, links, hasNamedDecision };
 }
 
 export interface Violation {

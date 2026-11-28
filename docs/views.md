@@ -211,7 +211,8 @@ How `answer.agent` works, for every question without a fresh answer, newest ques
    `as_of` is an error, and so is a graph component without a snapshot that ends at `as_of` or
    before. With a module scope `GraphFocus` shows that module, `ModuleMap` highlights only it, and
    `DiffGraph` is refused. With a scope or cutoff, `AdrTimeline` needs explicit IDs and the
-   dashboard omits violations. A reused spec is bound and checked the same way; when it fails, a new
+   dashboard omits violations. If a named decision exists and the timeline is empty, the dashboard
+   says no decision matches the view. A reused spec is bound and checked the same way; when it fails, a new
    view is built. On errors the model gets the list once. A second failure, or a refusal of a model,
    is recorded as a rejection in the run and as an answer with `error` (see above). The other
    questions are still answered.
