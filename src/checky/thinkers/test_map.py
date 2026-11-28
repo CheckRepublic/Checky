@@ -7,7 +7,7 @@ from pathlib import PurePosixPath
 from checky.board.model import subject
 from checky.runner.manifest import RunContext, Thinker, needs
 
-_TEST_NAMES = re.compile(r"(?:(Tests?|IT)\.java|\.spec\.ts)$")
+_TEST_NAMES = re.compile(r"(?:(?:Tests?|IT)\.java|\.spec\.ts|_test\.go|Test\.php)$")
 
 
 def _mirror(directory: str) -> str:
@@ -27,7 +27,7 @@ def _name_matches(production: list[str], tests: list[str]) -> dict[str, list[str
     matches: dict[str, list[str]] = defaultdict(list)
     for path in tests:
         file = PurePosixPath(path)
-        name = _TEST_NAMES.sub(lambda match: ".java" if match[1] else ".ts", file.name)
+        name = _TEST_NAMES.sub(lambda match: "." + match[0].rsplit(".", 1)[-1], file.name)
         if name == file.name:
             continue
         directory = str(file.parent)
