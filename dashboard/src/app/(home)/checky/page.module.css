@@ -1,3 +1,21 @@
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.groupTitle {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.groupTitle span {
+  margin-left: 6px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
 .swatches {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

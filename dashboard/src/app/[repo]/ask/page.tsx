@@ -225,7 +225,7 @@ export default async function AskPage(props: PageProps<"/[repo]/ask">) {
 
         {questions.length === 0 ? (
           <div className={styles.full}>
-            <EmptyState title="No question asked yet">
+            <EmptyState title="No question asked yet" mood="calm">
               <p>Questions and their answers are notes on the board. After the first question they are listed here, and saved questions are answered again on every run.</p>
             </EmptyState>
           </div>
