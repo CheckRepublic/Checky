@@ -189,9 +189,9 @@ export function createStage() {
   let observer: ResizeObserver | null = null;
 
   let anchor: Anchor = { kind: "home" };
-  /** His seat next to the logo (data-checky-home), or null without a bar: then the corner seat is his home. */
+  /** His seat next to the logo (data-checky-home): his home on a page without a place of its own (docs/adr/0303). */
   let seat: HTMLElement | null = null;
-  /** The place of this page (data-checky-perch). It holds him no longer; it gives him the mood of the page. */
+  /** The place of this page (data-checky-perch), like the hero of the briefing: his home there, and the mood of the page. */
   let place: HTMLElement | null = null;
   /** His seat or box is scrolled out of the window, so he sits in the corner seat for now. */
   let away = false;
@@ -274,8 +274,8 @@ export function createStage() {
   // ---- places ------------------------------------------------------------------------------------
 
   /**
-   * Finds his seat and the place of this page. A place is collapsed while he runs (companion.css), so it
-   * counts when the box around it takes room. On the Ask page with an answer a place inside it wins.
+   * Finds his seat and the place of this page. A place counts when the box around it takes room. On the
+   * Ask page with an answer a place inside it wins.
    */
   function findHome(): void {
     seat = Array.from(document.querySelectorAll<HTMLElement>("[data-checky-home]")).find(shown) ?? null;
@@ -315,13 +315,26 @@ export function createStage() {
     return (edge - w - EDGE >= EDGE ? edge : root().clientWidth) - w - EDGE;
   }
 
-  /** His seat next to the logo, centred in its box. */
+  /**
+   * His seat next to the logo. His body is 20 % taller than the letters and centred on them, so it reaches
+   * 10 % above and below. The drawing fills 76 % of its square in height, 78 % in width, and its middle
+   * lies at 58 % of the height (measured on the drawings in public/checky/a/still).
+   */
   function seatBox(): Box | null {
     if (!seat || !shown(seat)) return null;
     const box = seat.getBoundingClientRect();
-    if (box.width === 0 || box.height === 0) return null;
-    const edge = clamp(Math.min(box.width, box.height), 32, 64);
-    return { x: box.left + (box.width - edge) / 2, y: box.top + (box.height - edge) / 2, size: edge };
+    const logo = seat.previousElementSibling?.querySelector('[role="img"], svg, img')?.getBoundingClientRect();
+    if (!logo || logo.height === 0) {
+      if (box.width === 0) return null;
+      return { x: box.left, y: box.top + box.height / 2 - box.width / 2, size: box.width };
+    }
+    const edge = Math.round((logo.height * 1.2) / 0.76);
+    return { x: box.left - edge * 0.11, y: logo.top + logo.height / 2 - edge * 0.58, size: edge };
+  }
+
+  /** His home on this page: the place of the page when it has one, else his seat next to the logo. */
+  function homeBox(): Box | null {
+    return (place ? elementBox(place, "fill") : null) ?? seatBox();
   }
 
   function elementBox(element: HTMLElement, how: "fill" | "corner" | "on" | "after"): Box | null {
@@ -354,7 +367,7 @@ export function createStage() {
   function target(of: Anchor, ignoreAway = false): { box: Box; fixed: boolean } {
     if (of.kind === "point") return { box: { x: of.x, y: of.y, size }, fixed: true };
     if (ignoreAway || !away) {
-      const box = of.kind === "home" ? seatBox() : elementBox(of.element, of.how);
+      const box = of.kind === "home" ? homeBox() : elementBox(of.element, of.how);
       if (box) return { box, fixed: false };
     }
     return { box: cornerBox(), fixed: true };
@@ -790,13 +803,14 @@ export function createStage() {
   function relayout(): void {
     if (!parts) return;
     const before = seat;
+    const placeBefore = place;
     findHome();
     root().style.setProperty("--checky-vw", `${root().clientWidth}px`);
     follow();
     if (walking || held) return;
     // The box he was put on is gone or hidden: back to his seat.
     if (anchor.kind === "element" && !shown(anchor.element)) anchor = { kind: "home" };
-    if (ready && !pressing && anchor.kind === "home" && seat !== before) void walk({ kind: "home" });
+    if (ready && !pressing && anchor.kind === "home" && (seat !== before || place !== placeBefore)) void walk({ kind: "home" });
     else stand();
     draw();
     watchView();
@@ -894,7 +908,7 @@ export function createStage() {
     const pad = EDGE;
     const gap = 12;
     // In his seat (top left) the bubble opens below him and to the right, over the start of the page.
-    if (anchor.kind === "home" && !held && !walking && figure.bottom + gap + h + pad <= vh) {
+    if (anchor.kind === "home" && !place && !held && !walking && figure.bottom + gap + h + pad <= vh) {
       setSide("bottom", clamp(figure.left - 6, pad, maxLeft(w)), figure.bottom + gap, figure);
       return;
     }
@@ -1086,7 +1100,7 @@ export function createStage() {
     window.addEventListener("scroll", onScroll, { passive: true, capture: true });
     observer = new ResizeObserver(relayout);
     observe();
-    // The places give way to his seat at once, not when his drawing has loaded: the page shifts only once.
+    // The drawings of the places hide at once, not when his drawing has loaded: never two Checkys.
     root().dataset.checky = "on";
     root().style.setProperty("--checky-vw", `${root().clientWidth}px`);
   }
