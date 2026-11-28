@@ -22,6 +22,12 @@ const PHONE_WIDTH = 640;
 const DOCK_GAP = 20;
 /** One cycle of a drawing. After it a looping drawing gives way to its still copy. */
 const CYCLE_MS = 2400;
+/**
+ * The waving drawing is one loop of 6 s: he waves for 1.6 s, then points down at the search button of the
+ * start page. As a greeting on any page only the wave plays; in his place on the start page the whole loop.
+ */
+const WAVE_MS = 1600;
+const WAVE_AND_POINT_MS = 6000;
 const SAY_MS = 3500;
 /** His place must be out of the window this long before he comes to the dock. */
 const AWAY_MS = 400;
@@ -415,7 +421,7 @@ function createStage() {
       else if (override.once) override = null;
       else override.over = true;
       draw();
-    }, CYCLE_MS);
+    }, mood !== "waving" ? CYCLE_MS : override ? WAVE_MS : WAVE_AND_POINT_MS);
   }
 
   function setMood(mood: MascotMood | null, options: { once?: boolean } = {}): void {
