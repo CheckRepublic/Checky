@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDownIcon, ClockIcon, GitBranchIcon } from "lucide-react";
+import { ChevronDownIcon, GitBranchIcon } from "lucide-react";
 import { useState } from "react";
 
 import { AppLink } from "@/components/AppLink";
@@ -20,8 +20,6 @@ export interface HeroRepo {
   displayName: string;
   /** "owner/name" on GitHub, empty when the export does not say. */
   slug: string;
-  /** Dates of the first and the newest key snapshot, already formatted. One entry for a single snapshot. */
-  dates: string[];
 }
 
 const segment = "flex min-w-0 items-center gap-3.5 px-5 md:px-6";
@@ -35,8 +33,6 @@ export function HeroSearch({ repos, action }: { repos: readonly HeroRepo[]; acti
   const [chosen, setChosen] = useState(repos[0]?.name ?? "");
   const repo = repos.find((entry) => entry.name === chosen) ?? repos[0];
   if (!repo) return null;
-
-  const [first, last] = repo.dates;
 
   return (
     <div
@@ -75,16 +71,6 @@ export function HeroSearch({ repos, action }: { repos: readonly HeroRepo[]; acti
           </DropdownMenuRadioGroup>
         </DropdownMenuContent>
       </DropdownMenu>
-
-      <span aria-hidden="true" className="mx-5 h-px shrink-0 bg-border md:mx-0 md:h-9 md:w-px" />
-
-      <div className={cn(segment, "h-[68px] md:h-full md:flex-none lg:flex-1")}>
-        <ClockIcon className={segmentIcon} aria-hidden="true" />
-        <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="truncate text-base text-muted-foreground">{last ? "Compare two snapshots" : "Snapshot"}</span>
-          <span className="truncate text-base leading-tight">{first ? (last ? `${first} and ${last}` : first) : "No snapshot yet"}</span>
-        </span>
-      </div>
 
       <div className="p-3 pt-1 md:p-0">
         <Button asChild size="lg" className="h-[50px] w-full px-7 text-lg font-normal md:w-auto md:min-w-[180px]">

@@ -24,14 +24,6 @@ interface RepoSummary extends HeroRepo {
   fromBriefing: boolean;
 }
 
-// "1 Mar 2025": the hero reads like a sentence, the ISO dates of the tables would not.
-const heroDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-
-function displayDate(value: string | undefined): string | null {
-  const time = value ? Date.parse(value) : Number.NaN;
-  return Number.isNaN(time) ? null : heroDate.format(time);
-}
-
 async function summarise(repo: RepoRef, persona: Persona): Promise<RepoSummary> {
   const manifest = await getManifest(repo.name);
   const base = {
@@ -39,12 +31,7 @@ async function summarise(repo: RepoRef, persona: Persona): Promise<RepoSummary> 
     displayName: manifest?.display_name ?? repo.display_name,
     slug: (manifest?.github ?? repo.github ?? "").replace(/^https?:\/\/(www\.)?github\.com\//, ""),
   };
-  if (!manifest) return { ...base, dates: [], hasData: false, ranked: 0, first: "", fromBriefing: false };
-
-  // The same two key snapshots the drift page compares by default: the first and the newest.
-  const snapshots = manifest.snapshots;
-  const ends = snapshots.length > 1 ? [snapshots[0], snapshots.at(-1)] : snapshots.slice(0, 1);
-  const dates = ends.map((snapshot) => displayDate(snapshot?.date)).filter((date): date is string => date !== null);
+  if (!manifest) return { ...base, hasData: false, ranked: 0, first: "", fromBriefing: false };
 
   // Same source as the "ranked" tab of /<repo>/findings at head, so the card and that page agree.
   const [findings, briefing] = await Promise.all([getFindings(repo.name), getBriefing(repo.name, persona)]);
@@ -54,7 +41,6 @@ async function summarise(repo: RepoRef, persona: Persona): Promise<RepoSummary> 
 
   return {
     ...base,
-    dates,
     hasData: true,
     ranked: findings.ranked.length,
     first: briefed || (findings.ranked[0]?.title ?? ""),
@@ -124,7 +110,7 @@ export default async function HomePage(props: PageProps<"/">) {
   }
 
   const summaries = await Promise.all(repos.map((repo) => summarise(repo, persona)));
-  const heroRepos: HeroRepo[] = summaries.map(({ name, displayName, slug, dates }) => ({ name, displayName, slug, dates }));
+  const heroRepos: HeroRepo[] = summaries.map(({ name, displayName, slug }) => ({ name, displayName, slug }));
   const count = summaries.length;
   // The hero select starts on the first repository, so the tiles below start there too.
   const start = summaries.find((repo) => repo.hasData);
