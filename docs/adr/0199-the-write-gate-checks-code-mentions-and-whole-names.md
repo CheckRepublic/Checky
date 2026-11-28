@@ -24,14 +24,14 @@ The typed check of 0180 still let unsupported claims pass:
 ## Decision
 
 - A pull request label covers every number of its list, in any spelling and case. A number without "#" goes
-  on the list only after a plural label. It is a count, and ends the list, when the word after it names what
-  is counted: a plural noun ("2 commits", "3 regressions"), a singular noun behind the number 1 ("1 file")
-  or one of a few fixed words ("2 of them"). A singular noun behind any other number is no count, because
-  "change" and "test" are verbs too: "PRs 12 and 99 change billing" checks 99. In "PR #13013, 2 modules changed", "PRs #12, #13, and 2 commits" and "PRs #12 and #13 and 2
-  commits" the 2 is a count. Before any other word it is a pull request, after a comma and after "and"
-  alone: "PRs 12 and 99 changed billing", "PRs 12, 13, and 14 changed the build". The ending tells the two
-  apart, because a verb after a plural subject has no "s". A few words that end in "s" and name nothing
-  ("is", "across", "always") are listed as no noun.
+  on the list only after a plural label. It is a count, and ends the list, when the word after it is one of
+  the listed words for what is counted ("2 commits", "3 regressions", "2 of them"), or the singular of one
+  behind the number 1 ("1 file"). In "PR #13013, 2 modules changed", "PRs #12, #13, and 2 commits" and "PRs
+  #12 and #13 and 2 commits" the 2 is a count. Before any other word it is a pull request, after a comma and
+  after "and" alone: "PRs 12 and 99 changed billing", "PRs 12, 13, and 14 changed the build", "PRs 12 and 99
+  address the same regression". The list is closed on purpose: a rule on the ending of the word took verbs
+  such as "address" for plural nouns. A count of something that is not on the list is checked as a pull
+  request and refused, and the reason tells the model to write the number with its noun differently.
 - A name stands in the pack only as a whole name: the sign before and after it is no letter, digit or
   underscore. This holds for back-ticked names, file paths and code names.
 - A hash of digits only is a commit when the word "commit" stands before it.
@@ -51,6 +51,8 @@ The typed check of 0180 still let unsupported claims pass:
   A query between the path and the lines ("?plain=1#L90") hides no line, and the path is read as the
   repository spells it, also from its escaped form ("%5Brepo%5D"). A note that shows a file as a whole, such
   as an API description with a locator without lines, vouches for an address without lines and for no line.
+  Only a locator does that. A path inside a payload without lines does not: the file list of a commit names
+  also the files the commit deleted.
 - The text inside the blocks of an answer (every `text` and `title`) is model text like its title
   (`text_trees` of the kind). The query of a block is no text: its filter selects notes and states nothing.
 - File names may have several dots, and endings up to twelve characters ("application.properties"). A file name without a folder counts as a file when it has a code ending
