@@ -11,11 +11,12 @@
   test never pair up here.
 - knowledge_island: a hotspot whose top author made at least the share
   ``knowledge_island_top_share`` of its commits in the window, and at least
-  ``knowledge_island_min_commits`` commits.
+  ``knowledge_island_min_commits`` commits. The current path must have a year of observed history.
 """
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta
 from posixpath import dirname
 from typing import Any
 
@@ -44,7 +45,7 @@ def _pair_names(a: str, b: str) -> tuple[str, str]:
 
 class DetectorChange(Thinker):
     id = "detector.change"
-    version = "1.1.0"
+    version = "1.2.0"
     type = "deterministic"
     level = 2
     stage = 2
@@ -135,11 +136,12 @@ class DetectorChange(Thinker):
                                 [(cochange, f"{a}|{b}"), (graph, "")], about="file"))
 
         owners = ctx.attachment(ownership)["files"]
-        since = ownership.payload["window_from"][:10]
-        until = ownership.payload["window_to"][:10]
+        until = ownership.payload["window_to"]
+        year_ago = (datetime.fromisoformat(until) - timedelta(days=365)).strftime("%Y-%m-%dT%H:%M:%SZ")
         for path in hot:
             owner = owners.get(path)
-            if (not owner or owner["top_share"] < thresholds["knowledge_island_top_share"]
+            if (not owner or not owner.get("first_change") or owner["first_change"] > year_ago
+                    or owner["top_share"] < thresholds["knowledge_island_top_share"]
                     or owner["top_commits"] < thresholds["knowledge_island_min_commits"]):
                 continue
             author = owner["top_author"]
@@ -152,7 +154,9 @@ class DetectorChange(Thinker):
                              "authors": owner["authors"], "hotspot": hotspot[path]},
                 "locations": places(path, 1), "modules": module_of(path), "files": [path],
             }
-            summary = f"{title} in the recorded file history from {since} through {until}, and the file is a hotspot."
+            since = owner["history_from"][:10]
+            summary = (f"{title} in the recorded file history from {since} through {until[:10]} "
+                       "(with detected renames followed), and the file is a hotspot.")
             evidence = [(ownership, path), (metrics.tables["file.hotspot"], path)]
             if symbols:
                 evidence.append((symbols, path))

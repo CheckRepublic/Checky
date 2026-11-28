@@ -49,6 +49,7 @@ class HistoryOwnership(Payload):
     """Attachment: {"files": {path: {"authors": int, "top_author": name, "top_share": float}}}.
 
     An author is one e-mail hash. Each row also has top_author_key, top_commits and commits.
+    first_change is the first observed change at the current path. history_from is the first counted change.
     More payload fields: commit, authors (in the window), files_with_one_author.
     """
 

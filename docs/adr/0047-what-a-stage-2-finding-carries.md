@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. Refined by 0190.
 
 ## Date
 
@@ -29,6 +29,8 @@ dashboard read them. The contract says a finding key is the detector plus its su
   numbers came from. These notes are also the sources of the finding.
 - The summary is one sentence with the numbers. A hidden coupling says which commits it counts.
   A hotspot in a file the parser read with syntax errors says that its complexity is an estimate.
+  A knowledge island requires at least 365 days of observed history at the current path and
+  names the first counted change in the file's history.
 - A hidden coupling needs both files in the dependency graph. Without that "no reference" is not
   known.
 

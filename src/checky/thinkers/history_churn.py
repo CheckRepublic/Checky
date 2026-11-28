@@ -88,17 +88,21 @@ def prepared(ctx: RunContext, notes: list[Note]) -> Prepared:
     return _PREPARED[key]
 
 
-def _owners(data: Prepared, exists: set[int], authors: dict[str, str],
+def _owners(data: Prepared, exists: set[int], commits_by_sha: dict[str, tuple[str, str]],
             names: dict[str, str]) -> dict[str, dict[str, Any]]:
     """Walk backward from paths at the snapshot, following renames until a file's creation."""
-    if not authors:
+    if not commits_by_sha:
         return {}
     active = {data.paths[number]: data.paths[number] for number in exists}
+    at_current_path = set(active)
     counts: dict[str, Counter[str]] = {}
+    first_change: dict[str, str] = {}
+    history_from: dict[str, str] = {}
     for sha, changes in data.ownership:
-        author = authors.get(sha)
-        if author is None:
+        commit = commits_by_sha.get(sha)
+        if commit is None:
             continue
+        date, author = commit
         touched = set()
         moved = {}
         for code, before, after in changes:
@@ -106,25 +110,30 @@ def _owners(data: Prepared, exists: set[int], authors: dict[str, str],
             if path is None or code == "D":
                 continue
             touched.add(path)
+            if path in at_current_path:
+                first_change[path] = min(date, first_change.get(path, date))
             if code in ("A", "R"):
                 del active[after]
+                at_current_path.discard(path)
             if code == "R":
                 moved[before] = path
         active.update(moved)
         for path in touched:
             counts.setdefault(path, Counter())[author] += 1
+            history_from[path] = min(date, history_from.get(path, date))
     files = {}
     for path, by_author in sorted(counts.items()):
         top = min(by_author, key=lambda a: (-by_author[a], names[a], a))
         commits = by_author.total()
         files[path] = {"authors": len(by_author), "top_author": names[top], "top_author_key": top,
-                       "top_commits": by_author[top], "commits": commits, "top_share": round(by_author[top] / commits, 4)}
+                       "top_commits": by_author[top], "commits": commits, "top_share": round(by_author[top] / commits, 4),
+                       "first_change": first_change[path], "history_from": history_from[path]}
     return files
 
 
 class HistoryChurn(Thinker):
     id = "history.churn"
-    version = "1.1.0"
+    version = "1.2.0"
     type = "deterministic"
     level = 1
     stage = 2
@@ -154,7 +163,7 @@ class HistoryChurn(Thinker):
         pairs: Counter[tuple[int, int]] = Counter()
         counted: Counter[int] = Counter()  # commits per file among the commits that count for co-change
         window: list[Note] = []
-        window_authors: dict[str, str] = {}
+        window_authors: dict[str, tuple[str, str]] = {}
         cut_commits = 0
         for date, sha, note, author, name, cut, files in data.commits:
             if date < window_from or date > window_to:
@@ -162,7 +171,7 @@ class HistoryChurn(Thinker):
             window.append(note)
             recent = date >= year_ago
             names.setdefault(author, Counter())[name] += 1
-            window_authors[sha] = author
+            window_authors[sha] = (date, author)
             cut_commits += cut
             touched = set()
             together = []
@@ -201,7 +210,7 @@ class HistoryChurn(Thinker):
                                           "deleted": deleted, "authors": len(authors[number]),
                                           "last_change": last_change}
         ancestors = ctx.git.history_ancestors(ctx.frame.commit, cfg.history_since) if window else set()
-        owner_files = _owners(data, exists, {sha: key for sha, key in window_authors.items() if sha in ancestors},
+        owner_files = _owners(data, exists, {sha: commit for sha, commit in window_authors.items() if sha in ancestors},
                               shown)
         strong = []
         for (a, b), shared in pairs.items():
