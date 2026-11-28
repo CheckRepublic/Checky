@@ -13,7 +13,7 @@ import { StatusDot, statusText } from "@/components/views/PipelineCanvas";
 import { RebuildPanel } from "@/components/views/RebuildPanel";
 import { SystemState } from "@/components/views/SystemState";
 import { getManifest, listRepos } from "@/lib/board";
-import { withCatalogue } from "@/lib/catalog";
+import { getCatalogue, withCatalogue } from "@/lib/catalog";
 import { formatCost, formatDateTime, formatInt, headSnapshot, shortCommit } from "@/lib/format";
 import { idleReason } from "@/lib/idle";
 import { replayRuns, roundSums, thinkerStates } from "@/lib/pipeline";
@@ -31,12 +31,27 @@ export default async function RunsPage(props: PageProps<"/[repo]/runs">) {
 
   if (!exported || exported.runs.length === 0) {
     const known = exported ? undefined : (await listRepos()).find((entry) => entry.name === repo);
+    // No run yet, but the pipeline is code: every thinker is drawn as never ran, and the first round shows live.
+    const catalogue = await getCatalogue();
     return (
       <PageGrid>
         <PageHeader title="Runs and cost" description={exported?.display_name ?? known?.display_name ?? repo} />
         <EmptyState title="No run recorded yet" command="checky run">
           <p>After a run, this page shows every thinker, what it did and what it cost.</p>
         </EmptyState>
+        {catalogue ? (
+          <SystemState
+            repo={repo}
+            states={thinkerStates({ ...catalogue, runs: [], all_snapshots: [], all_pairs: [], board_kinds: {} })}
+            sources={catalogue.sources}
+            levels={catalogue.levels}
+            replay={null}
+            lastRound={null}
+            budget={exported?.budget ?? {}}
+            canRun={canReview((await currentViewer())?.role)}
+            started={roundRunning(repo)}
+          />
+        ) : null}
       </PageGrid>
     );
   }
