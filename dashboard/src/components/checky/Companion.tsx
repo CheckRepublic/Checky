@@ -17,6 +17,7 @@ import type { BubbleChip, BubbleScene, CheckyApi, CheckyPage } from "./types";
 import { useCheckyChat, type ChatAbout, type ChatMessage } from "./useCheckyChat";
 import { useCheckyDrag } from "./useCheckyDrag";
 import { useCheckyLife } from "./useCheckyLife";
+import { useCheckyNotice } from "./useCheckyNotice";
 import { useCheckyTour } from "./useCheckyTour";
 
 import { GREETED_KEY, PHONE_WIDTH, shown, firstOfSession, createStage } from "./stage";
@@ -249,6 +250,9 @@ function CheckyOnStage({ repos }: CompanionProps) {
   const life = useCheckyLife(api, page);
   const drag = useCheckyDrag(api);
   const tour = useCheckyTour(api, page);
+  // While the tour shows its stops he does nothing of his own.
+  useEffect(() => stage.touring(tour.active), [stage, tour.active]);
+  useCheckyNotice(api, page, tour.active);
 
   // The greeting is said on the first page of a browser session only.
   useEffect(() => {

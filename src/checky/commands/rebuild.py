@@ -108,8 +108,13 @@ def register(app: typer.Typer) -> None:
             backup = set_aside(cfg.name, path)
         typer.echo(f"the board of {cfg.name} is set aside as {backup}" if backup else f"{cfg.name} had no board")
         if fetch:
-            fetch_clone(cfg, typer.echo)
-            fetch_github(cfg, typer.echo)
+            for source in (fetch_clone, fetch_github):
+                try:
+                    source(cfg, typer.echo)
+                except Exception as err:  # the board is set aside already: build from what is there
+                    typer.echo(f"{source.__name__} failed, the rebuild goes on with what is there: "
+                               f"{type(err).__name__}: {err}", err=True)
+        typer.echo(f"rebuilding {cfg.name} with models {gateway.mode}")
         cycle(cfg, path, gateway, results=results, say=typer.echo, source="rebuild")
         if backup:
             typer.echo(f"to switch back: checky restore {repo} {backup}")

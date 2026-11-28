@@ -14,10 +14,12 @@ interface RebuildPanelProps {
   /** What the board cost so far: a rebuild asks every model again. */
   spent: number;
   backups: { id: string; set_aside_at: string }[];
+  /** The last command this page started, with what it printed. null: none yet. */
+  last: { command: string; started_at: string; ended_at: string | null; code: number | null; problem: string | null; tail: string } | null;
 }
 
 /** For admins: build the board again from nothing, or switch back to a board that was set aside. */
-export function RebuildPanel({ repo, name, spent, backups }: RebuildPanelProps) {
+export function RebuildPanel({ repo, name, spent, backups, last }: RebuildPanelProps) {
   // what waits for a second click: "rebuild", or the id of a backup
   const [asking, setAsking] = useState<string | null>(null);
   const [state, setState] = useState<RunNowState & { what: string }>({ error: null, started: false, what: "" });
@@ -74,6 +76,29 @@ export function RebuildPanel({ repo, name, spent, backups }: RebuildPanelProps) 
             <span className="text-muted-foreground">Sets aside all that is known about {name} and computes it again. Nothing is deleted.</span>
           </div>
         )}
+
+        {last ? (
+          <div className="flex flex-col gap-1.5">
+            <h3 className="m-0 text-[13px] font-semibold">Last command started from this page</h3>
+            <p className="m-0 flex flex-wrap items-baseline gap-x-2 tabular-nums">
+              <span className="font-mono">checky {last.command}</span>
+              <span className="text-muted-foreground">started {formatDateTime(last.started_at)}</span>
+              {last.ended_at === null ? (
+                <span className="text-primary">still running</span>
+              ) : last.problem ? (
+                <span className="text-destructive" role="alert">
+                  {last.problem}, {formatDateTime(last.ended_at)}
+                </span>
+              ) : (
+                <span className="text-success">ended well {formatDateTime(last.ended_at)}</span>
+              )}
+            </p>
+            <details open={last.problem !== null}>
+              <summary className="cursor-pointer text-muted-foreground">What it printed (the last lines)</summary>
+              <pre className="mt-2 max-h-80 overflow-auto rounded-lg bg-muted p-3 font-mono text-[12px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{last.tail || "nothing yet"}</pre>
+            </details>
+          </div>
+        ) : null}
 
         {backups.length > 0 ? (
           <div className="flex flex-col gap-2">

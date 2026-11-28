@@ -1,0 +1,45 @@
+# Checky itself (CheckRepublic/Checky). Only the dashboard is parsed: the analysis reads Java and TypeScript,
+# and the core of Checky is Python. The history, the pull requests and the decision records in docs/adr
+# cover the whole repository.
+name: checky
+display_name: Checky
+path: "${CHECKY_REPOS}/checky"
+github: CheckRepublic/Checky
+default_ref: origin/main
+# The repository starts on 2026-11-27, so there is no time before March 2025 to compare with. The cutoff is
+# the first day with code, and t0 is the first commit on main after the initial one, by its hash.
+history_since: "2026-11-27"
+cutoff: "2026-11-28"
+snapshots:
+  - {label: t0, commit: 87515f3c1a018189efc9ac803a982d71422ca85c}
+  - {label: head, ref: origin/main}
+  # the last commit before the day of the head commit (UTC)
+  - {label: prev, days_before_head: 0}
+compare:
+  - [t0, head]
+  - [prev, head]
+
+languages: [typescript]
+source_roots:
+  - {path: dashboard/src, language: typescript, role: production}
+generated:
+  - "dashboard/.next/**"
+  - "dashboard/next-env.d.ts"
+
+# The first pattern that matches wins: the pages by their route, then the folders of the components.
+modules:
+  - {pattern: "dashboard/src/app/api/**", name: api, group: app}
+  - {pattern: "dashboard/src/app/[repo]/{module}/**", name: "page-{module}", group: app}
+  - {pattern: "dashboard/src/app/**", name: app, group: app}
+  - {pattern: "dashboard/src/components/{module}/**", name: "components-{module}", group: components}
+  - {pattern: "dashboard/src/components/**", name: components, group: components}
+  - {pattern: "dashboard/src/lib/**", name: lib}
+
+typescript:
+  tsconfig: dashboard/tsconfig.json
+  aliases:
+    "@/*": "dashboard/src/*"
+
+questions:
+  - {text: "Which modules depend on each other in a cycle?", persona: engineer, saved: true}
+  - {text: "What changed in the architecture since the first day?", persona: cto, saved: true}
