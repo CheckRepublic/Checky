@@ -34,6 +34,8 @@ export interface ReviewInput {
   comment: string;
   reason: string;
   alternatives: string;
+  /** With rejected: "not_architecture", or empty. */
+  ground: string;
 }
 
 /** What the command has said so far about one verdict. */
@@ -54,6 +56,7 @@ export function runReview(repo: string, input: ReviewInput, onStep: (step: Revie
   // "--name=value" keeps a value that starts with "--" from being read as an option
   const args = [...first, repo, input.adrId, `--verdict=${input.verdict}`, `--reviewer=${input.reviewer}`, "--json"];
   if (input.comment) args.push(`--comment=${input.comment}`);
+  if (input.verdict === "rejected" && input.ground === "not_architecture") args.push("--ground=not_architecture");
   if (input.verdict === "corrected") {
     if (input.reason) args.push(`--reason=${input.reason}`);
     if (input.alternatives) args.push(`--alternatives=${input.alternatives}`);

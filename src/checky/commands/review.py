@@ -6,10 +6,11 @@ slow part:
 
 1. recorded: the verdict is one more line in the review log of the repository (``checky.reviews``). This
    needs no lock on the board, so it is done at once, also while another command works on the board.
-2. applied: ``feed.reviews`` reads the log and ``adr.retro`` freezes or drops the decision, without a model
-   call, and the export is written. A reload shows the verdict.
-3. done: ``adr.retro`` asks a model about what is still open, the thinkers that depend on decisions follow
-   (rules, drift verdicts, judgments, topics), and the export is written again. This can take minutes.
+2. applied: ``feed.reviews`` reads the log and ``adr.retro`` freezes or drops the decision, and the export
+   is written. A review asks ``adr.retro`` nothing new (``adr_ask`` is off), so this step calls no model
+   and a reload shows the verdict after a moment.
+3. done: the thinkers that depend on decisions follow (rules, drift verdicts, judgments, topics), and the
+   export is written again. These may call a model, and this can take minutes.
 
 With ``--json`` each step prints one JSON object on a line of its own, with "phase". See docs/adr/0234.
 """
@@ -29,36 +30,15 @@ from checky.board.store import Board
 from checky.commands.ask import _require_analysis
 from checky.config import RepoConfig, board_path, load_repo
 from checky.export import export_board
-from checky.llm.gateway import ModelGateway, ModelUnavailable, build_gateway
-from checky.reviews import ACCEPTING, VERDICTS, append_review, read_reviews
+from checky.llm.gateway import ModelUnavailable, build_gateway
+from checky.reviews import ACCEPTING, GROUNDS, VERDICTS, append_review, read_reviews
 from checky.runner.manifest import Thinker
 from checky.runner.runner import CatalogError, Runner, discover, now_iso
 
 DRAFT_FIELDS = ("title", "context", "decision", "reason", "alternatives", "consequences", "date", "sources",
-                "reason_sources", "model", "changepoint", "change")
+                "reason_sources", "model", "changepoint", "change", "kind", "kind_reason", "signals", "kind_unsure")
 SOURCE = "adr.review"
 FIRST_STEP = ("feed.reviews", "adr.retro")  # what makes a verdict visible, without a model
-
-
-class Deferred:
-    """A gateway that stands for the real one and answers no call yet.
-
-    The first step of a review must be quick, so it calls no model. It still has to be the same gateway
-    for the thinkers: the models are part of the keys by which a thinker finds its earlier notes, and a
-    gateway of another mode would make ``adr.retro`` keep none of its drafts. A thinker that needs an
-    answer stops there. Its run is partial, and the second step runs it again with the real gateway."""
-
-    def __init__(self, gateway: ModelGateway):
-        self._gateway = gateway
-
-    def __getattr__(self, name: str) -> Any:
-        return getattr(self._gateway, name)
-
-    def claude(self, **_: Any) -> Any:
-        raise ModelUnavailable("no model is asked in the first step of a review")
-
-    def jev(self, **_: Any) -> Any:
-        raise ModelUnavailable("no model is asked in the first step of a review")
 
 
 def affected(thinkers: list[Thinker]) -> set[str]:
@@ -96,7 +76,7 @@ def draft_of(board: Board, adr_id: str, earlier: list[dict[str, Any]]) -> tuple[
 
 
 def record(cfg: RepoConfig, board: Board, adr_id: str, verdict: str, reviewer: str, *, comment: str = "",
-           reason: str = "", alternatives: str = "") -> str | None:
+           reason: str = "", alternatives: str = "", ground: str = "") -> str | None:
     """Append the verdict to the review log. Returns why it could not, or None. Reads the board, writes only the log."""
     log = cfg.reviews_path()
     found = draft_of(board, adr_id, read_reviews(log))
@@ -107,6 +87,8 @@ def record(cfg: RepoConfig, board: Board, adr_id: str, verdict: str, reviewer: s
              "draft": draft, "refs": refs}
     if verdict == "corrected":
         entry |= {"reason": reason, "alternatives": alternatives}
+    if verdict == "rejected" and ground:
+        entry["ground"] = ground
     append_review(log, entry)
     return None
 
@@ -121,7 +103,10 @@ def apply(cfg: RepoConfig, board: Board, adr_id: str, verdict: str, *, llm: str 
     try:
         thinkers = discover()
         gateway = build_gateway(llm)
-        steps = [Runner(cfg, board, gateway=Deferred(gateway), thinkers=thinkers, only=set(FIRST_STEP),
+        # a verdict is applied, nothing more: adr.retro keeps and freezes, and asks no occasion that is open.
+        # So the first step calls no model and is quick.
+        cfg = cfg.model_copy(update={"limits": {**cfg.limits, "adr_ask": False}})
+        steps = [Runner(cfg, board, gateway=gateway, thinkers=thinkers, only=set(FIRST_STEP),
                         log=lambda _line: None, use_recorded_frames=True),
                  Runner(cfg, board, gateway=gateway, thinkers=thinkers, only=affected(thinkers),
                         log=lambda _line: None, use_recorded_frames=True)]
@@ -174,6 +159,8 @@ def register(app: typer.Typer) -> None:
         comment: str = typer.Option("", help="Why."),
         reason: str = typer.Option("", help="With corrected: the reason of the decision, in your words."),
         alternatives: str = typer.Option("", help="With corrected: the options that were considered."),
+        ground: str = typer.Option("", help="With rejected: not_architecture, when the choice is a feature or "
+                                            "product decision."),
         as_json: bool = typer.Option(False, "--json", help="Print one JSON object and nothing else."),
         llm: str | None = typer.Option(None, help="off | fake | live. Default: live when a key is set, else off."),
         board: Path | None = typer.Option(None, help="Board file. Default: <data dir>/boards/<repo>.sqlite"),
@@ -185,6 +172,8 @@ def register(app: typer.Typer) -> None:
             raise typer.BadParameter(f"unknown verdict {verdict}, known: {', '.join(VERDICTS)}")
         if not reviewer.strip():
             raise typer.BadParameter("the reviewer has no name")
+        if ground and (ground not in GROUNDS or verdict != "rejected"):
+            raise typer.BadParameter(f"--ground goes with rejected and is one of: {', '.join(GROUNDS)}")
         if verdict == "corrected" and not (reason.strip() or alternatives.strip()):
             raise typer.BadParameter("a correction needs --reason or --alternatives")
         path = board or board_path(cfg.name)
@@ -198,7 +187,7 @@ def register(app: typer.Typer) -> None:
         # taken at once, also while an earlier one is still being applied.
         with closing(Board(path, read_only=True)) as reader:
             problem = record(cfg, reader, adr_id, verdict, " ".join(reviewer.split()), comment=comment.strip(),
-                             reason=reason.strip(), alternatives=alternatives.strip())
+                             reason=reason.strip(), alternatives=alternatives.strip(), ground=ground)
         if problem:
             say({"phase": "recorded", "adr_id": adr_id, "verdict": verdict, "error": problem})
             if not as_json:

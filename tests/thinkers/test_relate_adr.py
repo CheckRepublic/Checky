@@ -161,7 +161,8 @@ def test_relate_refuses_an_answer_that_is_no_option(shop_config, board):
     assert "not one of the options" in run_record(board, "relate.adr", "repo")["rejected"][0]["reason"]
 
 
-def test_relate_asks_at_most_30_pairs_older_decisions_first(shop_config, board):
+def test_relate_asks_at_most_the_limit_of_pairs_older_decisions_first(shop_config, board):
+    shop_config.limits["relate_max_pairs"] = 30
     many = [adr(f"01{i:02d}", f"Rule {i} for billing", f"2025-01-{i + 1:02d}", "Billing stays small.", ("billing",))
             for i in range(9)]  # 36 pairs
     gateway = Gateway()
@@ -214,3 +215,28 @@ def test_two_written_decisions_cannot_restate_each_other(shop_config, board):
     run_thinkers(shop_config, board, [Decisions(ADR_BILLING, ADR_INVOICES), RelateAdr()], gateway)
     assert "same_decision" not in gateway.calls[0]["questions"]["relation"]["criteria"]
     assert links(board) == [] and "is not one of the options" in run_record(board, "relate.adr", "repo")["rejected"][0]["reason"]
+
+
+def test_with_many_drafts_the_pairs_of_the_same_module_and_period_come_first(shop_config, board):
+    def draft(number, date, title):
+        return adr(f"derived-pr-{number}", title, date, "The changes suggest that the team decided this.", ("billing",),
+                   origin="derived", status="proposed")
+
+    old = draft(1, "2023-02-01", "Move invoices to a queue")
+    twin = draft(2, "2023-03-01", "Send invoices through a queue")
+    late = draft(3, "2025-06-01", "Cache the price list")
+    shop_config.limits["relate_max_pairs"] = 1
+
+    def answer(purpose, text, data):
+        return {"relation": {"choice": "same_decision", "confidence": 0.8}}
+
+    gateway = Gateway(answer=answer)
+    run_thinkers(shop_config, board, [Decisions(old, twin, late), RelateAdr()], gateway)
+    # three pairs share the module. The one dated within 120 days is asked, the two across years are cut
+    assert gateway.count("relate.adr") == 1
+    asked = json.loads(gateway.calls[0]["text"])
+    assert (asked["older"]["adr"], asked["newer"]["adr"]) == ("derived-pr-1", "derived-pr-2")
+    # two drafts can state the same decision: the same choice came from two occasions
+    assert "same_decision" in gateway.calls[0]["questions"]["relation"]["criteria"]
+    (relation,) = board.outgoing(decision(board, "derived-pr-2").id, "relates_to")
+    assert (relation.dst, relation.selector) == (decision(board, "derived-pr-1").id, "same decision")

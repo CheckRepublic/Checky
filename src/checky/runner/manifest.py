@@ -56,6 +56,10 @@ class Thinker:
     trigger: ClassVar[str] = "on_new_input"  # on_new_input | schedule | on_question
     budget_tokens: ClassVar[int] = 0  # model thinkers: tokens one run may use
 
+    def token_budget(self, ctx: RunContext) -> int:
+        """Tokens one run may use, 0 for no limit. A thinker whose budget is a setting overrides this."""
+        return self.budget_tokens
+
     def fingerprint(self, ctx: RunContext) -> Any:
         """Anything besides the input notes that changes the result: configuration, or for a
         feeder the state of its source. Part of the input-set hash, so a change causes a new run."""
@@ -125,7 +129,7 @@ class BoundModels:
         return result
 
     def _check_budget(self) -> None:
-        budget = self._ctx.thinker.budget_tokens
+        budget = self._ctx.thinker.token_budget(self._ctx)
         if budget and self._ctx.input_tokens + self._ctx.output_tokens >= budget:
             raise BudgetExceeded(f"token budget of {self._ctx.thinker.id} reached ({budget})")
 

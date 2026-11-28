@@ -3,28 +3,69 @@ from __future__ import annotations
 import json
 from contextlib import closing
 
-from checky.board.model import subject
+from checky.board.model import Frame, Note, subject
 from checky.board.store import Board
+from checky.commands.review import DRAFT_FIELDS
+from checky.config import RepoConfig
 from checky.llm.gateway import ModelUnavailable
-from checky.thinkers.adr_retro import AdrRetro
+from checky.thinkers.adr_retro import AdrRetro, Signals, batches
+from checky.thinkers.triage_change import TriageChange
+from fixtures.build_fixture import complete_config_dict
 
 from . import model_stubs
 from .model_stubs import Changes, Drift, Gateway, Reviews, run_record, run_thinkers, sources_of
 
-FIRST, SECOND = "derived-pr-10", "derived-pr-20"  # the drafts of the two windows, named after their first change
+FIRST = "derived-pr-10"  # the draft of the step, named after the first change it cites
+EVENT_BUS = "derived-pr-30"  # the draft of the change that reads like a decision
+
+
+def thinkers(*, drift=True, changepoints=False, reviews=(), **changes):
+    return [*([Drift(changepoints=changepoints)] if drift else []), Changes(**changes),
+            *([Reviews(*reviews)] if reviews else []), TriageChange(), AdrRetro()]
+
+
+def answers(retro=None, sort="architecture"):
+    """A gateway answer: every change is sorted as ``sort`` (a sort, or a function of the request text), and
+    ``retro`` may change the answer of adr.retro."""
+    def answer(purpose, text, data):
+        if purpose == "triage.change":
+            return {"sort": {"choice": sort(text) if callable(sort) else sort, "confidence": 0.9}}
+        return retro(text, data) if retro else data
+    return answer
+
+
+def only_the_migration(text):
+    return "architecture" if "Migrate" in text else "none"
 
 
 def drafts(board):
     return {n.payload["adr_id"]: n for n in board.notes("adr")}
 
 
-def window(text):
-    return pack_of(text)[0]["payload"]["window_to"]
+def markers(board):
+    return {n.payload["key"].split(":")[0] + ":" + ",".join(n.payload["changes"]): n for n in board.notes("adr.occasion")}
+
+
+def coverage(board):
+    (note,) = board.notes("adr.coverage")
+    return note.payload
+
+
+def request(text):
+    return json.loads(text.split("\n\nYour previous answer was refused")[0])
+
+
+def pack_of(text):
+    return request(text)["pack"]
+
+
+def is_step(text):
+    return request(text)["occasion"] == "step"
 
 
 def edit(data, **fields):
-    """The fake answer with fields of its one decision replaced."""
-    return {"decisions": [{**data["decisions"][0], **fields}]}
+    """The fake answer with fields of its first decision replaced."""
+    return {**data, "decisions": [{**data["decisions"][0], **fields}]}
 
 
 def ids_of(text, kind):
@@ -35,348 +76,464 @@ def rejections(board):
     return [r["reason"] for r in run_record(board, "adr.retro", "repo")["rejected"] if r["what"] == "note"]
 
 
-def pack_of(text):
-    return json.loads(text.split("\n\nYour previous answer was refused")[0])["pack"]
+def test_a_step_between_snapshots_gives_a_draft_and_the_change_before_it_a_batch(shop_config, board):
+    gateway = Gateway(answer=answers())
+    run_thinkers(shop_config, board, thinkers(changepoints=True), gateway)
+    assert gateway.count("adr.retro") == 2  # the step from t0 to head, and the change before the first snapshot
+    step, batch = [c for c in gateway.calls if c["purpose"] == "adr.retro"]
+    assert "reasoned guess" in step["system"] and "cross-cutting" in step["system"]
+    pack = pack_of(step["text"])
+    # the changepoint of this step, the differences of the module graph (not the metric), then the changes
+    assert [e["kind"] for e in pack] == ["drift.changepoint", "drift.item", "drift.item", "drift.item",
+                                         "change", "change", "change"]
+    # the changes with a pull request and an intent come first. pr:5 was merged before the first snapshot
+    assert {e["payload"]["change_id"] for e in pack[4:]} == {"pr:10", "pr:20", "commit:0a1b2c3d4e5f"}
+    assert pack[-1]["payload"]["change_id"] == "commit:0a1b2c3d4e5f" and "commits" not in pack[4]["payload"]
+    decisions = step["schema"]["properties"]["decisions"]
+    assert (decisions["minItems"], decisions["maxItems"]) == (0, 3)  # a step may hold no architecture decision
+    entry = decisions["items"]["properties"]
+    assert entry["sources"]["items"] == {"type": "string", "enum": [e["id"] for e in pack]}
+    assert entry["kind"]["enum"] == ["structure", "technology", "convention", "cross-cutting"]
+    assert step["schema"]["properties"]["features"]["items"]["enum"] == [e["id"] for e in pack[4:]]
+    assert request(step["text"])["pull_requests"] == ["#10", "#20"] and request(step["text"])["issues"] == ["#100"]
+    assert set(request(step["text"])["signals"]) == {e["id"] for e in pack[4:]}
 
-
-def test_retro_writes_a_draft_for_the_changepoint_with_the_highest_score(shop_config, board):
-    shop_config.limits["adr_max_changepoints"] = 1
-    gateway = Gateway()
-    run_thinkers(shop_config, board, [Drift(changepoints=True), Changes(), AdrRetro()], gateway)
-    assert gateway.count("adr.retro") == 1
     (draft,) = board.notes("adr")
-    changepoint = max(board.notes("drift.changepoint"), key=lambda n: n.payload["score"])
     p = draft.payload
-    # the first change the draft cites gives it its id and its date, not the end of the window
-    assert (p["adr_id"], p["change"], p["changepoint"]) == (FIRST, "pr:10", changepoint.id)
+    # the first change the draft cites gives it its id and its date, not the end of the step
+    assert (p["adr_id"], p["change"], p["changepoint"]) == (FIRST, "pr:10", pack[0]["id"])
     assert (p["origin"], p["adr_status"], p["date"], p["model"]) == ("derived", "proposed", "2025-04-07T10:00:00Z",
                                                                      "fake-claude")
-    assert draft.level == 3 and draft.status == "proposed" and draft.valid_from == "2025-04-07T10:00:00Z"
-    assert (p["reason"], p["reason_sources"], draft.confidence) == ("", [], 0.6)  # two changes, no stated reason
-    assert draft.frame == "repo"  # changepoints come from the repo frame, so the drafts sit there too
-    assert draft.subject == [subject("adr", p["adr_id"]), subject("module", "billing"), subject("module", "orders")]
-    assert p["decision"].startswith("The changes suggest that the team decided")
-
-    call = gateway.calls[0]
-    pack = pack_of(call["text"])
-    assert "reasoned guess" in call["system"]
-    # a source can only be a note of this pack, and there is at least one
-    decisions = call["schema"]["properties"]["decisions"]
-    assert (decisions["minItems"], decisions["maxItems"]) == (1, 3)
-    sources = decisions["items"]["properties"]["sources"]
-    assert sources["items"] == {"type": "string", "enum": [e["id"] for e in pack]} and sources["minItems"] == 1
-    assert json.loads(call["text"])["pull_requests"] == ["#10"] and json.loads(call["text"])["issues"] == ["#100"]
-    assert [e["kind"] for e in pack] == ["drift.changepoint", "drift.item", "drift.item", "change", "change"]
-    # the change with a pull request and an intent comes first. pr:5 is outside the window, pr:20 in other modules
-    assert [e["payload"]["change_id"] for e in pack if e["kind"] == "change"] == ["pr:10", "commit:0a1b2c3d4e5f"]
-    assert sources_of(board, draft) == {e["id"] for e in pack}
-    assert set(p["sources"]) <= {e["id"] for e in pack} and changepoint.id in p["sources"]
+    assert draft.level == 3 and draft.status == "proposed" and draft.frame == "repo"
+    assert (p["kind"], p["kind_reason"]) == ("structure", "The dependencies between modules changed.")
+    # the fake answer cites the changepoint, no measured difference: for these changes no change of the graph
+    # is measured, so the kind is unsure
+    assert p["signals"] == {"moved_graph": False, "build_files": False} and p["kind_unsure"] is True
+    assert (p["reason"], p["reason_sources"], draft.confidence) == ("", [], 0.6)  # three changes, no stated reason
+    assert draft.subject == [subject("adr", FIRST), subject("module", "billing"), subject("module", "notifications"),
+                             subject("module", "orders")]
+    assert set(p["sources"]) <= sources_of(board, draft) <= {e["id"] for e in pack}
     assert {r.dst for r in board.outgoing(draft.id, "evidence")} == set(p["sources"])
 
+    # the batch: one change of the last quarter of 2024, with nothing but its own text
+    assert [e["kind"] for e in pack_of(batch["text"])] == ["change"] and "intent" in pack_of(batch["text"])[0]["payload"]
+    assert batch["schema"]["properties"]["decisions"]["maxItems"] == 1
+    found = markers(board)
+    assert sorted(found) == ["batch:pr:5", "step:commit:0a1b2c3d4e5f,pr:10,pr:20"]
+    mark = found["step:commit:0a1b2c3d4e5f,pr:10,pr:20"].payload
+    assert (mark["decisions"], mark["adr_ids"], mark["drafts"]) == (1, [FIRST], [draft.id])
+    assert mark["classified"] == dict.fromkeys(["commit:0a1b2c3d4e5f", "pr:10", "pr:20"], "architecture")
+    old = found["batch:pr:5"].payload  # the fake finds no decision in "Extend order pricing, step 4"
+    assert (old["decisions"], old["classified"], old["period"]) == (0, {"pr:5": "none"}, "2024-Q4")
+    c = coverage(board)
+    assert (c["changes"], c["sorted"], c["read"], c["waiting"], c["decisions"]) == (4, 4, 4, 0, 1)
+    assert (c["architecture"], c["feature"], c["none"], c["occasions"]) == (3, 0, 1, 2)
+    assert [(q["period"], q["changes"]) for q in c["periods"]] == [("2024-Q4", 1), ("2025-Q2", 2), ("2026-Q3", 1)]
+    assert [(s["label_from"], s["label_to"], s["asked"]) for s in c["steps"]] == [("t0", "head", True)]
 
-def bad_answers(purpose, text, data):
-    """The first window cites a pull request that is not in the pack. The second cites one that is."""
-    if window(text) == "2025-06-30":
-        return edit(data, decision="The changes suggest that the team decided this in #999.")
-    return edit(data, context="The pull request #20 says that the notifier asks billing for the invoice state.")
+
+def test_only_what_the_first_sort_passes_on_reaches_the_larger_model(shop_config, board):
+    def sort(purpose, text, data):
+        if purpose != "triage.change":
+            return data
+        choice = "feature" if "Notify customers" in text else "unclear" if "billing read" in text else "none"
+        return {"sort": {"choice": choice, "confidence": 0.9}}
+
+    gateway = Gateway(answer=sort)
+    run_thinkers(shop_config, board, thinkers(), gateway)
+    (call,) = [c for c in gateway.calls if c["purpose"] == "adr.retro"]
+    assert [e["payload"]["change_id"] for e in pack_of(call["text"]) if e["kind"] == "change"] == ["pr:10"]
+    c = coverage(board)
+    # the feature change is counted, not dropped without a trace
+    assert (c["changes"], c["passed_on"], c["read"], c["architecture"], c["feature"], c["none"]) == (4, 1, 1, 1, 1, 2)
+
+
+def test_a_change_the_larger_model_calls_a_feature_gets_no_draft_and_is_not_asked_again(shop_config, board):
+    def retro(text, data):
+        return {"decisions": [], "features": ids_of(text, "change")}
+
+    gateway = Gateway(answer=answers(retro, sort=only_the_migration))
+    run_thinkers(shop_config, board, thinkers(drift=False, decision=True), gateway)
+    assert gateway.count("adr.retro") == 1 and board.notes("adr") == [] and rejections(board) == []
+    (marker,) = board.notes("adr.occasion")
+    assert (marker.payload["occasion"], marker.payload["classified"], marker.payload["decisions"]) == (
+        "batch", {"pr:30": "feature"}, 0)
+    assert (coverage(board)["feature"], coverage(board)["waiting"]) == (1, 0)
+    # another change arrives: the thinker runs again and the answered occasion costs nothing
+    run_thinkers(shop_config, board, thinkers(drift=False, decision=True, extra=True), gateway)
+    assert gateway.count("adr.retro") == 1 and [n.id for n in board.notes("adr.occasion")] == [marker.id]
+    assert run_record(board, "adr.retro", "repo")["status"] == "done"
+
+
+def test_a_change_that_reads_like_a_decision_gets_a_draft_from_the_text_of_its_pull_request(shop_config, board, monkeypatch):
+    template = "<!-- Thanks for contributing! -->\n- [x] I followed the guidelines.\n\n"
+    monkeypatch.setattr(model_stubs, "DECISION_PULL",
+                        {**model_stubs.DECISION_PULL, "body": template + model_stubs.DECISION_PULL["body"]})
+
+    def retro(text, data):
+        (change,), (pull,) = ids_of(text, "change"), ids_of(text, "github.pull_request")
+        return edit(data, sources=[change, pull], reason_sources=[pull], kind="structure",
+                    kind_reason="The modules no longer call each other.",
+                    reason="PR #30 says that direct calls between services made releases slow.",
+                    alternatives="PR #30 names a shared database as the other option.")
+
+    gateway = Gateway(answer=answers(retro, sort=only_the_migration))
+    run_thinkers(shop_config, board, thinkers(drift=False, decision=True), gateway)  # no snapshots compared at all
+    assert gateway.count("adr.retro") == 1 and gateway.count("triage.change") == 5
+    call = next(c for c in gateway.calls if c["purpose"] == "adr.retro")
+    change, pull = pack_of(call["text"])
+    assert (change["kind"], pull["kind"]) == ("change", "github.pull_request")
+    assert "intent" not in change["payload"]  # the pull request holds the whole text
+    # the comments and check boxes of a template are not sent
+    assert pull["payload"]["body"].startswith("Direct calls between services") and "shared database" in pull["payload"]["body"]
+    (draft,) = board.notes("adr")
+    p = draft.payload
+    assert (p["adr_id"], p["date"], p["changepoint"], p["origin"]) == (EVENT_BUS, "2026-01-12T10:00:00Z", None, "derived")
+    assert [s["ref"] for s in draft.subject[1:]] == ["billing", "inventory", "orders"] and draft.confidence == 0.7
+    assert "shared database" in p["alternatives"]
+    # a structure decision from a time without a compared graph: nothing was measured, so the kind is unsure
+    assert p["signals"] == {"moved_graph": None, "build_files": False} and p["kind_unsure"] is True
+    assert sources_of(board, draft) == {change["id"], pull["id"]}
+
+
+def bad_answers(text, data):
+    """The step cites a pull request that is not in the pack. The batch cites nothing wrong."""
+    return edit(data, decision="The changes suggest that the team decided this in #999.") if is_step(text) else data
 
 
 def test_gate_refuses_a_draft_with_a_pull_request_that_is_not_in_the_pack(shop_config, board):
-    gateway = Gateway(answer=bad_answers)
-    run_thinkers(shop_config, board, [Drift(changepoints=True), Changes(), AdrRetro()], gateway)
-    assert gateway.count("adr.retro") == 3  # the first window is asked once more with the reason
-    assert "cites #999" in gateway.calls[1]["text"] and "Your previous answer was refused" in gateway.calls[1]["text"]
-    found = drafts(board)
-    assert list(found) == [SECOND] and "#20" in found[SECOND].payload["context"]
+    gateway = Gateway(answer=answers(bad_answers))
+    run_thinkers(shop_config, board, thinkers(), gateway)
+    calls = [c for c in gateway.calls if c["purpose"] == "adr.retro"]
+    assert len(calls) == 3  # the step is asked once more with the reason
+    assert "cites #999" in calls[1]["text"] and "Your previous answer was refused" in calls[1]["text"]
+    assert board.notes("adr") == []
     assert rejections(board) == ["refused after one more request: cites #999, which is no pull request or issue of the evidence pack"]
+    # the refused answer is remembered too: the next run does not pay for the same answer again
+    run_thinkers(shop_config, board, thinkers(), gateway)
+    assert gateway.count("adr.retro") == 3 and run_record(board, "adr.retro", "repo")["status"] == "done"
+    assert {m.payload["refused"] for m in board.notes("adr.occasion")} == {0, 1}
 
 
-def test_an_issue_is_no_pull_request(shop_config, board):
-    def answer(purpose, text, data):
-        if window(text) == "2025-06-30":  # pr:10 links issue 100
+def test_an_issue_is_no_pull_request_and_a_source_must_be_in_the_pack(shop_config, board):
+    def retro(text, data):
+        if is_step(text):  # pr:10 links issue 100
             return edit(data, decision="The changes suggest that the team decided this in PR #100.")
-        return edit(data, decision="The changes suggest that the team decided this in PR #20.")
+        return {"decisions": [{**json.loads(json.dumps(STEP_ENTRY)), "sources": ["n_0000000000000000"]}], "features": []}
 
-    run_thinkers(shop_config, board, [Drift(changepoints=True), Changes(), AdrRetro()], Gateway(answer=answer))
-    assert list(drafts(board)) == [SECOND] and rejections(board) == [
+    run_thinkers(shop_config, board, thinkers(), Gateway(answer=answers(retro)))
+    assert board.notes("adr") == [] and sorted(rejections(board)) == [
+        "refused after one more request: cited note n_0000000000000000 is not in the evidence pack",
         "refused after one more request: cites pull request #100, which is not a pull request of the evidence pack"]
 
 
-def test_gate_checks_the_title_and_the_thinker_checks_the_sources(shop_config, board):
-    def answer(purpose, text, data):
-        if window(text) == "2025-06-30":
-            return edit(data, title="Follow #999")
-        return edit(data, sources=[*data["decisions"][0]["sources"], "n_0000000000000000"])
-
-    run_thinkers(shop_config, board, [Drift(changepoints=True), Changes(), AdrRetro()], Gateway(answer=answer))
-    assert board.notes("adr") == []
-    assert sorted(rejections(board)) == ["refused after one more request: cited note n_0000000000000000 is not in the evidence pack",
-                               "refused after one more request: cites #999, which is no pull request or issue of the "
-                               "evidence pack"]
+STEP_ENTRY = {"title": "Keep pricing in orders", "kind": "structure", "kind_reason": "A boundary between modules.",
+              "context": "Pricing grew.", "decision": "The changes suggest that the team decided to keep pricing in orders.",
+              "reason": "", "alternatives": "", "consequences": "None measured.", "sources": [], "reason_sources": []}
 
 
-def test_retro_keeps_a_draft_while_its_pack_is_the_same(shop_config, board):
-    gateway = Gateway()
-    run_thinkers(shop_config, board, [Drift(changepoints=True), Changes(), AdrRetro()], gateway)
+def test_a_decision_must_say_which_criterion_it_meets(shop_config, board):
+    def retro(text, data):
+        return edit(data, kind_reason=" ") if is_step(text) else data
+
+    run_thinkers(shop_config, board, thinkers(), Gateway(answer=answers(retro)))
+    assert board.notes("adr") == [] and "which of the four criteria it meets" in rejections(board)[0]
+
+
+def test_retro_keeps_what_is_answered_and_asks_only_about_a_new_change(shop_config, board):
+    gateway = Gateway(answer=answers())
+    run_thinkers(shop_config, board, thinkers(), gateway)
     assert gateway.count("adr.retro") == 2
-    first = {n.id for n in board.notes("adr")}
-    assert len(first) == 2
-    # a change outside every window: the thinker runs again and asks nothing
-    run_thinkers(shop_config, board, [Drift(changepoints=True), Changes(extra=True), AdrRetro()], gateway)
-    assert gateway.count("adr.retro") == 2 and {n.id for n in board.notes("adr")} == first
+    first, marks = {n.id for n in board.notes("adr")}, {n.id for n in board.notes("adr.occasion")}
+    # one more change, in a module the step does not name: one batch of one change is asked
+    run_thinkers(shop_config, board, thinkers(extra=True), gateway)
+    assert gateway.count("adr.retro") == 3 and {n.id for n in board.notes("adr")} == first
+    assert [e["payload"]["change_id"] for e in pack_of(gateway.calls[-1]["text"])] == ["pr:22"]
+    assert marks < {n.id for n in board.notes("adr.occasion")} and coverage(board)["read"] == 5
+    # a change the step read gets another note id (a release names it now): it is not sent to a model again
+    by_title = model_stubs.CHANGES[0]
+    model_stubs.CHANGES[0] = {**by_title, "release": "1.2.0"}
+    try:
+        run_thinkers(shop_config, board, thinkers(extra=True), gateway)
+    finally:
+        model_stubs.CHANGES[0] = by_title
+    assert gateway.count("adr.retro") == 3 and {n.id for n in board.notes("adr")} == first
 
 
-def test_retro_stops_at_the_token_budget_and_keeps_the_first_draft(shop_config, board, monkeypatch):
-    monkeypatch.setattr(AdrRetro, "budget_tokens", 500)
-    gateway = Gateway(tokens=1000)
-    run_thinkers(shop_config, board, [Drift(changepoints=True), Changes(), AdrRetro()], gateway)
+def test_retro_stops_at_the_token_budget_and_the_next_run_goes_on(shop_config, board, monkeypatch):
+    shop_config.limits["adr_budget_tokens"] = 500
+
+    def tokens_only_for_retro(purpose, text, data):
+        return answers()(purpose, text, data)
+
+    gateway = Gateway(answer=tokens_only_for_retro)
+    run_thinkers(shop_config, board, [Drift(), Changes(decision=True), TriageChange()], gateway)  # sorted, free
+    gateway.tokens = 1000
+    run_thinkers(shop_config, board, thinkers(decision=True), gateway)
     assert gateway.count("adr.retro") == 1 and list(drafts(board)) == [FIRST]
-    assert "stopped early" in run_record(board, "adr.retro", "repo")["error"]
+    record = run_record(board, "adr.retro", "repo")
+    assert record["status"] == "partial" and "stopped early" in record["error"]
+    assert (coverage(board)["read"], coverage(board)["waiting"]) == (4, 1)  # the page says the record is not complete
+    # the same input again: the run is tried once more and stops at the same place, with nothing lost
+    run_thinkers(shop_config, board, thinkers(decision=True), gateway)
+    assert gateway.count("adr.retro") == 2 and coverage(board)["waiting"] == 0 and list(drafts(board)) == [FIRST]
+    assert run_record(board, "adr.retro", "repo")["status"] == "done" and len(board.notes("adr.occasion")) == 2
 
 
-def test_retro_retries_when_a_line_is_outside_the_pack(shop_config, board):
-    shop_config.limits["adr_max_changepoints"] = 1
-    bad = "The entry moved from src/billing/InvoiceAdapter.java:100."
-
-    def answer(purpose, text, data):
-        return data if "Your previous answer was refused" in text else edit(data, context=bad)
-
-    gateway = Gateway(answer=answer)
-    run_thinkers(shop_config, board, [Drift(changepoints=True), Changes(), AdrRetro()], gateway)
-    assert gateway.count("adr.retro") == 2
-    assert "cites src/billing/InvoiceAdapter.java:100" in gateway.calls[1]["text"]
-    (draft,) = board.notes("adr")
-    assert draft.payload["context"] != bad
+def test_the_environment_sets_the_budget_of_a_first_run_over_a_long_history(shop_config, board, monkeypatch):
+    shop_config.limits["adr_budget_tokens"] = 500
+    monkeypatch.setenv("CHECKY_ADR_BUDGET_TOKENS", "100000")
+    gateway = Gateway(answer=answers(), tokens=1000)
+    run_thinkers(shop_config, board, thinkers(decision=True), gateway)
+    assert gateway.count("adr.retro") == 2 and run_record(board, "adr.retro", "repo")["status"] == "done"
 
 
-def test_retro_keeps_a_lower_scoring_draft_when_the_first_call_stops(shop_config, board, monkeypatch):
-    first, second = model_stubs.CHANGEPOINTS
-    thinkers = [Drift(changepoints=True), Changes(), AdrRetro()]
-    monkeypatch.setattr(model_stubs, "CHANGEPOINTS", [second])
-    run_thinkers(shop_config, board, thinkers)
+def test_retro_keeps_a_draft_when_a_later_call_stops(shop_config, board):
+    gateway = Gateway(answer=answers())
+    run_thinkers(shop_config, board, thinkers(), gateway)
     (draft,) = board.notes("adr")
 
-    def unavailable(purpose, text, data):
-        assert window(text) == first["window_to"]
+    def unavailable(text, data):
         raise ModelUnavailable("service stopped")
 
-    monkeypatch.setattr(model_stubs, "CHANGEPOINTS", [first, second])
-    gateway = Gateway(answer=unavailable)
-    run_thinkers(shop_config, board, [Drift(changepoints=True), Changes(extra=True), AdrRetro()], gateway)
-    assert gateway.count("adr.retro") == 1
+    gateway.answer = answers(unavailable)
+    run_thinkers(shop_config, board, thinkers(extra=True), gateway)
     assert run_record(board, "adr.retro", "repo")["status"] == "partial"
-    assert [note.id for note in board.notes("adr")] == [draft.id]
+    assert [note.id for note in board.notes("adr")] == [draft.id] and coverage(board)["waiting"] == 1
     assert {r.dst for r in board.outgoing(draft.id, "evidence")} == set(draft.payload["sources"])
 
 
-def test_a_window_with_two_unrelated_restructurings_gives_two_drafts(shop_config, board):
-    shop_config.limits["adr_max_changepoints"] = 1
-
-    def answer(purpose, text, data):
-        point, items, (pull, commit) = ids_of(text, "drift.changepoint"), ids_of(text, "drift.item"), ids_of(text, "change")
+def test_a_step_with_two_unrelated_restructurings_gives_two_drafts(shop_config, board):
+    def retro(text, data):
+        if not is_step(text):
+            return data
+        items, changes = ids_of(text, "drift.item"), pack_of(text)[3:]
+        pull = next(c["id"] for c in changes if c["payload"]["change_id"] == "pr:10")
+        commit = next(c["id"] for c in changes if c["payload"]["change_id"].startswith("commit"))
         one = data["decisions"][0]
-        return {"decisions": [
-            {**one, "title": "Billing reads orders", "sources": [*point, items[0], pull],
+        return {"features": [], "decisions": [
+            {**one, "title": "Billing reads orders", "sources": [items[0], pull],
              "reason": "PR #10 says that invoices need the current order state.", "reason_sources": [pull]},
             {**one, "title": "Rework order pricing", "sources": [commit]}]}
 
-    gateway = Gateway(answer=answer)
-    run_thinkers(shop_config, board, [Drift(changepoints=True), Changes(), AdrRetro()], gateway)
-    assert gateway.count("adr.retro") == 1  # still one call per window
+    gateway = Gateway(answer=answers(retro))
+    run_thinkers(shop_config, board, thinkers(), gateway)
     found = drafts(board)
     assert sorted(found) == ["derived-commit-0a1b2c3d4e5f", FIRST]
     billing, pricing = found[FIRST], found["derived-commit-0a1b2c3d4e5f"]
     assert (billing.payload["date"], pricing.payload["date"]) == ("2025-04-07T10:00:00Z", "2025-06-16T10:00:00Z")
-    # the subject holds the modules of the window that the cited changes touch
+    # the subject holds the modules of the step that the cited changes touch
     assert [s["ref"] for s in billing.subject[1:]] == ["billing"] and [s["ref"] for s in pricing.subject[1:]] == ["orders"]
     # a stated reason and a measured difference raise the confidence, a lone commit without a reason does not
     assert (billing.confidence, pricing.confidence) == (0.8, 0.4)
-    assert set(billing.payload["reason_sources"]) <= {r.dst for r in board.outgoing(billing.id, "evidence")}
+    # a cited difference of the graph is a measured change of it. The lone commit has none: unsure
+    assert (billing.payload["kind_unsure"], pricing.payload["kind_unsure"]) == (False, True)
+    step = next(m for m in board.notes("adr.occasion") if m.payload["occasion"] == "step")
+    assert step.payload["classified"] == {"commit:0a1b2c3d4e5f": "architecture", "pr:10": "architecture", "pr:20": "none"}
 
 
 def test_two_decisions_from_the_same_change_and_a_reason_without_a_source_are_refused(shop_config, board):
-    def answer(purpose, text, data):
-        one = data["decisions"][0]
-        if window(text) == "2025-06-30":
-            return {"decisions": [one, {**one, "title": "The same again"}]}
-        return edit(data, reason="The team wanted faster releases.")
+    def retro(text, data):
+        one = data["decisions"][0] if data["decisions"] else None
+        if is_step(text):
+            return {**data, "decisions": [one, {**one, "title": "The same again"}]}
+        return data
 
-    gateway = Gateway(answer=answer)
-    run_thinkers(shop_config, board, [Drift(changepoints=True), Changes(), AdrRetro()], gateway)
-    assert gateway.count("adr.retro") == 4  # both windows are asked once more
+    gateway = Gateway(answer=answers(retro))
+    run_thinkers(shop_config, board, thinkers(), gateway)
     assert list(drafts(board)) == [FIRST]  # the first of the two equal drafts stays
-    assert len(rejections(board)) == 2 and "start from the same change" in rejections(board)[0]
-    assert rejections(board)[1].endswith('a decision gives a reason and names no note in "reason_sources"')
+    assert len(rejections(board)) == 1 and "start from the same change" in rejections(board)[0]
+
+    def no_source(text, data):
+        return edit(data, reason="The team wanted faster releases.") if is_step(text) else data
+
+    with closing(Board(board.path.parent / "other.sqlite")) as other:
+        run_thinkers(shop_config, other, thinkers(), Gateway(answer=answers(no_source)))
+        assert rejections(other)[0].endswith('a decision gives a reason and names no note in "reason_sources"')
+
+    def measured(text, data):
+        return edit(data, reason="The cycle was not wanted.", reason_sources=ids_of(text, "drift.item")[:1]) if is_step(text) else data
+
+    with closing(Board(board.path.parent / "third.sqlite")) as third:
+        run_thinkers(shop_config, third, thinkers(), Gateway(answer=answers(measured)))
+        assert third.notes("adr") == [] and "is no change, pull request or issue" in rejections(third)[0]
 
 
-def test_a_measured_difference_states_no_reason(shop_config, board):
-    shop_config.limits["adr_max_changepoints"] = 1
+def test_the_last_step_of_several_is_open_and_is_not_asked(shop, tmp_path):
+    cfg = RepoConfig.model_validate(complete_config_dict(shop["repo"], shop["cache"]))
+    gateway = Gateway(answer=answers(sort="none"))
+    with closing(Board(tmp_path / "steps.sqlite")) as store:
+        class EveryStep(Drift):  # differences for the light steps between quarterly snapshots too
+            detail = "all"
 
-    def answer(purpose, text, data):
-        return edit(data, reason="The cycle was not wanted.", reason_sources=ids_of(text, "drift.item")[:1])
+        run_thinkers(cfg, store, [EveryStep(), *thinkers(drift=False)], gateway)
+        steps = coverage(store)["steps"]
+        # eight steps between nine snapshots: the one that ends at head moves with every commit and waits
+        assert len(steps) == 7 and steps[-1]["label_to"] == "2026-10" and all(s["asked"] for s in steps)
+        assert gateway.count("adr.retro") == 7
+        # no change was passed on, so a step has only its differences: one decision without a change
+        (call, *_rest) = [c for c in gateway.calls if c["purpose"] == "adr.retro"]
+        assert call["schema"]["properties"]["decisions"]["maxItems"] == 1 and "features" not in call["schema"]["properties"]
+        assert len(store.notes("adr")) == 7 and all(n.payload["change"] is None for n in store.notes("adr"))
 
-    run_thinkers(shop_config, board, [Drift(changepoints=True), Changes(), AdrRetro()], Gateway(answer=answer))
-    assert board.notes("adr") == [] and "is no change, pull request or issue" in rejections(board)[0]
+
+def test_a_step_that_closes_after_its_changes_were_read_in_batches_takes_no_change_from_them(shop_config, board):
+    gateway = Gateway(answer=answers())
+    run_thinkers(shop_config, board, thinkers(drift=False), gateway)  # no compared step yet: batches only
+    batch_marks = {n.id for n in board.notes("adr.occasion")}
+    assert gateway.count("adr.retro") == 3 and coverage(board)["read"] == 4
+    # now the step has differences. It reads its changes once more, and they stay with their batch markers
+    run_thinkers(shop_config, board, thinkers(), gateway)
+    step = next(n for n in board.notes("adr.occasion") if n.payload["occasion"] == "step")
+    assert gateway.count("adr.retro") == 4 and len(pack_of(gateway.calls[-1]["text"])) > 3
+    assert (step.payload["changes"], step.payload["classified"]) == ([], {})
+    assert batch_marks < {n.id for n in board.notes("adr.occasion")}
+    # later runs ask about a new change only: no marker drops another one
+    for _ in range(2):
+        run_thinkers(shop_config, board, thinkers(extra=True), gateway)
+        assert gateway.count("adr.retro") == 5 and len(board.notes("adr.occasion")) == 5
+        assert run_record(board, "adr.retro", "repo")["status"] == "done" and coverage(board)["read"] == 5
 
 
-def test_a_change_that_reads_like_a_decision_gets_a_draft_without_a_changepoint(shop_config, board):
-    def answer(purpose, text, data):
-        (change,), (pull,) = ids_of(text, "change"), ids_of(text, "github.pull_request")
-        return edit(data, sources=[change, pull], reason_sources=[pull],
-                    reason="PR #30 says that direct calls between services made releases slow.",
-                    alternatives="PR #30 names a shared database as the other option.")
+def test_a_run_that_only_applies_a_verdict_asks_no_open_occasion(shop_config, board):
+    shop_config.limits["adr_ask"] = False  # as `checky review` sets it
+    gateway = Gateway(answer=answers())
+    run_thinkers(shop_config, board, thinkers(), gateway)
+    assert gateway.count("adr.retro") == 0 and coverage(board)["waiting"] == 4
+    assert run_record(board, "adr.retro", "repo")["status"] == "partial"  # so the next checky run asks them
+    shop_config.limits["adr_ask"] = True
+    run_thinkers(shop_config, board, thinkers(), gateway)
+    assert gateway.count("adr.retro") == 2 and coverage(board)["waiting"] == 0
 
-    gateway = Gateway(answer=answer)
-    run_thinkers(shop_config, board, [Changes(decision=True), AdrRetro()], gateway)  # no drift at all
-    assert gateway.count("adr.retro") == 1
-    call = gateway.calls[0]
-    assert [e["kind"] for e in pack_of(call["text"])] == ["change", "github.pull_request"]
-    assert "shared database" in pack_of(call["text"])[1]["payload"]["body"]  # the text behind the start of the intent
-    decisions = call["schema"]["properties"]["decisions"]
-    assert (decisions["minItems"], decisions["maxItems"]) == (0, 1)  # the model may say it is no decision
+
+def test_a_draft_is_derived_from_every_note_its_text_names(shop_config, board):
+    def retro(text, data):  # the text names the issue of pr:10 and cites only the commit
+        if not is_step(text):
+            return data
+        commit = next(e["id"] for e in pack_of(text) if e["kind"] == "change" and e["payload"]["change_id"].startswith("commit"))
+        return edit(data, sources=[commit], context="Issue #100 asked for the current order state.")
+
+    run_thinkers(shop_config, board, thinkers(), Gateway(answer=answers(retro)))
     (draft,) = board.notes("adr")
-    p = draft.payload
-    assert (p["adr_id"], p["date"], p["changepoint"], p["origin"]) == ("derived-pr-30", "2026-01-12T10:00:00Z", None,
-                                                                      "derived")
-    assert [s["ref"] for s in draft.subject[1:]] == ["billing", "inventory", "orders"] and draft.confidence == 0.7
-    assert "shared database" in p["alternatives"]
+    named = {n.payload["change_id"] for n in board.get_many(sources_of(board, draft)) if n.kind == "change"}
+    assert named == {"commit:0a1b2c3d4e5f", "pr:10"}  # pr:10 links issue 100: a review can cite it later
 
 
-def test_a_change_the_model_calls_no_decision_and_one_a_window_uses_give_no_draft(shop_config, board, monkeypatch):
-    gateway = Gateway(answer=lambda purpose, text, data: {"decisions": []})
-    run_thinkers(shop_config, board, [Changes(decision=True), AdrRetro()], gateway)
-    assert gateway.count("adr.retro") == 1 and board.notes("adr") == [] and rejections(board) == []
-    # the same change inside a window belongs to the changepoint: it is not asked about a second time
-    inside = {**model_stubs.CHANGEPOINTS[1], "window_from": "2026-01-01", "modules": ["billing"]}
-    monkeypatch.setattr(model_stubs, "CHANGEPOINTS", [inside])
-    gateway = Gateway()
-    run_thinkers(shop_config, board, [Drift(changepoints=True), Changes(decision=True), AdrRetro()], gateway)
-    assert gateway.count("adr.retro") == 1 and "drift.changepoint" in [e["kind"] for e in pack_of(gateway.calls[0]["text"])]
+def test_batches_hold_the_changes_of_one_quarter_sorted_by_module():
+    def change(number, date, module):
+        return Note(kind="change", summary=f"Change pr:{number}.", subject=[subject("pr", str(number))],
+                    payload={"change_id": f"pr:{number}", "title": "T", "merged_at": date, "modules": [module]},
+                    valid_from=date)
+
+    old = [change(i, f"2023-02-{i:02d}T10:00:00Z", "exam" if i % 2 else "atlas") for i in range(1, 26)]
+    new = [change(40, "2025-05-01T10:00:00Z", "core")]
+    cut = batches([*old, *new])
+    assert [len(b) for b in cut] == [1, 20, 5]  # the newest quarter first, then twenty changes per batch
+    assert [c.payload["modules"][0] for c in cut[1]] == ["atlas"] * 12 + ["exam"] * 8
+    # what is left after the first batch of a quarter is cut the same way by a later run
+    assert [[c.id for c in b] for b in batches(cut[2])] == [[c.id for c in cut[2]]]
+
+
+def test_signals_are_measured_from_the_step_a_change_was_merged_in():
+    def note(kind, payload, date="2025-05-01T10:00:00Z"):
+        return Note(kind=kind, summary="A note.", subject=[subject("repo", "shop")], payload=payload, valid_from=date)
+
+    step = Frame(type="pair", key="pair:a..b", label="t0..head", commit="b", date="2025-06-30T00:00:00Z",
+                 commit_from="a", date_from="2025-04-01T00:00:00Z")
+    usage = note("drift.item", {"type": "new_usage", "measures": {"src": "billing", "dst": "orders"},
+                                "locations": [{"path": "src/billing/Invoice.java", "start": 3, "end": 3}]})
+    commits = [note("git.commit", {"sha": sha, "files": [{"path": path}]})
+               for sha, path in (("c1", "src/billing/Invoice.java"), ("c2", "pom.xml"), ("c3", "docs/readme.md"))]
+    signals = Signals([step], {"pair:a..b": [usage]}, commits)
+
+    def change(commit, date, modules=()):
+        return note("change", {"change_id": "pr:1", "commits": [commit], "merged_at": date, "modules": list(modules)}, date)
+
+    inside, before = "2025-05-01T10:00:00Z", "2024-01-01T10:00:00Z"
+    assert signals.of(change("c1", inside)) == {"moved_graph": True, "build_files": False}  # the file with the new import
+    assert signals.of(change("c3", inside, ["billing", "orders"]))["moved_graph"] is True  # both ends of the new edge
+    assert signals.of(change("c2", inside, ["billing"])) == {"moved_graph": False, "build_files": True}
+    assert signals.of(change("c1", before))["moved_graph"] is None  # no step: nothing to compare
 
 
 def review_of(note, verdict, **more):
     """A line of the review log about a draft, as ``checky review`` writes it."""
-    draft = {k: note.payload.get(k) for k in ("title", "context", "decision", "reason", "alternatives", "consequences",
-                                               "date", "sources", "reason_sources", "model", "changepoint", "change")}
+    draft = {k: note.payload.get(k) for k in DRAFT_FIELDS}
     draft |= {"modules": [s["ref"] for s in note.subject if s["type"] == "module"], "confidence": note.confidence}
     return {"adr_id": note.payload["adr_id"], "verdict": verdict, "reviewer": "Ada", "at": "2026-12-01T09:00:00Z",
             "comment": "", "draft": draft, "refs": {"prs": [10], "issues": [], "commits": []}, **more}
 
 
-def test_a_confirmed_draft_is_frozen_and_no_model_is_asked_about_it_again(shop_config, board, monkeypatch):
-    gateway = Gateway()
-    run_thinkers(shop_config, board, [Drift(changepoints=True), Changes(), AdrRetro()], gateway)
+
+def test_a_confirmed_draft_is_frozen_and_no_model_is_asked_about_it_again(shop_config, board):
+    gateway = Gateway(answer=answers())
+    run_thinkers(shop_config, board, thinkers(decision=True), gateway)
     before = drafts(board)
+    assert sorted(before) == [FIRST] and gateway.count("adr.retro") == 2  # pr:30 is one of the changes of the step
     said = review_of(before[FIRST], "corrected", reason="Invoices were wrong after a price change.",
                      comment="I was in that meeting.")
-    run_thinkers(shop_config, board, [Drift(changepoints=True), Changes(), Reviews(said), AdrRetro()], gateway)
+    run_thinkers(shop_config, board, thinkers(decision=True, reviews=[said]), gateway)
     assert gateway.count("adr.retro") == 2  # the two calls of the first run
-    after = drafts(board)
-    confirmed = after[FIRST]
+    confirmed = drafts(board)[FIRST]
     p = confirmed.payload
     assert (p["origin"], p["adr_status"], confirmed.status) == ("confirmed", "accepted", "active")
     assert confirmed.summary.startswith("Derived decision (confirmed by Ada)")
     # the text of the model stays, the words of the reviewer stand next to it
     assert p["decision"] == before[FIRST].payload["decision"] and p["reason"] == ""
+    assert (p["kind"], p["kind_reason"], p["signals"]) == ("structure", before[FIRST].payload["kind_reason"], {"moved_graph": True, "build_files": False})
     assert p["reviewer_reason"] == "Invoices were wrong after a price change."
     assert (p["review"]["verdict"], p["review"]["reviewer"], p["review"]["comment"]) == ("corrected", "Ada",
                                                                                       "I was in that meeting.")
     (review,) = board.notes("adr.review")
     assert review.id in p["sources"] and set(before[FIRST].payload["sources"]) <= set(p["sources"])
     assert {r.dst for r in board.outgoing(confirmed.id, "evidence")} == set(p["sources"])
-    assert after[SECOND].id == before[SECOND].id  # the other draft is kept as it is
-
-    # the window changes: the model is asked again, and its new draft with this id does not replace the frozen text
-    first, second = model_stubs.CHANGEPOINTS
-    monkeypatch.setattr(model_stubs, "CHANGEPOINTS", [{**first, "score": 0.95}, second])
-    run_thinkers(shop_config, board, [Drift(changepoints=True), Changes(), Reviews(said), AdrRetro()], gateway)
-    assert gateway.count("adr.retro") == 3
-    again = drafts(board)[FIRST]
-    assert again.payload["origin"] == "confirmed" and again.payload["decision"] == p["decision"]
-    assert again.payload["changepoint"] == p["changepoint"]  # as the reviewer saw it
-
-
-def test_reviewed_decisions_cost_no_call_and_no_place_among_the_candidates(shop_config, board, monkeypatch):
-    # a window whose only change leads a rejected decision is not asked: an answer could add nothing
-    first, second = model_stubs.CHANGEPOINTS
-    monkeypatch.setattr(model_stubs, "CHANGEPOINTS", [second])  # its window holds pr:20 alone
-    gateway = Gateway()
-    run_thinkers(shop_config, board, [Drift(changepoints=True), Changes(), AdrRetro()], gateway)
-    (draft,) = board.notes("adr")
-    assert draft.payload["adr_id"] == SECOND and gateway.count("adr.retro") == 1
-    no = review_of(draft, "rejected")
-    monkeypatch.setattr(model_stubs, "CHANGEPOINTS", [{**second, "score": 0.7}])  # another pack, so no kept draft
-    for extra in (False, True):
-        run_thinkers(shop_config, board, [Drift(changepoints=True), Changes(extra=extra), Reviews(no), AdrRetro()], gateway)
-        assert gateway.count("adr.retro") == 1 and board.notes("adr") == []
-
-    # with one place for candidates, a verdict on the widest change makes room for the next one
-    shop_config.limits["adr_max_candidates"] = 1
-    narrow = {**model_stubs.DECISION_CHANGE, "change_id": "pr:31", "pr_number": 31, "files": 2, "modules": ["shared"],
-              "title": "Replace the string helper", "intent": "Replace the string helper. The old one was slow."}
-    monkeypatch.setattr(model_stubs, "CHANGES", [*model_stubs.CHANGES, narrow])
-    fresh = Gateway()
-    with closing(Board(board.path.parent / "candidates.sqlite")) as other:
-        run_thinkers(shop_config, other, [Changes(decision=True), AdrRetro()], fresh)
-        assert sorted(drafts(other)) == ["derived-pr-30"]
-        verdict = review_of(drafts(other)["derived-pr-30"], "rejected")
-        run_thinkers(shop_config, other, [Changes(decision=True), Reviews(verdict), AdrRetro()], fresh)
-        assert sorted(drafts(other)) == ["derived-pr-31"] and fresh.count("adr.retro") == 2
-
-
-def test_a_window_without_changes_gets_one_decision(shop_config, board, monkeypatch):
-    monkeypatch.setattr(model_stubs, "CHANGES", [model_stubs.CHANGES[2]])  # only the change before every window
-    shop_config.limits["adr_max_changepoints"] = 1
-    gateway = Gateway()
-    run_thinkers(shop_config, board, [Drift(changepoints=True), Changes(), AdrRetro()], gateway)
-    decisions = gateway.calls[0]["schema"]["properties"]["decisions"]
-    assert (decisions["minItems"], decisions["maxItems"]) == (1, 1)
-    (draft,) = board.notes("adr")
-    assert draft.payload["change"] is None and draft.payload["date"] == "2025-06-30"  # the end of the window
+    assert coverage(board)["decisions"] == 1
 
 
 def test_a_rejected_draft_is_not_written_and_a_withdrawn_verdict_brings_it_back(shop_config, board):
-    gateway = Gateway()
-    thinkers = [Drift(changepoints=True), Changes(decision=True)]
-    run_thinkers(shop_config, board, [*thinkers, AdrRetro()], gateway)
+    gateway = Gateway(answer=answers(sort=only_the_migration))
+    run_thinkers(shop_config, board, thinkers(drift=False, decision=True), gateway)
     before = drafts(board)
-    assert sorted(before) == [FIRST, SECOND, "derived-pr-30"] and gateway.count("adr.retro") == 3
-    no = [review_of(before[FIRST], "rejected", comment="Only a clean-up."), review_of(before["derived-pr-30"], "rejected")]
-    run_thinkers(shop_config, board, [*thinkers, Reviews(*no), AdrRetro()], gateway)
-    assert sorted(drafts(board)) == [SECOND] and gateway.count("adr.retro") == 3
+    assert sorted(before) == [EVENT_BUS] and gateway.count("adr.retro") == 1
+    no = review_of(before[EVENT_BUS], "rejected", comment="Only a clean-up.", ground="not_architecture")
+    run_thinkers(shop_config, board, thinkers(drift=False, decision=True, reviews=[no]), gateway)
+    assert drafts(board) == {} and gateway.count("adr.retro") == 1
+    c = coverage(board)
+    assert (c["decisions"], c["not_architecture"]) == (0, 1)  # how often the sorting was wrong, in the eyes of a human
 
-    # a new board: the rejected single change is not even asked about
-    fresh = Gateway()
+    # a new board: the change that would lead the rejected decision is not even asked about
+    fresh = Gateway(answer=answers(sort=only_the_migration))
     with closing(Board(board.path.parent / "fresh.sqlite")) as other:
-        run_thinkers(shop_config, other, [*thinkers, Reviews(*no), AdrRetro()], fresh)
-        assert fresh.count("adr.retro") == 2 and sorted(drafts(other)) == [SECOND]
+        run_thinkers(shop_config, other, thinkers(drift=False, decision=True, reviews=[no]), fresh)
+        assert fresh.count("adr.retro") == 0 and drafts(other) == {}
+        # the verdict says what the change is: it does not wait for a model for ever
+        assert (coverage(other)["waiting"], coverage(other)["feature"]) == (0, 1)
 
-    back = {**no[0], "verdict": "withdrawn", "at": "2026-12-02T09:00:00Z"}
-    run_thinkers(shop_config, board, [*thinkers, Reviews(*no, back), AdrRetro()], gateway)
-    assert sorted(drafts(board)) == [FIRST, SECOND] and gateway.count("adr.retro") == 3  # kept, not asked
-    assert drafts(board)[FIRST].id == before[FIRST].id
+    back = {**no, "verdict": "withdrawn", "at": "2026-12-02T09:00:00Z"}
+    run_thinkers(shop_config, board, thinkers(drift=False, decision=True, reviews=[no, back]), gateway)
+    assert sorted(drafts(board)) == [EVENT_BUS] and gateway.count("adr.retro") == 1  # kept, not asked
+    assert drafts(board)[EVENT_BUS].id == before[EVENT_BUS].id
 
 
 def test_a_draft_may_name_what_the_pull_request_text_names_and_nothing_else(shop_config, board, monkeypatch):
     pull = {**model_stubs.DECISION_PULL, "body": model_stubs.DECISION_PULL["body"] + " The OrderEventBus replaces RestClient calls."}
     monkeypatch.setattr(model_stubs, "DECISION_PULL", pull)
 
-    def answer(purpose, text, data):
+    def retro(text, data):
         if "Your previous answer was refused" in text:
             return edit(data, decision="The changes suggest that the team decided to send orders through the OrderEventBus.")
         return edit(data, decision="The changes suggest that the team decided to use the OrderEventBus and a GhostBroker.")
 
-    gateway = Gateway(answer=answer)
-    run_thinkers(shop_config, board, [Changes(decision=True), AdrRetro()], gateway)
+    gateway = Gateway(answer=answers(retro, sort=only_the_migration))
+    run_thinkers(shop_config, board, thinkers(drift=False, decision=True), gateway)
     # the name from the pull request text passes, also at the gate. The made-up one costs a second request.
-    assert gateway.count("adr.retro") == 2 and "names GhostBroker" in gateway.calls[1]["text"]
+    assert gateway.count("adr.retro") == 2 and "names GhostBroker" in gateway.calls[-1]["text"]
     (draft,) = board.notes("adr")
     assert "OrderEventBus" in draft.payload["decision"] and rejections(board) == []
 
 
 def test_only_for_a_decision_the_text_of_a_pull_request_vouches_for_a_name():
     from checky.board.gate import pack_refs
-    from checky.board.model import Note
 
     pull = Note(kind="github.pull_request", summary="Pull request #30.", subject=[subject("pr", "30")],
                 payload={"number": 30, "title": "Migrate", "body": "The OrderEventBus replaces direct calls."},

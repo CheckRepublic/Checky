@@ -28,7 +28,8 @@ const GIVE_UP_MS = 180_000;
 /**
  * The verdict of a human on one derived decision. Two fields: the name, which the browser remembers, and
  * one optional note. Confirm with a note is a correction: the note is the reason in the words of the
- * reviewer. Reject with a note keeps it as the comment.
+ * reviewer. Reject with a note keeps it as the comment. "Not architecture" is a rejection with a ground: the
+ * choice is real, and it is a feature or product decision.
  */
 export function ReviewForm({ repo, adrId, reviewed, rejected = false, stamp }: ReviewFormProps) {
   const [state, action, pending] = useActionState(reviewDecision.bind(null, repo, adrId), INITIAL);
@@ -74,9 +75,22 @@ export function ReviewForm({ repo, adrId, reviewed, rejected = false, stamp }: R
         Confirm
       </Button>
       {rejected ? null : (
-        <Button type="submit" size="sm" variant="secondary" name="verdict" value="rejected" disabled={pending}>
-          Reject
-        </Button>
+        <>
+          <Button type="submit" size="sm" variant="secondary" name="verdict" value="rejected" disabled={pending}>
+            Reject
+          </Button>
+          <Button
+            type="submit"
+            size="sm"
+            variant="secondary"
+            name="verdict"
+            value="not_architecture"
+            disabled={pending}
+            title="Reject it because the choice is a feature or product decision, not an architecture topic. The page counts these."
+          >
+            Not architecture
+          </Button>
+        </>
       )}
       {reviewed ? (
         <Button type="submit" size="sm" variant="ghost" name="verdict" value="withdrawn" disabled={pending}>

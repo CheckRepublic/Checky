@@ -31,7 +31,10 @@ export async function reviewDecision(repo: string, adrId: string, _previous: Rev
 
   // The form has one note. With Confirm it is the reason in the words of the reviewer, which makes the
   // verdict a correction. With any other verdict it is the comment.
-  const pressed = field(form, "verdict") as Verdict;
+  // "not_architecture" is a rejection that says why: the choice is a feature or product decision
+  const button = field(form, "verdict");
+  const ground = button === "not_architecture" ? button : "";
+  const pressed = (ground ? "rejected" : button) as Verdict;
   const reviewer = field(form, "reviewer");
   const note = field(form, "note");
   if (!VERDICTS.includes(pressed) || pressed === "corrected") return { error: "Unknown verdict.", done: null };
@@ -52,7 +55,7 @@ export async function reviewDecision(repo: string, adrId: string, _previous: Rev
   const first = await new Promise<ReviewProgress>((resolve) => {
     let answered = false;
     started(repo, 1);
-    void runReview(repo, { adrId, verdict, reviewer, comment, reason, alternatives: "" }, (step) => {
+    void runReview(repo, { adrId, verdict, reviewer, comment, reason, alternatives: "", ground }, (step) => {
       if (!answered) {
         answered = true;
         resolve(step);

@@ -4,6 +4,7 @@ real command line. The verdict lands in the review log, on the board and in the 
 from __future__ import annotations
 
 import json
+from contextlib import closing
 
 import pytest
 import yaml
@@ -75,10 +76,16 @@ def test_a_review_changes_the_decision_on_the_board_and_in_the_export(cli):
     assert shown[draft] == "confirmed"
 
     # a rejection takes the decision off the board, and the log keeps both lines
-    result, out = cli(draft, "rejected", "--comment", "Only a clean-up.")
+    result, out = cli(draft, "rejected", "--comment", "A feature.", "--ground", "not_architecture")
     assert result.exit_code == 0
     after, reviews = decisions(cli.board_file)
     assert draft not in after and len(read_reviews(cli.log)) == 2
+    # the ground says the sorting was wrong here: the log, the review note and the coverage count it
+    assert read_reviews(cli.log)[-1]["ground"] == "not_architecture"
+    with closing(Board(cli.board_file)) as store:
+        assert [n.payload["not_architecture"] for n in store.notes("adr.coverage")] == [1]
+    result, _ = cli(draft, "confirmed", "--ground", "not_architecture")  # a ground goes with a rejection only
+    assert result.exit_code == 2 and len(read_reviews(cli.log)) == 2
 
     # the rejected decision has no note any more: a later verdict takes its text from the log
     result, out = cli(draft, "confirmed")
@@ -157,16 +164,3 @@ def test_a_review_says_recorded_then_applied_then_done_and_asks_no_model_before_
     after, _ = decisions(cli.board_file)
     assert after[draft].payload["origin"] == "confirmed"
 
-
-def test_the_first_step_keeps_the_other_drafts_though_it_asks_no_model(shop, tmp_path, monkeypatch):
-    """The deferred gateway has the identity of the real one, so adr.retro finds and keeps its drafts."""
-    from checky.commands.review import Deferred
-    from checky.llm.gateway import FakeGateway, ModelUnavailable
-
-    real = FakeGateway()
-    deferred = Deferred(real)
-    assert deferred.identity_for("adr.retro") == real.identity_for("adr.retro") and deferred.identity() == real.identity()
-    with pytest.raises(ModelUnavailable):
-        deferred.claude(purpose="adr.retro", system="", user="", schema={}, fake=dict)
-    with pytest.raises(ModelUnavailable):
-        deferred.jev(purpose="relate.adr", state="", questions={}, fake=dict)
