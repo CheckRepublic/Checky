@@ -5,6 +5,7 @@ import { Chip } from "@/components/Chip";
 import { NoteLink } from "@/components/NoteLink";
 import { LabelChip, RESULT_LINK, ResultAction } from "@/components/ResultCard";
 import { RankNumeral, ScoreBadge, ScoreCard } from "@/components/ScoreBadge";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { getManifest } from "@/lib/board";
 import { FACTORS, getFindingsById, type Finding } from "@/lib/findings";
 import { findingHref, mapHref, moduleHref } from "@/lib/links";
@@ -43,13 +44,14 @@ const MAX_FILES = 3;
 const baseName = (path: string): string => path.split("/").at(-1) ?? path;
 
 // Two columns on a phone (rank, text) with the score in a row of its own under the text, three from md on.
-const GRID = "grid grid-cols-[2.25rem_minmax(0,1fr)] items-start gap-x-4 gap-y-3 md:grid-cols-[2.25rem_minmax(0,1fr)_max-content]";
+// The rank column fits three digits, so rank 114 does not run into the title.
+const GRID = "grid grid-cols-[3.5rem_minmax(0,1fr)] items-start gap-x-4 gap-y-3 md:grid-cols-[3.5rem_minmax(0,1fr)_max-content]";
 const ITEM = {
   rows: cn(GRID, "px-5 py-4 transition-colors hover:bg-row-hover"),
   cards: cn(GRID, "rounded-lg bg-card p-4 shadow-card"),
 };
 const TITLE = "text-base leading-snug font-semibold text-foreground [overflow-wrap:anywhere] no-underline hover:text-primary hover:underline underline-offset-2";
-const NA = "w-9 pt-1 text-right font-mono text-xs text-faint";
+const NA = "pt-1 text-right font-mono text-xs text-faint";
 
 function Dot() {
   return (
@@ -122,7 +124,17 @@ function Row({ repo, finding, showFiles, snapshot, layout, label, triaged }: { r
           n/a
         </span>
       ) : (
-        <RankNumeral rank={finding.rank ?? ""} className={cn(chips.length > 0 ? "pt-[33px]" : "pt-0.5")} />
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span tabIndex={0} className={cn("cursor-help rounded-sm text-right", chips.length > 0 ? "pt-[33px]" : "pt-0.5")}>
+              <RankNumeral rank={finding.rank ?? ""} />
+            </span>
+          </TooltipTrigger>
+          <TooltipContent side="right" className="block max-w-72 text-left text-[13px] leading-snug font-normal whitespace-normal">
+            Rank {finding.rank}: the place of this finding when all findings of the snapshot are sorted by Checky Score, highest first. The score says how serious a
+            finding is on its own; the rank compares it with the others.
+          </TooltipContent>
+        </Tooltip>
       )}
 
       <div className="flex min-w-0 flex-col gap-2">

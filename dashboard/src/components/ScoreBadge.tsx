@@ -58,7 +58,7 @@ export function RankNumeral({ rank, size = "md", className }: RankNumeralProps) 
   return (
     <span
       aria-label={`Rank ${rank}`}
-      className={cn("shrink-0 text-right font-bold text-chart-1 tabular-nums", size === "md" ? "w-9 text-[28px] leading-none" : "w-7 text-xl leading-none", className)}
+      className={cn("shrink-0 text-right font-bold text-chart-1 tabular-nums", size === "md" ? "min-w-9 text-[28px] leading-none" : "min-w-7 text-xl leading-none", className)}
     >
       {rank}
     </span>
