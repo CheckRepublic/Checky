@@ -277,8 +277,11 @@ def check_references(texts: list[str], pack: Any) -> str | None:
         for sha in [*_SHA.findall(text), *_SHA_NAMED.findall(text)]:
             if not _known_commit(sha.lower(), refs.commits):
                 return f"cites commit {sha}, which is not in the evidence pack"
-        for name in _TICK.findall(text):
-            if len(name) >= 2 and not _LABEL_NAME.fullmatch(name.strip()) and not _has_name(name, refs.names):
+        for ticked in _TICK.finditer(text):
+            name = ticked.group(1)
+            # a label in back-ticks that introduces a number is no name of code: "`PRs`: #12 and #13"
+            label = _LABEL_NAME.fullmatch(name.strip()) and re.match(r"[\s:*_]*#?\d", text[ticked.end():])
+            if len(name) >= 2 and not label and not _has_name(name, refs.names):
                 return f"names `{name}`, which is not in the evidence pack"
     return None
 
