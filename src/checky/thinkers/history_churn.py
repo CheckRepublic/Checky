@@ -8,7 +8,8 @@ Rules, as this thinker defines them:
   Ownership counts changes among the snapshot's ancestors.
 - commits_12m counts the 365 days before the snapshot.
 - Large commits count all their files. The payload tracks the commit notes with overflow.
-- An author uses the key from the commit note, based on the Git mailmap when available.
+- Authors with the same most-used name share one key. Blank names keep their commit author
+  key, based on the Git mailmap when available.
 - Co-change counts pairs of production source files in the same commit. A commit with more than
   ``cochange_max_files`` files does not count, neither for the pair nor for the commits of a
   file. share = shared commits / commits of the less often changed file. Only pairs with at
@@ -84,7 +85,7 @@ def prepared(ctx: RunContext, notes: list[Note]) -> Prepared:
 
 class HistoryChurn(Thinker):
     id = "history.churn"
-    version = "1.4.0"
+    version = "1.5.0"
     type = "deterministic"
     level = 1
     stage = 2
@@ -160,14 +161,20 @@ class HistoryChurn(Thinker):
 
         paths = data.paths
         shown = {author: min(used, key=lambda n: (-used[n], n)) for author, used in names.items()}
+        keys_by_name: dict[str, str] = {}
+        canonical = {author: keys_by_name.setdefault(name, author) if name.strip() else author
+                     for author, name in sorted(shown.items())}
+        author_count = len(set(canonical.values()))
         churn_files, owner_files = {}, {}
         for number in sorted(rows, key=paths.__getitem__):
             commits, commits_12m, added, deleted, last_change = rows[number]
             churn_files[paths[number]] = {"commits": commits, "commits_12m": commits_12m, "added": added,
-                                          "deleted": deleted, "authors": len(authors[number]),
+                                          "deleted": deleted, "authors": len({canonical[a] for a in authors[number]}),
                                           "last_change": last_change}
             if number in owners:
-                by_author = owners[number]
+                by_author: Counter[str] = Counter()
+                for author, changes in owners[number].items():
+                    by_author[canonical[author]] += changes
                 top = min(by_author, key=lambda a: (-by_author[a], shown[a], a))
                 total = by_author.total()
                 owner_files[paths[number]] = {
@@ -212,11 +219,11 @@ class HistoryChurn(Thinker):
             attachment={"pairs": [list(p) for p in stored]},
         ), sources=[churn])
         single = sum(1 for f in owner_files.values() if f["authors"] == 1)
-        window_summary = (f"At {label}, {len(shown)} authors changed {len(owner_files)} files in the recorded "
+        window_summary = (f"At {label}, {author_count} authors changed {len(owner_files)} files in the recorded "
                           f"history; {single} of these files were changed by one author only.")
         ctx.emit(ctx.note(
             "history.ownership", window_summary,
-            repo, {**frame, "files": len(owner_files), "authors": len(shown), "files_with_one_author": single},
+            repo, {**frame, "files": len(owner_files), "authors": author_count, "files_with_one_author": single},
             attachment={"files": owner_files},
         ), sources=[churn])
         ctx.log(f"{label}: {len(window)} commits, {len(churn_files)} files, {len(strong)} co-change pairs")

@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Refined by 0190 and 0191.
+Accepted. Refined by 0190, 0191 and 0194.
 
 ## Date
 
@@ -24,8 +24,8 @@ list at most 300 files, and Artemis moved most of its files in 2024 and 2025.
 - The first 300 changed files of a commit are in its payload. Churn counts the rest from the
   commit attachment, or reads the Git diff for a commit note without that attachment.
   The payload counts how many commit lists exceeded 300 files (`cut_commits`).
-- The Git mailmap canonicalizes author aliases. An author is the hash of the resulting e-mail.
-  The name shown is the name this author used most often in the window.
+- Git applies the mailmap before hashing e-mail addresses. Hashes with the same most-used
+  nonblank name in the window count as one author. A blank name keeps its hash.
 - Co-change counts pairs of production source files. A commit with more than
   `cochange_max_files` files (all files of the commit, not only source) does not count, neither
   for the pair nor for the commits of a file, so the share cannot exceed 1. Only the 5,000

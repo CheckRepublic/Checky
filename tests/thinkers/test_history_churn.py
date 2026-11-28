@@ -227,3 +227,26 @@ def test_mailmap_unifies_two_emails_for_ownership(shop, tmp_path):
     owner = board.attachment(one(board, runner, "history.ownership", "head"))["files"][ORDER_SERVICE]
     assert owner["top_author"] == "Ada Arslan" and owner["top_commits"] == 15 and owner["authors"] == 3
     board.close()
+
+
+def test_same_name_with_a_different_email_counts_as_one_author(shop, tmp_path, monkeypatch):
+    repo = tmp_path / "repo"
+    monkeypatch.setenv("GIT_AUTHOR_NAME", "Ada Arslan")
+    monkeypatch.setenv("GIT_AUTHOR_EMAIL", "ada-alias@example.org")
+
+    def change(git):
+        with (repo / ORDER_SERVICE).open("a") as out:
+            out.write("// commit from another address\n")
+        git("add", ORDER_SERVICE)
+
+    clone_with_commit(shop, repo, change)
+    board, runner = run_stage2(config(shop, path=repo), tmp_path / "b.sqlite", only=HISTORY)
+    original_keys = {n.payload["author_key"] for n in board.notes("git.commit") if n.payload["author_name"] == "Ada Arslan"}
+    assert len(original_keys) == 2
+    churn = board.attachment(one(board, runner, "history.churn", "head"))["files"][ORDER_SERVICE]
+    ownership = one(board, runner, "history.ownership", "head")
+    owner = board.attachment(ownership)["files"][ORDER_SERVICE]
+    assert churn["authors"] == owner["authors"] == ownership.payload["authors"] == 3
+    assert owner["top_author"] == "Ada Arslan" and owner["top_commits"] == 15 and owner["commits"] == 17
+    assert owner["top_author_key"] == min(original_keys) and "@" not in str(owner)
+    board.close()
