@@ -2,7 +2,7 @@ import "server-only";
 
 import { getManifest, getNoteIndex } from "./board";
 import { pickSnapshot } from "./snapshots";
-import type { Note, Snapshot } from "./types";
+import type { Manifest, Note, Snapshot } from "./types";
 
 // A finding as the views show it: the ranked note joined with its candidate (the measurement),
 // its triage (decision model) and its judgment (LLM). The join runs once per export.
@@ -88,7 +88,7 @@ function toFinding(ranked: Note | null, candidate: Note | null): Finding {
     rejectedJudgment: null,
     title: text(r.title) || text(c.title) || anchor.summary,
     detector: text(r.detector) || text(c.detector),
-    category: text(c.category),
+    category: text(r.category) || text(c.category),
     rank: typeof r.rank === "number" ? r.rank : null,
     score: typeof r.score === "number" ? r.score : null,
     factors,
@@ -103,7 +103,7 @@ function toFinding(ranked: Note | null, candidate: Note | null): Finding {
       end: typeof location.end === "number" ? location.end : typeof location.start === "number" ? location.start : 0,
       role: text(location.role),
     })),
-    notAnalysed: c.analysis_status === "not_analysed",
+    notAnalysed: (r.analysis_status ?? c.analysis_status) === "not_analysed",
     key: text(r.finding_key) || candidate?.finding_key || ranked?.finding_key || "",
     newSince: text(r.new_since),
   };
@@ -197,6 +197,17 @@ export async function getFindings(repo: string, snapshotLabel?: string | null): 
   };
 }
 
+export function findingsAnalysed(manifest: Manifest | null, snapshot: Snapshot | null): boolean {
+  if (!manifest || !snapshot) return false;
+  return manifest.runs.some((run) => run.current && run.status === "done" && !run.error && !run.rejected
+    && run.thinker.startsWith("detector.")
+    && (run.frame_key ? run.frame_key === snapshot.frame : run.frame === snapshot.label));
+}
+
+function hasAnalysis(manifest: Manifest, findings: SnapshotFindings): boolean {
+  return findings.ranked.length > 0 || findings.unranked.length > 0 || findingsAnalysed(manifest, findings.snapshot);
+}
+
 export interface SnapshotComparison {
   /** The earlier snapshot of the key pair that ends at this snapshot. */
   earlier: Snapshot;
@@ -214,11 +225,12 @@ export interface SnapshotComparison {
 export async function compareFindings(repo: string, snapshotLabel?: string | null): Promise<SnapshotComparison | null> {
   const [manifest, here] = await Promise.all([getManifest(repo), getFindings(repo, snapshotLabel)]);
   const snapshot = here.snapshot;
-  if (!manifest || !snapshot) return null;
+  if (!manifest || !snapshot || !hasAnalysis(manifest, here)) return null;
   const pair = manifest.pairs.find((entry) => entry.to === snapshot.commit);
   const earlier = pair ? manifest.snapshots.find((entry) => entry.commit === pair.from) : undefined;
   if (!earlier) return null;
   const before = await getFindings(repo, earlier.label);
+  if (!hasAnalysis(manifest, before)) return null;
   const keysBefore = new Set(before.ranked.map((finding) => finding.key).filter((key) => key.length > 0));
   const keysHere = new Set(here.ranked.map((finding) => finding.key).filter((key) => key.length > 0));
   return {
