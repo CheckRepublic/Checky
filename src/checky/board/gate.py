@@ -165,25 +165,25 @@ def _named_pull_requests(text: str) -> list[tuple[int, int]]:
     """Position and value of every number that a label calls a pull request.
 
     "PR #12", "pr 12", "PR #1 and #2" and every number of "PRs 12, 13 and 14". A number without "#" goes on the
-    list only after a plural label, and only when no word follows it: in "PR #13013, 2 modules changed",
-    "PRs #12 and #13, 2 of them large" and "PRs #12, #13, and 2 commits" the 2 is a count.
+    list only after a plural label. After a comma it is a count when a word follows it: in "PR #13013, 2
+    modules changed", "PRs #12 and #13, 2 of them large" and "PRs #12, #13, and 2 commits" the 2 is a count.
+    After "and" or "or" alone it is a pull request, also before a verb: "PRs 12 and 99 changed billing".
     """
     found: list[tuple[int, int]] = []
     for label in _PR_LABEL.finditer(text):
-        plural, position = label.group(1).lower().endswith("s"), label.end()
+        plural, position, separator = label.group(1).lower().endswith("s"), label.end(), ""
         while item := _LIST_ITEM.match(text, position):
-            if found and position != label.end() and not item.group(1):
-                # a word follows, and it does not go on with the list ("and #13"): the number counts
-                # something, as in "PRs #12, #13, and 2 commits"
+            if position != label.end() and not item.group(1):
+                # a word follows that does not go on with the list ("and #13")
                 counted = re.match(r"\s+(?!(?:and|or)\s+#?\d)[A-Za-z]", text[item.end():]) is not None
-                if not plural or counted:
+                if not plural or (counted and separator.startswith(",")):
                     break
             found.append((item.start(2), int(item.group(2))))
             position = item.end()
             more = _LIST_SEP.match(text, position)
             if not more:
                 break
-            position = more.end()
+            separator, position = more.group(1).lower(), more.end()
     return found
 
 
@@ -214,6 +214,23 @@ def check_references(texts: list[str], pack: Any) -> str | None:
     return None
 
 
+_ADDRESS = re.compile(r"(?:^|/)github\.com/([\w.-]+/[\w.-]+)/blob/([\w.-]+)/(.+)$")
+
+
+def _same_file(known: str, cited: str, refs: PackRefs) -> bool:
+    """True when a cited path names the known file of the pack.
+
+    A short form names the end of the path ("Scheduler.java" for "src/sched/Scheduler.java"). A whole
+    address names all of it: the repository must be the one of the pack, the revision a commit of the
+    pack, and the path the full path of the file. "legacy/src/sched/Scheduler.java" is another file."""
+    address = _ADDRESS.search(cited)
+    if address:
+        repository, revision, path = address.groups()
+        return (known == path and f"github.com/{repository.lower()}/" in refs.names.lower()
+                and _known_commit(revision.lower(), refs.commits))
+    return known == cited or known.endswith("/" + cited)
+
+
 def check_code_mentions(texts: list[str], pack: Any, names: bool = True) -> str | None:
     """Code citations in plain prose, also without back-ticks, must come from the pack.
 
@@ -227,10 +244,10 @@ def check_code_mentions(texts: list[str], pack: Any, names: bool = True) -> str 
         for path, line, last in [*_FILE_LINE.findall(text), *_FILE_ANCHOR.findall(text)]:
             first, final = int(line), int(last or line)
             # one place of the pack must show the whole range, from the first to the last cited line. A range
-            # that runs backwards names no lines. The cited path may be longer than the known one (an address).
+            # that runs backwards names no lines.
             covered = first <= final and any(
                 start <= first and final <= end for known, places in refs.spans.items()
-                if known == path or known.endswith("/" + path) or path.endswith("/" + known) for start, end in places)
+                if _same_file(known, path, refs) for start, end in places)
             if not covered:
                 cited = f"{path}:{line}" + (f"-{last}" if last else "")
                 return f"cites {cited}, and no note of the evidence pack shows " + ("these lines" if last else "that line")

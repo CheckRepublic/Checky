@@ -52,7 +52,7 @@ def trailers(body: str) -> list[str]:
 
 class FeedGit(Thinker):
     id = "feed.git"
-    version = "1.1.0"
+    version = "1.2.0"  # 1.2.0: commit notes carry body_rest
     type = "feeder"
     level = 0
     stage = 1
