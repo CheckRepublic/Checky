@@ -1071,6 +1071,9 @@ def test_the_gate_reads_lists_spellings_and_whole_names():
     # a colon behind the label
     assert "pull request #42" in check_references(["Merged PRs: #13013 and #42."], change_pack)
     assert check_references(["Merged PR: #13013."], change_pack) is None
+    for label in ("**Merged PRs:**", "**Merged PRs**:", "_PRs_", "`PRs`:"):
+        assert "pull request #42" in check_references([f"{label} #13013 and #42."], change_pack), label
+    assert check_references(["**Merged PRs:** #13013 and #13013."], change_pack) is None
     # "of" counts only in "of them" and the like
     assert "pull request #42" in check_references(["PRs 13013 and 42 of the series both fix the build."], change_pack)
     assert check_references(["PRs #13013 and #13013, 2 of which are large."], change_pack) is None
