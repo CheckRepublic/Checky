@@ -85,7 +85,7 @@ def prepared(ctx: RunContext, notes: list[Note]) -> Prepared:
 
 class HistoryChurn(Thinker):
     id = "history.churn"
-    version = "1.5.0"
+    version = "1.5.1"
     type = "deterministic"
     level = 1
     stage = 2
@@ -164,7 +164,7 @@ class HistoryChurn(Thinker):
         keys_by_name: dict[str, str] = {}
         canonical = {author: keys_by_name.setdefault(name, author) if name.strip() else author
                      for author, name in sorted(shown.items())}
-        author_count = len(set(canonical.values()))
+        ownership_authors: set[str] = set()
         churn_files, owner_files = {}, {}
         for number in sorted(rows, key=paths.__getitem__):
             commits, commits_12m, added, deleted, last_change = rows[number]
@@ -175,6 +175,7 @@ class HistoryChurn(Thinker):
                 by_author: Counter[str] = Counter()
                 for author, changes in owners[number].items():
                     by_author[canonical[author]] += changes
+                ownership_authors.update(by_author)
                 top = min(by_author, key=lambda a: (-by_author[a], shown[a], a))
                 total = by_author.total()
                 owner_files[paths[number]] = {
@@ -219,6 +220,7 @@ class HistoryChurn(Thinker):
             attachment={"pairs": [list(p) for p in stored]},
         ), sources=[churn])
         single = sum(1 for f in owner_files.values() if f["authors"] == 1)
+        author_count = len(ownership_authors)
         window_summary = (f"At {label}, {author_count} authors changed {len(owner_files)} files in the recorded "
                           f"history; {single} of these files were changed by one author only.")
         ctx.emit(ctx.note(

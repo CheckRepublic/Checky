@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import subprocess
 
+from checky.config import RepoConfig, SnapshotConfig
 from checky.thinkers import history_churn
 from tests.thinkers.stage2_support import (
     FEED,
@@ -91,6 +92,38 @@ def test_ownership_names_the_top_author(shop_board):
     assert (owner["top_commits"], owner["commits"], owner["top_share"]) == (14, 16, 0.875)
     assert len(owner["top_author_key"]) == 16 and "@" not in str(owner)
     assert note.payload["authors"] == 3
+
+
+def test_ownership_summary_counts_only_authors_of_snapshot_files(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    date = "2026-10-20T10:00:00+0000"
+    env = {**os.environ, "GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date}
+
+    def git(*args: str, author: str = "Ann") -> None:
+        subprocess.run(
+            ["git", "-C", str(repo), "-c", f"user.name={author}", "-c", f"user.email={author}@example.org",
+             "-c", "commit.gpgsign=false", *args], check=True, env=env,
+        )
+
+    git("init", "-q")
+    (repo / "Ann.java").write_text("class Ann {}\n")
+    git("add", "Ann.java")
+    git("commit", "-qm", "Add Ann.java")
+    (repo / "Bob.java").write_text("class Bob {}\n")
+    git("add", "Bob.java")
+    git("commit", "-qm", "Add Bob.java", author="Bob")
+    git("update-index", "--force-remove", "Bob.java")
+    git("commit", "-qm", "Delete Bob.java", author="Bob")
+
+    cfg = RepoConfig(name="ownership", path=str(repo), snapshots=[SnapshotConfig(label="head")])
+    board, runner = run_stage2(cfg, tmp_path / "b.sqlite", only={"feed.git", "history.churn"})
+    ownership = one(board, runner, "history.ownership", "head")
+    rows = board.attachment(ownership)["files"]
+    assert list(rows) == ["Ann.java"] and rows["Ann.java"]["top_author"] == "Ann"
+    assert ownership.payload["authors"] == 1
+    assert ownership.summary.startswith("At head, 1 authors changed 1 files")
+    board.close()
 
 
 def test_churn_and_ownership_keep_only_the_current_path(shop, tmp_path):
