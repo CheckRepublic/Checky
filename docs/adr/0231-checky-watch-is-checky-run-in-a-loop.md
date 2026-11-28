@@ -1,4 +1,4 @@
-# 0230. checky watch is checky run in a loop
+# 0231. checky watch is checky run in a loop
 
 ## Status
 
@@ -16,11 +16,11 @@ the same board already does only what has new input (0009, 0151), so the run loo
 
 ## Decision
 
-- `checky watch <repo>...` is one process for one or more repos. A round per repo updates the sources when it is time (0231), runs every thinker
+- `checky watch <repo>...` is one process for one or more repos. A round per repo updates the sources when it is time (0232), runs every thinker
   that has new input under the board lock, and writes the export when a run was executed, selected again or
   retired, or when there is no export yet. Then it sleeps for `--interval` seconds (default 60).
 - Live operation adds no service that must run: no message broker, no database server, no scheduler. On a
-  server the same command runs as a second process next to the dashboard (0235).
+  server the same command runs as a second process next to the dashboard (0236).
 - `checky run` is unchanged. Stopping `checky watch` leaves the board as valid as after `checky run`.
 - A round that fails is logged and the next round tries again. A source that cannot be reached keeps its
   last state, so the command works without a network.

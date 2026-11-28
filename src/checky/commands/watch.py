@@ -31,7 +31,7 @@ def clone_url(github: str) -> str:
 
 def fetch_clone(cfg: RepoConfig, say: Callable[[str], None] = print) -> None:
     """``git fetch`` on the clone. A clone that cannot be fetched stays as it is. A clone that is missing
-    is made from GitHub first, so a new machine or server needs no step by hand (docs/adr/0235)."""
+    is made from GitHub first, so a new machine or server needs no step by hand (docs/adr/0236)."""
     try:
         path = cfg.repo_path()
         if not path.exists() and cfg.github:

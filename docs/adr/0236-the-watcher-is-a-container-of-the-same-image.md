@@ -1,8 +1,8 @@
-# 0235. The watcher is a container of the same image
+# 0236. The watcher is a container of the same image
 
 ## Status
 
-Accepted. Extends 0227 and 0230.
+Accepted. Extends 0227 and 0231.
 
 ## Date
 
@@ -25,7 +25,7 @@ head asks most of them again.
   from `https://github.com/<github>.git` before its first fetch, so the server needs no clone made by hand.
   The folder `data/repos` must be writable for uid 10001.
 - The watcher has a usage log of its own (`/data/watch-usage.jsonl`) with 30 USD in all and 10 USD per day
-  (0232). The Ask page keeps its log and its budget.
+  (0233). The Ask page keeps its log and its budget.
 - The models are those of the image for both containers, so the watcher does not ask a saved question again
   that the Ask page already holds.
 - A `GITHUB_TOKEN` in `app.env` is optional. Without it the fetch of the GitHub cache stops at the rate limit

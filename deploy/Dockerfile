@@ -23,7 +23,7 @@ RUN uv sync --frozen --no-dev --no-editable
 FROM python:3.13.11-slim-bookworm
 # Node is one binary; the Debian base of both images is the same.
 COPY --from=web /usr/local/bin/node /usr/local/bin/node
-# Git for `checky watch`, which fetches the clones on the volume (docs/adr/0235). The Ask page needs none.
+# Git for `checky watch`, which fetches the clones on the volume (docs/adr/0236). The Ask page needs none.
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 RUN useradd --uid 10001 --create-home --home-dir /home/checky checky
@@ -35,6 +35,8 @@ COPY --from=web /app/dashboard/package.json /app/dashboard/next.config.ts /app/d
 COPY --from=web /app/dashboard/.next /app/dashboard/.next
 COPY --from=web /app/dashboard/node_modules /app/dashboard/node_modules
 COPY --from=web /app/dashboard/public /app/dashboard/public
+# The login page reads two font files at start, because nothing behind the login reaches it.
+COPY --from=web /app/dashboard/src/fonts /app/dashboard/src/fonts
 
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \

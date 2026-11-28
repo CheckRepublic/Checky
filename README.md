@@ -75,11 +75,11 @@ uv run checky watch kafka --fetch-interval 120   # `git fetch` every two minutes
 ```
 
 `checky watch` is `checky run` in a loop: one process, no server and nothing else to install
-([ADR 0230](docs/adr/0230-checky-watch-is-checky-run-in-a-loop.md)). A round runs every thinker that has new
+([ADR 0231](docs/adr/0231-checky-watch-is-checky-run-in-a-loop.md)). A round runs every thinker that has new
 input and writes the export when something changed. The sources are fetched at the start and then at most
 once per interval: `git fetch` on the clone every `--fetch-interval` seconds, `checky fetch` every
 `--github-interval` seconds, both 3600 by default
-([ADR 0231](docs/adr/0231-the-sources-are-fetched-at-most-once-per-fetch-interval.md)). A new commit on the
+([ADR 0232](docs/adr/0232-the-sources-are-fetched-at-most-once-per-fetch-interval.md)). A new commit on the
 default branch gives a new `head` snapshot, and every model thinker asks again for it (about 0.25 USD per
 repository in the three analyses here), so set `CHECKY_BUDGET_ANTHROPIC_PER_DAY_USD` for a long run. A clone that is
 missing is made from GitHub first. Without a network the rounds go on with the last state. Stop with Ctrl+C. An open dashboard page shows a new export
@@ -112,7 +112,7 @@ https://checky.rocks runs the dashboard for the presentation ([ADR 0227](docs/ad
 [ADR 0228](docs/adr/0228-a-password-per-role-and-a-24-hour-session-token.md)).
 
 - Nothing is served before a login. There are three passwords: `read` sees every page, `ask` may also ask,
-  `admin` may also save a question and sees every question. A login lasts 24 hours; "Log out" in the side bar ends it.
+  `admin` may also save a question and sees every question. A login lasts 24 hours; "Log out" in the top bar of every page ends it.
 - Each login sees its own typed questions and the saved ones. Asking is limited to one question per login every
   15 seconds and 12 per minute for all logins together; the model budget stops at 45 of 50 USD.
 - Every green CI run on `main` deploys: `.github/workflows/deploy.yml` builds `deploy/Dockerfile`, pushes it to
@@ -122,7 +122,7 @@ https://checky.rocks runs the dashboard for the presentation ([ADR 0227](docs/ad
   (boards, export, usage log). Copy boards with `sqlite3 <board> ".backup <file>"`, not while a run writes.
 
 - The container `watch` runs `checky watch artemis --fetch-interval 120` from the same image
-  ([ADR 0235](docs/adr/0235-the-watcher-is-a-container-of-the-same-image.md)): a new commit on the default branch
+  ([ADR 0236](docs/adr/0236-the-watcher-is-a-container-of-the-same-image.md)): a new commit on the default branch
   of Artemis shows on the dashboard a few minutes later. It clones Artemis into `data/repos/artemis` on its
   first start; `data/repos` must be writable for uid 10001. Its model calls have a usage log of their own (`data/watch-usage.jsonl`) with 30 USD in all and
   10 USD per day, apart from the budget of the Ask page. A `GITHUB_TOKEN` in `app.env` lets it read pull
@@ -200,7 +200,7 @@ Then clone it to `$CHECKY_REPOS/<name>`, run `checky fetch <name>` and `checky r
 
 ## Add a source
 
-A new source of events is a file and a feeder ([ADR 0234](docs/adr/0234-a-new-source-is-a-file-in-the-cache-folder-and-a-feeder.md)):
+A new source of events is a file and a feeder ([ADR 0235](docs/adr/0235-a-new-source-is-a-file-in-the-cache-folder-and-a-feeder.md)):
 whatever knows the events writes JSON lines into a file of its own in the cache folder of the repository
 (`$CHECKY_DATA/github-cache/<repo>/`, whole file, then rename), and one feeder reads that file. `checky watch`
 runs the feeder in the next round after the file changed. `docs/thinkers.md` has the steps.
