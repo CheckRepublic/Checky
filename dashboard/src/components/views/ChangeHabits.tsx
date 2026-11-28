@@ -1,0 +1,441 @@
+import { ChevronDown, TriangleAlert } from "lucide-react";
+import type { ReactNode } from "react";
+
+import { DataTable, type Column } from "@/components/DataTable";
+import { EmptyState } from "@/components/EmptyState";
+import { NoteLink } from "@/components/NoteLink";
+import { Panel } from "@/components/Panel";
+import { StatCard } from "@/components/Tiles";
+import { Alert } from "@/components/ui/alert";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { ToneBadge } from "@/components/views/ToneBadge";
+import { fieldLabel } from "@/components/views/values";
+import { detectorCap, getManifest, getNotes } from "@/lib/board";
+import { listPairs } from "@/lib/drift";
+import { formatDate, formatInt } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { num, rec, str, strList, type Dict } from "@/lib/payload";
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** "2025-03-01" -> "March 2025". */
+function monthOf(date: string): string {
+  const match = /^(\d{4})-(\d{2})/.exec(date);
+  if (!match) return date || "the cutoff";
+  return `${MONTHS[Number(match[2]) - 1] ?? ""} ${match[1]}`.trim();
+}
+
+interface CohortMeasure {
+  key: string;
+  label: string;
+  hint: string;
+  share: boolean;
+}
+
+/** Fields of a period that have their own rows, or that the drift tabs show (metrics, per_1000_files). Any other number of a period is listed under "Other measures". */
+const PERIOD_KNOWN = new Set(["changes", "changes_per_month", "median_files_per_change", "share_multi_module", "metrics", "per_1000_files", "findings_by_detector", "detectors_analysed", "detectors_not_analysed"]);
+/** A field that holds a share of a group, by its name. */
+const isShare = (key: string) => key.startsWith("share_") || key.endsWith("_share");
+
+/** Measures of a group of changes after the cutoff. Every one is a share of the group, except the median. */
+const COHORT_MEASURES: readonly CohortMeasure[] = [
+  { key: "median_files_per_change", label: "Median files per change", hint: "half of the changes touch this many files or fewer", share: false },
+  { key: "share_multi_module", label: "Changes that touch several modules", hint: "share of the group", share: true },
+  { key: "share_hotspot", label: "Changes that touch a hotspot file", hint: "hotspots of the later snapshot", share: true },
+  { key: "rework_share", label: "Changes reworked within 14 days", hint: "a later change touched a file within 14 days", share: true },
+];
+
+/** A group below this size gets a remark: its shares move a lot with a few changes. */
+const SMALL_GROUP = 100;
+
+const percent = (share: number) => `${(share * 100).toFixed(share * 100 >= 10 ? 0 : 1)}%`;
+
+/** Decimals a number needs, at most two. */
+function decimalsOf(value: number | null): number {
+  if (value === null || Number.isInteger(value)) return 0;
+  return Number.isInteger(Math.round(value * 100) / 10) ? 1 : 2;
+}
+
+/** A number for a table cell. Numbers that stand next to each other get the same decimals. */
+function show(value: number | null, isShare = false, beside: number | null = null): string {
+  if (value === null) return "";
+  if (isShare) return percent(value);
+  const decimals = Math.abs(value) >= 1000 ? 0 : Math.max(decimalsOf(value), decimalsOf(beside));
+  return value.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+}
+
+function change(before: number | null, after: number | null): string {
+  if (before === null || after === null) return "";
+  if (before === 0) return after === 0 ? "0%" : "new";
+  const rounded = Math.round(((after - before) / Math.abs(before)) * 100);
+  return `${rounded > 0 ? "+" : ""}${rounded}%`;
+}
+
+const plural = (count: number, one: string, many: string) => `${formatInt(count)} ${count === 1 ? one : many}`;
+
+interface PeriodRow {
+  id: string;
+  group: string;
+  label: string;
+  before: number | null;
+  after: number | null;
+  perBefore: number | null;
+  perAfter: number | null;
+  share: boolean;
+  /** A count of findings can sit at the cap of its detector: then it is a lower bound. */
+  capped: boolean;
+  /** The cap the detector ran with at the snapshot of each period; null: not known (docs/adr/0246). */
+  caps?: { before: number | null; after: number | null };
+  notAnalysed?: { before: boolean; after: boolean };
+  first: boolean;
+}
+
+/** The caps of the capped rows, for the explanation below the table. */
+function capsText(rows: PeriodRow[]): string {
+  const caps = [...new Set(rows.filter((row) => row.capped).flatMap((row) => [row.caps?.before, row.caps?.after]))];
+  const known = caps.filter((cap): cap is number => typeof cap === "number").sort((a, b) => a - b);
+  return known.length > 0 ? `here ${known.map((cap) => formatInt(cap)).join(" or ")}` : "not stated in this export";
+}
+
+function notAnalysedDetectors(period: Dict, findings: Dict): Set<string> {
+  const detectors = period.detectors_not_analysed;
+  // Older reports used null only for an explicit note that a check was unavailable.
+  return new Set(Array.isArray(detectors) ? strList(detectors) : Object.keys(findings).filter((key) => findings[key] === null));
+}
+
+/** Whether a count of findings may be cut by the cap of its detector: at the cap, or the cap is not known. */
+const atCap = (count: number | null, cap: number | null) => count !== null && count > 0 && (cap === null || count >= cap);
+
+function periodRows(
+  before: Dict,
+  after: Dict,
+  labels: { before: string; after: string },
+  capOf: (period: "before" | "after", detector: string) => number | null,
+): PeriodRow[] {
+  const rows: Omit<PeriodRow, "first">[] = [];
+  const plain = (key: string, label: string, share = false) => {
+    const a = num(before[key]);
+    const b = num(after[key]);
+    if (a === null && b === null) return;
+    rows.push({ id: key, group: "Changes merged in the period", label, before: a, after: b, perBefore: null, perAfter: null, share, capped: false });
+  };
+  plain("changes", "Changes");
+  plain("changes_per_month", "Changes per month");
+  plain("median_files_per_change", "Median files per change");
+  plain("share_multi_module", "Changes that touch several modules", true);
+
+  // The structure at the two snapshots is left out: the other drift tabs show the same numbers.
+  const filesBefore = num(rec(before.metrics)["repo.files"]);
+  const filesAfter = num(rec(after.metrics)["repo.files"]);
+  const per = (count: number | null, files: number | null) => (count !== null && files !== null && files > 0 ? (count / files) * 1000 : null);
+  const foundBefore = rec(before.findings_by_detector);
+  const foundAfter = rec(after.findings_by_detector);
+  const notAnalysedBefore = notAnalysedDetectors(before, foundBefore);
+  const notAnalysedAfter = notAnalysedDetectors(after, foundAfter);
+  for (const detector of [...new Set([...Object.keys(foundBefore), ...Object.keys(foundAfter)])].sort()) {
+    const a = num(foundBefore[detector]);
+    const b = num(foundAfter[detector]);
+    const caps = { before: capOf("before", detector), after: capOf("after", detector) };
+    const capped = atCap(a, caps.before) || atCap(b, caps.after);
+    rows.push({
+      id: `findings.${detector}`,
+      group: `Findings at ${labels.before} and at ${labels.after}, per detector`,
+      label: detector,
+      before: a,
+      after: b,
+      // a capped count is a lower bound, so a rate per 1000 files would state more than was measured
+      perBefore: capped ? null : per(a, filesBefore),
+      perAfter: capped ? null : per(b, filesAfter),
+      share: false,
+      capped,
+      caps,
+      notAnalysed: { before: notAnalysedBefore.has(detector), after: notAnalysedAfter.has(detector) },
+    });
+  }
+  // A measure the page does not know yet still shows, under its field name.
+  for (const key of [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((name) => !PERIOD_KNOWN.has(name)).sort()) {
+    const a = num(before[key]);
+    const b = num(after[key]);
+    if (a === null && b === null) continue;
+    rows.push({ id: `other.${key}`, group: "Other measures", label: fieldLabel(key), before: a, after: b, perBefore: null, perAfter: null, share: isShare(key), capped: false });
+  }
+  return rows.map((row, index) => ({ ...row, first: index === 0 || rows[index - 1]?.group !== row.group }));
+}
+
+/**
+ * The time before and after the cutoff date, and changes with and without a visible AI marker, from the
+ * cohort.report note of the pair that spans the cutoff. A tab of the drift page.
+ */
+export async function ChangeHabits({ repo }: { repo: string }) {
+  const [manifest, reports, pairs] = await Promise.all([getManifest(repo), getNotes(repo, "cohort.report"), listPairs(repo)]);
+  const byFrame = new Map(pairs.map((pair) => [pair.frame, pair]));
+  const report = [...reports]
+    .sort((a, b) => b.valid_from.localeCompare(a.valid_from) || a.id.localeCompare(b.id))
+    .find((note) => {
+      const pair = byFrame.get(note.frame);
+      if (!pair?.from || !pair.to) return true;
+      const cutoff = Date.parse(str(note.payload.cutoff));
+      return Date.parse(pair.from.date) < cutoff && cutoff <= Date.parse(pair.to.date);
+    });
+
+  if (!report) {
+    return (
+      <EmptyState title="No comparison of the two periods yet" command="checky run">
+        <p>This tab compares the time before and after the cutoff date of the repository. The export holds no cohort.report note for a pair that spans it.</p>
+      </EmptyState>
+    );
+  }
+
+  const pair = byFrame.get(report.frame);
+  const payload = report.payload;
+  const cutoff = str(payload.cutoff);
+  const windowFrom = str(payload.window_from);
+  const windowTo = str(payload.window_to);
+  const before = rec(rec(payload.periods).before);
+  const after = rec(rec(payload.periods).after);
+  const marked = rec(rec(payload.cohorts).marked);
+  const unmarked = rec(rec(payload.cohorts).unmarked);
+  const samePeriod = rec(rec(payload.cohorts).unmarked_same_period);
+  const hasSamePeriod = num(samePeriod.n) !== null;
+  const caveats = strList(payload.caveats);
+  const labels = { before: pair?.fromLabel ?? "the earlier snapshot", after: pair?.toLabel ?? "the later snapshot" };
+  // the snapshot of each period, as the cohort report names it: its frame key is "snap:" and 12 signs of the commit
+  const frames = { before: `snap:${str(payload.commit_from).slice(0, 12)}`, after: `snap:${str(payload.commit).slice(0, 12)}` };
+  const rows = periodRows(before, after, labels, (period, detector) => detectorCap(manifest, frames[period], detector));
+  const anyCapped = rows.some((row) => row.capped);
+
+  const nBefore = num(before.changes);
+  const nAfter = num(after.changes);
+  const nMarked = num(marked.n);
+  const nUnmarked = num(unmarked.n);
+  const sizes = nBefore !== null && nAfter !== null ? `${formatInt(nBefore)} changes before, ${formatInt(nAfter)} after` : "group sizes not stated";
+  const arrow = (a: number | null, b: number | null, isShare = false) => (a === null && b === null ? "no data" : `${show(a, isShare, b) || "?"} to ${show(b, isShare, a) || "?"}`);
+
+  /** Values per 1000 files are computed, so they are rounded to what can be read. */
+  const per = (value: number | null) => (value === null ? null : Math.abs(value) >= 100 ? Math.round(value) : Math.round(value * 100) / 100);
+  const periodCell = (row: PeriodRow, period: "before" | "after") => {
+    const value = row[period];
+    const beside = row[period === "before" ? "after" : "before"];
+    const finding = row.id.startsWith("findings.");
+    if (value === null) {
+      const label = row.notAnalysed?.[period] ? "not analysed" : finding ? "no finding recorded" : "none";
+      return <span className="text-faint">{label}</span>;
+    }
+    if (finding && atCap(value, row.caps?.[period] ?? null)) return `${formatInt(value)} or more`;
+    return show(value, row.share, beside);
+  };
+
+  const periodColumns: Column<PeriodRow>[] = [
+    {
+      id: "measure",
+      header: "Measure",
+      cell: (row) => (
+        <span className="flex flex-col gap-0.5">
+          {row.first ? <span className="mt-1 text-xs font-medium text-muted-foreground">{row.group}</span> : null}
+          <span className={row.id.startsWith("findings.") ? "font-mono" : undefined}>{row.label}</span>
+        </span>
+      ),
+      className: "align-bottom",
+    },
+    {
+      id: "before",
+      header: "Before",
+      numeric: true,
+      className: "align-bottom",
+      cell: (row) => periodCell(row, "before"),
+    },
+    {
+      id: "after",
+      header: "After",
+      numeric: true,
+      className: "align-bottom",
+      cell: (row) => periodCell(row, "after"),
+    },
+    { id: "change", header: "Change", numeric: true, className: "align-bottom text-muted-foreground", cell: (row) => (row.capped ? "" : change(row.before, row.after)) },
+    { id: "perBefore", header: "Before per 1k files", numeric: true, className: "align-bottom", cell: (row) => show(per(row.perBefore), false, per(row.perAfter)) },
+    { id: "perAfter", header: "After per 1k files", numeric: true, className: "align-bottom", cell: (row) => show(per(row.perAfter), false, per(row.perBefore)) },
+    {
+      id: "perChange",
+      header: "Change per 1k files",
+      numeric: true,
+      className: "align-bottom",
+      cell: (row) => (row.perBefore !== null && row.perAfter !== null ? <span className="font-semibold">{change(row.perBefore, row.perAfter)}</span> : null),
+    },
+  ];
+
+  /** One number of a group, with the size of the group next to it. */
+  const known = new Set(["n", "share", "first_change", "last_change", "rework_eligible", ...COHORT_MEASURES.map((measure) => measure.key)]);
+  const cohortMeasures: CohortMeasure[] = [
+    ...COHORT_MEASURES,
+    ...[...new Set([...Object.keys(marked), ...Object.keys(unmarked), ...Object.keys(samePeriod)])]
+      .filter((key) => !known.has(key))
+      .sort()
+      .map((key) => ({ key, label: fieldLabel(key), hint: isShare(key) ? "share of the group" : "", share: isShare(key) })),
+  ].filter((measure) => measure.key === "rework_share" || [marked, unmarked, samePeriod].some((group) => num(group[measure.key]) !== null));
+  const cohortCell = (group: Dict, measure: CohortMeasure): ReactNode => {
+    const value = num(group[measure.key]);
+    const rework = measure.key === "rework_share";
+    const n = num(rework ? group.rework_eligible : group.n);
+    if (value === null && !rework) return <span className="text-faint">not measured</span>;
+    let size = rework ? "eligible count not stated" : "group size not stated";
+    if (n !== null) {
+      const groupSize = `${formatInt(n)} ${rework ? "eligible changes" : "changes"}`;
+      if (value === null) size = groupSize;
+      else if (measure.share) size = `${formatInt(Math.round(value * n))} of ${groupSize}`;
+      else size = `of ${groupSize}`;
+    }
+    return (
+      <span className="inline-flex flex-col items-end gap-px">
+        {value === null ? (
+          <span className="text-faint">not measured</span>
+        ) : (
+          <span className="font-semibold">{rework ? `${(value * 100).toFixed(1)}%` : measure.share ? percent(value) : show(value)}</span>
+        )}
+        <span className="font-sans text-xs whitespace-normal text-faint">{size}</span>
+      </span>
+    );
+  };
+  const cohortColumns: Column<CohortMeasure>[] = [
+    {
+      id: "measure",
+      header: "Measure",
+      cell: (measure) => (
+        <span className="flex flex-col gap-0.5">
+          <span>{measure.label}</span>
+          {measure.hint ? <span className="text-xs text-faint">{measure.hint}</span> : null}
+        </span>
+      ),
+    },
+    { id: "marked", header: "With a visible AI marker", numeric: true, cell: (measure) => cohortCell(marked, measure) },
+    { id: "unmarked", header: "Without a visible marker", numeric: true, cell: (measure) => cohortCell(unmarked, measure) },
+  ];
+  if (hasSamePeriod) {
+    cohortColumns.push({ id: "same-period", header: "Without a visible marker (same period)", numeric: true, cell: (measure) => cohortCell(samePeriod, measure) });
+  }
+  const cohortHead = (title: string, group: Dict) => {
+    const n = num(group.n);
+    const share = num(group.share);
+    const first = formatDate(str(group.first_change));
+    const last = formatDate(str(group.last_change));
+    return (
+      <div className="flex flex-col gap-0.5 px-5 py-4 not-first:border-l">
+        <span className="text-[13px] text-muted-foreground">{title}</span>
+        <span className="text-[22px] leading-tight font-semibold tabular-nums">{n !== null ? formatInt(n) : "?"}</span>
+        <span className="text-xs text-muted-foreground">changes{share !== null ? `, ${percent(share)} of those after the cutoff` : ""}</span>
+        {first && last ? <span className="text-xs text-faint">{first === last ? first : `${first} to ${last}`}</span> : null}
+        {n !== null && n < SMALL_GROUP ? (
+          <ToneBadge tone="warn" className="mt-1 text-xs">
+            small group
+          </ToneBadge>
+        ) : null}
+      </div>
+    );
+  };
+
+  return (
+    <div className="flex flex-col gap-5">
+      <header className="flex flex-col gap-1">
+        <h2 className="text-lg font-semibold">Before and after {monthOf(cutoff)}</h2>
+        <p className="text-sm text-muted-foreground">How changes were made before and after the cutoff date, and changes with a visible AI marker against those without.</p>
+        <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+          <span>cutoff {cutoff || "unknown"}</span>
+          <span>
+            history {formatDate(windowFrom) || "?"} to {formatDate(windowTo) || "?"}
+          </span>
+          {pair ? <span>snapshots {pair.label}</span> : null}
+          <NoteLink repo={repo} id={report.id} title="Open the cohort report with its trace">
+            <span className="font-mono">cohort.report {report.id}</span>
+          </NoteLink>
+        </p>
+      </header>
+
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-4">
+        {[
+          { label: "Changes per month", value: arrow(num(before.changes_per_month), num(after.changes_per_month)), hint: "before to after", info: sizes },
+          { label: "Median files per change", value: arrow(num(before.median_files_per_change), num(after.median_files_per_change)), hint: "before to after", info: sizes },
+          { label: "Cross-module changes", value: arrow(num(before.share_multi_module), num(after.share_multi_module), true), hint: "share, before to after", info: `Share of the changes in each period: ${sizes}.` },
+          {
+            label: "With an AI marker",
+            value: nMarked !== null ? formatInt(nMarked) : "no data",
+            hint: nMarked !== null && nUnmarked !== null ? `of ${formatInt(nMarked + nUnmarked)} changes after the cutoff` : undefined,
+            info: "Changes with a visible AI marker. This is a lower bound: a change can use AI without leaving a marker.",
+          },
+        ].map((item) => (
+          <StatCard key={item.label} {...item} className="[&>dd:nth-of-type(1)]:text-2xl" />
+        ))}
+      </div>
+
+      <Panel
+        title="The two periods"
+        description={`before ${cutoff}: ${nBefore !== null ? plural(nBefore, "change", "changes") : "size not stated"} · after: ${nAfter !== null ? plural(nAfter, "change", "changes") : "size not stated"}`}
+        info={
+          <>
+            Change activity is counted over the changes merged in each period ({formatDate(windowFrom) || "?"} to {cutoff}, and {cutoff} to {formatDate(windowTo) || "?"}). Findings
+            are measured at one snapshot per period: {labels.before} stands for before, {labels.after} for after. 1k files means per 1000 files.
+            {anyCapped
+              ? ` A detector writes at most its cap of findings per snapshot, the strongest first (${capsText(rows)}). A count at the cap, or of a detector whose cap the export does not state, therefore means that many or more, and no change is computed for it.`
+              : ""}
+          </>
+        }
+        id="periods"
+        flush
+      >
+        <DataTable
+          columns={periodColumns}
+          rows={rows}
+          rowKey={(row) => row.id}
+          empty="The report holds no numbers for the two periods."
+        />
+      </Panel>
+
+      <Panel
+        title="With and without a visible AI marker"
+        description="changes merged after the cutoff"
+        info={
+          <>
+            A marker can be a tool credit or a recognised AI account in a commit or pull request.
+            {hasSamePeriod ? " The same-period group uses the observed dates of changes with a visible AI marker, which limits the effect of comparing different times." : ""}
+          </>
+        }
+        id="marker"
+        flush
+      >
+        <div className={cn("grid border-b", hasSamePeriod ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-1 sm:grid-cols-2")}>
+          {cohortHead("With a visible AI marker", marked)}
+          {cohortHead("Without a visible marker", unmarked)}
+          {hasSamePeriod ? cohortHead("Without a marker, same period", samePeriod) : null}
+        </div>
+        <DataTable columns={cohortColumns} rows={cohortMeasures} rowKey={(measure) => measure.key} empty="The report holds no group measures." />
+      </Panel>
+
+      <Collapsible id="caveats">
+        <Alert variant="warning" role="note" className="p-0">
+          <CollapsibleTrigger className="group/caveats flex w-full items-center gap-2.5 rounded-lg px-4 py-3 text-left text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/40">
+            <TriangleAlert className="size-4 shrink-0 text-warning-strong" aria-hidden="true" />
+            <span className="min-w-0 flex-1">
+              <span className="font-semibold">Limits of this comparison</span>
+              <span className="text-muted-foreground">
+                {" "}
+                · {caveats.length === 0 ? "the report states no caveat" : `${plural(caveats.length, "point", "points")} to keep in mind. The groups differ in more than the marker.`}
+              </span>
+            </span>
+            <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/caveats:rotate-180" aria-hidden="true" />
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <div className="flex flex-col gap-3 px-4 pb-4 pl-[42px] text-[13px]">
+              {caveats.length > 0 ? (
+                <ul className="flex list-disc flex-col gap-1.5 pl-4 marker:text-warning-strong">
+                  {caveats.map((caveat) => (
+                    <li key={caveat}>{caveat}</li>
+                  ))}
+                </ul>
+              ) : null}
+              <p className="text-muted-foreground">The comparison describes observed differences between the groups.</p>
+            </div>
+          </CollapsibleContent>
+        </Alert>
+      </Collapsible>
+
+    </div>
+  );
+}
