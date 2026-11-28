@@ -23,7 +23,10 @@ from checky.runner.manifest import RunContext, Thinker
 
 MAX_FILES_PER_COMMIT = 300
 MAX_BODY = 2000
-_PR = re.compile(r"\(#(\d+)\)\s*$")
+# The last "(#123)" of the subject, when no double quote follows it. Hadoop subjects go on after the
+# number ("... (#9002). Contributed by X."). A quoted revert ('Revert "... (#123)"') names the pull
+# request of another commit and must not match.
+_PR = re.compile(r"\(#(\d+)\)(?=[^\"]*$)(?!.*\(#\d+\))")
 _TRAILER = re.compile(r"^[A-Za-z][A-Za-z0-9-]*: \S")
 _BY_TRAILER = re.compile(r"^[A-Za-z][A-Za-z-]*-by: \S", re.IGNORECASE)
 

@@ -9,7 +9,7 @@ import subprocess
 import pytest
 
 from checky.config import RepoConfig
-from checky.thinkers.feed_git import trailers
+from checky.thinkers.feed_git import _PR, trailers
 from fixtures.build_fixture import AI_TRAILER, fixture_config_dict
 from tests.conftest import run_pipeline
 
@@ -53,6 +53,21 @@ def test_changed_files_and_trailers(stage1):
     assert with_trailer == [12, 14, 17, 19]
     assert commits[19]["trailers"] == [AI_TRAILER]
     assert not any(c["is_merge"] for c in commits.values())
+
+
+def test_pr_number_is_the_last_one_in_the_subject_and_never_from_a_quoted_revert():
+    def number(text):
+        found = _PR.search(text)
+        return int(found.group(1)) if found else None
+
+    assert number("Initial structure of the shop (#1)") == 1
+    # Hadoop: the subject goes on after the number
+    assert number("HDFS-18039. Fix misleading reconfigure success log (#9002). Contributed by Zhaohui Wang.") == 9002
+    assert number("YARN-1 (#11). Follow-up of HADOOP-2 (#12). Contributed by A B.") == 12
+    # a quoted revert names the pull request of the commit it reverts
+    assert number('Revert "KAFKA-123: Add the thing (#456)"') is None
+    assert number('Revert "KAFKA-123: Add the thing (#456)" (#789)') == 789
+    assert number("See #12 and issue (12)") is None
 
 
 def test_trailers_are_read_from_the_end_and_from_by_lines():

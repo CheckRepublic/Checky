@@ -23,7 +23,7 @@ class GitCommit(Payload):
     author_date: str  # ISO, UTC
     subject: str
     body: str = ""  # cut to 2000 characters
-    pr_number: int | None = None  # from "(#123)" at the end of the subject
+    pr_number: int | None = None  # from the last "(#123)" of the subject that has no double quote after it
     trailers: list[str] = Field(default_factory=list)  # for example "Co-authored-by: ..."
     files: list[ChangedFile] = Field(default_factory=list)  # at most 300 entries
     n_files: int = 0  # real number of changed files
