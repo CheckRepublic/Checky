@@ -3,44 +3,124 @@
 Checky reads a Git repository and tells you what to fix first. Every statement it makes
 leads back to the lines of code behind it.
 
-It is a blackboard. Feeders write observations (commits, pull requests, files). Thinkers
-derive notes from them level by level: models of the code, signals, insights, topics. Each
-note records what it was derived from, so a click on any finding walks down to the code.
-Most thinkers are deterministic. A model is used only where a deterministic approach
-cannot do the job, and never decides the order of the findings.
+It is a blackboard. Feeders write observations (commits, pull requests, files). Thinkers derive notes
+from them level by level: models of the code, signals, insights, topics. Each note records what it was
+derived from, so a click on any finding walks down to the code. Most thinkers are deterministic. A model
+is used only where a deterministic approach cannot do the job, and never decides the order of the findings.
 
 Built at hackaTUM 2026 for the CHECK24 challenge "Visualise and judge a codebase".
 
-## Quick start
+## Set up
 
-Requirements: Python 3.13, [uv](https://docs.astral.sh/uv/), Git, Node 22 or newer with pnpm.
+Requirements: Python 3.13, [uv](https://docs.astral.sh/uv/), Git, and Node 22 or newer with pnpm for the dashboard.
+The GitHub command line tool `gh` is optional: `checky fetch` uses its login when it has one.
 
 ```sh
 uv sync
-uv run checky catalog          # the thinkers in run order
-uv run pytest
+uv run checky catalog    # the 34 thinkers in run order, and a check that the note kinds form no cycle
+uv run pytest            # builds a small example repository and runs every thinker on it, no network, no model
+```
 
-# Stage 1: from a repository to the module graph. Clones and boards live outside this repo.
-export CHECKY_DATA=~/checky-data                    # clones in $CHECKY_DATA/repos, boards in $CHECKY_DATA/boards
+## Get the data
+
+Clones, boards and caches are large and live outside this repository, under `CHECKY_DATA`.
+
+```sh
+export CHECKY_DATA=~/checky-data
 git clone https://github.com/ls1intum/Artemis.git $CHECKY_DATA/repos/artemis
 git clone https://github.com/apache/kafka.git $CHECKY_DATA/repos/kafka
 git clone https://github.com/apache/hadoop.git $CHECKY_DATA/repos/hadoop
-uv run checky run artemis --max-stage 1 --llm off   # also kafka and hadoop. Writes results/<repo>/
-uv run checky status artemis                        # the notes per kind on the board
+uv run checky fetch kafka    # pull requests, issues, CI runs, releases, deployments -> $CHECKY_DATA/github-cache/kafka
 ```
 
-Each repository has one file in `config/repos`. Clones somewhere else: set `CHECKY_REPOS` to their folder.
-A stage 1 run needs no model and takes 30 to 50 seconds per repository on the development machine (18 cores).
+`fetch` sends only the public repository name to the GitHub API. Without `gh` and without `GITHUB_TOKEN` the
+anonymous rate limit stops it early. A run without the cache works: changes then come from the commit messages.
+
+## Run an analysis
+
+```sh
+uv run checky run kafka --llm off     # no model: the model thinkers are skipped, everything else runs
+uv run checky run kafka --llm fake    # model thinkers answer with the fixed answer each of them builds itself
+uv run checky run kafka               # live when a key is set, else off
+uv run checky status kafka            # notes per kind on the board. "checky usage": the cost of the models so far
+```
+
+The same for `artemis` and `hadoop`. A run from an empty board takes about one minute per repository on the
+development machine (18 cores). A second run does only what has new input. `--only a,b` and `--max-stage N`
+run a part. A board of an older version is refused: delete `<repo>.sqlite` and its `.att` folder.
+
+| Mode | Model thinkers | Use |
+|---|---|---|
+| `off` | skipped, the run record says so | findings, ranking, drift and briefing without any model |
+| `fake` | answer from their own deterministic function | tests, and a full run without a key |
+| `live` | call Claude and the decision model Jev | the real analysis, with a budget per provider |
+
+Keys, models, budgets and proxy settings are environment variables. `docs/models.md` lists them. Put them in
+a file `.env` in the repository root. It is not checked in and never printed.
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `CHECKY_DATA` | clones, boards, caches, usage log | `./.checky` |
+| `CHECKY_REPOS` | folder with the clones | `$CHECKY_DATA/repos` |
+| `CHECKY_BOARDS` | folder with one board file per repository | `$CHECKY_DATA/boards` |
+| `CHECKY_RESULTS_DIR` | export folder as an absolute path, also read by the dashboard | `./results` |
+| `CHECKY_LLM_MODE` | `off`, `fake` or `live` | `live` with a key, else `off` |
+
+## Ask a question
+
+```sh
+uv run checky ask kafka "Which modules depend on each other in a cycle?" --persona architect --llm fake
+```
+
+The question becomes a note, `answer.agent` builds a view from notes on the board, and the export is written
+again. `--json` prints what the dashboard reads. `docs/views.md` describes views, queries and answers.
+
+## Dashboard
+
+```sh
+cd dashboard
+pnpm install
+pnpm dev             # http://localhost:3000, reads ../results
+pnpm dev:sample      # the same with the sample data in dashboard/sample-results
+```
+
+`dashboard/README.md` lists the pages. The dashboard reads only the export. Its Ask page runs `checky ask`.
+
+## Results
+
+`checky run` writes `results/<repo>/`: `manifest.json` (snapshots, pairs, runs, tokens and cost, what was not
+exported), `notes/<kind>.json`, `relations.json`, `attachments/`. `uv run checky export <repo>` writes it again
+from the board. It holds what a view reads, not the whole board: see the rules in `docs/adr/0137`.
+
+## Add a repository
+
+Write `config/repos/<name>.yaml`. `config/repos/hadoop.yaml` is the shortest example. The fields:
+
+- `name`, `path` (may use `${CHECKY_REPOS}`), `github` (`owner/name`), `default_ref`, `history_since`, `cutoff`
+- `snapshots`: labels with `before: <date>`, `commit: <sha>` or `ref: <ref>`. `compare`: the pairs to compare.
+  `quarterly_since` adds a light snapshot at every quarter start, for charts over time
+- `languages` (`java`, `typescript`), `source_roots`, `test_patterns`, `generated`, `exclude`
+- `modules`: path patterns, first match wins. `{module}` takes one path segment
+- optional: `rules` (architecture rules the repository states), `questions` (saved questions), `sarif`
+  (scanner result files), `ranking` (other numbers than `config/ranking.yaml`), `limits`
+
+Then clone it to `$CHECKY_REPOS/<name>`, run `checky fetch <name>` and `checky run <name>`.
+
+## Add a thinker
+
+One module in `src/checky/thinkers/` with one `Thinker` subclass, and one test module. The runner finds it.
+`docs/thinkers.md` is the contract: manifest, frames, run context, the rules of the write gate, models.
 
 ## Layout
 
 | Path | Content |
 |---|---|
-| `src/checky/board` | The board: notes, relations, runs, and the write gate |
-| `src/checky/runner` | Thinker contract and the run loop |
-| `src/checky/kinds` | One schema per note kind |
-| `src/checky/thinkers` | One module per feeder or thinker |
-| `config/repos` | One file per analysed repository |
-| `dashboard` | The Next.js dashboard, reads `results/` |
-| `results` | Exported results per repository |
-| `docs/adr` | Architecture decisions |
+| `src/checky/board`, `runner` | The board (notes, relations, runs, write gate), the thinker contract and the run loop |
+| `src/checky/kinds`, `thinkers` | One schema per note kind, one module per feeder or thinker |
+| `src/checky/llm` | The one door to the models: off, fake, live, budget and usage log |
+| `src/checky/commands` | `fetch`, `ask`, `usage` |
+| `src/checky/export.py`, `views.py`, `retrieve.py` | The export, view specs and queries, finding notes for a question |
+| `config` | `repos/` (one file per repository), `ranking.yaml`, `personas.yaml`, `models.yaml` |
+| `dashboard`, `results` | The Next.js dashboard, and the export per repository that it reads |
+| `docs` | `thinkers.md`, `views.md`, `models.md`, and one record per decision in `adr/` |
+| `tests` | Tests, and the example repository in `fixtures/build_fixture.py` |
