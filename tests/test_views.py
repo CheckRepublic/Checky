@@ -651,12 +651,15 @@ def test_the_lookalikes_of_the_third_review():
                     {"src": "client-exercise", "dst": "client-shared", "weight_before": 199}, "client-exercise")
     assert check_text("References from client-exercise to client-shared fell from 199 to 0.", [removed]) is None
     assert check_text("References from client-shared to client-exercise fell from 199 to 0.", [removed]) is not None
+    assert check_text("References to client-shared from client-exercise fell from 199 to 0.", [removed]) is None
+    assert check_text("References to client-exercise from client-shared fell from 199 to 0.", [removed]) is not None
     module_cycles = drift("Module cycles rose from 10 to 24.", {"metric": "repo.cycle_count", "before": 10, "after": 24,
                                                                 "delta": 14})
     assert check_text("File cycles rose from 10 to 24.", [module_cycles]) is not None
     fan_in = drift("Fan-in of client-exercise rose from 10 to 24.",
                    {"metric": "module.fan_in", "before": 10, "after": 24, "delta": 14}, "client-exercise")
-    for words in ("Fan-in of client-shared rose by 14.", "Fan-in of lecture rose by 14."):
+    assert check_text("Client-exercise's fan-in rose by 14.", [fan_in]) is None
+    for words in ("Fan-in of client-shared rose by 14.", "Fan-in of lecture rose by 14.", "Lecture's fan-in rose by 14."):
         assert check_text(words, [fan_in]) is not None, words
     refs = Note(kind="metric.value", summary="References between modules at head.", subject=[subject("repo", "shop")],
                 valid_from="2025-01-02T00:00:00Z",

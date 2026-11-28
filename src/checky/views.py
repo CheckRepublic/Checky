@@ -334,17 +334,28 @@ def _scope(clause: str, modules: set[str]) -> list[str]:
             found.append((hit.start(), module))
     for hit in re.finditer(r"(?<![\w-])([a-z][a-z0-9]*(?:-[a-z0-9]+)+)(?![\w-])", text):
         found.append((hit.start(), hit.group(1)))
-    for hit in re.finditer(r"\bof\s+(?:the\s+)?([a-z][\w-]*)", text):
-        word = hit.group(1)
+    of_names = [(hit.start(1), hit.group(1)) for hit in re.finditer(r"\bof\s+(?:the\s+)?([a-z][\w-]*)", text)]
+    owners = [(hit.start(1), hit.group(1)) for hit in re.finditer(r"\b([a-z][\w-]*)'s\b", text)]  # "lecture's"
+    for start, word in of_names + owners:
         if _stem(word) not in _STOP and not any(_stem(word) in group for groups in _METRIC_WORDS.values()
                                                 for group in groups) and _stem(word) not in _GENERIC_SCOPE:
-            found.append((hit.start(1), word))
+            found.append((start, word))
     return list(dict.fromkeys(name for _, name in sorted(found)))
 
 
 # Words that say where without naming a unit: "module edges", "production code"
 _GENERIC_SCOPE = frozenset(("module", "repo", "repository", "code", "production", "project", "system", "app",
                             "application", "whole", "codebase", "file", "line", "class", "package"))
+
+
+def _direction_of(clause: str) -> tuple[str, str] | None:
+    """The dependency a clause states with "from" and "to", in either order: (source, target)."""
+    name = r"([a-z][\w-]*)"
+    forward = re.search(rf"\bfrom\s+{name}\s+to\s+{name}", clause)
+    if forward:
+        return forward.group(1), forward.group(2)
+    backward = re.search(rf"\bto\s+{name}\s+from\s+{name}", clause)
+    return (backward.group(2), backward.group(1)) if backward else None
 
 
 def _claimed_metric(tokens: list[str], head: int, words: set[str]) -> str | None:
@@ -376,9 +387,12 @@ def _bound(changes: list[_Change], measure: tuple[set[str], list[str], int, str]
     scope = _scope(clause, modules)
     named = words - {w for m in scope for w in _words(m)} or words
 
+    stated = _direction_of(clause)
+
     def about(change: _Change) -> bool:
         if change.edge and change.edge[0] in scope and change.edge[1] in scope:
-            return scope.index(change.edge[0]) < scope.index(change.edge[1])
+            # "from a to b" and "to b from a" are the same dependency; without these words the order of the names
+            return change.edge == stated if stated else scope.index(change.edge[0]) < scope.index(change.edge[1])
         return all(name in change.subjects or (change.edge and name in change.edge)
                    or (not change.edge and _words(name) <= change.words) for name in scope)
 
