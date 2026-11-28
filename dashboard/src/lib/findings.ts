@@ -1,7 +1,6 @@
 import "server-only";
 
 import { detectorCap, getManifest, getNoteIndex } from "./board";
-import { rec } from "./payload";
 import { pickSnapshot } from "./snapshots";
 import type { Manifest, Note, Snapshot } from "./types";
 
@@ -236,8 +235,12 @@ const writerOf = (finding: Finding): string => (finding.candidate ?? finding.det
  * (docs/adr/0246). A finding without its detail counts for the detector as a whole.
  */
 function capGroup(finding: Finding): string {
-  const rule = finding.candidate ? rec(rec(finding.candidate.payload).details).rule_id : undefined;
-  return finding.detector === "rule_violation" && typeof rule === "string" ? `${finding.detector}:${rule}` : finding.detector;
+  // the finding key of detector.rules is "rule_violation:<rule id>|<source>|<target>", also when the export left
+  // the payload of the candidate out
+  if (finding.detector === "rule_violation" && finding.key.startsWith("rule_violation:")) {
+    return `rule_violation:${finding.key.slice("rule_violation:".length).split("|")[0] ?? ""}`;
+  }
+  return finding.detector;
 }
 
 function keysOf(findings: SnapshotFindings, manifest: Manifest): { keys: Set<string>; unchecked: Set<string> } {
