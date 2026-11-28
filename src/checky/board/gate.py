@@ -20,7 +20,8 @@ from checky.board.store import Board
 MODEL_TYPES = ("llm", "decision_model")
 _PR = re.compile(r"(?<![\w/&])#(\d{1,6})\b")
 # A label says that the numbers after it are pull requests, in any spelling, also for a list: "PRs #12, #13 and #14"
-_PR_LABEL = re.compile(r"\b(PRs?|pull\s+requests?)\s*(?=#?\d)", re.IGNORECASE)
+# A colon may stand behind the label: "Merged PRs: #12 and #14"
+_PR_LABEL = re.compile(r"\b(PRs?|pull\s+requests?)\s*:?\s*(?=#?\d)", re.IGNORECASE)
 _LIST_ITEM = re.compile(r"\s*(#?)(\d{1,6})\b")
 _LIST_SEP = re.compile(r"\s*(,\s*and|,\s*or|,|and|or|&|/)\s*(?=#?\d)", re.IGNORECASE)
 _SHA = re.compile(r"\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b")
