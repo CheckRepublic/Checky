@@ -24,7 +24,7 @@ from checky.commands.ask import _require_analysis
 from checky.config import RepoConfig, board_path, load_repo
 from checky.export import export_board
 from checky.llm.gateway import ModelUnavailable, build_gateway
-from checky.reviews import VERDICTS, append_review, read_reviews
+from checky.reviews import ACCEPTING, VERDICTS, append_review, read_reviews
 from checky.runner.manifest import Thinker
 from checky.runner.runner import CatalogError, Runner, discover, now_iso
 
@@ -59,7 +59,9 @@ def draft_of(board: Board, adr_id: str, earlier: list[dict[str, Any]]) -> tuple[
     note = notes[-1]
     draft = {field: note.payload.get(field) for field in DRAFT_FIELDS}
     draft |= {"modules": sorted(s["ref"] for s in note.subject if s["type"] == "module"), "confidence": note.confidence}
-    refs = pack_refs(board.get_many(draft["sources"] or []))
+    # the text was checked against the whole pack, not only against the notes it lists as sources
+    pack = {r.dst for r in board.outgoing(note.id, "derived_from")} | set(draft["sources"] or [])
+    refs = pack_refs(board.get_many(sorted(pack)))
     merged = {"prs": sorted({*refs.prs, *known.get("prs", [])}), "issues": sorted({*refs.issues, *known.get("issues", [])}),
               "commits": sorted({*refs.commits, *known.get("commits", [])})}
     return draft, merged
@@ -93,10 +95,31 @@ def review(cfg: RepoConfig, board: Board, adr_id: str, verdict: str, reviewer: s
                    for line in lines]
     for key in out["usage"]:
         out["usage"][key] = round(sum(line[key] for line in lines), 6)
-    failed = [line for line in lines if line["thinker"] in ("feed.reviews", "adr.retro") and line["status"] == "failed"]
-    if failed:
-        out["error"] = f"{failed[0]['thinker']} failed: {str(failed[0]['error']).splitlines()[0]}"
+    out["error"] = not_applied(board, adr_id, verdict, lines)
     return out, runner.frames
+
+
+def not_applied(board: Board, adr_id: str, verdict: str, lines: list[dict[str, Any]]) -> str | None:
+    """Why the board does not show the verdict after the run, or None when it does.
+
+    The line is in the log either way. A run that was skipped or refused (no model, the gate) leaves the
+    decision as it was, and the next ``checky run`` tries again."""
+    origins = {n.payload.get("origin") for n in board.notes("adr") if n.payload.get("adr_id") == adr_id}
+    if verdict in ACCEPTING:
+        applied = "confirmed" in origins
+    elif verdict == "rejected":
+        applied = not origins
+    else:
+        applied = "confirmed" not in origins
+    if applied:
+        return None
+    last = [line for line in lines if line["thinker"] in ("feed.reviews", "adr.retro")]
+    why = next((f"{line['thinker']} {line['status']}: {str(line['error']).splitlines()[0]}" for line in last
+                if line.get("error")), None)
+    if why is None:
+        refused = [r["reason"] for run in board.runs() if run["thinker"] == "adr.retro" for r in run["rejected"]]
+        why = f"adr.retro refused the decision: {refused[-1]}" if refused else "adr.retro did not run"
+    return f"the verdict is in the review log, but the board does not show it yet. {why}"
 
 
 def register(app: typer.Typer) -> None:

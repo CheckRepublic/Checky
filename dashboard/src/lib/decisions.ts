@@ -116,10 +116,14 @@ export interface DecisionBounds {
   asOf?: string;
 }
 
-/** Decisions in date order, with relations between the decisions shown. */
+/**
+ * Decisions in date order, with relations between the decisions shown.
+ * linkable: ids of decisions a page shows elsewhere. A relation between a shown decision and one of them is
+ * kept, and "others" holds those decisions, so the relation can name its other end.
+ */
 export async function loadDecisions(
-  repo: string, ids?: readonly string[], bounds?: DecisionBounds,
-): Promise<{ decisions: Decision[]; links: DecisionLink[]; hasNamedDecision: boolean }> {
+  repo: string, ids?: readonly string[], bounds?: DecisionBounds, linkable?: readonly string[],
+): Promise<{ decisions: Decision[]; links: DecisionLink[]; hasNamedDecision: boolean; others: Decision[] }> {
   const [notes, index, relations] = await Promise.all([getNotes(repo, "adr"), getNoteIndex(repo), getRelations(repo)]);
   const wanted = ids || bounds ? new Set(ids) : null;
   const { scope, asOf } = bounds ?? {};
@@ -132,11 +136,16 @@ export async function loadDecisions(
     .sort((a, b) => a.date.localeCompare(b.date) || a.adrId.localeCompare(b.adrId));
 
   const shown = new Set(decisions.map((decision) => decision.note.id));
+  const elsewhere = new Set((linkable ?? []).filter((id) => !shown.has(id)));
+  const others = notes.filter((note) => elsewhere.has(note.id)).map((note) => toDecision(note, index));
   const links: DecisionLink[] = [];
   const seen = new Set<string>();
-  for (const decision of decisions) {
+  for (const decision of [...decisions, ...others]) {
     for (const relation of relations.outgoing(decision.note.id)) {
-      if (!LINK_TYPES.has(relation.type) || !shown.has(relation.to)) continue;
+      if (!LINK_TYPES.has(relation.type)) continue;
+      // both ends are decisions of the page, and at least one of them is shown here
+      const known = shown.has(relation.to) || elsewhere.has(relation.to);
+      if (!known || !(shown.has(relation.from) || shown.has(relation.to))) continue;
       const key = `${relation.from}|${relation.to}|${relation.type}`;
       if (seen.has(key)) continue;
       seen.add(key);
@@ -145,7 +154,7 @@ export async function loadDecisions(
   }
   links.sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to) || a.type.localeCompare(b.type));
   const hasNamedDecision = ids?.some((id) => index.get(id)?.kind === "adr") ?? false;
-  return { decisions, links, hasNamedDecision };
+  return { decisions, links, hasNamedDecision, others };
 }
 
 /** A derived decision a human rejected. It has no adr note any more: the review holds its text. */

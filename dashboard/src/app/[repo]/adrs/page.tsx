@@ -383,14 +383,14 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
         ) : null}
 
         <Panel title={documented === 0 && decisions.length > 0 ? "Drafts derived from the history" : "Time line"} tag="oldest first" id="timeline">
-          {line.length > 0 ? <AdrTimeline repo={repo} notes={line} review={reviewer} /> : <p className={styles.lead}>No decision is documented, confirmed or backed by a stated reason yet.</p>}
+          {line.length > 0 ? <AdrTimeline repo={repo} notes={line} review={reviewer} linkable={guesses} /> : <p className={styles.lead}>No decision is documented, confirmed or backed by a stated reason yet.</p>}
           {guesses.length > 0 ? (
             <details className={styles.fold} id="guesses">
               <summary>
                 {plural(guesses.length, "guess", "guesses")}: drafts for which no pull request or issue states a reason
               </summary>
               <p className={styles.lead}>The history shows that something changed, not why. A reviewer who knows the reason can confirm such a draft with a correction.</p>
-              <AdrTimeline repo={repo} notes={guesses} review={reviewer} />
+              <AdrTimeline repo={repo} notes={guesses} review={reviewer} linkable={line} />
             </details>
           ) : null}
           {rejected.length > 0 ? (

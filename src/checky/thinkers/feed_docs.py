@@ -77,7 +77,8 @@ class FeedDocs(Thinker):
         later = None
         for frame in reversed(snaps):
             found = sorted(e.path for e in ctx.git.ls_tree(frame.commit) if is_decision_path(e.path))
-            paths = [p for p in found if p not in seen and Path(p).name not in seen]
+            gone = renamed_away(ctx.git.path, frame.commit, later.commit) if later else set()
+            paths = [p for p in found if p not in seen and Path(p).name not in seen and p not in gone]
             seen.update(found)
             seen.update(Path(p).name for p in found)
             stems = [Path(p).stem for p in paths]
@@ -91,7 +92,8 @@ class FeedDocs(Thinker):
                 stem = Path(path).stem
                 adr_id = stem if stems.count(stem) == 1 and stem not in ids else path.rsplit(".", 1)[0]
                 ids.add(adr_id)
-                status = "superseded" if later and parsed["status"] != "rejected" else parsed["status"]
+                # a removed decision that was in force no longer holds. One that was only proposed never did.
+                status = "superseded" if later and parsed["status"] == "accepted" else parsed["status"]
                 payload = {"adr_id": adr_id, "title": parsed["title"], "origin": "documented",
                            "adr_status": status, "date": date, "context": parsed["context"],
                            "decision": parsed["decision"], "consequences": parsed["consequences"], "path": path}
@@ -149,6 +151,14 @@ def _locator(ctx: RunContext, commit: str, path: str, lines: int) -> dict[str, A
 
 def _note_status(adr_status: str) -> str:
     return {"accepted": "active", "proposed": "proposed", "superseded": "superseded", "rejected": "rejected"}[adr_status]
+
+
+def renamed_away(clone: Path, older: str, newer: str) -> set[str]:
+    """Paths of ``older`` that ``newer`` holds under another name, as Git detects renames. Read only."""
+    out = subprocess.run(["git", "-C", str(clone), "diff", "--name-status", "-M", "--diff-filter=R", "-z", older, newer],
+                         capture_output=True, text=True, timeout=300).stdout.split("\0")
+    # with -z a rename is three fields: the status ("R100"), the old path, the new path
+    return {out[i + 1] for i in range(0, len(out) - 2, 3) if out[i].startswith("R")}
 
 
 def first_commit_date(clone: Path, commit: str, path: str) -> str | None:

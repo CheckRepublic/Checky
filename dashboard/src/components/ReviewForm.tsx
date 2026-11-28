@@ -69,6 +69,11 @@ export function ReviewForm({ repo, adrId, reviewed, rejected = false }: ReviewFo
             ? "Applying the verdict. Rules, drift verdicts and topics that depend on decisions run again. This can take a few minutes."
             : "A verdict is kept in the review log with your name and the time. It reruns the analysis that depends on decisions, which may call a model."}
         </p>
+        {state.running && !pending ? (
+          <p className={styles.hint} role="status">
+            <b>The verdict is being applied.</b> The analysis behind the decisions is still running. Reload the page in a few minutes.
+          </p>
+        ) : null}
         {state.error && !pending ? (
           <p className={styles.error} role="alert">
             <b>Not applied.</b> {state.error}

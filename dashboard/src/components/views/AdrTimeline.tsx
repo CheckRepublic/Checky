@@ -19,6 +19,8 @@ interface AdrTimelineProps {
   bounds?: DecisionBounds;
   /** Show the form for a verdict on every derived decision. Only the decisions page does. */
   review?: boolean;
+  /** Ids of decisions the page shows in another list. A relation to one of them is still named. */
+  linkable?: readonly string[];
 }
 
 const SLOT = 168;
@@ -125,9 +127,9 @@ function Strip({ decisions, links }: { decisions: readonly Decision[]; links: re
 const STATUS_TONE = { accepted: "core", superseded: "neutral", proposed: "neutral" } as const;
 
 /** The decisions of a repository on a time line: documented ones and derived ones, with their relations. */
-export async function AdrTimeline({ repo, notes, bounds, review = false }: AdrTimelineProps) {
-  const [{ decisions, links, hasNamedDecision }, violations, manifest] = await Promise.all([
-    loadDecisions(repo, notes, bounds),
+export async function AdrTimeline({ repo, notes, bounds, review = false, linkable }: AdrTimelineProps) {
+  const [{ decisions, links, hasNamedDecision, others }, violations, manifest] = await Promise.all([
+    loadDecisions(repo, notes, bounds, linkable),
     bounds ? null : violationsByTarget(repo),
     getManifest(repo),
   ]);
@@ -139,7 +141,7 @@ export async function AdrTimeline({ repo, notes, bounds, review = false }: AdrTi
     }
     return <p className={shared.emptyBlock}>{message}</p>;
   }
-  const byId = new Map(decisions.map((decision) => [decision.note.id, decision]));
+  const byId = new Map([...decisions, ...others].map((decision) => [decision.note.id, decision]));
   const head = headSnapshot(manifest);
   const commit = head?.commit;
 

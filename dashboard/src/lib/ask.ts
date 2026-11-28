@@ -43,7 +43,7 @@ function words(line: string): string[] {
   return result;
 }
 
-function configured(): string[] | null {
+export function configured(): string[] | null {
   const value = process.env.CHECKY_ASK_CMD?.trim();
   if (!value) return null;
   if (value.startsWith("[")) {

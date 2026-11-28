@@ -28,7 +28,8 @@ When a check fails the model is asked once more with the reason. Of the second a
 pass are written and the others are recorded as refused.
 
 Same input (the model is not asked again): the notes of the pack are unchanged, and the thinker has the
-same version and the same models. See docs/adr/0064, 0120 and 0230 to 0233.
+same version and the same models. One exception: an answer that left no note (a change the model calls no
+decision, a window whose drafts all have reviewed ids) is asked again when the thinker runs with other inputs. See docs/adr/0064, 0120 and 0230 to 0233.
 """
 
 from __future__ import annotations
@@ -108,7 +109,10 @@ RETRY_ADVICE = ("Cite a pull request only when its number is in \"pull_requests\
 def answer_schema(pack: list[Note], single: bool = False) -> dict[str, Any]:
     """The answer schema of one call. A source can only be the id of a note of this pack.
 
-    ``single``: the occasion is one change. Then the list has at most one entry and may be empty."""
+    ``single``: the occasion is one change. Then the list has at most one entry and may be empty.
+    A changepoint whose pack holds no change gets one entry too: without a change to lead them, two
+    decisions would share one id."""
+    most = MAX_DECISIONS if any(n.kind == "change" for n in pack) and not single else 1
     ids = id_enum(pack)
     text = {"type": "string"}
     entry = {
@@ -124,7 +128,7 @@ def answer_schema(pack: list[Note], single: bool = False) -> dict[str, Any]:
         "additionalProperties": False,
         "required": ["decisions"],
         "properties": {"decisions": {"type": "array", "minItems": 0 if single else 1,
-                                     "maxItems": 1 if single else MAX_DECISIONS, "items": entry}},
+                                     "maxItems": most, "items": entry}},
     }
 
 
@@ -317,10 +321,12 @@ class AdrRetro(Thinker):
                            key=lambda n: (-float(n.payload.get("magnitude", 0.0)), n.id))[:MAX_ITEMS]
             used = changes_for(changepoint, changes)
             taken.update(c.id for c in used)
+            if used and all(draft_id(c) in settled for c in used):
+                continue  # every change of the window leads a reviewed decision: an answer could add nothing
             occasions.append((changepoint, [changepoint, *items, *used, *texts_of(ctx, used)], used))
+        # a reviewed change takes no place among the candidates, so a verdict makes room for the next one
+        taken.update(c.id for c in changes if draft_id(c) in settled)
         for change in decision_changes(changes, taken, ctx.repo.limit("adr_max_candidates", 6)):
-            if draft_id(change) in settled:
-                continue
             occasions.append((change, [change, *texts_of(ctx, [change])], [change]))
 
         asked = kept = refused = 0

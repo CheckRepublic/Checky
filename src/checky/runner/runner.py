@@ -203,10 +203,13 @@ class Runner:
             self.board.set_meta("frames", [f.to_json() for f in self.frames])
             # A thinker that was left out because an input kind lost its writer is not live: its old output must go.
             self.board.set_meta("thinkers", sorted({t.id for t in self.order} | EXTERNAL_WRITERS))
-        elif any(t.id == "answer.agent" for t in self.active):
+        else:
+            # A command runs a thinker the last analysis did not have (answer.agent, or feed.reviews on a board
+            # that is older than it): its output is current from now on.
             recorded = self.board.get_meta("thinkers")
-            if recorded and "answer.agent" not in recorded:
-                self.board.set_meta("thinkers", [*recorded, "answer.agent"])
+            missing = sorted({t.id for t in self.active} - set(recorded or []))
+            if recorded and missing:
+                self.board.set_meta("thinkers", [*recorded, *missing])
         for _ in range(10):
             executed = 0
             for thinker in self.active:

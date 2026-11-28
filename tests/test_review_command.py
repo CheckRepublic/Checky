@@ -11,7 +11,7 @@ from typer.testing import CliRunner
 
 from checky.board.store import Board
 from checky.cli import app
-from checky.commands.review import affected
+from checky.commands.review import affected, draft_of, not_applied
 from checky.config import RepoConfig
 from checky.reviews import in_force, read_reviews
 from checky.runner.runner import discover
@@ -92,6 +92,35 @@ def test_a_review_changes_the_decision_on_the_board_and_in_the_export(cli):
     result, out = cli(draft, "withdrawn")
     after, _ = decisions(cli.board_file)
     assert result.exit_code == 0 and after[draft].id == before[draft].id
+
+
+def test_a_review_works_on_a_board_that_is_older_than_feed_reviews(cli):
+    board = Board(cli.board_file)
+    board.set_meta("thinkers", [t for t in board.get_meta("thinkers") if t != "feed.reviews"])
+    board.close()
+    before, _ = decisions(cli.board_file)
+    (draft,) = (i for i, n in before.items() if n.payload["origin"] == "derived")
+    result, out = cli(draft, "confirmed")
+    assert result.exit_code == 0 and out["error"] is None
+    after, reviews = decisions(cli.board_file)
+    assert after[draft].payload["origin"] == "confirmed" and len(reviews) == 1
+
+
+def test_a_verdict_the_board_does_not_show_is_reported(cli):
+    before, _ = decisions(cli.board_file)
+    (draft,) = (i for i, n in before.items() if n.payload["origin"] == "derived")
+    board = Board(cli.board_file)
+    try:
+        assert not_applied(board, draft, "confirmed", []) .startswith("the verdict is in the review log, but the board")
+        assert not_applied(board, draft, "rejected", []) is not None
+        assert not_applied(board, draft, "withdrawn", []) is None  # a draft is what a withdrawn verdict leaves
+        # the references a frozen decision may cite come from the whole pack, not only from the cited sources
+        text, refs = draft_of(board, draft, [])
+        pack = board.get_many(r.dst for r in board.outgoing(before[draft].id, "derived_from"))
+        numbers = {n.payload["pr_number"] for n in pack if n.kind == "change" and n.payload.get("pr_number")}
+        assert numbers and numbers <= set(refs["prs"]) and text["title"] == before[draft].payload["title"]
+    finally:
+        board.close()
 
 
 def test_a_review_of_an_unknown_decision_or_without_a_correction_writes_nothing(cli):

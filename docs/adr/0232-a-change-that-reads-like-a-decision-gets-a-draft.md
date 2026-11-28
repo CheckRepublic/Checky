@@ -17,7 +17,8 @@ Drafts existed only where the module graph changed a lot. A replaced library, a 
 
 ## Consequences
 - Up to six more calls per repository.
-- An empty answer leaves no note. When the thinker runs again with other inputs, such a change is asked again.
+- An empty answer leaves no note. When the thinker runs again with other inputs, such a change is asked again. The same holds for a changepoint whose every draft is left out because a human reviewed a decision with that id (0233). This is the one case where the same input is paid twice.
+- A change that leads a reviewed decision takes no place among the six, so a verdict makes room for the next change.
 - The title alone picks the changes. A decision whose title has none of the words is still missed.
 
 ## Alternatives rejected

@@ -7,10 +7,10 @@ Accepted. Refines 0120 and 0186.
 2026-11-28
 
 ## Context
-`adr.retro` wrote one draft per changepoint. Two of the three drafts in `results/` sum up a period: the Artemis draft of 2026-06 holds four unrelated choices, the Kafka draft is named after a quarter. The date of a draft was the end of its window, the model saw only the first 600 characters of a pull request, and a draft said neither why the team decided nor how much it rests on.
+`adr.retro` wrote one draft per changepoint. Two of the three drafts that Haiku wrote for `results/` summed up a period: the Artemis draft of 2026-06 held four unrelated choices, the Kafka draft was named after a quarter. The Artemis drafts were written again with Opus since, still one per changepoint. The date of a draft was the end of its window, the model saw only the first 600 characters of a pull request, and a draft said neither why the team decided nor how much it rests on.
 
 ## Decision
-- One call per changepoint returns `decisions`, a list of one to three entries. One entry is one choice. Each has its own `sources`.
+- One call per changepoint returns `decisions`, a list of one to three entries. One entry is one choice. Each has its own `sources`. A pack without a change allows one entry, because no change could tell two drafts apart.
 - An entry has `title`, `context`, `decision`, `reason`, `alternatives`, `consequences`, `sources` and `reason_sources`. `reason` is filled only when a change, pull request or issue of the pack states it, and `reason_sources` names that note. A reason without such a source is refused. `consequences` holds what the pack shows, no forecast.
 - When the pack holds changes, every entry cites at least one change. The first cited change by merge date leads the draft: `date` and `valid_from` are its merge date, and `adr_id` is "derived-" plus its change id ("derived-pr-123"). Two entries with the same first change are refused. An entry without a change keeps the hash of the changepoint as its id.
 - The subject holds the modules of the changepoint that the cited changes touch.

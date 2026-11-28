@@ -10,7 +10,7 @@ Accepted. Refines 0113 and 0121.
 Decisions were read at the head snapshot only, so a record the team removed never appeared. `relate.adr` paired decisions by shared module or title word and took the first 30 pairs by date. A draft and a written record of the same choice had no link.
 
 ## Decision
-- `feed.docs` walks the snapshots from the newest to the oldest. A decision file that the newer snapshots do not hold is read at the last snapshot that holds it, with `adr_status` "superseded" (a rejected one stays rejected) and `removed_after`, the label of that snapshot. A file with the same name in another folder counts as moved, not as removed.
+- `feed.docs` walks the snapshots from the newest to the oldest. A decision file that the newer snapshots do not hold is read at the last snapshot that holds it, with `removed_after`, the label of that snapshot. A decision that was accepted becomes "superseded", a proposed or rejected one keeps its status. A file with the same name in another folder, or one that Git reports as renamed between the two snapshots, counts as moved, not as removed.
 - `relate.adr` also pairs two decisions that share a cited source, and a draft with a written decision dated within 45 days. Pairs that share more come first, then the limit of 30 cuts.
 - For a draft next to a written decision the question has the choice `same_decision`. It is written as `relates_to` with the selector "same decision", so no new relation type is needed.
 

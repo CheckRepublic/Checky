@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { ASK_TIMEOUT_SECONDS } from "@/lib/askLimits";
 import { isBusy, limitAsk } from "@/lib/askThrottle";
 import { listRepos } from "@/lib/board";
 import { runReview, VERDICTS, type Verdict } from "@/lib/review";
@@ -12,7 +13,11 @@ export interface ReviewState {
   error: string | null;
   /** The verdict that was applied last, for the line under the form. */
   done: string | null;
+  /** The command is still running: the verdict shows after a reload. */
+  running?: boolean;
 }
+
+const STILL_RUNNING = Symbol("still running");
 
 const MAX_TEXT = 2000;
 
@@ -41,7 +46,21 @@ export async function reviewDecision(repo: string, adrId: string, _previous: Rev
   if (!(await listRepos()).some((entry) => entry.name === repo)) return { error: "This repository is not in the export.", done: null };
 
   if (isBusy(repo)) return { error: "Another command is running for this repository. Try again in a minute.", done: null };
-  const result = await limitAsk(repo, () => runReview(repo, { adrId, verdict, reviewer, comment: field(form, "comment"), reason, alternatives }));
+  // The command may run for minutes, and a proxy in front of the dashboard cuts a request long before that.
+  // So the action answers in time and lets the command finish. The repository stays busy until it has.
+  const command = limitAsk(repo, () => runReview(repo, { adrId, verdict, reviewer, comment: field(form, "comment"), reason, alternatives }));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const waited = new Promise<typeof STILL_RUNNING>((resolve) => {
+    timer = setTimeout(() => resolve(STILL_RUNNING), ASK_TIMEOUT_SECONDS * 1000);
+  });
+  const result = await Promise.race([command, waited]);
+  clearTimeout(timer);
+  if (result === STILL_RUNNING) {
+    command.then((late) => {
+      if (late !== null) console.error(`[review ${repo} ${adrId}] ${late}`);
+    });
+    return { error: null, done: verdict, running: true };
+  }
   if (result !== null) return { error: result, done: null };
   revalidatePath(`/${repo}`, "layout");
   return { error: null, done: verdict };

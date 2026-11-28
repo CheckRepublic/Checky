@@ -296,6 +296,45 @@ def test_a_confirmed_draft_is_frozen_and_no_model_is_asked_about_it_again(shop_c
     assert again.payload["changepoint"] == p["changepoint"]  # as the reviewer saw it
 
 
+def test_reviewed_decisions_cost_no_call_and_no_place_among_the_candidates(shop_config, board, monkeypatch):
+    # a window whose only change leads a rejected decision is not asked: an answer could add nothing
+    first, second = model_stubs.CHANGEPOINTS
+    monkeypatch.setattr(model_stubs, "CHANGEPOINTS", [second])  # its window holds pr:20 alone
+    gateway = Gateway()
+    run_thinkers(shop_config, board, [Drift(changepoints=True), Changes(), AdrRetro()], gateway)
+    (draft,) = board.notes("adr")
+    assert draft.payload["adr_id"] == SECOND and gateway.count("adr.retro") == 1
+    no = review_of(draft, "rejected")
+    monkeypatch.setattr(model_stubs, "CHANGEPOINTS", [{**second, "score": 0.7}])  # another pack, so no kept draft
+    for extra in (False, True):
+        run_thinkers(shop_config, board, [Drift(changepoints=True), Changes(extra=extra), Reviews(no), AdrRetro()], gateway)
+        assert gateway.count("adr.retro") == 1 and board.notes("adr") == []
+
+    # with one place for candidates, a verdict on the widest change makes room for the next one
+    shop_config.limits["adr_max_candidates"] = 1
+    narrow = {**model_stubs.DECISION_CHANGE, "change_id": "pr:31", "pr_number": 31, "files": 2, "modules": ["shared"],
+              "title": "Replace the string helper", "intent": "Replace the string helper. The old one was slow."}
+    monkeypatch.setattr(model_stubs, "CHANGES", [*model_stubs.CHANGES, narrow])
+    fresh = Gateway()
+    with closing(Board(board.path.parent / "candidates.sqlite")) as other:
+        run_thinkers(shop_config, other, [Changes(decision=True), AdrRetro()], fresh)
+        assert sorted(drafts(other)) == ["derived-pr-30"]
+        verdict = review_of(drafts(other)["derived-pr-30"], "rejected")
+        run_thinkers(shop_config, other, [Changes(decision=True), Reviews(verdict), AdrRetro()], fresh)
+        assert sorted(drafts(other)) == ["derived-pr-31"] and fresh.count("adr.retro") == 2
+
+
+def test_a_window_without_changes_gets_one_decision(shop_config, board, monkeypatch):
+    monkeypatch.setattr(model_stubs, "CHANGES", [model_stubs.CHANGES[2]])  # only the change before every window
+    shop_config.limits["adr_max_changepoints"] = 1
+    gateway = Gateway()
+    run_thinkers(shop_config, board, [Drift(changepoints=True), Changes(), AdrRetro()], gateway)
+    decisions = gateway.calls[0]["schema"]["properties"]["decisions"]
+    assert (decisions["minItems"], decisions["maxItems"]) == (1, 1)
+    (draft,) = board.notes("adr")
+    assert draft.payload["change"] is None and draft.payload["date"] == "2025-06-30"  # the end of the window
+
+
 def test_a_rejected_draft_is_not_written_and_a_withdrawn_verdict_brings_it_back(shop_config, board):
     gateway = Gateway()
     thinkers = [Drift(changepoints=True), Changes(decision=True)]
