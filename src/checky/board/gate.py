@@ -18,19 +18,23 @@ from checky.board.store import Board
 
 MODEL_TYPES = ("llm", "decision_model")
 _PR = re.compile(r"(?<![\w/&])#(\d{1,6})\b")
-# Says that the numbers are pull requests, in any spelling, also for a list: "PRs #12, #13 and #14"
-_PR_NAMED = re.compile(r"\b(?:PRs?|pull\s+requests?)\s*(#?\d{1,6}(?:\s*(?:,|and|or|&|/|,\s*and|,\s*or)\s*#?\d{1,6})*)\b", re.IGNORECASE)
-_NUMBER = re.compile(r"\d{1,6}")
+# A label says that the numbers after it are pull requests, in any spelling, also for a list: "PRs #12, #13 and #14"
+_PR_LABEL = re.compile(r"\b(PRs?|pull\s+requests?)\s*(?=#?\d)", re.IGNORECASE)
+_LIST_ITEM = re.compile(r"\s*(#?)(\d{1,6})\b")
+_LIST_SEP = re.compile(r"\s*(,\s*and|,\s*or|,|and|or|&|/)\s*(?=#?\d)", re.IGNORECASE)
 _SHA = re.compile(r"\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b")
 _SHA_NAMED = re.compile(r"\bcommits?\s+([0-9a-f]{7,40})\b", re.IGNORECASE)  # "commit 1234567": a hash of digits only
 _TICK = re.compile(r"`([^`\n]*)`")  # every pair of back-ticks, so a short name cannot shift the pairing
 # Code citations in plain prose: a file with a line, a file path, and names that only code has
-# The file name may have several dots: "ghost.component.ts"
-_FILE_LINE = re.compile(r"(?<![\w/.-])((?:[\w.-]+/)*[\w-]+(?:\.[\w-]+)*\.[A-Za-z][A-Za-z0-9]{0,5}):(\d+)\b")
-_PATH = re.compile(r"(?<![\w/.-])((?:[\w.-]+/)+[\w-]+(?:\.[\w-]+)*\.[A-Za-z][A-Za-z0-9]{0,5})\b")
+# The file name may have several dots ("ghost.component.ts") and a long ending ("application.properties").
+# A file with a line may name a range: "Scheduler.java:10-90".
+_FILE_LINE = re.compile(r"(?<![\w/.-])((?:[\w.-]+/)*[\w-]+(?:\.[\w-]+)*\.[A-Za-z][A-Za-z0-9]{0,11}):(\d+)(?:\s*-\s*(\d+))?\b")
+# The same as a link writes it: "Scheduler.java#L10" and "Scheduler.java#L10-L90"
+_FILE_ANCHOR = re.compile(r"(?<![\w/.-])((?:[\w.-]+/)*[\w-]+(?:\.[\w-]+)*\.[A-Za-z][A-Za-z0-9]{0,11})#L(\d+)(?:\s*-\s*L?(\d+))?\b")
+_PATH = re.compile(r"(?<![\w/.-])((?:[\w.-]+/)+[\w-]+(?:\.[\w-]+)*\.[A-Za-z][A-Za-z0-9]{0,11})\b")
 # A file name without a folder, for the endings that are no product names ("Node.js" and "README.md" are left out)
 _FILE_NAME = re.compile(r"(?<![\w/.-])([A-Za-z_][\w-]*(?:\.[\w-]+)*\.(?:java|kt|scala|ts|tsx|py|go|rb|cs|cpp|xml|ya?ml|gradle"
-                        r"|properties|sql|scss))(?![\w/.-]|:\d)")
+                        r"|properties|sql|scss))(?![\w/-]|\.\w|:\d)")  # a full stop may end the sentence
 _CODE_NAME = re.compile(
     r"\b(?:[A-Z][a-z0-9]+(?:[A-Z][A-Za-z0-9]*)+"  # InvoiceMailer: a capital inside the word
     r"|[a-z][a-z0-9]*[A-Z][A-Za-z0-9]*"  # getInvoice
@@ -154,6 +158,31 @@ def _has_name(name: str, text: str) -> bool:
     return re.search(before + re.escape(name) + after, text) is not None
 
 
+def _named_pull_requests(text: str) -> list[tuple[int, int]]:
+    """Position and value of every number that a label calls a pull request.
+
+    "PR #12", "pr 12", "PR #1 and #2" and every number of "PRs 12, 13 and 14". A number without "#" goes on the
+    list only after a plural label, and after a comma only when no counted thing follows it: in
+    "PR #13013, 2 modules changed" and "PRs #12 and #13, 2 of them large" the 2 is a count.
+    """
+    found: list[tuple[int, int]] = []
+    for label in _PR_LABEL.finditer(text):
+        plural, position, separator = label.group(1).lower().endswith("s"), label.end(), ""
+        while item := _LIST_ITEM.match(text, position):
+            if found and position != label.end() and not item.group(1):
+                # a word follows, and it does not go on with the list ("and #13")
+                counted = re.match(r"\s+(?!(?:and|or)\s+#?\d)[A-Za-z]", text[item.end():]) is not None
+                if not plural or (separator == "," and counted):
+                    break
+            found.append((item.start(2), int(item.group(2))))
+            position = item.end()
+            more = _LIST_SEP.match(text, position)
+            if not more:
+                break
+            separator, position = re.sub(r"\s+", " ", more.group(1).lower()), more.end()
+    return found
+
+
 def check_references(texts: list[str], pack: Any) -> str | None:
     """Every pull request, issue, commit and back-ticked name in a model's text must be in its evidence pack, by type.
 
@@ -165,11 +194,10 @@ def check_references(texts: list[str], pack: Any) -> str | None:
     refs = pack if isinstance(pack, PackRefs) else pack_refs(pack)
     for text in texts:
         named: set[int] = set()  # positions of the numbers that a label calls pull requests
-        for match in _PR_NAMED.finditer(text):
-            for number in _NUMBER.finditer(match.group(1)):
-                named.add(match.start(1) + number.start())
-                if int(number.group()) not in refs.prs:
-                    return f"cites pull request #{number.group()}, which is not a pull request of the evidence pack"
+        for position, number in _named_pull_requests(text):
+            named.add(position)
+            if number not in refs.prs:
+                return f"cites pull request #{number}, which is not a pull request of the evidence pack"
         for match in _PR.finditer(text):
             if match.start(1) not in named and int(match.group(1)) not in refs.prs | refs.issues:
                 return f"cites #{match.group(1)}, which is no pull request or issue of the evidence pack"
@@ -185,17 +213,21 @@ def check_references(texts: list[str], pack: Any) -> str | None:
 def check_code_mentions(texts: list[str], pack: Any, names: bool = True) -> str | None:
     """Code citations in plain prose, also without back-ticks, must come from the pack.
 
-    A file with a line ("src/a.py:99") needs a place of the pack that covers the line. A file path and a
+    A file with a line ("src/a.py:99", "src/a.py#L99") needs a place of the pack that covers the line, and a
+    range ("src/a.py:10-90") one place that covers all of it. A file path and a
     file name with a code ending ("Ghost.java") must occur in the pack. With ``names`` a name that only code has (a capital inside the word, an underscore,
     "name()") must occur in the pack too.
     """
     refs = pack if isinstance(pack, PackRefs) else pack_refs(pack)
     for text in texts:
-        for path, line in _FILE_LINE.findall(text):
-            covered = any(start <= int(line) <= end for known, places in refs.spans.items()
+        for path, line, last in [*_FILE_LINE.findall(text), *_FILE_ANCHOR.findall(text)]:
+            first, final = int(line), int(last or line)
+            # one place of the pack must show the whole range, from the first to the last cited line
+            covered = any(start <= first and final <= end for known, places in refs.spans.items()
                           if known == path or known.endswith("/" + path) for start, end in places)
             if not covered:
-                return f"cites {path}:{line}, and no note of the evidence pack shows that line"
+                cited = f"{path}:{line}" + (f"-{last}" if last else "")
+                return f"cites {cited}, and no note of the evidence pack shows " + ("these lines" if last else "that line")
         for path in [*_PATH.findall(text), *_FILE_NAME.findall(text)]:
             if not _has_name(path, refs.names):
                 return f"names the file {path}, which is not in the evidence pack"
@@ -221,6 +253,21 @@ def check_model_text(texts: list[str], haystack: str) -> str | None:
             if len(name) >= 2 and name not in haystack:
                 return f"names `{name}`, which is not in the evidence pack"
     return None
+
+
+def _tree_texts(value: Any) -> list[str]:
+    """Every string under the key "text" or "title" in a tree of blocks."""
+    found: list[str] = []
+    if isinstance(value, dict):
+        for key, inner in value.items():
+            if key in ("text", "title") and isinstance(inner, str):
+                found.append(inner)
+            else:
+                found.extend(_tree_texts(inner))
+    elif isinstance(value, list):
+        for inner in value:
+            found.extend(_tree_texts(inner))
+    return found
 
 
 @dataclass
@@ -354,6 +401,8 @@ class WriteGate:
     def _check_model_note(self, note: Note, pack: list[str] | None, batch: dict[str, Note]) -> str | None:
         spec = kinds.get(note.kind)
         texts = [str(note.payload.get(f, "")) for f in spec.text_fields]
+        for name in spec.text_trees:  # the visible text of a view: every text and title of its blocks
+            texts.extend(_tree_texts(note.payload.get(name)))
         cited: list[tuple[str, str | None]] = []  # note id, quote
         for name in spec.citation_fields:
             value = note.payload.get(name)
