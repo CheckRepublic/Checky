@@ -138,7 +138,7 @@ export default async function HomePage(props: PageProps<"/">) {
             </p>
           </div>
           <div className="grid size-36 shrink-0 place-items-center rounded-full bg-brand-foreground max-sm:hidden lg:size-40">
-            <Mascot mood="calm" size={124} label="Checky" />
+            <Mascot mood="waving" size={124} label="Checky" />
           </div>
         </div>
       </section>
