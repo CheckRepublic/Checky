@@ -51,7 +51,7 @@ def find(board: Any, text: str, scope: str | None = None, as_of: str | None = No
     so no clock is read. A note that is superseded, rejected or not yet valid at ``as_of`` is left
     out, and so are questions, answers and personas.
 
-    ``board`` needs ``notes``, ``search``, ``get_many``, ``outgoing`` and ``incoming``.
+    ``board`` needs ``notes``, ``is_current``, ``search``, ``get_many``, ``outgoing`` and ``incoming``.
     """
     try:
         cutoff = upper_bound(as_of) if as_of else None

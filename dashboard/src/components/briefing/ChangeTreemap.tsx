@@ -1,5 +1,6 @@
 import { TriangleAlert } from "lucide-react";
 
+import { joinClauses, topList } from "@/lib/chartSummary";
 import { formatInt } from "@/lib/format";
 import { num, recList, str, strList } from "@/lib/payload";
 import { PERSONA_PARAM } from "@/lib/persona";
@@ -300,9 +301,19 @@ export function ChangeTreemap({ repo, facts, className }: ChangeTreemapProps) {
     tiles: placed(modules, layout.width, layout.height).map(({ cell, box }) => tile(cell, box, layout.width, layout.height)),
   }));
   const swatch = "inline-block size-3 shrink-0 rounded-[3px] ring-inset";
+  // What Checky reads of the map: where most changes landed, how many modules changed, the largest
+  // modules, and the ones with news. From the modules, not from the tiles: a small module has no tile.
+  const changedModules = modules.filter((entry) => entry.changes > 0);
+  const warned = modules.filter((entry) => newsOf(entry).some((item) => item.warn)).map((entry) => entry.module);
+  const data = joinClauses([
+    changedModules.length > 0 ? `most merged changes ${since}: ${topList(changedModules.map((entry) => ({ name: entry.module, value: entry.changes })), 4)}` : `no merged changes ${since}`,
+    `${changedModules.length} of ${plural(modules.length, "module")} changed`,
+    `largest by lines of code: ${topList(modules.map((entry) => ({ name: entry.module, value: entry.loc })), 3)}`,
+    warned.length > 0 ? `new rule break or change of structure in ${warned.slice(0, 4).join(", ")}${warned.length > 4 ? ` and ${warned.length - 4} more` : ""}` : "",
+  ]);
 
   return (
-    <section data-checky-target="landed" className={frame}>
+    <section data-checky-target="landed" data-checky-data={data} className={frame}>
       <header className="flex min-w-0 flex-col gap-0.5">
         {title}
         <p className="text-sm text-muted-foreground">

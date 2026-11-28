@@ -16,7 +16,7 @@ import { getManifest, listRepos } from "@/lib/board";
 import { formatCost, formatDateTime, formatInt, headSnapshot, shortCommit } from "@/lib/format";
 import { idleReason } from "@/lib/idle";
 import { replayRuns, roundSums, thinkerStates } from "@/lib/pipeline";
-import { roundRunning } from "@/lib/runNow";
+import { lastCommand, roundRunning } from "@/lib/runNow";
 import { canReview, currentViewer } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Runs and cost" };
@@ -159,7 +159,7 @@ export default async function RunsPage(props: PageProps<"/[repo]/runs">) {
         </Panel>
       ) : null}
 
-      {admin ? <RebuildPanel repo={repo} name={manifest.display_name} spent={usage.cost_usd} backups={manifest.backups} /> : null}
+      {admin ? <RebuildPanel repo={repo} name={manifest.display_name} spent={usage.cost_usd} backups={manifest.backups} last={lastCommand(repo)} /> : null}
     </PageGrid>
   );
 }
