@@ -1,7 +1,7 @@
 # 0097. Module map with Cytoscape and a fixed ELK layout
 
 ## Status
-Accepted
+Superseded by 0307
 
 ## Date
 2026-11-28
