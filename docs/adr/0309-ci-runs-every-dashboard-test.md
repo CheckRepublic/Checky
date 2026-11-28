@@ -20,8 +20,8 @@ A deploy is a manual run of CI on `main` (0304), and its job `deploy` needs the 
 CI does not run cannot stop a deploy. A change that breaks the start page (`src/lib/today.ts`), the verdict
 ledger, the findings list or triage could be deployed with every check green.
 
-Main already has the script `test:ask`, for the unit suite `scripts/ask.test.mjs` (0299). The regression test
-needs another name.
+The script `test:ask` already runs the unit suite `scripts/ask.test.mjs` (0299), so the regression test needs
+another name.
 
 ## Decision
 
