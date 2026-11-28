@@ -31,6 +31,8 @@ COPY --from=web /app/dashboard/package.json /app/dashboard/next.config.ts /app/d
 COPY --from=web /app/dashboard/.next /app/dashboard/.next
 COPY --from=web /app/dashboard/node_modules /app/dashboard/node_modules
 COPY --from=web /app/dashboard/public /app/dashboard/public
+# The login page reads two font files at start, because nothing behind the login reaches it.
+COPY --from=web /app/dashboard/src/fonts /app/dashboard/src/fonts
 
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
