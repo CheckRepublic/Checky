@@ -1335,9 +1335,12 @@ def test_the_manifest_states_the_cap_of_the_runs_behind_the_current_findings(sho
     def go(config, *thinkers, only=None):
         return Runner(config, board, gateway=FakeGateway(), thinkers=list(thinkers), only=only, log=lambda _m: None).run()
 
+    def smallest():
+        return detector_limits(board).get("max_candidates_per_detector")
+
     finder = Finder()
     assert [r["status"] for r in go(capped(2), FeedPersona(), finder)] == ["done"] * 3
-    assert detector_limits(board) == {"max_candidates_per_detector": 2}
+    assert smallest() == 2
     # an invocation that runs only a feeder, with another cap in the configuration, changes nothing
     class OtherFeed(FeedPersona):
         id = "t.feed2"
@@ -1347,21 +1350,44 @@ def test_the_manifest_states_the_cap_of_the_runs_behind_the_current_findings(sho
             return
 
     assert [r["thinker"] for r in go(capped(100), FeedPersona(), OtherFeed(), finder, only={"t.feed", "t.feed2"})] == ["t.feed2"]
-    assert detector_limits(board) == {"max_candidates_per_detector": 2}
+    assert smallest() == 2
     # the detector runs again with the larger cap and finds more: the manifest follows these runs
     finder.count = 3
     assert {r["thinker"] for r in go(capped(100), FeedPersona(), OtherFeed(), finder)} == {"t.finder"}
-    assert detector_limits(board) == {"max_candidates_per_detector": 100}
+    assert smallest() == 100
     # the cap goes back to 2: the first runs are selected again, and the manifest states their cap
     finder.count = 2
     assert go(capped(2), FeedPersona(), OtherFeed(), finder) == []
-    assert len(board.notes("finding.candidate")) == 4 and detector_limits(board) == {"max_candidates_per_detector": 2}
+    assert len(board.notes("finding.candidate")) == 4 and smallest() == 2
     # a board of an older version has no cap per run: the cap of its findings is not known
     board.set_meta("limits", {"max_candidates_per_detector": 40})
-    assert detector_limits(board) == {}
+    assert smallest() is None
     # an invocation that leaves the detectors out changes nothing about that
     assert go(capped(2), FeedPersona(), OtherFeed(), finder, only={"t.feed", "t.feed2"}) == []
-    assert detector_limits(board) == {}
+    assert smallest() is None
     # an invocation that skips the detectors for an unchanged input states their cap: the cap is part of the input
     assert go(capped(2), FeedPersona(), OtherFeed(), finder) == []
-    assert detector_limits(board) == {"max_candidates_per_detector": 2}
+    assert smallest() == 2
+    # the cap of each detector at each snapshot is stated too (docs/adr/0246): a detector that ran with a larger
+    # cap does not make the others look complete
+    class Other(Finder):
+        id = "t.finder2"
+
+        def run(self, ctx):
+            persona = ctx.inputs("persona")[0]
+            for index in range(min(2, ctx.repo.limit("max_candidates_per_detector", 40))):
+                ctx.emit(ctx.note("finding.candidate", f"Other {index}", [subject("repo", ctx.repo.name)],
+                                  {"detector": "u", "category": "architecture", "title": f"Other {index}"},
+                                  finding_key=f"u:{index}"), sources=[persona])
+
+    other = Other()
+    go(capped(2), FeedPersona(), OtherFeed(), finder, other)
+    finder.count = 3
+    go(capped(100), FeedPersona(), OtherFeed(), finder, other, only={"t.feed", "t.finder"})
+    limits = detector_limits(board)
+    assert limits["max_candidates_per_detector"] == 2
+    assert {tuple(sorted(caps.items())) for caps in limits["by_frame"].values()} == {(("t", 100), ("u", 2))}
+    board.set_meta("limits", {})
+    assert {tuple(sorted(caps.items())) for caps in detector_limits(board)["by_frame"].values()} == {
+        (("t", None), ("u", None))}
+
