@@ -134,7 +134,7 @@ class RepoConfig(BaseModel):
 
     def language_of(self, path: str) -> str | None:
         suffix = path.rsplit(".", 1)[-1].lower() if "." in path else ""
-        language = {"java": "java", "ts": "typescript", "tsx": "typescript"}.get(suffix)
+        language = {"java": "java", "ts": "typescript", "tsx": "typescript", "go": "go", "php": "php"}.get(suffix)
         return language if language in self.languages else None
 
 

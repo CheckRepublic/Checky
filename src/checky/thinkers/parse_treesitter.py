@@ -1,13 +1,14 @@
 """parse.treesitter: imports, types and functions of every source file of a snapshot.
 
-Reads production and test files of the configured languages (Java, TypeScript). Generated
+Reads production and test files of the configured languages (Java, TypeScript, Go, PHP). Generated
 and other files are skipped. Everything comes from tree-sitter queries, so the tree is
 walked in C and Python only sees the captured nodes.
 
 Numbers, as this thinker defines them:
 - loc: lines that are not blank (comments count).
 - complexity of a function: 1 + decision points inside it (if, loops, catch, ternary, case,
-  ``&&``, ``||``, and ``??`` in TypeScript). A decision point belongs to the innermost function.
+  ``&&``, ``||``, and ``??`` in TypeScript and PHP; in Go a case of a switch or a select; in PHP also
+  ``elseif``, an arm of ``match``, ``and``, ``or``). A decision point belongs to the innermost function.
 - complexity of a file: number of functions + all decision points in the file.
 - line of an import: the line where the statement starts. A Java import that is split across
   lines also carries ``lines``, the line of each name segment, so the resolver can cite the
@@ -32,7 +33,9 @@ import os
 import re
 from typing import Any
 
+import tree_sitter_go
 import tree_sitter_java
+import tree_sitter_php
 import tree_sitter_typescript
 from tree_sitter import Language, Parser, Query, QueryCursor
 
@@ -90,10 +93,52 @@ TYPESCRIPT_QUERY = """
 (binary_expression operator: ["&&" "||" "??"]) @decision
 """
 
+GO_QUERY = """
+(package_clause (package_identifier) @package)
+(import_spec) @import
+(type_spec name: (type_identifier) @type)
+[(function_declaration name: (identifier) @function)
+ (method_declaration name: (field_identifier) @function)]
+[(if_statement) (for_statement) (expression_case) (type_case) (communication_case)] @decision
+(binary_expression operator: ["&&" "||"]) @decision
+(source_file [(const_declaration (const_spec name: (identifier) @name))
+              (var_declaration (var_spec name: (identifier) @name))
+              (function_declaration name: (identifier) @name)
+              (type_declaration (type_spec name: (type_identifier) @name))])
+(selector_expression operand: (identifier) field: (field_identifier)) @qualified
+(qualified_type) @qualified
+(type_identifier) @ref
+(call_expression function: (identifier) @ref)
+"""
+
+PHP_QUERY = """
+(namespace_definition name: (namespace_name) @package)
+(namespace_use_declaration) @import
+[(class_declaration name: (name) @type)
+ (interface_declaration name: (name) @type)
+ (trait_declaration name: (name) @type)
+ (enum_declaration name: (name) @type)]
+[(function_definition name: (name) @function)
+ (method_declaration name: (name) @function)]
+[(if_statement) (else_if_clause) (for_statement) (foreach_statement) (while_statement) (do_statement)
+ (catch_clause) (conditional_expression) (case_statement) (match_conditional_expression)] @decision
+(binary_expression operator: ["&&" "||" "and" "or" "??"]) @decision
+[(named_type (name) @ref)
+ (base_clause (name) @ref)
+ (class_interface_clause (name) @ref)
+ (use_declaration (name) @ref)
+ (attribute (name) @ref)
+ (object_creation_expression (name) @ref)
+ (scoped_call_expression scope: (name) @ref)
+ (class_constant_access_expression . (name) @ref)
+ (scoped_property_access_expression scope: (name) @ref)]
+(qualified_name) @qualified
+"""
+
 TYPE_KINDS = {
     "class_declaration": "class", "abstract_class_declaration": "class", "interface_declaration": "interface",
     "enum_declaration": "enum", "record_declaration": "record", "annotation_type_declaration": "annotation",
-    "type_alias_declaration": "type",
+    "type_alias_declaration": "type", "trait_declaration": "trait", "type_spec": "type",
 }
 
 _WORD = re.compile(r"[A-Za-z_$][A-Za-z0-9_$]*")
@@ -104,13 +149,17 @@ _WORKER_GIT: GitRepo | None = None
 
 def grammar_of(path: str) -> str | None:
     suffix = path.rsplit(".", 1)[-1].lower()
-    return {"java": "java", "ts": "typescript", "tsx": "tsx"}.get(suffix)
+    return {"java": "java", "ts": "typescript", "tsx": "tsx", "go": "go", "php": "php"}.get(suffix)
 
 
 def _engine(grammar: str) -> tuple[Parser, QueryCursor]:
     if grammar not in _ENGINES:
         if grammar == "java":
             language, source = Language(tree_sitter_java.language()), JAVA_QUERY
+        elif grammar == "go":
+            language, source = Language(tree_sitter_go.language()), GO_QUERY
+        elif grammar == "php":
+            language, source = Language(tree_sitter_php.language_php()), PHP_QUERY
         elif grammar == "tsx":
             language, source = Language(tree_sitter_typescript.language_tsx()), TYPESCRIPT_QUERY
         else:
@@ -174,6 +223,10 @@ def parse_source(grammar: str, data: bytes) -> dict[str, Any]:
                 refs[name] = row
         if not tree.root_node.has_error:  # a syntax error may hide a use
             _mark_comment_only(imports, refs, captures.get("comment", []), data, captures.get("import", []))
+    elif grammar == "go":
+        return _go_symbols(captures, data, types, functions, len(decisions), tree.root_node.has_error)
+    elif grammar == "php":
+        package, imports, refs = _php_names(captures)
     else:
         for kind in ("import", "export", "dynamic"):
             for node in captures.get(kind, []):
@@ -191,6 +244,82 @@ def parse_source(grammar: str, data: bytes) -> dict[str, Any]:
         "refs": [{"name": name, "line": refs[name]} for name in sorted(refs)],
         "syntax_error": tree.root_node.has_error,
     }
+
+
+def _text(node: Any) -> str:
+    return node.text.decode("utf-8", "replace")
+
+
+def _go_symbols(captures: dict[str, list[Any]], data: bytes, types: list[dict[str, Any]],
+                functions: list[dict[str, Any]], decisions: int, broken: bool) -> dict[str, Any]:
+    """The symbols of a Go file. An import names a package, which is a folder, so the resolver needs more
+    than the import to find a file: ``names`` are the names the file declares for its package, and ``refs``
+    are the names it uses, "alias.Name" for a name of an imported package and "Name" for one of its own."""
+    package = _text(captures["package"][0]) if captures.get("package") else ""
+    imports = []
+    for spec in captures.get("import", []):
+        alias = spec.child_by_field_name("name")
+        imports.append({"name": _text(spec.child_by_field_name("path")).strip('"`'), "line": spec.start_point[0] + 1,
+                        "static": False, "wildcard": False, "alias": _text(alias) if alias is not None else None})
+    refs: dict[str, int] = {}
+    for kind in ("qualified", "ref"):
+        for node in captures.get(kind, []):
+            if kind == "ref" and node.parent.type == "qualified_type":
+                continue  # the type of "pkg.Type" is no name of this package
+            name = "".join(_text(node).split())
+            row = node.start_point[0] + 1
+            if name not in refs or row < refs[name]:
+                refs[name] = row
+    return {
+        "package": package,
+        "loc": sum(1 for row in data.splitlines() if row.strip()),
+        "complexity": len(functions) + decisions,
+        "imports": sorted(imports, key=lambda i: (i["line"], i["name"])),
+        "types": types,
+        "functions": functions,
+        "refs": [{"name": name, "line": refs[name]} for name in sorted(refs)],
+        "names": sorted({_text(node) for node in captures.get("name", [])}),
+        "syntax_error": broken,
+    }
+
+
+def _php_names(captures: dict[str, list[Any]]) -> tuple[str, list[dict[str, Any]], dict[str, int]]:
+    """Namespace, imports and refs of a PHP file, with "." in place of the backslash, so that a PHP name
+    reads like a Java one for the resolver. A name written in full in code is an import of its own.
+    shortcut: `use function` and `use const` are left out, and require and include are not read.
+    Upgrade when a repository without namespaces shows too few edges."""
+    dotted = lambda node: ".".join(part for part in "".join(_text(node).split()).split("\\") if part)  # noqa: E731
+    package = dotted(captures["package"][0]) if captures.get("package") else ""
+    imports: list[dict[str, Any]] = []
+    inside: list[tuple[int, int]] = []
+    for use in captures.get("import", []):
+        inside.append((use.start_byte, use.end_byte))
+        if any(child.type in ("function", "const") for child in use.children):
+            continue
+        prefix = next((dotted(c) for c in use.named_children if c.type == "namespace_name"), "")
+        clauses = [c for c in use.named_children if c.type == "namespace_use_clause"]
+        for group in (c for c in use.named_children if c.type == "namespace_use_group"):
+            clauses += [c for c in group.named_children if c.type == "namespace_use_clause"]
+        for clause in clauses:
+            if any(child.type in ("function", "const") for child in clause.children):
+                continue
+            name = dotted(clause.named_children[0])
+            imports.append({"name": f"{prefix}.{name}" if prefix else name, "line": clause.start_point[0] + 1,
+                            "static": False, "wildcard": False})
+    for node in captures.get("qualified", []):
+        if any(start <= node.start_byte < end for start, end in inside):
+            continue
+        absolute = _text(node).lstrip().startswith("\\")
+        name = dotted(node)
+        # shortcut: a relative name counts from the namespace, not from an alias of a use clause
+        imports.append({"name": name if absolute or not package else f"{package}.{name}",
+                        "line": node.start_point[0] + 1, "static": False, "wildcard": False})
+    refs: dict[str, int] = {}
+    for node in captures.get("ref", []):
+        name, row = _text(node), node.start_point[0] + 1
+        if name[:1].isupper() and (name not in refs or row < refs[name]):
+            refs[name] = row
+    return package, imports, refs
 
 
 def _mark_comment_only(imports: list[dict[str, Any]], refs: dict[str, int], comments: list[Any], data: bytes,
@@ -303,7 +432,7 @@ def parse_blobs(git: GitRepo, todo: list[tuple[str, str]]) -> None:
 
 class ParseTreesitter(Thinker):
     id = "parse.treesitter"
-    version = "1.1.0"
+    version = "1.2.0"  # 1.2: Go and PHP. 1.1: an import that only a comment uses
     type = "deterministic"
     level = 1
     stage = 1
