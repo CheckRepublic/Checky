@@ -72,12 +72,12 @@ def test_files_above_the_size_limit_are_skipped(shop, tmp_path):
 def test_tokens_drop_comments_and_imports_and_keep_line_numbers():
     text = ("package a.b;\n\nimport a.b.C;\n// a comment with \"quotes\"\n/* a block\n   comment */\n"
             "class X {\n    String s = \"// no comment\"; // trailing\n}\n")
-    tokens, starts, lines = tokenize(text, "java")
+    tokens, starts, lines, _ = tokenize(text, "java")
     assert list(lines) == [7, 8, 9] and list(starts) == [0, 3, 8]
     assert len(tokens) == 9  # class X { / String s = "..." ; / }
-    again, _, _ = tokenize("class X {\nString s = \"// no comment\";\n}\n", "java")
+    again, _, _, _ = tokenize("class X {\nString s = \"// no comment\";\n}\n", "java")
     assert list(again) == list(tokens)
-    typescript, _, ts_lines = tokenize("import { A,\n  B } from './a';\nexport * from './b';\nexport const c = 'x';\n",
+    typescript, _, ts_lines, _ = tokenize("import { A,\n  B } from './a';\nexport * from './b';\nexport const c = 'x';\n",
                                        "typescript")
     assert list(ts_lines) == [4] and len(typescript) == 6
 
@@ -109,3 +109,31 @@ def test_a_block_copied_many_times_costs_one_pair_per_file():
     pairs = {run[:2] for run in runs}
     assert len(pairs) == 11 and {b for _a, b in pairs} == set(range(1, 12))  # every file is paired once, not 66 times
     assert common_runs(files, 60) == runs
+
+
+def test_maximal_operators_distinguish_increment_on_different_operands():
+    a = as_file("A.java", "".join(f"v{i} = a++ + b;\n" for i in range(20)))
+    b = as_file("B.java", "".join(f"v{i} = a + ++b;\n" for i in range(20)))
+    assert common_runs([a, b], 120) == []
+
+
+def test_java_and_typescript_operators_and_literals_are_single_tokens():
+    for language, words in (
+        ("java", ['++', '--', '+=', '==', '!=', '<=', '>=', '&&', '||', '->', '::', '>>', '<<', '>>>=', '...',
+                  '1.20e-5F', '0x1.fp+2', '0b01_01L', '"// text"', r"'\n'"]),
+        ("typescript", ['=>', '===', '!==', '??=', '**=', '?.', '||=', '...', '.25e+2', '0o755n',
+                        '0x10n', '1_000n', '"/* text */"', "'x'"]),
+    ):
+        assert len(tokenize(" ".join(words), language)[0]) == len(words)
+    assert len(tokenize("a/**/b", "java")[0]) == 2
+
+
+def test_multiline_literals_preserve_end_lines_for_a_duplicate_run():
+    for language, quote in (("java", '"' * 3), ("typescript", chr(96))):
+        literal = f"{quote}\nimport a.b.C;\n// literal content\n{quote}"
+        a = as_file("a", f"A = {literal};\n", language)
+        b = as_file("b", f"B = {literal};\n", language)
+        tokens, _, _, spans = tokenize(literal, language)
+        assert len(tokens) == 1 and spans == {0: (1, 4)}
+        (_, _, count, a_start, a_end, b_start, b_end, whole), = common_runs([a, b], 3)
+        assert (count, a_start, a_end, b_start, b_end, whole) == (3, 1, 4, 1, 4, False)

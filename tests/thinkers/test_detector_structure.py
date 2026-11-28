@@ -158,3 +158,16 @@ def test_file_hub(shop_config, tmp_path):
     assert p["locations"][0] == {"path": "m/hub.java", "start": 4, "end": 8, "role": "hub.java uses 5 files of the repo"}
     assert found["hub:m/hub.java"].subject == [subject("file", "m/hub.java"), subject("module", "m")]
     board.close()
+
+
+def test_unmapped_file_cycles_keep_their_locations_and_other_findings(shop_config, tmp_path):
+    paths = [f"loose/F{i}.java" for i in range(8)]
+    files = {path: None for path in paths} | {"a/A.java": "a", "b/B.java": "b"}
+    edges = [(path, paths[(i + 1) % 8], 2, 0) for i, path in enumerate(paths)]
+    edges += [(paths[1], paths[0], 4, 0), ("a/A.java", "b/B.java", 3, 0), ("b/B.java", "a/A.java", 4, 0)]
+    board, runner, _ = synthetic(shop_config, tmp_path, files, edges)
+    large = findings(board, runner, "head", "cycle.file")["cycle.file:loose|6-20"].payload
+    assert large["modules"] == [] and "F0.java and F1.java" in large["title"]
+    assert large["locations"][0]["path"] == paths[0]
+    assert "cycle.module:a|b" in findings(board, runner, "head", "cycle.module")
+    board.close()
