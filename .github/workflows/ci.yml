@@ -25,7 +25,6 @@ jobs:
 
   dashboard:
     runs-on: ubuntu-latest
-    if: ${{ hashFiles('dashboard/package.json') != '' }}
     defaults:
       run:
         working-directory: dashboard
