@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Refines 0055 and 0177.
+Refined by 0246. Accepted. Refines 0055 and 0177.
 
 ## Date
 

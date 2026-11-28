@@ -1391,3 +1391,16 @@ def test_the_manifest_states_the_cap_of_the_runs_behind_the_current_findings(sho
     assert {tuple(sorted(caps.items())) for caps in detector_limits(board)["by_frame"].values()} == {
         (("t", None), ("u", None))}
 
+
+
+def test_the_manifest_names_the_thinkers_that_never_ran_and_the_input_they_lack(shop_config, board):
+    """docs/adr/0246: a thinker without input is listed with the needed kind no note has and its writers."""
+    from checky.export import idle_thinkers
+
+    board.set_meta("thinkers", ["ask.cli", "detector.rules", "feed.config", "relate.adr"])
+    idle = {entry["thinker"]: entry for entry in idle_thinkers(board, {"code.dependency_graph": 3})}
+    assert "ask.cli" not in idle and set(idle) == {"detector.rules", "feed.config", "relate.adr"}
+    assert idle["detector.rules"]["missing"] == [{"kind": "rule", "writers": [{"thinker": "feed.config", "ran": False}]}]
+    adr_writers = {w["thinker"] for w in idle["relate.adr"]["missing"][0]["writers"]}
+    assert idle["relate.adr"]["missing"][0]["kind"] == "adr" and {"adr.retro", "feed.docs"} <= adr_writers
+    assert idle["feed.config"]["missing"] == []  # a thinker that needs nothing and never ran yet

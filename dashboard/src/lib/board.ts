@@ -233,6 +233,7 @@ async function loadManifest(repo: string): Promise<Manifest | null> {
     default_ref: asString(data.default_ref),
     detector_cap: isRecord(data.limits) && typeof data.limits.max_candidates_per_detector === "number" ? data.limits.max_candidates_per_detector : null,
     detector_caps: isRecord(data.limits) && isRecord(data.limits.by_frame) ? detectorCaps(data.limits.by_frame) : null,
+    idle: asArray(data.idle).filter(isRecord) as unknown as Manifest["idle"],
     generated_at: asString(data.generated_at),
     // Views switch between key snapshots and pairs. Light ones (key false) carry only metrics and
     // drift, so they are listed apart for charts over time.
