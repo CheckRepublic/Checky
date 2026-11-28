@@ -193,12 +193,11 @@ def history() -> list[dict]:
 
 def github_cache() -> dict[str, list[dict]]:
     pulls = []
-    for number, commit in enumerate(history(), start=1):
+    for position, commit in enumerate(history()):
         subject = commit["msg"].splitlines()[0]
-        if f"(#{number})" not in subject:
-            continue
-        body = "\n".join(commit["msg"].splitlines()[2:])
-        pulls.append({"number": number, "title": subject.rsplit(" (#", 1)[0], "body": body,
+        number = int(subject.rsplit("(#", 1)[1].rstrip(")"))
+        body = "\n".join(line for line in commit["msg"].splitlines()[2:] if not line.startswith("Co-authored-by"))
+        pulls.append({"number": number, "position": position, "title": subject.rsplit(" (#", 1)[0], "body": body,
                       "author": AUTHORS[commit["author"]][0].split()[0].lower(), "author_type": "User", "labels": [],
                       "state": "closed", "created_at": commit["date"] + "Z", "closed_at": commit["date"] + "Z",
                       "merged_at": commit["date"] + "Z", "url": f"https://github.com/example/shop/pull/{number}"})
@@ -238,8 +237,8 @@ def build_fixture(target: Path) -> Path:
     cache = target / "github-cache"
     cache.mkdir(parents=True, exist_ok=True)
     data = github_cache()
-    for number_index, pull in enumerate(data["pulls"]):
-        pull["merge_commit_sha"] = shas[pull["number"] - 1] if pull["number"] - 1 < len(shas) else shas[number_index]
+    for pull in data["pulls"]:
+        pull["merge_commit_sha"] = shas[pull.pop("position")]
     for name, rows in data.items():
         (cache / f"{name}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
     (cache / "runs.jsonl").write_text("".join(

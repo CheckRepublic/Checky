@@ -33,7 +33,7 @@ class Adr(Payload):
 register(
     KindSpec(
         "adr", (0, 3), "decision", Adr, 3, "An architecture decision, documented or derived.",
-        text_fields=("title", "context", "decision", "consequences"),
+        text_fields=("title", "context", "decision", "consequences"), citation_fields=("sources",),
     )
 )
 
@@ -133,4 +133,9 @@ class DriftVerdict(Payload):
     model: str = ""
 
 
-register(KindSpec("drift.verdict", (3,), "state", DriftVerdict, 3, "How one drift item relates to the goal."))
+register(
+    KindSpec(
+        "drift.verdict", (3,), "state", DriftVerdict, 3, "How one drift item relates to the goal.",
+        citation_fields=("basis",),
+    )
+)

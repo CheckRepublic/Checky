@@ -61,8 +61,7 @@ def export_cmd(repo: str, board: Path | None = None, results: Path | None = None
     """Write results/<repo>/ from an existing board."""
     cfg = load_repo(repo)
     store = Board(board or board_path(cfg.name))
-    runner = Runner(cfg, store, gateway=build_gateway("off"), log=lambda _m: None)
-    typer.echo(f"exported to {export_board(cfg, store, runner.frames, results)}")
+    typer.echo(f"exported to {export_board(cfg, store, None, results)}")  # frames as the runs recorded them
     store.close()
 
 

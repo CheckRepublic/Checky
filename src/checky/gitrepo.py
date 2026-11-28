@@ -110,7 +110,10 @@ class GitRepo:
         """Commits reachable from ``ref`` (or ``until_commit``), newest first, without merges, with numstat."""
         sep, end = "\x1f", "\x1e"
         fmt = sep.join(["%H", "%P", "%an", "%ae", "%at", "%s", "%b"]) + end
-        args = ["git", "-C", str(self.path), "log", "--no-merges", "--numstat", f"--format={end}{fmt}"]
+        # quotePath off: paths as they are in the tree, also with non-ASCII characters.
+        # no-renames: a rename is a delete plus an add, so no "{old => new}" text has to be parsed.
+        args = ["git", "-C", str(self.path), "-c", "core.quotePath=false", "log", "--no-merges", "--no-renames",
+                "--numstat", f"--format={end}{fmt}"]
         if since:
             args.append(f"--since={since}T00:00:00Z")
         args.append(until_commit or ref)
@@ -134,7 +137,7 @@ class GitRepo:
                     continue
                 added = int(parts[0]) if parts[0].isdigit() else 0
                 deleted = int(parts[1]) if parts[1].isdigit() else 0
-                entry.files.append((_rename_target(parts[2]), added, deleted))
+                entry.files.append((parts[2], added, deleted))
             yield entry
 
     def close(self) -> None:
@@ -143,14 +146,3 @@ class GitRepo:
             self._cat.wait(timeout=10)
         self._cat = None
 
-
-def _rename_target(path: str) -> str:
-    """numstat prints renames as "a/{old => new}/b" or "old => new". Return the new path."""
-    if " => " not in path:
-        return path
-    if "{" in path and "}" in path:
-        head, rest = path.split("{", 1)
-        middle, tail = rest.split("}", 1)
-        new = middle.split(" => ", 1)[1]
-        return (head + new + tail).replace("//", "/")
-    return path.split(" => ", 1)[1]

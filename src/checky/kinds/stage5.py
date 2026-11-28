@@ -57,6 +57,6 @@ class Topic(Payload):
 register(
     KindSpec(
         "topic", (4,), "state", Topic, 5, "Several insights under one heading.",
-        text_fields=("title", "description"),
+        text_fields=("title", "description"), citation_fields=("members",),
     )
 )

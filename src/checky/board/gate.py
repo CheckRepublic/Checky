@@ -50,7 +50,7 @@ def check_model_text(texts: list[str], haystack: str) -> str | None:
     """Every PR number, commit and back-ticked name in a model's text must occur in its evidence pack."""
     for text in texts:
         for number in _PR.findall(text):
-            if not any(m in haystack for m in (f"#{number}", f"number:{number}", f"pr:{number}")):
+            if not re.search(rf"(?:#|number:|pr:){number}(?!\d)", haystack):
                 return f"cites pull request #{number}, which is not in the evidence pack"
         for sha in _SHA.findall(text):
             if sha not in haystack:
@@ -89,6 +89,7 @@ class WriteGate:
         packs = packs or {}
         batch: dict[str, Note] = {}
         for note in notes:
+            note.frame = frame_key
             reason = self.check_note(note, thinker_type, thinker_level)
             if reason is None and thinker_type in MODEL_TYPES:
                 reason = self._check_model_note(note, packs.get(note.id), batch)
@@ -110,17 +111,21 @@ class WriteGate:
                 continue
             good_relations.append(rel)
 
-        # from E1 on a note must say what it was derived from
-        derived = {rel.src for rel in good_relations if rel.type == "derived_from"}
-        for note_id in list(batch):
-            if batch[note_id].level >= 1 and note_id not in derived:
+        # From E1 on a note must say what it was derived from. A source that was refused in this
+        # batch does not count, so repeat until nothing changes.
+        while True:
+            good_relations = [
+                rel
+                for rel in good_relations
+                if (rel.src in batch or self.board.has(rel.src)) and (rel.dst in batch or self.board.has(rel.dst))
+            ]
+            derived = {rel.src for rel in good_relations if rel.type == "derived_from"}
+            orphans = [i for i in batch if batch[i].level >= 1 and i not in derived]
+            if not orphans:
+                break
+            for note_id in orphans:
                 note = batch.pop(note_id)
                 result.rejected.append(Rejection("note", "no derived_from relation", note.kind, note.summary[:200]))
-        good_relations = [
-            rel
-            for rel in good_relations
-            if (rel.src in batch or self.board.has(rel.src)) and (rel.dst in batch or self.board.has(rel.dst))
-        ]
 
         for note in batch.values():
             if note.attachment is not None:
@@ -168,19 +173,25 @@ class WriteGate:
 
     def _check_model_note(self, note: Note, pack: list[str] | None, batch: dict[str, Note]) -> str | None:
         spec = kinds.get(note.kind)
-        evidence = note.payload.get("evidence") if isinstance(note.payload.get("evidence"), list) else []
         texts = [str(note.payload.get(f, "")) for f in spec.text_fields]
-        if not texts and not evidence:
+        cited: list[tuple[str, str | None]] = []  # note id, quote
+        for name in spec.citation_fields:
+            value = note.payload.get(name)
+            for item in value if isinstance(value, list) else [value] if value else []:
+                if isinstance(item, dict):
+                    cited.append((str(item.get("note")), item.get("quote")))
+                else:
+                    cited.append((str(item), None))
+        if not texts and not cited:
             return None
         if pack is None:
             return "model output without an evidence pack"
         pack_notes = {n.id: n for n in self.board.get_many(pack)}
         pack_notes.update({i: batch[i] for i in pack if i in batch})
-        for item in evidence:
-            target = pack_notes.get(item.get("note"))
+        for note_id, quote in cited:
+            target = pack_notes.get(note_id)
             if target is None:
-                return f"evidence {item.get('note')} is not in the evidence pack"
-            quote = item.get("quote")
+                return f"cited note {note_id} is not in the evidence pack"
             if quote and quote not in note_text(target):
                 return f"quote is not in note {target.id} word for word"
         haystack = "\n".join(note_text(n) for n in pack_notes.values())

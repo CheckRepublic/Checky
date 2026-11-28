@@ -62,7 +62,7 @@ class ModulePattern(BaseModel):
 class RepoConfig(BaseModel):
     model_config = ConfigDict(extra="allow")
 
-    name: str
+    name: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")  # also a folder name under results/
     display_name: str = ""
     path: str  # may use ${CHECKY_REPOS}
     github: str | None = None  # "owner/name"

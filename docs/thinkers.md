@@ -73,8 +73,11 @@ at it. `pair`: once per pair of snapshots (`t0..head`), sees both snapshots, the
 - A `finding.candidate` needs a `finding_key`: `<detector>:<subject refs sorted and joined with |>`.
 - Ids are content hashes. The same input must give the same notes: sort everything, no clocks, no random numbers.
 - Large structures are one note with an `attachment`, not one note per element.
-- A view shows the current notes: the output of the last completed run per thinker and frame, plus every event.
-  A thinker that works item by item re-emits or keeps (`ctx.keep`) what is still valid, otherwise it drops out.
+- A view shows the current notes: the output of the selected run per thinker and frame. That is the last
+  completed run, or an earlier one whose input set came back. A thinker that works item by item re-emits or
+  keeps (`ctx.keep`) what is still valid, otherwise it drops out. Relations follow the same rule: reads see
+  only relations a current run stated.
+- The frame is part of the note id: the same statement about two snapshots is two notes.
 - The kinds a thinker reads and writes must not form a cycle. `uv run checky catalog` checks this.
 
 ## Subjects

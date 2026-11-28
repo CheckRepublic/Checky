@@ -40,6 +40,11 @@ class ModelGateway:
 
     mode = "off"
 
+    def identity(self) -> str:
+        """What answers depend on besides the input: the mode and the models. Part of the input-set
+        hash of model thinkers, so a switch from fake to live, or to another model, causes a new run."""
+        return self.mode
+
     def claude(
         self,
         *,

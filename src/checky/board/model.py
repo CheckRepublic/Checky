@@ -70,7 +70,10 @@ class Note:
     attachment_hash: str | None = None
 
     def compute_id(self) -> str:
-        """Content hash of kind, subject, time and content. Same input, same id."""
+        """Content hash of kind, subject, time, content and frame. Same input, same id.
+
+        The frame is part of the id, so the same statement about two snapshots is two notes.
+        """
         if self.attachment is not None and self.attachment_hash is None:
             self.attachment_hash = content_hash(self.attachment, 32)
         self.id = "n_" + content_hash(
@@ -83,6 +86,7 @@ class Note:
                 "locator": self.locator,
                 "finding_key": self.finding_key,
                 "attachment": self.attachment_hash,
+                "frame": self.frame,
             }
         )
         return self.id
@@ -167,5 +171,15 @@ class Frame:
             "date": self.date,
             "commit_from": self.commit_from,
             "date_from": self.date_from,
+            "label_from": self.label_from,
+            "label_to": self.label_to,
             "key_frame": self.key_frame,
         }
+
+    @classmethod
+    def from_json(cls, data: dict[str, Any]) -> Frame:
+        """A frame as a run recorded it. The export reads frames from the board, not from the clone."""
+        return cls(type=data["type"], key=data["key"], label=data.get("label") or data["key"],
+                   commit=data.get("commit"), date=data.get("date"), commit_from=data.get("commit_from"),
+                   date_from=data.get("date_from"), label_from=data.get("label_from"),
+                   label_to=data.get("label_to"), key_frame=data.get("key_frame", True))

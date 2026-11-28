@@ -31,8 +31,13 @@ def test_note_id_is_a_content_hash(board):
     a, b = persona_note(), persona_note()
     result = submit(board, [a])
     assert [n.id for n in result.accepted] == [a.id]
+    b.frame = "repo"
     WriteGate(board).check_note(b, "deterministic", 0)
     assert a.id == b.id and a.id.startswith("n_")
+    c = persona_note()
+    c.frame = "snap:abc"
+    WriteGate(board).check_note(c, "deterministic", 0)
+    assert c.id != a.id  # the same statement in another frame is another note
     assert board.get(a.id).payload["persona_id"] == "cto"
     assert persona_note("dev").compute_id() != a.id
 
@@ -52,6 +57,7 @@ def test_gate_rejects_bad_notes(board):
 
 def test_gate_rejects_relation_to_missing_note(board):
     a = persona_note()
+    a.frame = "repo"
     WriteGate(board).check_note(a, "feeder", 0)
     result = submit(board, [a], [Relation(a.id, "n_missing", "relates_to")])
     assert result.relations == 0 and any("not on the board" in r.reason for r in result.rejected)
@@ -70,6 +76,7 @@ def test_gate_checks_model_evidence(board):
 
     def try_note(note, pack):
         gate = WriteGate(board)
+        note.frame = "repo"
         gate.check_note(note, "llm", 3)
         return gate.submit(run_id="r_m", thinker_id="judge", thinker_type="llm", thinker_level=3, frame_key="repo",
                            recorded_at="2026-11-28T00:00:00Z", notes=[note],
@@ -199,7 +206,7 @@ class Tally(Thinker):
                           payload={"metric": "repo.files", "scope": "repo", "value": 1}), sources=[persona])
 
 
-def test_keep_carries_notes_over_and_events_stay_current(shop_config, board):
+def test_keep_carries_notes_and_their_relations_over(shop_config, board):
     class Feed(FeedPersona):
         id = "t.feed2"
         extra = False
@@ -219,4 +226,138 @@ def test_keep_carries_notes_over_and_events_stay_current(shop_config, board):
     Feed.extra = True
     Runner(shop_config, board, gateway=FakeGateway(), thinkers=[Feed(), Tally()], log=lambda _m: None).run()
     assert Tally.calls == 3 and len(board.notes("metric.value")) == 3  # two kept, one new
-    assert len(board.notes("question")) == 2  # the first question is an event and stays current
+    for metric in board.notes("metric.value"):  # kept notes still show what they were derived from
+        assert len(board.outgoing(metric.id, "derived_from")) == 1
+    # the first question was replaced: one current question, the old one stays on the board as history
+    assert [n.payload["text"] for n in board.notes("question")] == ["why now?"]
+    assert len(board.notes("question", current_only=False)) == 2
+
+
+class RuleFeed(Thinker):
+    """A feeder whose output follows a class attribute, to play configuration changes."""
+
+    id, type, level, stage, frame, produces = "t.rules", "feeder", 0, 1, "repo", ("rule",)
+    rules: tuple[str, ...] = ("a",)
+
+    def fingerprint(self, ctx):
+        return list(RuleFeed.rules)
+
+    def run(self, ctx):
+        for rule in RuleFeed.rules:
+            ctx.emit(Note(kind="rule", summary=f"Rule {rule}", subject=[subject("rule", rule)], valid_from=ALWAYS,
+                          payload={"rule_id": rule, "title": rule, "type": "forbidden_dependency"}))
+
+
+class RuleCount(Thinker):
+    id, level, stage, frame = "t.rulecount", 2, 1, "repo"
+    consumes, produces = needs("rule"), ("metric.value",)
+
+    def run(self, ctx):
+        ctx.emit(Note(kind="metric.value", summary=f"{len(ctx.inputs('rule'))} rules", valid_from=ALWAYS,
+                      subject=[subject("repo", ctx.repo.name)],
+                      payload={"metric": "repo.files", "scope": "repo", "value": len(ctx.inputs("rule"))}))
+
+
+def play(shop_config, board, rules):
+    RuleFeed.rules = rules
+    runner = Runner(shop_config, board, gateway=FakeGateway(), thinkers=[RuleFeed(), RuleCount()], log=lambda _m: None)
+    runner.run()
+    return runner
+
+
+def test_restoring_an_input_set_makes_its_run_current_again(shop_config, board):
+    play(shop_config, board, ("a",))
+    play(shop_config, board, ("b",))
+    again = play(shop_config, board, ("a",))
+    assert again.report == []  # nothing ran, the earlier runs were selected again
+    assert [n.payload["rule_id"] for n in board.notes("rule")] == ["a"]
+    metric = board.notes("metric.value")
+    assert len(metric) == 1
+    # the unchanged metric cites only the rule of the current run, not the replaced one
+    sources = {board.get(r.dst).payload["rule_id"] for r in board.outgoing(metric[0].id, "derived_from")}
+    assert sources == {"a"}
+
+
+def test_a_vanished_input_retires_what_was_derived_from_it(shop_config, board):
+    play(shop_config, board, ("a",))
+    assert len(board.notes("metric.value")) == 1
+    play(shop_config, board, ())
+    assert board.notes("rule") == [] and board.notes("metric.value") == []
+    play(shop_config, board, ("a",))
+    assert len(board.notes("metric.value")) == 1
+
+
+def test_gate_refuses_a_note_whose_only_source_was_refused(board):
+    orphan = Note(kind="metric.value", summary="No source", subject=[subject("repo", "r")], valid_from=ALWAYS,
+                  payload={"metric": "repo.files", "scope": "repo", "value": 1})
+    child = Note(kind="finding.candidate", summary="Child", subject=[subject("repo", "r")], valid_from=ALWAYS,
+                 finding_key="hub:r", payload={"detector": "hub", "category": "architecture", "title": "Child"})
+    gate = WriteGate(board)
+    for note in (orphan, child):
+        note.frame = "repo"
+        gate.check_note(note, "deterministic", 2)
+    result = submit(board, [orphan, child], [Relation(child.id, orphan.id, "derived_from")], level=2)
+    assert result.accepted == [] and len([r for r in result.rejected if r.what == "note"]) == 2
+
+
+def test_a_pr_number_must_match_completely():
+    assert check_model_text(["See #12."], "number:123") is not None
+    assert check_model_text(["See #12."], "number:12\nother") is None
+
+
+def test_the_model_mode_is_part_of_the_input_set(shop_config, board):
+    class Ask(Thinker):
+        id, type, level, stage, frame = "t.ask", "llm", 3, 1, "repo"
+        consumes, produces = needs("persona"), ("metric.value",)
+
+        def run(self, ctx):
+            answer = ctx.models.claude(system="s", user="u", schema={"type": "object"}, fake=lambda: {"v": 1})
+            ctx.emit(Note(kind="metric.value", summary=f"Answer from {answer.model}", valid_from=ALWAYS,
+                          subject=[subject("repo", ctx.repo.name)],
+                          payload={"metric": "repo.files", "scope": "repo", "value": 1, "model": answer.model}))
+
+    class OtherGateway(FakeGateway):
+        def identity(self):
+            return "live:some-model"
+
+        def claude(self, **kw):
+            result = super().claude(**kw)
+            result.model = "some-model"
+            return result
+
+    Runner(shop_config, board, gateway=FakeGateway(), thinkers=[FeedPersona(), Ask()], log=lambda _m: None).run()
+    assert [n.payload["model"] for n in board.notes("metric.value")] == ["fake-claude"]
+    Runner(shop_config, board, gateway=OtherGateway(), thinkers=[FeedPersona(), Ask()], log=lambda _m: None).run()
+    assert [n.payload["model"] for n in board.notes("metric.value")] == ["some-model"]
+
+
+def test_search_applies_its_filters_before_the_limit(shop_config, board):
+    class Many(Thinker):
+        id, type, level, stage, frame, produces = "t.many", "feeder", 0, 1, "repo", ("rule", "persona")
+
+        def run(self, ctx):
+            for i in range(40):
+                ctx.emit(Note(kind="rule", summary=f"Needle needle needle rule {i}", subject=[subject("rule", str(i))],
+                              valid_from=ALWAYS, payload={"rule_id": str(i), "title": "t", "type": "x"}))
+            ctx.emit(persona_note("needle"))
+
+    Runner(shop_config, board, gateway=FakeGateway(), thinkers=[Many()], log=lambda _m: None).run()
+    found = board.search("needle", limit=3, kinds=["persona"])
+    assert [n.kind for n in found] == ["persona"]
+
+
+def test_export_reads_frames_from_the_board_and_refuses_unsafe_names(shop_config, board, tmp_path):
+    import pydantic
+
+    from checky.export import frames_from_board
+
+    runner = play(shop_config, board, ("a",))
+    recorded = frames_from_board(board)
+    assert [f.key for f in recorded] == ["repo"] and recorded[0].label == "repo"
+    out = export_board(shop_config, board, None, tmp_path / "results")
+    (out / "marker").write_text("old export")
+    out = export_board(shop_config, board, runner.frames, tmp_path / "results")
+    assert not (out / "marker").exists() and (out / "manifest.json").exists()
+    assert sorted(p.name for p in (tmp_path / "results").iterdir()) == ["index.json", "shop"]
+    with pytest.raises(pydantic.ValidationError):
+        shop_config.model_validate({**shop_config.model_dump(), "name": "../elsewhere"})

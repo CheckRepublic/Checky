@@ -212,21 +212,53 @@ class Runner:
                 return None
         return inputs
 
+    def _retire(self, thinker: Thinker, frame: Frame, attempted: set[str]) -> int:
+        """A required input is gone. What the thinker wrote for this frame before must not stay current:
+        record a completed run without output, so its earlier notes drop out of every view."""
+        current = self.board.current_run(thinker.id, frame.key)
+        if not current or not current["output_ids"]:
+            return 0
+        input_hash = content_hash({"thinker": thinker.id, "version": thinker.version, "frame": frame.key,
+                                   "inputs": None}, 32)
+        run_id = "r_" + content_hash([thinker.id, thinker.version, frame.key, input_hash])
+        if run_id in attempted:
+            return 0
+        attempted.add(run_id)
+        if self.board.find_done_run(thinker.id, thinker.version, frame.key, input_hash):
+            self.board.select_run(run_id)
+        else:
+            started = now_iso()
+            self.board.start_run({"id": run_id, "thinker": thinker.id, "version": thinker.version,
+                                  "type": thinker.type, "frame": frame.to_json(), "frame_key": frame.key,
+                                  "input_hash": input_hash, "input_count": 0, "started_at": started})
+            self.board.finish_run(run_id, status="done", finished_at=started, error="a required input is gone")
+        self.log(f"{thinker.id:22} {frame.label:14} retired: a required input is gone")
+        return 1
+
     def _maybe_run(self, thinker: Thinker, frame: Frame, attempted: set[str]) -> int:
         inputs = self._gather(thinker, frame)
         if inputs is None:
-            return 0
+            return self._retire(thinker, frame, attempted)
         ctx = RunContext(thinker=thinker, repo=self.repo, frame=frame, frames=self.frames, git=self.git,
                          board=self.board, gate=self.gate, gateway=self.gateway, inputs=inputs,
                          settings=self.settings, log=self.log)
         input_ids = sorted(n.id for notes in inputs.values() for n in notes)
         input_hash = content_hash(
             {"thinker": thinker.id, "version": thinker.version, "frame": frame.key, "inputs": input_ids,
-             "fingerprint": thinker.fingerprint(ctx)}, 32)
+             "fingerprint": thinker.fingerprint(ctx),
+             "models": self.gateway.identity() if thinker.type in ("llm", "decision_model") else None}, 32)
         run_id = "r_" + content_hash([thinker.id, thinker.version, frame.key, input_hash])
-        if run_id in attempted or self.board.find_done_run(thinker.id, thinker.version, frame.key, input_hash):
+        if run_id in attempted:
             return 0
         attempted.add(run_id)
+        if self.board.find_done_run(thinker.id, thinker.version, frame.key, input_hash):
+            # the thinker has seen this input set before: no new run, but that run is the current one again
+            current = self.board.current_run(thinker.id, frame.key)
+            if current and current["id"] != run_id:
+                self.board.select_run(run_id)
+                self.log(f"{thinker.id:22} {frame.label:14} reused an earlier run for the same input")
+                return 1
+            return 0
         started, t0 = now_iso(), time.monotonic()
         self.board.start_run({"id": run_id, "thinker": thinker.id, "version": thinker.version, "type": thinker.type,
                               "frame": frame.to_json(), "frame_key": frame.key, "input_hash": input_hash,
@@ -247,6 +279,8 @@ class Runner:
                                       thinker_level=thinker.level, frame_key=frame.key, recorded_at=started,
                                       notes=ctx.notes, relations=ctx.relations, packs=ctx.packs)
             accepted, rejected = result.accepted, rejected + result.rejected
+        if status == "done" and ctx.kept:
+            self.board.carry_relations(sorted(ctx.kept), thinker.id, run_id)
         self.board.finish_run(
             run_id, status=status, finished_at=now_iso(), input_tokens=ctx.input_tokens,
             output_tokens=ctx.output_tokens, cost_usd=round(ctx.cost_usd, 6),

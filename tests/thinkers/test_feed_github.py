@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from types import SimpleNamespace
 
+from checky.gitrepo import GitRepo
 from checky.thinkers.feed_github import FeedGithub
 from conftest import run_pipeline
 
@@ -20,7 +21,10 @@ def test_pull_requests_and_issues_become_notes(shop_config, shop, tmp_path):
     pulls = board.notes("github.pull_request")
     issues = board.notes("github.issue")
     cached = [json.loads(line) for line in (shop["cache"] / "pulls.jsonl").read_text().splitlines()]
-    assert len(pulls) == len(cached) == 8 and len(issues) == 1
+    assert len(pulls) == len(cached) == 21 and len(issues) == 1  # every commit of the example is one PR
+    pr10 = next(n for n in pulls if n.payload["number"] == 10)  # the change that makes billing use orders
+    commit10 = next(c for c in GitRepo(shop["repo"]).log("main") if c.subject.endswith("(#10)"))
+    assert pr10.payload["merge_commit_sha"] == commit10.sha
     assert [r["status"] for r in runner.report] == ["done"]
 
     pr4 = next(n for n in pulls if n.payload["number"] == 4)

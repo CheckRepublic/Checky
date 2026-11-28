@@ -52,6 +52,8 @@ export interface Note {
   finding_key: string | null;
   thinker: string;
   has_attachment: boolean;
+  /** False for a replaced note that the export keeps only because a current note still points to it. */
+  current: boolean;
   /** Sources the exporter left out because there are too many: kind to count. */
   omitted_sources: Record<string, number> | null;
 }

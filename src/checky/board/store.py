@@ -122,9 +122,11 @@ class Board:
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("PRAGMA synchronous=NORMAL")
+        self.db.execute("PRAGMA busy_timeout=60000")
         self.db.executescript(SCHEMA)
         self._attachment_cache: dict[str, Any] = {}
         self._current_ids: set[str] | None = None
+        self._current_runs: set[str] | None = None
 
     def close(self) -> None:
         self.db.commit()
@@ -160,7 +162,6 @@ class Board:
         )
         if cur.rowcount == 0:
             return False
-        self._current_ids = None
         self.db.executemany(
             "INSERT OR IGNORE INTO note_subjects (note_id, type, ref) VALUES (?, ?, ?)",
             [(note.id, s["type"], s["ref"]) for s in note.subject],
@@ -171,8 +172,10 @@ class Board:
         return True
 
     def insert_relation(self, rel: Relation, run_id: str) -> None:
+        # a relation belongs to the last run that stated it, so a view can follow only current ones
         self.db.execute(
-            "INSERT OR IGNORE INTO relations (src, dst, type, selector, confidence, run_id) VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT INTO relations (src, dst, type, selector, confidence, run_id) VALUES (?, ?, ?, ?, ?, ?) "
+            "ON CONFLICT(src, dst, type, selector) DO UPDATE SET run_id=excluded.run_id, confidence=excluded.confidence",
             (rel.src, rel.dst, rel.type, rel.selector, rel.confidence, run_id),
         )
 
@@ -180,8 +183,10 @@ class Board:
         self.attachment_dir.mkdir(parents=True, exist_ok=True)
         target = self.attachment_dir / f"{content_hash}.json.gz"
         if not target.exists():
-            with gzip.open(target, "wt", encoding="utf-8") as fh:
+            partial = target.with_suffix(".partial")
+            with gzip.open(partial, "wt", encoding="utf-8") as fh:
                 fh.write(canonical(obj))
+            partial.replace(target)  # only a complete file gets the final name
 
     def commit(self) -> None:
         self.db.commit()
@@ -221,7 +226,32 @@ class Board:
         sets = ", ".join(f"{k}=?" for k in fields)
         self.db.execute(f"UPDATE runs SET {sets} WHERE id=?", (*fields.values(), run_id))
         self.db.commit()
-        self._current_ids = None
+        self._current_ids = self._current_runs = None
+
+    def select_run(self, run_id: str) -> None:
+        """Make an earlier completed run the current one of its thinker and frame again."""
+        seq = self.db.execute("SELECT COALESCE(MAX(seq), 0) + 1 AS s FROM runs").fetchone()["s"]
+        self.db.execute("UPDATE runs SET seq=? WHERE id=?", (seq, run_id))
+        self.db.commit()
+        self._current_ids = self._current_runs = None
+
+    def current_run(self, thinker: str, frame_key: str) -> dict[str, Any] | None:
+        row = self.db.execute(
+            "SELECT id, output_ids FROM runs WHERE thinker=? AND frame_key=? AND status='done' ORDER BY seq DESC LIMIT 1",
+            (thinker, frame_key),
+        ).fetchone()
+        return {"id": row["id"], "output_ids": json.loads(row["output_ids"])} if row else None
+
+    def carry_relations(self, note_ids: list[str], thinker: str, run_id: str) -> None:
+        """Relations of kept notes, stated by earlier runs of the same thinker, now belong to this run."""
+        for start in range(0, len(note_ids), 500):
+            chunk = note_ids[start : start + 500]
+            self.db.execute(
+                f"UPDATE relations SET run_id=? WHERE src IN ({','.join('?' * len(chunk))}) "
+                "AND run_id IN (SELECT id FROM runs WHERE thinker=?)",
+                (run_id, *chunk, thinker),
+            )
+        self.db.commit()
 
     def runs(self) -> list[dict[str, Any]]:
         rows = self.db.execute("SELECT * FROM runs ORDER BY seq").fetchall()
@@ -236,6 +266,11 @@ class Board:
 
     def current_run_ids(self) -> set[str]:
         """The last completed run per thinker and frame. Their outputs are what a view shows."""
+        if self._current_runs is None:
+            self._current_runs = self._query_current_runs()
+        return self._current_runs
+
+    def _query_current_runs(self) -> set[str]:
         rows = self.db.execute(
             "SELECT id FROM runs r WHERE status='done' AND seq = "
             "(SELECT MAX(seq) FROM runs r2 WHERE r2.thinker=r.thinker AND r2.frame_key=r.frame_key AND r2.status='done')"
@@ -249,8 +284,6 @@ class Board:
             for row in self.db.execute("SELECT id, output_ids FROM runs WHERE status='done'"):
                 if row["id"] in current:
                     ids.update(json.loads(row["output_ids"]))
-            # an event happened once and stays: it fades through relevance, not through later runs
-            ids.update(row["id"] for row in self.db.execute("SELECT id FROM notes WHERE time_model='event'"))
             self._current_ids = ids
         return self._current_ids
 
@@ -322,22 +355,28 @@ class Board:
                 self._attachment_cache[note.attachment_hash] = json.load(fh)
         return self._attachment_cache[note.attachment_hash]
 
-    def outgoing(self, note_id: str, type_: str | None = None) -> list[Relation]:
+    def outgoing(self, note_id: str, type_: str | None = None, current_only: bool = True) -> list[Relation]:
+        """Relations that start at a note. By default only those a current run stated."""
         sql, args = "SELECT * FROM relations WHERE src=?", [note_id]
         if type_:
             sql += " AND type=?"
             args.append(type_)
-        return [self._rel(r) for r in self.db.execute(sql + " ORDER BY dst, type, selector", args)]
+        return self._rels(self.db.execute(sql + " ORDER BY dst, type, selector", args), current_only)
 
-    def incoming(self, note_id: str, type_: str | None = None) -> list[Relation]:
+    def incoming(self, note_id: str, type_: str | None = None, current_only: bool = True) -> list[Relation]:
         sql, args = "SELECT * FROM relations WHERE dst=?", [note_id]
         if type_:
             sql += " AND type=?"
             args.append(type_)
-        return [self._rel(r) for r in self.db.execute(sql + " ORDER BY src, type, selector", args)]
+        return self._rels(self.db.execute(sql + " ORDER BY src, type, selector", args), current_only)
 
-    def relations(self) -> list[Relation]:
-        return [self._rel(r) for r in self.db.execute("SELECT * FROM relations ORDER BY src, dst, type, selector")]
+    def relations(self, current_only: bool = True) -> list[Relation]:
+        rows = self.db.execute("SELECT * FROM relations ORDER BY src, dst, type, selector")
+        return self._rels(rows, current_only)
+
+    def _rels(self, rows: Iterable[sqlite3.Row], current_only: bool) -> list[Relation]:
+        current = self.current_run_ids() if current_only else None
+        return [self._rel(r) for r in rows if current is None or r["run_id"] in current]
 
     @staticmethod
     def _rel(row: sqlite3.Row) -> Relation:
@@ -349,10 +388,10 @@ class Board:
         if not terms:
             return []
         query = " OR ".join(f'"{t}"' for t in terms)
+        # no SQL limit: the filters for kind and current notes apply first, the loop stops when it has enough
         rows = self.db.execute(
-            "SELECT id FROM notes_fts WHERE notes_fts MATCH ? ORDER BY bm25(notes_fts), id LIMIT ?",
-            (query, limit * 5),
-        ).fetchall()
+            "SELECT id FROM notes_fts WHERE notes_fts MATCH ? ORDER BY bm25(notes_fts), id", (query,)
+        )
         current = self.current_note_ids()
         kinds = set(kinds) if kinds else None
         out = []

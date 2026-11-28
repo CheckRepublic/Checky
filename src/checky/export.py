@@ -6,6 +6,7 @@ attachments/<note_id>.json. ``results/index.json`` lists the repos.
 
 from __future__ import annotations
 
+import gzip
 import json
 import shutil
 from pathlib import Path
@@ -18,6 +19,9 @@ from checky.config import RepoConfig, project_root
 from checky.runner.runner import now_iso
 
 DERIVED_EXPORT_LIMIT = 50  # a note with more sources than this keeps a count instead of the links
+# Light frames (the quarterly snapshots and the steps between them) exist for metrics and drift over time.
+# Only these kinds are exported for them, and no attachments, so the export stays small enough for Git.
+LIGHT_FRAME_KINDS = {"repo.snapshot", "metric.value", "drift.item", "api.surface"}
 
 
 def results_dir() -> Path:
@@ -31,14 +35,26 @@ def _dump(path: Path, obj: Any) -> None:
     path.write_text(json.dumps(obj, ensure_ascii=False, sort_keys=True, indent=1) + "\n", encoding="utf-8")
 
 
-def select_notes(board: Board) -> tuple[dict[str, Note], list[dict[str, Any]], dict[str, dict[str, int]]]:
+def _dump_lines(path: Path, head: str, items: list[dict[str, Any]], tail: str) -> None:
+    """A JSON file with one item per line: small, and a diff shows which item changed."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines = ",\n".join(json.dumps(i, ensure_ascii=False, sort_keys=True, separators=(",", ":")) for i in items)
+    path.write_text(f"{head}\n{lines}\n{tail}\n", encoding="utf-8")
+
+
+def select_notes(board: Board, light_frames: set[str] | None = None,
+                 ) -> tuple[dict[str, Note], list[dict[str, Any]], dict[str, dict[str, int]]]:
     """Current notes of exported kinds, plus every note they point to, plus the relations between them."""
     current = board.current_note_ids()
     specs = kinds.all_kinds()
+    light_frames = light_frames or set()
     selected: dict[str, Note] = {}
     for kind, spec in specs.items():
         if spec.export:
             for note in board.notes(kind):
+                if note.frame in light_frames and (
+                        kind not in LIGHT_FRAME_KINDS or note.payload.get("scope") == "file_table"):
+                    continue
                 selected[note.id] = note
     omitted: dict[str, dict[str, int]] = {}
     relations: list[dict[str, Any]] = []
@@ -54,7 +70,8 @@ def select_notes(board: Board) -> tuple[dict[str, Note], list[dict[str, Any]], d
                 target = board.get(rel.dst)
                 if target is None:
                     continue
-                if rel.type == "derived_from" and skip_mass and not specs[target.kind].export:
+                if (rel.type == "derived_from" and skip_mass and not specs[target.kind].export) or (
+                        target.frame in light_frames):
                     counts = omitted.setdefault(note_id, {})
                     counts[target.kind] = counts.get(target.kind, 0) + 1
                     continue
@@ -129,12 +146,30 @@ def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: d
     }
 
 
-def export_board(repo: RepoConfig, board: Board, frames: list[Frame], out_root: Path | None = None) -> Path:
-    out_root = out_root or results_dir()
-    out = out_root / repo.name
+def frames_from_board(board: Board) -> list[Frame]:
+    """The frames the current runs recorded. An export describes what was analysed, not where the clone is now."""
+    current = board.current_run_ids()
+    frames: dict[str, Frame] = {}
+    for run in board.runs():
+        if run["id"] in current and run["frame"].get("key"):
+            frames[run["frame"]["key"]] = Frame.from_json(run["frame"])
+    order = {"repo": 0, "snapshot": 1, "pair": 2}
+    return sorted(frames.values(), key=lambda f: (order.get(f.type, 3), f.date or "", f.label))
+
+
+def export_board(repo: RepoConfig, board: Board, frames: list[Frame] | None = None,
+                 out_root: Path | None = None) -> Path:
+    """Write the export into a new folder and swap it in, so a stopped export leaves the old one whole."""
+    out_root = (out_root or results_dir()).resolve()
+    final = out_root / repo.name
+    if final.parent != out_root:
+        raise ValueError(f"repo name {repo.name!r} is not a plain folder name")
+    frames = frames if frames is not None else frames_from_board(board)
+    out = out_root / f".{repo.name}.new"
     if out.exists():
         shutil.rmtree(out)
-    notes, relations, omitted = select_notes(board)
+    light = {f.key for f in frames if not f.key_frame}
+    notes, relations, omitted = select_notes(board, light)
     current = board.current_note_ids()
     specs = kinds.all_kinds()
     by_kind: dict[str, list[dict[str, Any]]] = {}
@@ -146,14 +181,26 @@ def export_board(repo: RepoConfig, board: Board, frames: list[Frame], out_root: 
         if note_id in omitted:
             item["omitted_sources"] = dict(sorted(omitted[note_id].items()))
         by_kind.setdefault(note.kind, []).append(item)
-        if note.attachment_hash and specs[note.kind].export_attachment:
-            path = out / "attachments" / f"{note.id}.json"
+        if note.attachment_hash and specs[note.kind].export_attachment and note.frame not in light:
+            path = out / "attachments" / f"{note.id}.json.gz"
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps(board.attachment(note), ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+            data = json.dumps(board.attachment(note), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            with open(path, "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", mtime=0) as fh:
+                fh.write(data)  # mtime 0: the same content gives the same file
+            item["attachment_file"] = f"attachments/{note.id}.json.gz"
     for kind, items in by_kind.items():
-        _dump(out / "notes" / f"{kind}.json", {"kind": kind, "notes": items})
-    _dump(out / "relations.json", relations)
+        _dump_lines(out / "notes" / f"{kind}.json", '{"kind":' + json.dumps(kind) + ',"notes":[', items, "]}")
+    _dump_lines(out / "relations.json", "[", relations, "]")
     _dump(out / "manifest.json", build_manifest(repo, board, frames, notes))
+    old = out_root / f".{repo.name}.old"
+    if old.exists():
+        shutil.rmtree(old)
+    if final.exists():
+        final.rename(old)
+    out.rename(final)
+    if old.exists():
+        shutil.rmtree(old)
+    out = final
     index_path = out_root / "index.json"
     index = json.loads(index_path.read_text(encoding="utf-8")) if index_path.exists() else {"repos": []}
     entry = {"name": repo.name, "display_name": repo.display_name, "github": repo.github}

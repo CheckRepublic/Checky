@@ -175,7 +175,7 @@ class Judgment(Payload):
 register(
     KindSpec(
         "judgment", (3,), "state", Judgment, 2, "A model's judgment of one ranked finding.",
-        text_fields=("claim", "impact", "action"),
+        text_fields=("claim", "impact", "action"), citation_fields=("evidence",),
     )
 )
 

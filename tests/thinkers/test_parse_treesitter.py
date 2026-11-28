@@ -205,3 +205,9 @@ def test_shared_blobs_are_parsed_once_and_the_pool_gives_the_same_result(shop, t
     board, _ = run_pipeline(cfg, tmp_path / "pool.sqlite", only={"feed.git", "parse.treesitter"})
     assert {n.id for n in board.notes("code.symbols")} == inline
     board.close()
+
+
+def test_a_type_parameter_is_not_a_reference():
+    source = b"package a.b;\n\npublic class Box<Item> {\n    Item value;\n    Other other;\n}\n"
+    refs = {r["name"] for r in parse_source("java", source)["refs"]}
+    assert "Item" not in refs and "Other" in refs

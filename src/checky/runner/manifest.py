@@ -99,6 +99,7 @@ class BoundModels:
     def __init__(self, gateway: ModelGateway, ctx: RunContext):
         self._gateway, self._ctx = gateway, ctx
         self.mode = gateway.mode
+        self.identity = gateway.identity()  # mode and models: part of what "same input" means for a model
 
     def _account(self, result: ModelResult) -> ModelResult:
         self._ctx.add_usage(result)
@@ -197,6 +198,7 @@ class RunContext:
         of the run (kinds with more than 50 input notes only when named here).
         pack: model thinkers only. The evidence pack that was sent to the model for this note.
         """
+        note.frame = self.frame.key
         reason = self._gate.check_note(note, self.thinker.type, self.thinker.level)
         if reason:
             self.rejected.append(Rejection("note", reason, note.kind, note.summary[:200]))

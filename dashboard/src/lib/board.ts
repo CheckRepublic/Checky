@@ -2,6 +2,8 @@ import "server-only";
 
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { promisify } from "node:util";
+import { gunzip } from "node:zlib";
 
 import { LEVELS } from "./levels";
 import type {
@@ -55,6 +57,8 @@ async function stampOf(file: string): Promise<string | null> {
   }
 }
 
+const gunzipAsync = promisify(gunzip);
+
 async function loadFile(file: string): Promise<FileEntry | null> {
   const stamp = await stampOf(file);
   if (stamp === null) {
@@ -70,7 +74,9 @@ async function loadFile(file: string): Promise<FileEntry | null> {
 
   const task = (async (): Promise<FileEntry | null> => {
     try {
-      const entry: FileEntry = { stamp, value: JSON.parse(await fs.readFile(file, "utf8")) as unknown };
+      const raw = await fs.readFile(file);
+      const text = (file.endsWith(".gz") ? await gunzipAsync(raw) : raw).toString("utf8");
+      const entry: FileEntry = { stamp, value: JSON.parse(text) as unknown };
       fileCache.set(file, entry);
       return entry;
     } catch (error) {
@@ -205,6 +211,7 @@ function toNote(raw: unknown, kind: string): Note | null {
     finding_key: typeof raw.finding_key === "string" ? raw.finding_key : null,
     thinker: asString(raw.thinker),
     has_attachment: raw.has_attachment === true,
+    current: raw.current !== false,
     omitted_sources: isRecord(raw.omitted_sources)
       ? Object.fromEntries(Object.entries(raw.omitted_sources).map(([kind, count]) => [kind, asNumber(count)]))
       : null,
@@ -213,8 +220,24 @@ function toNote(raw: unknown, kind: string): Note | null {
 
 const notesCache = new Map<string, { stamp: string; notes: Note[] }>();
 
-/** All notes of one kind, in the order of the export. */
+const currentCache = new WeakMap<Note[], Note[]>();
+
+/**
+ * The current notes of one kind, in the order of the export. Views read these.
+ * A replaced note stays reachable by id for a trace, see getNote.
+ */
 export async function getNotes(repo: string, kind: string): Promise<Note[]> {
+  const all = await getAllNotes(repo, kind);
+  let current = currentCache.get(all);
+  if (!current) {
+    current = all.filter((note) => note.current);
+    currentCache.set(all, current);
+  }
+  return current;
+}
+
+/** Every exported note of one kind, replaced ones included. */
+export async function getAllNotes(repo: string, kind: string): Promise<Note[]> {
   if (!safe(repo) || !safe(kind)) return [];
   const file = path.join(resultsDir(), repo, "notes", `${kind}.json`);
   const entry = await loadFile(file);
@@ -260,7 +283,7 @@ export async function getNoteIndex(repo: string): Promise<Map<string, Note>> {
   if (hit && hit.stamp === stamp) return hit.index;
 
   const index = new Map<string, Note>();
-  const lists = await Promise.all(kinds.map((kind) => getNotes(repo, kind)));
+  const lists = await Promise.all(kinds.map((kind) => getAllNotes(repo, kind)));
   for (const notes of lists) {
     for (const note of notes) index.set(note.id, note);
   }
@@ -291,6 +314,7 @@ export async function getLevelCounts(repo: string): Promise<LevelCount[]> {
 
   const perLevel = new Map<Level, Map<string, number>>();
   for (const note of index.values()) {
+    if (!note.current) continue;
     let kinds = perLevel.get(note.level);
     if (!kinds) {
       kinds = new Map();
@@ -375,7 +399,9 @@ export async function getRelations(repo: string): Promise<RelationIndex> {
 /** Large structure of one note, for example the file-level dependency graph. */
 export async function getAttachment(repo: string, id: string): Promise<unknown | null> {
   if (!safe(repo) || !safe(id)) return null;
-  return (await readJson(path.join(resultsDir(), repo, "attachments", `${id}.json`))) ?? null;
+  // the exporter writes attachments compressed; a plain file is read too
+  const base = path.join(resultsDir(), repo, "attachments", `${id}.json`);
+  return (await readJson(`${base}.gz`)) ?? (await readJson(base)) ?? null;
 }
 
 // ---------------------------------------------------------------------------
