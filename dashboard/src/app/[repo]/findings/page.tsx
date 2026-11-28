@@ -188,7 +188,7 @@ export default async function FindingsPage(props: PageProps<"/[repo]/findings">)
       <div className="grid">
         {total === 0 ? (
           findingsAnalysed(manifest, snapshot) ? (
-            <EmptyState title="No findings for this snapshot">
+            <EmptyState title="No findings for this snapshot" mood="calm">
               <p>Completed detector runs reported no findings.</p>
             </EmptyState>
           ) : (

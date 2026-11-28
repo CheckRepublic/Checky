@@ -1,88 +1,12 @@
+/* The motion lives inside each SVG file (scripts/build-checky.mjs). The wrapper only sizes the drawing. */
 .mascot {
   display: inline-block;
   flex: none;
   line-height: 0;
-  transform-origin: 50% 90%;
 }
 
 .mascot img {
   display: block;
   width: 100%;
   height: 100%;
-}
-
-/* Motion stays small: it shows the mood and does not ask for attention on its own. */
-.calm {
-  animation: breathe 5.5s ease-in-out infinite;
-}
-
-.attentive {
-  animation: lean 4.5s ease-in-out infinite;
-}
-
-.alarmed {
-  animation: shake 0.5s ease-in-out 2;
-}
-
-.happy {
-  animation: hop 0.7s ease-out 2;
-}
-
-@keyframes breathe {
-  0%,
-  100% {
-    transform: scale(1, 1);
-  }
-
-  50% {
-    transform: scale(1.015, 0.975);
-  }
-}
-
-@keyframes lean {
-  0%,
-  70%,
-  100% {
-    transform: rotate(0deg);
-  }
-
-  80%,
-  90% {
-    transform: rotate(5deg);
-  }
-}
-
-@keyframes shake {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-
-  25% {
-    transform: translateX(-2px);
-  }
-
-  75% {
-    transform: translateX(2px);
-  }
-}
-
-@keyframes hop {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-
-  40% {
-    transform: translateY(-5px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .calm,
-  .attentive,
-  .alarmed,
-  .happy {
-    animation: none;
-  }
 }

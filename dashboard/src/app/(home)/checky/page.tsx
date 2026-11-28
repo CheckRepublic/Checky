@@ -6,29 +6,54 @@ import { MascotCallout } from "@/components/MascotCallout";
 import { PageHeader } from "@/components/PageHeader";
 import { Panel } from "@/components/Panel";
 import {
+  BRIEFING_MOODS,
   DEFAULT_MASCOT_VARIANT,
   MASCOT_MOOD_MEANING,
   MASCOT_MOODS,
   MASCOT_VARIANT_IDEA,
   MASCOT_VARIANT_NAME,
   MASCOT_VARIANTS,
+  PAGE_MOODS,
+  type MascotMood,
+  type MascotVariant,
 } from "@/lib/mascot";
 
 import styles from "./page.module.css";
 
 export const metadata: Metadata = { title: "Checky gallery" };
 
+const GROUPS: { title: string; tag: string; moods: readonly MascotMood[] }[] = [
+  { title: "Briefing moods", tag: "The backend picks one per briefing.", moods: BRIEFING_MOODS },
+  { title: "Page states", tag: "The frontend picks one from the state of the page.", moods: PAGE_MOODS },
+];
+
+function Swatches({ variant, moods }: { variant: MascotVariant; moods: readonly MascotMood[] }) {
+  return (
+    <div className={styles.swatches}>
+      {(["light", "dark"] as const).map((ground) => (
+        <div key={ground} className={`${styles.swatch} ${styles[ground]}`}>
+          {moods.map((mood) => (
+            <figure key={mood} className={styles.figure}>
+              <Mascot variant={variant} mood={mood} size={112} label={`Checky, ${mood}`} />
+              <figcaption>
+                <b>{mood}</b>
+                <span>{MASCOT_MOOD_MEANING[mood]}</span>
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function MascotGallery() {
   return (
     <div className="stack">
       <PageHeader
         eyebrow="Mascot"
-        title="Three proposals for Checky"
-        meta={
-          <span>
-            pick one and set DEFAULT_MASCOT_VARIANT in src/lib/mascot.ts, currently &quot;{DEFAULT_MASCOT_VARIANT}&quot;
-          </span>
-        }
+        title="Checky"
+        meta={<span>drawings from scripts/build-checky.mjs, variant &quot;{DEFAULT_MASCOT_VARIANT}&quot;</span>}
       />
 
       <div className="grid">
@@ -39,27 +64,22 @@ export default function MascotGallery() {
             tag={MASCOT_VARIANT_IDEA[variant]}
             actions={variant === DEFAULT_MASCOT_VARIANT ? <Chip tone="det">default</Chip> : null}
           >
-            <div className={styles.swatches}>
-              {(["light", "dark"] as const).map((ground) => (
-                <div key={ground} className={`${styles.swatch} ${styles[ground]}`}>
-                  {MASCOT_MOODS.map((mood) => (
-                    <figure key={mood} className={styles.figure}>
-                      <Mascot variant={variant} mood={mood} size={112} label={`Variant ${variant}, ${mood}`} />
-                      <figcaption>
-                        <b>{mood}</b>
-                        <span>{MASCOT_MOOD_MEANING[mood]}</span>
-                      </figcaption>
-                    </figure>
-                  ))}
-                </div>
-              ))}
-            </div>
+            {GROUPS.map((group) => (
+              <section key={group.title} className={styles.group}>
+                <h3 className={styles.groupTitle}>
+                  {group.title} <span>{group.tag}</span>
+                </h3>
+                <Swatches variant={variant} moods={group.moods} />
+              </section>
+            ))}
             <div className={styles.use}>
               <div className={styles.small}>
-                <span className="eyebrow">Small sizes</span>
+                <span className="eyebrow">Small sizes, still</span>
                 {MASCOT_MOODS.map((mood) => (
                   <Mascot key={mood} variant={variant} mood={mood} size={32} still />
                 ))}
+              </div>
+              <div className={styles.small}>
                 {MASCOT_MOODS.map((mood) => (
                   <Mascot key={mood} variant={variant} mood={mood} size={20} still />
                 ))}

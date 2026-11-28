@@ -143,13 +143,20 @@ a.rowId:hover {
 /* A block that cannot be drawn. Dashed, so it reads as a gap and not as a finding. */
 .problem {
   display: flex;
-  flex-direction: column;
-  gap: 3px;
+  align-items: center;
+  gap: 10px;
   padding: 10px 12px;
   border: 1px dashed var(--out);
   border-radius: 4px;
   background: var(--out-bg);
   font-size: 13px;
+}
+
+.problemBody {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
 }
 
 .problemTitle {
