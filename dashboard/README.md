@@ -11,6 +11,7 @@ pnpm lint && pnpm typecheck
 ```
 
 - `CHECKY_RESULTS_DIR` sets the folder with `index.json` (default `../results`).
+- The ask server action accepts one running question per repository. `CHECKY_ASK_MIN_INTERVAL_MS` sets the minimum time between starts in the same server process (default 3000 ms). Set it to 0 to allow an immediate retry once the previous ask finishes.
 - Navigation: `src/lib/nav.ts`. Data access: `src/lib/board.ts`. Tokens: `src/app/globals.css`.
 - View specs: `src/components/views/ViewRenderer.tsx` renders them with the components in `registry.ts`. The query of a block: `src/lib/viewQuery.ts`. It returns the same notes in the same order as `run_query` in `src/checky/views.py` (the contract is `docs/views.md`). A component may draw fewer notes than the query returns and then says so.
 - Ask: the page runs `uv run checky ask <repo> <text> --persona <p> --json` in the repository root (`CHECKY_ROOT` sets another folder). `CHECKY_ASK_CMD` replaces `uv run checky ask`, for example `CHECKY_ASK_CMD="node dashboard/scripts/fake-ask.mjs"` for a test without a model. See "Ask" below for the environment.
@@ -64,3 +65,7 @@ CHECKY_RESULTS_DIR=/path/to/results CHECKY_BOARDS=/path/to/boards CHECKY_REPOS=/
 ## Sample data
 
 `sample-results/sample/` is written by `pnpm sample` (`scripts/build-sample.mjs`). The script has a fixed seed, so it writes the same files in every run. Change the script, run it, and check in the files.
+
+## Ask regression tests
+
+After `pnpm build`, run `pnpm exec node --experimental-strip-types --test scripts/test-ask.mjs`. The tests start a local server on a temporary copy of the sample export.

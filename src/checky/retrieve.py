@@ -46,7 +46,7 @@ def find(board: Any, text: str, scope: str | None = None, as_of: str | None = No
     3. Only when 1 and 2 give fewer than ``limit`` notes: up to two relations further. Down along
        derived_from and evidence, up along incoming derived_from.
 
-    The order is fixed: exact, full text, graph step (levels E2 to E4 first), then relevance at
+    The order is fixed: exact (ranked findings first), full text, graph step (levels E2 to E4 first), then relevance at
     ``as_of``, then the newer note, then id. Without ``as_of`` the newest note found sets the time,
     so no clock is read. A note that is superseded, rejected or not yet valid at ``as_of`` is left
     out, and so are questions, answers and personas.
@@ -66,7 +66,8 @@ def find(board: Any, text: str, scope: str | None = None, as_of: str | None = No
 
     for key in _subject_keys(text) + ([wanted] if wanted else []):
         for note in board.notes(subject=key):
-            add(note, 0)
+            if in_scope(note, wanted):
+                add(note, 0)
     words = " ".join(w for w in re.findall(r"\w+", text) if w.lower() not in STOP_WORDS)
     for note in board.search(words, limit=limit + 10):
         if in_scope(note, wanted):
@@ -86,9 +87,12 @@ def find(board: Any, text: str, scope: str | None = None, as_of: str | None = No
     if not found:
         return []
     moment = as_of or max(note.valid_from for note in found.values())
-    ranked = sorted(found.values(), key=lambda n: n.id)
-    ranked.sort(key=lambda n: n.valid_from, reverse=True)  # equal relevance: the newer note first
-    ranked.sort(key=lambda n: (tiers[n.id], -relevance(n, moment)))
+    # Keep the best findings for a named subject even when its direct hits fill the candidate budget.
+    ranked = sorted(found.values(), key=lambda n: (
+        n.payload["rank"] if tiers[n.id] == 0 and n.kind == "finding.ranked" else 0, n.id
+    ))
+    ranked.sort(key=lambda n: n.valid_from, reverse=True)
+    ranked.sort(key=lambda n: (tiers[n.id], n.kind != "finding.ranked" or tiers[n.id] != 0, -relevance(n, moment)))
     return ranked[:limit]
 
 

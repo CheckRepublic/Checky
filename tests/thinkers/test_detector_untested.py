@@ -2,6 +2,7 @@ from checky.board.model import subject
 from checky.board.store import Board
 from checky.runner.manifest import Thinker, needs
 from checky.thinkers.detector_untested import DetectorUntested
+from checky.thinkers.evidence_spans import EvidenceSpans
 from checky.thinkers.test_map import TestMap
 from tests.fixtures.build_fixture import JAVA, TEST
 from tests.thinkers.test_test_map import (
@@ -78,12 +79,16 @@ def test_percentile_includes_ties_and_cap_keeps_highest(shop_config, board):
     shop_config.ranking["thresholds"]["hotspot_percentile"] = 0.8
     shop_config.limits["max_candidates_per_detector"] = 2
     log = []
-    runner = run(shop_config, board, *_thinkers(), log=log.append)
+    runner = run(shop_config, board, *_thinkers(), EvidenceSpans(), log=log.append)
     for frame in runner.frames[1:3]:
         notes = board.notes("finding.candidate", frames=[frame.key])
         assert {n.finding_key for n in notes} == {f"untested_hotspot:{p}" for p in (INVOICE, TAX)}
-        fallback = next(n.payload["locations"] for n in notes if n.payload["files"] == [TAX])
-        assert fallback == [{"path": TAX, "start": 1, "end": 30, "role": ""}]
+        finding = next(n for n in notes if n.payload["files"] == [TAX])
+        assert finding.payload["locations"] == [{"path": TAX, "start": 1, "end": 8, "role": ""}]
+        relation, = [r for r in board.outgoing(finding.id, "evidence") if board.get(r.dst).kind == "code.span"]
+        span = board.get(relation.dst)
+        assert span.locator["commit"] == frame.commit
+        assert span.payload["start"] == 1 and span.payload["end"] == 8
     assert [line for line in log if "Dropped" in line] == [
         "  detector.untested: Dropped 1 candidates beyond the limit of 2.",
         "  detector.untested: Dropped 1 candidates beyond the limit of 2.",

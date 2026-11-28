@@ -10,9 +10,9 @@ import { PageHeader } from "@/components/PageHeader";
 import { Panel } from "@/components/Panel";
 import { ViewRenderer } from "@/components/views/ViewRenderer";
 import { askedQuestions, recallResult, type AskedQuestion } from "@/lib/ask";
-import { getManifest, getNote } from "@/lib/board";
+import { getManifest, getNote, getNotesById } from "@/lib/board";
 import { formatCost, formatDateTime, formatInt } from "@/lib/format";
-import { str } from "@/lib/payload";
+import { recList, str, strList } from "@/lib/payload";
 import { PERSONAS, parsePersona, personaInfo } from "@/lib/persona";
 import type { Note } from "@/lib/types";
 
@@ -30,6 +30,27 @@ function when(value: string): string {
 
 function personaLabel(id: string): string {
   return PERSONAS.find((persona) => persona.id === id)?.label ?? (id || "unknown");
+}
+
+/** IDs explicitly cited by an answer. Queries read current notes and do not cite IDs. */
+function citedIds(blocks: unknown): string[] {
+  return recList(blocks).flatMap((block) => {
+    switch (block.component) {
+      case "FindingList":
+      case "AdrTimeline":
+      case "Text":
+        return strList(block.notes);
+      case "CodeExcerpt":
+      case "MascotCallout":
+        return typeof block.note === "string" ? [block.note] : [];
+      case "Stack":
+        return citedIds(block.blocks);
+      case "Tabs":
+        return recList(block.tabs).flatMap((tab) => citedIds(tab.blocks));
+      default:
+        return [];
+    }
+  });
 }
 
 function QuestionList({ repo, questions, active }: { repo: string; questions: readonly AskedQuestion[]; active: string | undefined }) {
@@ -89,6 +110,8 @@ export default async function AskPage(props: PageProps<"/[repo]/ask">) {
   const questionNote = questionId ? ((await getNote(repo, questionId)) ?? (recalled?.question?.id === questionId ? recalled.question : null)) : null;
   const questionText = questionNote && typeof questionNote.payload.text === "string" ? questionNote.payload.text : null;
   const answerPersona = answer ? str(answer.payload.persona) : "";
+  const cited = answer ? [...new Set(citedIds(answer.payload.blocks))] : [];
+  const replaced = cited.length > 0 ? (await getNotesById(repo, cited)).filter((note) => !note.current) : [];
 
   const saved = questions.filter((question) => question.saved);
   const earlier = questions.filter((question) => !question.saved);
@@ -130,7 +153,7 @@ export default async function AskPage(props: PageProps<"/[repo]/ask">) {
                           <dd>{formatInt(recalled.usage.output_tokens)}</dd>
                         </div>
                         <div>
-                          <dt>Cost of this question</dt>
+                          <dt>Ask run cost</dt>
                           <dd>{formatCost(recalled.usage.cost_usd)}</dd>
                         </div>
                       </>
@@ -147,8 +170,22 @@ export default async function AskPage(props: PageProps<"/[repo]/ask">) {
                       <dd>{exported ? <NoteLink repo={repo} id={answer.id} /> : <span className={styles.plain}>not in the export yet</span>}</dd>
                     </div>
                   </dl>
+                  {recalled?.usage ? <p className={styles.hint}>Tokens and cost cover the whole ask run. It may have rebuilt earlier answers.</p> : null}
                 </header>
-                <ViewRenderer repo={repo} spec={{ title: answer.payload.title, blocks: answer.payload.blocks }} persona={persona} extraNotes={recalled?.notes} />
+                {replaced.length > 0 ? (
+                  <div className={styles.gone}>
+                    <p>{replaced.length === 1
+                      ? "1 of the notes this answer shows was replaced since it was written."
+                      : `${replaced.length} of the notes this answer shows were replaced since it was written.`}</p>
+                    <ul>
+                      {replaced.map((note) => (
+                        <li key={note.id}><NoteLink repo={repo} id={note.id}>{note.summary}</NoteLink></li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+                <ViewRenderer repo={repo} spec={{ title: answer.payload.title, blocks: answer.payload.blocks }}
+                  persona={persona} extraNotes={recalled?.notes} replacedNotes={replaced} />
               </>
             ) : (
               <p className={styles.gone}>

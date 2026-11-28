@@ -45,7 +45,7 @@ export const REGISTRY: Record<string, BlockRenderer> = {
   FindingList: (block, ctx) => {
     const notes = strList(block.notes);
     need(notes.length > 0, 'It needs the ids of ranked findings in "notes".');
-    return createElement(FindingList, { repo: ctx.repo, notes, persona: ctx.persona });
+    return createElement(FindingList, { repo: ctx.repo, notes, persona: ctx.persona, replaced: ctx.replaced });
   },
   ModuleMap: (block, ctx) => createElement(ModuleMap, { repo: ctx.repo, snapshot: optional(block.snapshot), highlight: strList(block.highlight) }),
   GraphFocus: (block, ctx) => {

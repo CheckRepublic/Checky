@@ -10,14 +10,18 @@ from __future__ import annotations
 
 import json
 import re
+import sqlite3
+from contextlib import closing
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import typer
 
 from checky.board.gate import WriteGate
+from checky.board.lock import board_lock, lock_path
 from checky.board.model import Frame, Note, content_hash, subject
-from checky.board.store import Board
+from checky.board.store import Board, BoardOutdated
 from checky.config import RepoConfig, board_path, load_repo
 from checky.export import export_board
 from checky.llm.gateway import ModelUnavailable, build_gateway
@@ -27,6 +31,7 @@ from checky.views import run_query
 ASK_THINKER = "ask.cli"
 AS_OF = re.compile(r"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}Z)?$")
 ASK_VERSION = "1.0.0"
+NO_ANALYSIS = 3
 AGENT = "answer.agent"
 
 
@@ -71,7 +76,7 @@ def ask(cfg: RepoConfig, board: Board, text: str, *, persona: str = "", scope: s
     out["question"] = question.to_json()
     try:
         runner = Runner(cfg, board, gateway=build_gateway(llm), thinkers=discover(), only={AGENT},
-                        log=lambda _line: None)
+                        log=lambda _line: None, use_recorded_frames=True)
     except (CatalogError, ModelUnavailable, FileNotFoundError) as err:
         out["error"] = str(err)
         return out, []
@@ -121,6 +126,24 @@ def _print_text(board: Board, out: dict[str, Any], frames: list[Frame]) -> None:
     typer.echo(f"tokens in {usage['input_tokens']} out {usage['output_tokens']}, cost {usage['cost_usd']:.4f} USD")
 
 
+def _require_analysis(cfg: RepoConfig, path: Path) -> None:
+    try:
+        with closing(Board(path, read_only=True)) as board:
+            repo = board.get_meta("repo")
+            # Boards written before the repo was recorded in meta identify it in their feeder notes.
+            same_repo = repo == cfg.name if repo is not None else any(
+                board.notes(kind, subject=("repo", cfg.name)) for kind in ("repo.snapshot", "module.map")
+            )
+            current = board.current_run_ids()
+            analysed = any(r["id"] in current and r["thinker"] != ASK_THINKER for r in board.runs())
+            if same_repo and board.get_meta("frames") and analysed:
+                return
+    except (sqlite3.Error, BoardOutdated, ValueError):
+        pass
+    typer.echo(f"No completed analysis for {cfg.name} at {path}. Run checky run for this repository first.", err=True)
+    raise typer.Exit(NO_ANALYSIS)
+
+
 def register(app: typer.Typer) -> None:
     @app.command("ask")
     def ask_command(
@@ -142,15 +165,25 @@ def register(app: typer.Typer) -> None:
             raise typer.BadParameter(f"unknown persona {persona}, known: {', '.join(known)}")
         if not text.strip():
             raise typer.BadParameter("the question is empty")
-        if as_of and not AS_OF.match(as_of):
-            raise typer.BadParameter("--as-of must be YYYY-MM-DD or YYYY-MM-DDTHH:MM:SSZ")
-        store = Board(board or board_path(cfg.name))
-        out, frames = ask(cfg, store, " ".join(text.split()), persona=persona or "", scope=scope, as_of=as_of,
-                          saved=save, llm=llm)
-        if export and frames:
-            export_board(cfg, store, frames)
-        if as_json:
-            typer.echo(json.dumps(out, ensure_ascii=False))
-        else:
-            _print_text(store, out, frames)
-        store.close()
+        if as_of is not None:
+            try:
+                if not AS_OF.fullmatch(as_of):
+                    raise ValueError(as_of)
+                datetime.fromisoformat(as_of)
+            except ValueError as err:
+                raise typer.BadParameter("--as-of must be a valid date, YYYY-MM-DD or YYYY-MM-DDTHH:MM:SSZ") from err
+        path = board or board_path(cfg.name)
+        if not lock_path(path).is_file():
+            # A missing or incomplete board must not leave even a lock file behind.
+            _require_analysis(cfg, path)
+        with board_lock(path, lambda: typer.echo(f"Waiting for another command on {cfg.name}.", err=True)):
+            _require_analysis(cfg, path)
+            with closing(Board(path)) as store:
+                out, frames = ask(cfg, store, " ".join(text.split()), persona=persona or "", scope=scope, as_of=as_of,
+                                  saved=save, llm=llm)
+                if export and frames:
+                    export_board(cfg, store, frames)
+                if as_json:
+                    typer.echo(json.dumps(out, ensure_ascii=False))
+                else:
+                    _print_text(store, out, frames)

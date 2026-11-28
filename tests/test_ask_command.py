@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+import fcntl
 import json
+import select
+import subprocess
+import sys
+from contextlib import ExitStack
 
 import pytest
 import yaml
@@ -10,6 +15,7 @@ from typer.testing import CliRunner
 
 from checky.board.store import Board
 from checky.cli import app
+from checky.commands.ask import write_question
 from checky.export import export_board
 from checky.llm.gateway import FakeGateway
 from checky.runner.runner import Runner
@@ -23,7 +29,7 @@ def cli(shop, shop_config, tmp_path, monkeypatch):
     """A board with the stub notes, a repo file, and a function that runs ``checky ask`` on them."""
     board_file = tmp_path / "board.sqlite"
     store = Board(board_file)
-    run_stubs(shop_config, store)
+    run_stubs(shop_config, store, AnswerAgent())
     store.close()
     repo_file = tmp_path / "shop.yaml"
     repo_file.write_text(yaml.safe_dump(fixture_config_dict(shop["repo"], shop["cache"])), encoding="utf-8")
@@ -38,7 +44,7 @@ def cli(shop, shop_config, tmp_path, monkeypatch):
     def run(*args):
         return CliRunner().invoke(app, ["ask", str(repo_file), *args, "--board", str(board_file)])
 
-    run.board_file, run.results = board_file, tmp_path / "results"
+    run.board_file, run.repo_file, run.results = board_file, repo_file, tmp_path / "results"
     return run
 
 
@@ -100,7 +106,7 @@ def test_two_typed_questions_in_a_row_both_stay_current(cli):
 def test_saved_questions_of_the_feeder_and_typed_questions_are_both_answered(cli, shop_config):
     saved = ("What should we fix first?", "1970-01-01T00:00:00Z", "cto")
     store = Board(cli.board_file)
-    run_stubs(shop_config, store, questions=[saved])  # as feed.config writes the saved questions of the repo file
+    run_stubs(shop_config, store, AnswerAgent(), questions=[saved])  # as feed.config writes the saved questions of the repo file
     store.close()
 
     out = json.loads(cli("Which modules depend on each other in a cycle?", "--json", "--llm", "fake").stdout)
@@ -170,3 +176,120 @@ def test_refuses_an_unknown_persona(cli):
     assert result.exit_code == 2 and "unknown persona pirate" in result.output
     result = cli("What should we fix first?", "--as-of", "last week", "--llm", "fake")
     assert result.exit_code == 2 and "--as-of must be" in result.output
+
+@pytest.mark.parametrize("date", ["2026-11-31", "2026-11-30T24:00:00Z"])
+def test_invalid_calendar_date_writes_nothing(cli, date):
+    before = cli.board_file.read_bytes()
+    result = cli("What should we fix first?", "--as-of", date, "--llm", "fake")
+    assert result.exit_code == 2 and "--as-of must be a valid date" in result.output
+    assert cli.board_file.read_bytes() == before and not cli.results.exists()
+
+
+def test_legacy_invalid_as_of_does_not_stop_later_questions(cli, shop_config):
+    store = Board(cli.board_file)
+    question, error = write_question(shop_config, store, "What is wrong in billing?", as_of="2026-11-31")
+    store.close()
+    assert question and error is None
+    out = json.loads(cli("Which files are hotspots?", "--json", "--llm", "fake").stdout)
+    assert out["error"] is None and out["answer"]
+
+
+@pytest.mark.parametrize("case", ["missing", "empty", "ask-only", "other-repo"])
+def test_ask_requires_analysis_and_preserves_existing_export(cli, case, shop_config, tmp_path):
+    assert cli("One question", "--json", "--llm", "fake").exit_code == 0
+    manifest = cli.results / "shop" / "manifest.json"
+    exported = manifest.read_bytes()
+    absent = tmp_path / "missing" / "board.sqlite"
+    if case == "missing":
+        board_path = absent
+    elif case == "other-repo":
+        board_path = cli.board_file
+        store = Board(board_path)
+        store.set_meta("repo", "someone-else")
+        store.close()
+    else:
+        board_path = tmp_path / f"{case}.sqlite"
+        store = Board(board_path)
+        if case == "ask-only":
+            store.set_meta("repo", shop_config.name)
+            store.set_meta("frames", [{"key": "repo", "type": "repo", "label": "repo"}])
+            write_question(shop_config, store, "An earlier question")
+        store.close()
+    before = board_path.read_bytes() if board_path.is_file() else None
+    result = CliRunner().invoke(app, ["ask", str(cli.repo_file), "What should we fix?", "--json", "--llm", "fake",
+                                      "--board", str(board_path)])
+    assert result.exit_code == 3 and "No completed analysis for shop" in result.stderr
+    assert result.stdout == "" and manifest.read_bytes() == exported
+    if before is None:
+        assert not absent.parent.exists()
+    else:
+        assert board_path.read_bytes() == before
+        assert not board_path.with_name(f"{board_path.name}-wal").exists()
+        assert not board_path.with_name(f"{board_path.name}-shm").exists()
+        if case != "other-repo":
+            assert not board_path.with_name(f"{board_path.name}.lock").exists()
+
+
+def test_ask_uses_stored_frames_after_moving_refs(cli, tmp_path):
+    store = Board(cli.board_file)
+    frames = store.get_meta("frames")
+    thinkers = [*store.get_meta("thinkers"), "existing.analysis.thinker"]
+    store.set_meta("thinkers", thinkers)
+    store.close()
+
+    config = yaml.safe_load(cli.repo_file.read_text())
+    clone = tmp_path / "clone"
+    subprocess.run(["git", "clone", "-q", config["path"], str(clone)], check=True)
+    head = subprocess.check_output(["git", "-C", str(clone), "rev-parse", "HEAD"], text=True).strip()
+    subprocess.run(["git", "-C", str(clone), "update-ref", "refs/heads/main", f"{head}^"], check=True)
+    config["path"] = str(clone)
+    cli.repo_file.write_text(yaml.safe_dump(config))
+    result = cli("What should we fix first?", "--json", "--llm", "fake")
+    assert result.exit_code == 0 and json.loads(result.stdout)["answer"]
+    store = Board(cli.board_file)
+    try:
+        assert store.get_meta("frames") == frames
+        assert store.get_meta("thinkers") == thinkers
+    finally:
+        store.close()
+    manifest = json.loads((cli.results / "shop" / "manifest.json").read_text())
+    assert next(s for s in manifest["snapshots"] if s["label"] == "head")["commit"] == head
+
+
+def test_run_and_three_processes_share_a_lock_and_publish_whole_answers(cli):
+    base = [sys.executable, "-m", "checky.cli"]
+    repo_options = ["--board", str(cli.board_file), "--llm", "fake"]
+    subprocess.run([*base, "run", str(cli.repo_file), *repo_options, "--only", "feed.config,feed.git",
+                    "--no-export"], check=True, capture_output=True, timeout=30)
+    questions = ["What is wrong in billing?", "Where are the hotspots?", "What changed since March?"]
+    commands = [[*base, "ask", str(cli.repo_file), text, *repo_options, "--json"] for text in questions]
+    commands.append([*base, "run", str(cli.repo_file), *repo_options, "--only", "feed.config,feed.git"])
+    with ExitStack() as cleanup:
+        with cli.board_file.with_name(f"{cli.board_file.name}.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            processes = []
+            for command in commands:
+                proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                cleanup.callback(proc.wait)
+                cleanup.callback(proc.kill)
+                processes.append(proc)
+            for proc in processes:
+                assert select.select([proc.stderr], [], [], 15)[0], "the child did not wait on the board lock"
+                assert proc.stderr.readline() == "Waiting for another command on shop.\n"
+        results = [proc.communicate(timeout=30) for proc in processes]
+        assert [proc.returncode for proc in processes] == [0, 0, 0, 0], results
+    answers = [json.loads(stdout) for stdout, _ in results[:3]]
+    expected = {out["question"]["id"]: out["answer"]["id"] for out in answers}
+    assert len(expected) == 3
+    store = Board(cli.board_file)
+    try:
+        assert {n.id for n in store.notes("question") if n.thinker == "ask.cli"} == set(expected)
+        assert {n.payload["question"]: n.id for n in store.notes("answer") if n.payload["question"] in expected} == expected
+    finally:
+        store.close()
+    out = cli.results / "shop"
+    assert not (cli.results / ".shop.new").exists() and not (cli.results / ".shop.old").exists()
+    assert json.loads((out / "manifest.json").read_text())["repo"] == "shop"
+    exported = json.loads((out / "notes" / "answer.json").read_text())["notes"]
+    assert {n["payload"]["question"]: n["id"] for n in exported
+            if n["current"] and n["payload"]["question"] in expected} == expected

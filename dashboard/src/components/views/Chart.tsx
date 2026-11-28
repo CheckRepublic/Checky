@@ -136,9 +136,7 @@ function LinePanel({ points, scale, yTicks, small, label }: PanelProps) {
   );
 }
 
-function Bars({ repo, points }: { repo: string; points: readonly Point[] }) {
-  const max = Math.max(0, ...points.map((point) => point.y));
-  const min = Math.min(0, ...points.map((point) => point.y));
+function Bars({ repo, points, min, max }: { repo: string; points: readonly Point[]; min: number; max: number }) {
   const span = max - min || 1;
   const zero = (0 - min) / span;
   const signed = min < 0;
@@ -224,17 +222,21 @@ export async function Chart({ repo, query, mark, x, y, color }: ChartProps) {
     const perSeries = series.map((name) => ({ name, rows: shown.filter((point) => point.series === name) }));
     const cut = perSeries.some((entry) => entry.rows.length > MAX_BARS);
     if (cut) notes.push(ranked ? `Each chart shows its ${MAX_BARS} largest bars. The data table holds the others.` : `Each chart shows its first ${MAX_BARS} bars.`);
+    const displayed = perSeries.map(({ name, rows }) => ({ name, rows: pick(rows) }));
+    const values = displayed.flatMap(({ rows }) => rows.map((point) => point.y));
+    const min = Math.min(0, ...values);
+    const max = Math.max(0, ...values);
     body = faceted ? (
       <div className={styles.facets}>
-        {perSeries.map((entry) => (
+        {displayed.map((entry) => (
           <section key={entry.name} className={styles.facet}>
             <h4 className={styles.facetTitle}>{entry.name}</h4>
-            <Bars repo={repo} points={pick(entry.rows)} />
+            <Bars repo={repo} points={entry.rows} min={min} max={max} />
           </section>
         ))}
       </div>
     ) : (
-      <Bars repo={repo} points={pick(shown)} />
+      <Bars repo={repo} points={displayed[0]?.rows ?? []} min={min} max={max} />
     );
   } else {
     const scale = buildScale(shown);

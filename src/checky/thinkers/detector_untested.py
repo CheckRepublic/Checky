@@ -12,15 +12,20 @@ def _symbols(ctx: RunContext) -> Note | None:
     return notes[-1] if notes else None
 
 
-def _location(path, functions):
+def _locations(ctx, path, functions):
     if not functions:
-        return {"path": path, "start": 1, "end": 30}
+        try:
+            end = min(30, len(ctx.read_file(path).splitlines()))
+        except KeyError:
+            return []
+        return [{"path": path, "start": 1, "end": end}] if end else []
     function = min(functions, key=lambda f: (-f["complexity"], f["start"], f["end"], f["name"]))
-    return {"path": path, "start": function["start"], "end": function["end"], "role": "most complex function"}
+    return [{"path": path, "start": function["start"], "end": function["end"], "role": "most complex function"}]
 
 
 class DetectorUntested(Thinker):
     id = "detector.untested"
+    version = "1.1.0"
     level = 2
     stage = 4
     consumes = needs("code.test_map", "metric.value")
@@ -70,7 +75,7 @@ class DetectorUntested(Thinker):
                                              "complexity": complexity_rows.get(path),
                                              "referenced_by_name": bool(tests.get("by_name", {}).get(path))},
                  "files": [path], "modules": [module] if module else [],
-                 "locations": [_location(path, files.get(path, {}).get("functions", []))]},
+                 "locations": _locations(ctx, path, files.get(path, {}).get("functions", []))},
                 finding_key=f"untested_hotspot:{path}",
             ), sources=sources)
             if note:

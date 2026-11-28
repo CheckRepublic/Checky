@@ -27,6 +27,7 @@ def _is_newest(ctx: RunContext) -> bool:
 
 class ImportScan(Thinker):
     id = "import.scan"
+    version = "1.1.0"
     level = 2
     stage = 4
     consumes = optional("scan.finding")
@@ -42,25 +43,36 @@ class ImportScan(Thinker):
         if not _is_newest(ctx):
             return
         groups: dict[tuple[str, str, str], list[Note]] = defaultdict(list)
+        stale: list[Note] = []
         for note in ctx.inputs("scan.finding"):
-            commit = (note.locator or {}).get("commit")
-            if commit and commit != ctx.frame.commit:
-                continue
             scan = note.payload
+            commit = scan.get("revision")
+            if commit and commit != ctx.frame.commit:
+                stale.append(note)
+                continue
             groups[scan["tool"], scan["rule_id"] or scan["advisory"] or "unknown rule",
                    scan["package"] or scan["path"] or ctx.repo.name].append(note)
+        reasons = [f"scan of {commit}, not of head" for commit in sorted({n.payload["revision"] for n in stale})]
+        reason = ", ".join(reasons)
+        if reason:
+            ctx.log(reason)
         if not groups:
             snapshot = _snapshot(ctx)
             if snapshot is None:
                 ctx.log("No snapshot note is available as a source for the scan status.")
                 return
+            summary = f"No scanner result was imported for this snapshot ({reason})." if reason else (
+                "No scanner result was imported for this snapshot."
+            )
+            title = f"Security scan: not analysed for head ({reason})" if reason else "Security scan: not analysed"
             ctx.emit(ctx.note(
-                "finding.candidate", "No scanner result was imported for this snapshot.",
+                "finding.candidate", summary,
                 [subject("repo", ctx.repo.name)],
                 {"commit": ctx.frame.commit, "detector": "scanner", "category": "security",
-                 "title": "Security scan: not analysed", "analysis_status": "not_analysed"},
+                 "title": title, "analysis_status": "not_analysed",
+                 "reason": reason},
                 finding_key="scanner:not_analysed",
-            ), sources=[snapshot])
+            ), sources=[snapshot, *stale])
             return
 
         cap = ctx.repo.limit("max_candidates_per_detector", 40)
@@ -71,30 +83,27 @@ class ImportScan(Thinker):
         if not keys[:cap]:
             return
 
-        tree = {entry.path: entry.blob for entry in ctx.git.ls_tree(ctx.frame.commit)}
-        line_counts: dict[str, int] = {}
         for tool, rule, target in keys[:cap]:
             key = tool, rule, target
             scans = groups[key]
-            files = sorted({n.payload["path"] for n in scans if n.payload["path"]})
-            locations = []
-            spots = {(n.payload["path"], n.payload["line"]) for n in scans
-                     if n.payload["path"] in tree and (n.payload["line"] or 0) > 0}
-            for path, line in sorted(spots):
-                if path not in line_counts:
-                    line_counts[path] = len(ctx.git.read_blob(tree[path]).splitlines())
-                if line <= line_counts[path]:
-                    locations.append({"path": path, "start": line, "end": line, "role": "scanner result"})
-            modules = sorted({module for path in files if path in tree if (module := ctx.repo.module_of(path)[0])})
+            locators = [n.locator for n in scans if n.locator and n.payload.get("revision") == ctx.frame.commit]
+            files = sorted({loc["path"] for loc in locators})
+            spots = {(loc["path"], loc["start"], loc["end"]) for loc in locators if "start" in loc}
+            locations = [{"path": path, "start": start, "end": end, "role": "scanner result"}
+                         for path, start, end in sorted(spots)]
+            modules = sorted({module for path in files if (module := ctx.repo.module_of(path)[0])})
             subjects = [subject("file", p) for p in files] + [subject("module", m) for m in modules]
             if not subjects:
                 subjects = [subject("repo", ctx.repo.name)]
-            title = f"{tool}: {rule} in {target}"
+            revision_unknown = any(not n.payload.get("revision") for n in scans)
+            revision_hint = " (revision of the scan unknown)" if revision_unknown else ""
+            title = f"{tool}: {rule} in {target}{revision_hint}"
             candidate = ctx.emit(ctx.note(
                 "finding.candidate", f"{title}.", subjects,
                 {"commit": ctx.frame.commit, "detector": "scanner", "category": "security", "title": title,
                  "measures": {"severity": severities[key][1], "occurrences": len(scans)},
-                 "files": files, "modules": modules, "locations": locations},
+                 "files": files, "modules": modules, "locations": locations,
+                 "scan_revision": None if revision_unknown else ctx.frame.commit},
                 finding_key=f"scanner:{tool}|{rule}|{target}",
             ), sources=scans)
             if candidate:
