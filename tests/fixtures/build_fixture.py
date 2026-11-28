@@ -299,6 +299,108 @@ def complete_config_dict(repo: Path, cache: Path) -> dict:
     return {**fixture_config_dict(repo, cache), "sarif": [str(SARIF)], "quarterly_since": "2025-01-01"}
 
 
+# ---- a second repository that uses the shop: the case of links between the repos of an org ----
+
+STOREFRONT_JAVA = "src/main/java/com/example/storefront"
+STOREFRONT_TEST = "src/test/java/com/example/storefront"
+# The shop has no pom.xml, so the declared dependency on its coordinate matches no repo. Storefront links to
+# the shop only through the Java imports. The placeholder dependency and the missing project groupId
+# (inherited from <parent>) are planted for boundary.scan.
+STOREFRONT_POM = """<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.example</groupId>
+    <artifactId>parent</artifactId>
+    <version>1</version>
+  </parent>
+  <artifactId>storefront</artifactId>
+  <dependencies>
+    <dependency>
+      <groupId>com.example</groupId>
+      <artifactId>shop</artifactId>
+      <version>1</version>
+    </dependency>
+    <dependency>
+      <groupId>${project.groupId}</groupId>
+      <artifactId>storefront-api</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+</project>
+"""
+
+
+def storefront_history() -> list[dict]:
+    """What storefront takes from shop: OrderApi by name (twice), billing.api by a wildcard import, and in a
+    test the shop's Order. Guava is the external package that no repo provides."""
+    def source(package: str, name: str, imports: list[str], body: str) -> str:
+        lines = [f"package com.example.storefront.{package};", "", *[f"import {i};" for i in imports]]
+        return "\n".join([*lines, "", f"public class {name} {{", body, "}", ""])
+
+    cart = source("cart", "Cart", [f"{PKG}.orders.api.OrderApi", f"{PKG}.billing.api.*",
+                                   "com.google.common.collect.ImmutableList"],
+                  "    private final OrderApi orders = new OrderApi();\n    private final BillingApi billing = new BillingApi();\n"
+                  "    public ImmutableList<String> items() {\n        return ImmutableList.of(orders.name());\n    }")
+    test = source("cart", "CartTest", ["org.junit.jupiter.api.Test", f"{PKG}.orders.domain.Order"],
+                  "    @Test\n    void holds() {\n        new Order(\"a\");\n    }")
+    checkout = source("checkout", "Checkout", [f"{PKG}.orders.api.OrderApi", "com.example.storefront.cart.Cart"],
+                      "    private final Cart cart = new Cart();\n    private final OrderApi orders = new OrderApi();\n")
+    return [
+        {"date": "2025-01-06T10:00:00", "author": "ada", "msg": "Initial storefront (#1)",
+         "files": {"pom.xml": STOREFRONT_POM, f"{STOREFRONT_JAVA}/cart/Cart.java": cart,
+                   f"{STOREFRONT_TEST}/cart/CartTest.java": test, "README.md": "# storefront\n"}},
+        {"date": "2025-05-05T10:00:00", "author": "ben", "msg": "Add the checkout (#2)",
+         "files": {f"{STOREFRONT_JAVA}/checkout/Checkout.java": checkout}},
+    ]
+
+
+def build_storefront(target: Path) -> Path:
+    """Create the repository under ``target/storefront`` and an empty GitHub cache under ``target/storefront-cache``."""
+    repo = target / "storefront"
+    repo.mkdir(parents=True, exist_ok=True)
+
+    def git(*args: str, env: dict | None = None) -> None:
+        subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True,
+                       env={**os.environ, **(env or {})})
+
+    git("init", "-q", "-b", "main")
+    git("config", "user.name", "fixture")
+    git("config", "user.email", "fixture@example.org")
+    git("config", "commit.gpgsign", "false")
+    for commit in storefront_history():
+        for path, content in commit["files"].items():
+            file = repo / path
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text(content, encoding="utf-8")
+            git("add", "--", path)
+        name, email = AUTHORS[commit["author"]]
+        date = commit["date"] + "+0000"
+        git("commit", "-q", "-m", commit["msg"], env={
+            "GIT_AUTHOR_NAME": name, "GIT_AUTHOR_EMAIL": email, "GIT_AUTHOR_DATE": date,
+            "GIT_COMMITTER_NAME": name, "GIT_COMMITTER_EMAIL": email, "GIT_COMMITTER_DATE": date})
+    (target / "storefront-cache").mkdir(parents=True, exist_ok=True)
+    return repo
+
+
+def storefront_config_dict(repo: Path, cache: Path) -> dict:
+    return {
+        "name": "storefront", "display_name": "Storefront (example)", "path": str(repo), "github": "example/storefront",
+        "default_ref": "main", "history_since": "2024-01-01", "cutoff": "2025-03-01",
+        "snapshots": [{"label": "t0", "before": "2025-03-01"}, {"label": "head", "ref": "main"}],
+        "languages": ["java"],
+        "source_roots": [{"path": "src/main/java", "language": "java", "role": "production"},
+                         {"path": "src/test/java", "language": "java", "role": "test"}],
+        "test_patterns": ["src/test/**"],
+        "modules": [{"pattern": "src/main/java/com/example/storefront/{module}/**", "group": "storefront"}],
+        "github_cache": str(cache),
+    }
+
+
 if __name__ == "__main__":
     import sys
 

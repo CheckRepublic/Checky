@@ -41,6 +41,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm test:auth
+      - run: pnpm test:org
       - run: pnpm build
 
   # The image of deploy/Dockerfile and the compose files: the deploy runs only after this job is green.

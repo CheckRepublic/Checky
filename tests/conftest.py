@@ -18,7 +18,12 @@ from checky.board.store import Board  # noqa: E402
 from checky.config import RepoConfig  # noqa: E402
 from checky.llm.gateway import FakeGateway  # noqa: E402
 from checky.runner.runner import Runner  # noqa: E402
-from fixtures.build_fixture import build_fixture, fixture_config_dict  # noqa: E402
+from fixtures.build_fixture import (  # noqa: E402
+    build_fixture,
+    build_storefront,
+    fixture_config_dict,
+    storefront_config_dict,
+)
 
 
 @pytest.fixture(scope="session")
@@ -32,6 +37,19 @@ def shop(tmp_path_factory) -> dict:
 @pytest.fixture()
 def shop_config(shop) -> RepoConfig:
     return RepoConfig.model_validate(fixture_config_dict(shop["repo"], shop["cache"]))
+
+
+@pytest.fixture(scope="session")
+def storefront(tmp_path_factory) -> dict:
+    """The second example repository, which uses the shop. Built once per test session."""
+    root = tmp_path_factory.mktemp("storefront")
+    repo = build_storefront(root)
+    return {"repo": repo, "cache": root / "storefront-cache", "root": root}
+
+
+@pytest.fixture()
+def storefront_config(storefront) -> RepoConfig:
+    return RepoConfig.model_validate(storefront_config_dict(storefront["repo"], storefront["cache"]))
 
 
 @pytest.fixture()

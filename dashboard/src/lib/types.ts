@@ -225,3 +225,133 @@ export interface NoteQuery {
   to?: string;
   frame?: string;
 }
+
+// ---------------------------------------------------------------------------
+// Org level: results/_orgs/<org>.json and the "orgs" list of index.json
+// ---------------------------------------------------------------------------
+
+/** An org as index.json lists it. */
+export interface OrgRef {
+  name: string;
+  display_name: string;
+  /** GitHub owner of the org. null when the configuration does not name one. */
+  github: string | null;
+  /** Names of the member repos, as written in index.json. */
+  repos: string[];
+}
+
+export type OrgRepoSource = "file" | "inline" | "discovered";
+
+/** ok: the repo was rolled up. failed: reading its export failed. missing: the repo has no board yet. */
+export type OrgRepoStatus = "ok" | "failed" | "missing";
+
+export interface OrgFinding {
+  /** Id of the finding.ranked note in the export of the repo. */
+  id: string;
+  key: string;
+  /** Rank inside its own repository. Ranks of two repos are not comparable. */
+  rank: number;
+  /** Score inside its own repository. */
+  score: number;
+  title: string;
+  detector: string;
+  category: string;
+  modules: string[];
+}
+
+export interface OrgFindingCounts {
+  ranked: number;
+  not_analysed: number;
+  by_detector: Record<string, number>;
+  by_category: Record<string, number>;
+  /** Detectors whose count hit the candidate cap: their counts are lower bounds. */
+  at_cap: string[];
+  /** The repo file overrides the ranking weights, which is one more reason scores differ between repos. */
+  ranking_overridden: boolean;
+}
+
+export interface OrgTrendPoint {
+  label: string;
+  date: string;
+  value: number;
+  key: boolean;
+}
+
+export interface OrgTrendSeries {
+  metric: string;
+  points: OrgTrendPoint[];
+}
+
+export interface OrgDrift {
+  pair: string;
+  from_date: string;
+  to_date: string;
+  totals: Record<string, number>;
+  directions: Record<string, number>;
+}
+
+export interface OrgRepo {
+  name: string;
+  display_name: string;
+  github: string;
+  source: OrgRepoSource;
+  status: OrgRepoStatus;
+  error: string | null;
+  /** generated_at of the repo's own manifest when the rollup was written. */
+  source_generated_at: string | null;
+  head: Snapshot | null;
+  findings: OrgFindingCounts;
+  /** First ranked findings of the head snapshot, by rank. */
+  top_findings: OrgFinding[];
+  /** Repo-level metric values at head, by metric id. */
+  metrics: Record<string, number>;
+  trend: OrgTrendSeries[];
+  drift: OrgDrift | null;
+  usage: { input_tokens: number; output_tokens: number; cost_usd: number };
+  links: { depends_on: number; used_by: number };
+}
+
+export type OrgEdgeKind = "java_import" | "npm_import" | "maven_dependency" | "npm_dependency";
+
+export interface OrgEdgeSample {
+  file: string;
+  line: number;
+  name: string;
+}
+
+/** src depends on dst. */
+export interface OrgEdge {
+  src: string;
+  dst: string;
+  kind: OrgEdgeKind | string;
+  weight: number;
+  files: number;
+  exact: number;
+  package: number;
+  test_only: boolean;
+  packages: string[];
+  /** code.boundary note in the export of src. */
+  consumer_note: string;
+  /** code.boundary note in the export of dst. */
+  provider_note: string;
+  consumer_commit: string;
+  provider_commit: string;
+  samples: OrgEdgeSample[];
+}
+
+export interface OrgNode {
+  repo: string;
+  loc: number;
+  findings: number;
+}
+
+export interface OrgExport {
+  org: string;
+  display_name: string;
+  github: string | null;
+  generated_at: string;
+  content_hash: string;
+  repos: OrgRepo[];
+  totals: { repos: number; failed: number; ranked: number; loc: number; cost_usd: number; edges: number };
+  graph: { nodes: OrgNode[]; edges: OrgEdge[]; ambiguous: number; unmatched_declared: number };
+}

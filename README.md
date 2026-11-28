@@ -93,8 +93,51 @@ CHECKY_WATCH=kafka docker compose -f deploy/compose.local.yaml up --build
 
 It keeps its data in `CHECKY_DATA` (default `./.checky`), reads keys from `./.env` and runs without models
 unless `CHECKY_LLM_MODE=live` is set: the image uses the Opus models of `deploy/models.yaml`. `deploy/smoke.sh`
-starts this stack on the example repository of the tests and checks that a new commit reaches the dashboard.
-CI runs it.
+starts this stack on an org of the two example repositories of the tests and checks that the org file links them
+and that a new commit reaches the repo page and the org page. CI runs it.
+
+## Analyse an org
+
+An org file groups repositories ([ADR 0261](docs/adr/0261-an-org-groups-repos-that-each-keep-their-own-board.md)).
+Each member keeps its own board, export and pages. The org adds one file, `results/_orgs/<org>.json`, with the
+numbers of every member and the links between them, and the dashboard pages `/org/<org>`, `/org/<org>/findings`
+and `/org/<org>/map`.
+
+```yaml
+# config/orgs/acme.yaml
+name: acme
+display_name: Acme
+github: acme-corp              # the GitHub org or user, needed only for discover
+defaults:                      # a partial repo file for the inline and discovered members
+  languages: [java]
+  source_roots: [{path: "**/src/main/java", language: java, role: production}]
+  modules: [{pattern: "{module}/src/main/java/**"}]
+repos:
+  - kafka                                          # config/repos/kafka.yaml as it is
+  - {name: billing, github: acme-corp/billing}     # inline, cloned to ${CHECKY_REPOS}/billing
+discover: {include: ["svc-*"], limit: 50}          # the repos `checky org discover` found, filtered
+links: {ignore: ["com.acme.vendored"]}             # packages that never count as a link
+```
+
+```sh
+uv run checky org discover acme             # list the repos of acme-corp into the cache, the only network step
+uv run checky org list acme                 # members, where each comes from, clone and board present
+uv run checky org run acme --llm fake       # run every member like `checky run`, then write the org file
+uv run checky org export acme               # write the org file from the boards, run nothing
+uv run checky watch --org acme              # keep the members and the org file up to date
+```
+
+An inline or discovered member is a repository for every other command too: `checky run billing` finds it in
+the org files. `org run` goes on when a member fails, shows it as failed in the org file and ends with exit
+code 1. Like `checky run`, a plain `org run` reads the clones as they are. `org run --fetch` runs `git fetch` on
+each clone first, so the members that follow `origin/...` analyse the latest commit of their remote. `watch
+--org` on an org with `discover` clones and fetches every member it finds, so `discover.limit` and the
+`include` and `exclude` filters set how many that is. Links come from the imports and declared dependencies of
+each repository at its head ([ADR 0262](docs/adr/0262-links-between-repos-are-a-join-of-what-each-repo-states.md)).
+Scores are only compared within one repository, so the org list of findings shows each repository's #1, then each #2, and
+never an org rank ([ADR 0263](docs/adr/0263-the-org-file-is-precomputed-and-shows-scores-per-repo-only.md)).
+`config/orgs/apache.yaml` groups the two Apache repositories of this repository. In the containers,
+`CHECKY_WATCH="--org acme"` watches an org.
 
 ## Ask a question
 
@@ -233,9 +276,10 @@ One module in `src/checky/thinkers/` with one `Thinker` subclass, and one test m
 | `src/checky/board`, `runner` | The board (notes, relations, runs, write gate), the thinker contract and the run loop |
 | `src/checky/kinds`, `thinkers` | One schema per note kind, one module per feeder or thinker |
 | `src/checky/llm` | The one door to the models: off, fake, live, budget and usage log |
-| `src/checky/commands` | `fetch`, `ask`, `usage`, `watch` |
+| `src/checky/commands` | `fetch`, `ask`, `usage`, `watch`, `org` |
+| `src/checky/orgexport.py`, `orglinks.py` | The org file, and the links between the repos of an org |
 | `src/checky/export.py`, `views.py`, `retrieve.py` | The export, view specs and queries, finding notes for a question |
-| `config` | `repos/` (one file per repository), `ranking.yaml`, `personas.yaml`, `models.yaml` |
+| `config` | `repos/` (one file per repository), `orgs/` (one file per org), `ranking.yaml`, `personas.yaml`, `models.yaml` |
 | `dashboard`, `results` | The Next.js dashboard, and the export per repository that it reads |
 | `docs` | `thinkers.md`, `views.md`, `models.md`, and one record per decision in `adr/` |
 | `tests` | Tests, and the example repository in `fixtures/build_fixture.py` |

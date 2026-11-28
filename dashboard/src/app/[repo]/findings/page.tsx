@@ -439,7 +439,8 @@ export default async function FindingsPage(props: PageProps<"/[repo]/findings">)
     ) : null;
 
   const results = (
-    <div className="flex min-w-0 flex-col gap-4">
+    // The target of "Skip to results" in the filter column.
+    <div id="results" tabIndex={-1} className="flex min-w-0 scroll-mt-4 flex-col gap-4 outline-none">
       {summary ? (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
           {summary}
@@ -464,7 +465,7 @@ export default async function FindingsPage(props: PageProps<"/[repo]/findings">)
 
       {groups.length > 0 ? (
         <div className="grid items-start gap-4 lg:grid-cols-[266px_minmax(0,1fr)] lg:gap-8">
-          <FilterSidebar title="Filter findings" groups={groups} clearHref={filtered ? clearHref : undefined} className="max-lg:hidden" />
+          <FilterSidebar title="Filter findings" groups={groups} clearHref={filtered ? clearHref : undefined} skipTo="results" className="max-lg:hidden" />
           {/* On a narrow screen the same filters become one row of pills that scrolls sideways. */}
           <div role="search" aria-label="Filters" className="flex min-w-0 items-center gap-2 overflow-x-auto pb-1 lg:hidden">
             {groups.map((entry) => (

@@ -1,0 +1,570 @@
+{
+ "content_hash": "dfec40cf049fccd9c5510227e64b915a27e31707f56a6ec88057a580dacbee58",
+ "display_name": "Sample Org",
+ "generated_at": "2026-11-28T02:00:00Z",
+ "github": "example",
+ "graph": {
+  "ambiguous": 0,
+  "edges": [
+   {
+    "consumer_commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "consumer_note": "n_c10ea124e7aef11c",
+    "dst": "sample",
+    "exact": 4,
+    "files": 3,
+    "kind": "java_import",
+    "package": 0,
+    "packages": [
+     "demo.course",
+     "demo.exam"
+    ],
+    "provider_commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+    "provider_note": "n_6b3e90c49618b698",
+    "samples": [
+     {
+      "file": "src/main/java/campus/exam/repository/ExamRepository.java",
+      "line": 4,
+      "name": "demo.exam.ArchivedExamDto"
+     },
+     {
+      "file": "src/main/java/campus/exam/service/ExamSubmissionService.java",
+      "line": 6,
+      "name": "demo.exam.ArchivedExamService"
+     },
+     {
+      "file": "src/main/java/campus/exam/service/ExamSubmissionService.java",
+      "line": 7,
+      "name": "demo.course.CourseService"
+     },
+     {
+      "file": "src/main/java/campus/grading/service/GradeCalculator.java",
+      "line": 5,
+      "name": "demo.exam.DraftExamDto"
+     }
+    ],
+    "src": "sample-b",
+    "test_only": false,
+    "weight": 4
+   }
+  ],
+  "nodes": [
+   {
+    "findings": 11,
+    "loc": 66522,
+    "repo": "sample"
+   },
+   {
+    "findings": 5,
+    "loc": 0,
+    "repo": "sample-b"
+   }
+  ],
+  "unmatched_declared": 0
+ },
+ "org": "sample-org",
+ "repos": [
+  {
+   "display_name": "Sample",
+   "drift": {
+    "directions": {},
+    "from_date": "2025-03-01T09:00:00Z",
+    "pair": "t0..head",
+    "to_date": "2026-11-20T16:42:10Z",
+    "totals": {}
+   },
+   "error": null,
+   "findings": {
+    "at_cap": [],
+    "by_category": {
+     "architecture": 6,
+     "change_risk": 5
+    },
+    "by_detector": {
+     "cycle.module": 1,
+     "duplicates": 1,
+     "hidden_coupling": 1,
+     "hotspot": 2,
+     "hub": 1,
+     "knowledge_island": 1,
+     "new_usage": 1,
+     "oversized_component": 1,
+     "rule_violation": 1,
+     "unstable_dependency": 1
+    },
+    "not_analysed": 1,
+    "ranked": 11,
+    "ranking_overridden": false
+   },
+   "github": "example/sample",
+   "head": {
+    "commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+    "date": "2026-11-20T16:42:10Z",
+    "frame": "snap:4f2a9c1e7b3d",
+    "label": "head"
+   },
+   "links": {
+    "depends_on": 0,
+    "used_by": 1
+   },
+   "metrics": {
+    "repo.cross_module_refs": 1647,
+    "repo.cycle_count": 1,
+    "repo.file_cycle_count": 4,
+    "repo.files": 292,
+    "repo.loc": 66522,
+    "repo.module_edges": 34,
+    "repo.modules": 14,
+    "repo.resolution_rate": 0.9824
+   },
+   "name": "sample",
+   "source": "file",
+   "source_generated_at": "2026-11-28T01:10:00Z",
+   "status": "ok",
+   "top_findings": [
+    {
+     "category": "architecture",
+     "detector": "cycle.module",
+     "id": "n_8b2d7df8ba3f538e",
+     "key": "cycle.module:exam|lecture",
+     "modules": [
+      "lecture",
+      "exam"
+     ],
+     "rank": 1,
+     "score": 0.685,
+     "title": "Cycle between lecture and exam"
+    },
+    {
+     "category": "change_risk",
+     "detector": "hotspot",
+     "id": "n_609db02d44d97371",
+     "key": "hotspot:src/main/java/demo/exam/ExamService.java",
+     "modules": [
+      "exam"
+     ],
+     "rank": 2,
+     "score": 0.6722,
+     "title": "Hotspot ExamService.java"
+    },
+    {
+     "category": "architecture",
+     "detector": "rule_violation",
+     "id": "n_a50e9087f9fa47ee",
+     "key": "rule_violation:admin|exam",
+     "modules": [
+      "admin",
+      "exam"
+     ],
+     "rank": 3,
+     "score": 0.5893,
+     "title": "admin depends on exam against the rule admin-not-on-exam"
+    },
+    {
+     "category": "change_risk",
+     "detector": "hidden_coupling",
+     "id": "n_f933abaee2868f71",
+     "key": "hidden_coupling:src/main/java/demo/exam/ExamService.java|src/main/webapp/app/exam/exam.service.ts",
+     "modules": [
+      "exam",
+      "client-exam"
+     ],
+     "rank": 4,
+     "score": 0.4412,
+     "title": "ExamService.java and exam.service.ts change together"
+    },
+    {
+     "category": "change_risk",
+     "detector": "hotspot",
+     "id": "n_b032afb357d993dc",
+     "key": "hotspot:src/main/java/demo/course/CourseResource.java",
+     "modules": [
+      "course"
+     ],
+     "rank": 5,
+     "score": 0.439,
+     "title": "Hotspot CourseResource.java"
+    },
+    {
+     "category": "change_risk",
+     "detector": "knowledge_island",
+     "id": "n_7ac902d10dfe8020",
+     "key": "knowledge_island:src/main/java/demo/exam/ExamService.java",
+     "modules": [
+      "exam"
+     ],
+     "rank": 6,
+     "score": 0.3841,
+     "title": "ExamService.java is changed by one person"
+    },
+    {
+     "category": "architecture",
+     "detector": "oversized_component",
+     "id": "n_e4e217d50d67cd47",
+     "key": "oversized_component:exam",
+     "modules": [
+      "exam"
+     ],
+     "rank": 7,
+     "score": 0.3385,
+     "title": "exam is much larger than the other modules"
+    },
+    {
+     "category": "architecture",
+     "detector": "hub",
+     "id": "n_0ab1a2228bbfbd56",
+     "key": "hub:course",
+     "modules": [
+      "course"
+     ],
+     "rank": 8,
+     "score": 0.3212,
+     "title": "course is a hub"
+    },
+    {
+     "category": "architecture",
+     "detector": "unstable_dependency",
+     "id": "n_0b41531ff6fe8f04",
+     "key": "unstable_dependency:exam|lecture",
+     "modules": [
+      "exam",
+      "lecture"
+     ],
+     "rank": 9,
+     "score": 0.2503,
+     "title": "exam depends on lecture, which is less stable"
+    },
+    {
+     "category": "architecture",
+     "detector": "new_usage",
+     "id": "n_c4a3aa03203b3a65",
+     "key": "new_usage:client-exam|client-lecture",
+     "modules": [
+      "client-exam",
+      "client-lecture"
+     ],
+     "rank": 10,
+     "score": 0.12,
+     "title": "client-exam uses client-lecture for the first time"
+    },
+    {
+     "category": "change_risk",
+     "detector": "duplicates",
+     "id": "n_e1f8210e7400e43a",
+     "key": "duplicates:src/main/java/demo/exam/ExamExportService.java|src/main/java/demo/lecture/LectureExportService.java",
+     "modules": [
+      "lecture",
+      "exam"
+     ],
+     "rank": 11,
+     "score": 0.0853,
+     "title": "Same block in LectureExportService.java and ExamExportService.java"
+    }
+   ],
+   "trend": [
+    {
+     "metric": "repo.modules",
+     "points": [
+      {
+       "date": "2025-03-01T09:00:00Z",
+       "key": true,
+       "label": "t0",
+       "value": 12
+      },
+      {
+       "date": "2026-11-20T16:42:10Z",
+       "key": true,
+       "label": "head",
+       "value": 14
+      }
+     ]
+    },
+    {
+     "metric": "repo.module_edges",
+     "points": [
+      {
+       "date": "2025-03-01T09:00:00Z",
+       "key": true,
+       "label": "t0",
+       "value": 23
+      },
+      {
+       "date": "2026-11-20T16:42:10Z",
+       "key": true,
+       "label": "head",
+       "value": 34
+      }
+     ]
+    },
+    {
+     "metric": "repo.cross_module_refs",
+     "points": [
+      {
+       "date": "2025-03-01T09:00:00Z",
+       "key": true,
+       "label": "t0",
+       "value": 1197
+      },
+      {
+       "date": "2026-11-20T16:42:10Z",
+       "key": true,
+       "label": "head",
+       "value": 1647
+      }
+     ]
+    },
+    {
+     "metric": "repo.cycle_count",
+     "points": [
+      {
+       "date": "2025-03-01T09:00:00Z",
+       "key": true,
+       "label": "t0",
+       "value": 0
+      },
+      {
+       "date": "2026-11-20T16:42:10Z",
+       "key": true,
+       "label": "head",
+       "value": 1
+      }
+     ]
+    },
+    {
+     "metric": "repo.loc",
+     "points": [
+      {
+       "date": "2025-03-01T09:00:00Z",
+       "key": true,
+       "label": "t0",
+       "value": 50304
+      },
+      {
+       "date": "2026-11-20T16:42:10Z",
+       "key": true,
+       "label": "head",
+       "value": 66522
+      }
+     ]
+    }
+   ],
+   "usage": {
+    "cost_usd": 0.0987,
+    "input_tokens": 27012,
+    "output_tokens": 1807
+   }
+  },
+  {
+   "display_name": "Sample B",
+   "drift": {
+    "directions": {
+     "better": 4,
+     "neutral": 18,
+     "worse": 5
+    },
+    "from_date": "2025-02-28T08:00:00Z",
+    "pair": "t0..head",
+    "to_date": "2026-11-20T15:20:00Z",
+    "totals": {
+     "api_added": 3,
+     "api_changed": 1,
+     "api_removed": 2,
+     "cycle_added": 1,
+     "cycle_removed": 1,
+     "edge_removed": 4,
+     "edge_weight": 1,
+     "hotspot_emerging": 3,
+     "metric_delta": 4,
+     "new_usage": 7
+    }
+   },
+   "error": null,
+   "findings": {
+    "at_cap": [],
+    "by_category": {
+     "architecture": 4,
+     "change_risk": 1
+    },
+    "by_detector": {
+     "cycle.module": 1,
+     "hotspot": 1,
+     "rule_violation": 3
+    },
+    "not_analysed": 0,
+    "ranked": 5,
+    "ranking_overridden": false
+   },
+   "github": "example/campus",
+   "head": {
+    "commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "date": "2026-11-20T15:20:00Z",
+    "frame": "snap:e7a3d05c9b1f",
+    "label": "head"
+   },
+   "links": {
+    "depends_on": 1,
+    "used_by": 0
+   },
+   "metrics": {
+    "repo.cross_module_refs": 446,
+    "repo.cycle_count": 1,
+    "repo.file_cycle_count": 9,
+    "repo.files": 1562,
+    "repo.module_edges": 22,
+    "repo.modules": 9
+   },
+   "name": "sample-b",
+   "source": "file",
+   "source_generated_at": "2026-11-28T02:00:00Z",
+   "status": "ok",
+   "top_findings": [
+    {
+     "category": "architecture",
+     "detector": "rule_violation",
+     "id": "n_23c323fcf81f4856",
+     "key": "rule_violation:search|exam",
+     "modules": [
+      "search",
+      "exam"
+     ],
+     "rank": 1,
+     "score": 0.83,
+     "title": "search imports exam against the rule"
+    },
+    {
+     "category": "architecture",
+     "detector": "rule_violation",
+     "id": "n_2ada9a64b07cd063",
+     "key": "rule_violation:exam|grading",
+     "modules": [
+      "exam",
+      "grading"
+     ],
+     "rank": 2,
+     "score": 0.79,
+     "title": "exam calls grading against ADR-0002"
+    },
+    {
+     "category": "architecture",
+     "detector": "cycle.module",
+     "id": "n_ffa3e89b087bc9f4",
+     "key": "cycle.module:exam|grading",
+     "modules": [
+      "exam",
+      "grading"
+     ],
+     "rank": 3,
+     "score": 0.71,
+     "title": "Cycle between exam and grading"
+    },
+    {
+     "category": "architecture",
+     "detector": "rule_violation",
+     "id": "n_f7672c03b6248a5a",
+     "key": "rule_violation:web|exam",
+     "modules": [
+      "web",
+      "exam"
+     ],
+     "rank": 4,
+     "score": 0.52,
+     "title": "web uses internal packages of exam"
+    },
+    {
+     "category": "change_risk",
+     "detector": "hotspot",
+     "id": "n_3ac772d461475a17",
+     "key": "hotspot:ExamSessionService",
+     "modules": [
+      "exam"
+     ],
+     "rank": 5,
+     "score": 0.49,
+     "title": "ExamSessionService changes often and is complex"
+    }
+   ],
+   "trend": [
+    {
+     "metric": "repo.modules",
+     "points": [
+      {
+       "date": "2025-02-28T08:00:00Z",
+       "key": true,
+       "label": "t0",
+       "value": 9
+      },
+      {
+       "date": "2026-11-20T15:20:00Z",
+       "key": true,
+       "label": "head",
+       "value": 9
+      }
+     ]
+    },
+    {
+     "metric": "repo.module_edges",
+     "points": [
+      {
+       "date": "2025-02-28T08:00:00Z",
+       "key": true,
+       "label": "t0",
+       "value": 19
+      },
+      {
+       "date": "2026-11-20T15:20:00Z",
+       "key": true,
+       "label": "head",
+       "value": 22
+      }
+     ]
+    },
+    {
+     "metric": "repo.cross_module_refs",
+     "points": [
+      {
+       "date": "2025-02-28T08:00:00Z",
+       "key": true,
+       "label": "t0",
+       "value": 384
+      },
+      {
+       "date": "2026-11-20T15:20:00Z",
+       "key": true,
+       "label": "head",
+       "value": 446
+      }
+     ]
+    },
+    {
+     "metric": "repo.cycle_count",
+     "points": [
+      {
+       "date": "2025-02-28T08:00:00Z",
+       "key": true,
+       "label": "t0",
+       "value": 1
+      },
+      {
+       "date": "2026-11-20T15:20:00Z",
+       "key": true,
+       "label": "head",
+       "value": 1
+      }
+     ]
+    }
+   ],
+   "usage": {
+    "cost_usd": 0.1721,
+    "input_tokens": 44890,
+    "output_tokens": 3197
+   }
+  }
+ ],
+ "totals": {
+  "cost_usd": 0.2708,
+  "edges": 1,
+  "failed": 0,
+  "loc": 66522,
+  "ranked": 16,
+  "repos": 2
+ }
+}

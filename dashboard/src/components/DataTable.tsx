@@ -17,6 +17,8 @@ export interface Column<Row> {
   className?: string;
   /** Extra classes of the header cell. */
   headerClassName?: string;
+  /** aria-sort of the header cell, for a table sorted by this column. */
+  sort?: "ascending" | "descending" | "none";
 }
 
 interface DataTableProps<Row> {
@@ -51,7 +53,7 @@ export function DataTable<Row>({ columns, rows, rowKey, empty = "No rows.", capt
       <TableHeader>
         <TableRow>
           {columns.map((column) => (
-            <TableHead key={column.id} scope="col" className={cn(EDGE, column.numeric && "text-right", column.headerClassName)}>
+            <TableHead key={column.id} scope="col" aria-sort={column.sort} className={cn(EDGE, column.numeric && "text-right", column.headerClassName)}>
               {column.header}
             </TableHead>
           ))}

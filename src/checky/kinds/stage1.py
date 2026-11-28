@@ -202,3 +202,31 @@ register(
         "Dependencies between files, summed up to modules.", export_attachment=True,
     )
 )
+
+
+class CodeBoundary(Payload):
+    """What a repo offers to other repos and what it takes from outside, at one snapshot. The org join
+    (checky.orglinks) matches these between repos. Attachment (not exported):
+
+    {"provides": {"java": {package: [type names declared in production code]},
+                  "npm": [{"name", "path", "line", "private"}],          # every package.json with a name
+                  "maven": [{"coordinate": "group:artifact", "path", "line"}]},   # every pom.xml
+     "requires": {"java": {package: Use}, "npm": {package name: Use},
+                  "declared": [{"ecosystem": "maven" | "npm", "name", "file", "line", "scope"}]}}
+
+    Use = {"refs", "files", "test_files": [paths], "samples": [{"file", "line", "name", "test", "type"}]},
+    for Java also "types": {type name: refs} and "type_files": {type name: [paths]}, with "*" for a wildcard
+    import. For npm "paths": [paths]. At most 5 samples, sorted by file and line.
+    """
+
+    commit: str
+    counts: dict[str, int] = Field(default_factory=dict)
+    top_external: list[dict[str, Any]] = Field(default_factory=list)  # up to 20 {"ecosystem", "name", "refs", "files"}
+
+
+register(
+    KindSpec(
+        "code.boundary", (1,), "state", CodeBoundary, 1,
+        "External imports and declared dependencies of a repo, and the packages it provides.",
+    )
+)

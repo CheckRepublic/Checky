@@ -30,15 +30,18 @@ import { FACTORS, getFinding, getFindings } from "@/lib/findings";
 import { githubUrl, lineRange, thinkerTypes } from "@/lib/format";
 import { fileUrl, getModuleGraph, parseSelector } from "@/lib/graph";
 import { RELATION_LABEL } from "@/lib/levels";
-import { findingsHref, mapHref, moduleHref } from "@/lib/links";
+import { FROM_PARAM, findingsHref, mapHref, moduleHref, orgFindingsHref, parseOrgFindingsFrom } from "@/lib/links";
+import { listOrgs, orgsOf } from "@/lib/org";
 import { CodeSpans } from "@/components/CodeSpans";
-import { pickSnapshot } from "@/lib/snapshots";
+import { firstParam, pickSnapshot } from "@/lib/snapshots";
 import type { Note, Relation } from "@/lib/types";
 
 import { Judgment, judgmentParts, verdictChip } from "./Judgment";
 import { Triage } from "./Triage";
 
 type Props = PageProps<"/[repo]/findings/[id]">;
+
+const orgRefOf = async (org: string) => (await listOrgs()).find((entry) => entry.name === org) ?? null;
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const { repo, id } = await props.params;
@@ -89,7 +92,7 @@ function Def({ label, children }: { label: string; children: ReactNode }) {
 }
 
 export default async function FindingPage(props: Props) {
-  const { repo, id } = await props.params;
+  const [{ repo, id }, search] = await Promise.all([props.params, props.searchParams]);
   const finding = await getFinding(repo, id);
   if (!finding) notFound();
 
@@ -359,6 +362,10 @@ export default async function FindingPage(props: Props) {
   const hasGraph = graph !== null && involved.length > 0;
   const rankText = finding.notAnalysed ? "Not analysed" : finding.rank === null ? "Not ranked" : `Rank ${finding.rank}${rankedTotal > 0 ? ` of ${rankedTotal}` : ""}`;
   const listHref = findingsHref(repo, { snapshot: snapshot?.label === pickSnapshot(manifest)?.label ? undefined : snapshot?.label });
+  // Opened from the list of an org: the breadcrumb starts there, with the filters that list had. Only an org
+  // this repo belongs to is taken, so the param cannot point the breadcrumb anywhere else.
+  const from = parseOrgFindingsFrom(firstParam(search[FROM_PARAM]), (await orgsOf(repo)).map((org) => org.name));
+  const fromOrg = from ? await orgRefOf(from.org) : null;
 
   // Sections without content get no tab. Their anchor still lands on a short line in the overview, so old #links resolve.
   const absent: { id: string; text: string }[] = [];
@@ -731,9 +738,19 @@ export default async function FindingPage(props: Props) {
         breadcrumb={
           <Breadcrumb>
             <BreadcrumbList>
+              {from && fromOrg ? (
+                <>
+                  <BreadcrumbItem>
+                    <BreadcrumbLink asChild>
+                      <AppLink href={orgFindingsHref(from.org, from.params)}>{fromOrg.display_name} findings</AppLink>
+                    </BreadcrumbLink>
+                  </BreadcrumbItem>
+                  <BreadcrumbSeparator />
+                </>
+              ) : null}
               <BreadcrumbItem>
                 <BreadcrumbLink asChild>
-                  <AppLink href={listHref}>Findings</AppLink>
+                  <AppLink href={listHref}>{from && fromOrg ? `${manifest?.display_name ?? repo} findings` : "Findings"}</AppLink>
                 </BreadcrumbLink>
               </BreadcrumbItem>
               <BreadcrumbSeparator />

@@ -1,16 +1,23 @@
-"""Configuration: one YAML file per repo, plus shared defaults for personas and ranking."""
+"""Configuration: one YAML file per repo, plus shared defaults for personas and ranking.
+
+An org file (``config/orgs/<org>.yaml``) groups repos: repo files by name, repos written inline, and repos
+found on GitHub by ``checky org discover``. Each member is still a repo with its own board and export.
+"""
 
 from __future__ import annotations
 
 import fnmatch
+import json
 import os
 import re
+from collections.abc import Callable
+from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 ROOT = Path(__file__).resolve().parents[2]  # the repository root when run from a checkout
 
@@ -43,6 +50,9 @@ class SnapshotConfig(BaseModel):
     before: str | None = None  # the last commit before this date (YYYY-MM-DD)
     commit: str | None = None  # a pinned commit
     key: bool = True  # False: a light snapshot, only metrics and drift are computed for it
+    # True: a ``before`` date with no commit before it drops the snapshot, and the pairs that name it, instead
+    # of stopping the run. The t0 an org gives its members has it: a repo younger than the cutoff has head only.
+    optional: bool = False
 
 
 class SourceRoot(BaseModel):
@@ -59,10 +69,22 @@ class ModulePattern(BaseModel):
     group: str = ""
 
 
+NAME_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]*$"
+# The first segment of a dashboard URL is a repo name, so these would shadow its own routes (/api, /login,
+# /logout, /org) or the app itself.
+RESERVED_NAMES = frozenset({"api", "checky", "login", "logout", "org"})
+
+
+def _not_reserved(name: str) -> str:
+    if name.lower() in RESERVED_NAMES:
+        raise ValueError(f"the name {name!r} is reserved ({', '.join(sorted(RESERVED_NAMES))})")
+    return name
+
+
 class RepoConfig(BaseModel):
     model_config = ConfigDict(extra="allow")
 
-    name: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")  # also a folder name under results/
+    name: str = Field(pattern=NAME_PATTERN)  # also a folder name under results/
     display_name: str = ""
     path: str  # may use ${CHECKY_REPOS}
     github: str | None = None  # "owner/name"
@@ -85,6 +107,8 @@ class RepoConfig(BaseModel):
     github_cache: str | None = None  # folder with pulls.jsonl, issues.jsonl, runs.jsonl, releases.jsonl
     sarif: list[str] = Field(default_factory=list)  # SARIF files of third-party scanners
     limits: dict[str, Any] = Field(default_factory=dict)
+
+    _name = field_validator("name")(_not_reserved)
 
     def repo_path(self) -> Path:
         return Path(_expand(self.path)).expanduser()
@@ -204,17 +228,208 @@ def load_yaml(path: Path) -> Any:
         return yaml.safe_load(fh) or {}
 
 
-def load_repo(name_or_path: str) -> RepoConfig:
+def _repo_file(name_or_path: str) -> Path:
     path = Path(name_or_path)
-    if not path.suffix:
-        path = config_dir() / "repos" / f"{name_or_path}.yaml"
-    data = load_yaml(path)
-    cfg = RepoConfig.model_validate(data)
+    return config_dir() / "repos" / f"{name_or_path}.yaml" if not path.suffix else path
+
+
+def _finish(cfg: RepoConfig) -> RepoConfig:
     if not cfg.display_name:
         cfg.display_name = cfg.name
     if not cfg.personas:
         cfg.personas = load_yaml(config_dir() / "personas.yaml").get("personas", [])
     return cfg
+
+
+def _load_repo_file(path: Path) -> RepoConfig:
+    return _finish(RepoConfig.model_validate(load_yaml(path)))
+
+
+def load_repo(name_or_path: str) -> RepoConfig:
+    """A repo file by name or path. A name without a file is looked up among the members of the org files,
+    so every command also works for a repo that is written inline in an org or was discovered. An org file
+    that cannot be read is skipped: a typo in one org must not turn every unknown name into its traceback."""
+    path = _repo_file(name_or_path)
+    if path.exists() or Path(name_or_path).suffix:
+        return _load_repo_file(path)
+    unreadable = []
+    for org_file in sorted((config_dir() / "orgs").glob("*.yaml")):
+        try:
+            members = resolve_org(load_org(str(org_file)))
+        # what reading an org can raise: the file or a listed repo file (OSError, YAMLError, ValidationError,
+        # also for a file that is no mapping), the members (OrgError), a cut-off discovery cache (JSONDecodeError)
+        except (OSError, yaml.YAMLError, ValidationError, OrgError, json.JSONDecodeError) as err:
+            unreadable.append(f"{org_file.name} ({type(err).__name__})")
+            continue
+        for member in members:
+            if member.cfg.name == name_or_path:
+                return member.cfg
+    skipped = f"; could not read {', '.join(unreadable)}" if unreadable else ""
+    raise FileNotFoundError(f"no repo {name_or_path!r}: neither {path} nor a member of an org in "
+                            f"{config_dir() / 'orgs'}{skipped}")
+
+
+# ---- orgs ----
+
+
+class DiscoverConfig(BaseModel):
+    """Filters over the cached list of the repos of the GitHub org, applied when the org file is loaded."""
+
+    include: list[str] = Field(default_factory=lambda: ["*"])  # fnmatch on the repo name
+    exclude: list[str] = Field(default_factory=list)
+    archived: bool = False  # True: archived repos are members too
+    forks: bool = False
+    limit: int | None = None  # at most this many discovered members, the first by name
+
+
+class LinksConfig(BaseModel):
+    ignore: list[str] = Field(default_factory=list)
+
+
+class OrgConfig(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    name: str = Field(pattern=NAME_PATTERN)
+    display_name: str = ""
+    github: str | None = None  # the login of the GitHub org or user, needed only for discovery
+    defaults: dict[str, Any] = Field(default_factory=dict)  # a partial repo file for inline and discovered repos
+    repos: list[str | dict[str, Any]] = Field(default_factory=list)
+    discover: DiscoverConfig | None = None
+    links: LinksConfig = Field(default_factory=LinksConfig)
+
+    _name = field_validator("name")(_not_reserved)
+
+    @field_validator("defaults")
+    @classmethod
+    def _own_fields_stay_per_repo(cls, value: dict[str, Any]) -> dict[str, Any]:
+        shared = sorted({"name", "github", "path"} & set(value))
+        if shared:
+            raise ValueError(f"defaults cannot set {', '.join(shared)}: each repo has its own")
+        return value
+
+
+@dataclass
+class OrgMember:
+    cfg: RepoConfig
+    source: Literal["file", "inline", "discovered"]
+
+    @property
+    def name(self) -> str:
+        return self.cfg.name
+
+
+class OrgError(ValueError):
+    pass
+
+
+def load_org(name_or_path: str) -> OrgConfig:
+    path = Path(name_or_path)
+    if not path.suffix:
+        path = config_dir() / "orgs" / f"{name_or_path}.yaml"
+    org = OrgConfig.model_validate(load_yaml(path))
+    if not org.display_name:
+        org.display_name = org.name
+    return org
+
+
+def org_cache_path(org: str) -> Path:
+    """The list of the repos of the GitHub org, written only by ``checky org discover``."""
+    return data_dir() / "org-cache" / org / "repos.jsonl"
+
+
+def read_org_cache(org: str) -> list[dict[str, Any]] | None:
+    path = org_cache_path(org)
+    if not path.exists():
+        return None
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def _member_config(org: OrgConfig, entry: dict[str, Any], base: dict[str, Any] | None = None) -> RepoConfig:
+    merged = {"path": f"${{CHECKY_REPOS}}/{entry.get('name', '')}", **(base or {}), **org.defaults, **entry}
+    if "snapshots" not in merged:
+        # RepoConfig itself has no snapshots, and a repo without them analyses nothing. A repo file always
+        # names them. Here the org gives every member the usual two.
+        cutoff = merged.get("cutoff", RepoConfig.model_fields["cutoff"].default)
+        merged["snapshots"] = [{"label": "t0", "before": cutoff, "optional": True}, {"label": "head"}]
+    return _finish(RepoConfig.model_validate(merged))
+
+
+def _discovered(org: OrgConfig, rows: list[dict[str, Any]], taken: set[str], unnamed: dict[str, str],
+                say: Callable[[str], None]) -> list[dict[str, Any]]:
+    """The cached rows the filters let through, by name, without the repos the file already lists: ``taken``
+    holds their GitHub names, ``unnamed`` the names (with their source) of the listed repos without one."""
+    rule = org.discover or DiscoverConfig()
+    out = []
+    for row in sorted(rows, key=lambda r: r["name"]):
+        name = row["name"]
+        if not any(fnmatch.fnmatchcase(name, p) for p in rule.include):
+            continue
+        if any(fnmatch.fnmatchcase(name, p) for p in rule.exclude):
+            continue
+        if (row.get("archived") and not rule.archived) or (row.get("fork") and not rule.forks):
+            continue
+        if (row.get("full_name") or "").lower() in taken:
+            continue
+        if name in unnamed:
+            # A repo file such as kafka.yaml often has a path and no GitHub name, so the listed repo may be
+            # this one. The file names it, so it keeps the name. Skipped before the limit like the repos
+            # above, so it takes no place of another discovered repo.
+            say(f"{org.name}: skipped the discovered repo {row.get('full_name') or name}, the listed repo {name} "
+                f"({unnamed[name]}) has its name")
+            continue
+        if not re.match(NAME_PATTERN, name) or name.lower() in RESERVED_NAMES:
+            say(f"{org.name}: skipped the discovered repo {row.get('full_name') or name}, its name cannot be a repo name")
+            continue
+        out.append(row)
+    return out[:rule.limit] if rule.limit is not None else out
+
+
+def resolve_org(org: OrgConfig, say: Callable[[str], None] | None = None) -> list[OrgMember]:
+    """The repos of an org: listed ones in the order of the file, then the discovered ones by name.
+
+    A listed repo wins over a discovered one with the same GitHub name, and over a discovered one with its
+    name when it has no GitHub name to compare. Two members with the same name are an error otherwise: two
+    listed ones, or a listed one whose GitHub name says it is another repo than the discovered one. They would
+    share one board and one export.
+    """
+    say = say or (lambda _m: None)
+    members: list[OrgMember] = []
+    for entry in org.repos:
+        if isinstance(entry, str):
+            members.append(OrgMember(_load_repo_file(_repo_file(entry)), "file"))
+        else:
+            if not entry.get("name"):
+                raise OrgError(f"{org.name}: a repo entry without a name: {entry}")
+            # HEAD of a clone made by `git clone` never moves on `git fetch`, so under watch the repo would stay
+            # at the commit it was cloned at. origin/HEAD follows the default branch of the remote. A repo with
+            # a GitHub name is cloned from it (ensure_clone), so its clone has origin/HEAD.
+            base = {"default_ref": "origin/HEAD"} if entry.get("github") else None
+            members.append(OrgMember(_member_config(org, entry, base), "inline"))
+    by_name: dict[str, OrgMember] = {}
+    for member in members:
+        if member.name in by_name:
+            raise OrgError(f"{org.name}: the repo {member.name} is listed twice")
+        by_name[member.name] = member
+    if org.discover is not None:
+        rows = read_org_cache(org.name)
+        if rows is None:
+            say(f"{org.name}: no list of discovered repos in {org_cache_path(org.name)}, run checky org discover")
+        taken = {m.cfg.github.lower() for m in members if m.cfg.github}
+        unnamed = {m.name: m.source for m in members if not m.cfg.github}
+        for row in _discovered(org, rows or [], taken, unnamed, say):
+            other = by_name.get(row["name"])
+            if other is not None:
+                # Both name a GitHub repo and not the same one: skipping either would drop a repo unnoticed.
+                raise OrgError(f"{org.name}: the repo name {row['name']} is both {other.cfg.github} "
+                               f"({other.source}) and the discovered {row['full_name']}; rename the listed one or "
+                               f"add {row['name']} to discover.exclude")
+            branch = row.get("default_branch")
+            base = {"default_ref": f"origin/{branch}"} if branch else {}
+            member = OrgMember(_member_config(org, {"name": row["name"], "github": row["full_name"]}, base),
+                               "discovered")
+            by_name[member.name] = member
+            members.append(member)
+    return members
 
 
 def load_ranking(repo: RepoConfig | None = None) -> dict[str, Any]:

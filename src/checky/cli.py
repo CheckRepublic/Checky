@@ -21,7 +21,8 @@ from checky.board.store import Board
 from checky.config import board_path, load_env, load_repo
 from checky.export import export_board
 from checky.llm.gateway import ModelUnavailable, build_gateway
-from checky.runner.runner import Runner, check_catalog, discover
+from checky.runner.repo_run import run_repo
+from checky.runner.runner import check_catalog, discover
 
 app = typer.Typer(add_completion=False, no_args_is_help=True, help="Checky: visualise and judge a codebase.")
 
@@ -57,21 +58,17 @@ def run(
         typer.echo(f"{err}. Run with --llm off or --llm fake.")
         raise typer.Exit(2) from err
     typer.echo(f"models: {gateway.mode}")
-    path = board or board_path(cfg.name)
-    with board_lock(path, lambda: typer.echo(f"Waiting for another command on {cfg.name}.", err=True)), closing(Board(path)) as store:
-        runner = Runner(cfg, store, gateway=gateway, max_stage=max_stage,
-                        only=set(only.split(",")) if only else None, log=typer.echo)
-        store.set_meta("repo", cfg.name)
-        report = runner.run()
-        failed = [r for r in report if r["status"] == "failed"]
-        tokens_in = sum(r["input_tokens"] for r in report)
-        tokens_out = sum(r["output_tokens"] for r in report)
-        cost = sum(r["cost_usd"] for r in report)
-        typer.echo(f"{len(report)} runs, {len(failed)} failed, tokens in {tokens_in} out {tokens_out}, cost {cost:.4f} USD")
-        if export:
-            out = export_board(cfg, store, runner.frames, results)
-            typer.echo(f"exported to {out}")
-    if failed:
+    done = run_repo(cfg, board or board_path(cfg.name), gateway, max_stage=max_stage,
+                    only=set(only.split(",")) if only else None, export=export, results=results, say=typer.echo,
+                    wait=lambda line: typer.echo(line, err=True))
+    report = done.report
+    tokens_in = sum(r["input_tokens"] for r in report)
+    tokens_out = sum(r["output_tokens"] for r in report)
+    cost = sum(r["cost_usd"] for r in report)
+    typer.echo(f"{len(report)} runs, {len(done.failed)} failed, tokens in {tokens_in} out {tokens_out}, cost {cost:.4f} USD")
+    if done.exported:
+        typer.echo(f"exported to {done.exported}")
+    if done.failed:
         raise typer.Exit(1)
 
 

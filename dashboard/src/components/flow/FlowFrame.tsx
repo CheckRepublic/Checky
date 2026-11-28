@@ -80,6 +80,13 @@ interface FlowFrameProps<N extends Node, E extends Edge> {
   onNodeFocus?: (id: string | null) => void;
   /** Escape inside the canvas. */
   onEscape?: () => void;
+  /** Space activates a focused node or edge as Enter does, for a canvas where activating selects. */
+  spaceActivates?: boolean;
+  /**
+   * Tab visits every node before the first edge. React Flow draws the edges before the nodes in the
+   * document, so the plain tab order would start on the edges.
+   */
+  nodesFirst?: boolean;
   children?: ReactNode;
   className?: string;
 }
@@ -107,6 +114,8 @@ export function FlowFrame<N extends Node, E extends Edge>({
   onActivate,
   onNodeFocus,
   onEscape,
+  spaceActivates = false,
+  nodesFirst = false,
   children,
   className,
 }: FlowFrameProps<N, E>) {
@@ -147,12 +156,42 @@ export function FlowFrame<N extends Node, E extends Edge>({
     return element?.dataset.id ?? null;
   };
 
+  /** The focusable nodes, then the focusable edges, each in document order. */
+  const stops = (): (HTMLElement | SVGElement)[] => {
+    const element = wrapper.current;
+    if (!element) return [];
+    return [
+      ...element.querySelectorAll<HTMLElement>(".react-flow__node[tabindex='0']"),
+      ...element.querySelectorAll<SVGElement>(".react-flow__edge[tabindex='0']"),
+    ];
+  };
+
+  // Moves Tab through stops() instead of the document order. Leaving the canvas is left to the browser,
+  // with every stop taken out of the order for that one key press, so focus lands where it would have.
+  const tabInOrder = (event: KeyboardEvent<HTMLDivElement>): boolean => {
+    const list = stops();
+    const index = list.indexOf(event.target as HTMLElement | SVGElement);
+    if (index < 0) return false;
+    const next = index + (event.shiftKey ? -1 : 1);
+    if (next >= 0 && next < list.length) {
+      event.preventDefault();
+      list[next]?.focus();
+      return true;
+    }
+    for (const stop of list) stop.setAttribute("tabindex", "-1");
+    window.setTimeout(() => {
+      for (const stop of list) stop.setAttribute("tabindex", "0");
+    }, 0);
+    return true;
+  };
+
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape") {
       onEscape?.();
       return;
     }
-    if (event.key !== "Enter" || !onActivate) return;
+    if (event.key === "Tab" && nodesFirst && tabInOrder(event)) return;
+    if (!(event.key === "Enter" || (spaceActivates && event.key === " ")) || !onActivate) return;
     // Only the focused element itself: Enter on a button inside a panel keeps its own meaning.
     const node = event.target instanceof HTMLElement && event.target.classList.contains("react-flow__node") ? idOf(event.target, "node") : null;
     const edge = event.target instanceof SVGElement && event.target.classList.contains("react-flow__edge") ? idOf(event.target, "edge") : null;
@@ -163,6 +202,21 @@ export function FlowFrame<N extends Node, E extends Edge>({
   };
 
   const onFocus = (event: FocusEvent<HTMLDivElement>) => {
+    // Tabbing into the canvas lands on the first edge (forwards) or the last node (backwards) of the
+    // document. It goes to the first node or the last edge instead. Only for keyboard focus: a click on
+    // an edge must keep its focus.
+    if (nodesFirst && event.target instanceof Element && event.target.matches(":focus-visible")) {
+      const list = stops();
+      const from = event.relatedTarget;
+      if (list.includes(event.target as HTMLElement | SVGElement) && !(from instanceof Element && list.includes(from as HTMLElement | SVGElement))) {
+        const forwards = !(from instanceof Node) || Boolean(from.compareDocumentPosition(event.target) & Node.DOCUMENT_POSITION_FOLLOWING);
+        const wanted = forwards ? list[0] : list.at(-1);
+        if (wanted && wanted !== event.target) {
+          wanted.focus();
+          return;
+        }
+      }
+    }
     if (onNodeFocus && event.target instanceof HTMLElement && event.target.classList.contains("react-flow__node")) onNodeFocus(idOf(event.target, "node"));
   };
   const onBlur = (event: FocusEvent<HTMLDivElement>) => {

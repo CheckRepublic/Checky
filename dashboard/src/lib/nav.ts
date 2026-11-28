@@ -19,7 +19,7 @@ export interface NavItem {
  * Serializable icon id. The component behind it lives in MainNav (a client
  * component), so this file stays importable from server and client code alike.
  */
-export type NavIconId = "briefing" | "findings" | "drift" | "map" | "adrs" | "ask" | "topics" | "bonus" | "runs";
+export type NavIconId = "briefing" | "findings" | "drift" | "map" | "adrs" | "ask" | "topics" | "bonus" | "runs" | "overview";
 
 export const NAV: readonly NavItem[] = [
   { id: "briefing", icon: "briefing", label: "Briefing", path: "", requires: ["briefing"], labelWithoutData: "Overview" },
@@ -54,6 +54,22 @@ export function navFor(repo: string, kinds: Record<string, number>): NavLink[] {
     }
   }
   return links;
+}
+
+/** The views of an org, below "/org/<org>". */
+export const ORG_NAV: readonly { id: string; label: string; icon: NavIconId; path: string }[] = [
+  { id: "overview", icon: "overview", label: "Overview", path: "" },
+  { id: "findings", icon: "findings", label: "Findings", path: "/findings" },
+  { id: "map", icon: "map", label: "Repository map", path: "/map" },
+];
+
+/**
+ * Links for one org. All three are always shown: the overview lists every member, and the findings
+ * and the map say on their page when the rollup has nothing for them.
+ */
+export function orgNavFor(org: string): NavLink[] {
+  const root = `/org/${encodeURIComponent(org)}`;
+  return ORG_NAV.map((item) => ({ id: item.id, icon: item.icon, label: item.label, href: `${root}${item.path}`, search: false }));
 }
 
 /**

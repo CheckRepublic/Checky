@@ -19,6 +19,11 @@ def export_lock(results: Path, repo: str) -> AbstractContextManager[None]:
     return _exclusive_lock(results.resolve() / f".{repo}.export.lock")
 
 
+def org_export_lock(results: Path, org: str) -> AbstractContextManager[None]:
+    # In the folder of the org files, so an org and a repo of the same name never share a lock.
+    return _exclusive_lock(results.resolve() / "_orgs" / f".{org}.export.lock")
+
+
 @contextmanager
 def _exclusive_lock(path: Path, on_wait: Callable[[], None] | None = None) -> Iterator[None]:
     path.parent.mkdir(parents=True, exist_ok=True)

@@ -25,10 +25,10 @@ export function LegendItem({ mark, children }: { mark: ReactNode; children: Reac
 }
 
 /** A short edge with its arrowhead. */
-export function EdgeSwatch({ tone, width = 1.75 }: { tone: EdgeTone; width?: number }) {
+export function EdgeSwatch({ tone, width = 1.75, dashed = false }: { tone: EdgeTone; width?: number; dashed?: boolean }) {
   return (
     <svg width="26" height="10" viewBox="0 0 26 10" className="shrink-0 overflow-visible" aria-hidden="true">
-      <path d="M1,5 L19,5" className={cn("fill-none [stroke-linecap:round]", EDGE_STROKE[tone])} style={{ strokeWidth: width }} />
+      <path d="M1,5 L19,5" className={cn("fill-none [stroke-linecap:round]", EDGE_STROKE[tone], dashed && "[stroke-dasharray:4_3]")} style={{ strokeWidth: width }} />
       <path d="M17,1.4 L25,5 L17,8.6 z" className={ARROW_FILL[tone]} />
     </svg>
   );

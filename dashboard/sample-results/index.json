@@ -10,5 +10,16 @@
       "display_name": "Sample B",
       "github": "example/campus"
     }
+  ],
+  "orgs": [
+    {
+      "name": "sample-org",
+      "display_name": "Sample Org",
+      "github": "example",
+      "repos": [
+        "sample",
+        "sample-b"
+      ]
+    }
   ]
 }

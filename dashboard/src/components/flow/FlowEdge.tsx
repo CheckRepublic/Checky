@@ -22,6 +22,10 @@ export type FlowEdgeData = {
   targetOffset?: number;
   /** A red band under the edge: it is part of a cycle that appeared. */
   halo?: boolean;
+  /** Drawn dashed, for a weaker kind of the same relation (a link only tests use). */
+  dashed?: boolean;
+  /** A route from the layout (start, bends, end) to draw instead of the curve between the card sides. */
+  points?: readonly { x: number; y: number }[];
 };
 
 export type FlowEdgeType = Edge<FlowEdgeData, "flow">;
@@ -76,6 +80,28 @@ function loopPath(sx: number, sy: number, tx: number, ty: number): [string, numb
   return [path, (sx + tx) / 2, below];
 }
 
+const CORNER = 8;
+
+/** A polyline with rounded corners through the points of a route, and the middle of its middle segment for a label. */
+function routePath(points: readonly { x: number; y: number }[]): [string, number, number] {
+  const parts = [`M${points[0]!.x},${points[0]!.y}`];
+  for (let index = 1; index < points.length - 1; index += 1) {
+    const [before, at, after] = [points[index - 1]!, points[index]!, points[index + 1]!];
+    const inLength = Math.hypot(at.x - before.x, at.y - before.y);
+    const outLength = Math.hypot(after.x - at.x, after.y - at.y);
+    const radius = Math.min(CORNER, inLength / 2, outLength / 2);
+    if (radius <= 0) continue;
+    const from = { x: at.x - ((at.x - before.x) / inLength) * radius, y: at.y - ((at.y - before.y) / inLength) * radius };
+    const to = { x: at.x + ((after.x - at.x) / outLength) * radius, y: at.y + ((after.y - at.y) / outLength) * radius };
+    parts.push(`L${from.x},${from.y}`, `Q${at.x},${at.y} ${to.x},${to.y}`);
+  }
+  const last = points.at(-1)!;
+  parts.push(`L${last.x},${last.y}`);
+  const middle = Math.floor((points.length - 1) / 2);
+  const [a, b] = [points[middle]!, points[middle + 1] ?? points[middle]!];
+  return [parts.join(" "), (a.x + b.x) / 2, (a.y + b.y) / 2];
+}
+
 /** A bezier edge from the right side of its source to the left side of its target, styled by tone. */
 export function FlowEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data }: EdgeProps<FlowEdgeType>) {
   const prefix = useContext(MarkerPrefix);
@@ -91,17 +117,23 @@ export function FlowEdge({ id, sourceX, sourceY, targetX, targetY, sourcePositio
   // A back edge (its target left of its source, as in a cycle) drawn as a bezier would swing far out
   // of the picture or cut through both cards; it loops out of the source, runs below the two cards
   // and comes back into the target from the left.
-  const [path, labelX, labelY] = targetX < sourceX ? loopPath(ends.sourceX, ends.sourceY, ends.targetX, ends.targetY) : getBezierPath({ ...ends, curvature: 0.3 });
+  const [path, labelX, labelY] =
+    data?.points && data.points.length >= 2
+      ? routePath(data.points)
+      : targetX < sourceX
+        ? loopPath(ends.sourceX, ends.sourceY, ends.targetX, ends.targetY)
+        : getBezierPath({ ...ends, curvature: 0.3 });
   const faded = data?.faded === true;
 
   return (
     <>
       <g className={cn("transition-opacity duration-150", faded && FADED)}>
+        <path d={path} className="flow-edge-focus fill-none stroke-ring/50 [stroke-linecap:round]" style={{ strokeWidth: (data?.width ?? 1.25) + 7 }} />
         {data?.halo ? <path d={path} className={cn("fill-none [stroke-linecap:round]", EDGE_HALO)} style={{ strokeWidth: (data.width ?? 1.25) + 6 }} /> : null}
         <path
           id={id}
           d={path}
-          className={cn("react-flow__edge-path fill-none [stroke-linecap:round] transition-[stroke] duration-150", EDGE_STROKE[tone])}
+          className={cn("react-flow__edge-path fill-none [stroke-linecap:round] transition-[stroke] duration-150", EDGE_STROKE[tone], data?.dashed && "[stroke-dasharray:6_4]")}
           style={{ strokeWidth: data?.width ?? 1.25 }}
           markerEnd={`url(#${markerId(prefix, tone)})`}
         />

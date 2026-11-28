@@ -113,7 +113,12 @@ def resolve_frames(repo: RepoConfig, git: GitRepo) -> list[Frame]:
         if snap.commit:
             sha = git.rev_parse(snap.commit)
         elif snap.before:
-            sha = git.commit_before(snap.before, repo.default_ref)
+            try:
+                sha = git.commit_before(snap.before, repo.default_ref)
+            except ValueError:
+                if snap.optional:
+                    continue  # the pairs below skip a label that has no frame
+                raise
         else:
             sha = git.rev_parse(snap.ref or repo.default_ref)
         snaps.append(Frame("snapshot", f"snap:{sha[:12]}", snap.label, commit=sha, date=git.commit_date(sha),

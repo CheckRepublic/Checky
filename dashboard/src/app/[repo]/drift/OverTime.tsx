@@ -1,6 +1,7 @@
 import { Fold } from "@/components/Fold";
 import { NoteLink } from "@/components/NoteLink";
-import { formatNumber, niceTicks } from "@/components/views/values";
+import { compact, relativeChange, timeDomain, timeX, valueTicks, type TimeDomain } from "@/components/views/timeScale";
+import { formatNumber } from "@/components/views/values";
 import type { Changepoint, PairInfo, TrendPoint, TrendSeries } from "@/lib/drift";
 import { formatDate } from "@/lib/format";
 
@@ -18,40 +19,15 @@ const SIZE = { width: 300, height: 170 };
 const MARGIN = { top: 12, right: 14, bottom: 36, left: 44 };
 const PLOT = { width: SIZE.width - MARGIN.left - MARGIN.right, height: SIZE.height - MARGIN.top - MARGIN.bottom };
 
-/** 716214 gives "716k", 1463672 gives "1.46M". Small numbers stay as they are. */
-function compact(value: number): string {
-  const abs = Math.abs(value);
-  if (abs >= 1_000_000) return `${(value / 1_000_000).toFixed(abs >= 10_000_000 ? 1 : 2)}M`;
-  if (abs >= 10_000) return `${Math.round(value / 1000)}k`;
-  return formatNumber(value);
+function x(domain: TimeDomain, time: number): number {
+  return timeX(domain, time, MARGIN.left, PLOT.width);
 }
 
-function relative(first: number, last: number): string {
-  if (first === last) return "no change";
-  if (first === 0) return `from 0 to ${formatNumber(last)}`;
-  const percent = ((last - first) / Math.abs(first)) * 100;
-  const rounded = Math.abs(percent) >= 10 ? percent.toFixed(0) : percent.toFixed(1);
-  return `${percent > 0 ? "+" : ""}${rounded}%`;
-}
-
-interface Domain {
-  min: number;
-  max: number;
-  years: number[];
-}
-
-function x(domain: Domain, time: number): number {
-  return domain.max === domain.min ? MARGIN.left + PLOT.width / 2 : MARGIN.left + ((time - domain.min) / (domain.max - domain.min)) * PLOT.width;
-}
-
-function Chart({ series, domain, changepoints, pair }: { series: TrendSeries; domain: Domain; changepoints: readonly Changepoint[]; pair: PairInfo }) {
+function Chart({ series, domain, changepoints, pair }: { series: TrendSeries; domain: TimeDomain; changepoints: readonly Changepoint[]; pair: PairInfo }) {
   const values = series.points.map((point) => point.value);
   const low = Math.min(...values);
   const high = Math.max(...values);
-  // A small count keeps the zero line, so one more cycle does not look like a jump.
-  const ticks = niceTicks(low < 10 ? Math.min(0, low) : low, high, 3);
-  const yMin = ticks[0] ?? 0;
-  const yMax = ticks.at(-1) ?? 1;
+  const { ticks, min: yMin, max: yMax } = valueTicks(low, high);
   const y = (value: number) => MARGIN.top + PLOT.height - ((value - yMin) / (yMax - yMin || 1)) * PLOT.height;
   const at = (point: TrendPoint) => ({ cx: x(domain, Date.parse(point.date)), cy: y(point.value) });
   const path = series.points.map((point, index) => `${index === 0 ? "M" : "L"}${at(point).cx.toFixed(1)},${at(point).cy.toFixed(1)}`).join(" ");
@@ -72,7 +48,7 @@ function Chart({ series, domain, changepoints, pair }: { series: TrendSeries; do
         <span className="basis-full text-[13px] text-muted-foreground">{series.title}</span>
         <span className="text-lg font-semibold text-foreground tabular-nums">{formatNumber(last.value)}</span>
         <span className="text-xs text-muted-foreground" title={`${formatNumber(first.value)} at ${first.label}, ${formatNumber(last.value)} at ${last.label}`}>
-          {relative(first.value, last.value)} since {first.label}
+          {relativeChange(first.value, last.value)} since {first.label}
         </span>
       </figcaption>
       <svg className="block h-auto w-full overflow-visible" viewBox={`0 0 ${SIZE.width} ${SIZE.height}`} role="img" aria-label={`${series.title} at ${series.points.length} snapshots from ${formatDate(first.date)} to ${formatDate(last.date)}`}>
@@ -137,13 +113,8 @@ function Chart({ series, domain, changepoints, pair }: { series: TrendSeries; do
  * on a shared time axis. Changepoints are drawn as bands, the snapshots of the pair as lines.
  */
 export function OverTime({ repo, series, changepoints, pair }: OverTimeProps) {
-  const times = series.flatMap((entry) => entry.points.map((point) => Date.parse(point.date))).filter((time) => !Number.isNaN(time));
-  if (times.length === 0) return <p className="text-[13px] text-muted-foreground">The export holds no repo metric per snapshot, so there is no history to draw.</p>;
-  const min = Math.min(...times);
-  const max = Math.max(...times);
-  const years: number[] = [];
-  for (let year = new Date(min).getUTCFullYear() + 1; Date.UTC(year, 0, 1) <= max; year++) years.push(year);
-  const domain: Domain = { min, max, years };
+  const domain = timeDomain(series.flatMap((entry) => entry.points.map((point) => Date.parse(point.date))));
+  if (!domain) return <p className="text-[13px] text-muted-foreground">The export holds no repo metric per snapshot, so there is no history to draw.</p>;
 
   const snapshots = series[0]?.points ?? [];
   const value = (entry: TrendSeries, label: string) => entry.points.find((point) => point.label === label);

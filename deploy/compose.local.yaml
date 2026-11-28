@@ -3,7 +3,8 @@
 #
 #   CHECKY_WATCH=kafka docker compose -f deploy/compose.local.yaml up --build
 #
-# CHECKY_WATCH names the repositories to watch, separated by spaces. A clone that is missing is made first.
+# CHECKY_WATCH names the repositories to watch, separated by spaces, and may add orgs with --org, for example
+# CHECKY_WATCH="--org acme". A clone that is missing is made first.
 # The data is in CHECKY_DATA (default ./.checky): repos, boards, results, caches. Keys come from ./.env when
 # it exists. Models are off unless CHECKY_LLM_MODE says otherwise: the image uses the Opus models of
 # deploy/models.yaml, and a new head asks them again.

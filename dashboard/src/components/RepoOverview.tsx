@@ -2,11 +2,14 @@ import type { ReactNode } from "react";
 
 import { getLevelCounts, getManifest, getNotes, listRepos } from "@/lib/board";
 import { formatCost, formatDate, formatDateTime, formatInt, headSnapshot, shortCommit, thinkerTypes, totalNotes } from "@/lib/format";
+import { orgHref } from "@/lib/links";
+import { getOrg, orgsOf } from "@/lib/org";
 import type { LevelCount, Note, Pair, Snapshot } from "@/lib/types";
 
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
+import { AppLink } from "./AppLink";
 import { DataTable, type Column } from "./DataTable";
 import { EmptyState } from "./EmptyState";
 import { KindChip } from "./KindChip";
@@ -42,14 +45,32 @@ function rankOf(note: Note): number {
 export async function RepoOverview({ repo, embedded = false }: { repo: string; embedded?: boolean }) {
   const manifest = await getManifest(repo);
   if (!manifest) {
-    const known = (await listRepos()).find((entry) => entry.name === repo);
+    const [known, orgs] = await Promise.all([listRepos().then((repos) => repos.find((entry) => entry.name === repo)), orgsOf(repo)]);
+    // The summary of an org records why a member has no export; that reason beats a generic hint.
+    const reasons = (await Promise.all(orgs.map((org) => getOrg(org.name))))
+      .map((rollup, index) => ({ org: orgs[index]!, member: rollup?.repos.find((entry) => entry.name === repo) }))
+      .filter((entry) => entry.member && entry.member.status !== "ok");
+    const reason = reasons[0];
     return (
       <div className="flex flex-col gap-6">
         <PageHeader title={known?.display_name ?? repo} meta={known?.github} />
-        <EmptyState title="No data for this repository yet" command="checky run">
+        <EmptyState title={reason?.member?.status === "failed" ? "The analysis of this repository failed" : "No data for this repository yet"} command="checky run">
+          {reason?.member?.status === "failed" && reason.member.error ? (
+            <p className="[overflow-wrap:anywhere]">
+              The summary of {reason.org.display_name} records this error:
+              <code className="mt-1 block">{reason.member.error}</code>
+            </p>
+          ) : null}
           <p>
             The export holds no manifest for <code>{repo}</code>. Run the analysis, then reload this page.
           </p>
+          {reason ? (
+            <p>
+              <AppLink href={orgHref(reason.org.name)} className="text-primary hover:underline">
+                Back to {reason.org.display_name}
+              </AppLink>
+            </p>
+          ) : null}
         </EmptyState>
       </div>
     );

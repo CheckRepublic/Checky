@@ -56,10 +56,22 @@ function Option({ option, selected }: { option: FilterOption; selected: boolean 
   );
 }
 
-/** Filters as radio groups of links, styled like the filter column of a Check24 result page. */
-export function FilterSidebar({ title, groups, clearHref, className }: { title: string; groups: readonly FilterGroup[]; clearHref?: string; className?: string }) {
+/**
+ * Filters as radio groups of links, styled like the filter column of a Check24 result page.
+ * skipTo is the id of the results: every option is a link and so a tab stop, and a keyboard user
+ * would otherwise tab through all of them to reach the first result.
+ */
+export function FilterSidebar({ title, groups, clearHref, skipTo, className }: { title: string; groups: readonly FilterGroup[]; clearHref?: string; skipTo?: string; className?: string }) {
   return (
     <nav aria-label="Filters" className={cn("flex flex-col gap-5 rounded-lg bg-card px-3 pt-3 pb-6 shadow-card", className)}>
+      {skipTo ? (
+        <a
+          href={`#${skipTo}`}
+          className="sr-only rounded-md border border-primary bg-card px-3 py-2 text-sm font-medium text-primary no-underline focus:not-sr-only focus:self-start"
+        >
+          Skip to results
+        </a>
+      ) : null}
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="text-lg font-semibold">{title}</h2>
         {clearHref ? (

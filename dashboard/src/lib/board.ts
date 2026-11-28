@@ -150,6 +150,14 @@ async function readJson(file: string): Promise<unknown> {
   return (await loadFile(file))?.value;
 }
 
+/**
+ * A JSON file below the results folder, through the same cache as every other file of the export.
+ * undefined when it is missing or unreadable. The caller checks each segment it took from an address with safe().
+ */
+export async function readResultsJson(...segments: string[]): Promise<unknown> {
+  return readJson(path.join(resultsDir(), ...segments));
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -170,6 +178,12 @@ function asString(value: unknown, fallback = ""): string {
 // Repos and manifest
 // ---------------------------------------------------------------------------
 
+/**
+ * First path segments the app routes itself, so a repo of that name could not be reached under /<repo>.
+ * The Python side refuses these names too.
+ */
+const RESERVED_REPOS: ReadonlySet<string> = new Set(["org"]);
+
 export async function listRepos(): Promise<RepoRef[]> {
   const data = await readJson(path.join(resultsDir(), "index.json"));
   if (!isRecord(data)) return [];
@@ -180,7 +194,7 @@ export async function listRepos(): Promise<RepoRef[]> {
       display_name: asString(repo.display_name, asString(repo.name)),
       github: asString(repo.github),
     }))
-    .filter((repo) => safe(repo.name));
+    .filter((repo) => safe(repo.name) && !RESERVED_REPOS.has(repo.name));
 }
 
 /** Thinkers whose errors and refusals can quote a typed question. */

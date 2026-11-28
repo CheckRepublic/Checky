@@ -34,6 +34,7 @@ from __future__ import annotations
 import json
 import posixpath
 import re
+from dataclasses import dataclass
 from typing import Any
 
 from checky.board.model import Note, subject
@@ -326,6 +327,45 @@ class TypeScriptResolver:
                 counts.add("typescript", what, src, imp["line"], imp["name"])
 
 
+@dataclass
+class Resolvers:
+    """The resolvers of one snapshot, with the role and module of every parsed file."""
+
+    paths: list[str]
+    role: dict[str, str]
+    placed: dict[str, tuple[str | None, str]]  # path -> (module, group)
+    module: dict[str, str | None]
+    java: JavaResolver
+    typescript: TypeScriptResolver | None  # None when the snapshot has no TypeScript file
+
+
+def resolvers(ctx: RunContext, files: dict[str, dict[str, Any]], module_map: Note) -> Resolvers:
+    """Set up the resolvers for the files of a code.symbols attachment. resolve.imports and boundary.scan share
+    this, so a name that one of them calls external is external for the other too."""
+    layout = layout_of(module_map)
+    paths = sorted(files)
+    role = {p: layout.role_of(p) for p in paths}
+    placed = {p: layout.module_of(p) for p in paths}
+    module = {p: placed[p][0] for p in paths}
+    typescript = None
+    if any(s["language"] == "typescript" for s in files.values()):
+        settings = module_map.payload.get("typescript") or {}
+        tree = {entry.path for entry in ctx.git.ls_tree(ctx.frame.commit)}
+        typescript = TypeScriptResolver(files, tree, settings, _compiler_options(ctx, settings, tree))
+    return Resolvers(paths, role, placed, module, JavaResolver(files, role, module), typescript)
+
+
+def _compiler_options(ctx: RunContext, settings: dict[str, Any], tree: set[str]) -> dict[str, Any]:
+    path = settings.get("tsconfig")
+    if not path or path not in tree:
+        return {}
+    try:
+        return compiler_options(ctx.read_file(path))
+    except ValueError as err:  # the aliases are lost, the imports through them show up as unresolved
+        ctx.reject("tsconfig", f"{path} could not be read: {err}", ctx.thinker.produces[0], path)
+        return {}
+
+
 class ResolveImports(Thinker):
     id = "resolve.imports"
     version = "1.0.0"
@@ -337,34 +377,19 @@ class ResolveImports(Thinker):
     consumes = needs("code.symbols", "module.map")
     produces = ("code.dependency_graph",)
 
-    def _compiler_options(self, ctx: RunContext, settings: dict[str, Any], tree: set[str]) -> dict[str, Any]:
-        path = settings.get("tsconfig")
-        if not path or path not in tree:
-            return {}
-        try:
-            return compiler_options(ctx.read_file(path))
-        except ValueError as err:  # the aliases are lost, the imports through them show up as unresolved
-            ctx.reject("tsconfig", f"{path} could not be read: {err}", "code.dependency_graph", path)
-            return {}
-
     def run(self, ctx: RunContext) -> None:
         symbols_note = ctx.one("code.symbols")
         module_map = ctx.inputs("module.map")[-1]
         if symbols_note is None:
             return
         files: dict[str, dict[str, Any]] = ctx.attachment(symbols_note)["files"]
-        layout = layout_of(module_map)
-        paths = sorted(files)
-        role = {p: layout.role_of(p) for p in paths}
-        placed = {p: layout.module_of(p) for p in paths}
-        module = {p: placed[p][0] for p in paths}
+        setup = resolvers(ctx, files, module_map)
+        paths, role, placed, module = setup.paths, setup.role, setup.placed, setup.module
 
         graph, counts = Graph(), Counts()
-        JavaResolver(files, role, module).resolve(graph, counts)
-        if any(s["language"] == "typescript" for s in files.values()):
-            settings = module_map.payload.get("typescript") or {}
-            tree = {entry.path for entry in ctx.git.ls_tree(ctx.frame.commit)}
-            TypeScriptResolver(files, tree, settings, self._compiler_options(ctx, settings, tree)).resolve(graph, counts)
+        setup.java.resolve(graph, counts)
+        if setup.typescript is not None:
+            setup.typescript.resolve(graph, counts)
 
         index = {p: i for i, p in enumerate(paths)}
         module_names = sorted({m for m in module.values() if m})

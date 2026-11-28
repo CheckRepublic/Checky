@@ -1,0 +1,22 @@
+# An org of the two Apache repos analysed here (docs/adr/0261). Both have a repo file of their own, which the
+# org reads as it is. `checky org run apache` runs them one after the other and writes results/_orgs/apache.json.
+#
+# An org can also list repos without a file, merged over `defaults`, and find more on GitHub:
+#
+#   defaults:
+#     languages: [java]
+#     source_roots: [{path: "**/src/main/java", language: java, role: production}]
+#     modules: [{pattern: "{module}/src/main/java/**"}]
+#   repos:
+#     - {name: zookeeper, github: apache/zookeeper}     # cloned to ${CHECKY_REPOS}/zookeeper, follows origin/HEAD
+#   discover:                                           # `checky org discover apache` lists the repos of `github`
+#     include: ["kafka-*"]
+#     limit: 20
+#   links:
+#     ignore: ["org.apache.commons"]                    # packages that never count as a link between repos
+name: apache
+display_name: Apache
+github: apache
+repos:
+  - kafka
+  - hadoop

@@ -289,13 +289,34 @@ def idle_thinkers(board: Board, kinds_on_board: dict[str, int]) -> list[dict[str
     return idle
 
 
+def usage_total(runs: list[dict[str, Any]]) -> dict[str, Any]:
+    """Everything ever spent on a board, replaced runs and failed attempts included."""
+    total = {"input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0}
+    for run in runs:
+        total["input_tokens"] += run["input_tokens"]
+        total["output_tokens"] += run["output_tokens"]
+        total["cost_usd"] = round(total["cost_usd"] + run["cost_usd"], 6)
+    return total
+
+
+def drift_counts(board: Board, frames: list[Frame]) -> tuple[dict[str, Counter], dict[str, Counter]]:
+    """Drift items per pair frame by type and by direction, before the detail limits of the export. Unresolved
+    API paths are no measured difference and are left out."""
+    totals: dict[str, Counter] = {f.key: Counter() for f in frames if f.type == "pair"}
+    directions: dict[str, Counter] = {frame: Counter() for frame in totals}
+    for note in board.notes("drift.item"):
+        if note.frame in totals and note.payload["type"] != "api_path_unresolved":
+            totals[note.frame][note.payload["type"]] += 1
+            directions[note.frame][note.payload["direction"]] += 1
+    return totals, directions
+
+
 def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: dict[str, Note],
                    left_out: dict[str, dict[str, Any]] | None = None) -> dict[str, Any]:
     runs = board.runs()
     current = board.current_run_ids()
     by_thinker: dict[str, dict[str, Any]] = {}
     by_model: dict[str, dict[str, Any]] = {}
-    total = {"input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0}
     analysis = {"input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0, "runs": 0}
     for run in runs:
         if run["id"] in current:  # what the analysis that is shown cost, without replaced runs and failed attempts
@@ -311,9 +332,7 @@ def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: d
             item["input_tokens"] += run["input_tokens"]
             item["output_tokens"] += run["output_tokens"]
             item["cost_usd"] = round(item["cost_usd"] + run["cost_usd"], 6)
-        total["input_tokens"] += run["input_tokens"]
-        total["output_tokens"] += run["output_tokens"]
-        total["cost_usd"] = round(total["cost_usd"] + run["cost_usd"], 6)
+    total = usage_total(runs)
     counts: dict[str, int] = {}
     for note in notes.values():
         counts[note.kind] = counts.get(note.kind, 0) + 1
@@ -322,12 +341,7 @@ def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: d
         if note.kind == "code.dependency_graph":
             resolution[note.frame] = note.payload.get("resolution", {})
     board_kinds = board.counts_by_kind()
-    drift_totals = {f.key: Counter() for f in frames if f.type == "pair"}
-    drift_directions = {frame: Counter() for frame in drift_totals}
-    for note in board.notes("drift.item"):
-        if note.frame in drift_totals and note.payload["type"] != "api_path_unresolved":
-            drift_totals[note.frame][note.payload["type"]] += 1
-            drift_directions[note.frame][note.payload["direction"]] += 1
+    drift_totals, drift_directions = drift_counts(board, frames)
     return {
         "repo": repo.name,
         "display_name": repo.display_name,
@@ -446,20 +460,25 @@ def _publish_board(repo: RepoConfig, board: Board, frames: list[Frame] | None, o
     if old.exists():
         shutil.rmtree(old)
     out = final
-    index_path = out_root / "index.json"
-    with open(out_root / ".index.lock", "w") as lock:  # two repos may be exported at the same time
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        _update_index(index_path, repo)
+    update_index(out_root, "repos", {"name": repo.name, "display_name": repo.display_name, "github": repo.github})
     return out
 
 
-def _update_index(index_path: Path, repo: RepoConfig) -> None:
-    index = json.loads(index_path.read_text(encoding="utf-8")) if index_path.exists() else {"repos": []}
-    entry = {"name": repo.name, "display_name": repo.display_name, "github": repo.github}
-    index["repos"] = sorted([r for r in index["repos"] if r["name"] != repo.name] + [entry], key=lambda r: r["name"])
-    partial = index_path.with_suffix(".partial")
-    _dump(partial, index)
-    partial.replace(index_path)
+def update_index(out_root: Path, section: str, entry: dict[str, Any]) -> None:
+    """Put one entry into a list of results/index.json ("repos" or "orgs"), replacing the one of the same name.
+    The other lists stay as they are, so a repo export keeps the orgs and an org export keeps the repos. The
+    file is left alone when the entry is already there, so its stamp only moves when the index changes."""
+    index_path = out_root / "index.json"
+    with open(out_root / ".index.lock", "w") as lock:  # two repos or orgs may be exported at the same time
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        index = json.loads(index_path.read_text(encoding="utf-8")) if index_path.exists() else {"repos": []}
+        index.setdefault("repos", [])
+        listed = index.get(section, [])
+        if entry not in listed:
+            index[section] = sorted([e for e in listed if e["name"] != entry["name"]] + [entry], key=lambda e: e["name"])
+            partial = index_path.with_suffix(".partial")
+            _dump(partial, index)
+            partial.replace(index_path)
 
 
 def top_findings(board: Board, frame_key: str, limit: int = 20) -> list[tuple[int, str]]:

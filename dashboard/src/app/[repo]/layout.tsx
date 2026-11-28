@@ -14,7 +14,7 @@ export default async function RepoLayout(props: LayoutProps<"/[repo]">) {
 
   return (
     <>
-      <LiveReload repo={repo} stamp={manifest?.generated_at ?? null} />
+      <LiveReload url={`/api/${encodeURIComponent(repo)}/stamp`} stamp={manifest?.generated_at ?? null} />
       <TopBar repo={repo} />
       <main className={shellMain}>{props.children}</main>
       <Footer repo={repo} />

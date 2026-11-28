@@ -322,6 +322,17 @@
     color: var(--faint);
   }
 
+  /* The browser outline does not follow an SVG path, so a focused edge shows a band of its own (FlowEdge). */
+  .react-flow__edge .flow-edge-focus {
+    opacity: 0;
+  }
+  .react-flow__edge:focus-visible .flow-edge-focus {
+    opacity: 1;
+  }
+  .react-flow__edge:focus-visible {
+    outline: none;
+  }
+
   code,
   kbd,
   samp,

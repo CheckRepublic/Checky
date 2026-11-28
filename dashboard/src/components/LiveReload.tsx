@@ -5,8 +5,8 @@ import { useEffect, useRef } from "react";
 
 const EVERY_MS = 30_000;
 
-/** Asks when the export was written and loads the page data again when that changed. Renders nothing. */
-export function LiveReload({ repo, stamp }: { repo: string; stamp: string | null }) {
+/** Asks `url` (a stamp route answering `{ generated_at }`) when the export was written and loads the page data again when that changed. Renders nothing. */
+export function LiveReload({ url, stamp }: { url: string; stamp: string | null }) {
   const router = useRouter();
   const seen = useRef(stamp);
 
@@ -18,7 +18,7 @@ export function LiveReload({ repo, stamp }: { repo: string; stamp: string | null
     const timer = setInterval(async () => {
       if (document.hidden) return;
       try {
-        const reply = await fetch(`/api/${encodeURIComponent(repo)}/stamp`, { cache: "no-store" });
+        const reply = await fetch(url, { cache: "no-store" });
         if (!reply.ok) return;
         const { generated_at } = (await reply.json()) as { generated_at: string | null };
         if (generated_at && generated_at !== seen.current) {
@@ -30,7 +30,7 @@ export function LiveReload({ repo, stamp }: { repo: string; stamp: string | null
       }
     }, EVERY_MS);
     return () => clearInterval(timer);
-  }, [repo, router]);
+  }, [url, router]);
 
   return null;
 }

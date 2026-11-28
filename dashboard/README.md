@@ -29,12 +29,16 @@ pnpm lint && pnpm typecheck
 | `/<repo>/map` | The module graph of one snapshot. Search params: `snapshot`, `highlight` (names, comma separated), `select`, `edge` (`a->b`), `cycles=1`, `min`, `group`, `q`. |
 | `/<repo>/map/<module>` | One module: neighbours, file dependencies in path order, metrics, findings. |
 | `/<repo>/findings` | The ranked findings of a snapshot, 50 per page, and what changed against the earlier snapshot of the comparison. Search params: `snapshot`, `detector`, `category`, `module`, `page`. |
-| `/<repo>/findings/<id>` | One finding from the statement down to the lines of code. `<id>` is the id of the ranked note or of the candidate. |
+| `/<repo>/findings/<id>` | One finding from the statement down to the lines of code. `<id>` is the id of the ranked note or of the candidate. Search params: `from` (`<org>?<query>`, set by the findings list of an org, so the breadcrumb leads back to that list with its filters. Only an org the repo belongs to and the params `view`, `repo`, `detector`, `category` are taken). |
 | `/<repo>/drift` | What differs between two key snapshots: the ten largest differences, the module graph with the changes, the repo metrics at every snapshot with the changepoints, then all items by type. Search params: `pair` (label), `graph` (`changes` or `all`), `show` (id of the group that lists all its items: `better`, `worse`, `usages`, `removed`, `weights`, `targets`, `cycles`, `metrics`, `hotspots`, `api` for all modules of the endpoint table), `api` (module whose endpoints are listed). |
 | `/<repo>/adrs` | Decisions (documented, or drafts derived from the history), the rules with their violations per key snapshot, and drift against decisions. |
 | `/<repo>/ask` | A question field that runs `checky ask`, the answer as a view, and the saved and earlier questions. Search params: `answer` (id of an answer note). |
 | `/<repo>/bonus` | The time before and after the cutoff date, and changes with and without a visible AI marker, from the `cohort.report` note of the pair that spans the cutoff. |
 | `/<repo>/topics` | The topics with their member notes. |
+| `/org/<org>` | An org, a group of repositories: totals, one row per repository with its top finding, latest snapshot and drift, and the repo metrics over time as one small chart per repository. Read from `_orgs/<org>.json` in the export. Search params: `sort` (`used`, the default, `findings`, `lines` or `name`; repositories without data stay last), `metric`. |
+| `/org/<org>/findings` | The top findings of every repository of the org. By default one block per repository (the ones most others use first); `view=turns` takes them in turns by their rank in their own repository, ties by repository name. Scores hold within one repository, so there is no rank across the org. Search params: `view`, `repo`, `detector`, `category`. |
+| `/org/<org>/map` | The repositories as nodes and where one uses another as edges, then every link with sample references and the two `code.boundary` notes behind it, grouped by the repository that is used. Search params: `repo` (selects a repository: its links in both directions, and the table only for them). |
+| `/api/org/<org>/stamp` | When the org file was written (`generated_at`), as JSON, for the same reload as below. |
 | `/api/<repo>/stamp` | When the export was written (`generated_at` of the manifest), as JSON. An open page asks every 30 seconds and loads its data again after a change. |
 | `/api/<repo>/edge?src=&dst=&graph=&snapshot=` | One module edge with its sample references, as JSON. `graph` is the id of the graph note the map was drawn from. Status 400: `graph` is not a note id (`n_` and 16 hex characters). Status 409: the snapshot has another graph note now. |
 
@@ -69,6 +73,10 @@ CHECKY_RESULTS_DIR=/path/to/results CHECKY_BOARDS=/path/to/boards CHECKY_REPOS=/
 ## Sample data
 
 `sample-results/sample/` is written by `pnpm sample` (`scripts/build-sample.mjs`). The script has a fixed seed, so it writes the same files in every run. Change the script, run it, and check in the files.
+
+`sample-results/_orgs/sample-org.json` groups the two sample repositories into one org. `pnpm sample:org` (`scripts/make-sample-org.mjs`) computes it from the two sample exports and lists the org in `sample-results/index.json`, so run it after either sample changes. `pnpm test:org` checks that its counts agree with the findings pages.
+
+`org`, like `api`, `checky`, `login` and `logout`, is a first path segment of the dashboard itself. The Python side refuses these as repository names, and the dashboard does not list a repository named `org`.
 
 ## Ask regression tests
 

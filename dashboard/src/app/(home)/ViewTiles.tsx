@@ -1,5 +1,6 @@
 import {
   ActivityIcon,
+  Building2Icon,
   CalendarClockIcon,
   ClipboardListIcon,
   GitCompareIcon,
@@ -13,7 +14,7 @@ import {
 
 import { AppLink } from "@/components/AppLink";
 import { shellContainer } from "@/components/shell";
-import { navFor } from "@/lib/nav";
+import type { NavLink } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
 // Own map so the tiles do not depend on what nav.ts carries; an unknown id falls back to a neutral icon.
@@ -27,11 +28,14 @@ const ICONS: Record<string, LucideIcon> = {
   topics: TagsIcon,
   bonus: CalendarClockIcon,
   runs: ActivityIcon,
+  overview: Building2Icon,
 };
 
-/** Square tiles in the style of Check24's "Beliebteste Vergleiche": one per view of the repository that has data. */
-export function ViewTiles({ repo, displayName, kinds }: { repo: string; displayName: string; kinds: Record<string, number> }) {
-  const links = navFor(repo, kinds);
+/**
+ * Square tiles in the style of Check24's "Beliebteste Vergleiche": one per view of the repository (or
+ * org) the hero search starts on, as nav.ts lists them for it.
+ */
+export function ViewTiles({ displayName, links }: { displayName: string; links: readonly NavLink[] }) {
   if (links.length === 0) return null;
 
   return (

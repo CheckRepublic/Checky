@@ -32,6 +32,11 @@ export interface LayoutResult {
   /** Size of the whole drawing, for a canvas that takes the shape of its graph. */
   width: number;
   height: number;
+  /**
+   * ELK's route of every edge between top-level boxes: start, bends, end. A canvas that draws its edges
+   * along these keeps them out from under the cards; one that draws its own curves can ignore them.
+   */
+  routes: Map<string, { x: number; y: number }[]>;
 }
 
 /** Layout options are strings in ELK's JSON format; numbers are converted here so callers can write them plainly. */
@@ -80,5 +85,10 @@ export async function layoutGraph(input: {
       positions.set(child.id, { x: child.x ?? 0, y: child.y ?? 0 });
     }
   }
-  return { positions, groups: boxes, width: result.width ?? 0, height: result.height ?? 0 };
+  const routes = new Map<string, { x: number; y: number }[]>();
+  for (const edge of result.edges ?? []) {
+    const section = edge.sections?.[0];
+    if (section) routes.set(edge.id, [section.startPoint, ...(section.bendPoints ?? []), section.endPoint].map((point) => ({ x: point.x, y: point.y })));
+  }
+  return { positions, groups: boxes, width: result.width ?? 0, height: result.height ?? 0, routes };
 }

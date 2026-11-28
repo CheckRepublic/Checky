@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { NoteLink } from "@/components/NoteLink";
+import { OrgMembership } from "@/components/OrgMembership";
 import { RepoOverview } from "@/components/RepoOverview";
 import { Briefing, getBriefing } from "@/components/views/Briefing";
 import { getManifest } from "@/lib/board";
@@ -18,10 +19,18 @@ export default async function RepoPage(props: PageProps<"/[repo]">) {
   const briefing = await getBriefing(repo, persona);
 
   // Without a briefing for this persona the page shows the facts of the export.
-  if (!briefing) return <RepoOverview repo={repo} />;
+  if (!briefing) {
+    return (
+      <div className="flex min-w-0 flex-col gap-4">
+        <OrgMembership repo={repo} />
+        <RepoOverview repo={repo} />
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
+      <OrgMembership repo={repo} />
       <Briefing repo={repo} persona={persona} note={briefing.note} module={firstParam(searchParams.module)} />
       <RepoOverview repo={repo} embedded />
       {/* Provenance of the briefing, kept out of the headline but one click away. */}
