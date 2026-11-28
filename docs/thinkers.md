@@ -76,7 +76,7 @@ that only one snapshot has, and names that snapshot with `ctx.log`.
 - Ids are content hashes. The same input must give the same notes: sort everything, no clocks, no random numbers.
 - Large structures are one note with an `attachment`, not one note per element.
 - A view shows the current notes: the output of the selected run per thinker and frame. That is the last
-  completed run, or an earlier one whose input set came back. A thinker that works item by item re-emits or
+  completed or partial run, or an earlier completed one whose input set came back. A thinker that works item by item re-emits or
   keeps (`ctx.keep`) what is still valid, otherwise it drops out. Relations follow the same rule: reads see
   only relations a current run stated, so a thinker states its relations again in every run.
 - A kept note takes along the relations the last run of the same thinker that held it stated to or from it. A relation
@@ -105,8 +105,27 @@ that only one snapshot has, and names that snapshot with `ctx.log`.
 
 Model thinkers have `type = "decision_model"` or `"llm"` and call `ctx.models`. Every call takes a
 `fake` function that returns a valid, deterministic answer built from the input. Tests and runs without a
-key use it (`CHECKY_LLM_MODE=fake`). `ModelUnavailable` and `BudgetExceeded` must not be caught: the runner
-records the run as skipped or stopped early.
+key use it (`CHECKY_LLM_MODE=fake`).
+
+One rule for every model thinker, when a call does not give an answer:
+
+- `ModelRefused` (this answer is not usable) may be caught per item. Record the item with `ctx.reject` and go on.
+  What the refused call cost is already counted in the run.
+- `ModelUnavailable` (the service cannot be used) and `BudgetExceeded` (a spending limit or the token budget of
+  the thinker is reached) must not be caught. They end the run. The runner then submits what the thinker emitted
+  and kept up to that point, so paid answers are not lost. For this to be safe, emit a note together with its
+  relations before the next model call: at every model call, what was emitted so far must be complete by itself.
+- The runner records such a run, and every run of a model thinker with a refused answer, item, note or relation
+  (anything in the `rejected` list of the run), with the status `partial`. The output of a partial run is current
+  like that of a `done` run, but its input set does not count as processed. The next `checky run` runs the
+  thinker again with the same input. So a model thinker that works item by item needs the keep rule below: it then
+  keeps what it has and asks only for what is missing. One invocation tries a run once.
+- A run that was stopped before it emitted or kept anything is `skipped`. What an earlier run wrote stays current.
+  It is tried again at the next invocation too.
+
+A thinker that can write a part of its output without a model writes that part first. In mode `off` the first
+model call then ends the run, and the part without a model is on the board (status `partial`, with the reason
+in `error`).
 
 A model never changes the set or the order of the findings. Its notes stand next to them.
 
@@ -114,18 +133,26 @@ For a note with model-written text, or with a payload field that cites notes (`c
 `judgment.evidence`, `drift.verdict.basis`, `adr.sources`, `topic.members`), pass the evidence pack:
 `ctx.emit(note, sources=[...], pack=[notes sent to the model])`.
 The gate then checks that every cited note is in the pack, every quote appears word for word in the cited
-note, and every pull request number, commit hash and back-ticked name in the text occurs in the pack.
+note, and every pull request, issue, commit hash and back-ticked name in the text is in the pack, by type:
+"PR #12" must be a pull request of the pack, "#12" a pull request or an issue, a hash a known commit, and a
+back-ticked name must stand in the text of a pack note other than a pull request, issue or commit body.
 A note that cites anything without a pack is refused.
 A note that fails is refused and listed in the run record. The finding stays, with its facts.
 
+The gate checks after `run` has returned, so it cannot ask the model again. A thinker that wants a second
+answer checks first, with the functions of the gate: `model_support.gate_problem(pack, texts, cited)` returns
+the reason the gate would refuse for, and `model_support.ask_checked(ask, check, advice)` asks once more with
+that reason. Put the ids a model may name into the answer schema of the call (`model_support.id_enum(pack)`),
+so structured output cannot name another note. A thinker whose answers quote from notes sends each note with
+`model_support.quote_entry`: `quotable` holds the only texts a quote may be copied from, `payload` the fields
+as data, and `pointers` navigation data that is no text of the note (`judge.finding`).
+
 A model thinker that works item by item must not pay twice for the same input. `checky.thinkers.model_support`
 has the helpers: `input_key(ctx, notes)` hashes the thinker, its version, `ctx.models.identity` (the mode and the
-models) and the ids of the input notes, and `earlier(ctx, anchor, key)` finds a note the thinker already derived
+models this thinker gets) and the ids of the input notes. Pass `sent=` when the request holds more than the notes,
+for example data from relations: the key then covers what was sent. `earlier(ctx, anchor, key)` finds a note the thinker already derived
 from `anchor` with that key, also in a replaced run. Keep such a note with `ctx.keep` instead of calling the model.
 A thinker that writes relations only reads its earlier answers with `models=ctx.models.identity` (`relate.adr`).
-
-`ModelRefused` may be caught per item, so one unusable answer does not cost the others. What the refused
-call cost is already counted in the run.
 
 ## Tests
 

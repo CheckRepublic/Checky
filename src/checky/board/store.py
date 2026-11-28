@@ -96,6 +96,10 @@ CREATE VIRTUAL TABLE IF NOT EXISTS notes_fts USING fts5(id UNINDEXED, kind UNIND
 
 SCHEMA_VERSION = 4  # raise it when the layout or the meaning of ids changes
 
+# A run whose output is shown. "partial" is a run of a model thinker that stopped early or had refused
+# items: its output is current like that of a "done" run, but its input set does not count as processed.
+_SHOWN = "status IN ('done', 'partial')"
+
 
 class BoardOutdated(RuntimeError):
     """The board file was written by an older version. Boards are rebuilt, not migrated."""
@@ -238,6 +242,8 @@ class Board:
     # ---- runs ----
 
     def find_done_run(self, thinker: str, version: str, frame_key: str, input_hash: str) -> str | None:
+        """The run that processed this input set completely. A "partial" run does not match, so the
+        thinker runs again and asks for what is missing."""
         row = self.db.execute(
             "SELECT id FROM runs WHERE thinker=? AND version=? AND frame_key=? AND input_hash=? AND status='done'",
             (thinker, version, frame_key, input_hash),
@@ -246,10 +252,15 @@ class Board:
 
     def start_run(self, run: dict[str, Any]) -> None:
         seq = self.db.execute("SELECT COALESCE(MAX(seq), 0) + 1 AS s FROM runs").fetchone()["s"]
-        # A retry of a failed or skipped run starts clean. The earlier attempt stays as its own row,
-        # because its tokens and cost were spent.
-        self.db.execute("DELETE FROM run_relations WHERE run_id=?", (run["id"],))
-        self.db.execute("UPDATE runs SET id = id || '~' || seq WHERE id=?", (run["id"],))
+        # A retry of a failed, skipped or partial run starts clean. The earlier attempt stays as its own
+        # row, because its tokens and cost were spent. A partial attempt wrote notes and relations: they
+        # move along with its row, so its output stays current and can be kept while the retry runs.
+        earlier = self.db.execute("SELECT seq FROM runs WHERE id=?", (run["id"],)).fetchone()
+        if earlier:
+            attempt = f"{run['id']}~{earlier['seq']}"
+            for table, column in (("run_relations", "run_id"), ("notes", "run_id"), ("runs", "id")):
+                self.db.execute(f"UPDATE {table} SET {column}=? WHERE {column}=?", (attempt, run["id"]))
+            self._current_ids = self._current_runs = None
         self.db.execute(
             "INSERT OR REPLACE INTO runs (id, thinker, version, type, frame, frame_key, input_hash, input_count, "
             "status, started_at, seq, models) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'running', ?, ?, ?)",
@@ -286,7 +297,7 @@ class Board:
 
     def current_run(self, thinker: str, frame_key: str) -> dict[str, Any] | None:
         row = self.db.execute(
-            "SELECT id, output_ids FROM runs WHERE thinker=? AND frame_key=? AND status='done' ORDER BY seq DESC LIMIT 1",
+            f"SELECT id, output_ids FROM runs WHERE thinker=? AND frame_key=? AND {_SHOWN} ORDER BY seq DESC LIMIT 1",
             (thinker, frame_key),
         ).fetchone()
         return {"id": row["id"], "output_ids": json.loads(row["output_ids"])} if row else None
@@ -299,7 +310,7 @@ class Board:
         """
         left = set(note_ids)
         rows = self.db.execute(
-            "SELECT id, output_ids FROM runs WHERE thinker=? AND frame_key=? AND status='done' AND id<>? "
+            f"SELECT id, output_ids FROM runs WHERE thinker=? AND frame_key=? AND {_SHOWN} AND id<>? "
             "ORDER BY seq DESC", (thinker, frame_key, to_run)).fetchall()
         for row in rows:
             held = sorted(left.intersection(json.loads(row["output_ids"])))
@@ -341,7 +352,7 @@ class Board:
         return out
 
     def current_run_ids(self) -> set[str]:
-        """The last completed run per thinker and frame. Their outputs are what a view shows."""
+        """The last completed or partial run per thinker and frame. Their outputs are what a view shows."""
         if self._current_runs is None:
             self._current_runs = self._query_current_runs()
         return self._current_runs
@@ -353,8 +364,8 @@ class Board:
         live_frames = {f["key"] for f in frames} if frames else None
         live_thinkers = set(thinkers) if thinkers else None
         rows = self.db.execute(
-            "SELECT id, thinker, frame_key FROM runs r WHERE status='done' AND seq = "
-            "(SELECT MAX(seq) FROM runs r2 WHERE r2.thinker=r.thinker AND r2.frame_key=r.frame_key AND r2.status='done')"
+            f"SELECT id, thinker, frame_key FROM runs r WHERE {_SHOWN} AND seq = (SELECT MAX(seq) FROM runs r2 "
+            f"WHERE r2.thinker=r.thinker AND r2.frame_key=r.frame_key AND r2.{_SHOWN})"
         ).fetchall()
         return {
             row["id"] for row in rows
@@ -366,7 +377,7 @@ class Board:
         if self._current_ids is None:
             current = self.current_run_ids()
             ids: set[str] = set()
-            for row in self.db.execute("SELECT id, output_ids FROM runs WHERE status='done'"):
+            for row in self.db.execute(f"SELECT id, output_ids FROM runs WHERE {_SHOWN}"):
                 if row["id"] in current:
                     ids.update(json.loads(row["output_ids"]))
             self._current_ids = ids

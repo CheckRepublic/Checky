@@ -1,7 +1,7 @@
 # 0009. Exactly one run per input set, recorded in runs, no cache
 
 ## Status
-Accepted
+Accepted. Refined by 0151.
 
 ## Date
 2026-11-28
@@ -17,7 +17,7 @@ Runs must be repeatable and must not repeat work. Results must change when the i
 - There is no separate cache. The board is the memory.
 
 ## Consequences
-- Runs with status `failed` or `skipped` are tried again in the next call. One failing thinker does not stop the others.
+- Runs with status `failed`, `skipped` or `partial` (0151) are tried again in the next call. One failing thinker does not stop the others.
 - One call repeats passes until no thinker has a new input, at most ten.
 
 ## Alternatives rejected

@@ -17,13 +17,28 @@ from checky.board.model import RELATION_TYPES, STATUSES, Note, Rejection, Relati
 from checky.board.store import Board
 
 MODEL_TYPES = ("llm", "decision_model")
-_PR = re.compile(r"(?<![\w/])#(\d{1,6})\b")
+_PR = re.compile(r"(?<![\w/&])#(\d{1,6})\b")
+_PR_NAMED = re.compile(r"\b(?:PRs?|[Pp]ull [Rr]equests?)\s*#?(\d{1,6})\b")  # says that the number is a pull request
 _SHA = re.compile(r"\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b")
 _TICK = re.compile(r"`([^`\n]*)`")  # every pair of back-ticks, so a short name cannot shift the pairing
+# Code citations in plain prose: a file with a line, a file path, and names that only code has
+_FILE_LINE = re.compile(r"(?<![\w/.-])((?:[\w.-]+/)*[\w-]+\.[A-Za-z][A-Za-z0-9]{0,5}):(\d+)\b")
+_PATH = re.compile(r"(?<![\w/.-])((?:[\w.-]+/)+[\w-]+\.[A-Za-z][A-Za-z0-9]{0,5})\b")
+_CODE_NAME = re.compile(
+    r"\b(?:[A-Z][a-z0-9]+(?:[A-Z][A-Za-z0-9]*)+"  # InvoiceMailer: a capital inside the word
+    r"|[a-z][a-z0-9]*[A-Z][A-Za-z0-9]*"  # getInvoice
+    r"|[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]+)\b"  # invoice_mailer
+    r"|\b[A-Za-z_][\w.]*\(\)"  # send()
+)
+# Free text a person wrote about a change. It may name anything, so it vouches for no name.
+FREE_TEXT_FIELDS = {"github.pull_request": ("body",), "github.issue": ("body",), "git.commit": ("body", "trailers"),
+                    "change": ("intent",)}
+# Payload fields that hold commit hashes as data, not as text
+COMMIT_FIELDS = ("sha", "commit", "commits", "from_commit", "to_commit", "commit_from", "head_sha", "merge_commit_sha")
 
 
-def note_text(note: Note) -> str:
-    """All text of a note, flattened. Evidence checks search in this."""
+def note_text(note: Note, skip: tuple[str, ...] = ()) -> str:
+    """All text of a note, flattened. Evidence checks search in this. ``skip`` leaves out top-level payload fields."""
     parts: list[str] = [note.id, note.summary]
 
     def walk(value: Any, key: str = "") -> None:
@@ -40,14 +55,138 @@ def note_text(note: Note) -> str:
             for v in value:
                 walk(v, key)
 
-    walk(note.payload)
+    walk({k: v for k, v in note.payload.items() if k not in skip})
     walk(note.subject)
     walk(note.locator)
     return "\n".join(parts)
 
 
+@dataclass
+class PackRefs:
+    """What an evidence pack can vouch for, by type (docs/adr/0180).
+
+    ``prs``: numbers of github.pull_request notes, ``pr_number`` of changes and commits, subjects of type pr.
+    ``issues``: numbers of github.issue notes, ``issue_numbers`` of changes, subjects of type issue.
+    ``commits``: shas of git.commit notes, the commits of changes, locators, subjects of type commit and the
+    commit fields of payloads (COMMIT_FIELDS). ``names``: the text of the notes without the free text of
+    pull requests, issues, commits and changes (FREE_TEXT_FIELDS). ``spans``: path -> (start, end) of every
+    place a payload names.
+    """
+
+    prs: set[int] = field(default_factory=set)
+    issues: set[int] = field(default_factory=set)
+    commits: set[str] = field(default_factory=set)
+    names: str = ""
+    spans: dict[str, list[tuple[int, int]]] = field(default_factory=dict)
+
+
+def _ints(value: Any) -> list[int]:
+    values = value if isinstance(value, list) else [value]
+    return [int(v) for v in values if isinstance(v, int) and not isinstance(v, bool)]
+
+
+def pack_refs(notes: Any) -> PackRefs:
+    refs = PackRefs()
+    names: list[str] = []
+    for note in notes:
+        p = note.payload
+        if note.kind == "github.pull_request":
+            refs.prs.update(_ints(p.get("number")))
+        if note.kind == "github.issue":
+            refs.issues.update(_ints(p.get("number")))
+        refs.prs.update(_ints(p.get("pr_number")))
+        if note.kind == "change":
+            refs.issues.update(_ints(p.get("issue_numbers")))
+            change_id = str(p.get("change_id", ""))
+            if change_id.startswith("commit:"):
+                refs.commits.add(change_id.removeprefix("commit:"))
+        for s in note.subject:
+            if s["type"] in ("pr", "issue") and str(s["ref"]).isdigit():
+                (refs.prs if s["type"] == "pr" else refs.issues).add(int(s["ref"]))
+            elif s["type"] == "commit":
+                refs.commits.add(str(s["ref"]))
+        if note.locator and note.locator.get("commit"):
+            refs.commits.add(str(note.locator["commit"]))
+        for name in COMMIT_FIELDS:
+            values = p.get(name)
+            refs.commits.update(v for v in (values if isinstance(values, list) else [values]) if isinstance(v, str))
+        names.append(note_text(note, FREE_TEXT_FIELDS.get(note.kind, ())))
+        _collect_spans(p, refs.spans)
+    refs.commits = {c.lower() for c in refs.commits if len(c) >= 7}
+    refs.names = "\n".join(names)
+    return refs
+
+
+def _collect_spans(value: Any, spans: dict[str, list[tuple[int, int]]]) -> None:
+    """Every {path, start[, end]} or {path, line} inside a payload."""
+    if isinstance(value, dict):
+        path, start = value.get("path"), value.get("start", value.get("line"))
+        if isinstance(path, str) and isinstance(start, int):
+            end = value.get("end") if isinstance(value.get("end"), int) else start
+            spans.setdefault(path, []).append((start, end))
+        for v in value.values():
+            _collect_spans(v, spans)
+    elif isinstance(value, list):
+        for v in value:
+            _collect_spans(v, spans)
+
+
+def _known_commit(sha: str, commits: set[str]) -> bool:
+    """A short hash names the start of a full one, and a full hash may stand for a stored short one."""
+    return any(known.startswith(sha) or sha.startswith(known) for known in commits)
+
+
+def check_references(texts: list[str], pack: Any) -> str | None:
+    """Every pull request, issue, commit and back-ticked name in a model's text must be in its evidence pack, by type.
+
+    "PR #12", "PR 12" and "pull request #12" must be a pull request of the pack. "#12" and "issue #12" may be a
+    pull request or an issue of the pack. ``pack`` is a list of notes or their PackRefs.
+    """
+    refs = pack if isinstance(pack, PackRefs) else pack_refs(pack)
+    for text in texts:
+        named = {m.start(1) for m in _PR_NAMED.finditer(text)}
+        for match in _PR_NAMED.finditer(text):
+            if int(match.group(1)) not in refs.prs:
+                return f"cites pull request #{match.group(1)}, which is not a pull request of the evidence pack"
+        for match in _PR.finditer(text):
+            if match.start(1) not in named and int(match.group(1)) not in refs.prs | refs.issues:
+                return f"cites #{match.group(1)}, which is no pull request or issue of the evidence pack"
+        for sha in _SHA.findall(text):
+            if not _known_commit(sha.lower(), refs.commits):
+                return f"cites commit {sha}, which is not in the evidence pack"
+        for name in _TICK.findall(text):
+            if len(name) >= 2 and name not in refs.names:
+                return f"names `{name}`, which is not in the evidence pack"
+    return None
+
+
+def check_code_mentions(texts: list[str], pack: Any) -> str | None:
+    """Code citations in plain prose, also without back-ticks, must come from the pack.
+
+    A file with a line ("src/a.py:99") needs a place of the pack that covers the line. A file path and a
+    name that only code has (a capital inside the word, an underscore, "name()") must occur in the pack.
+    """
+    refs = pack if isinstance(pack, PackRefs) else pack_refs(pack)
+    for text in texts:
+        for path, line in _FILE_LINE.findall(text):
+            covered = any(start <= int(line) <= end for known, places in refs.spans.items()
+                          if known == path or known.endswith("/" + path) for start, end in places)
+            if not covered:
+                return f"cites {path}:{line}, and no note of the evidence pack shows that line"
+        for path in _PATH.findall(text):
+            if path not in refs.names:
+                return f"names the file {path}, which is not in the evidence pack"
+        for name in _CODE_NAME.findall(text):
+            if name.removesuffix("()") not in refs.names:
+                return f"names {name}, which is not in the evidence pack"
+    return None
+
+
 def check_model_text(texts: list[str], haystack: str) -> str | None:
-    """Every PR number, commit and back-ticked name in a model's text must occur in its evidence pack."""
+    """Every PR number, commit and back-ticked name in a model's text must occur in the flattened text of a pack.
+
+    The write gate checks by type with ``check_references``. This function is the older, weaker check on
+    flattened text and stays for callers that have only a text."""
     for text in texts:
         for number in _PR.findall(text):
             if not re.search(rf"(?:#|numbers?:|pr:){number}(?!\d)", haystack):
@@ -212,8 +351,7 @@ class WriteGate:
                 return f"cited note {note_id} is not in the evidence pack"
             if quote and quote not in note_text(target):
                 return f"quote is not in note {target.id} word for word"
-        haystack = "\n".join(note_text(n) for n in pack_notes.values())
-        return check_model_text(texts, haystack)
+        return check_references(texts, list(pack_notes.values()))
 
     def _check_relation(self, rel: Relation, batch: dict[str, Note]) -> str | None:
         if rel.type not in RELATION_TYPES:
