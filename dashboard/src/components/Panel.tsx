@@ -41,7 +41,13 @@ interface PanelProps extends Omit<ComponentProps<"div">, "title"> {
 export function Panel({ title, description, tag, info, actions, span = 12, flush = false, className, bodyClassName, children, ...rest }: PanelProps) {
   const caption = description ?? tag;
   return (
-    <Card className={cn("col-span-12 min-w-0 gap-0 py-0", SPAN[span], className)} {...rest}>
+    // Checky knows every panel as a box by its title (lib/checkyBoxes.ts). A page can name one with data-checky-target.
+    <Card
+      data-checky-box=""
+      data-checky-title={typeof title === "string" ? title : undefined}
+      className={cn("col-span-12 min-w-0 gap-0 py-0", SPAN[span], className)}
+      {...rest}
+    >
       <header className="flex flex-wrap items-start gap-x-4 gap-y-2 px-5 pt-4 pb-3">
         <div className="flex min-w-48 flex-1 flex-col gap-0.5">
           <div className="flex items-center gap-1">

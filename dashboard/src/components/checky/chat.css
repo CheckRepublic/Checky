@@ -1,0 +1,196 @@
+/*
+  The chat in Checky's full bubble (docs/adr/0285). Unlayered like companion.css, so it wins over the
+  utilities of the pages.
+*/
+
+/* The bubble grows with the chat up to 60 % of the window; the list scrolls inside, the field stays. */
+.checky-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 60vh;
+  max-height: 60dvh;
+}
+
+.checky-chat-scroll {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 -14px;
+  padding: 0 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.checky-chat-log {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.checky-chat-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+/* The user on the right, in a quiet grey: blue would read as a control. */
+.checky-chat-you {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  margin-left: 40px;
+}
+
+.checky-chat-you .checky-chat-text {
+  padding: 7px 12px;
+  border-radius: 14px 14px 4px 14px;
+  background: var(--surface-muted);
+  color: var(--foreground);
+}
+
+.checky-chat-tag {
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+
+/* Checky on the left with his small face, no box around his words. */
+.checky-chat-checky {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-right: 12px;
+}
+
+.checky-chat-checky .checky-chat-text {
+  padding-top: 4px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+.checky-chat-checky .checky-chat-error {
+  color: var(--destructive);
+}
+
+.checky-chat-face {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  user-select: none;
+}
+
+.checky-chat-thinking .checky-chat-text {
+  font-weight: 400;
+}
+
+/* Three dots before the thinking line. Without motion they stand still at half strength. */
+.checky-chat-dots {
+  display: inline-flex;
+  gap: 3px;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+.checky-chat-dots span {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.5;
+  animation: checky-dot 1.2s ease-in-out infinite;
+}
+
+.checky-chat-dots span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.checky-chat-dots span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes checky-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .checky-chat-dots span {
+    animation: none;
+  }
+}
+
+/* "About: <box>" above the field: what the next question carries. */
+.checky-chat-about {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 2px 4px 2px 10px;
+  border-radius: 999px;
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.checky-chat-about button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.checky-chat-about button:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.checky-chat-about button:focus-visible,
+.checky-chat-clear:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.checky-chat-clear {
+  margin: -4px -4px 0 0;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.checky-chat-clear:hover {
+  color: var(--foreground);
+  text-decoration: underline;
+}
+
+.checky-chat-clear:disabled {
+  cursor: default;
+  opacity: 0.5;
+}

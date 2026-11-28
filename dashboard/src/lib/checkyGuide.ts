@@ -1,4 +1,4 @@
-// Where Checky is and where he can take someone: pure functions for the companion (docs/adr/0261, 0262).
+// Where Checky is and where he can take someone: pure functions for the companion (docs/adr/0261, 0262, 0286).
 // No server code and no DOM here, so the tests run them in Node.
 
 /** A page of the dashboard as the companion tells them apart. */
@@ -102,8 +102,86 @@ export function matchView<Link extends { id: string; label: string }>(text: stri
   return null;
 }
 
-/** The navigation items of the tour, in its order. Only the ones the repository has data for are stops. */
-export const TOUR_ORDER = ["map", "findings", "drift", "adrs"] as const;
+/**
+ * The navigation items of the tour "Show me around", in the order of the tab bar (lib/nav.ts without
+ * "ask", which is the field of the top bar). Only the ones the repository has data for are stops.
+ */
+export const TOUR_ORDER = ["briefing", "findings", "drift", "map", "adrs", "topics", "bonus", "runs"] as const;
+
+export type TourNav = (typeof TOUR_ORDER)[number];
+
+/** The counts behind the line of one stop. null: not counted, so he says the fixed line of the page. */
+export interface TourFacts {
+  count: number | null;
+  /** briefing: "since Thursday" or "the last 30 days" (lib/today.ts, comparisonPhrase). */
+  since?: string;
+  /** briefing: the repository has no briefing, so the page is the overview and `count` its ranked findings. */
+  overview?: boolean;
+  /** bonus: the changes after the cutoff (count: before it) and the month of the cutoff, "March 2025". */
+  after?: number | null;
+  month?: string;
+  /** adrs: how many decisions are written down and how many he derived. */
+  documented?: number;
+  derived?: number;
+}
+
+const INT = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+const counted = (count: number, one: string, many: string) => `${INT.format(count)} ${count === 1 ? one : many}`;
+
+/**
+ * What Checky says at a stop of the tour, about the box he spotlights there. Every number comes from the
+ * route, counted the way the page counts it. Without a count: the fixed line of the page.
+ */
+export function tourLine(nav: TourNav, facts: TourFacts): string {
+  const { count } = facts;
+  if (count === null || count <= 0) return PAGE_LINES[nav];
+  switch (nav) {
+    case "briefing": {
+      if (facts.overview) return `The overview. ${counted(count, "ranked finding", "ranked findings")}, the top of the board below.`;
+      const since = facts.since ? (facts.since.startsWith("since ") ? ` ${facts.since}` : ` in ${facts.since}`) : "";
+      return `Start here. ${counted(count, "merged change", "merged changes")}${since}.`;
+    }
+    case "findings":
+      return `${counted(count, "finding", "findings")}, one dot each. The further right, the sooner to fix.`;
+    case "drift":
+      return `${counted(count, "thing", "things")} changed between the two snapshots. Biggest first.`;
+    case "map":
+      return `${counted(count, "module", "modules")}. An arrow means one uses the other.`;
+    case "adrs": {
+      const line = `${counted(count, "decision", "decisions")}.`;
+      const documented = facts.documented ?? 0;
+      const derived = facts.derived ?? 0;
+      // The sentence about both kinds is true only when the repository has both.
+      if (documented > 0 && derived > 0) return `${line} Some are written down, some I derived from the history.`;
+      if (documented === count) return `${line} Written down in the repository.`;
+      if (derived === count) return `${line} Derived from the history, none written down.`;
+      return line;
+    }
+    case "topics":
+      return `${counted(count, "topic", "topics")}. Judgments that belong together, under one heading.`;
+    case "bonus": {
+      const month = facts.month ? ` ${facts.month}` : " the cutoff";
+      const after = facts.after !== null && facts.after !== undefined ? `, ${INT.format(facts.after)} after` : "";
+      return `${counted(count, "change", "changes")} before${month}${after}. Same code, two periods.`;
+    }
+    case "runs":
+      return `${counted(count, "run", "runs")} so far. Here is how much of the code went to a model.`;
+  }
+}
+
+/**
+ * The stops of the tour from the navigation items of the page, in their order (the tab bar), each with
+ * the line the route gave for it. null: the route has none, so he describes the box on arrival.
+ */
+export function tourStops(navIds: readonly string[], lines: readonly { nav: string; line: string }[]): { nav: TourNav; line: string | null }[] {
+  const stops: { nav: TourNav; line: string | null }[] = [];
+  for (const id of navIds) {
+    const nav = TOUR_ORDER.find((entry) => entry === id);
+    if (!nav || stops.some((stop) => stop.nav === nav)) continue;
+    stops.push({ nav, line: lines.find((entry) => entry.nav === nav)?.line ?? null });
+  }
+  return stops;
+}
 
 export interface SnapPoint<T> {
   x: number;

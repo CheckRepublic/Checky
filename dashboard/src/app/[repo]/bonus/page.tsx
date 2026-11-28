@@ -500,6 +500,7 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
       </div>
 
       <Panel
+        data-checky-target="periods"
         title="The two periods"
         description={`before ${cutoff}: ${nBefore !== null ? plural(nBefore, "change", "changes") : "size not stated"} · after: ${nAfter !== null ? plural(nAfter, "change", "changes") : "size not stated"}`}
         info={

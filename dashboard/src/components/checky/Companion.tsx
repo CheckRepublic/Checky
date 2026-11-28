@@ -1,22 +1,25 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Suspense, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
-import { askQuestion } from "@/app/[repo]/ask/actions";
+import type { CheckyReply } from "@/app/[repo]/ask/checkyActions";
+import { describeBox, matchBox } from "@/lib/checkyBoxes";
 import { PAGE_LINES, matchView, viewOf } from "@/lib/checkyGuide";
-import { MARK_BOARD, MARK_MODEL } from "@/lib/checkyLines";
+import { ABOUT_ASK, ABOUT_QUESTIONS, MARK_BOARD } from "@/lib/checkyLines";
 import type { CheckyInfo } from "@/lib/checkyTypes";
 import { PERSONA_PARAM, parsePersona, withPersona } from "@/lib/persona";
 
+import { CheckyBoard } from "./CheckyBoard";
 import { BUBBLE_ID, CheckyBubble } from "./CheckyBubble";
 import "./companion.css";
-import type { BubbleChip, BubbleScene, CheckyPage } from "./types";
+import type { BubbleChip, BubbleScene, CheckyApi, CheckyPage } from "./types";
+import { useCheckyChat, type ChatAbout, type ChatMessage } from "./useCheckyChat";
 import { useCheckyDrag } from "./useCheckyDrag";
 import { useCheckyLife } from "./useCheckyLife";
 import { useCheckyTour } from "./useCheckyTour";
 
-import { GREETED_KEY, NO_ANSWER, shown, redirectTarget, firstOfSession, createStage } from "./stage";
+import { GREETED_KEY, PHONE_WIDTH, shown, firstOfSession, createStage } from "./stage";
 
 interface SmallLine {
   text: string;
@@ -37,15 +40,11 @@ interface FullBubble {
   nav: boolean;
 }
 
-interface AskRun {
-  line: string;
-  longLine: string;
-  startedAt: number;
-}
-
 const TAB_CHIPS = ["Graph", "Code"] as const;
 /** A mouse click on him waits this long for a second one: a double click pets him and opens nothing. */
 const PET_WAIT_MS = 200;
+/** After a drop on a box he looks at it this long before he says what it shows. */
+const CHECK_MS = 1000;
 
 /** The tab of the page whose name starts with `name` (a count may follow the name). */
 function findTab(name: string): HTMLElement | null {
@@ -72,14 +71,46 @@ function shortLabel(text: string): string {
 
 const never = () => () => {};
 
+/** On a phone the board is a sheet from below, and his bubble would lie over its top. */
+const sheet = () => window.innerWidth < PHONE_WIDTH;
+
+type SpotOwner = "about" | "mention";
+
+/**
+ * Who put the spotlight where it is: a drop on a box ("about") or a reply that names a box ("mention").
+ * Each clears only its own, so closing the board leaves the box of a drop lit.
+ */
+function createSpot(api: CheckyApi) {
+  let owner: SpotOwner | null = null;
+  return {
+    /** Marks the spotlight as coming, so an older owner no longer clears it. */
+    claim(by: SpotOwner) {
+      owner = by;
+    },
+    /** Lights the box, unless another owner took over meanwhile. `force` takes it over. */
+    show(by: SpotOwner, box: HTMLElement, force = false) {
+      if (!force && owner !== by) return;
+      owner = by;
+      api.spotlight(box);
+    },
+    /** Clears the spotlight when it is this owner's. Returns whether it was. */
+    clear(by: SpotOwner): boolean {
+      if (owner !== by) return false;
+      owner = null;
+      api.spotlight(null);
+      return true;
+    },
+  };
+}
+
 interface CompanionProps {
   /** The repositories of the export, for the chips of the start page. */
   repos: readonly { name: string; displayName: string }[];
 }
 
 /**
- * Checky, the companion: one Checky for the whole dashboard, drawn over the page. He stands in the
- * place a page offers him, walks when the page changes, leads to controls and answers questions.
+ * Checky, the companion: one Checky for the whole dashboard, drawn over the page. He sits next to the
+ * logo, walks to what he shows, and answers questions in a chat with the answer on his board.
  */
 export function Companion({ repos }: CompanionProps) {
   const pathname = usePathname();
@@ -111,36 +142,42 @@ function CheckyOnStage({ repos }: CompanionProps) {
   const [live, setLive] = useState("");
   const [loaded, setLoaded] = useState<CheckyInfo | null>(null);
   const [text, setText] = useState("");
-  const [ask, setAsk] = useState<AskRun | null>(null);
   const [seconds, setSeconds] = useState(0);
-  const [failure, setFailure] = useState<{ line: string; error: string } | null>(null);
-  const [busyLine, setBusyLine] = useState<string | null>(null);
+  /** The box he was dropped on: the next question is about it, and it is in the spotlight. */
+  const [about, setAbout] = useState<ChatAbout | null>(null);
   const figureRef = useRef<HTMLDivElement>(null);
   const openTimer = useRef(0);
+  const checkTimer = useRef(0);
   // The small and the full bubble are never shown together, so one ref holds the open one.
   const bubbleRef = useRef<HTMLDivElement>(null);
   // The field of the top bar when it opened the bubble: Escape gives the focus back to it, not to Checky.
   const openerRef = useRef<HTMLElement | null>(null);
 
-  // A page arrived: count it, and close what he said on the last one.
+  const { repo, view } = useMemo(() => viewOf(pathname), [pathname]);
+  const chat = useCheckyChat(repo, persona);
+  const running = chat.thinking;
+
+  // A page arrived: count it, and close what he said on the last one. The chat stays; its board and
+  // the box of the last page do not.
   if (route.key !== routeKey) {
     setRoute({ key: routeKey, visit: route.visit + 1, led: ledNext });
     setLedNext(false);
     setSmall(null);
     setFull(null);
-    setFailure(null);
+    setAbout(null);
+    chat.closeBoard();
   }
 
-  const { repo, view } = useMemo(() => viewOf(pathname), [pathname]);
   const page = useMemo<CheckyPage>(
     () => ({ pathname, repo, view, visit: route.visit, first: sessionFirst && route.visit === 0, led: route.led }),
     [pathname, repo, view, route.visit, route.led, sessionFirst],
   );
   const info = repo !== null && loaded?.repo === repo ? loaded : null;
   const name = info?.displayName ?? repos.find((entry) => entry.name === repo)?.displayName ?? repo ?? "";
-  const running = ask !== null;
   const open = full !== null;
   const { api } = stage;
+
+  const [spot] = useState(() => createSpot(stage.api));
 
   const openFull = (scene: BubbleScene | undefined, focus: boolean) => {
     let line = scene?.text ?? "";
@@ -168,8 +205,9 @@ function CheckyOnStage({ repos }: CompanionProps) {
 
   const closeFull = () => {
     setFull(null);
-    setFailure(null);
-    setBusyLine(null);
+    // The spotlight on a box lasts as long as the bubble is about it.
+    setAbout(null);
+    spot.clear("about");
     // The next bubble may open by itself (a tour stop): Escape there gives the focus to Checky.
     openerRef.current = null;
   };
@@ -239,29 +277,21 @@ function CheckyOnStage({ repos }: CompanionProps) {
     };
   }, [repo, persona]);
 
-  const startedAt = ask?.startedAt;
+  const startedAt = chat.startedAt;
   useEffect(() => {
-    if (startedAt === undefined) return;
+    if (startedAt === null) return;
     const timer = window.setInterval(() => setSeconds(Math.round((Date.now() - startedAt) / 1000)), 1000);
     return () => window.clearInterval(timer);
   }, [startedAt]);
 
-  // Clicks he takes over: the "Ask Checky" field of the top bar opens his bubble, and he leads a click
-  // on a control with data-checky-go. In the capture phase of the window, so it runs before the link.
+  useEffect(() => () => window.clearTimeout(checkTimer.current), []);
+
+  // He leads a click on a control with data-checky-go. In the capture phase of the window, so it runs before the link.
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      const control = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-checky-go], [data-checky-ask]") : null;
+      const control = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-checky-go]") : null;
       if (!control || !stage.ready()) return;
-      if (control.hasAttribute("data-checky-ask")) {
-        // Without his data the bubble has no question field: then the field stays the link to the Ask page.
-        if (!info) return;
-        event.preventDefault();
-        event.stopPropagation();
-        openerRef.current = control;
-        api.openBubble(undefined, { focus: true });
-        return;
-      }
       if (!stage.leads(control)) return;
       // The click is held: he presses the control, then its real click goes through once.
       event.preventDefault();
@@ -270,23 +300,40 @@ function CheckyOnStage({ repos }: CompanionProps) {
     };
     window.addEventListener("click", onClick, true);
     return () => window.removeEventListener("click", onClick, true);
-  }, [stage, api, info]);
+  }, [stage]);
 
-  // The full bubble closes on Escape and on a click outside.
+  const { closeBoard } = chat;
+  const boardOpen = chat.board.open;
+
+  const onBoardClose = () => {
+    closeBoard();
+    // The box the answer named was in the spotlight for the board. With the board closed he comes back.
+    if (spot.clear("mention")) void api.walkTo("home");
+  };
+
+  // Escape closes the board first, then the bubble.
+  const onEscape = useEffectEvent(() => {
+    if (boardOpen) {
+      onBoardClose();
+      return;
+    }
+    const inside = document.activeElement?.closest(".checky-figure") != null;
+    const opener = openerRef.current;
+    api.closeBubble();
+    if (inside) (opener?.isConnected ? opener : api.element())?.focus({ preventScroll: true });
+  });
+
+  // A click outside closes the bubble. The board is not outside: the user reads the answer there and asks on.
   useEffect(() => {
     if (!open) return;
     const onDown = (event: PointerEvent) => {
       const target = event.target;
       // A click on the field of the top bar opens the bubble again at once: closing first would only flicker.
-      if (target instanceof Element && target.closest(".checky-figure, [data-checky-ask]")) return;
+      if (target instanceof Element && target.closest(".checky-figure, [data-checky-board]")) return;
       api.closeBubble();
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      const inside = document.activeElement?.closest(".checky-figure") != null;
-      const opener = openerRef.current;
-      api.closeBubble();
-      if (inside) (opener?.isConnected ? opener : api.element())?.focus({ preventScroll: true });
+      if (event.key === "Escape") onEscape();
     };
     document.addEventListener("pointerdown", onDown, true);
     document.addEventListener("keydown", onKey);
@@ -296,85 +343,78 @@ function CheckyOnStage({ repos }: CompanionProps) {
     };
   }, [open, api]);
 
-  const lineShown = full?.scene ? full.line : ask ? (busyLine ?? (seconds >= 12 ? ask.longLine : ask.line)) : failure ? failure.line : (full?.line ?? "");
-
-  // The size of a bubble changes with its text, so it is placed again. Not on every render: a bubble
-  // that the user scrolled along with must not jump while he types.
+  // The bubble is placed again when it opens and whenever its size changes: the chat grows with every
+  // message, and a bubble placed for its old size would reach out of the window.
+  const bubbleKey = full ? `full-${full.count}` : small ? `small-${small.count}` : "";
   useLayoutEffect(() => {
     stage.placeBubble();
-  }, [stage, small?.count, full?.count, lineShown, failure, info]);
+    const element = bubbleRef.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() => stage.placeBubble());
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [stage, bubbleKey, info]);
 
-  /** He says where the answer is when the redirect to it never reached this window. */
-  const offerAnswer = (href: string) => {
-    api.openBubble({
-      text: stage.pick("answerReady"),
-      mark: MARK_MODEL,
-      field: false,
-      chips: [
-        {
-          id: "answer",
-          label: "Show the answer",
-          run: () => {
-            api.closeBubble();
-            stage.arriveWith(MARK_MODEL, true);
-            router.push(href);
-          },
-        },
-      ],
+  // The board opening or closing beside the page: the bubble keeps clear of it, and he stands at the
+  // part of his box that shows. A window too narrow for both (a tablet) shows the board alone, as a phone.
+  useLayoutEffect(() => {
+    if (boardOpen && !stage.roomBesideBoard()) api.closeBubble();
+    stage.boardMoved();
+  }, [stage, api, boardOpen]);
+
+  // The line of a tour stop can change while its bubble stays.
+  const sceneText = full?.scene?.text;
+  useLayoutEffect(() => {
+    stage.placeBubble();
+  }, [stage, sceneText]);
+
+  /** A reply that names a box of this page: he walks there and puts it in the spotlight. */
+  const pointAt = (reply: Extract<CheckyReply, { ok: true }>) => {
+    // Not the title: it repeats the question, and a question about a box names that box.
+    const box = matchBox(reply.mentions.join("\n")) ?? matchBox(reply.reply);
+    if (!box) return;
+    const visit = route.visit;
+    box.scrollIntoView({ block: "center", behavior: api.still() ? "auto" : "smooth" });
+    spot.claim("mention");
+    void api.walkTo(box, { corner: true }).then(() => {
+      if (api.page().visit === visit) spot.show("mention", box);
     });
+  };
+
+  /** What follows an answer in the chat, typed or saved. */
+  const afterReply = (reply: CheckyReply | null, question: string, typed: boolean) => {
+    if (!reply) {
+      // Not sent: a question runs already. The field keeps what was typed.
+      if (typed) setText(question);
+      return;
+    }
+    // A reply that came while the bubble was closed (another page, a click outside) opens it again. In an
+    // open bubble the log of the chat announces it; a new bubble does not announce what it opens with.
+    const closed = !api.bubbleOpen();
+    if (closed) api.openBubble();
+    if (!reply.ok) {
+      if (typed) setText(question);
+      api.setMood("oops", { once: true });
+      if (closed) setLive(reply.error);
+      return;
+    }
+    // On a phone the bubble gives way to the sheet with the answer; a tap on him brings the chat back.
+    if (sheet()) {
+      api.closeBubble();
+      setLive(reply.reply);
+      return;
+    }
+    if (closed) setLive(reply.reply);
+    pointAt(reply);
   };
 
   const sendQuestion = (question: string) => {
     if (repo === null) return;
-    // A scene with a field (the end of the tour) keeps its own text. From a question on the bubble is
-    // the usual one, so it shows the asking line, the seconds and a failure.
+    // A scene with a field (the end of the tour) gives way to the chat.
     setFull((current) => (current?.scene ? { ...current, scene: undefined, mark: undefined } : current));
-    if (ask) {
-      const line = stage.pick("busy");
-      setBusyLine(line);
-      setLive(line);
-      window.setTimeout(() => setBusyLine(null), 2500);
-      return;
-    }
-    const run: AskRun = { line: stage.pick("asking"), longLine: stage.pick("askingLong"), startedAt: stage.now() };
-    const startedVisit = route.visit;
-    setAsk(run);
+    setText("");
     setSeconds(0);
-    setFailure(null);
-    setLive(run.line);
-    const form = new FormData();
-    form.set("question", question);
-    form.set("persona", persona);
-    // Not inside a transition of this component: React would hold every navigation back until the
-    // answer is there (seen in the browser), and the user is free to read on while Checky thinks.
-    // Next starts its own transition for the call, so the redirect to the answer still works.
-    void (async () => {
-      let error: string | null = null;
-      let href: string | null = null;
-      try {
-        // The action comes back only when it failed: on success it redirects, and Next rejects the call.
-        error = (await askQuestion(repo, NO_ANSWER, form)).error ?? "The command returned no answer.";
-      } catch (thrown) {
-        href = redirectTarget(thrown);
-        // The connection can break after the server took the question, so he does not say "ask again".
-        if (!href) error = "I could not confirm that the question arrived. Look at all questions before you ask again.";
-      }
-      setAsk(null);
-      if (href) {
-        const to = href;
-        setText("");
-        // The page of the answer comes next: closed now, the bubble never shows the line of the old page in between.
-        api.closeBubble();
-        stage.answerComes(to, startedVisit, () => offerAnswer(to));
-        return;
-      }
-      const line = stage.pick("failed");
-      setFailure({ line, error: error ?? "" });
-      api.setMood("oops", { once: true });
-      if (!api.bubbleOpen()) api.openBubble();
-      // After the bubble opened: its page line must not take the word from the failure.
-      setLive(`${line} ${error ?? ""}`);
-    })();
+    void chat.send(question, about).then((reply) => afterReply(reply, question, true));
   };
 
   const submit = () => {
@@ -393,6 +433,43 @@ function CheckyOnStage({ repos }: CompanionProps) {
     api.closeBubble();
     void api.press(item.element);
   };
+
+  const showBoard = (message: ChatMessage) => {
+    if (!message.answerId) return;
+    if (sheet()) api.closeBubble();
+    void chat.reopen(message.answerId, message.title ?? "");
+  };
+
+  // Dropped on a box: he checks it for a moment, says what it shows, and the next question is about it.
+  // During the tour the bubble belongs to its stop, so a drop there changes nothing.
+  const onDrop = useEffectEvent((box: HTMLElement | null) => {
+    window.clearTimeout(checkTimer.current);
+    if (!box || tour.active || repo === null) return;
+    const described = describeBox(box);
+    const at = route.visit;
+    spot.show("about", box, true);
+    api.setMood("thinking");
+    // After the line of the drop ("Good spot."), so his small bubble says he looks.
+    window.setTimeout(() => {
+      if (api.page().visit === at && !api.bubbleOpen()) api.sayMoment("checking", { ms: CHECK_MS });
+    }, 0);
+    checkTimer.current = window.setTimeout(() => {
+      api.setMood(null);
+      if (api.page().visit !== at || !box.isConnected) {
+        spot.clear("about");
+        return;
+      }
+      // No mark: the line can quote model text of the box (a headline), as the box lines of the tour.
+      chat.say(described.line, { about: described.title });
+      chat.say(ABOUT_ASK);
+      setLive(`${described.line} ${ABOUT_ASK}`);
+      api.openBubble(undefined, { focus: true });
+      // After the bubble opened: its closing of the last one clears the box.
+      setAbout({ title: described.title, context: described.context, page: pathname, element: box });
+      spot.show("about", box, true);
+    }, CHECK_MS);
+  });
+  useEffect(() => api.onDrop((box) => onDrop(box)), [api]);
 
   /** A chip of the usual bubble: the bubble closes, then he acts. */
   const chip = (id: string, label: string, run: () => void, title?: string): BubbleChip => ({
@@ -421,29 +498,8 @@ function CheckyOnStage({ repos }: CompanionProps) {
       return chips;
     }
     if (repo === null || !info) return chips;
-    const fixFirst = info.fixFirst;
-    if (view === "briefing" && fixFirst) {
-      chips.push(
-        chip(
-          "show",
-          "Show me",
-          () => {
-            const go = Array.from(document.querySelectorAll<HTMLElement>("main [data-checky-go]")).find(shown);
-            if (go) {
-              stage.lead(go);
-              return;
-            }
-            // The page names no control for it: he hops on "Findings" and the finding opens.
-            const item = document.querySelector<HTMLElement>('[data-checky-nav="findings"]');
-            stage.arriveWith(MARK_BOARD, false);
-            const act = () => router.push(withPersona(fixFirst.href, persona));
-            if (item && shown(item)) void stage.press(item, { act });
-            else act();
-          },
-          fixFirst.title,
-        ),
-      );
-    }
+    // The guided walk through the boxes of the briefing, as the "Show me" of its hero.
+    if (view === "briefing" && info.briefing) chips.push(chip("show", "Show me", () => tour.walk()));
     for (const tab of full?.tabs ?? []) {
       chips.push(
         chip(`tab-${tab}`, tab, () => {
@@ -461,22 +517,16 @@ function CheckyOnStage({ repos }: CompanionProps) {
       );
     }
     for (const saved of info.saved.slice(0, 3)) {
-      chips.push(
-        chip(
-          `saved-${saved.answerId}`,
-          shortLabel(saved.text),
-          () => {
-            const href = withPersona(`/${repo}/ask?answer=${encodeURIComponent(saved.answerId)}`, persona);
-            // The answer is open already: he only walks to it.
-            if (view === "ask" && answer === saved.answerId) stage.answerComes(href, route.visit, () => {});
-            else {
-              stage.arriveWith(MARK_MODEL, true);
-              router.push(href);
-            }
-          },
-          saved.text,
-        ),
-      );
+      // A saved question answers in the chat and on the board, from its stored answer: the bubble stays.
+      chips.push({
+        id: `saved-${saved.answerId}`,
+        label: shortLabel(saved.text),
+        title: saved.text,
+        run: () => {
+          setSeconds(0);
+          void chat.openSaved(saved).then((reply) => afterReply(reply, saved.text, false));
+        },
+      });
     }
     if (info.tour.length > 0 && full?.nav) chips.push(chip("tour", "Show me around", tour.start));
     // The field of the top bar opens his bubble, so this chip is the way to the Ask page with every question.
@@ -484,84 +534,111 @@ function CheckyOnStage({ repos }: CompanionProps) {
     return chips;
   };
 
+  // The questions about the box he explained, under his last message while the chat is about it.
+  const lastMessage = chat.messages.at(-1);
+  const suggestions: BubbleChip[] =
+    about && lastMessage?.from === "checky" && !running
+      ? ABOUT_QUESTIONS.map((question) => ({ id: `about-${question}`, label: question, run: () => sendQuestion(question) }))
+      : [];
+
   const withField = full !== null && full.scene?.field !== false && repo !== null && info?.canAsk === true;
 
   return (
-    <div className="checky-layer">
-      <div ref={figureRef} className="checky-figure">
-        <button
-          type="button"
-          className="checky-btn"
-          aria-label={name ? `Checky. Ask me about ${name}` : "Checky"}
-          aria-expanded={open}
-          aria-controls={open ? BUBBLE_ID : undefined}
-          onClick={(event) => {
-            if (drag.wasDrag()) return;
-            openerRef.current = null;
-            window.clearTimeout(openTimer.current);
-            const show = () => api.openBubble(undefined, { focus: true });
-            if (open) api.closeBubble();
-            // A key (detail 0) and a finger open at once. A mouse click waits for a second one, so
-            // petting him does not flash the bubble; the second click of a double click opens nothing.
-            else if (event.detail === 0 || (event.nativeEvent as PointerEvent).pointerType === "touch") show();
-            else if (event.detail === 1) openTimer.current = window.setTimeout(show, PET_WAIT_MS);
-          }}
-          // A line he just said (after a drop, on arrival) keeps the word: no "Hm?" over it.
-          onPointerEnter={small ? undefined : life.onPointerEnter}
-          onDoubleClick={life.onDoubleClick}
-          onPointerDown={(event) => {
-            // The second press of a double click: the bubble of the first click must not open under it.
-            window.clearTimeout(openTimer.current);
-            drag.onPointerDown(event);
-          }}
-        >
-          <span className="checky-body">
-            <span className="checky-face">
-              {/* Two layers of the drawing; the stage sets their src. A plain img, as in Mascot. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img className="checky-img" alt="" draggable={false} />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img className="checky-img" alt="" draggable={false} />
+    <>
+      <div className="checky-layer">
+        <div ref={figureRef} className="checky-figure">
+          <button
+            type="button"
+            className="checky-btn"
+            aria-label={name ? `Checky. Ask me about ${name}` : "Checky"}
+            aria-expanded={open}
+            aria-controls={open ? BUBBLE_ID : undefined}
+            onClick={(event) => {
+              if (drag.wasDrag()) return;
+              openerRef.current = null;
+              window.clearTimeout(openTimer.current);
+              const show = () => api.openBubble(undefined, { focus: true });
+              if (open) api.closeBubble();
+              // A key (detail 0) and a finger open at once. A mouse click waits for a second one, so
+              // petting him does not flash the bubble; the second click of a double click opens nothing.
+              else if (event.detail === 0 || (event.nativeEvent as PointerEvent).pointerType === "touch") show();
+              else if (event.detail === 1) openTimer.current = window.setTimeout(show, PET_WAIT_MS);
+            }}
+            // A line he just said (after a drop, on arrival) keeps the word: no "Hm?" over it.
+            onPointerEnter={small ? undefined : life.onPointerEnter}
+            onDoubleClick={life.onDoubleClick}
+            onPointerDown={(event) => {
+              // The second press of a double click: the bubble of the first click must not open under it.
+              window.clearTimeout(openTimer.current);
+              drag.onPointerDown(event);
+            }}
+          >
+            <span className="checky-body">
+              <span className="checky-face">
+                {/* Two layers of the drawing; the stage sets their src. A plain img, as in Mascot. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img className="checky-img" alt="" draggable={false} />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img className="checky-img" alt="" draggable={false} />
+              </span>
             </span>
-          </span>
-          {running && !open ? <span className="checky-badge">{seconds} s</span> : null}
-        </button>
-        {small && !open ? (
-          <div key={small.count} ref={bubbleRef} className="checky-bubble checky-say">
-            {small.text}
-            {small.mark ? <span className="mt-0.5 block text-xs font-normal text-muted-foreground">{small.mark}</span> : null}
-          </div>
-        ) : null}
-        {full ? (
-          <CheckyBubble
-            key={full.count}
-            bubbleRef={bubbleRef}
-            line={lineShown}
-            seconds={!full.scene && ask ? seconds : null}
-            error={!full.scene && !ask ? failure?.error : null}
-            mark={full.scene || (!ask && !failure) ? full.mark : undefined}
-            chips={full.scene ? full.scene.chips : usualChips()}
-            field={
-              withField
-                ? {
-                    value: text,
-                    placeholder: full.placeholder,
-                    label: `Ask Checky about ${name}`,
-                    onChange: (value) => {
-                      setText(value);
-                      setFailure(null);
-                    },
-                    onSubmit: submit,
-                  }
-                : null
-            }
-            focus={full.focus}
-          />
-        ) : null}
+            {running && !open ? <span className="checky-badge">{seconds} s</span> : null}
+          </button>
+          {small && !open ? (
+            <div key={small.count} ref={bubbleRef} className="checky-bubble checky-say">
+              {small.text}
+              {small.mark ? <span className="mt-0.5 block text-xs font-normal text-muted-foreground">{small.mark}</span> : null}
+            </div>
+          ) : null}
+          {full ? (
+            <CheckyBubble
+              key={full.count}
+              bubbleRef={bubbleRef}
+              scene={full.scene ? { text: full.line, mark: full.mark, chips: full.scene.chips } : null}
+              intro={full.line}
+              introMark={full.mark}
+              messages={chat.messages}
+              thinkingLine={chat.thinkingLine}
+              seconds={running ? seconds : null}
+              suggestions={suggestions}
+              chips={usualChips()}
+              onShowBoard={showBoard}
+              onClear={repo !== null ? chat.clear : null}
+              field={
+                withField
+                  ? {
+                      value: text,
+                      placeholder: about ? `Ask about ${about.title}` : full.placeholder,
+                      label: `Ask Checky about ${about?.title ?? name}`,
+                      onChange: setText,
+                      onSubmit: submit,
+                      disabled: running,
+                      about: about
+                        ? {
+                            title: about.title,
+                            onRemove: () => {
+                              setAbout(null);
+                              spot.clear("about");
+                            },
+                          }
+                        : null,
+                    }
+                  : null
+              }
+              focus={full.focus}
+            />
+          ) : null}
+        </div>
+        <div className="sr-only" aria-live="polite">
+          {live}
+        </div>
       </div>
-      <div className="sr-only" aria-live="polite">
-        {live}
-      </div>
-    </div>
+      {/* Outside his layer: the board is a panel of the page, not a part of him that walks along. */}
+      <CheckyBoard open={chat.board.open} title={chat.board.title} href={chat.board.href} busy={chat.board.loading || running} onClose={onBoardClose}>
+        {/* The view streams from the server and can suspend. Without its own boundary the one around the
+            companion in the root layout would hide him, and his stage would mount again at the seat. */}
+        <Suspense fallback={<p className="text-sm text-muted-foreground">Drawing your answer…</p>}>{chat.boardView}</Suspense>
+      </CheckyBoard>
+    </>
   );
 }

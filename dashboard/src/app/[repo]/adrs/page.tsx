@@ -388,7 +388,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
       label: drafts ? "Drafts" : "Timeline",
       count: formatInt(decisions.length),
       content: (
-        <Panel title={drafts ? "Drafts derived from the history" : "Timeline"} description="When the team decided what, by year. Zoom the strip, search and sort the list.">
+        <Panel data-checky-target="timeline" title={drafts ? "Drafts derived from the history" : "Timeline"} description="When the team decided what, by year. Zoom the strip, search and sort the list.">
           {/* one strip for every decision of the page: the lanes are the groups below */}
           {decisions.length > 1 ? <DecisionStripFor repo={repo} decisions={decisions} links={links.filter((link) => shownIds.has(link.from) && shownIds.has(link.to))} /> : null}
           {decisions.length > 1 ? <DecisionListControls scope="decision-list" entries={shown.join(" ")} /> : null}

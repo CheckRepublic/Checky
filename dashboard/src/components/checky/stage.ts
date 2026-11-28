@@ -1,14 +1,18 @@
 /** The stage of Checky: where he stands, how he walks, talks and presses. No React in here. */
 
-import { type AskState } from "@/app/[repo]/ask/actions";
-import { MARK_BOARD, MARK_MODEL, greetingMoment, pickLine, type LineFacts, type LineMoment } from "@/lib/checkyLines";
+import { MARK_BOARD, greetingMoment, pickLine, type LineFacts, type LineMoment } from "@/lib/checkyLines";
 import type { CheckyInfo } from "@/lib/checkyTypes";
 import { DEFAULT_MASCOT_VARIANT, MASCOT_MOODS, mascotSrc, type MascotMood } from "@/lib/mascot";
 import type { BubbleScene, CheckyApi, CheckyPage, CheckySpot, SayOptions, SpotOptions } from "./types";
 
-/** Below this window width he does not walk, and the dock is smaller. */
+/** Below this window width he does not walk, and the corner seat is smaller. */
 export const PHONE_WIDTH = 640;
-export const DOCK_GAP = 20;
+/** The corner seat: the top left corner of the window, while the bar with his seat is scrolled away. */
+export const CORNER_GAP = 8;
+/** A bubble keeps this distance to every edge of the window. */
+export const EDGE = 8;
+/** What counts as a box of the page: a drop on it, the tour and the spotlight use these. */
+export const BOX_SELECTOR = "[data-checky-box], [data-checky-target]";
 /** One cycle of a drawing. After it a looping drawing gives way to its still copy. */
 export const CYCLE_MS = 2400;
 /**
@@ -18,14 +22,15 @@ export const CYCLE_MS = 2400;
 export const WAVE_MS = 1600;
 export const WAVE_AND_POINT_MS = 6000;
 export const SAY_MS = 3500;
-/** His place must be out of the window this long before he comes to the dock. */
-export const AWAY_MS = 400;
+/** His seat or box must be out of the window this long before he goes to the corner seat. */
+export const AWAY_MS = 300;
+/** A move between his seat and the corner seat: short, it follows a scroll of the user. */
+export const GLIDE_MS = 420;
+/** Frames without a change before he stops following the element he stands at. */
+const STABLE_FRAMES = 6;
 /** How long the control he presses stays yellow, and how long he waits before its click. */
 export const PRESS_MS = 400;
-/** After this time without the page of the answer, the redirect of the question was dropped. */
-export const ANSWER_WAIT_MS = 4000;
 export const GREETED_KEY = "checky:greeted";
-export const NO_ANSWER: AskState = { error: null, text: "", usage: null };
 
 /** Top left corner and edge length of Checky, in window coordinates. */
 export interface Box {
@@ -40,18 +45,19 @@ export interface Box {
  */
 export type Anchor =
   | { kind: "home" }
-  | { kind: "dock" }
   | { kind: "point"; x: number; y: number }
   | { kind: "element"; element: HTMLElement; how: "fill" | "corner" | "on" | "after" };
+
+/** Whether two anchors name the same spot, so a second walk there is no new walk. */
+export function sameAnchor(a: Anchor, b: Anchor): boolean {
+  if (a.kind === "element" && b.kind === "element") return a.element === b.element && a.how === b.how;
+  if (a.kind === "point" && b.kind === "point") return a.x === b.x && a.y === b.y;
+  return a.kind === b.kind;
+}
 
 /** What he does when the page he led to has arrived. */
 export interface Arrival {
   mark: string;
-  /** Scroll the answer into view while he walks to it. */
-  scroll: boolean;
-  /** The address the answer of a question redirects to, and what to do when the browser never got there. */
-  href?: string;
-  missed?: () => void;
 }
 
 export interface StageParts {
@@ -68,7 +74,7 @@ export interface StageLink {
   info: CheckyInfo | null;
   /** A question runs. */
   asking: boolean;
-  /** The address names an answer, so a place inside #answer is his home. */
+  /** The address names an answer, so a place inside #answer gives the mood. */
   answer: boolean;
   facts: LineFacts;
   showLine: (text: string, mark: string | undefined, count: number) => void;
@@ -149,16 +155,6 @@ export function leadsAway(control: HTMLElement): boolean {
   return link !== null && link.href !== "" && link.origin === window.location.origin && !isHere(link.href);
 }
 
-/**
- * Where the redirect of a server action goes. Next rejects the call of an action that redirects with
- * an error whose digest is "NEXT_REDIRECT;<type>;<address>;<status>;" (next/dist/client/components/redirect-error).
- */
-export function redirectTarget(error: unknown): string | null {
-  const digest = typeof error === "object" && error !== null && "digest" in error ? error.digest : null;
-  if (typeof digest !== "string" || !digest.startsWith("NEXT_REDIRECT;")) return null;
-  return digest.split(";").slice(2, -2).join(";") || null;
-}
-
 export function firstOfSession(): boolean {
   try {
     return window.sessionStorage.getItem(GREETED_KEY) === null;
@@ -193,9 +189,11 @@ export function createStage() {
   let observer: ResizeObserver | null = null;
 
   let anchor: Anchor = { kind: "home" };
-  /** The first visible place of this page, or null: then the dock is his home. */
-  let home: HTMLElement | null = null;
-  /** His place is scrolled out of the window, so he is in the dock for now. */
+  /** His seat next to the logo (data-checky-home), or null without a bar: then the corner seat is his home. */
+  let seat: HTMLElement | null = null;
+  /** The place of this page (data-checky-perch). It holds him no longer; it gives him the mood of the page. */
+  let place: HTMLElement | null = null;
+  /** His seat or box is scrolled out of the window, so he sits in the corner seat for now. */
   let away = false;
   let outSince = 0;
   let viewTimer = 0;
@@ -208,6 +206,17 @@ export function createStage() {
   let held = false;
   let frame = 0;
   let endWalk: (() => void) | null = null;
+  /** The running walk, so a second walk to the same spot gets it instead of a new one. */
+  let walkDone: Promise<void> | null = null;
+  /** Where stand() put him last, to see whether the element he stands at has moved. */
+  let stood = "";
+  let followFrame = 0;
+  let stableFrames = 0;
+  /** The ring with the dimmed page around it, and the element it shows. */
+  let spot: HTMLElement | null = null;
+  let spotTarget: HTMLElement | null = null;
+  let spotAt = "";
+  const dropListeners = new Set<(box: HTMLElement | null) => void>();
   let pressCount = 0;
   let returnTimer = 0;
   /** The control whose click he sends himself, so the lead does not catch it again. */
@@ -231,14 +240,12 @@ export function createStage() {
   let greeting = false;
   let greeted = false;
   let arrival: Arrival | null = null;
-  /** The answer of a question is on its way: he keeps thinking until its page arrives. */
-  let answerTimer = 0;
 
   const root = () => document.documentElement;
   const phone = () => window.innerWidth < PHONE_WIDTH;
   const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const still = () => phone() || reduced();
-  const thinking = () => link.asking || arrival?.href !== undefined;
+  const thinking = () => link.asking;
 
   // ---- lines -------------------------------------------------------------------------------------
 
@@ -266,23 +273,55 @@ export function createStage() {
 
   // ---- places ------------------------------------------------------------------------------------
 
-  /** Finds his home on this page and marks every other place, so its own drawing shows again. */
+  /**
+   * Finds his seat and the place of this page. A place is collapsed while he runs (companion.css), so it
+   * counts when the box around it takes room. On the Ask page with an answer a place inside it wins.
+   */
   function findHome(): void {
-    const places = Array.from(document.querySelectorAll<HTMLElement>("[data-checky-perch]"));
-    const open = places.filter(shown);
-    const next = (link.answer ? open.find((place) => place.closest("#answer")) : undefined) ?? open[0] ?? null;
-    for (const place of places) place.toggleAttribute("data-checky-extra", place !== next);
-    home = next;
+    seat = Array.from(document.querySelectorAll<HTMLElement>("[data-checky-home]")).find(shown) ?? null;
+    const open = Array.from(document.querySelectorAll<HTMLElement>("[data-checky-perch]")).filter((element) => {
+      // The frame of an empty state is collapsed with its place; the empty state around it is not.
+      const holder = element.closest('[data-slot="empty-icon"]')?.parentElement ?? element.parentElement;
+      return holder !== null && shown(holder);
+    });
+    place = (link.answer ? open.find((element) => element.closest("#answer")) : undefined) ?? open[0] ?? null;
   }
 
   function placeMood(): MascotMood | null {
-    const value = home?.dataset.checkyMood;
+    const value = place?.dataset.checkyMood;
     return MASCOT_MOODS.find((mood) => mood === value) ?? null;
   }
 
-  function dockBox(): Box {
-    const edge = phone() ? 48 : 64;
-    return { x: root().clientWidth - DOCK_GAP - edge, y: root().clientHeight - DOCK_GAP - edge, size: edge };
+  /** The corner seat: fixed in the top left corner of the window. */
+  function cornerBox(): Box {
+    return { x: CORNER_GAP, y: CORNER_GAP, size: phone() ? 40 : 48 };
+  }
+
+  /**
+   * The left edge of his board while it is open beside the page (docs/adr/0284), else the right edge of
+   * the window. A phone gets the board as a sheet from below: there it is the window. Its width, not its
+   * box: the board slides in, and its box moves for a moment.
+   */
+  function boardEdge(): number {
+    const vw = root().clientWidth;
+    if (phone()) return vw;
+    const board = document.querySelector<HTMLElement>(".checky-board[data-open]");
+    return board ? vw - board.offsetWidth : vw;
+  }
+
+  /** The largest left edge for a bubble of width `w`: clear of the open board when it fits there, else inside the window. */
+  function maxLeft(w: number): number {
+    const edge = boardEdge();
+    return (edge - w - EDGE >= EDGE ? edge : root().clientWidth) - w - EDGE;
+  }
+
+  /** His seat next to the logo, centred in its box. */
+  function seatBox(): Box | null {
+    if (!seat || !shown(seat)) return null;
+    const box = seat.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) return null;
+    const edge = clamp(Math.min(box.width, box.height), 32, 64);
+    return { x: box.left + (box.width - edge) / 2, y: box.top + (box.height - edge) / 2, size: edge };
   }
 
   function elementBox(element: HTMLElement, how: "fill" | "corner" | "on" | "after"): Box | null {
@@ -298,7 +337,9 @@ export function createStage() {
     }
     if (how === "corner") {
       const edge = clamp(size, 40, 72);
-      return { x: box.right - edge - 6, y: box.top + 6, size: edge };
+      // A wide box reaches under the open board: he stands at the part of it that shows.
+      const right = Math.max(Math.min(box.right, boardEdge()), box.left + edge + 12);
+      return { x: right - edge - 6, y: box.top + 6, size: edge };
     }
     if (how === "on") {
       // His feet overlap the upper edge of the control, so he stands on it and its label stays readable.
@@ -309,14 +350,14 @@ export function createStage() {
     return { x: box.left + (box.width - edge) / 2, y: box.top + (box.height - edge) / 2, size: edge };
   }
 
-  /** The box of an anchor now. `fixed`: it does not scroll with the page (the dock, a free point). */
+  /** The box of an anchor now. `fixed`: it does not scroll with the page (the corner seat, a free point). */
   function target(of: Anchor, ignoreAway = false): { box: Box; fixed: boolean } {
     if (of.kind === "point") return { box: { x: of.x, y: of.y, size }, fixed: true };
-    if (of.kind !== "dock" && (ignoreAway || !away)) {
-      const box = of.kind === "home" ? (home ? elementBox(home, "fill") : null) : elementBox(of.element, of.how);
+    if (ignoreAway || !away) {
+      const box = of.kind === "home" ? seatBox() : elementBox(of.element, of.how);
       if (box) return { box, fixed: false };
     }
-    return { box: dockBox(), fixed: true };
+    return { box: cornerBox(), fixed: true };
   }
 
   /** More than half of him is outside the window. */
@@ -326,19 +367,54 @@ export function createStage() {
     return x < 0 || y < 0 || x > root().clientWidth || y > root().clientHeight;
   }
 
-  /** Puts him at his anchor. A place holds him in document coordinates, so he scrolls with the page without script. */
-  function stand(): void {
-    if (!parts) return;
+  /**
+   * Puts his figure at his anchor and says whether it moved. His seat and a box hold him in document
+   * coordinates, so he scrolls with the page without script.
+   */
+  function put(): boolean {
+    if (!parts) return false;
     const { box, fixed } = target(anchor);
     size = box.size;
+    const left = Math.round((box.x + (fixed ? 0 : window.scrollX)) * 2) / 2;
+    const top = Math.round((box.y + (fixed ? 0 : window.scrollY)) * 2) / 2;
+    const key = `${fixed ? "f" : "a"} ${left} ${top} ${box.size}`;
+    if (key === stood && parts.figure.style.transform === "") return false;
+    stood = key;
     const style = parts.figure.style;
     style.position = fixed ? "fixed" : "absolute";
     style.transform = "";
-    style.left = `${box.x + (fixed ? 0 : window.scrollX)}px`;
-    style.top = `${box.y + (fixed ? 0 : window.scrollY)}px`;
+    style.left = `${left}px`;
+    style.top = `${top}px`;
     style.width = `${box.size}px`;
     style.height = `${box.size}px`;
+    return true;
+  }
+
+  /** Puts him at his anchor and places the open bubble again. */
+  function stand(): void {
+    put();
     placeBubble();
+  }
+
+  /**
+   * Keeps him and the spotlight on their elements while those move: a scroll inside a box, a layout
+   * change, a resize. One frame loop that runs only after such an event and stops when nothing moves.
+   */
+  function follow(): void {
+    stableFrames = 0;
+    if (followFrame !== 0) return;
+    const tick = () => {
+      followFrame = 0;
+      if (!parts) return;
+      let moved = placeSpot();
+      if (!walking && !held && put()) {
+        moved = true;
+        keepBubble();
+      }
+      stableFrames = moved ? 0 : stableFrames + 1;
+      if (stableFrames < STABLE_FRAMES) followFrame = requestAnimationFrame(tick);
+    };
+    followFrame = requestAnimationFrame(tick);
   }
 
   // ---- drawings ----------------------------------------------------------------------------------
@@ -354,7 +430,7 @@ export function createStage() {
       if (!parts || mine !== loads) return;
       const old = parts.images[front];
       front = front === 0 ? 1 : 0;
-      // The very first drawing replaces the one of the place: no fade, or the place would be half empty.
+      // The very first drawing: no fade, he appears in his seat at once.
       if (!ready) back.style.transition = "none";
       back.removeAttribute("data-under");
       back.setAttribute("data-on", "");
@@ -367,7 +443,6 @@ export function createStage() {
       }, 180);
       if (ready) return;
       ready = true;
-      root().dataset.checky = "on";
       parts.figure.setAttribute("data-ready", "");
       if (greeting) say(pick(greetingMoment(new Date().getHours())));
     };
@@ -461,6 +536,8 @@ export function createStage() {
    * motion takes over.
    */
   function walk(to: Anchor, options: { maxMs?: number; hop?: boolean } = {}): Promise<void> {
+    // He is on his way there already: a new walk would start again from slow, and he would jitter.
+    if (walking && walkDone && sameAnchor(to, anchor)) return walkDone;
     stopWalk();
     anchor = to;
     const figure = parts?.figure;
@@ -484,12 +561,13 @@ export function createStage() {
     walking = true;
     parts?.face.toggleAttribute("data-flip", first.x < from.x - 8);
     draw();
-    return new Promise<void>((resolve) => {
+    const done = new Promise<void>((resolve) => {
       const started = performance.now();
       const stop = () => {
         cancelAnimationFrame(frame);
         walking = false;
         endWalk = null;
+        walkDone = null;
         parts?.face.removeAttribute("data-flip");
         resolve();
       };
@@ -523,18 +601,25 @@ export function createStage() {
       // The first frame now, so he never shows at the window corner between two paints.
       step(started);
     });
+    // A walk that ended in its first frame has resolved already: nothing runs to return.
+    if (walking) walkDone = done;
+    return done;
   }
 
   function toAnchor(spot: CheckySpot, options: SpotOptions = {}): Anchor {
     if (spot === "home") return { kind: "home" };
-    if (spot === "dock") return { kind: "dock" };
     if (spot instanceof HTMLElement) return { kind: "element", element: spot, how: options.corner ? "corner" : "fill" };
     return { kind: "point", x: spot.x, y: spot.y };
   }
 
   function walkTo(spot: CheckySpot, options?: SpotOptions): Promise<void> {
-    away = false;
-    return walk(toAnchor(spot, options));
+    const to = toAnchor(spot, options);
+    // He stands there already: no walk, no hop, no new line.
+    if (sameAnchor(to, anchor) && !walking && !pressing && !held && !away) return Promise.resolve();
+    // His seat is scrolled away: straight to the corner seat, not out of sight first. A box may be on its
+    // way into view (the caller scrolls to it), so the walk follows it on every frame instead.
+    away = to.kind === "home" && outOfView(target(to, true).box);
+    return walk(to);
   }
 
   function park(spot: CheckySpot, options?: SpotOptions): void {
@@ -547,19 +632,21 @@ export function createStage() {
     watchView();
   }
 
+  /** In the hand only the walk ends: the bubble, the tour and the spotlight stay. */
   function hold(point: { x: number; y: number } | null): void {
     if (!point) {
       held = false;
       settle();
       return;
     }
+    // A walk that something started while he is in the hand ends too.
     stopWalk();
-    pressCount += 1;
-    pressing = false;
+    if (!held) window.clearTimeout(returnTimer);
     held = true;
     away = false;
     anchor = { kind: "point", x: point.x, y: point.y };
-    stand();
+    // The bubble goes along as it hangs; placing it anew on every frame would be slow.
+    if (put()) keepBubble();
   }
 
   /**
@@ -608,7 +695,7 @@ export function createStage() {
     returnTimer = window.setTimeout(
       () => {
         if (anchor.kind !== "element" || anchor.element !== control || walking || pressing || held) return;
-        // That place is out of the window (the page scrolled to the control): the dock, not a walk out of sight.
+        // That place is out of the window (the page scrolled to the control): the corner seat, not a walk out of sight.
         away = outOfView(target(back, true).box);
         void walk(back);
       },
@@ -625,16 +712,19 @@ export function createStage() {
     const name = control.getAttribute("data-checky-go");
     const spot = name ? document.querySelector<HTMLElement>(`[data-checky-target="${CSS.escape(name)}"]`) : null;
     if (spot && shown(spot)) {
+      const to: Anchor = { kind: "element", element: spot, how: "corner" };
+      // A second click while he is there or on his way: no new walk and no new line.
+      if (sameAnchor(to, anchor) && !away && !pressing && !held) return;
       closeBubble();
       spot.scrollIntoView({ block: "nearest", behavior: still() ? "auto" : "smooth" });
       if (!still()) sayMoment("lead");
       away = false;
-      void walk({ kind: "element", element: spot, how: "corner" }).then(() => {
+      void walk(to).then(() => {
         if (anchor.kind === "element" && anchor.element === spot) say(spot.dataset.checkySay || pick("arrive"), { mark: MARK_BOARD });
       });
       return;
     }
-    if (leadsAway(control)) arrival = { mark: MARK_BOARD, scroll: false };
+    if (leadsAway(control)) arrival = { mark: MARK_BOARD };
     void press(control, { maxMs: PRESS_MS });
   }
 
@@ -648,18 +738,29 @@ export function createStage() {
 
   // ---- his place in the window -------------------------------------------------------------------
 
-  /** His place left the window: after 400 ms he hops to the dock. It is back: he hops home. */
+  /**
+   * The user types in his bubble on a phone: he does not move under the field, because the keyboard
+   * scrolls the page. On a desktop a scroll is the user's own, so he goes along with the chat.
+   */
+  function typing(): boolean {
+    const active = document.activeElement;
+    return phone() && parts !== null && active !== null && parts.figure.contains(active) && active.matches("input, textarea");
+  }
+
+  /**
+   * His seat or his box left the window: after a moment he glides to the corner seat, with the bubble.
+   * It is back: he glides back to it.
+   */
   function checkView(): void {
     viewTimer = 0;
-    if (!parts || !ready || walking || pressing || held || fullOpen) return;
+    if (!parts || !ready || walking || pressing || held || typing()) return;
     const place = target(anchor, true);
     if (place.fixed) return;
     if (!outOfView(place.box)) {
       outSince = 0;
       if (!away) return;
       away = false;
-      stand();
-      effect("pop");
+      void walk(anchor, { maxMs: GLIDE_MS });
       return;
     }
     if (away) return;
@@ -671,8 +772,7 @@ export function createStage() {
     }
     outSince = 0;
     away = true;
-    stand();
-    effect("pop");
+    void walk(anchor, { maxMs: GLIDE_MS });
   }
 
   /** One timer for a burst of scroll events: the handler itself only arms it. */
@@ -680,15 +780,23 @@ export function createStage() {
     if (viewTimer === 0) viewTimer = window.setTimeout(checkView, 100);
   }
 
-  /** The layout changed: his place may have moved, closed or opened. */
+  /** A scroll of the page or of any box in it (capture phase): he and the spotlight stay on their elements. */
+  function onScroll(): void {
+    watchView();
+    follow();
+  }
+
+  /** The layout changed: his seat or the box he stands at may have moved, closed or opened. */
   function relayout(): void {
     if (!parts) return;
-    const before = home;
+    const before = seat;
     findHome();
+    root().style.setProperty("--checky-vw", `${root().clientWidth}px`);
+    follow();
     if (walking || held) return;
-    // The place he was put on is gone or hidden: back to his home, or the dock.
+    // The box he was put on is gone or hidden: back to his seat.
     if (anchor.kind === "element" && !shown(anchor.element)) anchor = { kind: "home" };
-    if (ready && !pressing && anchor.kind === "home" && home !== before) void walk({ kind: "home" });
+    if (ready && !pressing && anchor.kind === "home" && seat !== before) void walk({ kind: "home" });
     else stand();
     draw();
     watchView();
@@ -714,18 +822,19 @@ export function createStage() {
     return covered({ x: box.x, y: box.y, w: box.size, h: box.size }) > 0 ? { kind: "home" } : { kind: "element", element: title, how: "after" };
   }
 
-  /** A page arrived. The first one of this mount: he is in his place. Later: he walks there from where he is. */
+  /** A page arrived. The first one of this mount: he is in his seat. Later: he walks there from where he is. */
   function routeChanged(): void {
     if (!parts) return;
     observe();
+    // The box it showed belongs to the last page.
+    spotlight(null);
     window.clearTimeout(returnTimer);
-    window.clearTimeout(answerTimer);
     // The user went somewhere else while Checky was on his way to a control: that press is off, and
-    // so is the line for its arrival. The answer of a question is still announced.
+    // so is the line for its arrival.
     const cancelled = pressing;
     pressCount += 1;
     pressing = false;
-    let here = cancelled && arrival?.href === undefined ? null : arrival;
+    const here = cancelled ? null : arrival;
     arrival = null;
     away = false;
     outSince = 0;
@@ -748,64 +857,15 @@ export function createStage() {
     override = null;
     cycleOf = "";
     fullOpen = false;
-    // The user went to another page before the answer came, so its redirect was dropped.
-    const missed = here?.href !== undefined && !isHere(here.href) ? here.missed : undefined;
-    if (missed) here = null;
-    // He led here and the page offers no place: he stands behind its headline, so his line points at something.
-    const to: Anchor = here && !here.scroll && !home ? headline() : { kind: "home" };
-    if (here?.scroll) showAnswer();
-    else if (outOfView(target(to, true).box)) away = true;
+    // He led here: he stands behind the headline of the page, so his line points at something.
+    const to: Anchor = here ? headline() : { kind: "home" };
+    // No look at the scroll here: Next may not have reset it yet, and a seat that only seems away made
+    // him jump (to the dock, then back). The walk reads its goal on every frame; the view check after it decides.
     const visit = link.page.visit;
     void walk(to).then(() => {
       if (link.page.visit !== visit) return;
       if (here) say(pick("arrive"), { mark: here.mark });
-      missed?.();
     });
-  }
-
-  /**
-   * Scrolls the answer into view. His home may leave the window with that scroll (no place inside
-   * the answer): then he goes to the dock at once, not after a walk out of the window.
-   */
-  function showAnswer(): void {
-    const card = document.getElementById("answer");
-    if (!card) return;
-    const before = window.scrollY;
-    const place = target({ kind: "home" }, true);
-    // Where the scroll ends is known only after it, so it is done at once, measured, and then shown smoothly.
-    card.scrollIntoView({ block: "start", behavior: "instant" });
-    const moved = window.scrollY - before;
-    away = !place.fixed && outOfView({ ...place.box, y: place.box.y - moved });
-    if (moved === 0 || still()) return;
-    window.scrollTo({ top: before, behavior: "instant" });
-    card.scrollIntoView({ block: "start", behavior: "smooth" });
-  }
-
-  /** The answer of a question is at `href`. He thinks on until its page arrives; `missed` runs when it never does. */
-  function answerComes(href: string, startedVisit: number, missed: () => void): void {
-    window.clearTimeout(answerTimer);
-    if (isHere(href)) {
-      // The page was faster than the call of the action.
-      arrival = null;
-      findHome();
-      showAnswer();
-      void walk({ kind: "home" }).then(() => say(pick("arrive"), { mark: MARK_MODEL }));
-      return;
-    }
-    // He is on another page than the one the question came from: Next has dropped the redirect.
-    if (link.page.visit !== startedVisit) {
-      // He may still walk to his place there: he says it on arrival, so the bubble does not ride along.
-      void settled().then(missed);
-      return;
-    }
-    arrival = { mark: MARK_MODEL, scroll: true, href, missed };
-    draw();
-    answerTimer = window.setTimeout(() => {
-      if (arrival?.href !== href) return;
-      arrival = null;
-      draw();
-      missed();
-    }, ANSWER_WAIT_MS);
   }
 
   // ---- bubbles -----------------------------------------------------------------------------------
@@ -814,8 +874,7 @@ export function createStage() {
   function pointsAt(): DOMRect | null {
     if (away) return null;
     let element: Element | null = null;
-    if (anchor.kind === "home") element = home?.parentElement ?? null;
-    else if (anchor.kind === "element") element = anchor.how === "fill" ? anchor.element.parentElement : anchor.element;
+    if (anchor.kind === "element") element = anchor.how === "fill" ? anchor.element.parentElement : anchor.element;
     if (!element || !shown(element)) return null;
     // Behind a headline he points at its text: the box of the heading reaches under him.
     const box = anchor.kind === "element" && anchor.how === "after" ? textOf(element).getBoundingClientRect() : element.getBoundingClientRect();
@@ -823,18 +882,22 @@ export function createStage() {
   }
 
   /**
-   * Places the open bubble next to him: toward the side of the window that is free, clear of him and
-   * of the thing he points at, and always inside the window.
+   * Places the open bubble next to him: toward the side of the window that is free, clear of him, of
+   * the thing he points at and of his open board, and always inside the window, EDGE pixels from each side.
    */
   function placeBubble(): void {
     if (!parts || !bubble) return;
     const figure = parts.figure.getBoundingClientRect();
     const w = bubble.offsetWidth;
     const h = bubble.offsetHeight;
-    const vw = root().clientWidth;
     const vh = root().clientHeight;
-    const pad = 12;
+    const pad = EDGE;
     const gap = 12;
+    // In his seat (top left) the bubble opens below him and to the right, over the start of the page.
+    if (anchor.kind === "home" && !held && !walking && figure.bottom + gap + h + pad <= vh) {
+      setSide("bottom", clamp(figure.left - 6, pad, maxLeft(w)), figure.bottom + gap, figure);
+      return;
+    }
     const cx = figure.left + figure.width / 2;
     const cy = figure.top + figure.height / 2;
     const avoid = pointsAt();
@@ -843,7 +906,7 @@ export function createStage() {
     // He stands inside the thing he points at (a callout): the bubble goes beyond its edge, not only his.
     const inside = avoid !== null && cx >= avoid.left && cx <= avoid.right && cy >= avoid.top && cy <= avoid.bottom;
     const block = inside && avoid ? avoid : figure;
-    const alongX = clamp(figure.left - 6, pad, vw - w - pad);
+    const alongX = clamp(figure.left - 6, pad, maxLeft(w));
     const alongY = clamp(cy - h / 2, pad, vh - h - pad);
     const options = [
       { side: "top", x: alongX, y: block.top - gap - h },
@@ -857,15 +920,8 @@ export function createStage() {
     ];
     let best = options[0];
     let bestCost = Number.POSITIVE_INFINITY;
-    // A line of his own at an answer: above him is its heading, below him its text. The line goes
-    // behind the sentence he says there when that row is free, so it covers nothing.
-    const said = inside && link.answer && anchor.kind === "home" && bubble.classList.contains("checky-say") ? home?.nextElementSibling?.getBoundingClientRect() : undefined;
-    if (said && said.right + gap + w + pad <= Math.min(block.right, vw) && covered({ x: said.right + gap, y: alongY, w, h }) === 0) {
-      best = { side: "right", x: said.right + gap, y: alongY };
-      bestCost = 0;
-    }
     options.forEach((option, order) => {
-      option.x = clamp(option.x, pad, vw - w - pad);
+      option.x = clamp(option.x, pad, maxLeft(w));
       option.y = clamp(option.y, pad, vh - h - pad);
       const rect = { x: option.x, y: option.y, w, h };
       const reach = Math.hypot(Math.max(rect.x - cx, 0, cx - rect.x - w), Math.max(rect.y - cy, 0, cy - rect.y - h));
@@ -878,32 +934,120 @@ export function createStage() {
       }
     });
     if (!best) return;
-    const x = Math.round(best.x);
-    const y = Math.round(best.y);
+    setSide(best.side, best.x, best.y, figure);
+  }
+
+  /** Puts the bubble at a point of the window (inside it) on one side of him, with its tail toward him. */
+  function setSide(side: string, left: number, top: number, figure: DOMRect): void {
+    if (!bubble) return;
+    const w = bubble.offsetWidth;
+    const h = bubble.offsetHeight;
+    const x = Math.round(clamp(left, EDGE, maxLeft(w)));
+    const y = Math.round(clamp(top, EDGE, root().clientHeight - h - EDGE));
     bubble.style.left = `${x - figure.left}px`;
     bubble.style.top = `${y - figure.top}px`;
     bubbleAt = { dx: x - figure.left, dy: y - figure.top };
-    const tail = best.side === "top" || best.side === "bottom" ? clamp(cx - x - 6, 14, w - 26) : clamp(cy - y - 6, 14, h - 26);
+    const cx = figure.left + figure.width / 2;
+    const cy = figure.top + figure.height / 2;
+    const tail = side === "top" || side === "bottom" ? clamp(cx - x - 6, 14, w - 26) : clamp(cy - y - 6, 14, h - 26);
     bubble.style.setProperty("--checky-tail", `${tail}px`);
-    bubble.dataset.side = best.side;
+    bubble.dataset.side = side;
   }
 
-  /** The bubble goes with him while he walks (his corner is at x, y). This keeps it inside the window on the way. */
+  /** The bubble goes with him while he walks or is held (his corner is at x, y), and stays inside the window. */
   function carryBubble(x: number, y: number): void {
     if (!bubble || !bubbleAt) return;
-    bubble.style.left = `${clamp(x + bubbleAt.dx, 12, root().clientWidth - bubble.offsetWidth - 12) - x}px`;
-    bubble.style.top = `${clamp(y + bubbleAt.dy, 12, root().clientHeight - bubble.offsetHeight - 12) - y}px`;
+    bubble.style.left = `${clamp(x + bubbleAt.dx, EDGE, maxLeft(bubble.offsetWidth)) - x}px`;
+    bubble.style.top = `${clamp(y + bubbleAt.dy, EDGE, root().clientHeight - bubble.offsetHeight - EDGE) - y}px`;
   }
+
+  /** He moved without a walk (a box he stands at moved, or the hand): the bubble goes along, inside the window. */
+  function keepBubble(): void {
+    if (!parts || !bubble) return;
+    const figure = parts.figure.getBoundingClientRect();
+    carryBubble(figure.left, figure.top);
+  }
+
+  /** A bubble that grows or shrinks (a chat with a new message) is placed again, so it never leaves the window. */
+  let bubbleObserver: ResizeObserver | null = null;
 
   function setBubble(element: HTMLElement | null): void {
     if (element === bubble) return;
+    bubbleObserver?.disconnect();
     bubble = element;
+    if (element) {
+      bubbleObserver ??= new ResizeObserver(() => {
+        if (held || walking) keepBubble();
+        else placeBubble();
+      });
+      bubbleObserver.observe(element);
+    }
     placeBubble();
+  }
+
+  // ---- spotlight ---------------------------------------------------------------------------------
+
+  /**
+   * A ring around a box and the rest of the page dimmed: one frame in document coordinates under his
+   * layer, with a large shadow. It takes no pointer events, so the page stays usable.
+   */
+  function spotlight(next: HTMLElement | null): void {
+    const element = next && shown(next) ? next : null;
+    if (element === spotTarget) return;
+    const wasOn = spotTarget !== null;
+    spotTarget = element;
+    if (!element) {
+      spot?.removeAttribute("data-on");
+      return;
+    }
+    if (!spot) {
+      spot = document.createElement("div");
+      spot.className = "checky-spot";
+      spot.setAttribute("aria-hidden", "true");
+      document.body.appendChild(spot);
+    }
+    // From dark: the frame appears at the box and fades in. From another box: it glides over.
+    if (!wasOn) spot.style.transition = "none";
+    spotAt = "";
+    placeSpot();
+    if (!wasOn) {
+      void spot.offsetWidth;
+      spot.style.transition = "";
+    }
+    spot.setAttribute("data-on", "");
+    follow();
+  }
+
+  /** Puts the frame on its box. Says whether it moved. */
+  function placeSpot(): boolean {
+    if (!spot || !spotTarget) return false;
+    if (!shown(spotTarget)) {
+      spotlight(null);
+      return false;
+    }
+    const box = spotTarget.getBoundingClientRect();
+    const ring = 6;
+    // A box as wide as the window (the hero): the ring stays inside it, or the page would scroll sideways.
+    const from = Math.max(box.left - ring, 0);
+    const to = Math.min(box.right + ring, root().clientWidth);
+    const left = Math.round(from + window.scrollX);
+    const top = Math.round(box.top + window.scrollY - ring);
+    const width = Math.round(to - from);
+    const key = `${left} ${top} ${width} ${Math.round(box.height)}`;
+    if (key === spotAt) return false;
+    spotAt = key;
+    const style = spot.style;
+    style.left = `${left}px`;
+    style.top = `${top}px`;
+    style.width = `${width}px`;
+    style.height = `${Math.round(box.height) + ring * 2}px`;
+    style.borderRadius = `${(parseFloat(getComputedStyle(spotTarget).borderTopLeftRadius) || 0) + ring}px`;
+    return true;
   }
 
   function openBubble(scene?: BubbleScene, options: { focus?: boolean } = {}): void {
     if (!parts) return;
-    // Called while his place is out of the window: he comes to the dock first.
+    // Called while his seat or box is out of the window: he comes to the corner seat first.
     if (!walking && !held && !away) {
       const place = target(anchor, true);
       if (!place.fixed && outOfView(place.box)) {
@@ -938,22 +1082,31 @@ export function createStage() {
     parts = { figure, button, body, face, images: [one, two] };
     body.addEventListener("animationend", onEffectEnd);
     window.addEventListener("resize", relayout);
-    window.addEventListener("scroll", watchView, { passive: true });
+    // Capture: a scroll inside a box (the row of tabs, a table) does not bubble, and he may stand there.
+    window.addEventListener("scroll", onScroll, { passive: true, capture: true });
     observer = new ResizeObserver(relayout);
     observe();
-    if (ready) root().dataset.checky = "on";
+    // The places give way to his seat at once, not when his drawing has loaded: the page shifts only once.
+    root().dataset.checky = "on";
+    root().style.setProperty("--checky-vw", `${root().clientWidth}px`);
   }
 
   function unmount(): void {
     stopWalk();
-    for (const timer of [sayTimer, cycleTimer, viewTimer, returnTimer, answerTimer]) window.clearTimeout(timer);
+    for (const timer of [sayTimer, cycleTimer, viewTimer, returnTimer]) window.clearTimeout(timer);
     viewTimer = 0;
     cycleOf = "";
+    cancelAnimationFrame(followFrame);
+    followFrame = 0;
     observer?.disconnect();
     observer = null;
+    bubbleObserver?.disconnect();
     window.removeEventListener("resize", relayout);
-    window.removeEventListener("scroll", watchView);
+    window.removeEventListener("scroll", onScroll, { capture: true });
     parts?.body.removeEventListener("animationend", onEffectEnd);
+    spot?.remove();
+    spot = null;
+    spotTarget = null;
     // Without him the places show their own drawings again.
     delete root().dataset.checky;
     parts = null;
@@ -988,6 +1141,18 @@ export function createStage() {
     hold,
     park,
     effect,
+    spotlight,
+    onDrop: (listener) => {
+      dropListeners.add(listener);
+      return () => {
+        dropListeners.delete(listener);
+      };
+    },
+    dropped: (box) => {
+      for (const listener of Array.from(dropListeners)) listener(box);
+      return dropListeners.size > 0;
+    },
+    pressing: () => pressing,
   };
 
   return {
@@ -1001,10 +1166,22 @@ export function createStage() {
     press,
     lead,
     leads,
-    answerComes,
-    /** He says where he is when the next page has arrived. */
-    arriveWith: (mark: string, scroll: boolean) => {
-      arrival = { mark, scroll };
+    /** The open bubble fits beside his open board. A window between a phone and about 940 px has no room. */
+    roomBesideBoard: () => !bubble || phone() || boardEdge() - bubble.offsetWidth - 2 * EDGE >= 0,
+    /**
+     * His board opened or closed beside the page. The bubble has another room, and the part of a box
+     * that shows beside the board moved: he glides there.
+     */
+    boardMoved: () => {
+      if (!parts) return;
+      if (walking || held || pressing || anchor.kind !== "element") {
+        placeBubble();
+        return;
+      }
+      const now = parts.figure.getBoundingClientRect();
+      const goal = target(anchor).box;
+      if (Math.hypot(goal.x - now.left, goal.y - now.top) < 8) placeBubble();
+      else void walk(anchor, { maxMs: GLIDE_MS, hop: false });
     },
     ready: () => ready,
     /** The time of an event. Never called while React renders. */
