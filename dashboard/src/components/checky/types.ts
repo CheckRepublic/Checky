@@ -31,10 +31,10 @@ export interface BubbleScene {
 }
 
 /**
- * Where Checky can stand: an element, his home on this page, the dock, or a free point
- * (top left corner of Checky in window coordinates).
+ * Where Checky can stand: an element, his home seat (next to the logo, or the top left corner of the
+ * window when the bar is scrolled away), or a free point (top left corner of Checky in window coordinates).
  */
-export type CheckySpot = HTMLElement | "home" | "dock" | { x: number; y: number };
+export type CheckySpot = HTMLElement | "home" | { x: number; y: number };
 
 export interface SpotOptions {
   /** Stand inside the top right corner of the element instead of filling it like a perch. */
@@ -60,7 +60,7 @@ export interface CheckyApi {
   page(): CheckyPage;
   /** The answer of GET /api/<repo>/checky for this page, or null (start page, not loaded yet). */
   info(): CheckyInfo | null;
-  /** The mood of his home on this page (data-checky-mood), or null without a place. */
+  /** The mood the page gives him (data-checky-mood of its place), or null without a place. */
   placeMood(): MascotMood | null;
   /** He walks, presses or is held. */
   busy(): boolean;
@@ -83,7 +83,10 @@ export interface CheckyApi {
    * (2.4 s) and then he is back in the mood of his place.
    */
   setMood(mood: MascotMood | null, options?: { once?: boolean }): void;
-  /** Walks to a spot and stands there. Resolves on arrival. */
+  /**
+   * Walks to a spot and stands there. Resolves on arrival, or when another motion takes over. The spot he
+   * stands at already: nothing happens. The spot he walks to already: the running walk's promise.
+   */
   walkTo(spot: CheckySpot, options?: SpotOptions): Promise<void>;
   /** Walks to a control, hops on it, the control flashes, then its real click() is called. */
   press(control: HTMLElement): Promise<void>;
@@ -93,6 +96,41 @@ export interface CheckyApi {
   hold(point: { x: number; y: number } | null): void;
   /** Puts him at a spot without a walk. He stays there until the next page. */
   park(spot: CheckySpot, options?: SpotOptions): void;
-  /** A short motion of his body. null stops "wiggle". No effect when still() is true. */
-  effect(name: "wiggle" | "squash" | "hop" | null): void;
+  /** A short motion of his body ("sway": he shifts his weight). null stops "wiggle". No effect when still() is true. */
+  effect(name: "wiggle" | "squash" | "hop" | "pop" | "sway" | null): void;
+  /**
+   * A ring around the element and the rest of the page dimmed. It follows scroll and resize. null clears it;
+   * a route change clears it too.
+   */
+  spotlight(target: HTMLElement | null): void;
+  /**
+   * Called after a drag ends, with the box under his centre (BOX_SELECTOR) or null. He stands at that box
+   * already. Returns the unsubscribe.
+   */
+  onDrop(listener: (box: HTMLElement | null) => void): () => void;
+  /** The drag tells the onDrop listeners. Only useCheckyDrag calls it. Returns whether anyone listens. */
+  dropped(box: HTMLElement | null): boolean;
+  /** He walks to a control to press it, or presses it. A drag waits for that; it may interrupt a plain walk. */
+  pressing(): boolean;
+
+  /**
+   * Whether he is free for a small action of his own (docs/adr/0306), and which: "seat" (he may stroll in
+   * the bar), "spot" (he stays on his spot), "small" (a phone: looks only). null while anything real
+   * happens (a walk, a press, a drag, a bubble, a question, the tour, the spotlight) and without motion.
+   */
+  idle(): "seat" | "spot" | "small" | null;
+  /**
+   * A look of his own: another drawing for `ms` (null: his usual one), and with `flip` the other side
+   * ("other": he turns round). He stays where he is; anything real ends it.
+   */
+  look(mood: MascotMood | null, options?: { flip?: boolean | "other"; ms?: number }): void;
+  /**
+   * Strolls slowly to `dx` pixels right of his seat in the bar (0: back), as far as the bar is free. His
+   * anchor stays the seat. Resolves on arrival, or where something real stopped him.
+   */
+  stroll(dx: number): Promise<void>;
+  /** How far he may stroll right of his seat now, in pixels. 0 when he is not in his seat. */
+  strollRoom(): number;
+  /** How far right of his seat he stands now, in pixels. */
+  strolled(): number;
 }

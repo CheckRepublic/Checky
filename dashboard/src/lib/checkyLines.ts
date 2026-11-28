@@ -29,7 +29,9 @@ export type LineMoment =
   | "tourNext"
   | "tourEnd"
   | "missing"
-  | "empty";
+  | "empty"
+  | "thinking"
+  | "checking";
 
 /** `{repo}` is replaced by the display name of the repository. An empty string means: he says nothing. */
 export const LINES: Record<LineMoment, readonly string[]> = {
@@ -58,7 +60,22 @@ export const LINES: Record<LineMoment, readonly string[]> = {
   tourEnd: ["That's the lot. Ask me anything.", "Tour's over. You know your way now."],
   missing: ["Hm? Nothing here.", "Wrong turn."],
   empty: ["Nothing here yet.", "No data. I'll nap."],
+  // While a question runs the bubble shows these one after the other (THINK_STEP_MS), not at random.
+  thinking: ["Reading the board…", "Checking the notes…", "Putting your view together…", "Lining up the numbers…"],
+  checking: ["Let me check this one.", "Hm, what's this?", "Checking…"],
 };
+
+/** How long each line of `thinking` stays while a question runs. */
+export const THINK_STEP_MS = 2500;
+
+/** What he asks after he explained a box he was dropped on. Fixed, so it reads the same every time. */
+export const ABOUT_ASK = "Questions about this?";
+
+/** The suggestion chips after a drop on a box. Each is sent as it is, with the box as context. */
+export const ABOUT_QUESTIONS = ["Why does this matter?", "What changed here?", "What should I do about it?"] as const;
+
+/** The chip that opens the board of an answer again. */
+export const SHOW_BOARD = "Show the board";
 
 /** A few words before a fact line. The mood is computed from the board, so these may hint at it. */
 export const MOOD_LEADS: Record<"calm" | "attentive" | "alarmed" | "happy", readonly string[]> = {
@@ -66,6 +83,17 @@ export const MOOD_LEADS: Record<"calm" | "attentive" | "alarmed" | "happy", read
   attentive: ["One thing.", "Have a look at this."],
   alarmed: ["Uh-oh.", "You should see this."],
   happy: ["You'll like this.", "Good one today."],
+};
+
+/**
+ * The words before what he noticed on a page by himself (checkyNotice.ts, docs/adr/0302), by the tone of
+ * the mark. One per tone, so the same page reads the same on every visit.
+ */
+export const NOTICE_LEADS: Record<"worse" | "alert" | "new" | "warning", string> = {
+  worse: "Heads up:",
+  alert: "Heads up:",
+  new: "Something new:",
+  warning: "Worth a look:",
 };
 
 /** The marks under a reply. They say how Checky knows what he says. */

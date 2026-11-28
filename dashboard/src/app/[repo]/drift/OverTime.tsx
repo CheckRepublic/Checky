@@ -1,6 +1,7 @@
 import { Fold } from "@/components/Fold";
 import { NoteLink } from "@/components/NoteLink";
 import { formatNumber, niceTicks } from "@/components/views/values";
+import { joinClauses, seriesSummary } from "@/lib/chartSummary";
 import type { Changepoint, PairInfo, TrendPoint, TrendSeries } from "@/lib/drift";
 import { formatDate } from "@/lib/format";
 
@@ -66,8 +67,14 @@ function Chart({ series, domain, changepoints, pair }: { series: TrendSeries; do
   const close = marks.length === 2 && Math.abs((marks[1]?.at ?? 0) - (marks[0]?.at ?? 0)) < 56;
   const bottom = MARGIN.top + PLOT.height;
 
+  // What Checky reads of the line: its peak, its two ends, its low, and the changepoints in it.
+  const data = joinClauses([
+    seriesSummary(series.title, series.points.map((point) => ({ at: formatDate(point.date), value: point.value })), formatNumber),
+    changepoints.length > 0 ? `${changepoints.length} ${changepoints.length === 1 ? "changepoint" : "changepoints"} shaded` : "",
+  ]);
+
   return (
-    <figure className="m-0 flex min-w-0 flex-col gap-1">
+    <figure className="m-0 flex min-w-0 flex-col gap-1" data-checky-data={data}>
       <figcaption className="flex flex-wrap items-baseline gap-x-2">
         <span className="basis-full text-[13px] text-muted-foreground">{series.title}</span>
         <span className="text-lg font-semibold text-foreground tabular-nums">{formatNumber(last.value)}</span>

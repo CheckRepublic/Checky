@@ -13,7 +13,7 @@ import { brandFocus } from "./shell";
 interface MainNavProps {
   /** Path of the repo start page, "/<repo>". */
   root: string;
-  /** Links from lib/nav.ts, already filtered by the data. The search link is drawn as the Ask field instead. */
+  /** Links from lib/nav.ts, already filtered by the data. The Ask page gets no chip: one asks Checky, and his chip "All questions" opens the page. */
   links: readonly NavLink[];
 }
 

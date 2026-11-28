@@ -26,6 +26,8 @@ next-env.d.ts
 *.sqlite-wal
 *.sqlite-shm
 *.att/
+results/*.status.json*
+results/*.command.*
 
 # Editor and OS
 .idea/

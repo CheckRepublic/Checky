@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { AppLink } from "@/components/AppLink";
 import { Panel, type PanelSpan } from "@/components/Panel";
+import { joinClauses, topList } from "@/lib/chartSummary";
 import { getFindings } from "@/lib/findings";
 import { formatInt } from "@/lib/format";
 import { findingHref } from "@/lib/links";
@@ -247,6 +248,17 @@ export async function FileScatter({ repo, facts, module = "", span = 12 }: FileS
   const rankedOfModule = mine.filter((file) => file.hotspot !== null);
   const sentence = hotspotSentence(rankedOfModule.filter((file) => file.touched).length, rankedOfModule.length, module ? ` of ${module}` : "", since);
 
+  // What Checky reads of the dots: the files in the zone, the ranked hotspots, and the extremes of both axes.
+  const zoneFiles = shown.filter((file) => file.commits >= scale.zoneX && file.complexity >= scale.zoneY);
+  const data = joinClauses([
+    zoneFiles.length > 0
+      ? `${zoneFiles.length} of ${shown.length} files change often and are complex, most commits: ${topList(zoneFiles.map((file) => ({ name: baseName(file.path), value: file.commits })), 3)}`
+      : `none of ${shown.length} files both changes often and is complex`,
+    hotspots.length > 0 ? `ranked hotspots: ${hotspots.slice(0, 3).map((file) => `${baseName(file.path)} rank ${file.hotspot}`).join(", ")}` : "",
+    `most commits in 12 months: ${topList(shown.map((file) => ({ name: baseName(file.path), value: file.commits })), 2)}`,
+    `most complex: ${topList(shown.map((file) => ({ name: baseName(file.path), value: file.complexity })), 2)}`,
+  ]);
+
   return (
     <Panel
       title="Which files to be careful with"
@@ -256,7 +268,7 @@ export async function FileScatter({ repo, facts, module = "", span = 12 }: FileS
     >
       {/* The legend stands next to the chart when the panel is wide enough, whatever the screen. */}
       <div className="grid gap-x-8 gap-y-4 @3xl:grid-cols-[minmax(0,1fr)_240px]">
-        <figure className={cn("m-0 min-w-0 overflow-hidden pt-2 pr-3", few && "opacity-40")} aria-label="Files by commits in the last twelve months and complexity">
+        <figure className={cn("m-0 min-w-0 overflow-hidden pt-2 pr-3", few && "opacity-40")} aria-label="Files by commits in the last twelve months and complexity" data-checky-data={data}>
           <p className="mb-2 text-xs text-muted-foreground">Complexity (square-root scale)</p>
           <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2">
             <div className="relative min-w-7 text-right text-xs text-muted-foreground tabular-nums" style={{ height: HEIGHT }} aria-hidden="true">

@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Refined by 0271.
+Accepted. Refined by 0271 and 0304.
 
 ## Date
 

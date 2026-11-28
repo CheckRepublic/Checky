@@ -623,22 +623,21 @@ class CurrentNotes:
 
     For every kind the current notes are what ``board.notes(kind)`` returns: the output of the
     selected run per thinker and frame. Events get no special treatment. Cached per kind.
+    Whether one note is current is a look-up in the ids of the current runs: reading every note of its kind
+    for that made a question wait seconds on a board with many answers.
     """
 
     def __init__(self, board: Any):
         self._board = board
         self._notes: dict[str, list[Note]] = {}
-        self._ids: dict[str, set[str]] = {}
 
     def of_kind(self, kind: str) -> list[Note]:
         if kind not in self._notes:
             self._notes[kind] = self._board.notes(kind)
-            self._ids[kind] = {n.id for n in self._notes[kind]}
         return self._notes[kind]
 
     def __call__(self, note: Note) -> bool:
-        self.of_kind(note.kind)
-        return note.id in self._ids[note.kind]
+        return self._board.is_current(note.id)
 
 
 def field_value(note: Note, field: str) -> Any:

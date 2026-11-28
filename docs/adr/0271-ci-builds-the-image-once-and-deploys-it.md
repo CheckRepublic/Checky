@@ -1,7 +1,7 @@
 # 0271. CI builds the image once, and the deploy runs that image
 
 ## Status
-Accepted. Refines 0227.
+Accepted. Refines 0227. Refined by 0304 (only a manual run deploys).
 
 ## Date
 2026-11-28

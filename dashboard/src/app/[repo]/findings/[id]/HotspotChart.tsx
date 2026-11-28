@@ -1,4 +1,5 @@
 import { formatNumber, niceTicks } from "@/components/views/values";
+import { joinClauses, topList } from "@/lib/chartSummary";
 import { cn } from "@/lib/utils";
 
 import { ordinal } from "./words";
@@ -93,8 +94,15 @@ export function HotspotChart({ points, ownId, total }: { points: readonly Hotspo
   const others = points.filter((point) => point.id !== ownId);
   const label = placeLabel(ox, oy, own.name.length * LABEL_CHAR, others.map((point) => [x(point.commits), y(point.complexity)] as const));
 
+  // What Checky reads of the dots: the takeaway, then the hotspots with the most commits and the highest complexity.
+  const data = joinClauses([
+    takeaway.replace(/\.$/, ""),
+    `most commits: ${topList(points.map((point) => ({ name: point.name, value: point.commits })), 2, formatNumber)}`,
+    `most complex: ${topList(points.map((point) => ({ name: point.name, value: point.complexity })), 2, formatNumber)}`,
+  ]);
+
   return (
-    <figure className="m-0 flex min-w-0 flex-col gap-2">
+    <figure className="m-0 flex min-w-0 flex-col gap-2" data-checky-data={data}>
       {/* Below about 480px the 11px labels would shrink out of reading size, so the picture scrolls instead. */}
       <div className="overflow-x-auto">
         <svg viewBox={`0 0 ${SIZE.width} ${SIZE.height}`} className="block h-auto w-full min-w-[480px] max-w-[720px]" role="img" aria-label={takeaway}>
