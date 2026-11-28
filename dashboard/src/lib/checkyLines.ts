@@ -99,6 +99,8 @@ export const NOTICE_LEADS: Record<"worse" | "alert" | "new" | "warning", string>
 /** The marks under a reply. They say how Checky knows what he says. */
 export const MARK_BOARD = "from the board, no model";
 export const MARK_MODEL = "a model chose the blocks, facts from the board";
+/** Under a line a model wrote about a box (docs/adr/0305), the words of the dashboard for model text (0109). */
+export const MARK_WRITTEN = "written by a model";
 
 /** Lines that count things. They are true only for the number of repositories they name. */
 const COUNTED_START = new Set(["Pick a project. I know all three.", "Three repos. I read them all. Which one?"]);

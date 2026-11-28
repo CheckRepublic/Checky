@@ -81,6 +81,8 @@ export interface StageLink {
   hideLine: () => void;
   openFull: (scene: BubbleScene | undefined, focus: boolean) => void;
   closeFull: () => void;
+  /** Changes the line of the open scene. */
+  sceneLine: (text: string, mark: string | undefined) => void;
   /** He pressed a control that leads to another page. */
   markLed: () => void;
 }
@@ -181,6 +183,7 @@ export function createStage() {
     hideLine: () => {},
     openFull: () => {},
     closeFull: () => {},
+    sceneLine: () => {},
     markLed: () => {},
   };
   let bubble: HTMLElement | null = null;
@@ -1148,6 +1151,9 @@ export function createStage() {
     sayMoment,
     openBubble,
     closeBubble,
+    sceneLine: (text, mark) => {
+      if (fullOpen) link.sceneLine(text, mark);
+    },
     setMood,
     walkTo,
     press: (control) => press(control),

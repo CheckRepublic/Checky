@@ -1,8 +1,10 @@
 import { useEffect, useEffectEvent } from "react";
 
 import { boxTitle, findBoxes } from "@/lib/checkyBoxes";
+import { MARK_WRITTEN } from "@/lib/checkyLines";
 import { pickNotable, seeBox } from "@/lib/checkyNotice";
 
+import { askLine, type BoxAsk } from "./explainBox";
 import { SAY_MS } from "./stage";
 import type { CheckyApi, CheckyPage } from "./types";
 
@@ -43,7 +45,8 @@ const boardOpen = () => document.querySelector("[data-checky-board][data-open]")
 
 /**
  * Checky reacts to a page by himself (docs/adr/0302): once per page of a tab session, after he arrived, he
- * walks to the most notable box, puts it in the spotlight and says one sentence read from it. A click on
+ * walks to the most notable box, puts it in the spotlight and says one sentence read from it, then what the
+ * box means as a model line (docs/adr/0305) when it comes. A click on
  * him then asks about that box, as a drop on it does. Never on the greeting, and never while a tour, a
  * walk, a drag, his bubble, his board or a question has him.
  */
@@ -58,6 +61,9 @@ export function useCheckyNotice(api: CheckyApi, page: CheckyPage, touring: boole
     let watch = 0;
     let box: HTMLElement | null = null;
     let line = "";
+    /** The model line of the box, asked when he picks it, so it is there when he stands at it. */
+    let ask: BoxAsk | null = null;
+    let until = 0;
     let down: { x: number; y: number } | null = null;
 
     const finish = () => {
@@ -70,9 +76,21 @@ export function useCheckyNotice(api: CheckyApi, page: CheckyPage, touring: boole
       remember(pathname);
       state = "stay";
       api.spotlight(target);
-      // No mark: the line quotes the page, and a page can hold model text (a verdict of the decision model).
-      api.say(line, { ms: STAY_MS });
-      const until = performance.now() + STAY_MS;
+      // The sentence of the mark is short and true, so it comes at once; what the box means (a model line,
+      // docs/adr/0305) follows as the second sentence when it comes. Alone, no mark: the line quotes the
+      // page, and a page can hold model text (a verdict of the decision model).
+      const explained = (model: string) => api.say(`${line} ${model}`, { ms: STAY_MS, mark: MARK_WRITTEN });
+      if (ask?.ready) explained(ask.ready);
+      else {
+        api.say(line, { ms: STAY_MS });
+        void ask?.line.then((model) => {
+          if (state !== "stay" || !model) return;
+          explained(model);
+          // The second sentence gets its own time to be read.
+          until = performance.now() + STAY_MS;
+        });
+      }
+      until = performance.now() + STAY_MS;
       watch = window.setInterval(() => {
         if (state !== "stay") return;
         // A drag, a tour, a question or his bubble has him now: the ring of this box goes.
@@ -105,6 +123,7 @@ export function useCheckyNotice(api: CheckyApi, page: CheckyPage, touring: boole
       }
       box = target;
       line = notable.line;
+      ask = askLine(target);
       state = "walk";
       const top = target.getBoundingClientRect().top;
       if (top < ROOM_ABOVE || top > window.innerHeight * 0.6) {
@@ -142,12 +161,10 @@ export function useCheckyNotice(api: CheckyApi, page: CheckyPage, touring: boole
       event.preventDefault();
       event.stopPropagation();
       finish();
-      // data-checky-say wins in describeBox, so the chat repeats what he noticed, not the general line of the box.
-      const said = box.dataset.checkySay;
-      box.dataset.checkySay = line;
+      // The drop flow reads it at once: the chat repeats what he noticed, then what the box means.
+      box.dataset.checkyNoticed = line;
       api.dropped(box);
-      if (said === undefined) delete box.dataset.checkySay;
-      else box.dataset.checkySay = said;
+      delete box.dataset.checkyNoticed;
     };
 
     const passive = { passive: true, capture: true } as const;
