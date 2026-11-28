@@ -20,6 +20,7 @@ class FeedConfig(Thinker):
     level = 0
     stage = 1
     frame = "repo"
+    sources = ("repo config file",)
     produces = ("module.map", "rule", "persona", "question")
 
     def fingerprint(self, ctx: RunContext) -> Any:

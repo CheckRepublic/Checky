@@ -95,7 +95,8 @@ def ask(cfg: RepoConfig, board: Board, text: str, *, persona: str = "", scope: s
         # runs the agent a second time after the answer, without a model, to take over the answers that other
         # questions got meanwhile.
         runner = Runner(cfg, board, gateway=build_gateway(llm), thinkers=discover(), only={AGENT},
-                        log=lambda _line: None, use_recorded_frames=True, settings={OWN_QUESTION: question.id})
+                        log=lambda _line: None, use_recorded_frames=True, settings={OWN_QUESTION: question.id},
+                        source="ask")
     except (CatalogError, ModelUnavailable, FileNotFoundError) as err:
         out["error"] = str(err)
         return out, []
