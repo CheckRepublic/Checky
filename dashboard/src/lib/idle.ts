@@ -10,7 +10,7 @@ export function idleReason(entry: IdleThinker): string {
   return entry.missing.map(({ kind, writers }) => {
     const ran = writers.filter((writer) => writer.ran).map((writer) => writer.thinker);
     if (kind === "drift.changepoint" && ran.length > 0) {
-      return "No step of the history stands out enough to be a changepoint, so there is no turning point to derive a decision from.";
+      return "drift.changepoint recorded no changepoint, so there is no turning point to derive a decision from.";
     }
     if (kind === "rule" && ran.length > 0) return "No rule between modules is stated for this repository (feed.config found none).";
     if (kind === "adr") {

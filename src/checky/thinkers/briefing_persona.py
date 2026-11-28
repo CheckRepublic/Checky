@@ -82,8 +82,13 @@ def _repo_metrics(ctx: RunContext) -> dict[str, dict[str, Note]]:
 
 
 def _coverage(ctx: RunContext) -> dict[str, bool]:
-    """Per thinker that writes findings: whether it finished at this snapshot, also without a finding."""
-    return {thinker: ctx.board.analysis_completed(thinker, ctx.frame.key) for thinker in sorted(DETECTORS)}
+    """Per thinker that writes findings: whether it checked this snapshot, also without a finding. The scanner
+    import checks only the newest snapshot, and a "not analysed" marker of a thinker means it did not check."""
+    unavailable = {n.thinker for n in ctx.board.notes("finding.candidate", frames=[ctx.frame.key])
+                   if n.payload.get("analysis_status") == "not_analysed"}
+    newest = ctx.snapshot_frames()[-1].key
+    return {thinker: ctx.board.analysis_completed(thinker, ctx.frame.key) and thinker not in unavailable
+            and (thinker != "import.scan" or ctx.frame.key == newest) for thinker in sorted(DETECTORS)}
 
 
 class BriefingPersona(Thinker):
@@ -99,7 +104,7 @@ class BriefingPersona(Thinker):
     def fingerprint(self, ctx: RunContext) -> Any:
         previous = _previous_key(ctx)
         empty = {}
-        if not ctx.inputs("finding.ranked", frame=ctx.frame.key):
+        if not _active(ctx.inputs("finding.ranked", frame=ctx.frame.key)):
             # a detector that finishes later, or a candidate that appears, is new input for an empty briefing
             empty = {"coverage": _coverage(ctx), "candidates": sorted(
                 n.id for n in ctx.board.notes("finding.candidate", frames=[ctx.frame.key]))}
@@ -114,10 +119,11 @@ class BriefingPersona(Thinker):
         label = ctx.frame.label
         ranked = _active(ctx.inputs("finding.ranked", frame=ctx.frame.key))
         coverage = None
-        if not ctx.inputs("finding.ranked", frame=ctx.frame.key):
+        if not ranked:  # no finding that was analysed: maybe a calm briefing
             coverage = _coverage(ctx)
-            candidates = ctx.board.notes("finding.candidate", frames=[ctx.frame.key])
-            if not coverage.get("detector.structure") or candidates:
+            analysed = [n for n in ctx.board.notes("finding.candidate", frames=[ctx.frame.key])
+                        if n.payload.get("analysis_status") != "not_analysed"]
+            if not coverage.get("detector.structure") or analysed:
                 # "the detectors did not run" or "the ranking did not run yet" is not "nothing found"
                 ctx.log(f"{label}: no briefing, the detectors or the ranking did not run")
                 return

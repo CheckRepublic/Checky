@@ -40,14 +40,15 @@ The build plan kept six known limits of the thinkers and the dashboard open:
   four Artemis snapshots this changes no token.
 - **A calm briefing for no findings.** `briefing.persona` needs the personas and the metrics; the ranking is
   optional. A snapshot whose structure detector finished and that has no candidate gets a briefing with the
-  mood calm and the payload `detectors` (which detector thinkers finished there); `mood_reason` names those that
-  did not. A snapshot whose detectors did not run, or whose ranking did not run yet, still gets none.
+  mood calm and the payload `detectors` (which detector thinkers checked it: the scanner import only checks the
+  newest snapshot, and a "not analysed" marker means not checked); `mood_reason` names those that did not. A snapshot whose detectors did not run, or whose ranking did not run yet, still gets none.
   Version 1.3.0.
 - **A cap per snapshot and detector.** The manifest states `limits.by_frame`: per snapshot frame and detector the
   cap of the runs that wrote its current findings, null when one of them has none. The smallest cap stays for
   older readers. `rank.score` reads "new since" against the cap the detector ran with at the earlier snapshot.
   The dashboard reads the cap per detector and snapshot for "gone" findings, rule totals and the before/after
-  page; the fixed 40 is gone.
+  page; the fixed 40 is gone. detector.rules writes at most the cap per rule, so its findings are counted against
+  the cap per rule.
 - **Idle thinkers.** The manifest lists in `idle` the thinkers of the catalogue that never ran on the board, each
   with the needed kinds no note has and the thinkers that write them. The Runs page shows them with a sentence
   each: no changepoint, no rule stated, no decision record.

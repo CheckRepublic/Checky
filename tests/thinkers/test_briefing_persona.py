@@ -306,3 +306,21 @@ def test_a_snapshot_whose_detectors_found_nothing_gets_a_calm_briefing(shop_conf
     assert payload["detectors"]["detector.structure"] is True and payload["detectors"]["detector.rules"] is False
     assert "Not checked here: " in payload["mood_reason"] and "detector.rules" in payload["mood_reason"]
     assert payload["view"]["blocks"][-1] == {"component": "Text", "text": "No findings at this snapshot."}
+
+
+def test_a_cap_of_detector_rules_holds_per_rule():
+    """docs/adr/0246: two rules with one violation each at a cap of 2 dropped nothing."""
+    from collections import Counter
+
+    from checky.thinkers.rank_score import Earlier, _below_cap, _cap_group
+
+    def violation(rule):
+        return Note(kind="finding.candidate", summary=rule, subject=[subject("repo", "shop")], valid_from="2025-01-01",
+                    payload={"detector": "rule_violation", "details": {"rule_id": rule}})
+
+    before = [violation("a"), violation("b")]
+    earlier = Earlier(None, set(), set(), Counter(_cap_group(n) for n in before), {"rule_violation": 2}, set())
+    assert _below_cap(earlier, violation("c")) and _below_cap(earlier, violation("a"))
+    full = Earlier(None, set(), set(), Counter(_cap_group(n) for n in before + [violation("a")]),
+                   {"rule_violation": 2}, set())
+    assert not _below_cap(full, violation("a")) and _below_cap(full, violation("b"))

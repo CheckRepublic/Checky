@@ -70,18 +70,26 @@ def _earlier(ctx: RunContext) -> Earlier | None:
         before = ctx.board.notes("finding.candidate", frames=[source])
         writers = {note.thinker for note in before}
         completed = {writer for writer in writers if ctx.board.analysis_completed(writer, source)}
-        counts = Counter(note.payload["detector"] for note in before)
+        counts = Counter(_cap_group(note) for note in before)
         unavailable = {_coverage_group(n) for n in before if n.payload.get("analysis_status") == "not_analysed"}
         return Earlier(frame, {n.finding_key for n in before if n.finding_key}, completed, counts,
                        ctx.board.finding_caps([source]).get(source, {}), unavailable)
     return None
 
 
-def _below_cap(earlier: Earlier, detector: str) -> bool:
-    """True when the detector wrote fewer findings at the earlier snapshot than the cap it ran with there, so it
-    dropped none. A detector without a finding there wrote none at all; one without a recorded cap may have."""
-    count = earlier.counts[detector]
-    cap = earlier.caps.get(detector)
+def _cap_group(note: Note) -> str:
+    """What one cap covers: a detector, and for detector.rules one rule (it writes at most the cap per rule)."""
+    rule = (note.payload.get("details") or {}).get("rule_id")
+    detector = note.payload["detector"]
+    return f"{detector}:{rule}" if detector == "rule_violation" and isinstance(rule, str) else detector
+
+
+def _below_cap(earlier: Earlier, candidate: Note) -> bool:
+    """True when the detector wrote fewer findings of this group (the detector, or one rule) at the earlier
+    snapshot than the cap it ran with there, so it dropped none. A group without a finding there wrote none at
+    all; a detector without a recorded cap may have dropped some."""
+    count = earlier.counts[_cap_group(candidate)]
+    cap = earlier.caps.get(candidate.payload["detector"])
     return count == 0 or (cap is not None and count < cap)
 
 
@@ -177,7 +185,7 @@ class RankScore(Thinker):
                 "basis": dict(zip(("reach", "activity"), BASIS[about], strict=True)) if about in BASIS else {},
             }
             if (earlier and analysed and candidate.finding_key not in earlier.keys
-                    and candidate.thinker in earlier.writers and _below_cap(earlier, p["detector"])
+                    and candidate.thinker in earlier.writers and _below_cap(earlier, candidate)
                     and _coverage_group(candidate) not in earlier.unavailable):
                 payload["new_since"] = earlier.frame.label_from
                 new += 1

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { detectorCap, getManifest, getNoteIndex } from "./board";
+import { rec } from "./payload";
 import { pickSnapshot } from "./snapshots";
 import type { Manifest, Note, Snapshot } from "./types";
 
@@ -230,14 +231,24 @@ const writerOf = (finding: Finding): string => (finding.candidate ?? finding.det
  * is absent: they only say "not analysed", or they wrote as many findings as the cap allows, so a weaker one
  * may have been dropped. Without a stated cap no detector counts as complete.
  */
+/**
+ * What one cap covers: a detector, and for detector.rules one rule, because it writes at most the cap per rule
+ * (docs/adr/0246). A finding without its detail counts for the detector as a whole.
+ */
+function capGroup(finding: Finding): string {
+  const rule = finding.candidate ? rec(rec(finding.candidate.payload).details).rule_id : undefined;
+  return finding.detector === "rule_violation" && typeof rule === "string" ? `${finding.detector}:${rule}` : finding.detector;
+}
+
 function keysOf(findings: SnapshotFindings, manifest: Manifest): { keys: Set<string>; unchecked: Set<string> } {
   const all = [...findings.ranked, ...findings.unranked, ...findings.notAnalysed];
   const unchecked = new Set(findings.notAnalysed.map((finding) => finding.detector));
   const written = new Map<string, number>();
-  for (const finding of all) written.set(finding.detector, (written.get(finding.detector) ?? 0) + 1);
-  for (const [detector, count] of written) {
+  for (const finding of all) written.set(capGroup(finding), (written.get(capGroup(finding)) ?? 0) + 1);
+  for (const [group, count] of written) {
+    const detector = group.split(":")[0] ?? group;
     const cap = findings.snapshot ? detectorCap(manifest, findings.snapshot.frame, detector) : manifest.detector_cap;
-    if (cap === null || count >= cap) unchecked.add(detector);
+    if (cap === null || count >= cap) unchecked.add(group);
   }
   return { keys: new Set(all.map((finding) => finding.key).filter((key) => key.length > 0)), unchecked };
 }
@@ -278,7 +289,7 @@ export async function compareFindings(repo: string, snapshotLabel?: string | nul
     // run here without a refused note, and its detector neither says "not analysed" here nor is at its cap.
     // A key also counts as present without a rank.
     gone: before.ranked.filter((finding) => finding.key.length > 0 && !now.keys.has(finding.key)
-      && thinkerRan(manifest, snapshot, writerOf(finding)) && !now.unchecked.has(finding.detector)),
+      && thinkerRan(manifest, snapshot, writerOf(finding)) && !now.unchecked.has(finding.detector) && !now.unchecked.has(capGroup(finding))),
   };
 }
 
