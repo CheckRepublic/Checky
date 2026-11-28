@@ -78,12 +78,20 @@ register(
 
 
 class DriftItem(Payload):
-    """One difference between two snapshots.
+    """One difference between two snapshots (the pair frame). A measurement, not a judgment.
 
-    type: edge_added | edge_removed | cycle_added | cycle_removed | metric_delta | new_usage |
-          hotspot_emerging | api_added | api_removed | api_changed
-    direction says whether the measured value moved towards more or less structure risk.
-    It is a measurement, not a judgment.
+    type and its ``measures``:
+      new_usage: a module edge that did not exist before. {"src", "dst", "weight_after"}, subject both
+        modules, graph_selectors ["src->dst"], locations = up to 5 import lines at the later snapshot
+      edge_removed: a module edge that is gone. {"src", "dst", "weight_before"}
+      edge_weight: an edge whose weight changed clearly. {"src", "dst", "weight_before", "weight_after"}
+      cycle_added / cycle_removed: a module cycle appeared or disappeared. {"modules": [...]}
+      metric_delta: {"metric", "before", "after", "delta", "relative"}, subject module or repo
+      hotspot_emerging: a file whose hotspot value rose strongly. {"path", "before", "after"}
+      api_added / api_removed / api_changed: {"method", "path", "handler", "file", "line"}
+    direction: worse | better | neutral, read from the measurement alone (a new cycle is "worse",
+    a removed one "better", a new usage is "neutral" until a rule or decision says otherwise).
+    magnitude: relative size 0..1 within the pair, used to find changepoints.
     """
 
     type: str

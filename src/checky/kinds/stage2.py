@@ -52,12 +52,20 @@ register(KindSpec("history.ownership", (1,), "state", HistoryOwnership, 2, "Who 
 
 
 class MetricValue(Payload):
-    """One measured value. scope "module" and "repo" carry ``value``.
+    """One measured value.
 
-    scope "file_table" carries an attachment {"rows": {path: value or dict}} and value is the row count.
-    Metric names in use: module.fan_in, module.fan_out, module.instability, module.loc, module.files,
-    module.cycles, repo.modules, repo.module_edges, repo.cross_module_refs, repo.cycle_count,
-    repo.resolution_rate, file.complexity, file.churn, file.hotspot, file.reach.
+    scope "module": subject [module], ``value`` is the number. Names:
+      module.fan_in (modules that depend on it), module.fan_out, module.instability (Ce / (Ca + Ce),
+      details {"ca", "ce"}), module.loc, module.files, module.in_cycle (0 or 1)      -> metric.structure
+      module.complexity (sum over files), module.churn_12m (commits touching it)     -> metric.change
+    scope "repo": subject [repo]. Names: repo.modules, repo.module_edges, repo.cross_module_refs,
+      repo.cycle_count (module cycles), repo.file_cycle_count, repo.resolution_rate, repo.files, repo.loc
+                                                                                     -> metric.structure
+    scope "file_table": subject [repo], one note per metric with attachment {"rows": {path: number}},
+      production files only, ``value`` is the number of rows. Names:
+      file.fan_in, file.reach (files that depend on it, directly or indirectly)      -> metric.structure
+      file.complexity, file.loc, file.churn_12m, file.hotspot (0..1: percentile of churn_12m times
+      percentile of complexity)                                                      -> metric.change
     """
 
     metric: str
