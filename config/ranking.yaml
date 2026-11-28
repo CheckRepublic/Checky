@@ -16,6 +16,9 @@ severity:            # per detector, 0..1
   oversized_component: 0.4
   duplicates: 0.4
   knowledge_island: 0.4
+  # The lowest named value: every marker is a choice somebody wrote into the code, and the score does not
+  # know how many tests a module has switched off (docs/adr/0313)
+  disabled_tests: 0.3
 default_severity: 0.3
 
 # reach: percentile (0..1) of the number of files that depend on the place, directly or indirectly

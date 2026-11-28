@@ -1,8 +1,9 @@
 """The whole catalogue in one run: every discovered thinker on the example repo, with the fake model gateway.
 
 The example runs in its complete configuration (``complete_config_dict``): scanner results, a deployment,
-a saved question and a light snapshot at every quarter start. So every thinker has work, every kind of
-note occurs, and all sorts of frames take part: repo, key and light snapshots, key and light pairs.
+a saved question and a light snapshot at every quarter start, with one more commit that switches a test off.
+So every thinker has work, every kind of note occurs, and all sorts of frames take part: repo, key and light
+snapshots, key and light pairs.
 """
 
 from __future__ import annotations
@@ -13,11 +14,12 @@ from checky import kinds
 from checky.config import RepoConfig
 from checky.runner.runner import check_catalog, discover
 from conftest import run_pipeline
-from fixtures.build_fixture import complete_config_dict
+from fixtures.build_fixture import TEST, complete_config_dict
+from tests.thinkers.stage2_support import clone_with_commit
 
 THINKERS = (
     "adr.retro", "answer.agent", "api.surface", "briefing.persona", "briefing.today", "classify.drift",
-    "cohort.ai", "detector.change", "detector.duplicates", "detector.review", "detector.rules",
+    "cohort.ai", "detector.change", "detector.disabled", "detector.duplicates", "detector.review", "detector.rules",
     "detector.structure", "detector.untested", "drift.changepoint", "drift.diff", "evidence.spans", "feed.ci",
     "feed.config", "feed.docs", "feed.git", "feed.github", "feed.pull_review", "feed.reviews", "feed.scan",
     "history.churn", "import.scan", "judge.finding", "link.change", "metric.change", "metric.structure",
@@ -39,7 +41,19 @@ RELATIONS_BETWEEN_DECISIONS = ("supersedes", "patches", "relates_to")
 
 @pytest.fixture(scope="module")
 def full(shop, tmp_path_factory):
-    cfg = RepoConfig.model_validate(complete_config_dict(shop["repo"], shop["cache"]))
+    # One more commit switches the test of the example off, so detector.disabled has work too. The example
+    # itself keeps its commits: the note ids follow from them, and other tests rely on the order of these ids.
+    repo = tmp_path_factory.mktemp("repo") / "shop"
+    test = f"{TEST}/orders/OrderServiceTest.java"
+
+    def switch_off(git):
+        text = (repo / test).read_text(encoding="utf-8")
+        (repo / test).write_text(text.replace("    @Test\n", "    @org.junit.jupiter.api.Disabled\n    @Test\n"),
+                                 encoding="utf-8")
+        git("add", "--", test)
+
+    clone_with_commit(shop, repo, switch_off, "Switch the order test off")
+    cfg = RepoConfig.model_validate(complete_config_dict(repo, shop["cache"]))
     board, runner = run_pipeline(cfg, tmp_path_factory.mktemp("full") / "shop.sqlite")
     yield board, runner
     board.close()
@@ -48,7 +62,7 @@ def full(shop, tmp_path_factory):
 def test_the_catalogue_is_complete_and_has_no_cycle():
     found = discover()
     order = check_catalog(found, strict=True)  # strict: every kind a thinker needs has a writer
-    assert tuple(sorted(t.id for t in order)) == THINKERS and len(THINKERS) == 42
+    assert tuple(sorted(t.id for t in order)) == THINKERS and len(THINKERS) == 43
     assert tuple(sorted({kind for t in found for kind in t.produces})) == KINDS
     # question is the one kind a command writes too (checky ask). Every registered kind has a writer
     assert set(KINDS) == set(kinds.all_kinds())
