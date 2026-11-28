@@ -140,14 +140,7 @@ def test_runner_runs_once_per_input_set(shop_config, board, tmp_path):
     manifest = json.loads((out / "manifest.json").read_text())
     assert manifest["kinds"] == {"metric.value": 1, "persona": 2}
     assert [s["label"] for s in manifest["snapshots"]] == ["t0", "head"]
-    assert manifest["limits"] == {"max_candidates_per_detector": shop_config.limit("max_candidates_per_detector", 40)}
-    # the export states the limit of the analysis, not the one the configuration has later
-    later = shop_config.model_copy(update={"limits": {**shop_config.limits, "max_candidates_per_detector": 700}})
-    assert json.loads((export_board(later, board, again.frames, tmp_path / "later") / "manifest.json").read_text())[
-        "limits"] == manifest["limits"]
-    # an invocation that runs nothing records nothing, also with another limit in the configuration
-    assert Runner(later, board, gateway=FakeGateway(), thinkers=[CountPersonas(), FeedPersona()], log=lambda _m: None).run() == []
-    assert board.get_meta("limits") == manifest["limits"]
+    assert manifest["limits"] == {}  # no run wrote a finding, so no cap is stated
     assert json.loads((out / "notes" / "persona.json").read_text())["notes"][0]["thinker"] == "t.feed"
 
 
@@ -1063,9 +1056,14 @@ def test_the_gate_reads_lists_spellings_and_whole_names():
     assert "pull request #42" in check_references(["PR #13013 and #42 moved it."], change_pack)
     assert "pull request #14" in check_references(["PRs 13013, 13013 and 14."], change_pack)
     assert check_references(["I reviewed PRs #13013, #13013, and 2 commits."], change_pack) is None
-    # after "and" alone a number is a pull request, also before a verb, and an issue is no pull request
+    # a number is a pull request before a verb, and an issue is no pull request
     assert "pull request #99" in check_references(["PRs 13013 and 99 changed billing."], change_pack)
     assert "pull request #42" in check_references(["PRs 13013 and 42 changed the build."], change_pack)
+    assert "pull request #42" in check_references(["PRs 13013, 13013, and 42 changed the build."], change_pack)
+    # it is a count before the thing that is counted, after a comma and after "and" alone
+    assert check_references(["PRs #13013 and #13013 and 2 commits."], change_pack) is None
+    assert check_references(["PRs #13013 and #13013 and 1 file changed."], change_pack) is None
+    assert check_references(["PRs 13013, 13013, and 3 regressions followed."], change_pack) is None
     # a range must be shown as a whole, also in the form of a link, and a long file ending is a file too
     link = "https://github.com/example/shop/blob/1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d/src/sched/Scheduler.java"
     for cited in ("src/sched/Scheduler.java:10-90", "src/sched/Scheduler.java#L99", "src/sched/Scheduler.java#L10-L90",
@@ -1078,6 +1076,26 @@ def test_the_gate_reads_lists_spellings_and_whole_names():
     for cited in ("src/sched/Scheduler.java:10-12", "src/sched/Scheduler.java#L11", "Scheduler.java#L10-L12",
                   "src/sched/Scheduler.java:10\u201312", f"{link}#L10-L12"):
         assert check_code_mentions([f"See {cited}."], pack, names=False) is None, cited
+    # a whole address without lines names a file at a commit, and one place of the pack must show it
+    assert check_code_mentions([f"See {link}."], pack, names=False) is None
+    for cited in (link.replace("/src/", "/old/src/"), link.replace("example/shop", "other/repo"),
+                  link.replace("1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d", "develop")):
+        assert "that file at that commit" in check_code_mentions([f"See {cited}."], pack, names=False), cited
+    # repository, commit, path and lines must come from the same place: the lines of one commit do not vouch
+    # for another commit of the pack, and a repository that some text mentions does not vouch for a link
+    other = "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432"
+    later = Note(kind="code.span", summary="Lines 40 to 42 of src/sched/Scheduler.java", valid_from="2025-01-03T00:00:00Z",
+                 subject=[subject("file", "src/sched/Scheduler.java")],
+                 locator={"commit": other, "path": "src/sched/Scheduler.java", "start": 40, "end": 42,
+                          "url": f"https://github.com/example/shop/blob/{other}/src/sched/Scheduler.java#L40-L42"},
+                 payload={"path": "src/sched/Scheduler.java", "start": 40, "end": 42, "commit": other,
+                          "text": "// see https://github.com/other/repo/pull/7"})
+    two = [*pack, later]
+    assert check_code_mentions([f"See {link}#L10-L12 and {link.replace('1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d', other)}#L40-L42."],
+                               two, names=False) is None
+    for cited in (f"{link.replace('1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d', other)}#L10-L12", f"{link}#L40-L42",
+                  f"{link.replace('example/shop', 'other/repo')}#L10-L12"):
+        assert "no note of the evidence pack shows" in check_code_mentions([f"See {cited}."], two, names=False), cited
     # without the name check only files and lines count
     assert check_code_mentions(["InvoiceMailer fails often."], pack, names=False) is None
     assert "src/ghost.py:99" in check_code_mentions(["InvoiceMailer fails at src/ghost.py:99."], pack, names=False)
@@ -1222,3 +1240,50 @@ def test_the_gate_checks_the_text_inside_the_blocks_of_an_answer(board):
     WriteGate(board).check_note(note, "llm", 4)
     assert len(submit(board, [note], [Relation(note.id, question.id, "derived_from")], thinker_type="llm", level=4,
                       packs={note.id: [*ids, question.id]}).accepted) == 1
+
+
+def test_the_manifest_states_the_cap_of_the_runs_behind_the_current_findings(shop_config, board, tmp_path):
+    """The cap belongs to the detector runs that wrote the findings, not to the last invocation."""
+    from checky.export import detector_limits
+
+    class Finder(Thinker):
+        id, level, stage, frame = "t.finder", 2, 1, "snapshot"
+        consumes, produces = needs("persona"), ("finding.candidate",)
+        count = 2
+
+        def fingerprint(self, ctx):
+            return {"cap": ctx.repo.limit("max_candidates_per_detector", 40), "count": self.count}
+
+        def run(self, ctx):
+            persona = ctx.inputs("persona")[0]
+            for index in range(min(self.count, ctx.repo.limit("max_candidates_per_detector", 40))):
+                ctx.emit(ctx.note("finding.candidate", f"Finding {index}", [subject("repo", ctx.repo.name)],
+                                  {"detector": "t", "category": "architecture", "title": f"Finding {index}"},
+                                  finding_key=f"t:{index}"), sources=[persona])
+
+    def capped(cap):
+        return shop_config.model_copy(update={"limits": {**shop_config.limits, "max_candidates_per_detector": cap}})
+
+    def go(config, *thinkers, only=None):
+        return Runner(config, board, gateway=FakeGateway(), thinkers=list(thinkers), only=only, log=lambda _m: None).run()
+
+    finder = Finder()
+    assert [r["status"] for r in go(capped(2), FeedPersona(), finder)] == ["done"] * 3
+    assert detector_limits(board) == {"max_candidates_per_detector": 2}
+    # an invocation that runs only a feeder, with another cap in the configuration, changes nothing
+    class OtherFeed(FeedPersona):
+        id = "t.feed2"
+        produces = ("rule",)
+
+        def run(self, ctx):
+            return
+
+    assert [r["thinker"] for r in go(capped(100), FeedPersona(), OtherFeed(), finder, only={"t.feed", "t.feed2"})] == ["t.feed2"]
+    assert detector_limits(board) == {"max_candidates_per_detector": 2}
+    # the detector runs again with the larger cap and finds more: the manifest follows these runs
+    finder.count = 3
+    assert {r["thinker"] for r in go(capped(100), FeedPersona(), OtherFeed(), finder)} == {"t.finder"}
+    assert detector_limits(board) == {"max_candidates_per_detector": 100}
+    # a board of an older version has no cap per run: the cap of its findings is not known
+    board.set_meta("limits", {"max_candidates_per_detector": 40})
+    assert detector_limits(board) == {}

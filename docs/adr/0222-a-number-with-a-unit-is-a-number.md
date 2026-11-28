@@ -18,14 +18,19 @@ final code.
 
 ## Decision
 
-- A number may carry up to three letters behind it. The digits count as the number, the letters are its unit.
-- The same reading applies to the notes, so "42ms" in a note vouches for 42 in a text.
+- A number may carry up to three letters behind it. The digits are the value, the letters are its unit.
+- Value and unit must match together. "42ms" in a note vouches for "42ms" in a text. It does not vouch for
+  "42", "42s" or "42 seconds": a measure that is wrong by a factor of 1,000 must not pass because its digits
+  are right. A number without a unit in a note vouches only for that number without a unit.
 - Digits behind a letter, an underscore or a dot are still no number ("v12", "n_12ab"), and digits followed by
   letters and more digits are not either ("1eee080c", a time stamp such as "28T10").
 
 ## Consequences
 
-- An ordinal such as "10th" counts as the number 10 and needs a note that holds 10.
+- An ordinal such as "10th" counts as the number 10 with the unit "th" and needs a note that writes it so.
+- A text that writes "42 ms" with a space for a note that writes "42ms" is refused. The reason names the
+  number, and the model is asked once more.
+- The version of `answer.agent` rises, so answers kept under the weaker rule are asked again.
 - A short hash made of digits and at most three letters at its end reads as a number. A commit is cited with
   the word "commit", and the write gate checks that form.
 

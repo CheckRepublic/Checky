@@ -77,6 +77,18 @@ def note_text(note: Note, skip: tuple[str, ...] = ()) -> str:
     return "\n".join(parts)
 
 
+@dataclass(frozen=True)
+class Place:
+    """Lines of a file that one evidence note shows. ``commit`` and ``repository`` ("owner/name", lower case)
+    are set when the note states them, in its locator or next to the lines. A whole link address needs both."""
+
+    path: str
+    start: int
+    end: int
+    commit: str = ""
+    repository: str = ""
+
+
 @dataclass
 class PackRefs:
     """What an evidence pack can vouch for, by type (docs/adr/0180).
@@ -85,15 +97,15 @@ class PackRefs:
     ``issues``: numbers of github.issue notes, ``issue_numbers`` of changes, subjects of type issue.
     ``commits``: shas of git.commit notes, the commits of changes, locators, subjects of type commit and the
     commit fields of payloads (COMMIT_FIELDS). ``names``: the text of the notes without the free text of
-    pull requests, issues, commits and changes (FREE_TEXT_FIELDS). ``spans``: path -> (start, end) of every
-    place a payload names.
+    pull requests, issues, commits and changes (FREE_TEXT_FIELDS). ``places``: every place a locator or a
+    payload names, with the commit and the repository of that same place.
     """
 
     prs: set[int] = field(default_factory=set)
     issues: set[int] = field(default_factory=set)
     commits: set[str] = field(default_factory=set)
     names: str = ""
-    spans: dict[str, list[tuple[int, int]]] = field(default_factory=dict)
+    places: list[Place] = field(default_factory=list)
 
 
 def _ints(value: Any) -> list[int]:
@@ -127,24 +139,42 @@ def pack_refs(notes: Any) -> PackRefs:
             values = p.get(name)
             refs.commits.update(v for v in (values if isinstance(values, list) else [values]) if isinstance(v, str))
         names.append(note_text(note, FREE_TEXT_FIELDS.get(note.kind, ())))
-        _collect_spans(p, refs.spans)
+        # the commit and the repository of the note itself hold for its places, unless a place states its own
+        locator = note.locator or {}
+        commit = _text(locator.get("commit")) or _text(p.get("commit"))
+        repository = _repository(locator.get("url")) or _repository(p.get("url"))
+        _collect_places(locator, commit, repository, refs.places)
+        _collect_places(p, commit, repository, refs.places)
     refs.commits = {c.lower() for c in refs.commits if len(c) >= 7}
     refs.names = "\n".join(names)
     return refs
 
 
-def _collect_spans(value: Any, spans: dict[str, list[tuple[int, int]]]) -> None:
-    """Every {path, start[, end]} or {path, line} inside a payload."""
+def _text(value: Any) -> str:
+    return value.lower() if isinstance(value, str) else ""
+
+
+def _repository(url: Any) -> str:
+    """ "owner/name" of a GitHub address, in lower case, or "" """
+    found = _REPOSITORY.search(url) if isinstance(url, str) else None
+    return found.group(1).lower() if found else ""
+
+
+def _collect_places(value: Any, commit: str, repository: str, places: list[Place]) -> None:
+    """Every {path, start[, end]} or {path, line} inside a locator or a payload."""
     if isinstance(value, dict):
         path, start = value.get("path"), value.get("start", value.get("line"))
-        if isinstance(path, str) and isinstance(start, int):
+        if isinstance(path, str) and isinstance(start, int) and not isinstance(start, bool):
             end = value.get("end") if isinstance(value.get("end"), int) else start
-            spans.setdefault(path, []).append((start, end))
+            place = Place(path, start, end, _text(value.get("commit")) or commit,
+                          _repository(value.get("url")) or repository)
+            if place not in places:
+                places.append(place)
         for v in value.values():
-            _collect_spans(v, spans)
+            _collect_places(v, commit, repository, places)
     elif isinstance(value, list):
         for v in value:
-            _collect_spans(v, spans)
+            _collect_places(v, commit, repository, places)
 
 
 def _known_commit(sha: str, commits: set[str]) -> bool:
@@ -165,26 +195,43 @@ def _named_pull_requests(text: str) -> list[tuple[int, int]]:
     """Position and value of every number that a label calls a pull request.
 
     "PR #12", "pr 12", "PR #1 and #2" and every number of "PRs 12, 13 and 14". A number without "#" goes on the
-    list only after a plural label. After a comma it is a count when a word follows it: in "PR #13013, 2
-    modules changed", "PRs #12 and #13, 2 of them large" and "PRs #12, #13, and 2 commits" the 2 is a count.
-    After "and" or "or" alone it is a pull request, also before a verb: "PRs 12 and 99 changed billing".
+    list only after a plural label. It is a count, and ends the list, when the word after it names what is
+    counted: in "PR #13013, 2 modules changed", "PRs #12 and #13, 2 of them large", "PRs #12, #13, and 2 commits"
+    and "PRs #12 and #13 and 2 commits" the 2 is a count. Before any other word it is a pull request:
+    "PRs 12 and 99 changed billing", "PRs 12, 13, and 14 changed the build".
     """
     found: list[tuple[int, int]] = []
     for label in _PR_LABEL.finditer(text):
-        plural, position, separator = label.group(1).lower().endswith("s"), label.end(), ""
+        plural, position = label.group(1).lower().endswith("s"), label.end()
         while item := _LIST_ITEM.match(text, position):
-            if position != label.end() and not item.group(1):
-                # a word follows that does not go on with the list ("and #13")
-                counted = re.match(r"\s+(?!(?:and|or)\s+#?\d)[A-Za-z]", text[item.end():]) is not None
-                if not plural or (counted and separator.startswith(",")):
-                    break
+            if position != label.end() and not item.group(1) and (not plural or _counts(text[item.end():])):
+                break
             found.append((item.start(2), int(item.group(2))))
             position = item.end()
             more = _LIST_SEP.match(text, position)
             if not more:
                 break
-            separator, position = more.group(1).lower(), more.end()
+            position = more.end()
     return found
+
+
+# Words that end in "s" and name nothing that is counted
+_NO_NOUN = frozenset(("is", "was", "has", "does", "this", "its", "as", "thus", "across", "perhaps", "always",
+                      "sometimes", "towards", "besides", "unless", "plus", "minus", "versus", "less"))
+# Words that say that the number before them is a count, also for the count 1
+_COUNTED = frozenset(("of", "more", "other", "further", "commit", "file", "module", "change", "line", "test", "issue",
+                      "class", "package", "edge", "finding", "import"))
+
+
+def _counts(rest: str) -> bool:
+    """True when the text after a bare number says that the number is a count: a plural noun ("2 commits",
+    "3 regressions") or one of a few fixed words ("2 of them", "1 file"). A verb after a plural subject has
+    no "s" ("PRs 12 and 14 change the build"), so the ending tells the two apart."""
+    word = re.match(r"\s+([A-Za-z]+)", rest)
+    if not word:
+        return False
+    lower = word.group(1).lower()
+    return lower in _COUNTED or (lower.endswith("s") and lower not in _NO_NOUN)
 
 
 def check_references(texts: list[str], pack: Any) -> str | None:
@@ -214,21 +261,37 @@ def check_references(texts: list[str], pack: Any) -> str | None:
     return None
 
 
-_ADDRESS = re.compile(r"(?:^|/)github\.com/([\w.-]+/[\w.-]+)/blob/([\w.-]+)/(.+)$")
+_REPOSITORY = re.compile(r"github\.com/([\w.-]+/[\w.-]+)/")
+# A whole address of a file on GitHub, with or without lines: ".../blob/<revision>/<path>#L10-L12"
+_BLOB = re.compile(r"github\.com/([\w.-]+/[\w.-]+)/blob/([\w.-]+)/([\w.@~+/-]+)(?:#L(\d+)(?:\s*[-–—]\s*L?(\d+))?)?")
 
 
-def _same_file(known: str, cited: str, refs: PackRefs) -> bool:
-    """True when a cited path names the known file of the pack.
-
-    A short form names the end of the path ("Scheduler.java" for "src/sched/Scheduler.java"). A whole
-    address names all of it: the repository must be the one of the pack, the revision a commit of the
-    pack, and the path the full path of the file. "legacy/src/sched/Scheduler.java" is another file."""
-    address = _ADDRESS.search(cited)
-    if address:
-        repository, revision, path = address.groups()
-        return (known == path and f"github.com/{repository.lower()}/" in refs.names.lower()
-                and _known_commit(revision.lower(), refs.commits))
+def _same_file(known: str, cited: str) -> bool:
+    """True when a cited path names the known file of the pack. A short form names the end of the path:
+    "Scheduler.java" for "src/sched/Scheduler.java". "legacy/src/sched/Scheduler.java" is another file."""
     return known == cited or known.endswith("/" + cited)
+
+
+def _address_problem(text: str, refs: PackRefs) -> str | None:
+    """A whole address states a repository, a revision, a path and maybe lines. One place of the pack must
+    show all of them together: the lines of another commit, or the file of another repository, do not count."""
+    for repository, revision, path, line, last in _BLOB.findall(text):
+        path, revision = path.rstrip("."), revision.lower()
+        first, final = (int(line), int(last or line)) if line else (None, None)
+
+        def shows(place: Place, revision=revision, path=path, repository=repository, first=first, final=final) -> bool:
+            if place.path != path or place.repository != repository.lower() or len(revision) < 7 or not place.commit:
+                return False
+            if not (place.commit.startswith(revision) or revision.startswith(place.commit)):
+                return False
+            return first is None or (first <= final and place.start <= first and final <= place.end)
+
+        if not any(shows(place) for place in refs.places):
+            what = "that file at that commit" if first is None else ("these lines" if last else "that line")
+            cited = f"{path}#L{line}" + (f"-L{last}" if last else "") if line else path
+            return (f"cites github.com/{repository}/blob/{revision[:12]}/{cited}, and no note of the evidence pack "
+                    f"shows {what}")
+    return None
 
 
 def check_code_mentions(texts: list[str], pack: Any, names: bool = True) -> str | None:
@@ -241,13 +304,16 @@ def check_code_mentions(texts: list[str], pack: Any, names: bool = True) -> str 
     """
     refs = pack if isinstance(pack, PackRefs) else pack_refs(pack)
     for text in texts:
+        problem = _address_problem(text, refs)
+        if problem:
+            return problem
+        text = _BLOB.sub(" ", text)  # a whole address is checked as one, its parts are not read again
         for path, line, last in [*_FILE_LINE.findall(text), *_FILE_ANCHOR.findall(text)]:
             first, final = int(line), int(last or line)
             # one place of the pack must show the whole range, from the first to the last cited line. A range
             # that runs backwards names no lines.
             covered = first <= final and any(
-                start <= first and final <= end for known, places in refs.spans.items()
-                if _same_file(known, path, refs) for start, end in places)
+                place.start <= first and final <= place.end for place in refs.places if _same_file(place.path, path))
             if not covered:
                 cited = f"{path}:{line}" + (f"-{last}" if last else "")
                 return f"cites {cited}, and no note of the evidence pack shows " + ("these lines" if last else "that line")
