@@ -49,7 +49,7 @@ def test_knowledge_island_names_the_author(shop_board):
     assert measures["top_share"] == 0.875
     assert subject("person", "Ada Arslan") in note.subject and note.subject[0] == subject("file", ORDER_SERVICE)
     assert note.payload["title"] == "Knowledge island OrderService.java: Ada Arslan made 14 of its 16 commits"
-    assert f"from 2024-06-03 through {note.valid_from[:10]} (with detected renames followed)" in note.summary
+    assert f"from 2024-06-03 through {note.valid_from[:10]} at this path (renames are not followed)" in note.summary
     assert len(note.payload["locations"]) == 1
     assert len(findings(board, runner, "head", "knowledge_island")) == 1
     assert not findings(board, runner, "t0", "knowledge_island")
@@ -116,8 +116,7 @@ def test_a_recent_rename_leaves_too_little_history_at_the_current_path(shop, tmp
     board, runner = run_stage2(cfg, tmp_path / "b.sqlite")
     assert f"hotspot:{renamed}" in findings(board, runner, "head", "hotspot")
     ownership = board.attachment(one(board, runner, "history.ownership", "head"))["files"][renamed]
-    assert ownership["top_share"] > 0.8 and ownership["top_commits"] == 14
+    assert ownership["top_share"] == 1.0 and ownership["top_commits"] == 1
     assert ownership["first_change"] == "2026-10-20T10:00:00Z"
-    assert ownership["history_from"] == "2024-06-03T09:00:00Z"
     assert f"knowledge_island:{renamed}" not in findings(board, runner, "head", "knowledge_island")
     board.close()

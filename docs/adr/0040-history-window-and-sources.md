@@ -19,9 +19,8 @@ list at most 300 files, and Artemis moved most of its files in 2024 and 2025.
 - The window is `history_since` up to the commit date of the snapshot. A commit belongs to the
   window by its author date. `commits_12m` counts the 365 days before the snapshot.
 - Only files that exist in the snapshot have a row (`git ls-tree` of the snapshot commit).
-  Churn and co-change are measured per path. Ownership follows Git-detected renames backward
-  among the snapshot's ancestors in the window, stopping when a file was added. Ownership stores
-  the first observed change at the current path and the first counted change across paths.
+  Churn, co-change and ownership use the current path. Ownership counts the snapshot's ancestors
+  in the window and stores the date of the first counted change.
 - The first 300 changed files of a commit are in its payload. Churn counts the rest from the
   commit attachment, or reads the Git diff for a commit note without that attachment.
   The payload counts how many commit lists exceeded 300 files (`cut_commits`).
@@ -41,7 +40,7 @@ list at most 300 files, and Artemis moved most of its files in 2024 and 2025.
 
 ## Consequences
 
-- The three notes share one prepared view of the commit notes and Git path changes.
+- The three notes share one prepared view of the commit notes.
 - The board gets one `derived_from` relation per commit and snapshot, not three.
 - Co-change excludes large commits and keeps each path's history separate.
 - Churn and co-change use the author-date window. For ownership, using the snapshot's ancestors
@@ -49,5 +48,5 @@ list at most 300 files, and Artemis moved most of its files in 2024 and 2025.
 
 ## Alternatives rejected
 
-- Following each file independently: `git log --follow` per file repeats the Git walk. Ownership reads path changes once for all snapshots.
+- Following each file independently: `git log --follow` per file repeats the Git walk and counts old paths.
 - All commits as sources of all three notes: three times the relations for no extra way back.

@@ -45,7 +45,7 @@ def _pair_names(a: str, b: str) -> tuple[str, str]:
 
 class DetectorChange(Thinker):
     id = "detector.change"
-    version = "1.3.0"
+    version = "1.4.0"
     type = "deterministic"
     level = 2
     stage = 2
@@ -156,9 +156,9 @@ class DetectorChange(Thinker):
                              "authors": owner["authors"], "hotspot": hotspot[path]},
                 "locations": places(path, 1), "modules": module_of(path), "files": [path],
             }
-            since = owner["history_from"][:10]
-            summary = (f"{title} in the recorded file history from {since} through {until[:10]} "
-                       "(with detected renames followed), and the file is a hotspot.")
+            since = owner["first_change"][:10]
+            summary = (f"{title} from {since} through {until[:10]} at this path (renames are not followed), "
+                       "and the file is a hotspot.")
             evidence = [(ownership, path), (metrics.tables["file.hotspot"], path)]
             if symbols:
                 evidence.append((symbols, path))

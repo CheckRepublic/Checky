@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import os
+import subprocess
+
 from checky.thinkers import history_churn
 from tests.thinkers.stage2_support import (
     FEED,
@@ -90,7 +93,7 @@ def test_ownership_names_the_top_author(shop_board):
     assert note.payload["authors"] == 3
 
 
-def test_churn_keeps_only_the_new_path_and_ownership_follows_the_rename(shop, tmp_path):
+def test_churn_and_ownership_keep_only_the_current_path(shop, tmp_path):
     renamed = ORDER_EXPORT.replace("OrderExport", "OrderExporter")
     repo = clone_with_commit(shop, tmp_path / "repo", lambda git: git("mv", ORDER_EXPORT, renamed))
     board, runner = run_stage2(config(shop, path=repo), tmp_path / "b.sqlite", only=HISTORY)
@@ -99,8 +102,44 @@ def test_churn_keeps_only_the_new_path_and_ownership_follows_the_rename(shop, tm
     pairs = board.attachment(one(board, runner, "history.cochange", "head"))["pairs"]
     assert not any(ORDER_EXPORT in pair[:2] or renamed in pair[:2] for pair in pairs)
     owners = board.attachment(one(board, runner, "history.ownership", "head"))["files"]
-    assert ORDER_EXPORT not in owners and owners[renamed]["commits"] == 14 and owners[renamed]["authors"] > 1
+    assert ORDER_EXPORT not in owners and owners[renamed]["commits"] == owners[renamed]["authors"] == 1
     board.close()
+
+
+def test_ownership_after_a_rename_is_independent_of_merge_parent_order(shop, tmp_path):
+    renamed = ORDER_EXPORT.replace("OrderExport", "OrderExporter")
+    repo = clone_with_commit(shop, tmp_path / "repo", lambda git: git("mv", ORDER_EXPORT, renamed))
+    date = "2026-10-21T10:00:00+0000"
+    env = {**os.environ, "GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date}
+
+    def git(*args):
+        return subprocess.check_output(
+            ["git", "-C", str(repo), "-c", "user.name=Else Engel", "-c", "user.email=else@example.org",
+             "-c", "commit.gpgsign=false", *args], env=env, text=True,
+        ).strip()
+
+    rename = git("rev-parse", "HEAD")
+    git("checkout", "--quiet", "--detach", f"{rename}^")
+    with (repo / ORDER_EXPORT).open("a") as out:
+        out.write("// change on the other branch\n")
+    git("add", ORDER_EXPORT)
+    git("commit", "--quiet", "-m", "Edit the old path")
+    edit = git("rev-parse", "HEAD")
+    walks, rows = [], []
+    for i, (first, second) in enumerate(((rename, edit), (edit, rename))):
+        merge = git("commit-tree", f"{rename}^{{tree}}", "-p", first, "-p", second, "-m", "Merge the branches")
+        git("update-ref", "refs/heads/main", merge)
+        log = git("log", "--topo-order", "--no-merges", "--format=%H", merge).splitlines()
+        walks.append([sha for sha in log if sha in {rename, edit}])
+        board, runner = run_stage2(config(shop, path=repo), tmp_path / f"b{i}.sqlite", only=HISTORY)
+        rows.append(board.attachment(one(board, runner, "history.ownership", "head"))["files"][renamed])
+        assert git("log", "--no-renames", "--no-merges", "--format=%H", merge, "--", renamed) == rename
+        board.close()
+
+    assert walks[0] == walks[1][::-1]
+    assert rows[0] == rows[1]
+    assert rows[0]["commits"] == rows[0]["authors"] == 1
+    assert rows[0]["top_share"] == 1 and rows[0]["first_change"] == "2026-10-20T10:00:00Z"
 
 
 def test_commit_notes_are_prepared_once_for_all_snapshots(shop, tmp_path, monkeypatch):
