@@ -12,6 +12,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { Alert } from "@/components/ui/alert";
 import { ToneBadge } from "@/components/views/ToneBadge";
 import { getManifest, listRepos } from "@/lib/board";
+import { idleReason } from "@/lib/idle";
 import { formatCost, formatDateTime, formatInt, formatPercent, shortFrameKey } from "@/lib/format";
 import type { Run, ThinkerType } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -254,7 +255,7 @@ export default async function RunsPage(props: PageProps<"/[repo]/runs">) {
           {
             label: "Runs",
             value: formatInt(total.runs),
-            hint: `${byThinker.size} thinkers${failed > 0 ? `, ${failed} to check` : ""}`,
+            hint: `${byThinker.size} thinkers${failed > 0 ? `, ${failed} to check` : ""}${manifest.idle.length > 0 ? `, ${manifest.idle.length} with no input` : ""}`,
             info: `${lightRuns > 0 ? `${formatInt(lightRuns)} runs were on snapshots with metrics only. ` : ""}${replaced > 0 ? `${formatInt(replaced)} runs were replaced by a later run. ` : ""}A run to check did not end with the status done, or carries an error remark.`,
           },
           {
@@ -335,6 +336,19 @@ export default async function RunsPage(props: PageProps<"/[repo]/runs">) {
           </div>
         </div>
       </Panel>
+
+      {manifest.idle.length > 0 ? (
+        <Panel title="Thinkers with nothing to work on" description="they never ran on this board, and why" id="idle">
+          <ul className="m-0 flex list-none flex-col gap-3 p-0 text-[13px]">
+            {manifest.idle.map((entry) => (
+              <li key={entry.thinker} className="flex flex-col items-start gap-1 sm:flex-row sm:gap-3">
+                <ThinkerChip thinker={entry.thinker} type={entry.type} className="shrink-0" />
+                <span className="text-muted-foreground [overflow-wrap:anywhere]">{idleReason(entry)}</span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      ) : null}
 
       {models.length > 0 ? (
         <Panel title="Usage per model" description="runs that named a model" flush>

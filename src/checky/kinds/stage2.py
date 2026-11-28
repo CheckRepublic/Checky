@@ -236,6 +236,7 @@ class Briefing(Payload):
     More payload fields: commit, mood_reason, findings, by_detector, new_findings, drift_verdicts,
     max_per_detector (the limit in use, 0 = none) and passed_over {detector: number}: the findings the
     selection of fix_first went past because their detector already had max_per_detector entries.
+    detectors {thinker: finished}: only in a briefing of a snapshot without findings, which detectors ran there.
     """
 
     persona: str
