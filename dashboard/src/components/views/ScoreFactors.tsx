@@ -29,7 +29,8 @@ const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text
 // A factor without a measurement is hatched, so a default value never reads as a measured one.
 const HATCHED = "bg-[repeating-linear-gradient(135deg,var(--color-faint)_0_2px,transparent_2px_4px)]";
 
-function Fill({ value, isMissing }: { value: number | undefined; isMissing: boolean }) {
+/** The fill of one factor bar, hatched for a default value. Put it in a track that sets height and background. */
+export function Fill({ value, isMissing }: { value: number | undefined; isMissing: boolean }) {
   return <i className={cn("block h-full min-w-px rounded-full", isMissing ? HATCHED : "bg-chart-1")} style={{ width: percent(value) }} />;
 }
 

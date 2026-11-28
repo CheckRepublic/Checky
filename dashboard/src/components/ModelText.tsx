@@ -25,6 +25,15 @@ export const MODEL_FRAME: Record<ModelKind, string> = {
   decision_model: "border-l-[3px] border-dashed border-l-dm-border bg-dm-bg/70",
 };
 
+/**
+ * The edge alone, for a dense list where the tinted frame of every entry would drown the text. It runs
+ * along what the model wrote, and the entry carries a ModelTag beside it (docs/adr/0109).
+ */
+export const MODEL_EDGE: Record<ModelKind, string> = {
+  llm: "border-l-[3px] border-l-llm-strong pl-3",
+  decision_model: "border-l-[3px] border-dashed border-l-dm-border pl-3",
+};
+
 /** The mark that names the author of model-written text. */
 export function ModelTag({ type = "llm", model, note }: Omit<ModelTextProps, "children" | "wide">) {
   return (

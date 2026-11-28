@@ -12,7 +12,7 @@
 claude_models:
   default: claude-haiku-5-5
   judge.finding: claude-opus-5-5   # the text a reader sees first: measured on Artemis, docs/adr/0196
-  adr.retro: claude-opus-5-5
+  adr.retro: claude-sonnet-5-5     # the watcher builds the whole record of decisions: 290 drafts of Artemis cost 5.65 USD with Sonnet, docs/adr/0232
   topic.cluster: claude-opus-5-5   # a topic sums up several findings in one sentence: docs/adr/0196
   answer.agent: claude-opus-5-5
   briefing.today: claude-opus-5-5  # weighs and connects the facts of the day for one role: docs/adr/0253
@@ -22,7 +22,6 @@ claude_models:
 # a request gets 32,000 output tokens and 15 minutes (docs/adr/0226).
 claude_efforts:
   judge.finding: xhigh
-  adr.retro: xhigh
   topic.cluster: xhigh
   answer.agent: low   # a person waits for this answer: 7 s instead of 17 to 25 s on Artemis (docs/adr/0260)
 

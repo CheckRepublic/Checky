@@ -15,6 +15,9 @@ export function canAsk(role: Role | undefined): boolean {
   return role === "ask" || role === "admin";
 }
 
+// Who may give a verdict is a rule about roles only, so it lives next to the roles and a test can load it.
+export { canReview } from "./auth";
+
 /**
  * Typed questions and their answers are shown to the login that asked them and to admins.
  * Saved questions (from the repo file or marked by an admin) are shown to everyone.

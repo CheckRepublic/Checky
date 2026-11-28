@@ -112,6 +112,10 @@ class PackRefs:
     commit fields of payloads (COMMIT_FIELDS). ``names``: the text of the notes without the free text of
     pull requests, issues, commits and changes (FREE_TEXT_FIELDS). ``places``: every place a locator or a
     payload names, with the commit and the repository of that same place.
+
+    For a decision draft the text of pull requests, issues and changes vouches for names too
+    (``change_text_names``, docs/adr/0231): the draft is written from what people said about a change, and a
+    name that stands there word for word is not made up. The body of a commit still vouches for nothing.
     """
 
     prs: set[int] = field(default_factory=set)
@@ -126,7 +130,11 @@ def _ints(value: Any) -> list[int]:
     return [int(v) for v in values if isinstance(v, int) and not isinstance(v, bool)]
 
 
-def pack_refs(notes: Any) -> PackRefs:
+# Kinds whose free text may vouch for a name in a decision draft
+CHANGE_TEXT_KINDS = ("github.pull_request", "github.issue", "change")
+
+
+def pack_refs(notes: Any, change_text_names: bool = False) -> PackRefs:
     refs = PackRefs()
     names: list[str] = []
     for note in notes:
@@ -151,7 +159,8 @@ def pack_refs(notes: Any) -> PackRefs:
         for name in COMMIT_FIELDS:
             values = p.get(name)
             refs.commits.update(v for v in (values if isinstance(values, list) else [values]) if isinstance(v, str))
-        names.append(note_text(note, FREE_TEXT_FIELDS.get(note.kind, ())))
+        whole = change_text_names and note.kind in CHANGE_TEXT_KINDS
+        names.append(note_text(note, () if whole else FREE_TEXT_FIELDS.get(note.kind, ())))
         # the commit and the repository of the note itself hold for its places, unless a place states its own
         locator = note.locator or {}
         commit = _text(locator.get("commit")) or _text(p.get("commit"))
@@ -645,7 +654,7 @@ class WriteGate:
                 return f"cited note {note_id} is not in the evidence pack"
             if quote and quote not in note_text(target):
                 return f"quote is not in note {target.id} word for word"
-        refs = pack_refs(pack_notes.values())
+        refs = pack_refs(pack_notes.values(), change_text_names=note.kind == "adr")
         # a file with a line and a file path must come from the pack in every model text, a code name
         # without back-ticks in the kinds that have no code of their own
         return check_references(texts, refs) or check_code_mentions(texts, refs, names=note.kind in CODE_NAME_KINDS)

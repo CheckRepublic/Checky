@@ -1,6 +1,7 @@
 """feed.docs: documented architecture decisions and API description files in the repo.
 
-Decisions are read at the head snapshot, API descriptions at every snapshot. Both come out of this one
+Decisions are read at the head snapshot, and a decision file that only an earlier snapshot holds is read
+there and marked as superseded (docs/adr/0235). API descriptions are read at every snapshot. Both come out of this one
 thinker (one catalogue row), in the repo frame. A consumer picks the API description of its snapshot
 through ``payload.commit``.
 """
@@ -41,7 +42,7 @@ _PEEK = re.compile(r'^\s*["\']?(openapi|swagger)["\']?\s*:', re.MULTILINE)
 
 class FeedDocs(Thinker):
     id = "feed.docs"
-    version = "1.3.4"
+    version = "1.4.0"
     type = "feeder"
     level = 0
     stage = 3
@@ -56,7 +57,7 @@ class FeedDocs(Thinker):
         if not snaps:
             ctx.log("no snapshot configured, nothing to read")
             return
-        self._decisions(ctx, snaps[-1])
+        self._decisions(ctx, snaps)
         specs: dict[str, dict[str, Any] | None] = {}  # blob -> parsed spec, so a file is parsed once
         seen: set[str] = set()
         for frame in snaps:
@@ -68,26 +69,43 @@ class FeedDocs(Thinker):
 
     # ---- decisions ----
 
-    def _decisions(self, ctx: RunContext, head: Frame) -> None:
-        paths = sorted(e.path for e in ctx.git.ls_tree(head.commit) if is_decision_path(e.path))
-        stems = [Path(p).stem for p in paths]
-        for path in paths:
-            text = ctx.read_file(path, head.commit)
-            parsed = parse_decision(text, Path(path).stem)
-            date = parsed["date"] or first_commit_date(ctx.git.path, head.commit, path)
-            if not date:
-                ctx.reject("adr", f"{path}: no date in the file and none in the history")
-                continue
-            stem = Path(path).stem
-            adr_id = stem if stems.count(stem) == 1 else path.rsplit(".", 1)[0]
-            payload = {"adr_id": adr_id, "title": parsed["title"], "origin": "documented",
-                       "adr_status": parsed["status"], "date": date, "context": parsed["context"],
-                       "decision": parsed["decision"], "consequences": parsed["consequences"], "path": path}
-            summary = f"Documented decision \"{short(parsed['title'], 90)}\" ({parsed['status']}, {date}) in {path}."
-            ctx.emit(ctx.note("adr", summary, [subject("adr", adr_id), subject("file", path)], payload,
-                              valid_from=f"{date}T00:00:00Z" if len(date) == 10 else date,
-                              status=_note_status(parsed["status"]),
-                              locator=_locator(ctx, head.commit, path, len(text.splitlines()))))
+    def _decisions(self, ctx: RunContext, snaps: list[Frame]) -> None:
+        """The decision files at the head, then those an earlier snapshot still had: a decision the team
+        removed is part of the record too. It is written as superseded, from the last snapshot that holds it."""
+        seen: set[str] = set()  # paths and file names already written: a moved file is no removed decision
+        ids: set[str] = set()
+        later = None
+        for frame in reversed(snaps):
+            found = sorted(e.path for e in ctx.git.ls_tree(frame.commit) if is_decision_path(e.path))
+            gone = renamed_away(ctx.git.path, frame.commit, later.commit) if later else set()
+            paths = [p for p in found if p not in seen and Path(p).name not in seen and p not in gone]
+            seen.update(found)
+            seen.update(Path(p).name for p in found)
+            stems = [Path(p).stem for p in paths]
+            for path in paths:
+                text = ctx.read_file(path, frame.commit)
+                parsed = parse_decision(text, Path(path).stem)
+                date = parsed["date"] or first_commit_date(ctx.git.path, frame.commit, path)
+                if not date:
+                    ctx.reject("adr", f"{path}: no date in the file and none in the history")
+                    continue
+                stem = Path(path).stem
+                adr_id = stem if stems.count(stem) == 1 and stem not in ids else path.rsplit(".", 1)[0]
+                ids.add(adr_id)
+                # a removed decision that was in force no longer holds. One that was only proposed never did.
+                status = "superseded" if later and parsed["status"] == "accepted" else parsed["status"]
+                payload = {"adr_id": adr_id, "title": parsed["title"], "origin": "documented",
+                           "adr_status": status, "date": date, "context": parsed["context"],
+                           "decision": parsed["decision"], "consequences": parsed["consequences"], "path": path}
+                summary = f"Documented decision \"{short(parsed['title'], 90)}\" ({status}, {date}) in {path}"
+                if later:
+                    payload["removed_after"] = frame.label
+                    summary += f", removed from the repo between {frame.label} and {later.label}"
+                ctx.emit(ctx.note("adr", summary + ".", [subject("adr", adr_id), subject("file", path)], payload,
+                                  valid_from=f"{date}T00:00:00Z" if len(date) == 10 else date,
+                                  status=_note_status(status),
+                                  locator=_locator(ctx, frame.commit, path, len(text.splitlines()))))
+            later = frame
 
     # ---- API descriptions ----
 
@@ -133,6 +151,14 @@ def _locator(ctx: RunContext, commit: str, path: str, lines: int) -> dict[str, A
 
 def _note_status(adr_status: str) -> str:
     return {"accepted": "active", "proposed": "proposed", "superseded": "superseded", "rejected": "rejected"}[adr_status]
+
+
+def renamed_away(clone: Path, older: str, newer: str) -> set[str]:
+    """Paths of ``older`` that ``newer`` holds under another name, as Git detects renames. Read only."""
+    out = subprocess.run(["git", "-C", str(clone), "diff", "--name-status", "-M", "--diff-filter=R", "-z", older, newer],
+                         capture_output=True, text=True, timeout=300).stdout.split("\0")
+    # with -z a rename is three fields: the status ("R100"), the old path, the new path
+    return {out[i + 1] for i in range(0, len(out) - 2, 3) if out[i].startswith("R")}
 
 
 def first_commit_date(clone: Path, commit: str, path: str) -> str | None:

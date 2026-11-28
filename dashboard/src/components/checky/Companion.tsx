@@ -1040,7 +1040,7 @@ interface FullBubble {
   line: string;
   mark?: string;
   placeholder: string;
-  /** Names of the tabs of the page he can press ("Graph", "Code"). */
+  /** "Graph" and "Code" as far as the page has them, as tabs or as sections. */
   tabs: string[];
   /** The page shows the navigation, so the tour can start from it (a missing page has none). */
   nav: boolean;
@@ -1064,6 +1064,15 @@ function findTab(name: string): HTMLElement | null {
       (tab) => shown(tab) && (tab.textContent ?? "").trim().toLowerCase().startsWith(wanted),
     ) ?? null
   );
+}
+
+/** The finding page shows the graph and the code as sections of one page (#overview and #code), no longer as tabs. */
+const SECTION_OF: Record<(typeof TAB_CHIPS)[number], string> = { Graph: "overview", Code: "code" };
+
+/** The section of the finding page for a chip, or null. A missing graph or code is a short note with the same id, not a section. */
+function findSection(name: (typeof TAB_CHIPS)[number]): HTMLElement | null {
+  const element = document.getElementById(SECTION_OF[name]);
+  return element instanceof HTMLElement && element.tagName === "SECTION" && shown(element) ? element : null;
 }
 
 function shortLabel(text: string): string {
@@ -1160,7 +1169,7 @@ function CheckyOnStage({ repos }: CompanionProps) {
       line,
       mark: scene?.mark,
       placeholder: stage.pick("open"),
-      tabs: view === "finding" ? TAB_CHIPS.filter((tab) => findTab(tab) !== null) : [],
+      tabs: view === "finding" ? TAB_CHIPS.filter((tab) => findTab(tab) !== null || findSection(tab) !== null) : [],
       nav: Array.from(document.querySelectorAll("[data-checky-nav]")).some(shown),
     });
     setLive(scene?.mark ? `${line} ${scene.mark}` : line);
@@ -1448,7 +1457,15 @@ function CheckyOnStage({ repos }: CompanionProps) {
       chips.push(
         chip(`tab-${tab}`, tab, () => {
           const element = findTab(tab);
-          if (element) void api.press(element);
+          if (element) {
+            void api.press(element);
+            return;
+          }
+          // A section: he walks into its top right corner while the page scrolls to it, and points.
+          const section = findSection(tab as (typeof TAB_CHIPS)[number]);
+          if (!section) return;
+          section.scrollIntoView({ block: "start", behavior: api.still() ? "auto" : "smooth" });
+          void api.walkTo(section, { corner: true }).then(() => api.sayMoment("arrive", { mark: MARK_BOARD }));
         }),
       );
     }

@@ -785,9 +785,10 @@ def test_usage_command(tmp_path, monkeypatch):
     result = CliRunner().invoke(app, ["usage", "--log", str(tmp_path / "usage.jsonl")])
     assert result.exit_code == 0
     assert "typesafe: 1 calls" in result.output and "budget 2.00 USD, limit 1.80 USD" in result.output
-    # the file in the repository: Haiku by default, Sonnet for the judgments (docs/adr/0196) and for the
-    # briefing of the day (docs/adr/0253)
-    assert ("claude model of the next run (config/models.yaml): claude-haiku-5-5, briefing.today: claude-sonnet-5-5, "
+    # the file in the repository: Haiku by default, Sonnet for the judgments, the drafts of decisions and the
+    # topics (docs/adr/0196, 0232) and for the briefing of the day (docs/adr/0253)
+    assert ("claude model of the next run (config/models.yaml): claude-haiku-5-5, adr.retro: claude-sonnet-5-5, "
+            "briefing.today: claude-sonnet-5-5, "
             "judge.finding: claude-sonnet-5-5, topic.cluster: claude-sonnet-5-5\n" in result.output)
     assert "A retry is a new call with a new reservation." in result.output
 

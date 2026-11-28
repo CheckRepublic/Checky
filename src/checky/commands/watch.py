@@ -18,10 +18,12 @@ import typer
 from checky.board.lock import board_lock
 from checky.board.store import Board
 from checky.commands.fetch import WHAT, Transport, make_transport, run_fetch
+from checky.commands.review import FIRST_STEP, apply_mode
 from checky.config import RepoConfig, board_path, load_repo
 from checky.export import export_board, results_dir
 from checky.gitrepo import GitRepo
 from checky.llm.gateway import ModelGateway, ModelUnavailable, build_gateway
+from checky.reviews import affected, waiting
 from checky.runner.runner import Runner
 
 
@@ -51,12 +53,30 @@ def fetch_github(cfg: RepoConfig, say: Callable[[str], None] = print, transport:
         run_fetch(cfg, list(WHAT), cfg.history_since, transport or make_transport(), say)
 
 
+def held_for_reviews(cfg: RepoConfig, store: Board, runner: Runner) -> set[str]:
+    """The thinkers a round leaves out: those behind the decisions, while verdicts wait, the mode is "later"
+    and the snapshots are the ones of the last run. A new commit moves the head, and then everything runs."""
+    if apply_mode(cfg) != "later" or not waiting(store)["pending"]:
+        return set()
+    if store.get_meta("frames") != [frame.to_json() for frame in runner.frames]:
+        return set()
+    return affected(runner.order) - set(FIRST_STEP)
+
+
 def cycle(cfg: RepoConfig, board_file: Path, gateway: ModelGateway, *, results: Path | None = None,
           say: Callable[[str], None] = print) -> bool:
     """Run every thinker that has new input. Returns True when the export was written."""
     with board_lock(board_file, lambda: say(f"Waiting for another command on {cfg.name}.")), \
             closing(Board(board_file)) as store:
         runner = Runner(cfg, store, gateway=gateway, log=say)
+        held = held_for_reviews(cfg, store, runner)
+        if held:
+            # verdicts wait and the repository has not moved: what stands behind the decisions stays as it is
+            # until someone asks for it or a new commit comes (docs/adr/0270)
+            runner.git.close()
+            runner = Runner(cfg, store, gateway=gateway, log=say, only={t.id for t in runner.order} - held)
+            say(f"{waiting(store)['pending']} reviewed decisions wait: the thinkers behind them run with the next "
+                "commit, or with checky apply-reviews")
         store.set_meta("repo", cfg.name)
         report = runner.run()
         manifest = (results or results_dir()) / cfg.name / "manifest.json"

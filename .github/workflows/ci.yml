@@ -41,6 +41,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm test:auth
+      - run: pnpm test:decisions
       - run: pnpm test:checky
       - run: pnpm build
 

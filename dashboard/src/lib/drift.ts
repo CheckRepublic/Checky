@@ -87,10 +87,16 @@ export const DRIFT_GROUPS: readonly { id: string; title: string; types: readonly
 
 export const API_TYPES: readonly string[] = ["api_added", "api_removed", "api_changed"];
 
-function pairInfo(manifest: Manifest, raw: Manifest["pairs"][number]): PairInfo {
+/**
+ * `light` also resolves endpoints among the light snapshots. listPairs keeps it off: its callers have
+ * always seen null for a light endpoint and handle that.
+ */
+function pairInfo(manifest: Manifest, raw: Manifest["pairs"][number], light = false): PairInfo {
   const extra = raw as unknown as Dict;
-  const from = manifest.snapshots.find((snapshot) => snapshot.commit === raw.from) ?? null;
-  const to = manifest.snapshots.find((snapshot) => snapshot.commit === raw.to) ?? null;
+  const find = (commit: string) =>
+    manifest.snapshots.find((snapshot) => snapshot.commit === commit) ?? (light ? manifest.all_snapshots.find((snapshot) => snapshot.commit === commit) : undefined) ?? null;
+  const from = find(raw.from);
+  const to = find(raw.to);
   return {
     label: str(raw.label),
     frame: str(raw.frame),
@@ -108,6 +114,14 @@ export async function listPairs(repo: string): Promise<PairInfo[]> {
   const manifest = await getManifest(repo);
   if (!manifest) return [];
   return manifest.pairs.map((pair) => pairInfo(manifest, pair)).filter((pair) => pair.label.length > 0);
+}
+
+/** Every pair of the export, light steps between neighbouring snapshots included, in the order of the manifest. */
+export async function listAllPairs(repo: string): Promise<PairInfo[]> {
+  const manifest = await getManifest(repo);
+  if (!manifest) return [];
+  // A step between quarter snapshots points at light snapshots, which only all_snapshots lists.
+  return manifest.all_pairs.map((pair) => pairInfo(manifest, pair, true)).filter((pair) => pair.label.length > 0);
 }
 
 /** The pair with the given label, or the last one: the comparison that ends at the newest snapshot. */

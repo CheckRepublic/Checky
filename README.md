@@ -17,7 +17,7 @@ The GitHub command line tool `gh` is optional: `checky fetch` uses its login whe
 
 ```sh
 uv sync
-uv run checky catalog    # the 36 thinkers in run order, and a check that the note kinds form no cycle
+uv run checky catalog    # the 38 thinkers in run order, and a check that the note kinds form no cycle
 uv run pytest            # builds a small example repository and runs every thinker on it, no network, no model
 ```
 
@@ -110,6 +110,60 @@ The question becomes a note, `answer.agent` builds a view from notes on the boar
 again. `--json` prints what the dashboard reads. `docs/views.md` describes views, queries and answers.
 The roles are `cto` and `engineer`; `docs/roles.md` defines them by the questions they ask.
 
+## Decisions nobody wrote down
+
+`feed.docs` reads the decision records a repository holds, also one the team removed since an earlier snapshot.
+`adr.retro` writes drafts for the decisions it does not find there. The record is built once and then follows the
+repository, with one mechanism: every occasion is asked once, and a marker note remembers the answer.
+
+1. `triage.change` sorts every change with the decision model, from its title and the start of its pull request
+   text: architecture decision, feature or product decision, no decision, unclear. Only "architecture" and
+   "unclear" go on.
+2. `adr.retro` asks a larger model about two sorts of occasions. A step: the time between two snapshots in which
+   the module graph changed, with the measured differences and the changes of that time. A batch: up to 20 passed
+   changes of one quarter with the texts of their pull requests and issues. Before the first snapshot there is no
+   module graph, so there the drafts rest on these texts only.
+3. The model writes a draft only for a choice about structure, technology, a convention or a property of the whole
+   system, and says which and why. A feature decision gets no draft and is counted. A draft of the kind "structure"
+   without a measured change of the module graph is marked as unsure.
+4. `relate.adr` relates the decisions and finds two drafts that state the same decision.
+
+A run of `adr.retro` may use `adr_budget_tokens` tokens (400,000). When they are used up the run is partial and the
+next `checky run` or round of `checky watch` goes on. For the first run over a long history set the budget once:
+
+```sh
+CHECKY_ADR_BUDGET_TOKENS=4000000 uv run checky run artemis --llm live
+```
+
+Measured on Artemis (6,292 changes since 2023): the first sort costs 0.18 USD and takes 19 minutes, and passes 891
+changes on, in 61 occasions. They cost 5.65 USD in 23 minutes and gave 290 drafts, 285 with a reason that a pull
+request or issue states. 1,314 changes are feature decisions and 4,424 hold no decision. Five drafts restate
+another one. A run after that asks nothing and keeps every draft.
+
+A draft names what was decided, the reason a pull request or issue states (or none), the alternatives it discusses,
+and its sources. Its date is the merge date of the first change it cites and its id names that change
+(`derived-pr-12784`). A draft never causes a rule violation.
+
+A developer or architect reviews a draft on the page "Decisions" of the dashboard, or on the command line:
+
+```sh
+uv run checky review artemis derived-pr-12784 --verdict confirmed --reviewer "Ada Example"
+uv run checky review artemis derived-pr-12784 --verdict corrected --reviewer "Ada Example" --reason "Core took ten minutes to build."
+uv run checky review artemis derived-pr-12784 --verdict rejected --reviewer "Ada Example" --comment "Only a clean-up."
+uv run checky review artemis derived-pr-12784 --verdict rejected --reviewer "Ada Example" --ground not_architecture
+uv run checky review artemis derived-pr-12784 --verdict withdrawn --reviewer "Ada Example"
+```
+
+A confirmed decision has the origin `confirmed`, keeps the text the reviewer saw in every later run, and may stand
+behind a rule (`adr: derived-pr-12784` in a rule). A rejected one is not written again. Every verdict is one more
+line in `$CHECKY_DATA/reviews/<repo>.jsonl`. A verdict is shown at once and calls no model. Rule checks, drift verdicts,
+judgments and topics follow with the next `checky run`, or when someone starts them: `uv run checky apply-reviews artemis`,
+or the button on the page, which warns while verdicts wait. `CHECKY_REVIEW_APPLY=now` runs them with every verdict
+([ADR 0270](docs/adr/0270-a-verdict-is-shown-at-once-and-the-analysis-follows-when-asked.md)).
+The page says how many changes were checked and what they were, groups the decisions by year with the documented,
+confirmed and reasoned ones first and the guesses in a fold, folds a draft that restates another decision into it,
+and lists the rejected ones. The records are `docs/adr/0231` to `0235` and `0266` to `0270`.
+
 ## Dashboard
 
 ```sh
@@ -193,9 +247,12 @@ config is `deploy/models.yaml`, read through `CHECKY_CONFIG` ([ADR 0226](docs/ad
 The new decision drafts changed what Jev knows about the goals, so 27 drift items were classified again. For
 Kafka and Hadoop only `answer.agent` ran again with Opus, so the saved questions carry the answers the
 deployed dashboard gives. The table counts the current runs, questions typed on the Ask page included.
-Since then `answer.agent` asks Opus at effort `low` in `deploy/models.yaml`, because a person waits for its
+Since then `adr.retro` asks Sonnet in `deploy/models.yaml`, because the watcher builds the whole record of
+decisions ([ADR 0232](docs/adr/0232-adr-retro-uses-sonnet.md)), and `answer.agent` asks Opus at effort `low`, because a person waits for its
 answer ([ADR 0260](docs/adr/0260-the-answer-agent-asks-opus-at-low-effort.md)); the answers in `results/`
 are still the ones written at `xhigh` until the next run.
+These analyses are older than `docs/adr/0231` to `0235`: their decision drafts are one per step of the history.
+A new run writes them again in the new form.
 
 | Repository | Snapshot before the cutoff (`t0`) | Newest snapshot (`head`) | Snapshots | Runs | Findings at `head` | Tokens in | Tokens out | Cost |
 |---|---|---|---|---|---|---|---|---|
