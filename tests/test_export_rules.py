@@ -13,6 +13,7 @@ from checky import export
 from checky.config import RepoConfig, config_dir, load_yaml
 from conftest import run_pipeline
 from fixtures.build_fixture import fixture_config_dict
+from tests.thinkers.test_test_map import JAVA, shop_with_files
 
 
 @pytest.fixture(scope="module")
@@ -20,10 +21,14 @@ def analysed(shop, tmp_path_factory):
     data = fixture_config_dict(shop["repo"], shop["cache"])
     data["quarterly_since"] = "2025-01-01"
     data["limits"]["classify_top_n"] = 2  # most drift items have no verdict that would bring them along
+    data["questions"] = []  # answers can keep drift items through their sources
     # one finding per briefing, so the briefings do not name every finding of the small example
     data["personas"] = [{**p, "top_n": 1} for p in load_yaml(config_dir() / "personas.yaml")["personas"]]
-    cfg = RepoConfig.model_validate(data)
-    board, runner = run_pipeline(cfg, tmp_path_factory.mktemp("rules") / "shop.sqlite")
+    folder = tmp_path_factory.mktemp("rules")
+    cfg = shop_with_files(RepoConfig.model_validate(data), folder / "shop", {
+        f"{JAVA}/orders/web/DynamicRoute.java": "class DynamicRoute { @GetMapping(PREFIX) void list() {} }\n",
+    })
+    board, runner = run_pipeline(cfg, folder / "shop.sqlite")
     assert [r for r in runner.report if r["status"] != "done" or r["rejected"]] == []
     return cfg, board, runner
 
@@ -84,10 +89,11 @@ def test_light_steps_keep_the_events_on_the_module_graph(analysed, tmp_path, mon
     named = {i for c in board.notes("drift.changepoint") for i in c.payload["items"]}
     on_board = [n for n in board.notes("drift.item") if n.frame in steps]
     kept = {n["id"] for n in notes("drift.item") if n["frame"] in steps}
-    types = {"new_usage", "edge_removed", "cycle_added", "cycle_removed"}
+    types = {"new_usage", "edge_removed", "cycle_added", "cycle_removed", "cycle_merged", "cycle_split",
+             "api_path_unresolved"}
     events = {n.id for n in on_board if n.payload["type"] in types}
     assert events and kept == events | (named & {n.id for n in on_board})
-    # The shop history need not exhibit every type in a light step. Exercise all four rules.
+    # The shop history need not exhibit every retained type in a light step.
     rules = export.Rules(board, analysed[2].frames)
     for kind in types:
         assert rules.starts(replace(on_board[0], payload={**on_board[0].payload, "type": kind}))
@@ -110,13 +116,16 @@ def test_a_key_pair_keeps_the_largest_items_per_type_and_what_a_verdict_names(an
     assert len(judged) == 2 and kept == set(largest.values()) | (judged | named) & {n.id for n in on_board}
     assert len(kept) < len(on_board)
     assert manifest["not_exported"]["drift.item"]["by_frame"]["t0..head"] == len(on_board) - len(kept)
+    coverage = {item.id for item in on_board if item.payload["type"] == "api_path_unresolved"}
+    assert coverage and coverage <= kept
     all_pairs = {**frames(analysed, False, "pair"), **frames(analysed, True, "pair")}
+    differences = [item for item in board.notes("drift.item") if item.payload["type"] != "api_path_unresolved"]
     for field, payload_key in (("drift_totals", "type"), ("drift_directions", "direction")):
         expected = {frame: Counter() for frame in all_pairs}
-        for item in board.notes("drift.item"):
+        for item in differences:
             expected[item.frame][item.payload[payload_key]] += 1
         assert manifest[field] == expected
-        assert sum(manifest[field][pair].values()) > len(kept)
+        assert sum(manifest[field][pair].values()) > len(kept - coverage)
 
 
 def test_an_earlier_key_snapshot_keeps_the_ranking_and_the_detail_of_the_findings_shown(analysed, tmp_path, monkeypatch):
