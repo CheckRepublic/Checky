@@ -38,3 +38,4 @@ next-env.d.ts
 # lock file of the export
 results/.index.lock
 results/.*.export.lock
+dashboard/triage.json

@@ -54,6 +54,7 @@ ENV NODE_ENV=production \
     CHECKY_RESULTS_DIR=/data/results \
     CHECKY_USAGE_LOG=/data/llm-usage.jsonl \
     CHECKY_AUTH_STATE=/data/auth-state.json \
+    CHECKY_TRIAGE_FILE=/data/triage.json \
     CHECKY_ENV_FILE=/nonexistent \
     CHECKY_AUTH=on \
     CHECKY_REUSE_SAVED_ONLY=1
