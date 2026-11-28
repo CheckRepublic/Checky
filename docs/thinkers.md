@@ -68,6 +68,22 @@ the 300 files with the highest hotspot value plus every file of a ranked hotspot
 months, complexity, hotspot rank, touched by a change of the span). No sentence is built from them.
 `briefing.today` does not send them to its model, and their numbers are not numbers its text may state.
 
+`verdict.balance` is a pair thinker without a model too (`docs/adr/0272`). It answers "is the project better
+than before?" for one pair only: the key pair that spans the cutoff and ends at the newest snapshot. Every
+other pair gets a fingerprint of `False`. The note is a ledger of five rows, each "lower is better": rule
+violations, hotspots without a test and duplicated lines per 1,000 lines of code, the share of modules inside a
+cycle, and the median files per change before and after the cutoff. Dividing by the lines of the same
+snapshot keeps growth from reading as decay. Rule violations come from `rule.check`, never from findings,
+because findings are capped. A count of findings at the cap is a lower bound (`at_least`), and the row keeps
+its status only when that bound sits on the worse side. A row whose source one snapshot lacks is
+`not_measured` with a reason, and the log names it. So is the median when a period has fewer than
+`verdict.min_changes` merged changes. A worse row carries the `drift.verdict` notes of its drift items. These
+verdicts are the only part a model wrote: `classify.drift` asked the decision model, and `intended` means the
+model read in a change that the difference was wanted. `worse_with_decision` is the number of worse rows with
+at least one verdict `intended`. Every count, status and the headline are deterministic. The headline is a
+count of rows, and the band of "unchanged" is `verdict.same_band` in `config/ranking.yaml`. The sources are the
+repo metrics and then one note of each row in turn up to 50, so every measured row keeps a trace in the export.
+
 ## Run context
 
 | Call | Meaning |

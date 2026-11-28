@@ -1,10 +1,11 @@
-"""Kinds of build stage 5: AI markers, the comparison of marked and unmarked changes, topics, the briefing of the day."""
+"""Kinds of build stage 5: AI markers, the comparison of marked and unmarked changes, topics, the balance against
+the time before the cutoff, the briefing of the day."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from pydantic import Field
+from pydantic import ConfigDict, Field
 
 from checky.kinds import KindSpec, Payload, register
 
@@ -120,6 +121,84 @@ register(
     KindSpec(
         "news.facts", (3,), "state", NewsFacts, 5,
         "The measured facts between a comparison snapshot and the newest one: key figures and candidates.",
+    )
+)
+
+
+class _Aliased(Payload):
+    """"from" is a Python keyword: the field is named from_ and the payload carries it as "from"."""
+
+    model_config = ConfigDict(extra="allow", serialize_by_alias=True, validate_by_name=True, validate_by_alias=True)
+
+
+class BalanceEnd(Payload):
+    label: str
+    commit: str
+    date: str  # YYYY-MM-DD
+
+
+class BalanceSide(Payload):
+    count: int | float | None = None  # the raw figure: violations, findings, lines, modules in a cycle, the median
+    value: int | float | None = None  # the figure that is compared, rounded to 6 decimals
+    at_least: bool = False  # the count hit the finding cap, so it is a lower bound
+
+
+class BalanceVerdict(Payload):
+    note: str  # id of the drift.verdict note
+    drift_item: str
+    title: str
+    verdict: str  # intended | incidental | against_goal | goal_unknown
+
+
+class BalanceRow(_Aliased):
+    id: str  # rule_violations | untested_hotspots | duplicated_lines | modules_in_cycle | files_per_change
+    label: str
+    basis: str  # per_kloc | share | raw
+    good: str = "lower"
+    from_: BalanceSide = Field(alias="from")
+    to: BalanceSide
+    status: str  # better | same | worse | not_comparable | not_measured
+    reason: str = ""  # one plain sentence when the status is not_comparable or not_measured
+    detector: str | None = None
+    verdicts: list[BalanceVerdict] = Field(default_factory=list)
+
+
+class VerdictBalance(_Aliased):
+    """Is the project better than before? A ledger of a few measures between the snapshot before the cutoff and
+    the newest snapshot. Every count, status and the headline are deterministic; the headline is a count of rows.
+    Only the attached verdicts come from a model: classify.drift wrote them with the decision model.
+
+    One note, in the frame of the key pair that spans the cutoff and ends at the newest snapshot.
+    rows: in a fixed order, each with a fixed good direction (lower). basis "per_kloc" is the count per 1,000
+    lines of code of the same snapshot, so growth does not count as decay; "share" is a share 0..1 of the
+    modules; "raw" is the figure itself (the median files per change, of the changes merged before the cutoff
+    against those merged from the cutoff on; not_measured when either period has fewer than
+    ``verdict.min_changes`` changes). A side that could not be measured has count and value null.
+    status: same when the relative change of the value lies within ``same_band``, or both are zero; worse from
+    zero to non-zero; else better or worse by the direction. A count at the finding cap is a lower bound
+    (``at_least``): the status stands only when that side is the worse one, else the row is not_comparable.
+    verdicts: only on a worse row, at most 5 drift.verdict notes of the pair whose drift item belongs to the
+    measure, largest item first. A verdict "intended" means the decision model read in a change or its pull
+    request that the difference was wanted; it is no recorded decision of the team. worse_with_decision: the
+    number of worse rows with at least one verdict "intended".
+    verdict: better | worse | mixed | unchanged | not_measured, a fixed function of counts.
+    """
+
+    from_: BalanceEnd = Field(alias="from")
+    to: BalanceEnd
+    cutoff: str
+    loc: dict[str, int | float | None] = Field(default_factory=dict)  # {"from", "to"}: repo.loc at the two snapshots
+    same_band: float
+    verdict: str
+    counts: dict[str, int] = Field(default_factory=dict)  # better, same, worse, not_comparable, not_measured
+    worse_with_decision: int = 0
+    rows: list[BalanceRow] = Field(default_factory=list)
+
+
+register(
+    KindSpec(
+        "verdict.balance", (3,), "state", VerdictBalance, 5,
+        "Better or worse than before the cutoff: a few measures per size of the code, counted.",
     )
 )
 

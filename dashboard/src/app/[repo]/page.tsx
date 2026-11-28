@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { BriefingToday } from "@/components/briefing/BriefingToday";
+import { VerdictLedger } from "@/components/briefing/VerdictLedger";
 import { NoteLink } from "@/components/NoteLink";
 import { RepoOverview } from "@/components/RepoOverview";
 import { Segmented } from "@/components/Segmented";
@@ -58,6 +59,7 @@ export default async function RepoPage(props: PageProps<"/[repo]">) {
           <p className="text-sm text-muted-foreground">No briefing of the day was written for this comparison. Below is the briefing of the newest snapshot.</p>
         </div>
       ) : null}
+      <VerdictLedger repo={repo} />
       <Briefing repo={repo} persona={persona} note={briefing.note} module={firstParam(searchParams.module)} />
       <RepoOverview repo={repo} embedded />
       {/* The source of the briefing, kept out of the headline but one click away. */}

@@ -2,6 +2,44 @@
  "kind": "drift.verdict",
  "notes": [
   {
+   "confidence": 0.68,
+   "finding_key": null,
+   "frame": "pair:9b8c7d6e5f4a..4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_01bba2adc8c7a242",
+   "kind": "drift.verdict",
+   "level": 3,
+   "locator": null,
+   "payload": {
+    "against_derived_adr": false,
+    "basis": [
+     "n_dd7e467291f458ec"
+    ],
+    "confidence": 0.68,
+    "drift_item": "n_45c0c709b20d2919",
+    "model": "llm-large",
+    "verdict": "intended"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    },
+    {
+     "ref": "lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "The cycle between exam and lecture is intended: pull request #412 adds the exam hook to lecture on purpose",
+   "thinker": "classify.drift",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
    "confidence": 0.74,
    "finding_key": null,
    "frame": "pair:9b8c7d6e5f4a..4f2a9c1e7b3d",
