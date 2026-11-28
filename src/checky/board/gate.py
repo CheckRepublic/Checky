@@ -28,9 +28,12 @@ _TICK = re.compile(r"`([^`\n]*)`")  # every pair of back-ticks, so a short name 
 # Code citations in plain prose: a file with a line, a file path, and names that only code has
 # The file name may have several dots ("ghost.component.ts") and a long ending ("application.properties").
 # A file with a line may name a range: "Scheduler.java:10-90".
-_FILE_LINE = re.compile(r"(?<![\w/.-])((?:[\w.-]+/)*[\w-]+(?:\.[\w-]+)*\.[A-Za-z][A-Za-z0-9]{0,11}):(\d+)(?:\s*-\s*(\d+))?\b")
-# The same as a link writes it: "Scheduler.java#L10" and "Scheduler.java#L10-L90"
-_FILE_ANCHOR = re.compile(r"(?<![\w/.-])((?:[\w.-]+/)*[\w-]+(?:\.[\w-]+)*\.[A-Za-z][A-Za-z0-9]{0,11})#L(\d+)(?:\s*-\s*L?(\d+))?\b")
+_FILE_LINE = re.compile(
+    r"(?<![\w/.-])((?:[\w.-]+/)*[\w-]+(?:\.[\w-]+)*\.[A-Za-z][A-Za-z0-9]{0,11}):(\d+)(?:\s*[-–—]\s*(\d+))?\b")
+# The same as a link writes it: "Scheduler.java#L10" and "Scheduler.java#L10-L90", also at the end of a
+# whole address ("https://github.com/o/r/blob/<commit>/src/Scheduler.java#L10-L90")
+_FILE_ANCHOR = re.compile(
+    r"((?:[\w.@~+-]+/)*[\w-]+(?:\.[\w-]+)*\.[A-Za-z][A-Za-z0-9]{0,11})#L(\d+)(?:\s*[-–—]\s*L?(\d+))?\b")
 _PATH = re.compile(r"(?<![\w/.-])((?:[\w.-]+/)+[\w-]+(?:\.[\w-]+)*\.[A-Za-z][A-Za-z0-9]{0,11})\b")
 # A file name without a folder, for the endings that are no product names ("Node.js" and "README.md" are left out)
 _FILE_NAME = re.compile(r"(?<![\w/.-])([A-Za-z_][\w-]*(?:\.[\w-]+)*\.(?:java|kt|scala|ts|tsx|py|go|rb|cs|cpp|xml|ya?ml|gradle"
@@ -162,24 +165,25 @@ def _named_pull_requests(text: str) -> list[tuple[int, int]]:
     """Position and value of every number that a label calls a pull request.
 
     "PR #12", "pr 12", "PR #1 and #2" and every number of "PRs 12, 13 and 14". A number without "#" goes on the
-    list only after a plural label, and after a comma only when no counted thing follows it: in
-    "PR #13013, 2 modules changed" and "PRs #12 and #13, 2 of them large" the 2 is a count.
+    list only after a plural label, and only when no word follows it: in "PR #13013, 2 modules changed",
+    "PRs #12 and #13, 2 of them large" and "PRs #12, #13, and 2 commits" the 2 is a count.
     """
     found: list[tuple[int, int]] = []
     for label in _PR_LABEL.finditer(text):
-        plural, position, separator = label.group(1).lower().endswith("s"), label.end(), ""
+        plural, position = label.group(1).lower().endswith("s"), label.end()
         while item := _LIST_ITEM.match(text, position):
             if found and position != label.end() and not item.group(1):
-                # a word follows, and it does not go on with the list ("and #13")
+                # a word follows, and it does not go on with the list ("and #13"): the number counts
+                # something, as in "PRs #12, #13, and 2 commits"
                 counted = re.match(r"\s+(?!(?:and|or)\s+#?\d)[A-Za-z]", text[item.end():]) is not None
-                if not plural or (separator == "," and counted):
+                if not plural or counted:
                     break
             found.append((item.start(2), int(item.group(2))))
             position = item.end()
             more = _LIST_SEP.match(text, position)
             if not more:
                 break
-            separator, position = re.sub(r"\s+", " ", more.group(1).lower()), more.end()
+            position = more.end()
     return found
 
 
@@ -222,9 +226,11 @@ def check_code_mentions(texts: list[str], pack: Any, names: bool = True) -> str 
     for text in texts:
         for path, line, last in [*_FILE_LINE.findall(text), *_FILE_ANCHOR.findall(text)]:
             first, final = int(line), int(last or line)
-            # one place of the pack must show the whole range, from the first to the last cited line
-            covered = any(start <= first and final <= end for known, places in refs.spans.items()
-                          if known == path or known.endswith("/" + path) for start, end in places)
+            # one place of the pack must show the whole range, from the first to the last cited line. A range
+            # that runs backwards names no lines. The cited path may be longer than the known one (an address).
+            covered = first <= final and any(
+                start <= first and final <= end for known, places in refs.spans.items()
+                if known == path or known.endswith("/" + path) or path.endswith("/" + known) for start, end in places)
             if not covered:
                 cited = f"{path}:{line}" + (f"-{last}" if last else "")
                 return f"cites {cited}, and no note of the evidence pack shows " + ("these lines" if last else "that line")
@@ -256,10 +262,13 @@ def check_model_text(texts: list[str], haystack: str) -> str | None:
 
 
 def _tree_texts(value: Any) -> list[str]:
-    """Every string under the key "text" or "title" in a tree of blocks."""
+    """Every string under the key "text" or "title" in a tree of blocks. The query of a block is no visible
+    text: a filter such as where.text = "What changed in PR #42?" selects notes and states nothing."""
     found: list[str] = []
     if isinstance(value, dict):
         for key, inner in value.items():
+            if key == "query":
+                continue
             if key in ("text", "title") and isinstance(inner, str):
                 found.append(inner)
             else:

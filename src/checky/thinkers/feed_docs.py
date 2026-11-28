@@ -39,7 +39,7 @@ _PEEK = re.compile(r'^\s*["\']?(openapi|swagger)["\']?\s*:', re.MULTILINE)
 
 class FeedDocs(Thinker):
     id = "feed.docs"
-    version = "1.3.1"
+    version = "1.3.2"
     type = "feeder"
     level = 0
     stage = 3
@@ -168,7 +168,7 @@ def parse_decision(text: str, stem: str) -> dict[str, str | None]:
         name = _section_name(heading)
         if name and name not in named:
             named[name] = "\n".join(lines).strip()
-    status_text = str(meta.get("status") or "") or _first_line(named.get("status", "")) or _find(_STATUS_LINE, preamble)
+    status_text = str(meta.get("status") or "") or _status_line(named.get("status", "")) or _find(_STATUS_LINE, preamble)
     date_text = str(meta.get("date") or "") or _find(_DATE_LINE, preamble) or _first_line(named.get("date", ""))
     context, decision, consequences = (named.get(k, "") for k in ("context", "decision", "consequences"))
     if not (context or decision):  # a free-form note: the first paragraphs stand in
@@ -222,6 +222,13 @@ def _section_name(heading: str) -> str | None:
     if low.startswith("consequences"):
         return "consequences"
     return None
+
+
+def _status_line(text: str) -> str:
+    """The line of a status section that states the status. A section that lists the choices as tasks
+    ("- [ ] Accepted", "- [x] Rejected") states the checked one. Else it is the first line."""
+    checked = [line.strip() for line in text.splitlines() if re.match(r"\s*(?:(?:[-+*]|\d+[.)])\s+)?\[[xX]\]\s+", line)]
+    return checked[0] if checked else _first_line(text)
 
 
 def _first_line(text: str) -> str:
