@@ -197,7 +197,7 @@ One rule for every model thinker, when a call does not give an answer:
   It is tried again at the next invocation too.
 - A stop by a signal (SIGTERM, Ctrl+C) ends the run like `ModelUnavailable`: what a model thinker emitted and kept
   is submitted and the run is `partial`. A deterministic thinker's run is `skipped`. Then the process stops
-  (docs/adr/0306).
+  (docs/adr/0307).
 
 A thinker that can write a part of its output without a model writes that part first. In mode `off` the first
 model call then ends the run, and the part without a model is on the board (status `partial`, with the reason

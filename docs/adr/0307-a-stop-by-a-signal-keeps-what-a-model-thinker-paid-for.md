@@ -1,4 +1,4 @@
-# 0306. A stop by a signal keeps what a model thinker paid for
+# 0307. A stop by a signal keeps what a model thinker paid for
 
 ## Status
 
