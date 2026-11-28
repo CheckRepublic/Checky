@@ -16,7 +16,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from checky import kinds as kind_registry
-from checky.board.gate import WriteGate
+from checky.board.gate import MODEL_TYPES, WriteGate
 from checky.board.model import Frame, Note, content_hash
 from checky.board.store import Board
 from checky.config import RepoConfig, load_ranking
@@ -252,7 +252,8 @@ class Runner:
                          board=self.board, gate=self.gate, gateway=self.gateway, inputs=inputs,
                          settings=self.settings, log=self.log)
         input_ids = sorted(n.id for notes in inputs.values() for n in notes)
-        models = self.gateway.identity() if thinker.type in ("llm", "decision_model") else None
+        # the mode and the models this thinker would get: another model for another thinker is no new input
+        models = self.gateway.identity_for(thinker.id) if thinker.type in MODEL_TYPES else None
         input_hash = content_hash(
             {"thinker": thinker.id, "version": thinker.version, "frame": frame.key, "inputs": input_ids,
              "fingerprint": thinker.fingerprint(ctx), "models": models}, 32)
@@ -275,26 +276,33 @@ class Runner:
         status, error = "done", None
         try:
             thinker.run(ctx)
-        except ModelUnavailable as err:
-            status, error = "skipped", str(err)
-        except BudgetExceeded as err:
-            error = f"stopped early: {err}"  # what was produced so far still counts
+        except (ModelUnavailable, BudgetExceeded) as err:
+            # The models stopped the run. What the thinker emitted and kept before that still counts:
+            # the run is partial. A run that got nowhere is skipped, and the earlier output stays.
+            produced = bool(ctx.notes or ctx.kept or ctx.relations)
+            status = "partial" if produced else "skipped"
+            error = f"stopped early: {err}" if produced or isinstance(err, BudgetExceeded) else str(err)
         except Exception as err:  # a failing thinker must not stop the others
             status, error = "failed", f"{type(err).__name__}: {err}\n{traceback.format_exc(limit=6)}"
         accepted: list[Note] = []
         rejected = list(ctx.rejected)
-        if status == "done":
+        shown = status in ("done", "partial")
+        if shown:
             result = self.gate.submit(run_id=run_id, thinker_id=thinker.id, thinker_type=thinker.type,
                                       thinker_level=thinker.level, frame_key=frame.key, recorded_at=started,
                                       notes=ctx.notes, relations=ctx.relations, packs=ctx.packs)
             accepted, rejected = result.accepted, rejected + result.rejected
-        if status == "done" and ctx.kept:
+        if shown and ctx.kept:
             self.board.carry_relations(sorted(ctx.kept), thinker.id, frame.key, run_id)
+        if status == "done" and rejected and thinker.type in MODEL_TYPES:
+            # A refused answer or note is missing from the output. The input set is not processed:
+            # the next invocation runs the thinker again, and it asks only for what is missing.
+            status = "partial"
         self.board.finish_run(
             run_id, status=status, finished_at=now_iso(), input_tokens=ctx.input_tokens,
             output_tokens=ctx.output_tokens, cost_usd=round(ctx.cost_usd, 6),
             model=",".join(sorted(ctx.models_used)) or None,
-            output_ids=sorted({n.id for n in accepted} | (set(ctx.kept) if status == "done" else set())),
+            output_ids=sorted({n.id for n in accepted} | (set(ctx.kept) if shown else set())),
             rejected=[r.to_json() for r in rejected], error=error)
         line = {"thinker": thinker.id, "frame": frame.label, "status": status, "notes": len(accepted) + len(ctx.kept),
                 "rejected": len(rejected), "seconds": round(time.monotonic() - t0, 2),
