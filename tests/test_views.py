@@ -640,6 +640,33 @@ def test_the_lookalikes_of_the_second_review():
     assert check_text("Its commits rose from 1 to 8 and its hotspot value rose from 0.186 to 0.946.", [hot]) is None
 
 
+def test_the_lookalikes_of_the_third_review():
+    """docs/adr/0245: the claim names the metric, the modules and the direction of a dependency first."""
+    def drift(summary, measures, module=None):
+        subj = [subject("module", module)] if module else [subject("repo", "shop")]
+        return Note(kind="drift.item", summary=summary, subject=subj, valid_from="2025-01-02T00:00:00Z",
+                    payload={"measures": measures, **({"type": "edge_removed"} if "src" in measures else {})})
+
+    removed = drift("client-exercise stopped using client-shared: 199 references before, none now.",
+                    {"src": "client-exercise", "dst": "client-shared", "weight_before": 199}, "client-exercise")
+    assert check_text("References from client-exercise to client-shared fell from 199 to 0.", [removed]) is None
+    assert check_text("References from client-shared to client-exercise fell from 199 to 0.", [removed]) is not None
+    module_cycles = drift("Module cycles rose from 10 to 24.", {"metric": "repo.cycle_count", "before": 10, "after": 24,
+                                                                "delta": 14})
+    assert check_text("File cycles rose from 10 to 24.", [module_cycles]) is not None
+    fan_in = drift("Fan-in of client-exercise rose from 10 to 24.",
+                   {"metric": "module.fan_in", "before": 10, "after": 24, "delta": 14}, "client-exercise")
+    for words in ("Fan-in of client-shared rose by 14.", "Fan-in of lecture rose by 14."):
+        assert check_text(words, [fan_in]) is not None, words
+    refs = Note(kind="metric.value", summary="References between modules at head.", subject=[subject("repo", "shop")],
+                valid_from="2025-01-02T00:00:00Z",
+                payload={"metric": "repo.cross_module_refs", "scope": "repo", "value": 23, "unit": "references"})
+    assert check_text("There were 23 cross-module imports.", [refs]) is not None
+    runs = Note(kind="metric.value", summary="The job ran 22 times a day.", subject=[subject("repo", "shop")],
+                valid_from="2025-01-02T00:00:00Z", payload={})
+    assert check_text("The module was 22 times as unstable as before.", [runs]) is not None
+
+
 def test_a_query_value_that_no_note_has_is_refused(shop_config, board):
     run_stubs(shop_config, board)
     table = {"component": "Table", "query": {"kind": "metric.value", "where": {"metric": "module.hotspots"}},

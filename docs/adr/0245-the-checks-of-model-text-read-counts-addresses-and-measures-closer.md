@@ -45,8 +45,10 @@ View texts (`views.py`):
   module"), a count before the end of a clause, a word of frequency, an adverb, or a period ("a day", "the
   previous day", "recently"), and "times" before any other word. So "44.9x" matches "44.9 times the median", and
   "22 times as many" or "22x as often" does not match "22 times" or "22 times a day".
-- **A change is bound to its metric.** A note that names its metric binds its changes to that metric and its
-  subjects. Each metric of Checky has the words that name it (`_METRIC_WORDS`: "fan-in", "module edges" or
+- **A change is bound to its metric.** The claim is read first: the metric of Checky it names, the modules it
+  names (also with a hyphen, or after "of"), and the direction of a dependency ("from client-a to client-b").
+  Only changes of that metric, of notes about those modules and in that direction count; the change of another
+  metric never does. A note that names its metric binds its changes to that metric and its subjects. Each metric of Checky has the words that name it (`_METRIC_WORDS`: "fan-in", "module edges" or
   "dependencies", "lines of code" or "code" ...), so fan-in does not vouch for fan-out. Of several metrics the one
   named last before the first preposition wins: "module edges" are edges, "references between modules" are
   references. A change that a sentence states without a metric belongs to the clause that shares most words
@@ -91,6 +93,8 @@ price of a rule that refuses true texts otherwise:
 - "Dependencies" is a word for edges: "client-account has 12 dependencies on other modules" is refused for a
   fan-out of 12 modules, and "its dependency count rose 83%" names no metric. The reason tells the model what
   the notes say, and it is asked once more.
+- References are not imports: "dropped all 199 imports" is refused for "199 references". A count of references
+  also holds references that the import resolution only guessed, so it does not state a number of imports.
 
 ## Alternatives rejected
 

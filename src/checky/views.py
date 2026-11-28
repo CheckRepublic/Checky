@@ -9,6 +9,7 @@ docs/views.md is the reference. The dashboard implements the same queries in Typ
 
 from __future__ import annotations
 
+import dataclasses
 import functools
 import inspect
 import re
@@ -99,7 +100,7 @@ def _times_unit(text: str, end: int) -> str | None:
     following = [w.lower().removesuffix("'s") for w in found.group(1).split()]
     if not following or following[0] in _FREQUENCY:
         return ""
-    if following[0] == "as" and not (following[1:2] and following[1] in _AS_COMPARE):
+    if following[0] == "as" and not (following[1:2] and following[1] in _AS_COMPARE) and "as" not in following[2:3]:
         return ""  # "22 times as the queue grew": "as" starts a clause of time
     if following[0] in _COMPARE:
         # "a day", "the previous day": a period right after the article, or after a word that points at one
@@ -210,6 +211,7 @@ class _Change:
     words: frozenset[str]
     pair: tuple[float, str, float, str] | None = None
     keyed: bool = False  # a pair under keys that name its measurement ("commits_before")
+    edge: tuple[str, str] | None = None  # the dependency a drift item measures, from src to dst
 
 
 def _decimals(text: str, start: int) -> tuple[int, int]:
@@ -264,11 +266,12 @@ def _changes(notes: Iterable[Note]) -> list[_Change]:
     sentence to the words of that sentence."""
     found: list[_Change] = []
     for note in notes:
+        first = len(found)
         text = note_text(note)
         measures = note.payload.get("measures") if isinstance(note.payload.get("measures"), dict) else {}
         metric = note.payload.get("metric") or measures.get("metric")
         groups = _metric_groups(metric) if isinstance(metric, str) and metric else ()
-        subjects = frozenset(str(s.get("ref", "")).lower() for s in note.subject if s.get("type") != "repo")
+        subjects = frozenset(str(s.get("ref", "")).lower() for s in note.subject)
         unit = _unit(str(note.payload.get("unit") or ""), attached=False)
         # a dependency that a drift item adds or removes has no value on the other side: it is 0 there
         edge = {"edge_removed": ("weight_before", "weight_after"), "new_usage": ("weight_after", "weight_before")}
@@ -294,6 +297,9 @@ def _changes(notes: Iterable[Note]) -> list[_Change]:
                     found.append(_Change(b - a if ua == ub else float("nan"), ua, groups, subjects, words, (a, ua, b, ub)))
         for value in _DELTA.findall(text):
             found.append(_Change(float(value), "", groups, subjects, frozenset(_words(text))))
+        if isinstance(measures.get("src"), str) and isinstance(measures.get("dst"), str):
+            edge = (measures["src"].lower(), measures["dst"].lower())
+            found[first:] = [dataclasses.replace(c, edge=edge) for c in found[first:]]
     return found
 
 
@@ -316,35 +322,77 @@ def _measure(text: str, start: int, end: int, noun_form: bool) -> tuple[set[str]
     return {t for t in tokens if t not in _STOP and len(t) > 1}, tokens, head, clause.lower()
 
 
+def _scope(clause: str, modules: set[str]) -> list[str]:
+    """The modules and other units a clause names: the names of modules of the notes, as whole names, every
+    name with a hyphen ("client-shared"), and the word after "of" that names no measure ("Fan-in of lecture"), in
+    the order they stand. Frame labels ("pre-13013", "2026-04") are no names."""
+    text = re.sub(r"\b[\w]+-\d[\w.-]*|\b\d[\w.:-]*", " ", clause)
+    text = re.sub(r"\bfan[-_ ](in|out)\b", r"fan\1", text)
+    found: list[tuple[int, str]] = []
+    for module in modules:
+        for hit in re.finditer(rf"(?<![\w-]){re.escape(module)}(?![\w-])", text):
+            found.append((hit.start(), module))
+    for hit in re.finditer(r"(?<![\w-])([a-z][a-z0-9]*(?:-[a-z0-9]+)+)(?![\w-])", text):
+        found.append((hit.start(), hit.group(1)))
+    for hit in re.finditer(r"\bof\s+(?:the\s+)?([a-z][\w-]*)", text):
+        word = hit.group(1)
+        if _stem(word) not in _STOP and not any(_stem(word) in group for groups in _METRIC_WORDS.values()
+                                                for group in groups) and _stem(word) not in _GENERIC_SCOPE:
+            found.append((hit.start(1), word))
+    return list(dict.fromkeys(name for _, name in sorted(found)))
+
+
+# Words that say where without naming a unit: "module edges", "production code"
+_GENERIC_SCOPE = frozenset(("module", "repo", "repository", "code", "production", "project", "system", "app",
+                            "application", "whole", "codebase", "file", "line", "class", "package"))
+
+
+def _claimed_metric(tokens: list[str], head: int, words: set[str]) -> str | None:
+    """The metric of Checky a clause names, if any: of the metrics whose word sets all have a word of the clause,
+    the one whose word stands last in the head part, then the one with more word sets ("File cycles" is
+    file_cycle_count, not cycle_count; "Module edges" is module_edges, not modules)."""
+    def rank(groups: tuple[frozenset[str], ...]) -> tuple[int, int]:
+        hits = [i for i, t in enumerate(tokens) if any(t in group for group in groups)]
+        return max((i + (len(tokens) if i < head else 0) for i in hits), default=-1), len(groups)
+
+    named = [(rank(groups), name) for name, groups in _METRIC_WORDS.items() if all(group & words for group in groups)]
+    # "outgoing dependencies" are the fan-out of a module, not the module edges of the repository
+    fan = [entry for entry in named if entry[1] in ("fan_in", "fan_out")]
+    return max(fan or named)[1] if named else None
+
+
 def _bound(changes: list[_Change], measure: tuple[set[str], list[str], int, str],
            modules: set[str]) -> list[_Change] | None:
     """The changes of the measure a clause names.
 
-    The modules a clause names, as whole names ("client-shared"), must be subjects of the note. A change of a
-    metric belongs to the clause when every word set of the metric has a word of the clause. Of several metrics
-    the one whose word stands last in the head part of the clause wins ("Module edges": edges, not modules;
-    "References between modules": references), then the one with more word sets ("File cycles": file cycles,
-    not module cycles). A change without a metric belongs to the clause whose words its measurement shares
-    most. All changes for a clause that names nothing ("It rose by 14"); None when it names a measure that no
-    note records a change of."""
+    The clause names a metric of Checky ("File cycles", "Fan-in"): only the changes of that metric count. It
+    names modules or a dependency ("client-shared", "Fan-in of lecture", "from client-a to client-b"): only the
+    changes of notes about them count, a dependency in its direction. A change without a metric belongs to the
+    clause whose words its measurement shares most. All changes for a clause that names nothing ("It rose by
+    14"); None when it names a measure that no note records a change of."""
     words, tokens, head, clause = measure
     if not words:
         return changes
-    scope = {m for m in modules if re.search(rf"(?<![\w-]){re.escape(m)}(?![\w-])", clause)}
+    scope = _scope(clause, modules)
     named = words - {w for m in scope for w in _words(m)} or words
 
-    def rank(change: _Change) -> tuple[int, int]:
-        hits = [i for i, t in enumerate(tokens) if any(t in group for group in change.metric)]
-        return max((i + (len(tokens) if i < head else 0) for i in hits), default=-1), len(change.metric)
+    def about(change: _Change) -> bool:
+        if change.edge and change.edge[0] in scope and change.edge[1] in scope:
+            return scope.index(change.edge[0]) < scope.index(change.edge[1])
+        return all(name in change.subjects or (change.edge and name in change.edge)
+                   or (not change.edge and _words(name) <= change.words) for name in scope)
 
-    matching = [c for c in changes if c.metric and all(group & named for group in c.metric) and scope <= c.subjects]
-    if matching:
-        best = max(rank(c) for c in matching)
-        return [c for c in matching if rank(c) == best]
-    keyed = [c for c in changes if c.keyed and c.words and c.words <= named and scope <= c.subjects]
+    metric = _claimed_metric(tokens, head, named)
+    if metric is not None:
+        groups = _METRIC_WORDS[metric]
+        found = [c for c in changes if c.metric == groups and about(c)]
+        if found:
+            return found
+        changes = [c for c in changes if not c.metric]  # the change of another metric never vouches for it
+    keyed = [c for c in changes if c.keyed and c.words and c.words <= named and about(c)]
     if keyed:
         return keyed  # "its commits rose from 1 to 8": the pair under "commits_before" and "commits_after"
-    scores = [len(named & c.words) if not c.metric and scope <= c.subjects else 0 for c in changes]
+    scores = [len(named & c.words) if about(c) else 0 for c in changes]
     top = max(scores, default=0)
     return [c for c, score in zip(changes, scores, strict=True) if score == top] if top else None
 
@@ -681,7 +729,7 @@ def _walk_ids(blocks: Any) -> Iterator[str]:
 
 # Counted things that a number in a text may name: "23 files" (docs/adr/0245). The singular is the same thing.
 _NOUNS = frozenset(_stem(w) for w in _COUNTED if w not in ("others", "times", "days", "weeks", "months", "years")) | {"pr"}
-_SAME_NOUN = {"dependency": "edge", "ref": "reference", "import": "reference"}
+_SAME_NOUN = {"dependency": "edge", "ref": "reference"}
 _NOT_NOUN = frozenset(("and", "or", "but", "of", "in", "at", "to", "by", "from", "was", "were", "is", "are", "with"))
 # Units of measure that a payload key names at its end: "duration_seconds", "size_bytes"
 _KEY_UNITS = {"ms": "ms", "seconds": "s", "secs": "s", "minutes": "min", "hours": "h", "days": "d", "weeks": "w",
