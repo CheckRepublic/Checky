@@ -24,18 +24,109 @@ class Adr(Payload):
     date: str | None = None
     context: str = ""
     decision: str = ""
+    kind: str = ""  # derived only: structure | technology | convention | cross-cutting
+    kind_reason: str = ""  # derived only: one sentence why the decision meets that criterion
+    # derived only, measured without a model: {"moved_graph": true | false | null, "build_files": bool}.
+    # null: the cited changes were merged outside every step between snapshots, so there is no graph to compare
+    signals: dict[str, Any] = Field(default_factory=dict)
+    kind_unsure: bool = False  # the kind is "structure" and no change of the module graph was measured
+    reason: str = ""  # derived only: the reason a change states, empty when none does
+    alternatives: str = ""  # derived only: options a pull request or issue discusses
     consequences: str = ""
     sources: list[str] = Field(default_factory=list)  # note ids: PRs, changes, changepoints
+    reason_sources: list[str] = Field(default_factory=list)  # note ids: the notes that state the reason
     path: str | None = None  # documented only
+    removed_after: str | None = None  # documented only: the last snapshot that holds the file, when the head has none
     model: str = ""
+    review: dict[str, Any] | None = None  # confirmed only: {"verdict", "reviewer", "at", "comment", "note"}
+    reviewer_reason: str = ""  # confirmed only: the reason in the words of the reviewer, next to ``reason``
+    reviewer_alternatives: str = ""
 
 
 register(
     KindSpec(
         "adr", (0, 3), "decision", Adr, 3, "An architecture decision, documented or derived.",
-        text_fields=("title", "context", "decision", "consequences"), citation_fields=("sources",),
+        text_fields=("title", "kind_reason", "context", "decision", "reason", "alternatives", "consequences"),
+        citation_fields=("sources", "reason_sources"),
     )
 )
+
+
+class AdrReview(Payload):
+    """One line of the review log: what a human said about a derived decision.
+
+    draft: the decision as the reviewer saw it (title, context, decision, reason, alternatives, consequences,
+    date, sources, modules). refs: {"prs", "issues", "commits"} its sources stood for.
+    """
+
+    adr_id: str
+    verdict: str  # confirmed | corrected | rejected | withdrawn
+    reviewer: str
+    at: str  # when the verdict was given, ISO
+    comment: str = ""
+    reason: str = ""  # corrected only: the reason in the words of the reviewer
+    alternatives: str = ""  # corrected only
+    ground: str = ""  # rejected only: "not_architecture" when the reviewer says it is a feature or product decision
+    in_force: bool = False  # the last line about this decision, and not withdrawn
+    line: int = 0  # line of the log, from 1
+
+
+register(KindSpec("adr.review", (0,), "event", AdrReview, 3, "A verdict a human gave on a derived decision."))
+
+
+class AdrOccasion(Payload):
+    """One occasion adr.retro asked a model about, and what came back. It is the memory of the thinker:
+    a change a marker names is not sent to a model again, and a step with a marker is not asked again,
+    whatever the answer was, also when it held no decision.
+    """
+
+    occasion: str  # step: the time between two snapshots | batch: changes of one quarter
+    key: str  # "step:<pair frame>" or "batch:<hash of the change ids>"
+    asked_by: str  # the thinker version and the models: a marker of another version does not count
+    changes: list[str] = Field(default_factory=list)  # change ids ("pr:123") the model read
+    # change id -> architecture (a decision of the answer cites it) | feature (the model lists it as a
+    # feature or product decision) | none
+    classified: dict[str, str] = Field(default_factory=dict)
+    decisions: int = 0  # entries of the answer that passed the checks
+    adr_ids: list[str] = Field(default_factory=list)  # the decisions of the answer
+    drafts: list[str] = Field(default_factory=list)  # note ids of the drafts written from the answer
+    refused: int = 0  # entries of the answer that failed a check after one more request
+    period: str | None = None  # batch only: "2025-Q2"
+    window_from: str | None = None  # step only
+    window_to: str | None = None
+    model: str = ""
+    input_key: str = ""
+
+
+register(KindSpec("adr.occasion", (3,), "state", AdrOccasion, 3,
+                  "An occasion a model was asked about for decisions, with the number it gave.", export=False))
+
+
+class AdrCoverage(Payload):
+    """How far the record of derived decisions is, counted in changes.
+
+    periods: one entry per quarter with the same counters as the note, in order.
+    steps: the closed steps between snapshots, {"from", "to", "label_from", "label_to", "asked"}.
+    """
+
+    changes: int  # all changes of the history
+    sorted: int  # changes triage.change has sorted
+    passed_on: int = 0  # sorted as architecture or unclear, so a larger model reads them
+    read: int = 0  # changes a larger model read
+    waiting: int = 0  # passed on and not read yet: the record is not complete
+    architecture: int = 0  # changes a derived decision cites
+    feature: int = 0  # feature or product decisions: by the first sort, or by the larger model
+    none: int = 0
+    decisions: int = 0  # derived decisions on the board, drafts and confirmed ones
+    occasions: int = 0  # requests answered so far
+    not_architecture: int = 0  # drafts a human rejected as no architecture topic
+    periods: list[dict[str, Any]] = Field(default_factory=list)
+    steps: list[dict[str, Any]] = Field(default_factory=list)
+    since: str | None = None  # merge date of the first change
+
+
+register(KindSpec("adr.coverage", (3,), "state", AdrCoverage, 3,
+                  "How many changes were checked for architecture decisions, and what they were."))
 
 
 class ApiSpec(Payload):
@@ -76,6 +167,25 @@ register(
     KindSpec(
         "change", (1,), "event", Change, 3, "A change with PR, issues, commits, CI and release.",
         half_life_days=365, export=False,
+    )
+)
+
+
+class ChangeTriage(Payload):
+    """What the decision model says a change decides, from its title and the start of its pull request text."""
+
+    change: str  # id of the change note
+    change_id: str  # "pr:123" or "commit:<sha12>"
+    sort: str  # architecture | feature | none | unclear
+    confidence: float | None = None
+    model: str = ""
+    input_key: str = ""
+
+
+register(
+    KindSpec(
+        "change.triage", (2,), "state", ChangeTriage, 3, "The sort of decision a change makes, if any.",
+        export=False, reference_fields=("change",),
     )
 )
 

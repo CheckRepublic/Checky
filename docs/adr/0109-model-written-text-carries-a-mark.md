@@ -1,7 +1,7 @@
 # 0109. Model-written text carries a mark
 
 ## Status
-Accepted
+Accepted. Refined by 0234.
 
 ## Date
 2026-11-28

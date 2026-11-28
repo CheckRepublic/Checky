@@ -58,6 +58,62 @@ def test_documented_decision_preserves_timestamp_in_the_note(tmp_path):
     board.close()
 
 
+def commit_at_head(repo, *command, message):
+    subprocess.run(["git", "-C", str(repo), *command], check=True)
+    subprocess.run(["git", "-C", str(repo), "commit", "-qam", message], check=True)
+
+
+def test_a_decision_the_team_removed_is_read_from_the_last_snapshot_that_holds_it(tmp_path):
+    repo = build_fixture(tmp_path)
+    commit_at_head(repo, "rm", "-q", ADR_PATH, message="Drop the decision record")
+    cfg = RepoConfig.model_validate(fixture_config_dict(repo, tmp_path / "cache"))
+    board, runner = feed(cfg, tmp_path)
+    (adr,) = board.notes("adr")
+    t0 = next(f for f in runner.frames if f.label == "t0")
+    assert (adr.payload["adr_status"], adr.payload["removed_after"], adr.status) == ("superseded", "t0", "superseded")
+    assert adr.locator["commit"] == t0.commit and adr.payload["decision"]
+    assert adr.summary.endswith("removed from the repo between t0 and head.")
+    board.close()
+
+
+def test_a_moved_decision_file_is_no_removed_decision(tmp_path):
+    repo = build_fixture(tmp_path)
+    (repo / "docs/decisions").mkdir()
+    moved = "docs/decisions/0001-modules-talk-through-api.md"
+    commit_at_head(repo, "mv", ADR_PATH, moved, message="Move the decision records")
+    cfg = RepoConfig.model_validate(fixture_config_dict(repo, tmp_path / "cache"))
+    board, _ = feed(cfg, tmp_path)
+    (adr,) = board.notes("adr")
+    assert (adr.payload["path"], adr.payload["adr_status"], adr.payload.get("removed_after")) == (moved, "accepted", None)
+    board.close()
+
+
+def test_a_renamed_decision_file_is_no_removed_decision_and_a_removed_proposal_stays_a_proposal(tmp_path):
+    repo = build_fixture(tmp_path)
+    renamed = "docs/adr/0007-modules-talk-through-their-api-package.md"  # another number, another name
+    commit_at_head(repo, "mv", ADR_PATH, renamed, message="Renumber the decision records")
+    cfg = RepoConfig.model_validate(fixture_config_dict(repo, tmp_path / "cache"))
+    board, _ = feed(cfg, tmp_path)
+    (adr,) = board.notes("adr")
+    assert (adr.payload["path"], adr.payload["adr_status"], adr.payload.get("removed_after")) == (renamed, "accepted", None)
+    board.close()
+
+    # a proposal that was dropped never held: it stays proposed, with the snapshot that still shows it
+    other = build_fixture(tmp_path / "second")
+    path = other / ADR_PATH
+    path.write_text(path.read_text().replace("Accepted", "Proposed"))
+    commit_at_head(other, "add", "-A", message="Only a proposal")
+    proposal = subprocess.run(["git", "-C", str(other), "rev-parse", "HEAD"], check=True, capture_output=True,
+                              text=True).stdout.strip()
+    commit_at_head(other, "rm", "-q", ADR_PATH, message="Drop the proposal")
+    config = fixture_config_dict(other, tmp_path / "cache2")
+    config["snapshots"] = [{"label": "t0", "commit": proposal}, {"label": "head", "ref": "main"}]
+    board, _ = feed(RepoConfig.model_validate(config), tmp_path, "c.sqlite")
+    (adr,) = board.notes("adr")
+    assert (adr.payload["adr_status"], adr.payload["removed_after"]) == ("proposed", "t0")
+    board.close()
+
+
 @pytest.mark.parametrize("text, expected", [
     ("---\ndate: 2026-06-28T21:21:06+02:00\n---\n", "2026-06-28T19:21:06Z"),
     ("## Date\n\n**2026-06-28T19:21:06.250000Z**\n", "2026-06-28T19:21:06.250000Z"),

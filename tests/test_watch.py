@@ -141,3 +141,42 @@ def test_the_command_runs_rounds_until_it_is_stopped(own_shop, tmp_path, monkeyp
     assert fetched == ["clone", "github", "clone", "clone", "github"]
     assert result.output.count("exported to") == 1
     assert (own_shop["results"] / "shop" / "manifest.json").exists()
+
+
+def test_while_verdicts_wait_a_round_follows_them_only_after_a_new_commit(own_shop, tmp_path, monkeypatch):
+    from contextlib import closing
+
+    from checky.board.store import Board
+    from checky.commands.review import apply, record
+    from checky.reviews import waiting
+
+    monkeypatch.delenv("CHECKY_REVIEW_APPLY", raising=False)
+    monkeypatch.setenv("CHECKY_LLM_MODE", "fake")
+    cfg = own_shop["cfg"]
+    cfg.reviews = str(tmp_path / "reviews.jsonl")
+    assert round_of(own_shop) is True
+
+    def state():
+        with closing(Board(own_shop["board"], read_only=True)) as board:
+            origins = {n.payload["adr_id"]: n.payload["origin"] for n in board.notes("adr")}
+            return waiting(board)["pending"], origins
+
+    _, origins = state()
+    draft = next(i for i, origin in sorted(origins.items()) if origin == "derived")
+    with closing(Board(own_shop["board"], read_only=True)) as board:
+        assert record(cfg, board, draft, "confirmed", "Ada") is None
+    with closing(Board(own_shop["board"])) as board:
+        assert apply(cfg, board, draft, "confirmed", llm="fake", export=False)["error"] is None
+    assert state() == (1, {**origins, draft: "confirmed"})
+
+    # the repository has not moved: the round shows the verdict and leaves what stands behind decisions alone
+    lines: list[str] = []
+    round_of(own_shop, lines)
+    assert any("reviewed decisions wait" in line for line in lines)
+    assert not any(line.startswith(("classify.drift", "relate.adr", "judge.finding", "detector.rules")) for line in lines)
+    assert state()[0] == 1
+
+    # a new commit: everything runs, and nothing waits
+    commit(own_shop["repo"])
+    assert round_of(own_shop) is True
+    assert state()[0] == 0

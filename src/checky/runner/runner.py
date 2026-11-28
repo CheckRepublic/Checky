@@ -22,6 +22,7 @@ from checky.board.store import Board
 from checky.config import RepoConfig, load_ranking
 from checky.gitrepo import GitRepo
 from checky.llm.gateway import BudgetExceeded, ModelGateway, ModelUnavailable, build_gateway
+from checky.reviews import FOLLOWED, affected, read_lines
 from checky.runner.manifest import FRAME_TYPES, THINKER_TYPES, RunContext, Thinker
 
 
@@ -235,10 +236,13 @@ class Runner:
             self.board.set_meta("frames", [f.to_json() for f in self.frames])
             # A thinker that was left out because an input kind lost its writer is not live: its old output must go.
             self.board.set_meta("thinkers", sorted({t.id for t in self.order} | EXTERNAL_WRITERS))
-        elif any(t.id == "answer.agent" for t in self.active):
+        else:
+            # A command runs a thinker the last analysis did not have (answer.agent, or feed.reviews on a board
+            # that is older than it): its output is current from now on.
             recorded = self.board.get_meta("thinkers")
-            if recorded and "answer.agent" not in recorded:
-                self.board.set_meta("thinkers", [*recorded, "answer.agent"])
+            missing = sorted({t.id for t in self.active} - set(recorded or []))
+            if recorded and missing:
+                self.board.set_meta("thinkers", [*recorded, *missing])
         for _ in range(10):
             executed = 0
             for thinker in self.active:
@@ -251,8 +255,20 @@ class Runner:
             if executed == 0:
                 break
             self.changed = True
+        self._follow_reviews()
         self.git.close()
         return self.report
+
+    def _follow_reviews(self) -> None:
+        """Remember that this run took every verdict on the board into account: all thinkers behind the
+        reviews were part of it and none of them stopped early. ``checky review`` shows a verdict at once
+        and leaves the rest to such a run (docs/adr/0270)."""
+        behind = affected(self.order)
+        if not behind or not behind <= {t.id for t in self.active}:
+            return
+        if any(line["thinker"] in behind and line["status"] not in ("done", "retired") for line in self.report):
+            return
+        self.board.set_meta(FOLLOWED, read_lines(self.board))
 
     def _record_cap(self, run_id: str) -> None:
         """The cap of findings per detector that a run worked with, kept under the id of the run. The export

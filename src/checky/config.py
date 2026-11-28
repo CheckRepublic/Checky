@@ -85,6 +85,7 @@ class RepoConfig(BaseModel):
     rules: list[dict[str, Any]] = Field(default_factory=list)
     personas: list[dict[str, Any]] = Field(default_factory=list)
     questions: list[dict[str, Any]] = Field(default_factory=list)  # saved questions
+    reviews: str | None = None  # the review log, default <data dir>/reviews/<name>.jsonl
     github_cache: str | None = None  # folder with pulls.jsonl, issues.jsonl, runs.jsonl, releases.jsonl
     sarif: list[str] = Field(default_factory=list)  # SARIF files of third-party scanners
     limits: dict[str, Any] = Field(default_factory=dict)
@@ -96,6 +97,12 @@ class RepoConfig(BaseModel):
         if self.github_cache:
             return Path(_expand(self.github_cache)).expanduser()
         return data_dir() / "github-cache" / self.name
+
+    def reviews_path(self) -> Path:
+        """The log of the verdicts humans gave on derived decisions (``checky.reviews``)."""
+        if self.reviews:
+            return Path(_expand(self.reviews)).expanduser()
+        return data_dir() / "reviews" / f"{self.name}.jsonl"
 
     def limit(self, key: str, default: Any) -> Any:
         return self.limits.get(key, DEFAULT_LIMITS.get(key, default))
@@ -137,7 +144,10 @@ DEFAULT_LIMITS: dict[str, Any] = {
     "briefing_top_n": 10,
     "max_candidates_per_detector": 40,
     "cochange_max_files": 50,
-    "adr_max_changepoints": 4,
+    # tokens one run of adr.retro may use: the size of a live round. The first run over a history needs
+    # more: set CHECKY_ADR_BUDGET_TOKENS for it (docs/adr/0266)
+    "adr_budget_tokens": 400_000,
+    "adr_ask": True,  # False: adr.retro keeps what is answered and asks no new occasion (`checky review`)
 }
 
 
