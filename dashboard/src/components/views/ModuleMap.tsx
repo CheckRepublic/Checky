@@ -9,7 +9,6 @@ import { formatInt } from "@/lib/format";
 import { getModuleGraph } from "@/lib/graph";
 import { findingsHref, moduleHref } from "@/lib/links";
 
-import styles from "./ModuleMap.module.css";
 import { ModuleMapCanvas } from "./ModuleMapCanvas";
 import { ToneBadge } from "./ToneBadge";
 import { moduleFindings, toMapData } from "./mapData";
@@ -31,6 +30,8 @@ interface ModuleMapProps {
   hideTable?: boolean;
 }
 
+const MISSING = "rounded-lg border border-dashed border-border-strong px-4 py-3.5 text-sm text-muted-foreground";
+
 const TONE_TITLE = {
   red: "At least one finding of this module is among the first ten",
   warn: "Findings of lower rank",
@@ -45,7 +46,7 @@ export async function ModuleMap({ repo, snapshot, frame, highlight = [], initial
   const [manifest, graph] = await Promise.all([getManifest(repo), getModuleGraph(repo, snapshot, frame)]);
   if (!graph) {
     return (
-      <p className={styles.missing}>
+      <p className={MISSING}>
         {frame ? "The graph of the recorded snapshot is no longer in the export." : (
           <>The export holds no dependency graph{snapshot ? ` for the snapshot ${snapshot}` : ""}. The map needs a note of the kind <code>code.dependency_graph</code>.</>
         )}
@@ -54,7 +55,7 @@ export async function ModuleMap({ repo, snapshot, frame, highlight = [], initial
   }
   if (graph.modules.length === 0) {
     return (
-      <p className={styles.missing}>
+      <p className={MISSING}>
         The dependency graph <NoteLink repo={repo} id={graph.note.id} /> names no module.
       </p>
     );
@@ -65,31 +66,36 @@ export async function ModuleMap({ repo, snapshot, frame, highlight = [], initial
   const resolution = graph.note.payload.resolution;
   const rate = typeof resolution === "object" && resolution !== null ? (resolution as Record<string, unknown>).rate : undefined;
 
+  // Modules in a cycle, then modules with findings, are what a reader looks for, so they lead. The sort is
+  // stable, so inside each tier the group-and-name order of the graph stays. The canvas keeps data.nodes as is.
+  const tier = (row: MapNode) => (row.cycle !== -1 ? 0 : row.findings > 0 ? 1 : 2);
+  const tableRows = [...data.nodes].sort((a, b) => tier(a) - tier(b));
+
   const columns: Column<MapNode>[] = [
     {
       id: "module",
       header: "Module",
       cell: (row) => (
-        <AppLink href={moduleHref(repo, row.id, label)} className={styles.moduleLink}>
+        <AppLink href={moduleHref(repo, row.id, label)} className="font-mono text-[13px] text-primary hover:underline">
           {row.id}
         </AppLink>
       ),
     },
-    { id: "group", header: "Group", cell: (row) => (row.group ? row.group : <span className="faint">none</span>) },
+    { id: "group", header: "Group", cell: (row) => (row.group ? row.group : <span className="text-faint">none</span>) },
     { id: "files", header: "Files", numeric: true, cell: (row) => formatInt(row.files) },
     { id: "loc", header: "Lines", numeric: true, cell: (row) => formatInt(row.loc) },
     { id: "fanIn", header: "Used by", numeric: true, cell: (row) => row.fanIn },
     { id: "fanOut", header: "Uses", numeric: true, cell: (row) => row.fanOut },
-    { id: "cycle", header: "Cycle", nowrap: true, cell: (row) => (row.cycle === -1 ? <span className="faint">no</span> : <Chip tone="out">cycle {row.cycle + 1}</Chip>) },
+    { id: "cycle", header: "Cycle", nowrap: true, cell: (row) => (row.cycle === -1 ? <span className="text-faint">no</span> : <Chip tone="danger">cycle {row.cycle + 1}</Chip>) },
     {
       id: "findings",
       header: "Findings",
       numeric: true,
       cell: (row) =>
         row.findings === 0 ? (
-          <span className="faint">0</span>
+          <span className="text-faint">0</span>
         ) : (
-          <AppLink href={findingsHref(repo, { snapshot: label, module: row.id })} className={styles.findingCount} title={TONE_TITLE[row.tone ?? "muted"]}>
+          <AppLink href={findingsHref(repo, { snapshot: label, module: row.id })} className="no-underline" title={TONE_TITLE[row.tone ?? "muted"]}>
             <ToneBadge tone={row.tone ?? "muted"}>{row.findings}</ToneBadge>
           </AppLink>
         ),
@@ -97,26 +103,31 @@ export async function ModuleMap({ repo, snapshot, frame, highlight = [], initial
   ];
 
   return (
-    <div className={styles.root}>
-      <Suspense fallback={<p className={styles.missing}>Loading the map</p>}>
+    <div className="flex min-w-0 flex-col gap-3">
+      <Suspense fallback={<p className={MISSING}>Loading the map</p>}>
         <ModuleMapCanvas key={data.graphNote} data={data} highlight={highlight} initial={initial} syncUrl={syncUrl} />
       </Suspense>
 
-      <p className={styles.source}>
+      <p className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-muted-foreground">
         <span>
           Source: <NoteLink repo={repo} id={graph.note.id}>{graph.note.summary || graph.note.id}</NoteLink>
         </span>
         {typeof rate === "number" ? <span>{(rate * 100).toFixed(1)}% of the references inside the repository were resolved</span> : null}
         {manifest?.github && graph.commit ? (
-          <a href={`https://github.com/${manifest.github}/tree/${graph.commit}`} target="_blank" rel="noreferrer">
+          <a href={`https://github.com/${manifest.github}/tree/${graph.commit}`} target="_blank" rel="noreferrer" className="font-mono text-primary hover:underline">
             commit {graph.commit.slice(0, 8)}
           </a>
         ) : null}
       </p>
 
       {hideTable ? null : (
-        <div className={styles.table}>
-          <DataTable columns={columns} rows={data.nodes} rowKey={(row) => row.id} caption={`Modules of ${label ?? "this snapshot"}, sorted by group and name`} />
+        <div className="overflow-hidden rounded-lg bg-card shadow-card">
+          <DataTable
+            columns={columns}
+            rows={tableRows}
+            rowKey={(row) => row.id}
+            caption={`Modules of ${label ?? "this snapshot"}: in a cycle first, then with findings, then by group and name`}
+          />
         </div>
       )}
     </div>

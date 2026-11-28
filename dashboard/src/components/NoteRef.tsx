@@ -3,7 +3,6 @@ import type { Note } from "@/lib/types";
 import { KindChip } from "./KindChip";
 import { LevelChip } from "./LevelChip";
 import { NoteLink } from "./NoteLink";
-import styles from "./NoteRef.module.css";
 
 interface NoteRefProps {
   repo: string;
@@ -22,25 +21,25 @@ interface NoteRefProps {
 export function NoteRef({ repo, note, id, label, bare = false, unlinked = false }: NoteRefProps) {
   if (!note) {
     return (
-      <span className={styles.missing}>
-        <code>{id}</code> is not in the export
+      <span className="text-xs text-muted-foreground">
+        <code className="text-xs">{id}</code> is not in the export
       </span>
     );
   }
   return (
-    <span className={styles.ref}>
+    <span className="inline-flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
       {bare ? null : (
-        <span className={styles.chips}>
+        <span className="inline-flex gap-1.5 self-center">
           <LevelChip level={note.level} />
           <KindChip kind={note.kind} />
         </span>
       )}
       {unlinked ? (
         <span>
-          {label ?? (note.summary || note.id)} <span className={styles.missing}>(not in the export yet)</span>
+          {label ?? (note.summary || note.id)} <span className="text-xs text-muted-foreground">(not in the export yet)</span>
         </span>
       ) : (
-        <NoteLink repo={repo} id={note.id} className={styles.link} title={note.summary}>
+        <NoteLink repo={repo} id={note.id} className="[overflow-wrap:anywhere]" title={note.summary}>
           {label ?? (note.summary || note.id)}
         </NoteLink>
       )}

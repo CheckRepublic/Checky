@@ -1,11 +1,8 @@
 import { notFound } from "next/navigation";
 
-import { SideNav } from "@/components/SideNav";
+import { shellMain } from "@/components/shell";
 import { TopBar } from "@/components/TopBar";
 import { getManifest, listRepos } from "@/lib/board";
-import { navFor } from "@/lib/nav";
-
-import shell from "../shell.module.css";
 
 export default async function RepoLayout(props: LayoutProps<"/[repo]">) {
   const { repo } = await props.params;
@@ -16,10 +13,7 @@ export default async function RepoLayout(props: LayoutProps<"/[repo]">) {
   return (
     <>
       <TopBar repo={repo} />
-      <div className={shell.shell}>
-        <SideNav root={`/${repo}`} links={navFor(repo, manifest?.kinds ?? {})} />
-        <main className={shell.main}>{props.children}</main>
-      </div>
+      <main className={shellMain}>{props.children}</main>
     </>
   );
 }

@@ -132,6 +132,11 @@ const DRAWINGS = {
     `<g class="hd">${hair}${body}<g class="fc">${eye(46, 79, 6.5)}${eye(74, 79, 6.5)}` +
     `<path d="M54 93q3-2.5 6 0q3 2.5 6 0" ${S(3)}/><g class="bls">${blush(89, 34, 86, 1.25)}</g>` +
     `<g class="hL">${mitt(45, 78, -1)}</g><g class="hR"><g class="pk">${mitt(75, 78, 1)}</g></g></g></g>`,
+  waving:
+    shadow + feet + arm("aL", [21, 78, 12, 25, 70]) + arm("aR", [106, 50, 28, 99, 60]) +
+    `<g class="hd">${hair}${body}<g class="fc"><g class="bk fb">${eye(46, 78, 6.5)}</g><g class="bk fb">${eye(74, 78, 6.5)}</g>` +
+    `<path d="M53 87q7 9 14 0z" fill="${u("e")}" ${S(3)}/><path d="M56.5 91q3.5-2.2 7 0q-3.5 2.6-7 0z" fill="#fb7185"/>${blush(88, 34, 86, 1)}</g></g>` +
+    `<g class="dash"><path d="M101 33l-3-4M109 29v-6M117 33l3-4" ${S(3.5, "#38bdf8")}/></g>`,
 };
 
 // Motion. Parts move on their own: arms turn at the shoulder, eyes blink, the head breathes or tilts.
@@ -184,6 +189,9 @@ const RULES = {
   shy: `.shy .hd{animation:yTilt 1.8s ease-in-out infinite alternate}.shy .hair{animation:hsw 1.8s ease-in-out infinite alternate}
 .shy .hL,.shy .hR{animation:yHand .9s ease-in-out infinite alternate}.shy .hR{animation-delay:-.45s}
 .shy .pk{animation:yPeek 3.6s ease-in-out infinite}.shy .bls{animation:fade 1.8s ease-in-out infinite alternate}`,
+  waving: `.waving .aR{animation:wave 2.4s ease-in-out infinite}.waving .hd{animation:wHd 2.4s ease-in-out infinite}
+.waving .aL{animation:swL 4s ease-in-out infinite alternate}.waving .hair{animation:hsw 1.2s ease-in-out infinite alternate}
+.waving .dash{animation:wDash 2.4s ease-in-out infinite}`,
 };
 
 const KEYFRAMES = {
@@ -253,6 +261,9 @@ const KEYFRAMES = {
   yTilt: "from{transform:rotate(-2deg)}to{transform:rotate(2.5deg) translateY(.6px)}",
   yHand: "from{transform:translateY(-.6px)}to{transform:translateY(.6px)}",
   yPeek: "0%,50%,100%{transform:none}60%,84%{transform:translate(1.5px,9px) rotate(8deg)}",
+  wave: "0%,100%{transform:none}10%,30%,50%{transform:rotate(-18deg)}20%,40%{transform:rotate(12deg)}62%{transform:none}",
+  wHd: "0%,70%,100%{transform:none}12%,50%{transform:rotate(2.5deg)}",
+  wDash: "0%,62%,100%{opacity:0}10%,50%{opacity:1}",
 };
 
 function style(mood) {

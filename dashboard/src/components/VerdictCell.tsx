@@ -3,7 +3,6 @@ import type { Note } from "@/lib/types";
 
 import { VerdictChip } from "./DriftMarks";
 import { NoteLink } from "./NoteLink";
-import styles from "./VerdictCell.module.css";
 
 interface VerdictCellProps {
   repo: string;
@@ -20,7 +19,7 @@ const plural = (count: number, one: string, many: string) => `${count} ${count =
 export function VerdictCell({ repo, verdict, notes, compact = false }: VerdictCellProps) {
   if (!verdict) {
     return (
-      <span className="faint" title="The decision model classifies only the largest drift items of a pair">
+      <span className="text-[13px] text-faint" title="The decision model classifies only the largest drift items of a pair">
         not classified
       </span>
     );
@@ -30,44 +29,44 @@ export function VerdictCell({ repo, verdict, notes, compact = false }: VerdictCe
     const changes = basis.filter((note) => note.kind === "change").length;
     const decisions = basis.filter((note) => note.kind === "adr" || note.kind === "rule").length;
     return (
-      <span className={styles.cell}>
+      <span className="flex min-w-36 flex-col items-start gap-1">
         <NoteLink repo={repo} id={verdict.note.id} title={`Open the verdict with its basis: ${basis.map(sourceLabel).join(", ") || "no change or decision found"}`}>
           <VerdictChip value={verdict.verdict} label={VERDICT_LABEL[verdict.verdict] ?? verdict.verdict} confidence={verdict.confidence} />
         </NoteLink>
-        <span className={styles.label}>
+        <span className="text-xs text-faint">
           {verdict.basis.length === 0
             ? "no change or decision found"
             : `based on ${[changes > 0 ? plural(changes, "change", "changes") : "", decisions > 0 ? plural(decisions, "decision", "decisions") : ""].filter(Boolean).join(" and ") || plural(verdict.basis.length, "note", "notes")}`}
         </span>
-        {verdict.againstDerivedAdr ? <span className={styles.signal}>against a derived decision: a signal, not a violation</span> : null}
+        {verdict.againstDerivedAdr ? <span className="max-w-[30ch] text-xs text-muted-foreground">against a derived decision: a signal, not a violation</span> : null}
       </span>
     );
   }
   return (
-    <span className={styles.cell}>
+    <span className="flex min-w-36 flex-col items-start gap-1">
       <NoteLink repo={repo} id={verdict.note.id} title="Open the verdict with its trace">
         <VerdictChip value={verdict.verdict} label={VERDICT_LABEL[verdict.verdict] ?? verdict.verdict} confidence={verdict.confidence} />
       </NoteLink>
       {verdict.basis.length > 0 ? (
-        <span className={styles.basis}>
-          <span className={styles.label}>based on</span>
+        <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <span className="text-xs text-faint">based on</span>
           {verdict.basis.map((id) => {
             const note = notes.get(id);
             return note ? (
-              <NoteLink key={id} repo={repo} id={id} className={styles.source} title={sourceTitle(note)}>
+              <NoteLink key={id} repo={repo} id={id} className="font-mono text-xs whitespace-nowrap" title={sourceTitle(note)}>
                 {sourceLabel(note)}
               </NoteLink>
             ) : (
-              <span key={id} className={styles.label} title={`${id} is not in the export`}>
+              <span key={id} className="text-xs text-faint" title={`${id} is not in the export`}>
                 a note outside the export
               </span>
             );
           })}
         </span>
       ) : (
-        <span className={styles.label}>no change or decision found</span>
+        <span className="text-xs text-faint">no change or decision found</span>
       )}
-      {verdict.againstDerivedAdr ? <span className={styles.signal}>deviates from a derived decision: a signal, not a violation</span> : null}
+      {verdict.againstDerivedAdr ? <span className="max-w-[30ch] text-xs text-muted-foreground">deviates from a derived decision: a signal, not a violation</span> : null}
     </span>
   );
 }

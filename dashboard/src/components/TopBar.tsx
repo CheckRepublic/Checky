@@ -1,61 +1,83 @@
+import { LogOutIcon } from "lucide-react";
+
 import { authEnabled } from "@/lib/auth";
 import { getManifest, listRepos } from "@/lib/board";
 import { formatDate, headSnapshot, shortCommit } from "@/lib/format";
+import { navFor } from "@/lib/nav";
+import { cn } from "@/lib/utils";
 import { currentViewer } from "@/lib/viewer";
 
 import { AppLink } from "./AppLink";
-import { Mascot } from "./Mascot";
+import { AskPill } from "./AskPill";
+import { AuthorLegend } from "./AuthorLegend";
+import { Logo } from "./Logo";
+import { MainNav } from "./MainNav";
 import { PersonaSwitch } from "./PersonaSwitch";
-import styles from "./TopBar.module.css";
+import { RepoSwitcher } from "./RepoSwitcher";
+import { brandFocus, brandGhost, headerItem, headerItemLabel, shellContainer } from "./shell";
+import { ThemeToggle } from "./ThemeToggle";
 
-/** Brand, repo switcher, snapshot label, persona switch and, when login is on, the login with its logout button. */
+/**
+ * The brand header. Row one: logo, the Ask field and the icon items. Row two,
+ * only inside a repository: its views as chips and the snapshot.
+ * Without a repository (the home routes) the page below continues the blue as
+ * its hero, so the bar draws no closing hairline there. With login on, the
+ * icon items end with the logout button.
+ */
 export async function TopBar({ repo }: { repo?: string }) {
   const [repos, manifest, viewer] = await Promise.all([listRepos(), repo ? getManifest(repo) : Promise.resolve(null), currentViewer()]);
   const role = authEnabled() ? viewer?.role : undefined;
   const snapshot = headSnapshot(manifest);
+  const links = repo ? navFor(repo, manifest?.kinds ?? {}) : [];
+  const ask = links.find((link) => link.search);
+  const repoName = repos.find((entry) => entry.name === repo)?.display_name ?? repo ?? "";
 
   return (
-    <header className={styles.bar}>
-      <AppLink href="/" className={styles.brand} title="All repositories">
-        <Mascot size={30} still />
-        <b>checky</b>
-      </AppLink>
+    <header className={cn("bg-brand text-brand-foreground", repo && "border-b border-brand-foreground/20")}>
+      <div className={cn(shellContainer, "flex h-16 items-center gap-2 sm:gap-4 lg:gap-8")}>
+        <AppLink href="/" title="All repositories" className={cn("-ml-1 shrink-0 rounded-md p-1 text-brand-foreground hover:text-brand-foreground", brandFocus)}>
+          <Logo title="Checky, all repositories" className="h-7 sm:h-8" />
+        </AppLink>
 
-      {repos.length > 0 ? (
-        <nav className={styles.repos} aria-label="Repository">
-          {repos.map((entry) => (
-            <AppLink
-              key={entry.name}
-              href={`/${entry.name}`}
-              className={styles.repo}
-              aria-current={entry.name === repo ? "page" : undefined}
-              title={entry.github}
-            >
-              {entry.display_name}
-            </AppLink>
-          ))}
-        </nav>
-      ) : null}
+        <div className="flex min-w-0 flex-1 items-center max-[900px]:justify-end">{ask ? <AskPill href={ask.href} repoName={repoName} /> : null}</div>
 
-      <div className={styles.right}>
-        {snapshot ? (
-          <span className={styles.snapshot} title={`Snapshot ${snapshot.label}, commit ${snapshot.commit}`}>
-            <span className={styles.snapshotLabel}>{snapshot.label}</span>
-            <span>{shortCommit(snapshot.commit)}</span>
-            <span>{formatDate(snapshot.date)}</span>
-          </span>
-        ) : null}
-        <PersonaSwitch />
-        {role ? (
-          <form method="post" action="/logout" className={styles.session}>
-            <span className={styles.sessionLabel}>Logged in</span>
-            <span className={styles.role}>{role}</span>
-            <button type="submit" className={styles.logout}>
-              Log out
-            </button>
-          </form>
-        ) : null}
+        <div className="-mr-2 flex shrink-0 items-center gap-0.5 sm:gap-1 lg:gap-2">
+          {repo ? <RepoSwitcher repos={repos} current={repo} /> : null}
+          <PersonaSwitch />
+          {repo ? <AuthorLegend /> : null}
+          <ThemeToggle label="Theme" labelClassName={headerItemLabel} className={cn(headerItem, brandGhost, brandFocus)} />
+          {role ? (
+            <form method="post" action="/logout" className="contents">
+              <button type="submit" title={`Logged in as ${role}`} className={cn(headerItem, brandGhost, brandFocus)}>
+                <LogOutIcon aria-hidden="true" />
+                <span className={headerItemLabel}>Log out</span>
+              </button>
+            </form>
+          ) : null}
+        </div>
       </div>
+
+      {repo ? (
+        <div className={cn(shellContainer, "flex h-12 items-center gap-4 pb-1")}>
+          {/*
+            Only the chips scroll sideways, inside their own box, so a narrow
+            screen never widens the page. The scrollbar is hidden because the row
+            is short and the cut-off chip makes the overflow obvious. The padding
+            keeps the focus outline of the chips inside the clipping box.
+          */}
+          <div className="-mx-1 min-w-0 flex-1 overflow-x-auto px-1 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <MainNav root={`/${repo}`} links={links} />
+          </div>
+          {snapshot ? (
+            <span
+              className="shrink-0 text-xs whitespace-nowrap text-brand-foreground/75 tabular-nums max-lg:hidden"
+              title={`Snapshot ${snapshot.label}, commit ${snapshot.commit}`}
+            >
+              {[snapshot.label, shortCommit(snapshot.commit), formatDate(snapshot.date)].filter(Boolean).join(" · ")}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
     </header>
   );
 }

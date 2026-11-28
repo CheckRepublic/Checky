@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { Chip } from "@/components/Chip";
 import { ModelText } from "@/components/ModelText";
 import { NoteLink } from "@/components/NoteLink";
@@ -8,9 +10,10 @@ import { loadDecisions, violationsByTarget, type Decision, type DecisionBounds, 
 import { pullRequestUrl, sourceLabel, sourceTitle } from "@/lib/drift";
 import { githubUrl, headSnapshot } from "@/lib/format";
 import { RELATION_LABEL } from "@/lib/levels";
+import { cn } from "@/lib/utils";
 
-import styles from "./AdrTimeline.module.css";
-import shared from "./views.module.css";
+import { BlockEmpty } from "./blocks";
+import { ToneBadge, type BadgeTone } from "./ToneBadge";
 
 interface AdrTimelineProps {
   repo: string;
@@ -25,6 +28,32 @@ interface AdrTimelineProps {
 
 const SLOT = 168;
 const STRIP = { top: 16, axis: 118, bottom: 50, pad: 76 };
+
+/** Line style by relation between two decisions. Also used by the keys below the strip. */
+const ARC: Record<DecisionLink["type"], string> = {
+  supersedes: "stroke-[2.25]",
+  patches: "[stroke-dasharray:7_4]",
+  relates_to: "[stroke-dasharray:1.5_4.5] [stroke-linecap:round]",
+};
+
+const KEY_LINE: Record<DecisionLink["type"], string> = {
+  supersedes: "border-t-2 border-solid",
+  patches: "border-t-[1.5px] border-dashed",
+  relates_to: "border-t-[1.5px] border-dotted",
+};
+
+// A documented decision is a solid navy mark. A derived one is hollow, dashed and amber: a model wrote it.
+const MARKER: Record<Decision["origin"], string> = {
+  documented: "fill-chart-1 stroke-muted",
+  confirmed: "fill-chart-1 stroke-muted",
+  derived: "fill-llm-bg stroke-llm-strong [stroke-dasharray:3_2.5]",
+};
+
+const DOT: Record<Decision["origin"], string> = {
+  documented: "bg-chart-1",
+  confirmed: "bg-chart-1",
+  derived: "border-[1.5px] border-dashed border-llm-strong bg-llm-bg",
+};
 
 function Strip({ decisions, links }: { decisions: readonly Decision[]; links: readonly DecisionLink[] }) {
   const width = Math.max(560, STRIP.pad * 2 + (decisions.length - 1) * SLOT);
@@ -65,19 +94,19 @@ function Strip({ decisions, links }: { decisions: readonly Decision[]; links: re
     .filter((arc) => arc !== null);
 
   return (
-    <div className={styles.stripScroll}>
-      <svg className={styles.strip} width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Decisions in the order of their date, with the relations between them">
+    <div className="flex flex-col gap-1 overflow-x-auto rounded-lg bg-muted px-3 pt-1.5 pb-3">
+      <svg className="block flex-none" width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Decisions in the order of their date, with the relations between them">
         <defs>
           <marker id="adr-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
-            <path d="M0,0 L10,5 L0,10 z" className={styles.arrowHead} />
+            <path d="M0,0 L10,5 L0,10 z" className="fill-muted-foreground" />
           </marker>
         </defs>
-        <line className={styles.axis} x1={12} x2={width - 12} y1={STRIP.axis} y2={STRIP.axis} />
+        <line className="stroke-border-strong stroke-2" x1={12} x2={width - 12} y1={STRIP.axis} y2={STRIP.axis} />
         {arcs.map((arc) => (
           <g key={arc.key}>
-            <path className={`${styles.arc} ${styles[arc.type]}`} d={arc.d} markerEnd="url(#adr-arrow)" />
-            <rect className={styles.arcBack} x={arc.labelX - arc.label.length * 3.2 - 5} y={arc.labelY - 10} width={arc.label.length * 6.4 + 10} height={15} rx={3} />
-            <text className={styles.arcLabel} x={arc.labelX} y={arc.labelY + 1} textAnchor="middle">
+            <path className={cn("fill-none stroke-muted-foreground stroke-[1.5]", ARC[arc.type])} d={arc.d} markerEnd="url(#adr-arrow)" />
+            <rect className="fill-muted" x={arc.labelX - arc.label.length * 3.2 - 5} y={arc.labelY - 10} width={arc.label.length * 6.4 + 10} height={15} rx={3} />
+            <text className="fill-muted-foreground font-mono text-[10.5px]" x={arc.labelX} y={arc.labelY + 1} textAnchor="middle">
               {arc.label}
             </text>
           </g>
@@ -85,46 +114,52 @@ function Strip({ decisions, links }: { decisions: readonly Decision[]; links: re
         {decisions.map((decision) => {
           const x = position.get(decision.note.id) ?? 0;
           return (
-            <a key={decision.note.id} href={`#adr-${decision.note.id}`} className={styles.stop}>
+            <a key={decision.note.id} href={`#adr-${decision.note.id}`} className="group">
               <title>{`${decision.adrId}: ${decision.title}`}</title>
-              <circle className={`${styles.marker} ${styles[decision.origin]}`} cx={x} cy={STRIP.axis} r={7} />
-              <text className={styles.stopId} x={x} y={STRIP.axis + 24} textAnchor="middle">
+              <circle className={cn("stroke-2", MARKER[decision.origin])} cx={x} cy={STRIP.axis} r={7} />
+              <text className="fill-foreground font-mono text-xs font-semibold group-hover:fill-primary" x={x} y={STRIP.axis + 24} textAnchor="middle">
                 {decision.adrId}
               </text>
-              <text className={styles.stopDate} x={x} y={STRIP.axis + 39} textAnchor="middle">
+              <text className="fill-faint font-mono text-[10.5px] tabular-nums" x={x} y={STRIP.axis + 39} textAnchor="middle">
                 {decision.date}
               </text>
             </a>
           );
         })}
       </svg>
-      <div className={styles.keys}>
-        <span>
-          <i className={`${styles.keyDot} ${styles.documented}`} />
-          documented in the repository
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+          <i className={cn("size-2.5 rounded-full", DOT.documented)} />
+          documented
         </span>
-        <span>
-          <i className={`${styles.keyDot} ${styles.derived}`} />
-          derived from history, not confirmed
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+          <i className={cn("size-2.5 rounded-full", DOT.derived)} />
+          derived, not confirmed
         </span>
-        <span>
-          <i className={`${styles.keyLine} ${styles.supersedes}`} />
-          supersedes
-        </span>
-        <span>
-          <i className={`${styles.keyLine} ${styles.patches}`} />
-          patches
-        </span>
-        <span>
-          <i className={`${styles.keyLine} ${styles.relates_to}`} />
-          relates to
-        </span>
+        {(Object.keys(ARC) as DecisionLink["type"][]).map((type) => (
+          <span key={type} className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <i className={cn("h-0 w-6 border-muted-foreground", KEY_LINE[type])} />
+            {RELATION_LABEL[type].out}
+          </span>
+        ))}
       </div>
     </div>
   );
 }
 
-const STATUS_TONE = { accepted: "core", superseded: "neutral", proposed: "neutral" } as const;
+const STATUS_TONE: Partial<Record<string, BadgeTone>> = { accepted: "green", superseded: "muted", proposed: "muted" };
+
+/** One labelled line under a decision: File, Written from, Relations, Violated by. */
+function Line({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-1 gap-x-3 gap-y-0.5 sm:grid-cols-[96px_minmax(0,1fr)] sm:items-baseline">
+      <span className="text-xs text-muted-foreground">{label}</span>
+      {children}
+    </div>
+  );
+}
+
+const LIST = "m-0 flex list-none flex-col gap-1 p-0 [&>li]:flex [&>li]:flex-wrap [&>li]:items-baseline [&>li]:gap-x-2 [&>li]:gap-y-0.5";
 
 /** The decisions of a repository on a time line: documented ones and derived ones, with their relations. */
 export async function AdrTimeline({ repo, notes, bounds, review = false, linkable }: AdrTimelineProps) {
@@ -139,200 +174,187 @@ export async function AdrTimeline({ repo, notes, bounds, review = false, linkabl
     if (notes) {
       message = notes.length === 0 || hasNamedDecision ? "No decision matches this view." : "None of the named decisions is in the export.";
     }
-    return <p className={shared.emptyBlock}>{message}</p>;
+    return <BlockEmpty>{message}</BlockEmpty>;
   }
   const byId = new Map([...decisions, ...others].map((decision) => [decision.note.id, decision]));
   const head = headSnapshot(manifest);
   const commit = head?.commit;
 
   return (
-    <div className={styles.timeline}>
+    <div className="flex min-w-0 flex-col gap-6">
       {/* One decision alone has no order and no relation to draw. */}
       {decisions.length > 1 ? <Strip decisions={decisions} links={links} /> : null}
-      <ol className={styles.cards}>
+      {/* The rail is drawn by the list, so it runs behind every dot without a gap. */}
+      <ol className="relative m-0 flex list-none flex-col gap-2 p-0 before:absolute before:top-2 before:bottom-2 before:left-[5px] before:w-px before:bg-border">
         {decisions.map((decision) => {
           const derived = decision.origin === "derived";
           const related = links.filter((link) => link.from === decision.note.id || link.to === decision.note.id);
-          // a finding belongs to one snapshot: the card shows what breaks the decision at the newest one
+          // a finding belongs to one snapshot: the entry shows what breaks the decision at the newest one
           const broken = (violations?.get(decision.note.id) ?? []).filter((violation) => !head || violation.frame === head.frame);
           const fileUrl = decision.path && !bounds?.asOf
             ? (decision.note.locator?.url ?? githubUrl(manifest?.github, { commit, path: decision.path }))
             : null;
+          // a derived decision also says why: the reason a pull request or issue states, and the alternatives
+          const fromHistory = decision.origin !== "documented";
+          const rows: Array<[string, string, string]> = [
+            ["Context", decision.context, "not stated"],
+            ["Decision", decision.decision, "not stated"],
+            ...(fromHistory ? ([["Reason", decision.reason, "no pull request or issue states one"]] as Array<[string, string, string]>) : []),
+            ...(fromHistory && decision.alternatives ? ([["Alternatives", decision.alternatives, ""]] as Array<[string, string, string]>) : []),
+            ["Consequences", decision.consequences, "not stated"],
+          ];
           const text = (
-            <dl className={styles.text}>
-              <div>
-                <dt>Context</dt>
-                <dd>{decision.context || <span className="faint">not stated</span>}</dd>
-              </div>
-              <div>
-                <dt>Decision</dt>
-                <dd>{decision.decision || <span className="faint">not stated</span>}</dd>
-              </div>
-              {decision.origin !== "documented" ? (
-                <>
-                  <div>
-                    <dt>Reason</dt>
-                    <dd>{decision.reason || <span className="faint">no pull request or issue states one</span>}</dd>
-                  </div>
-                  {decision.alternatives ? (
-                    <div>
-                      <dt>Alternatives</dt>
-                      <dd>{decision.alternatives}</dd>
-                    </div>
-                  ) : null}
-                </>
-              ) : null}
-              <div>
-                <dt>Consequences</dt>
-                <dd>{decision.consequences || <span className="faint">not stated</span>}</dd>
-              </div>
+            <dl className="m-0 grid grid-cols-1 gap-x-6 gap-y-3 lg:grid-cols-3">
+              {rows.map(([label, value, missing]) => (
+                <div key={label} className="flex min-w-0 flex-col gap-0.5">
+                  <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
+                  <dd className="m-0 text-[13.5px] leading-normal [overflow-wrap:anywhere]">{value || <span className="text-faint">{missing}</span>}</dd>
+                </div>
+              ))}
             </dl>
           );
+          const hasFoot = Boolean(decision.path) || derived || decision.sources.length > 0 || related.length > 0 || broken.length > 0;
           return (
-            <li key={decision.note.id} id={`adr-${decision.note.id}`} className={`${styles.card} ${styles[`card_${decision.origin}`]}`}>
-              <header className={styles.head}>
-                <span className={styles.date}>{decision.date}</span>
-                <span className={styles.adrId}>{decision.adrId}</span>
-                <NoteLink repo={repo} id={decision.note.id} className={styles.title}>
-                  {decision.title}
-                </NoteLink>
-                <span className={styles.chips}>
-                  {derived ? (
-                    <Chip tone="llm" title="A reasoned guess written from the history. No human has confirmed it, so it cannot cause a rule violation.">
-                      derived, not confirmed
-                    </Chip>
-                  ) : decision.origin === "confirmed" ? (
-                    <Chip tone="core" title="Derived from the history and accepted by a human">
-                      derived, confirmed
-                    </Chip>
-                  ) : (
-                    <Chip title="A file in the repository states this decision">documented</Chip>
-                  )}
-                  <Chip tone={STATUS_TONE[decision.status as keyof typeof STATUS_TONE] ?? "neutral"}>{decision.status}</Chip>
-                  {derived ? (
-                    decision.tier === "reasoned" ? (
-                      <Chip title="A pull request or issue states why the team decided this">reason stated</Chip>
-                    ) : (
-                      <Chip title="No pull request or issue states a reason. Someone who was there can add it.">guess, no stated reason</Chip>
-                    )
-                  ) : null}
-                  {decision.removedAfter ? (
-                    <Chip title="The newest snapshot no longer holds this file">removed after {decision.removedAfter}</Chip>
-                  ) : null}
-                  {broken.length > 0 ? (
-                    <Chip tone="out">
-                      {broken.length} {broken.length === 1 ? "violation" : "violations"}
-                    </Chip>
-                  ) : null}
-                </span>
-              </header>
+            <li key={decision.note.id} id={`adr-${decision.note.id}`} className="group/adr relative scroll-mt-24 pl-7">
+              <span className={cn("absolute top-[15px] left-0 size-[11px] rounded-full ring-4 ring-card", DOT[decision.origin])} aria-hidden="true" />
+              <div className="flex min-w-0 flex-col gap-3 rounded-lg px-3 py-2.5 transition-colors group-target/adr:bg-accent">
+                <header className="flex min-w-0 flex-col gap-1">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                    <span className="font-mono tabular-nums">{decision.date}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono">{decision.adrId}</span>
+                    <span aria-hidden="true">·</span>
+                    <ToneBadge tone={STATUS_TONE[decision.status] ?? "muted"} className="text-xs">
+                      {decision.status}
+                    </ToneBadge>
+                    {broken.length > 0 ? (
+                      <ToneBadge tone="red" className="text-xs">
+                        {broken.length} {broken.length === 1 ? "violation" : "violations"}
+                      </ToneBadge>
+                    ) : null}
+                    {derived ? (
+                      <Chip tone="llm" title="A reasoned guess written from the history. No human has confirmed it, so it cannot cause a rule violation.">
+                        derived, not confirmed
+                      </Chip>
+                    ) : decision.origin === "confirmed" ? (
+                      <span title="Derived from the history and accepted by a human">derived, confirmed</span>
+                    ) : null}
+                    {derived ? (
+                      decision.tier === "reasoned" ? (
+                        <span title="A pull request or issue states why the team decided this">reason stated</span>
+                      ) : (
+                        <span title="No pull request or issue states a reason. Someone who was there can add it.">guess, no stated reason</span>
+                      )
+                    ) : null}
+                    {decision.removedAfter ? <span title="The newest snapshot no longer holds this file">removed after {decision.removedAfter}</span> : null}
+                  </div>
+                  <NoteLink repo={repo} id={decision.note.id} className="text-[15px] leading-snug font-semibold">
+                    {decision.title}
+                  </NoteLink>
+                </header>
 
-              {decision.origin !== "documented" ? (
-                <ModelText type="llm" model={decision.model} note={derived ? "reasoned guess written from the history" : "written from the history, confirmed by a human"} wide>
-                  {text}
-                </ModelText>
-              ) : (
-                text
-              )}
-              {decision.review ? (
-                <dl className={styles.text}>
-                  <div>
-                    <dt>Reviewed</dt>
-                    <dd>
-                      {decision.review.verdict === "corrected" ? "Confirmed with a correction" : "Confirmed"} by <b>{decision.review.reviewer}</b> on{" "}
-                      {decision.review.at.slice(0, 10)}
-                      {decision.review.comment ? `: ${decision.review.comment}` : "."}
-                    </dd>
+                {fromHistory ? (
+                  <ModelText type="llm" model={decision.model} note={derived ? "reasoned guess written from the history" : "written from the history, confirmed by a human"} wide>
+                    {text}
+                  </ModelText>
+                ) : (
+                  text
+                )}
+                {decision.review ? (
+                  <div className="flex flex-col gap-1.5 text-[13px]">
+                    <Line label="Reviewed">
+                      <span>
+                        {decision.review.verdict === "corrected" ? "Confirmed with a correction" : "Confirmed"} by <b>{decision.review.reviewer}</b> on{" "}
+                        {decision.review.at.slice(0, 10)}
+                        {decision.review.comment ? `: ${decision.review.comment}` : "."}
+                      </span>
+                    </Line>
+                    {decision.reviewerReason ? (
+                      <Line label="Their reason">
+                        <span>{decision.reviewerReason}</span>
+                      </Line>
+                    ) : null}
+                    {decision.reviewerAlternatives ? (
+                      <Line label="Alternatives">
+                        <span>{decision.reviewerAlternatives}</span>
+                      </Line>
+                    ) : null}
                   </div>
-                  {decision.reviewerReason ? (
-                    <div>
-                      <dt>Reason, as the reviewer states it</dt>
-                      <dd>{decision.reviewerReason}</dd>
-                    </div>
-                  ) : null}
-                  {decision.reviewerAlternatives ? (
-                    <div>
-                      <dt>Alternatives, as the reviewer states them</dt>
-                      <dd>{decision.reviewerAlternatives}</dd>
-                    </div>
-                  ) : null}
-                </dl>
-              ) : null}
+                ) : null}
 
-              <footer className={styles.foot}>
-                {decision.path ? (
-                  <div className={styles.line}>
-                    <span className={styles.label}>File</span>
-                    {fileUrl ? (
-                      <a href={fileUrl} target="_blank" rel="noreferrer" className="mono">
-                        {decision.path}
-                      </a>
-                    ) : (
-                      <span className="mono">{decision.path}</span>
-                    )}
+                {hasFoot ? (
+                  <div className="flex flex-col gap-1.5 text-[13px]">
+                    {decision.path ? (
+                      <Line label="File">
+                        {fileUrl ? (
+                          <a href={fileUrl} target="_blank" rel="noreferrer" className="font-mono text-xs [overflow-wrap:anywhere]">
+                            {decision.path}
+                          </a>
+                        ) : (
+                          <span className="font-mono text-xs [overflow-wrap:anywhere]">{decision.path}</span>
+                        )}
+                      </Line>
+                    ) : null}
+                    {derived || decision.sources.length > 0 ? (
+                      <Line label="Written from">
+                        {decision.sources.length === 0 ? (
+                          <span className="text-muted-foreground">no source in the export</span>
+                        ) : (
+                          <ul className={LIST}>
+                            {decision.sources.map((source) => {
+                              const pull = source.kind === "change" ? pullRequestUrl(manifest?.github, source) : null;
+                              return (
+                                <li key={source.id}>
+                                  <NoteRef repo={repo} note={source} id={source.id} label={sourceLabel(source)} bare />
+                                  <span className="text-muted-foreground">{sourceLabel(source) === sourceTitle(source) ? "" : sourceTitle(source)}</span>
+                                  {pull ? (
+                                    <a href={pull} target="_blank" rel="noreferrer" className="text-xs whitespace-nowrap">
+                                      on GitHub
+                                    </a>
+                                  ) : null}
+                                </li>
+                              );
+                            })}
+                            {decision.missingSources > 0 ? <li className="text-muted-foreground">{decision.missingSources} more sources are not in the export</li> : null}
+                          </ul>
+                        )}
+                      </Line>
+                    ) : null}
+                    {related.length > 0 ? (
+                      <Line label="Relations">
+                        <ul className={LIST}>
+                          {related.map((link) => {
+                            const outgoing = link.from === decision.note.id;
+                            const other = byId.get(outgoing ? link.to : link.from);
+                            if (!other) return null;
+                            return (
+                              <li key={`${link.from}|${link.to}|${link.type}`}>
+                                <span className="text-xs text-muted-foreground">{RELATION_LABEL[link.type][outgoing ? "out" : "in"]}</span>
+                                <NoteRef repo={repo} note={other.note} id={other.note.id} label={`${other.adrId}: ${other.title}`} bare />
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </Line>
+                    ) : null}
+                    {broken.length > 0 ? (
+                      <Line label="Violated by">
+                        <ul className={LIST}>
+                          {broken.map((violation) => {
+                            const target = violation.ranked ?? violation.finding;
+                            return (
+                              <li key={violation.finding.id}>
+                                <NoteRef repo={repo} note={target} id={target.id} label={violation.title} bare />
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </Line>
+                    ) : null}
                   </div>
                 ) : null}
-                {derived || decision.sources.length > 0 ? (
-                  <div className={styles.line}>
-                    <span className={styles.label}>Written from</span>
-                    {decision.sources.length === 0 ? (
-                      <span className="muted">no source in the export</span>
-                    ) : (
-                      <ul className={styles.sources}>
-                        {decision.sources.map((source) => {
-                          const pull = source.kind === "change" ? pullRequestUrl(manifest?.github, source) : null;
-                          return (
-                            <li key={source.id}>
-                              <NoteRef repo={repo} note={source} id={source.id} label={sourceLabel(source)} bare />
-                              <span className={styles.sourceTitle}>{sourceLabel(source) === sourceTitle(source) ? "" : sourceTitle(source)}</span>
-                              {pull ? (
-                                <a href={pull} target="_blank" rel="noreferrer" className={styles.external}>
-                                  on GitHub
-                                </a>
-                              ) : null}
-                            </li>
-                          );
-                        })}
-                        {decision.missingSources > 0 ? <li className="muted">{decision.missingSources} more sources are not in the export</li> : null}
-                      </ul>
-                    )}
-                  </div>
-                ) : null}
-                {related.length > 0 ? (
-                  <div className={styles.line}>
-                    <span className={styles.label}>Relations</span>
-                    <ul className={styles.sources}>
-                      {related.map((link) => {
-                        const outgoing = link.from === decision.note.id;
-                        const other = byId.get(outgoing ? link.to : link.from);
-                        if (!other) return null;
-                        return (
-                          <li key={`${link.from}|${link.to}|${link.type}`}>
-                            <span className={styles.relation}>{RELATION_LABEL[link.type][outgoing ? "out" : "in"]}</span>
-                            <NoteRef repo={repo} note={other.note} id={other.note.id} label={`${other.adrId}: ${other.title}`} bare />
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-                ) : null}
-                {broken.length > 0 ? (
-                  <div className={styles.line}>
-                    <span className={styles.label}>Violated by</span>
-                    <ul className={styles.sources}>
-                      {broken.map((violation) => {
-                        const target = violation.ranked ?? violation.finding;
-                        return (
-                          <li key={violation.finding.id}>
-                            <NoteRef repo={repo} note={target} id={target.id} label={violation.title} bare />
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-                ) : null}
-              {review && decision.origin !== "documented" ? <ReviewForm repo={repo} adrId={decision.adrId} reviewed={decision.origin === "confirmed"} /> : null}
-              </footer>
+                {review && fromHistory ? <ReviewForm repo={repo} adrId={decision.adrId} reviewed={decision.origin === "confirmed"} /> : null}
+              </div>
             </li>
           );
         })}

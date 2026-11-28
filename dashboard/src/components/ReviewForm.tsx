@@ -2,9 +2,9 @@
 
 import { useActionState, useEffect, useRef } from "react";
 
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { reviewDecision, type ReviewState } from "@/lib/reviewAction";
-
-import styles from "./ReviewForm.module.css";
 
 const INITIAL: ReviewState = { error: null, done: null };
 const NAME_KEY = "checky.reviewer";
@@ -35,41 +35,41 @@ export function ReviewForm({ repo, adrId, reviewed, rejected = false }: ReviewFo
     if (name.current?.value.trim()) window.localStorage.setItem(NAME_KEY, name.current.value.trim());
   };
   return (
-    <form action={action} onSubmit={remember} className={styles.form}>
-      <input ref={name} name="reviewer" required maxLength={80} disabled={pending} autoComplete="name" placeholder="Your name" aria-label="Your name" className={styles.name} />
-      <input
+    <form action={action} onSubmit={remember} className="flex flex-wrap items-center gap-2 text-[13px]">
+      <Input ref={name} name="reviewer" required maxLength={80} disabled={pending} autoComplete="name" placeholder="Your name" aria-label="Your name" className="h-8 w-40 min-w-28 flex-none" />
+      <Input
         name="note"
         maxLength={2000}
         disabled={pending}
         placeholder={rejected ? "Why it holds after all (optional)" : "The reason as you know it, or why you reject (optional)"}
         aria-label="Reason or comment, optional"
-        className={styles.note}
+        className="h-8 min-w-0 flex-1 basis-64"
       />
-      <button type="submit" name="verdict" value="confirmed" disabled={pending}>
+      <Button type="submit" size="sm" name="verdict" value="confirmed" disabled={pending}>
         Confirm
-      </button>
+      </Button>
       {rejected ? null : (
-        <button type="submit" name="verdict" value="rejected" disabled={pending} className={styles.reject}>
+        <Button type="submit" size="sm" variant="secondary" name="verdict" value="rejected" disabled={pending}>
           Reject
-        </button>
+        </Button>
       )}
       {reviewed ? (
-        <button type="submit" name="verdict" value="withdrawn" disabled={pending} className={styles.quiet}>
+        <Button type="submit" size="sm" variant="ghost" name="verdict" value="withdrawn" disabled={pending}>
           Take back
-        </button>
+        </Button>
       ) : null}
       {pending ? (
-        <p className={styles.hint} role="status">
+        <p className="m-0 basis-full text-xs text-muted-foreground" role="status">
           Applying the verdict. The analysis that depends on decisions runs again, this can take a few minutes.
         </p>
       ) : null}
       {state.running && !pending ? (
-        <p className={styles.hint} role="status">
+        <p className="m-0 basis-full text-xs text-muted-foreground" role="status">
           <b>The verdict is being applied.</b> The analysis behind the decisions is still running. Reload the page in a few minutes.
         </p>
       ) : null}
       {state.error && !pending ? (
-        <p className={styles.error} role="alert">
+        <p className="m-0 basis-full rounded-r border-l-[3px] border-destructive bg-muted px-2.5 py-2" role="alert">
           <b>Not applied.</b> {state.error}
         </p>
       ) : null}

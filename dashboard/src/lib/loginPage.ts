@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 
 // The login page. The proxy lets nothing but /login through before a login (docs/adr/0228), so the page
-// carries everything it shows: fonts, Checky's drawings and the favicon are data URIs, style and script
+// carries everything it shows: fonts, the brand assets and mascot drawings are data URIs, style and script
 // are inline. The files are read once when the module loads. A missing file costs the font or the
 // drawing, never the login itself.
 
@@ -23,7 +23,8 @@ function dataUri(file: string, type: string): string {
 
 const SVG = "image/svg+xml";
 const MOOD_SRC = Object.fromEntries(MOODS.map((mood) => [mood, dataUri(`public/checky/a/${mood}.svg`, SVG)])) as Record<Mood, string>;
-const ICON = dataUri("public/checky/a/still/calm.svg", SVG);
+const LOGO = dataUri("public/checky/logo-white.svg", SVG);
+const ICON = dataUri("public/checky/logo-icon.svg", SVG);
 const FONT_400 = dataUri("src/fonts/ibm-plex-sans-latin-400-normal.woff2", "font/woff2");
 const FONT_700 = dataUri("src/fonts/ibm-plex-sans-latin-700-normal.woff2", "font/woff2");
 
@@ -53,7 +54,7 @@ const TOKENS = `
 const BASE = `
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;min-height:100vh;min-height:100dvh;background:var(--bg);color:var(--fg);font:16px/1.5 Plex,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:hidden}
+body{margin:0;min-height:100vh;min-height:100dvh;background:#0b1120;color:var(--fg);font:16px/1.5 Plex,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:hidden}
 ::selection{background:var(--det);color:var(--on-det)}
 .form{display:grid;gap:8px}
 .form label{font-size:14px;font-weight:700}
@@ -76,18 +77,17 @@ body{margin:0;min-height:100vh;min-height:100dvh;background:var(--bg);color:var(
 .bubble{position:absolute;letter-spacing:0;line-height:1.4;left:calc(100% - var(--ck) * .1);bottom:calc(var(--ck) * .62);white-space:nowrap;padding:6px 12px;border:1px solid var(--line);border-radius:14px 14px 14px 4px;background:var(--panel);color:var(--fg);font-size:13px;font-weight:700;box-shadow:0 6px 18px -8px rgba(2,6,23,.45);transition:opacity .2s}
 .walker.bl .bubble{left:auto;right:calc(100% - var(--ck) * .1);border-radius:14px 14px 4px 14px}
 .bubble:empty{opacity:0}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}`;
 
 // The name as big as the screen allows, Checky walking on top of its letters.
 const PAGE_CSS = `
 .page{--ck:clamp(72px,11vw,140px);min-height:100vh;min-height:100dvh;display:grid;align-content:center;justify-items:center;gap:40px;padding:120px 16px 64px;position:relative;isolation:isolate;overflow:hidden}
-.page::before{content:"";position:absolute;inset:0;z-index:-1;background-image:radial-gradient(var(--line) 1.2px,transparent 1.2px);background-size:28px 28px;-webkit-mask:radial-gradient(70% 60% at 50% 45%,#000,transparent);mask:radial-gradient(70% 60% at 50% 45%,#000,transparent);opacity:.8}
-.page::after{content:"";position:absolute;left:50%;top:38%;width:min(900px,120vw);aspect-ratio:2;transform:translate(-50%,-50%);z-index:-1;background:radial-gradient(closest-side,var(--glow),transparent);filter:blur(10px)}
-.word{position:relative;margin:0;font-weight:700;font-size:clamp(64px,19vw,232px);line-height:1;letter-spacing:-.05em;text-box:trim-both cap alphabetic}
-.word b{color:var(--det)}
+.page::before{content:"";position:absolute;inset:0;z-index:-1;background-image:radial-gradient(#334155 1.2px,transparent 1.2px);background-size:28px 28px;-webkit-mask:radial-gradient(70% 60% at 50% 45%,#000,transparent);mask:radial-gradient(70% 60% at 50% 45%,#000,transparent);opacity:.8}
+.page::after{content:"";position:absolute;left:50%;top:38%;width:min(900px,120vw);aspect-ratio:2;transform:translate(-50%,-50%);z-index:-1;background:radial-gradient(closest-side,rgba(56,189,248,.16),transparent);filter:blur(10px)}
+.word{position:relative;width:min(760px,100%);margin:0;color:#fff;text-align:center}
+.word .logo{display:block;width:100%;height:auto}
 .word .track{position:absolute;left:0;right:0;top:0;height:0}
-.sub{margin:-12px 0 0;color:var(--muted);font-size:18px;text-align:center;text-wrap:balance}
+.sub{margin:-12px 0 0;color:#a3b1c6;font-size:18px;text-align:center;text-wrap:balance}
 .row{width:100%;max-width:520px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 24px 60px -28px rgba(2,6,23,.55)}
 .row .form{grid-template-columns:1fr auto;column-gap:10px}
 .row .form label{grid-column:1/-1}
@@ -96,8 +96,9 @@ const PAGE_CSS = `
 @media (max-width:480px){.row .form{grid-template-columns:1fr}.row .go{margin-top:8px}.row .error{order:0}}`;
 
 function pageBody(form: string): string {
+  const wordmark = LOGO ? `<img class="logo" src="${LOGO}" width="1903" height="457" alt="Checky">` : "Checky";
   return `<div class="page"><main style="display:contents">
-<h1 class="word"><span class="sr">checky</span><span aria-hidden="true">CHECK<b>Y</b></span><span class="track" data-track>${WALKER}</span></h1>
+<h1 class="word">${wordmark}<span class="track" data-track>${WALKER}</span></h1>
 <p class="sub">Notes about a codebase, each one traced to a line of code.</p>
 <section class="row" aria-label="Log in">${form}</section></main></div>`;
 }
