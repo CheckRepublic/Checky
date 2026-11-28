@@ -375,7 +375,7 @@ export async function AdrTimeline({ repo, notes, bounds, review = false, linkabl
                     </div>
                   </details>
                 ) : null}
-                {review && fromHistory ? <ReviewForm repo={repo} adrId={decision.adrId} reviewed={decision.origin === "confirmed"} /> : null}
+                {review && fromHistory ? <ReviewForm repo={repo} adrId={decision.adrId} reviewed={decision.origin === "confirmed"} stamp={`${decision.origin}:${decision.review?.at ?? ""}`} /> : null}
                 </div>
               </details>
             </li>

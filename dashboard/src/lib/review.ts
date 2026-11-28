@@ -1,11 +1,12 @@
 import "server-only";
 
-import { execFile } from "node:child_process";
+import { spawn } from "node:child_process";
 
 import { askEnvironment, checkyRoot, configured, parseOutput } from "./ask";
 
-// Runs "checky review" for one verdict on a derived decision. The command appends the verdict to the review
-// log, runs the thinkers that read decisions again and writes the export, so the next render shows the result.
+// Runs "checky review" for one verdict on a derived decision. The command records the verdict in the review
+// log at once, then makes the board and the export show it, then runs the thinkers that depend on decisions.
+// It says so after each step, so the page need not wait for the slow part.
 // It is started without a shell: every value is one argument and is never interpreted.
 
 export const VERDICTS = ["confirmed", "corrected", "rejected", "withdrawn"] as const;
@@ -35,8 +36,20 @@ export interface ReviewInput {
   alternatives: string;
 }
 
-/** Why the verdict was not applied, or null when it was. Never throws. */
-export function runReview(repo: string, input: ReviewInput): Promise<string | null> {
+/** What the command has said so far about one verdict. */
+export interface ReviewProgress {
+  /** recorded: the verdict is in the review log. applied: the board and the export show it. done: everything behind it ran. */
+  phase: "recorded" | "applied" | "done";
+  /** Why this step did not work, or null. */
+  error: string | null;
+}
+
+/**
+ * Starts the command for one verdict and reports each step it prints. `onStep` is called for "recorded"
+ * within a moment, then for "applied" and "done" as they happen, or once with an error when the command
+ * could not say anything. The promise resolves when the command has ended. Never throws.
+ */
+export function runReview(repo: string, input: ReviewInput, onStep: (step: ReviewProgress) => void): Promise<void> {
   const [program = "uv", ...first] = reviewCommand();
   // "--name=value" keeps a value that starts with "--" from being read as an option
   const args = [...first, repo, input.adrId, `--verdict=${input.verdict}`, `--reviewer=${input.reviewer}`, "--json"];
@@ -46,23 +59,50 @@ export function runReview(repo: string, input: ReviewInput): Promise<string | nu
     if (input.alternatives) args.push(`--alternatives=${input.alternatives}`);
   }
   return new Promise((resolve) => {
-    execFile(
-      /* turbopackIgnore: true */ program,
-      args,
-      { cwd: checkyRoot(), env: askEnvironment(), timeout: REVIEW_TIMEOUT_SECONDS * 1000, maxBuffer: 32 * 1024 * 1024, shell: false, windowsHide: true },
-      (error, stdout, stderr) => {
-        const data = parseOutput(String(stdout));
-        const stated = data && typeof data.error === "string" && data.error.length > 0 ? data.error : null;
-        if (!error) {
-          resolve(data ? stated : "The command finished, but it did not print a JSON object.");
-        } else if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-          resolve(`The command "${program}" was not found. A verdict needs the Checky command line on this machine.`);
-        } else if (error.killed) {
-          resolve(`The command did not finish within ${REVIEW_TIMEOUT_SECONDS} seconds and was stopped. The verdict may not be recorded: reload the page, and give it again when the decision is unchanged.`);
-        } else {
-          resolve(stated ?? `The command failed. ${String(stderr).trim().slice(0, 400)}`.trim());
-        }
-      },
-    );
+    let said = false;
+    let pending = "";
+    let errors = "";
+    const report = (step: ReviewProgress) => {
+      said = true;
+      onStep(step);
+    };
+    const child = spawn(/* turbopackIgnore: true */ program, args, {
+      cwd: checkyRoot(),
+      env: askEnvironment(),
+      shell: false,
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    const timer = setTimeout(() => child.kill(), REVIEW_TIMEOUT_SECONDS * 1000);
+    // one JSON object per line, as each step ends
+    child.stdout.on("data", (chunk: Buffer) => {
+      pending += chunk.toString("utf8");
+      const lines = pending.split("\n");
+      pending = lines.pop() ?? "";
+      for (const line of lines) {
+        const data = parseOutput(line);
+        if (!data || typeof data.phase !== "string") continue;
+        const phase = data.phase === "recorded" || data.phase === "applied" ? data.phase : "done";
+        report({ phase, error: typeof data.error === "string" && data.error.length > 0 ? data.error : null });
+      }
+    });
+    child.stderr.on("data", (chunk: Buffer) => {
+      errors = (errors + chunk.toString("utf8")).slice(-2000);
+    });
+    child.on("error", (error: NodeJS.ErrnoException) => {
+      clearTimeout(timer);
+      report({
+        phase: "recorded",
+        error: error.code === "ENOENT" ? `The command "${program}" was not found. A verdict needs the Checky command line on this machine.` : `The command could not start. ${error.message}`,
+      });
+      resolve();
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      // the command ended without a word: say why, so the caller does not wait for a step that never comes
+      if (!said) report({ phase: "recorded", error: `The command failed${typeof code === "number" ? ` with exit code ${code}` : ""}. ${errors.trim().slice(0, 400)}`.trim() });
+      else if (code !== 0 && errors.trim()) console.error(`[review ${repo} ${input.adrId}] ${errors.trim().slice(0, 400)}`);
+      resolve();
+    });
   });
 }

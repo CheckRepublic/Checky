@@ -404,7 +404,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
                       {entry.review.comment ? `: ${entry.review.comment}` : "."}
                     </div>
                     {entry.decision ? <div>{entry.decision}</div> : null}
-                    {reviewer ? <ReviewForm repo={repo} adrId={entry.adrId} reviewed rejected /> : null}
+                    {reviewer ? <ReviewForm repo={repo} adrId={entry.adrId} reviewed rejected stamp={`rejected:${entry.review.at}`} /> : null}
                   </li>
                 ))}
               </ul>

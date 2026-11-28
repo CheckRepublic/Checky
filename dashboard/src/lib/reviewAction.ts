@@ -2,10 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 
-import { ASK_TIMEOUT_SECONDS } from "@/lib/askLimits";
-import { isBusy, limitAsk } from "@/lib/askThrottle";
 import { listRepos } from "@/lib/board";
-import { runReview, VERDICTS, type Verdict } from "@/lib/review";
+import { runReview, VERDICTS, type ReviewProgress, type Verdict } from "@/lib/review";
 import { canReview, currentViewer } from "@/lib/viewer";
 
 export interface ReviewState {
@@ -13,11 +11,9 @@ export interface ReviewState {
   error: string | null;
   /** The verdict that was applied last, for the line under the form. */
   done: string | null;
-  /** The command is still running: the verdict shows after a reload. */
+  /** The verdict is recorded and is being applied: the page shows it by itself in a moment. */
   running?: boolean;
 }
-
-const STILL_RUNNING = Symbol("still running");
 
 const MAX_TEXT = 2000;
 
@@ -26,7 +22,7 @@ function field(form: FormData, name: string): string {
   return typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, MAX_TEXT) : "";
 }
 
-/** Records one verdict on a derived decision and applies it. The page shows the result when this returns. */
+/** Records one verdict on a derived decision and returns at once. The command applies it in the background. */
 export async function reviewDecision(repo: string, adrId: string, _previous: ReviewState, form: FormData): Promise<ReviewState> {
   // The role is checked here, not only by hiding the form: an action can be called without the page.
   const viewer = await currentViewer();
@@ -46,23 +42,44 @@ export async function reviewDecision(repo: string, adrId: string, _previous: Rev
   if (!/^derived-[A-Za-z0-9._-]+$/.test(adrId)) return { error: "Only a derived decision can be reviewed.", done: null };
   if (!(await listRepos()).some((entry) => entry.name === repo)) return { error: "This repository is not in the export.", done: null };
 
-  if (isBusy(repo)) return { error: "Another command is running for this repository. Try again in a minute.", done: null };
-  // The command may run for minutes, and a proxy in front of the dashboard cuts a request long before that.
-  // So the action answers in time and lets the command finish. The repository stays busy until it has.
-  const command = limitAsk(repo, () => runReview(repo, { adrId, verdict, reviewer, comment, reason, alternatives: "" }));
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const waited = new Promise<typeof STILL_RUNNING>((resolve) => {
-    timer = setTimeout(() => resolve(STILL_RUNNING), ASK_TIMEOUT_SECONDS * 1000);
-  });
-  const result = await Promise.race([command, waited]);
-  clearTimeout(timer);
-  if (result === STILL_RUNNING) {
-    command.then((late) => {
-      if (late !== null) console.error(`[review ${repo} ${adrId}] ${late}`);
-    });
-    return { error: null, done: verdict, running: true };
+  // The command says "recorded" within a moment and goes on by itself: it makes the board show the verdict
+  // and then runs what depends on decisions, which can take minutes. The action answers after "recorded",
+  // so the reviewer is not kept waiting and can give the next verdict. Commands on one board wait for
+  // each other, and each one has recorded its verdict before it waits.
+  if (running(repo) >= MAX_REVIEWS_AT_ONCE) {
+    return { error: "Several verdicts are still being applied for this repository. Try again in a minute.", done: null };
   }
-  if (result !== null) return { error: result, done: null };
+  const first = await new Promise<ReviewProgress>((resolve) => {
+    let answered = false;
+    started(repo, 1);
+    void runReview(repo, { adrId, verdict, reviewer, comment, reason, alternatives: "" }, (step) => {
+      if (!answered) {
+        answered = true;
+        resolve(step);
+      } else if (step.error) {
+        // the reviewer has their answer already: what goes wrong later is for the log, and the card says it
+        console.error(`[review ${repo} ${adrId}] ${step.phase}: ${step.error}`);
+      }
+    }).finally(() => started(repo, -1));
+  });
+  if (first.error) return { error: first.error, done: null };
   revalidatePath(`/${repo}`, "layout");
-  return { error: null, done: verdict };
+  return { error: null, done: verdict, running: true };
+}
+
+// Review commands this server started and that have not ended, per repository.
+const COUNT_KEY = Symbol.for("checky.review.running");
+const MAX_REVIEWS_AT_ONCE = 6;
+
+function counts(): Map<string, number> {
+  const holder = globalThis as unknown as Record<symbol, Map<string, number> | undefined>;
+  return (holder[COUNT_KEY] ??= new Map());
+}
+
+function running(repo: string): number {
+  return counts().get(repo) ?? 0;
+}
+
+function started(repo: string, by: number): void {
+  counts().set(repo, Math.max(0, running(repo) + by));
 }

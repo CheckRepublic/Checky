@@ -37,7 +37,10 @@ def cli(shop, tmp_path, monkeypatch):
     def run(adr_id, verdict, *args):
         result = CliRunner().invoke(app, ["review", str(repo_file), adr_id, "--verdict", verdict, "--reviewer", "Ada",
                                           *args, "--json", "--llm", "fake", "--board", str(board_file)])
-        return result, (json.loads(result.output) if result.output.strip().startswith("{") else None)
+        # the command prints one JSON object per step: recorded, applied, done. The last one is the result.
+        steps = [json.loads(line) for line in result.output.splitlines() if line.startswith("{")]
+        run.steps = steps
+        return result, (steps[-1] if steps else None)
 
     run.board_file, run.log, run.results = board_file, tmp_path / "reviews.jsonl", tmp_path / "results" / config["name"]
     return run
@@ -137,3 +140,33 @@ def test_a_review_reruns_what_reads_decisions_and_nothing_before_them():
     found = affected(discover())
     assert {"feed.reviews", "adr.retro", "relate.adr", "detector.rules", "classify.drift", "topic.cluster"} <= found
     assert not found & {"feed.git", "feed.github", "parse.treesitter", "drift.diff", "drift.changepoint", "link.change"}
+
+
+def test_a_review_says_recorded_then_applied_then_done_and_asks_no_model_before_the_last_step(cli):
+    before, _ = decisions(cli.board_file)
+    (draft,) = (i for i, n in before.items() if n.payload["origin"] == "derived")
+    result, out = cli(draft, "confirmed")
+    assert result.exit_code == 0
+    assert [step["phase"] for step in cli.steps] == ["recorded", "applied", "done"]
+    recorded, applied, done = cli.steps
+    assert recorded == {"phase": "recorded", "adr_id": draft, "verdict": "confirmed", "error": None}
+    # the first step makes the verdict visible with the two thinkers that need no model for it
+    assert applied["error"] is None and {run["thinker"] for run in applied["runs"]} <= {"feed.reviews", "adr.retro"}
+    assert applied["usage"] == {"input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0}
+    assert {run["thinker"] for run in applied["runs"]} < {run["thinker"] for run in done["runs"]}
+    after, _ = decisions(cli.board_file)
+    assert after[draft].payload["origin"] == "confirmed"
+
+
+def test_the_first_step_keeps_the_other_drafts_though_it_asks_no_model(shop, tmp_path, monkeypatch):
+    """The deferred gateway has the identity of the real one, so adr.retro finds and keeps its drafts."""
+    from checky.commands.review import Deferred
+    from checky.llm.gateway import FakeGateway, ModelUnavailable
+
+    real = FakeGateway()
+    deferred = Deferred(real)
+    assert deferred.identity_for("adr.retro") == real.identity_for("adr.retro") and deferred.identity() == real.identity()
+    with pytest.raises(ModelUnavailable):
+        deferred.claude(purpose="adr.retro", system="", user="", schema={}, fake=dict)
+    with pytest.raises(ModelUnavailable):
+        deferred.jev(purpose="relate.adr", state="", questions={}, fake=dict)
