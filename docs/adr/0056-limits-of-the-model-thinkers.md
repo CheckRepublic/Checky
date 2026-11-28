@@ -1,7 +1,7 @@
 # 0056. Limits of the model thinkers are repo limits and part of the fingerprint
 
 ## Status
-Accepted
+Accepted. Refined by 0151.
 
 ## Date
 2026-11-28
@@ -19,7 +19,7 @@ Model calls cost money. How many items a model thinker handles, and in which sna
 
 ## Consequences
 - The first snapshot gets no model text by default. The drift thinkers cover the time between the snapshots.
-- When a budget ends a run early, the notes written so far stay. The run counts as done for this input set, so the rest is handled only when the input changes.
+- When a budget ends a run early, the notes written so far stay. The run is partial: the next invocation runs the thinker again, and the keep rule makes it go on where it stopped (0151).
 
 ## Alternatives rejected
 - Model text for every snapshot by default: doubles the cost for a view few readers open.

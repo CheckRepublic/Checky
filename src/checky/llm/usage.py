@@ -3,9 +3,10 @@
 The usage log is the only memory of what was spent. It has one JSON line per call and
 nothing from a prompt. Several processes share it through a file lock.
 
-A call first reserves its worst-case cost, then writes its line with the real cost. Open
+A request first reserves its worst-case cost, then writes its line with the real cost. Open
 reservations live in a small file next to the log (``<log>.open``) and count as spent, so
-calls that run at the same time cannot cross the limit together.
+requests that run at the same time cannot cross the limit together. One reservation covers one
+request that is sent once: a retry is a new request with a new reservation and a new line.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ from checky.config import config_dir, data_dir, load_yaml
 from checky.llm.gateway import BudgetExceeded, ModelUnavailable
 
 PROVIDERS = ("anthropic", "typesafe")
+DEFAULT_CLAUDE_MODEL = "claude-haiku-5-5"
 DEFAULT_BUDGET_USD = {"anthropic": 50.0, "typesafe": 10.0}
 LIMIT_SHARE = 0.9  # calls stop when this share of the budget is spent or reserved
 
@@ -73,6 +75,21 @@ def load_prices(env: Mapping[str, str] = os.environ) -> dict[str, dict[str, Pric
                "cache_write_factor": float(data.get("cache_write_factor", 1.25))}
     return {provider: {model: Price(**row, **factors) for model, row in models.items()}
             for provider, models in data["price_sets"][name].items()}
+
+
+def claude_models(env: Mapping[str, str] = os.environ) -> tuple[str, dict[str, str]]:
+    """The Claude model for thinkers without a line of their own, and the model per thinker id.
+
+    Both come from the section ``claude_models`` of config/models.yaml ("default" and one line per
+    thinker). CHECKY_CLAUDE_MODEL overrides the whole section: one model for every thinker.
+    """
+    forced = env.get("CHECKY_CLAUDE_MODEL", "")
+    if forced:
+        return forced, {}
+    section = load_yaml(config_dir() / "models.yaml").get("claude_models") or {}
+    models = {str(thinker): str(model) for thinker, model in section.items() if model}
+    default = models.pop("default", DEFAULT_CLAUDE_MODEL)
+    return default, {thinker: model for thinker, model in models.items() if model != default}
 
 
 def price_for(prices: Mapping[str, Mapping[str, Price]], provider: str, model: str) -> Price:

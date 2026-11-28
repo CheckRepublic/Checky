@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 
-from checky.export import top_findings
 from checky.llm.gateway import ModelRefused
 from checky.thinkers.triage_finding import TriageFinding
 
@@ -13,13 +12,21 @@ def ranked_by_rank(board, frame):
     return sorted(board.notes("finding.ranked", frames=[frame]), key=lambda n: n.payload["rank"])
 
 
+def ranking(board, frame):
+    """Id, rank and score of every ranked finding of a snapshot, in the order of the ranking."""
+    return [(n.id, n.payload["rank"], n.payload["score"]) for n in ranked_by_rank(board, frame)]
+
+
 def test_triage_assesses_the_top_findings_of_head_only(shop_config, board):
     shop_config.limits["triage_top_n"] = 3
-    gateway = Gateway()
-    runner = run_thinkers(shop_config, board, [Findings(count=5), TriageFinding()], gateway)
+    # the ranking as it stands before the model thinker has run
+    runner = run_thinkers(shop_config, board, [Findings(count=5)])
     head = frame_key(runner, "head")
-    order_before = top_findings(board, head)
+    ranking_before = ranking(board, head)
+    assert len(ranking_before) == 5 and not board.notes("finding.triage")
 
+    gateway = Gateway()
+    run_thinkers(shop_config, board, [Findings(count=5), TriageFinding()], gateway)
     notes = board.notes("finding.triage")
     assert len(notes) == 3 and gateway.count("triage.finding") == 3
     assert {n.frame for n in notes} == {head} and {n.level for n in notes} == {2}
@@ -35,7 +42,9 @@ def test_triage_assesses_the_top_findings_of_head_only(shop_config, board):
     # the model counts levels from 0, the note states 1 to 5: severity factor 0.9 gives level 4, so 5
     assert by_finding[top[0].payload["finding"]].payload["severity_score"] == 5.0
     assert by_finding[top[1].payload["finding"]].payload["severity_score"] == 3.0
-    assert top_findings(board, head) == order_before  # rank and score are untouched
+    assert ranking(board, head) == ranking_before  # the same notes, ranks and scores as before the model ran
+    assert by_finding[top[0].payload["finding"]].summary == (
+        'Triage of "Module cycle between billing and orders": plausible 0.90, severity 5 of 5.')
 
     call = gateway.calls[0]
     state = json.loads(call["text"])
@@ -119,8 +128,47 @@ def test_one_unusable_answer_does_not_cost_the_other_findings(shop_config, board
     runner = run_thinkers(shop_config, board, [Findings(count=4), TriageFinding()], Gateway(answer=answer))
     assert len(board.notes("finding.triage")) == 2
     rejected = run_record(board, "triage.finding", frame_key(runner, "head"))["rejected"]
-    assert [r["what"] for r in rejected] == ["answer", "note"]
-    assert "no usable output" in rejected[0]["reason"] and "plausible" in rejected[1]["reason"]
+    assert [r["what"] for r in rejected] == ["answer", "answer"]
+    assert "no usable output" in rejected[0]["reason"] and "no answer for plausible" in rejected[1]["reason"]
+
+
+def test_triage_refuses_values_outside_their_range(shop_config, board):
+    bad = {
+        "hub with 11": {"plausible": {"noul": 1.1}, "severity": {"score": 2.0, "confidence": 0.5}},
+        "hub with 12": {"plausible": {"noul": 0.9}, "severity": {"score": 2.0, "confidence": 1.2}},
+        "hub with 13": {"plausible": {"noul": 0.9}, "severity": {"score": 5, "confidence": 0.5}},  # levels are 0 to 4
+        "hub with 14": {"plausible": {"noul": float("nan")}, "severity": {"score": 2.0, "confidence": 0.5}},
+    }
+
+    def answer(purpose, text, data):
+        return next((value for title, value in bad.items() if title in text), data)
+
+    shop_config.limits["triage_top_n"] = 6
+    runner = run_thinkers(shop_config, board, [Findings(count=6), TriageFinding()], Gateway(answer=answer))
+    notes = board.notes("finding.triage")
+    assert len(notes) == 2  # the cycle and the hub with 15
+    assert not any("6 of 5" in n.summary for n in notes)
+    assert all(0 <= n.payload["plausible"] <= 1 and 1 <= n.payload["severity_score"] <= 5 for n in notes)
+    record = run_record(board, "triage.finding", frame_key(runner, "head"))
+    assert [r["reason"].removeprefix("the answer has a value that cannot be used: ") for r in record["rejected"]] == [
+        "plausible.noul is 1.1, outside the range 0 to 1", "severity.confidence is 1.2, outside the range 0 to 1",
+        "severity.score is 5, outside the range 0 to 4", "plausible.noul is not a number"]
+    assert record["status"] == "partial"  # the four findings are asked again at the next invocation
+
+
+def test_the_schema_of_a_triage_note_refuses_values_outside_their_range():
+    from pydantic import ValidationError
+
+    from checky.kinds.stage2 import FindingTriage
+
+    FindingTriage(finding="n_1", plausible=1.0, severity_score=5.0, severity_confidence=0.0)
+    for bad in ({"plausible": 1.1}, {"plausible": 0.5, "severity_score": 6.0}, {"plausible": 0.5, "severity_score": 0.5},
+                {"plausible": 0.5, "severity_confidence": 1.2}):
+        try:
+            FindingTriage(finding="n_1", **bad)
+        except ValidationError:
+            continue
+        raise AssertionError(f"{bad} was accepted")
 
 
 def test_triage_stops_at_the_token_budget_and_keeps_its_notes(shop_config, board, monkeypatch):
@@ -130,4 +178,4 @@ def test_triage_stops_at_the_token_budget_and_keeps_its_notes(shop_config, board
     assert gateway.count("triage.finding") == 3
     assert len(board.notes("finding.triage")) == 3
     record = run_record(board, "triage.finding", frame_key(runner, "head"))
-    assert record["status"] == "done" and "stopped early" in record["error"] and record["input_tokens"] == 3000
+    assert record["status"] == "partial" and "stopped early" in record["error"] and record["input_tokens"] == 3000

@@ -174,10 +174,12 @@ register(
 
 
 class FindingTriage(Payload):
+    """The values are checked: a note with a probability above 1 or a severity above 5 is refused."""
+
     finding: str
-    plausible: float  # probability from the decision model, 0..1
-    severity_score: float | None = None
-    severity_confidence: float | None = None
+    plausible: float = Field(ge=0, le=1)  # probability from the decision model
+    severity_score: float | None = Field(default=None, ge=1, le=5)  # level 1 (cosmetic) to 5 (critical)
+    severity_confidence: float | None = Field(default=None, ge=0, le=1)
     model: str = ""
 
 
@@ -201,7 +203,7 @@ class Judgment(Payload):
     impact: str  # what happens on change
     action: str  # next step (proposal)
     confidence: str  # high | medium | low
-    evidence: list[EvidenceRef] = Field(default_factory=list)
+    evidence: list[EvidenceRef] = Field(min_length=1)  # a judgment without evidence is refused
     model: str = ""
 
 

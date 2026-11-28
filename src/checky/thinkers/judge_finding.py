@@ -1,16 +1,25 @@
 """judge.finding: a model judges the top findings of a snapshot from an evidence pack.
 
 The pack holds the ranked note, the candidate, the code spans the candidate points to, the
-dependency graph note (id, summary and selectors only), the triage note and the drift
-verdicts that share a module with the finding. Whole files and attachments are never sent.
-The answer is a judgment next to the finding. Rank and score stay as they are.
+dependency graph note, the triage note and the drift verdicts that share a module with the
+finding. Whole files and attachments are never sent. The answer is a judgment next to the
+finding. Rank and score stay as they are.
 
-The write gate checks every judgment: each cited note must be in the pack, each quote must
-stand word for word in the cited note, and each pull request number, commit and back-ticked
-name must occur in the pack. A judgment that fails is refused. The finding stays with its facts.
+What the model sees of a pack note (``model_support.quote_entry``): "quotable", the only texts a
+quote may be copied from, "payload", the fields as data, and "pointers", navigation data that is
+no text of the note (the selectors of graph edges). Every line of a quotable text stands in the
+text the write gate searches, so a quote copied from the request passes the gate.
 
-Same input (the model is not asked again): every note of the pack is unchanged, and the
-thinker has the same version and the same models.
+The caller decides what an answer is about. The answer schema of each call allows one value for
+``finding`` (the candidate of that call) and the ids of that pack for ``evidence[].note``. Before
+a judgment is emitted the thinker checks the answer itself, with the checks of the write gate
+(``model_support.gate_problem``): the finding is the one asked about, each quote stands word for
+word in the cited note, and each pull request number, commit and back-ticked name occurs in the
+pack. When a check fails the model is asked once more with the reason. When the second answer
+fails too, it is recorded as refused. The finding stays with its facts.
+
+Same input (the model is not asked again): what was sent for the finding is the same, entry by
+entry and in the same order, and the thinker has the same version and the same model.
 """
 
 from __future__ import annotations
@@ -19,15 +28,18 @@ import json
 from functools import partial
 from typing import Any
 
-from checky.board.model import Note
+from checky.board.model import Note, content_hash
 from checky.llm.gateway import ModelRefused
 from checky.runner.manifest import RunContext, Thinker, needs, optional
 from checky.thinkers.model_support import (
+    ask_checked,
     earlier,
+    gate_problem,
+    id_enum,
     in_model_snapshots,
     input_key,
     module_refs,
-    pack_entry,
+    quote_entry,
     span_entry,
     top_ranked,
 )
@@ -37,41 +49,96 @@ MAX_DRIFT_VERDICTS = 5
 VERDICTS = ("confirmed", "disputed", "needs_context")
 CONFIDENCES = ("high", "medium", "low")
 
-SYSTEM = """You judge one finding of a static code analysis. You get an evidence pack: a JSON list of notes,
-each with id, kind, summary and payload. The pack is all you know about the codebase.
+SYSTEM = """You judge one finding of a static code analysis for the people who maintain the code. The request names
+the finding and holds an evidence pack. The pack is all you know about the codebase.
 
-Rules:
-- Keep three things apart. The measurement is in the pack. "claim" is your interpretation of it, one checkable
-  statement. "action" is your proposal for the next step. "impact" says what happens when the code changes.
-- "finding" is the id given in the request. "evidence" lists the pack notes that support the claim, at least one.
-- Cite only note ids from the pack. A quote must be copied word for word from the note you cite.
-- Name no file, symbol, pull request or commit that is not in the pack.
-- Say nothing about what the team intended, unless a pull request or issue in the pack says it.
-- One or two sentences per field.
-- If the evidence does not support a problem, answer "disputed" or "needs_context"."""
+The pack is a JSON list of notes. Each note has:
+- "id" and "kind".
+- "quotable": a list of texts. These are the only texts you may quote. The first one is the summary of the note.
+  For a code.span the last one is the code, and its first line is line "start" of the file.
+- "payload": the fields of the note as data. Read measurements and names there. It is not text to quote.
+- "pointers" (some notes): navigation data, for example "selectors" that name edges of the dependency graph as
+  "from->to". A pointer is no text of the note and no name. Never quote it and never put it in back-ticks.
 
-SCHEMA: dict[str, Any] = {
-    "type": "object",
-    "additionalProperties": False,
-    "required": ["finding", "verdict", "claim", "impact", "action", "confidence", "evidence"],
-    "properties": {
-        "finding": {"type": "string"},
-        "verdict": {"type": "string", "enum": list(VERDICTS)},
-        "claim": {"type": "string"},
-        "impact": {"type": "string"},
-        "action": {"type": "string"},
-        "confidence": {"type": "string", "enum": list(CONFIDENCES)},
-        "evidence": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "additionalProperties": False,
-                "required": ["note", "quote"],
-                "properties": {"note": {"type": "string"}, "quote": {"anyOf": [{"type": "string"}, {"type": "null"}]}},
+What the pack holds: the ranked finding, the finding itself (kind finding.candidate: measures, modules, files,
+locations, details) and the code at its locations (kind code.span). Where they exist also the dependency graph,
+a triage and drift verdicts for the same modules. For a module cycle the measures of the candidate name the
+dependency with the fewest references ("weakest_edge") and a code span shows its import lines. For a hotspot the
+locations name functions of the file with their complexity.
+
+Your answer keeps the measurement, your interpretation and your proposal apart:
+- "finding": the id of the finding, as the request gives it.
+- "claim" is your interpretation of the measurement, one statement a reader can check against the pack.
+  Say what the measurement means for this code. Do not repeat the title of the finding.
+- "impact" says what this means for the next person who changes this code.
+- "action" is your proposal for the next step. Phrase it as a proposal ("Consider ...", "Check whether ...").
+  Name the dependency, file or function from the pack to look at first.
+- "verdict": "confirmed" when the pack shows the problem. "disputed" when the pack speaks against a problem,
+  for example test code, generated code or a measuring artefact. "needs_context" when the pack cannot tell.
+- "evidence": one to three pack notes that support the claim. "note" is the id of the pack note. "quote" is
+  optional: one line, or a part of one line, copied character for character from one text in "quotable" of
+  that note. Use null when you have no exact quote.
+
+Rules. A program checks them, and an answer that breaks one is discarded:
+- Numbers: copy every measurement from the pack as it stands. Do not compute, round or estimate a number.
+- Names: name only modules, files, classes and functions that occur in the pack, and write each of them in
+  back-ticks, spelled exactly as in the pack. Back-ticks hold one such name and nothing else: no code of your
+  own, no number, no shortened name, no two names joined, no pointer. Write a dependency in words, for example
+  "from `orders` to `billing`".
+- Pull request numbers ("#123") and commit hashes: only those that occur in the pack.
+- Say nothing about what the team intended, unless a note in the pack says it.
+- One or two sentences per field."""
+
+RETRY_ADVICE = ("Copy each quote character for character from one text in \"quotable\" of the note it cites, "
+                "or set \"quote\" to null. Use back-ticks only for names that occur in the pack. "
+                "Change nothing else without need.")
+
+
+def answer_schema(candidate: Note, pack: list[Note]) -> dict[str, Any]:
+    """The answer schema of one call. ``finding`` can only be the candidate of the call, and
+    ``evidence[].note`` only the id of a note of its pack."""
+    return {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["finding", "verdict", "claim", "impact", "action", "confidence", "evidence"],
+        "properties": {
+            "finding": id_enum([candidate]),
+            "verdict": {"type": "string", "enum": list(VERDICTS)},
+            "claim": {"type": "string"},
+            "impact": {"type": "string"},
+            "action": {"type": "string"},
+            "confidence": {"type": "string", "enum": list(CONFIDENCES)},
+            "evidence": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "required": ["note", "quote"],
+                    "properties": {"note": id_enum(pack), "quote": {"anyOf": [{"type": "string"}, {"type": "null"}]}},
+                },
             },
         },
-    },
-}
+    }
+
+
+def read_evidence(answer: dict[str, Any]) -> list[dict[str, Any]]:
+    """The evidence list of an answer as the note stores it: note id and quote, or None for no quote."""
+    return [{"note": str(e.get("note", "")), "quote": e.get("quote") or None}
+            for e in answer.get("evidence") or [] if isinstance(e, dict)]
+
+
+def answer_problem(candidate: Note, pack: list[Note], answer: dict[str, Any]) -> str | None:
+    """Why this answer cannot become a judgment of ``candidate``, or None. The last step are the checks of the write gate."""
+    if answer.get("finding") != candidate.id:
+        return f"the answer is about finding {answer.get('finding')!r}, the request was about finding {candidate.id!r}"
+    if answer.get("verdict") not in VERDICTS or answer.get("confidence") not in CONFIDENCES:
+        return "the answer has an unknown verdict or confidence"
+    evidence = read_evidence(answer)
+    if not evidence:
+        return "the answer cites no evidence"
+    return gate_problem(pack, [answer.get(f) for f in ("claim", "impact", "action")],
+                        [(e["note"], e["quote"]) for e in evidence])
 
 
 def _fake(candidate: Note, spans: list[Note]) -> dict[str, Any]:
@@ -90,7 +157,7 @@ def _fake(candidate: Note, spans: list[Note]) -> dict[str, Any]:
 
 class JudgeFinding(Thinker):
     id = "judge.finding"
-    version = "1.0.0"
+    version = "1.2.0"
     type = "llm"
     level = 3
     stage = 2
@@ -100,7 +167,16 @@ class JudgeFinding(Thinker):
     budget_tokens = 300_000
 
     def fingerprint(self, ctx: RunContext) -> Any:
-        return {"top_n": ctx.repo.limit("judge_top_n", 10), "snapshots": ctx.repo.limit("model_snapshots", ["head"])}
+        top_n = ctx.repo.limit("judge_top_n", 10)
+        limits = {"top_n": top_n, "snapshots": ctx.repo.limit("model_snapshots", ["head"])}
+        if not in_model_snapshots(ctx):
+            return limits
+        # A pack follows the evidence relations of its candidate. A relation is no note: when only a relation
+        # changes (another span, another selector of a graph edge), the input notes are the same. So the
+        # relations are part of the input set, and such a change causes a new run.
+        evidence = [[r.src, r.dst, r.selector] for ranked in top_ranked(ctx, top_n)
+                    for r in ctx.board.outgoing(ranked.payload["finding"], "evidence")]
+        return {**limits, "evidence": content_hash(evidence, 32)}
 
     def run(self, ctx: RunContext) -> None:
         if not in_model_snapshots(ctx):
@@ -118,16 +194,17 @@ class JudgeFinding(Thinker):
             if candidate.payload.get("analysis_status") == "not_analysed":
                 continue  # the finding only says that a source is missing: nothing to judge
             used_spans, entries, pack = self._pack(ctx, ranked, candidate, spans, triage, drift)
-            key = input_key(ctx, pack)
+            # the key covers what is sent, in its order: a changed selector or a cut text is another input
+            key = input_key(ctx, pack, sent=entries)
             old = earlier(ctx, ranked, key)
             if old:
                 ctx.keep(old[0])
                 kept += 1
                 continue
+            user = json.dumps({"finding": candidate.id, "pack": entries}, ensure_ascii=False)
+            ask = partial(self._ask, ctx, user, answer_schema(candidate, pack), partial(_fake, candidate, used_spans))
             try:
-                result = ctx.models.claude(
-                    system=SYSTEM, user=json.dumps({"finding": candidate.id, "pack": entries}, ensure_ascii=False),
-                    schema=SCHEMA, fake=partial(_fake, candidate, used_spans), max_tokens=2000, effort="low")
+                result, problem = ask_checked(ask, partial(answer_problem, candidate, pack), RETRY_ADVICE)
             except ModelRefused as err:  # one unusable answer must not cost the others
                 ctx.reject("answer", str(err), "judgment", ranked.summary)
                 refused += 1
@@ -135,16 +212,11 @@ class JudgeFinding(Thinker):
             asked += 1
             answer = result.data
             claim = str(answer.get("claim", ""))
-            if answer.get("verdict") not in VERDICTS or answer.get("confidence") not in CONFIDENCES:
-                ctx.reject("note", "the answer has an unknown verdict or confidence", "judgment", claim)
+            if problem:  # checked before the note is built: the answer never becomes a judgment of this finding
+                ctx.reject("answer", f"refused after one more request: {problem}", "judgment", ranked.summary)
                 refused += 1
                 continue
-            evidence = [{"note": str(e.get("note", "")), "quote": e.get("quote") or None}
-                        for e in answer.get("evidence") or [] if isinstance(e, dict)]
-            if not evidence:
-                ctx.reject("note", "the answer cites no evidence", "judgment", claim)
-                refused += 1
-                continue
+            evidence = read_evidence(answer)
             note = ctx.emit(
                 ctx.note("judgment", f"{answer['verdict'].replace('_', ' ').capitalize()}: {claim}", candidate.subject,
                          {"finding": candidate.id, "verdict": answer["verdict"], "claim": claim,
@@ -158,6 +230,11 @@ class JudgeFinding(Thinker):
             for cited in sorted({e["note"] for e in evidence}):
                 ctx.relate(note, cited, "evidence")
         ctx.log(f"{asked} findings judged, {kept} kept from an earlier run, {refused} answers refused before the gate")
+
+    @staticmethod
+    def _ask(ctx: RunContext, user: str, schema: dict[str, Any], fake: Any, extra: str) -> Any:
+        return ctx.models.claude(system=SYSTEM, user=user + extra, schema=schema, fake=fake, max_tokens=4000,
+                                 effort="low")
 
     @staticmethod
     def _drift_verdicts(ctx: RunContext) -> list[tuple[float, Note, set[str]]]:
@@ -178,21 +255,23 @@ class JudgeFinding(Thinker):
         used_spans = sorted(
             {spans[r.dst].id: spans[r.dst] for r in relations if r.dst in spans}.values(),
             key=lambda s: (order.get((s.payload["path"], s.payload["start"]), len(order)), s.id))[:MAX_SPANS]
-        entries = [pack_entry(ranked), pack_entry(candidate), *(span_entry(s) for s in used_spans)]
+        entries = [quote_entry(ranked), quote_entry(candidate), *(span_entry(s) for s in used_spans)]
         pack = [ranked, candidate, *used_spans]
         graph_ids = sorted({r.dst for r in relations if r.dst not in spans})
         for graph in ctx.board.get_many(graph_ids):
             if graph.kind != "code.dependency_graph":
                 continue
+            # The graph note stores the two ends of an edge apart, and its payload is too large to send. So its
+            # selectors go in as pointers: the model can find the edges, but a selector is no text of the note.
             selectors = {r.selector for r in relations if r.dst == graph.id and r.selector}
             selectors.update(candidate.payload.get("graph_selectors", []))
-            entries.append(pack_entry(graph, {"selectors": sorted(selectors)}))
+            entries.append(quote_entry(graph, payload={}, pointers={"selectors": sorted(selectors)}))
             pack.append(graph)
         if candidate.id in triage:
-            entries.append(pack_entry(triage[candidate.id]))
+            entries.append(quote_entry(triage[candidate.id]))
             pack.append(triage[candidate.id])
         modules = set(candidate.payload.get("modules", [])) | set(module_refs(candidate))
         for verdict in [d[1] for d in drift if d[2] & modules][:MAX_DRIFT_VERDICTS]:
-            entries.append(pack_entry(verdict))
+            entries.append(quote_entry(verdict))
             pack.append(verdict)
         return used_spans, entries, pack
