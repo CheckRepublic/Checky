@@ -33,6 +33,7 @@ from __future__ import annotations
 import re
 from array import array
 from bisect import bisect_left, bisect_right
+from collections.abc import Iterator
 from typing import Any
 
 from checky.runner.manifest import RunContext, Thinker, needs
@@ -55,6 +56,17 @@ _NUMBER = (r"0[xX][\da-fA-F_]+(?:\.[\da-fA-F_]*)?(?:[pP][+-]?\d[\d_]*[fFdD]?)?[l
 _OPERATORS = "++ -- += -= *= /= %= &= |= ^= == != <= >= && || >> << >>> >>= <<= >>>= ...".split()
 _LANGUAGE_OPERATORS = {"java": ["->", "::"],
                        "typescript": ["=>", "===", "!==", "**", "**=", "??", "??=", "?.", "&&=", "||="]}
+_TS_REGEX = re.compile(
+    r"/(?:\\[^\r\n\u2028\u2029]|\[(?:\\[^\r\n\u2028\u2029]|[^\]\\\r\n\u2028\u2029])*\]"
+    r"|[^/\\[\r\n\u2028\u2029])+/[dgimsuvy]*",
+)
+_REGEX_PREFIX = (
+    set(_OPERATORS + _LANGUAGE_OPERATORS["typescript"]) - {"++", "--", "?."}
+    | set("( [ { , ; : ? = ! ~ + - * / % & | ^ < >".split())
+)
+_REGEX_PREFIX_WORDS = set("return throw case yield await delete void typeof new in of instanceof else do default".split())
+_CONTROL_HEADS = {"if", "while", "for", "with"}
+_MEMBER_ACCESS = {".", "?."}
 _TOKEN = {}
 for _language, _imports in _IMPORT.items():
     _operators = sorted([*_OPERATORS, *_LANGUAGE_OPERATORS[_language]], key=lambda op: (-len(op), op))
@@ -72,13 +84,38 @@ File = tuple[str, str | None, *Tokens]
 Run = tuple[int, int, int, int, int, int, int, bool]  # file a, file b, tokens, lines a, lines b, whole lines
 
 
+def _typescript_tokens(text: str) -> Iterator[tuple[str, str]]:
+    """Keep regex literals whole where the preceding tokens allow an expression."""
+    position = 0
+    previous = before_previous = ""
+    after_control = False
+    parentheses: list[bool] = []
+    while match := _TOKEN["typescript"].search(text, position):
+        skipped, word = match.groups("")
+        position = match.end()
+        if skipped:
+            yield skipped, ""
+            continue
+        if word in {"/", "/="}:
+            after_keyword = previous in _REGEX_PREFIX_WORDS and before_previous not in _MEMBER_ACCESS
+            if after_control or not previous or previous in _REGEX_PREFIX or after_keyword:
+                if literal := _TS_REGEX.match(text, match.start()):
+                    word, position = literal.group(), literal.end()
+        if word == "(":
+            parentheses.append(previous in _CONTROL_HEADS and before_previous not in _MEMBER_ACCESS)
+        after_control = word == ")" and bool(parentheses) and parentheses.pop()
+        before_previous, previous = previous, word
+        yield "", word
+
+
 def tokenize(text: str, language: str) -> Tokens:
     """Token numbers, line starts and numbers, and locations at multiline literal boundaries."""
     tokens, starts, lines = array("I"), array("I"), array("I")
     locations: dict[int, tuple[int, int]] = {}
     words = _WORDS
     line, last = 1, 0
-    for skipped, word in _TOKEN[language].findall(text):
+    scanned = _typescript_tokens(text) if language == "typescript" else _TOKEN[language].findall(text)
+    for skipped, word in scanned:
         if skipped:
             line += skipped.count("\n")
             continue
@@ -194,7 +231,7 @@ def common_runs(files: list[File], size: int) -> list[Run]:
 
 class DetectorDuplicates(Thinker):
     id = "detector.duplicates"
-    version = "1.1.0"
+    version = "1.2.0"
     type = "deterministic"
     level = 2
     stage = 2
