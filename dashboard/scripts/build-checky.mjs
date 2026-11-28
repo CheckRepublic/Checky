@@ -189,9 +189,11 @@ const RULES = {
   shy: `.shy .hd{animation:yTilt 1.8s ease-in-out infinite alternate}.shy .hair{animation:hsw 1.8s ease-in-out infinite alternate}
 .shy .hL,.shy .hR{animation:yHand .9s ease-in-out infinite alternate}.shy .hR{animation-delay:-.45s}
 .shy .pk{animation:yPeek 3.6s ease-in-out infinite}.shy .bls{animation:fade 1.8s ease-in-out infinite alternate}`,
-  waving: `.waving .aR{animation:wave 2.4s ease-in-out infinite}.waving .hd{animation:wHd 2.4s ease-in-out infinite}
-.waving .aL{animation:swL 4s ease-in-out infinite alternate}.waving .hair{animation:hsw 1.2s ease-in-out infinite alternate}
-.waving .dash{animation:wDash 2.4s ease-in-out infinite}`,
+  // One 6s loop: the right arm waves and drops to its side, then the left arm jabs down at the search button below while the body bounces.
+  waving: `.waving .aR{animation:wave 6s ease-in-out infinite}.waving .hd{animation:wHd 6s ease-in-out infinite}
+.waving .fc{animation:wLook 6s ease-in-out infinite}
+.waving .aL{animation:wPt 6s ease-in-out infinite}.waving .hair{animation:hsw 1.2s ease-in-out infinite alternate}
+.waving .dash{animation:wDash 6s ease-in-out infinite}`,
 };
 
 const KEYFRAMES = {
@@ -261,9 +263,11 @@ const KEYFRAMES = {
   yTilt: "from{transform:rotate(-2deg)}to{transform:rotate(2.5deg) translateY(.6px)}",
   yHand: "from{transform:translateY(-.6px)}to{transform:translateY(.6px)}",
   yPeek: "0%,50%,100%{transform:none}60%,84%{transform:translate(1.5px,9px) rotate(8deg)}",
-  wave: "0%,100%{transform:none}10%,30%,50%{transform:rotate(-18deg)}20%,40%{transform:rotate(12deg)}62%{transform:none}",
-  wHd: "0%,70%,100%{transform:none}12%,50%{transform:rotate(2.5deg)}",
-  wDash: "0%,62%,100%{opacity:0}10%,50%{opacity:1}",
+  wave: "0%,100%{transform:none}4%,12%,20%{transform:rotate(-18deg)}8%,16%{transform:rotate(12deg)}26%,90%{transform:rotate(130deg)}",
+  wPt: "0%,28%,90%,100%{transform:none}36%,48%,60%,72%{transform:rotate(55deg)}42%,54%,66%{transform:translateY(4px) rotate(22deg)}80%{transform:rotate(30deg)}",
+  wHd: "0%,28%,36%,48%,60%,72%,100%{transform:none}5%,20%{transform:rotate(2.5deg)}42%,54%,66%{transform:scale(1.03,.95)}",
+  wLook: "0%,28%,88%,100%{transform:none}36%,80%{transform:translate(-1.5px,2.5px)}",
+  wDash: "0%,26%,100%{opacity:0}4%,20%{opacity:1}",
 };
 
 function style(mood) {
