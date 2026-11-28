@@ -42,6 +42,11 @@ function Row({ repo, finding, showFiles, snapshot }: { repo: string; finding: Fi
           {finding.detector ? <Chip tone="det" title="Detector: deterministic, no model involved">{finding.detector}</Chip> : null}
           {finding.category ? <span className={styles.category}>{finding.category.replace(/_/g, " ")}</span> : null}
           {finding.notAnalysed ? <Chip tone="out">not analysed</Chip> : null}
+          {finding.newSince ? (
+            <span className={styles.fresh} title={`No finding with this key existed at ${finding.newSince}.`}>
+              new since {finding.newSince}
+            </span>
+          ) : null}
           {finding.modules.length > 0 ? (
             <span className={styles.refs}>
               <span className={styles.refLabel}>{finding.modules.length === 1 ? "module" : "modules"}</span>

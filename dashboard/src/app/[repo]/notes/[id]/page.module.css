@@ -66,3 +66,36 @@
 .omitted {
   display: block;
 }
+
+/* Says why a note looks different: replaced, or exported without its payload. */
+.banner {
+  max-width: 110ch;
+  padding: 9px 12px;
+  border: 1px dashed var(--faint);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--muted);
+}
+
+.graph {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.graphTables {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 12px 28px;
+}
+
+.subTitle {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
+}

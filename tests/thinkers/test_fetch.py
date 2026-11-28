@@ -311,3 +311,12 @@ def test_transport_choice(monkeypatch):
     assert isinstance(fetch.make_transport(), fetch.HttpTransport)  # gh is installed but not logged in
     monkeypatch.setattr(fetch.subprocess, "run", lambda *a, **k: type("P", (), {"returncode": 0})())
     assert isinstance(fetch.make_transport(), fetch.GhTransport)
+
+
+def test_a_login_check_that_times_out_falls_back_to_https(monkeypatch):
+    def hang(args, **kwargs):
+        raise fetch.subprocess.TimeoutExpired(args, kwargs["timeout"])
+
+    monkeypatch.setattr(fetch.shutil, "which", lambda _name: "/usr/bin/gh")
+    monkeypatch.setattr(fetch.subprocess, "run", hang)
+    assert isinstance(fetch.make_transport(), fetch.HttpTransport)

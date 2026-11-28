@@ -1,8 +1,11 @@
 import type { NextRequest } from "next/server";
 
 import { edgeDetail } from "@/components/views/mapData";
-import { getManifest, safe } from "@/lib/board";
+import { getManifest } from "@/lib/board";
 import { getModuleGraph } from "@/lib/graph";
+
+/** The form of a note id: the board writes "n_" and the first 16 hex characters of the content hash. */
+const NOTE_ID = /^n_[0-9a-f]{16}$/;
 
 // One edge of the module map with its sample references.
 // The map asks for it when an edge is clicked, so the page does not carry the samples of all edges.
@@ -15,7 +18,8 @@ export async function GET(request: NextRequest, context: RouteContext<"/api/[rep
   const dst = params.get("dst") ?? "";
   const graphNote = params.get("graph") ?? "";
   if (src.length === 0 || dst.length === 0) return Response.json({ error: "src and dst are required" }, { status: 400 });
-  if (!safe(graphNote)) return Response.json({ error: "graph must be the id of the graph note" }, { status: 400 });
+  // A text that is no note id is a wrong request (400). Only a well-formed id of another note means a stale map (409).
+  if (!NOTE_ID.test(graphNote)) return Response.json({ error: "graph must be the id of the graph note: n_ and 16 hex characters" }, { status: 400 });
 
   const [manifest, graph] = await Promise.all([getManifest(repo), getModuleGraph(repo, params.get("snapshot"))]);
   if (graph?.note.id !== graphNote) return Response.json({ error: "this note is not the graph of the snapshot, reload the map" }, { status: 409 });

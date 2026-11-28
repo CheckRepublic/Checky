@@ -1,7 +1,7 @@
 # 0020. Export rules: current notes, closure over relations, counts for mass sources
 
 ## Status
-Accepted
+Accepted. Refined by 0137.
 
 ## Date
 2026-11-28

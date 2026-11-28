@@ -73,6 +73,7 @@ CREATE TABLE IF NOT EXISTS runs (
     output_tokens INTEGER NOT NULL DEFAULT 0,
     cost_usd REAL NOT NULL DEFAULT 0,
     model TEXT,
+    models TEXT,
     output_ids TEXT NOT NULL DEFAULT '[]',
     rejected TEXT NOT NULL DEFAULT '[]',
     error TEXT
@@ -93,7 +94,7 @@ CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE VIRTUAL TABLE IF NOT EXISTS notes_fts USING fts5(id UNINDEXED, kind UNINDEXED, summary);
 """
 
-SCHEMA_VERSION = 3  # raise it when the layout or the meaning of ids changes
+SCHEMA_VERSION = 4  # raise it when the layout or the meaning of ids changes
 
 
 class BoardOutdated(RuntimeError):
@@ -251,7 +252,7 @@ class Board:
         self.db.execute("UPDATE runs SET id = id || '~' || seq WHERE id=?", (run["id"],))
         self.db.execute(
             "INSERT OR REPLACE INTO runs (id, thinker, version, type, frame, frame_key, input_hash, input_count, "
-            "status, started_at, seq) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'running', ?, ?)",
+            "status, started_at, seq, models) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'running', ?, ?, ?)",
             (
                 run["id"],
                 run["thinker"],
@@ -263,6 +264,7 @@ class Board:
                 run["input_count"],
                 run["started_at"],
                 seq,
+                run.get("models"),  # model thinkers: the identity of the gateway the run worked with
             ),
         )
 
@@ -289,17 +291,30 @@ class Board:
         ).fetchone()
         return {"id": row["id"], "output_ids": json.loads(row["output_ids"])} if row else None
 
-    def carry_relations(self, note_ids: list[str], from_run: str, to_run: str) -> None:
-        """Kept notes take the relations along that the earlier run stated to or from them."""
-        for start in range(0, len(note_ids), 400):
-            chunk = note_ids[start : start + 400]
-            marks = ",".join("?" * len(chunk))
-            self.db.execute(
-                "INSERT OR IGNORE INTO run_relations (run_id, src, dst, type, selector, confidence) "
-                f"SELECT ?, src, dst, type, selector, confidence FROM run_relations WHERE run_id=? "
-                f"AND (src IN ({marks}) OR dst IN ({marks}))",
-                (to_run, from_run, *chunk, *chunk),
-            )
+    def carry_relations(self, note_ids: list[str], thinker: str, frame_key: str, to_run: str) -> None:
+        """Kept notes take the relations along that an earlier run of the thinker stated to or from them.
+
+        The source is the last completed run of the thinker and frame that held the note. That is the
+        run before this one, or an older one when the thinker found the note in the history.
+        """
+        left = set(note_ids)
+        rows = self.db.execute(
+            "SELECT id, output_ids FROM runs WHERE thinker=? AND frame_key=? AND status='done' AND id<>? "
+            "ORDER BY seq DESC", (thinker, frame_key, to_run)).fetchall()
+        for row in rows:
+            held = sorted(left.intersection(json.loads(row["output_ids"])))
+            for start in range(0, len(held), 400):
+                chunk = held[start : start + 400]
+                marks = ",".join("?" * len(chunk))
+                self.db.execute(
+                    "INSERT OR IGNORE INTO run_relations (run_id, src, dst, type, selector, confidence) "
+                    f"SELECT ?, src, dst, type, selector, confidence FROM run_relations WHERE run_id=? "
+                    f"AND (src IN ({marks}) OR dst IN ({marks}))",
+                    (to_run, row["id"], *chunk, *chunk),
+                )
+            left.difference_update(held)
+            if not left:
+                break
         self.db.commit()
 
     def run_has_relations(self, run_id: str) -> bool:
@@ -432,19 +447,20 @@ class Board:
     )
 
     def outgoing(self, note_id: str, type_: str | None = None, current_only: bool = True,
-                 run_id: str | None = None) -> list[Relation]:
+                 run_id: str | None = None, models: str | None = None) -> list[Relation]:
         """Relations that start at a note. By default those a current run stated.
 
         run_id: the relations of exactly that run, for the trace of a replaced note.
+        models: only relations that a run with this model identity stated.
         """
-        return self._rels("r.src=?", [note_id], type_, current_only, run_id)
+        return self._rels("r.src=?", [note_id], type_, current_only, run_id, models)
 
     def incoming(self, note_id: str, type_: str | None = None, current_only: bool = True,
-                 run_id: str | None = None) -> list[Relation]:
-        return self._rels("r.dst=?", [note_id], type_, current_only, run_id)
+                 run_id: str | None = None, models: str | None = None) -> list[Relation]:
+        return self._rels("r.dst=?", [note_id], type_, current_only, run_id, models)
 
     def relations(self, current_only: bool = True) -> list[Relation]:
-        return self._rels("", [], None, current_only, None)
+        return self._rels("", [], None, current_only, None, None)
 
     def outgoing_of_revision(self, note: Note) -> list[Relation]:
         """The relations of a replaced note: those its own run stated, and those other thinkers stated
@@ -457,9 +473,10 @@ class Board:
         return [found[key] for key in sorted(found)]
 
     def _rels(self, where: str, args: list[Any], type_: str | None, current_only: bool,
-              run_id: str | None) -> list[Relation]:
-        clauses = [c for c in (where, "r.type=?" if type_ else "", "m.run_id=?" if run_id else "") if c]
-        args = args + ([type_] if type_ else []) + ([run_id] if run_id else [])
+              run_id: str | None, models: str | None) -> list[Relation]:
+        clauses = [c for c in (where, "r.type=?" if type_ else "", "m.run_id=?" if run_id else "",
+                               "m.run_id IN (SELECT id FROM runs WHERE models=?)" if models else "") if c]
+        args = args + ([type_] if type_ else []) + ([run_id] if run_id else []) + ([models] if models else [])
         sql = self._REL_SQL + (" WHERE " + " AND ".join(clauses) if clauses else "")
         current = self.current_run_ids() if current_only and not run_id else None
         found: dict[tuple[str, str, str, str], Relation] = {}

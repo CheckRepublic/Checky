@@ -177,6 +177,9 @@ export async function getManifest(repo: string): Promise<Manifest | null> {
         notes: asNumber(run.notes),
         rejected: asNumber(run.rejected),
         error: typeof run.error === "string" && run.error.length > 0 ? run.error : null,
+        rejections: asArray(run.rejections)
+          .filter(isRecord)
+          .map((item) => ({ what: asString(item.what), reason: asString(item.reason), kind: asString(item.kind), summary: asString(item.summary) })),
         current: run.current !== false,
       })),
     usage: {
@@ -186,6 +189,14 @@ export async function getManifest(repo: string): Promise<Manifest | null> {
       by_thinker: (isRecord(usage.by_thinker) ? usage.by_thinker : {}) as Manifest["usage"]["by_thinker"],
       by_model: (isRecord(usage.by_model) ? usage.by_model : {}) as Manifest["usage"]["by_model"],
     },
+    usage_analysis: isRecord(data.usage_analysis)
+      ? {
+          input_tokens: asNumber(data.usage_analysis.input_tokens),
+          output_tokens: asNumber(data.usage_analysis.output_tokens),
+          cost_usd: asNumber(data.usage_analysis.cost_usd),
+          runs: asNumber(data.usage_analysis.runs),
+        }
+      : null,
     resolution: isRecord(data.resolution) ? data.resolution : {},
   };
 }

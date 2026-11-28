@@ -291,16 +291,19 @@ export function ModuleMapCanvas({ data, highlight, initial, syncUrl = false }: M
   const pinned = selected ?? (matches.length === 1 ? (matches[0] ?? null) : null);
 
   const visibility = useMemo(() => {
-    const nodeShown = data.nodes.map((node) => (group === "" || node.group === group) && (!cyclesOnly || node.cycle !== -1));
+    // What the filters alone let through. Every edge but the selected one is judged against this set.
+    const inFilter = data.nodes.map((node) => (group === "" || node.group === group) && (!cyclesOnly || node.cycle !== -1));
     const passes = ([src, dst, weight]: MapData["edges"][number]): boolean => {
       const a = data.nodes[src];
       const b = data.nodes[dst];
-      return Boolean(a && b && nodeShown[src] && nodeShown[dst] && weight >= minWeight && (!cyclesOnly || (a.cycle !== -1 && a.cycle === b.cycle)));
+      return Boolean(a && b && inFilter[src] && inFilter[dst] && weight >= minWeight && (!cyclesOnly || (a.cycle !== -1 && a.cycle === b.cycle)));
     };
     // The selected edge and its two modules stay in the picture, whatever the filters say.
+    // Only that edge gets the exception: its modules bring no other hidden edge back.
     const selectedIndex = edge ? data.edges.findIndex(([src, dst]) => data.nodes[src]?.id === edge.src && data.nodes[dst]?.id === edge.dst) : -1;
     const selectedEdge = data.edges[selectedIndex];
     const kept = selectedEdge !== undefined && !passes(selectedEdge);
+    const nodeShown = [...inFilter];
     if (selectedEdge) {
       nodeShown[selectedEdge[0]] = true;
       nodeShown[selectedEdge[1]] = true;

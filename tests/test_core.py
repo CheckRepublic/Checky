@@ -428,6 +428,39 @@ def test_a_kept_note_keeps_the_relations_that_point_to_it(shop_config, board):
     assert len(board.outgoing(rule_a.id, "evidence")) == 1  # the span of "a" was kept, and so was the link to it
 
 
+def test_a_note_kept_from_the_history_takes_its_relations_along(shop_config, board):
+    class Recall(Thinker):
+        """One metric per rule. Finds its earlier note for a rule also when the run before did not hold it."""
+
+        id, level, stage, frame = "t.recall", 2, 1, "repo"
+        consumes, produces = needs("rule"), ("metric.value",)
+
+        def run(self, ctx):
+            for rule in ctx.inputs("rule"):
+                made = ctx.board.incoming(rule.id, "derived_from", current_only=False)
+                old = [n for n in ctx.board.get_many(r.src for r in made) if n.thinker == self.id]
+                if old:
+                    ctx.keep(old[0])
+                    continue
+                ctx.emit(Note(kind="metric.value", summary=f"Count for {rule.payload['rule_id']}", subject=rule.subject,
+                              valid_from=ALWAYS, payload={"metric": "repo.files", "scope": "repo", "value": 1}),
+                         sources=[rule])
+
+    def go(rules):
+        RuleFeed.rules = rules
+        Runner(shop_config, board, gateway=FakeGateway(), thinkers=[RuleFeed(), Recall()], log=lambda _m: None).run()
+
+    go(("a", "b"))
+    rule_b = next(n for n in board.notes("rule") if n.payload["rule_id"] == "b")
+    [metric_b] = board.get_many(r.src for r in board.incoming(rule_b.id, "derived_from"))
+    go(("a",))
+    assert metric_b.id not in {n.id for n in board.notes("metric.value")}
+    assert board.outgoing(metric_b.id, "derived_from") == []  # its relation belongs to a replaced run
+    go(("a", "b", "c"))  # rule b is back: its metric is kept from the first run, which the run before did not hold
+    assert metric_b.id in {n.id for n in board.notes("metric.value")} and len(board.notes("metric.value")) == 3
+    assert [r.dst for r in board.outgoing(metric_b.id, "derived_from")] == [rule_b.id]
+
+
 def test_gate_checks_what_a_note_is_about_and_model_evidence(board):
     rule = Note(kind="rule", summary="Rule a", subject=[subject("rule", "a")], valid_from=ALWAYS,
                 payload={"rule_id": "a", "title": "a", "type": "forbidden_dependency"})

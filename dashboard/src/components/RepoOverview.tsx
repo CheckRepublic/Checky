@@ -11,11 +11,21 @@ import { MascotCallout } from "./MascotCallout";
 import { NoteCard } from "./NoteCard";
 import { PageHeader } from "./PageHeader";
 import { Panel } from "./Panel";
-import { PayloadView } from "./PayloadView";
+import { NoteLink } from "./NoteLink";
 import styles from "./RepoOverview.module.css";
 import { Tiles } from "./Tiles";
 
 const TOP_NOTES = 6;
+
+interface ResolutionRow {
+  snapshot: Snapshot;
+  resolved: number | null;
+  heuristic: number | null;
+  external: number | null;
+  unresolved: number | null;
+  rate: number | null;
+  note: string | null;
+}
 
 function rankOf(note: Note): number {
   const rank = note.payload.rank;
@@ -120,6 +130,37 @@ export async function RepoOverview({ repo, persona, embedded = false }: { repo: 
     { id: "frame", header: "Frame", cell: (row) => <span className="mono muted">{row.frame}</span> },
   ];
 
+  // How well the references between files were resolved, one row per key snapshot. The examples of
+  // unresolved references stay in the payload of the graph note, which the row links to.
+  const graphNotes = new Map((await getNotes(repo, "code.dependency_graph")).map((note) => [note.frame, note.id]));
+  const resolutionRows: ResolutionRow[] = manifest.snapshots.flatMap((snapshot) => {
+    const raw = manifest.resolution[snapshot.frame];
+    if (typeof raw !== "object" || raw === null) return [];
+    const value = raw as Record<string, unknown>;
+    const count = (key: string): number | null => (typeof value[key] === "number" ? (value[key] as number) : null);
+    return [
+      {
+        snapshot,
+        resolved: count("resolved"),
+        heuristic: count("heuristic"),
+        external: count("external"),
+        unresolved: count("unresolved"),
+        rate: count("rate"),
+        note: graphNotes.get(snapshot.frame) ?? null,
+      },
+    ];
+  });
+  const amount = (value: number | null) => (value === null ? <span className="faint">not set</span> : formatInt(value));
+  const resolutionColumns: Column<ResolutionRow>[] = [
+    { id: "label", header: "Snapshot", nowrap: true, cell: (row) => <b>{row.snapshot.label}</b> },
+    { id: "resolved", header: "Through an import", numeric: true, cell: (row) => amount(row.resolved) },
+    { id: "heuristic", header: "By heuristic", numeric: true, cell: (row) => amount(row.heuristic) },
+    { id: "unresolved", header: "Unresolved", numeric: true, cell: (row) => amount(row.unresolved) },
+    { id: "external", header: "To libraries", numeric: true, cell: (row) => amount(row.external) },
+    { id: "rate", header: "Rate", numeric: true, cell: (row) => (row.rate === null ? <span className="faint">not set</span> : `${(row.rate * 100).toFixed(1)}%`) },
+    { id: "note", header: "Graph note", cell: (row) => (row.note ? <NoteLink repo={repo} id={row.note} /> : <span className="faint">none</span>) },
+  ];
+
   const pairColumns: Column<Pair>[] = [
     { id: "label", header: "Pair", nowrap: true, cell: (row) => <b>{row.label}</b> },
     {
@@ -132,7 +173,6 @@ export async function RepoOverview({ repo, persona, embedded = false }: { repo: 
         </span>
       ),
     },
-    { id: "frame", header: "Frame", cell: (row) => <span className="mono muted">{row.frame}</span> },
   ];
 
   return (
@@ -177,7 +217,14 @@ export async function RepoOverview({ repo, persona, embedded = false }: { repo: 
             hint: boardTotal > total ? `exported, ${formatInt(boardTotal)} on the board` : `${kindCount} kinds`,
           },
           { label: "Findings", value: formatInt(manifest.kinds["finding.ranked"] ?? 0), hint: "ranked" },
-          { label: "Snapshots", value: formatInt(manifest.snapshots.length), hint: `${manifest.pairs.length} pairs` },
+          {
+            label: "Snapshots",
+            value: formatInt(manifest.snapshots.length),
+            hint:
+              manifest.all_snapshots.length > manifest.snapshots.length
+                ? `in full detail, ${manifest.all_snapshots.length - manifest.snapshots.length} more with metrics only`
+                : `${manifest.pairs.length} ${manifest.pairs.length === 1 ? "pair" : "pairs"}`,
+          },
           { label: "Runs", value: formatInt(manifest.runs.length), hint: `${Object.keys(types).length} thinkers` },
           {
             label: "Model cost",
@@ -215,9 +262,9 @@ export async function RepoOverview({ repo, persona, embedded = false }: { repo: 
           </Panel>
         )}
 
-        {Object.keys(manifest.resolution).length > 0 ? (
-          <Panel title="Resolution" tag="as written in the manifest">
-            <PayloadView repo={repo} value={manifest.resolution} />
+        {resolutionRows.length > 0 ? (
+          <Panel title="Resolution" tag="references between files, rate = (import + heuristic) / (import + heuristic + unresolved)" flush>
+            <DataTable columns={resolutionColumns} rows={resolutionRows} rowKey={(row) => row.snapshot.frame} />
           </Panel>
         ) : null}
       </div>

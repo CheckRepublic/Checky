@@ -46,7 +46,10 @@ const fixed = (value: number): string => value.toFixed(1);
  * The positions follow from the sorted module names, so the picture is the same in every run.
  */
 export function MiniGraph({ repo, graph, modules, highlight, snapshot }: MiniGraphProps) {
-  const names = [...new Set(modules)].sort((a, b) => a.localeCompare(b)).slice(0, MAX_NODES);
+  // When there are more modules than fit, the ends of the named edges come first, in the order the finding lists them.
+  const wanted = new Set(modules);
+  const ends = highlight.flatMap((key) => key.split("->")).filter((name) => wanted.has(name));
+  const names = [...new Set([...ends, ...modules])].slice(0, MAX_NODES).sort((a, b) => a.localeCompare(b));
   if (names.length === 0) return null;
 
   const count = names.length;
@@ -135,10 +138,10 @@ export function MiniGraph({ repo, graph, modules, highlight, snapshot }: MiniGra
       </svg>
       <figcaption className={styles.caption}>
         <span>
-          <i className={styles.keyHot} /> edge named by the finding, with its references
+          <i className={styles.keyHot} /> thick, with its number of references: an edge the finding names
         </span>
         <span>
-          <i className={styles.keyCycle} /> edge or module inside a cycle
+          <i className={styles.keyCycle} /> red: inside a cycle
         </span>
         <span>
           <i className={styles.keyPlain} /> other edges between these modules

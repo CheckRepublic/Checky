@@ -1,7 +1,11 @@
 """Export of a board to JSON files. The dashboard and the submission read only these.
 
 Layout under ``results/<repo>/``: manifest.json, notes/<kind>.json, relations.json,
-attachments/<note_id>.json. ``results/index.json`` lists the repos.
+attachments/<note_id>.json.gz. ``results/index.json`` lists the repos.
+
+The export is smaller than the board. What it leaves out is stated in one block of rules below,
+counted in the manifest under ``not_exported`` and marked on the notes: ``payload_omitted`` (an
+envelope without payload), ``payload_fields_omitted``, ``omitted_sources`` and ``omitted_evidence``.
 """
 
 from __future__ import annotations
@@ -19,10 +23,43 @@ from checky.board.store import Board
 from checky.config import RepoConfig, project_root
 from checky.runner.runner import now_iso
 
-DERIVED_EXPORT_LIMIT = 50  # a note with more sources than this keeps a count instead of the links
-# Light frames (the quarterly snapshots and the steps between them) exist for metrics and drift over time.
-# Only these kinds are exported for them, and no attachments, so the export stays small enough for Git.
+# ---- What the export leaves out -------------------------------------------------------------------
+# The export goes into a Git repository, so it holds what a view reads and not the whole board.
+# Every rule is in this block, one per kind. docs/adr/0137 gives the reasons and the measured sizes.
+# The manifest counts what each rule left out ("not_exported"). Nothing on the board changes.
+#
+# Three sorts of frames: the last key snapshot is exported in full. An earlier key snapshot keeps its
+# map, its metrics, its briefing and its whole ranking, and the detail of the findings a reader is led to.
+# A light frame (a quarterly snapshot, or the step between two snapshots) keeps what a chart over time reads.
+
+# Any kind: a note with more ``derived_from`` sources than this keeps a count instead of the links to
+# sources of kinds that are not exported on their own (``omitted_sources`` on the note).
+DERIVED_EXPORT_LIMIT = 50
+# Light frames: only these kinds are exported, and no attachments. A note of another kind that a chain
+# leads through is exported as an envelope without payload (``payload_omitted``).
 LIGHT_FRAME_KINDS = {"repo.snapshot", "metric.value", "drift.item", "api.surface"}
+# metric.value of a light snapshot: every value of the repo, and of the module values the two a trend chart
+# reads. The instability note holds fan-in and fan-out in its details. File tables are not exported.
+LIGHT_MODULE_METRICS = {"module.instability", "module.loc"}
+# drift.item of a light step: the events on the module graph. The other items of a step come along when a
+# changepoint names them.
+LIGHT_DRIFT_TYPES = {"new_usage", "edge_removed", "cycle_added", "cycle_removed"}
+# drift.item of a key pair: per type the largest DRIFT_ITEMS_PER_TYPE items (magnitude, then title). On Artemis
+# 1100 added and removed endpoints stand behind this limit. An item with a verdict or in a changepoint comes along.
+DRIFT_ITEMS_PER_TYPE = 100
+# finding.candidate and code.span, the detail of a finding (measures, locations, lines of code): for every
+# finding of the last key snapshot. At an earlier key snapshot for the first FINDINGS_IN_DETAIL findings of the
+# ranking and for the findings a briefing names. Every other finding there keeps its place in the ranking
+# (finding.ranked: title, detector, score, factors), and its candidate is an envelope without payload.
+FINDINGS_IN_DETAIL = 20
+# code.span of a drift item: not exported. The item keeps its locations (path, lines), and the note says how
+# many spans are missing (``omitted_evidence``).
+# code.dependency_graph: the attachment with the edges between files is exported for the last key snapshot only.
+# The module graph with its sample references is in the payload of every key snapshot.
+ATTACHMENT_LAST_KEY_SNAPSHOT_ONLY = {"code.dependency_graph"}
+# Payload fields that are left out of every note of a kind. The note names them in ``payload_fields_omitted``.
+# git.commit: the list of changed files (up to 300 entries per commit). ``n_files`` stays.
+PAYLOAD_FIELDS_LEFT_OUT = {"git.commit": ("files",)}
 
 
 def results_dir() -> Path:
@@ -43,31 +80,94 @@ def _dump_lines(path: Path, head: str, items: list[dict[str, Any]], tail: str) -
     path.write_text(f"{head}\n{lines}\n{tail}\n", encoding="utf-8")
 
 
-def _light_detail(note: Note, light_frames: set[str]) -> bool:
-    """A note of a light frame whose content is not exported."""
-    return note.frame in light_frames and (
-        note.kind not in LIGHT_FRAME_KINDS or note.payload.get("scope") == "file_table")
+class Rules:
+    """The rules above for one board: which note starts the export, and which one is only an envelope."""
+
+    def __init__(self, board: Board, frames: list[Frame]):
+        self.light = {f.key for f in frames if not f.key_frame}
+        key_snapshots = sorted((f for f in frames if f.type == "snapshot" and f.key_frame),
+                               key=lambda f: (f.date or "", f.label))
+        self.last = key_snapshots[-1].key if key_snapshots else None
+        self.earlier = {f.key for f in key_snapshots[:-1]}
+        # the findings a reader is led to: the top of each ranking and what a briefing names
+        self.shown = {n.payload["finding"] for n in board.notes("finding.ranked")
+                      if n.payload["rank"] <= FINDINGS_IN_DETAIL}
+        for briefing in board.notes("briefing"):
+            self.shown.update(item["finding"] for item in briefing.payload.get("fix_first", []))
+        # the largest drift items per key pair and type
+        groups: dict[tuple[str, str], list[Note]] = {}
+        for item in board.notes("drift.item"):
+            if item.frame not in self.light:
+                groups.setdefault((item.frame, item.payload["type"]), []).append(item)
+        self.large_drift: set[str] = set()
+        for items in groups.values():
+            items.sort(key=lambda n: (-float(n.payload.get("magnitude", 0.0)), n.payload["title"], n.id))
+            self.large_drift.update(n.id for n in items[:DRIFT_ITEMS_PER_TYPE])
+
+    def starts(self, note: Note) -> bool:
+        """True when a current note of an exported kind is exported on its own, not only when a relation leads to it."""
+        if note.kind == "code.span":
+            return False  # only through the finding or the judgment that shows it
+        if note.kind == "finding.candidate":
+            return not self.without_detail(note)
+        if note.kind == "drift.item":
+            return note.payload.get("type") in LIGHT_DRIFT_TYPES if note.frame in self.light else note.id in self.large_drift
+        if note.frame not in self.light:
+            return True
+        if note.kind == "metric.value":
+            scope = note.payload.get("scope")
+            return scope == "repo" or (scope == "module" and note.payload.get("metric") in LIGHT_MODULE_METRICS)
+        return note.kind in LIGHT_FRAME_KINDS
+
+    def without_detail(self, note: Note) -> bool:
+        """A finding of an earlier key snapshot that no ranking top and no briefing leads to."""
+        return note.kind == "finding.candidate" and note.frame in self.earlier and note.id not in self.shown
+
+    def envelope(self, note: Note) -> bool:
+        """A note that is exported without payload when a relation leads to it."""
+        if self.without_detail(note):
+            return True
+        if note.frame not in self.light:
+            return False
+        if note.kind == "metric.value":
+            return not self.starts(note)
+        return note.kind not in LIGHT_FRAME_KINDS
+
+    def follows(self, note: Note, type_: str, target: Note) -> bool:
+        """False for the code span of a drift item or of a finding without detail."""
+        return not (type_ == "evidence" and target.kind == "code.span"
+                    and (note.kind == "drift.item" or self.without_detail(note)))
+
+    def attachment(self, note: Note) -> bool:
+        if note.frame in self.light:
+            return False
+        return note.kind not in ATTACHMENT_LAST_KEY_SNAPSHOT_ONLY or note.frame not in self.earlier
 
 
-def select_notes(board: Board, light_frames: set[str] | None = None,
-                 ) -> tuple[dict[str, Note], set[str], list[dict[str, Any]], dict[str, dict[str, int]]]:
-    """Current notes of exported kinds, plus every note they point to, plus the relations between them.
+class Selection:
+    """What an export holds: the notes, the ids exported as envelopes, the relations, and what was left out."""
 
-    Returns the notes, the ids among them that are exported as an envelope without payload (detail of
-    light frames that a chain still leads through), the relations, and counts of omitted mass sources.
-    """
+    def __init__(self) -> None:
+        self.notes: dict[str, Note] = {}
+        self.stubs: set[str] = set()  # exported as an envelope without payload
+        self.relations: list[dict[str, Any]] = []
+        self.omitted_sources: dict[str, dict[str, int]] = {}  # note id -> kind -> sources not exported
+        self.omitted_evidence: dict[str, dict[str, int]] = {}  # note id -> kind -> evidence not exported
+
+
+def select_notes(board: Board, rules: Rules) -> Selection:
+    """Current notes of exported kinds, plus every note they point to, plus the relations between them,
+    without what the rules leave out."""
     current = board.current_note_ids()
     specs = kinds.all_kinds()
-    light_frames = light_frames or set()
-    selected: dict[str, Note] = {}
+    out = Selection()
+    selected = out.notes
     for kind, spec in specs.items():
         if spec.export:
             for note in board.notes(kind):
-                if not _light_detail(note, light_frames):
+                if rules.starts(note):
                     selected[note.id] = note
-    stubs: set[str] = set()
-    left_out: dict[str, list[tuple[str, str]]] = {}
-    relations: list[dict[str, Any]] = []
+    left_out: dict[str, list[tuple[str, str, str]]] = {}  # note id -> (relation type, kind, id) not followed
     queue = sorted(selected)
     seen_rel: set[tuple[str, str, str, str]] = set()
     while queue:
@@ -82,35 +182,71 @@ def select_notes(board: Board, light_frames: set[str] | None = None,
                 target = board.get(rel.dst)
                 if target is None:
                     continue
-                if rel.type == "derived_from" and skip_mass and not specs[target.kind].export:
-                    left_out.setdefault(note_id, []).append((target.kind, target.id))
+                mass = rel.type == "derived_from" and skip_mass and not specs[target.kind].export
+                if mass or not rules.follows(note, rel.type, target):
+                    left_out.setdefault(note_id, []).append((rel.type, target.kind, target.id))
                     continue
                 selected[target.id] = target
-                if _light_detail(target, light_frames):
-                    stubs.add(target.id)
-                queue.append(target.id)
+                if rules.envelope(target):
+                    out.stubs.add(target.id)
+                if not rules.without_detail(target):  # the envelope of a finding ends the chain
+                    queue.append(target.id)
             key = (rel.src, rel.dst, rel.type, rel.selector)
             if key not in seen_rel:
                 seen_rel.add(key)
-                relations.append(rel.to_json())
+                out.relations.append(rel.to_json())
     # relations that point at an exported note from another exported note (for example evidence added later)
     for rel in board.relations():
         key = (rel.src, rel.dst, rel.type, rel.selector)
-        if key not in seen_rel and rel.src in selected and rel.dst in selected and rel.src in current:
+        if (key not in seen_rel and rel.src in selected and rel.dst in selected and rel.src in current
+                and not rules.without_detail(selected[rel.src])):
             seen_rel.add(key)
-            relations.append(rel.to_json())
-    relations.sort(key=lambda r: (r["from"], r["to"], r["type"], r["selector"]))
-    # count as omitted only what really is not in the export (another note may have pulled a source in)
-    omitted: dict[str, dict[str, int]] = {}
+            out.relations.append(rel.to_json())
+    out.relations.sort(key=lambda r: (r["from"], r["to"], r["type"], r["selector"]))
+    # count as omitted only what really is not in the export (another note may have pulled it in)
     for note_id, targets in left_out.items():
-        for kind, target_id in targets:
+        for type_, kind, target_id in targets:
             if target_id not in selected:
-                counts = omitted.setdefault(note_id, {})
+                counts = (out.omitted_sources if type_ == "derived_from" else out.omitted_evidence).setdefault(note_id, {})
                 counts[kind] = counts.get(kind, 0) + 1
-    return selected, stubs, relations, omitted
+    return out
 
 
-def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: dict[str, Note]) -> dict[str, Any]:
+def not_exported(board: Board, frames: list[Frame], rules: Rules, selection: Selection) -> dict[str, dict[str, Any]]:
+    """Per kind with a rule: how many current notes of the board the export does not hold in full, in all and
+    per frame label, so a view can say "n not exported". ``envelopes`` of them are exported without payload.
+    Kinds that are never exported on their own are not listed: ``board_kinds`` against ``kinds`` gives their numbers."""
+    labels = {f.key: f.label for f in frames}
+    out: dict[str, dict[str, Any]] = {}
+    for kind in ("code.span", "drift.item", "finding.candidate", "metric.value"):
+        missing = [n for n in board.notes(kind) if n.id not in selection.notes or n.id in selection.stubs]
+        if not missing:
+            continue
+        by_frame: dict[str, int] = {}
+        for note in missing:
+            label = labels.get(note.frame, note.frame)
+            by_frame[label] = by_frame.get(label, 0) + 1
+        out[kind] = {"notes": len(missing), "envelopes": sum(1 for n in missing if n.id in selection.stubs),
+                     "by_frame": dict(sorted(by_frame.items()))}
+        if kind == "drift.item":
+            by_type: dict[str, int] = {}
+            for note in missing:
+                by_type[note.payload["type"]] = by_type.get(note.payload["type"], 0) + 1
+            out[kind]["by_type"] = dict(sorted(by_type.items()))
+    for kind in sorted(ATTACHMENT_LAST_KEY_SNAPSHOT_ONLY):
+        without = sorted(labels.get(n.frame, n.frame) for n in board.notes(kind)
+                         if n.attachment_hash and n.frame in rules.earlier)
+        if without:
+            out[kind] = {"attachments": len(without), "frames": without}
+    for kind, fields in sorted(PAYLOAD_FIELDS_LEFT_OUT.items()):
+        count = sum(1 for n in selection.notes.values() if n.kind == kind and n.id not in selection.stubs)
+        if count:
+            out[kind] = {"payload_fields": list(fields), "notes_without_these_fields": count}
+    return out
+
+
+def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: dict[str, Note],
+                   left_out: dict[str, dict[str, Any]] | None = None) -> dict[str, Any]:
     runs = board.runs()
     current = board.current_run_ids()
     by_thinker: dict[str, dict[str, Any]] = {}
@@ -160,6 +296,8 @@ def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: d
         ],
         "kinds": dict(sorted(counts.items())),
         "board_kinds": board.counts_by_kind(),
+        # what the export rules left out, per kind: see the top of checky/export.py
+        "not_exported": left_out or {},
         "runs": [
             {"thinker": r["thinker"], "version": r["version"], "type": r["type"], "frame": r["frame"].get("label"),
              "frame_key": r["frame_key"], "status": r["status"], "input_tokens": r["input_tokens"],
@@ -201,8 +339,9 @@ def export_board(repo: RepoConfig, board: Board, frames: list[Frame] | None = No
     out = out_root / f".{repo.name}.new"
     if out.exists():
         shutil.rmtree(out)
-    light = {f.key for f in frames if not f.key_frame}
-    notes, stubs, relations, omitted = select_notes(board, light)
+    rules = Rules(board, frames)
+    selection = select_notes(board, rules)
+    notes, stubs, relations = selection.notes, selection.stubs, selection.relations
     current = board.current_note_ids()
     specs = kinds.all_kinds()
     by_kind: dict[str, list[dict[str, Any]]] = {}
@@ -211,14 +350,20 @@ def export_board(repo: RepoConfig, board: Board, frames: list[Frame] | None = No
         item = note.to_json()
         # false: a replaced note that is exported only because an exported note still points to it
         item["current"] = note_id in current
-        if note_id in omitted:
-            item["omitted_sources"] = dict(sorted(omitted[note_id].items()))
+        for field, counts in (("omitted_sources", selection.omitted_sources), ("omitted_evidence", selection.omitted_evidence)):
+            if note_id in counts:
+                item[field] = dict(sorted(counts[note_id].items()))
         if note_id in stubs:
-            # detail of a light frame: the envelope stays, so a chain that leads through it can be followed
+            # detail of a light frame or of a finding further down: the envelope stays, so a chain can be followed
             item["payload"] = {}
             item["payload_omitted"] = True
+        elif note.kind in PAYLOAD_FIELDS_LEFT_OUT:
+            fields = [f for f in PAYLOAD_FIELDS_LEFT_OUT[note.kind] if f in item["payload"]]
+            if fields:
+                item["payload"] = {k: v for k, v in item["payload"].items() if k not in fields}
+                item["payload_fields_omitted"] = fields
         by_kind.setdefault(note.kind, []).append(item)
-        if note.attachment_hash and specs[note.kind].export_attachment and note.frame not in light:
+        if note.attachment_hash and specs[note.kind].export_attachment and rules.attachment(note):
             path = out / "attachments" / f"{note.id}.json.gz"
             path.parent.mkdir(parents=True, exist_ok=True)
             data = json.dumps(board.attachment(note), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
@@ -229,7 +374,7 @@ def export_board(repo: RepoConfig, board: Board, frames: list[Frame] | None = No
         _dump_lines(out / "notes" / f"{kind}.json", '{"kind":' + json.dumps(kind) + ',"notes":[', items, "]}")
     _dump_lines(out / "relations.json", "[", relations, "]")
     listed = {i: n for i, n in notes.items() if i not in stubs and i in current}  # the manifest counts current notes
-    _dump(out / "manifest.json", build_manifest(repo, board, frames, listed))
+    _dump(out / "manifest.json", build_manifest(repo, board, frames, listed, not_exported(board, frames, rules, selection)))
     old = out_root / f".{repo.name}.old"
     if old.exists():
         shutil.rmtree(old)

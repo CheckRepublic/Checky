@@ -1,0 +1,127 @@
+{
+ "kind": "drift.changepoint",
+ "notes": [
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_44a7b1c7b554ce96",
+   "kind": "drift.changepoint",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "from_commit": "1c9e4b7a2f6d8053b1a4c7e9d2f5a8b3c6e0d1f4",
+    "items": [
+     "n_17970a762b8c27e2",
+     "n_8d5d78f093a1c9d6",
+     "n_96f3a7adda315977",
+     "n_10d6f0f1e7e9efe8"
+    ],
+    "modules": [
+     "exam",
+     "grading",
+     "notification",
+     "search"
+    ],
+    "score": 0.64,
+    "title": "Exam, grading and search grow together",
+    "to_commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "window_from": "2026-04-01",
+    "window_to": "2026-06-30"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    },
+    {
+     "ref": "grading",
+     "type": "module"
+    },
+    {
+     "ref": "notification",
+     "type": "module"
+    },
+    {
+     "ref": "search",
+     "type": "module"
+    }
+   ],
+   "summary": "Exam, grading and search grow together (2026-04-01 to 2026-06-30)",
+   "thinker": "drift.changepoints",
+   "time_model": "state",
+   "valid_from": "2026-06-30T00:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_7c9ac0495b725760",
+   "kind": "drift.changepoint",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "from_commit": "1c9e4b7a2f6d8053b1a4c7e9d2f5a8b3c6e0d1f4",
+    "items": [
+     "n_eb1169f26dcc50f1",
+     "n_3dae2a78abf7392f",
+     "n_e2721f73d75549f5",
+     "n_646985534c1038c0",
+     "n_8de0229ffbc94e3b",
+     "n_5dbef668281f0838",
+     "n_2b29b2adb596e23f",
+     "n_c4dbfdb703273520",
+     "n_a41088df8a7e8f5d"
+    ],
+    "modules": [
+     "billing",
+     "web",
+     "core",
+     "auth",
+     "legacy-report"
+    ],
+    "score": 0.82,
+    "title": "Billing split off and the legacy report removed",
+    "to_commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "window_from": "2025-07-01",
+    "window_to": "2025-09-30"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "billing",
+     "type": "module"
+    },
+    {
+     "ref": "web",
+     "type": "module"
+    },
+    {
+     "ref": "core",
+     "type": "module"
+    },
+    {
+     "ref": "auth",
+     "type": "module"
+    },
+    {
+     "ref": "legacy-report",
+     "type": "module"
+    }
+   ],
+   "summary": "Billing split off and the legacy report removed (2025-07-01 to 2025-09-30)",
+   "thinker": "drift.changepoints",
+   "time_model": "state",
+   "valid_from": "2025-09-30T00:00:00Z",
+   "valid_to": null
+  }
+ ]
+}

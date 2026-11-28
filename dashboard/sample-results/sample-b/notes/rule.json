@@ -1,0 +1,88 @@
+{
+ "kind": "rule",
+ "notes": [
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_4688b3e2eb868ef9",
+   "kind": "rule",
+   "level": 0,
+   "locator": null,
+   "payload": {
+    "approximation": "",
+    "description": "Exam data is confidential until an exam is published. The search module must not import the exam module.",
+    "origin": "documented",
+    "params": {
+     "from": "search",
+     "to": "exam"
+    },
+    "rule_id": "search-no-exam",
+    "source_path": "docs/architecture/modules.md",
+    "title": "Search must not depend on exam",
+    "type": "forbidden_dependency"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "search-no-exam",
+     "type": "rule"
+    }
+   ],
+   "summary": "Search must not depend on exam",
+   "thinker": "feeder.rules",
+   "time_model": "decision",
+   "valid_from": "2024-06-12T00:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_dcdc483cd2bbbb6c",
+   "kind": "rule",
+   "level": 0,
+   "locator": null,
+   "payload": {
+    "approximation": "The test checks dependencies in the bytecode. This check reads imports only, so access through reflection and generated code is not seen.",
+    "description": "Classes outside a module may only use its packages api, domain and dto.",
+    "origin": "architecture_test",
+    "params": {
+     "allowed_subpackages": [
+      "api",
+      "domain",
+      "dto"
+     ],
+     "ignored": {
+      "exam": [
+       "ExamSessionCache"
+      ]
+     },
+     "modules_under": "src/main/java/campus"
+    },
+    "rule_id": "module-access",
+    "source_path": "src/test/java/campus/architecture/ModuleAccessArchitectureTest.java",
+    "title": "Other modules use a module only through api, domain and dto",
+    "type": "allowed_access"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "module-access",
+     "type": "rule"
+    }
+   ],
+   "summary": "Other modules use a module only through api, domain and dto",
+   "thinker": "feeder.rules",
+   "time_model": "decision",
+   "valid_from": "2024-03-01T00:00:00Z",
+   "valid_to": null
+  }
+ ]
+}

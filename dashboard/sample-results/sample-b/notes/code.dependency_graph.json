@@ -1,0 +1,489 @@
+{
+ "kind": "code.dependency_graph",
+ "notes": [
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:1c9e4b7a2f6d",
+   "has_attachment": true,
+   "id": "n_2c7707b77062d12c",
+   "kind": "code.dependency_graph",
+   "level": 1,
+   "locator": null,
+   "payload": {
+    "commit": "1c9e4b7a2f6d8053b1a4c7e9d2f5a8b3c6e0d1f4",
+    "module_edges": [
+     {
+      "dst": "course",
+      "samples": [],
+      "src": "web",
+      "weight": 42
+     },
+     {
+      "dst": "exam",
+      "samples": [],
+      "src": "web",
+      "weight": 31
+     },
+     {
+      "dst": "auth",
+      "samples": [],
+      "src": "web",
+      "weight": 18
+     },
+     {
+      "dst": "search",
+      "samples": [],
+      "src": "web",
+      "weight": 9
+     },
+     {
+      "dst": "legacy-report",
+      "samples": [],
+      "src": "web",
+      "weight": 4
+     },
+     {
+      "dst": "core",
+      "samples": [],
+      "src": "course",
+      "weight": 55
+     },
+     {
+      "dst": "notification",
+      "samples": [],
+      "src": "course",
+      "weight": 8
+     },
+     {
+      "dst": "core",
+      "samples": [],
+      "src": "exam",
+      "weight": 61
+     },
+     {
+      "dst": "course",
+      "samples": [],
+      "src": "exam",
+      "weight": 24
+     },
+     {
+      "dst": "notification",
+      "samples": [
+       {
+        "dst_file": "src/main/java/campus/notification/service/MailSender.java",
+        "line": 14,
+        "src_file": "src/main/java/campus/exam/service/ExamSessionService.java"
+       }
+      ],
+      "src": "exam",
+      "weight": 5
+     },
+     {
+      "dst": "exam",
+      "samples": [],
+      "src": "grading",
+      "weight": 37
+     },
+     {
+      "dst": "core",
+      "samples": [],
+      "src": "grading",
+      "weight": 20
+     },
+     {
+      "dst": "core",
+      "samples": [],
+      "src": "notification",
+      "weight": 12
+     },
+     {
+      "dst": "core",
+      "samples": [],
+      "src": "auth",
+      "weight": 15
+     },
+     {
+      "dst": "auth",
+      "samples": [],
+      "src": "core",
+      "weight": 3
+     },
+     {
+      "dst": "core",
+      "samples": [],
+      "src": "search",
+      "weight": 11
+     },
+     {
+      "dst": "course",
+      "samples": [],
+      "src": "search",
+      "weight": 14
+     },
+     {
+      "dst": "grading",
+      "samples": [],
+      "src": "legacy-report",
+      "weight": 9
+     },
+     {
+      "dst": "exam",
+      "samples": [],
+      "src": "legacy-report",
+      "weight": 6
+     }
+    ],
+    "modules": [
+     {
+      "files": 96,
+      "group": "platform",
+      "loc": 18200,
+      "name": "core"
+     },
+     {
+      "files": 48,
+      "group": "platform",
+      "loc": 7400,
+      "name": "auth"
+     },
+     {
+      "files": 142,
+      "group": "teaching",
+      "loc": 31800,
+      "name": "course"
+     },
+     {
+      "files": 171,
+      "group": "teaching",
+      "loc": 42600,
+      "name": "exam"
+     },
+     {
+      "files": 88,
+      "group": "teaching",
+      "loc": 19900,
+      "name": "grading"
+     },
+     {
+      "files": 37,
+      "group": "platform",
+      "loc": 6100,
+      "name": "notification"
+     },
+     {
+      "files": 41,
+      "group": "platform",
+      "loc": 8800,
+      "name": "search"
+     },
+     {
+      "files": 29,
+      "group": "teaching",
+      "loc": 9300,
+      "name": "legacy-report"
+     },
+     {
+      "files": 209,
+      "group": "client",
+      "loc": 38700,
+      "name": "web"
+     }
+    ],
+    "resolution": {
+     "external": 14880,
+     "heuristic": 302,
+     "rate": 0.977,
+     "resolved": 6120,
+     "unresolved": 141
+    }
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample-b",
+     "type": "repo"
+    }
+   ],
+   "summary": "Dependency graph of t0: 9 modules, 19 module edges, 384 references between modules",
+   "thinker": "model.dependencies",
+   "time_model": "state",
+   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": true,
+   "id": "n_81574db2b384256e",
+   "kind": "code.dependency_graph",
+   "level": 1,
+   "locator": null,
+   "payload": {
+    "commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "module_edges": [
+     {
+      "dst": "course",
+      "samples": [],
+      "src": "web",
+      "weight": 47
+     },
+     {
+      "dst": "exam",
+      "samples": [],
+      "src": "web",
+      "weight": 36
+     },
+     {
+      "dst": "auth",
+      "samples": [],
+      "src": "web",
+      "weight": 18
+     },
+     {
+      "dst": "search",
+      "samples": [],
+      "src": "web",
+      "weight": 12
+     },
+     {
+      "dst": "billing",
+      "samples": [
+       {
+        "dst_file": "src/main/java/campus/billing/api/InvoiceApi.java",
+        "line": 4,
+        "src_file": "web/src/billing/invoice-list.component.ts"
+       }
+      ],
+      "src": "web",
+      "weight": 7
+     },
+     {
+      "dst": "core",
+      "samples": [],
+      "src": "course",
+      "weight": 58
+     },
+     {
+      "dst": "notification",
+      "samples": [],
+      "src": "course",
+      "weight": 8
+     },
+     {
+      "dst": "core",
+      "samples": [],
+      "src": "exam",
+      "weight": 66
+     },
+     {
+      "dst": "course",
+      "samples": [],
+      "src": "exam",
+      "weight": 27
+     },
+     {
+      "dst": "notification",
+      "samples": [
+       {
+        "dst_file": "src/main/java/campus/notification/service/MailSender.java",
+        "line": 14,
+        "src_file": "src/main/java/campus/exam/service/ExamSessionService.java"
+       }
+      ],
+      "src": "exam",
+      "weight": 19
+     },
+     {
+      "dst": "grading",
+      "samples": [
+       {
+        "dst_file": "src/main/java/campus/grading/service/GradeCalculator.java",
+        "line": 12,
+        "src_file": "src/main/java/campus/exam/service/ExamSubmissionService.java"
+       }
+      ],
+      "src": "exam",
+      "weight": 6
+     },
+     {
+      "dst": "exam",
+      "samples": [],
+      "src": "grading",
+      "weight": 41
+     },
+     {
+      "dst": "core",
+      "samples": [],
+      "src": "grading",
+      "weight": 22
+     },
+     {
+      "dst": "notification",
+      "samples": [
+       {
+        "dst_file": "src/main/java/campus/notification/api/NotificationApi.java",
+        "line": 9,
+        "src_file": "src/main/java/campus/grading/service/GradeReleaseService.java"
+       }
+      ],
+      "src": "grading",
+      "weight": 4
+     },
+     {
+      "dst": "core",
+      "samples": [],
+      "src": "notification",
+      "weight": 12
+     },
+     {
+      "dst": "core",
+      "samples": [],
+      "src": "auth",
+      "weight": 15
+     },
+     {
+      "dst": "core",
+      "samples": [],
+      "src": "search",
+      "weight": 11
+     },
+     {
+      "dst": "course",
+      "samples": [],
+      "src": "search",
+      "weight": 14
+     },
+     {
+      "dst": "exam",
+      "samples": [
+       {
+        "dst_file": "src/main/java/campus/exam/repository/ExamRepository.java",
+        "line": 7,
+        "src_file": "src/main/java/campus/search/index/ExamIndexer.java"
+       }
+      ],
+      "src": "search",
+      "weight": 6
+     },
+     {
+      "dst": "core",
+      "samples": [
+       {
+        "dst_file": "src/main/java/campus/core/util/Money.java",
+        "line": 5,
+        "src_file": "src/main/java/campus/billing/service/InvoiceService.java"
+       }
+      ],
+      "src": "billing",
+      "weight": 9
+     },
+     {
+      "dst": "auth",
+      "samples": [
+       {
+        "dst_file": "src/main/java/campus/auth/api/CurrentUser.java",
+        "line": 6,
+        "src_file": "src/main/java/campus/billing/web/InvoiceResource.java"
+       }
+      ],
+      "src": "billing",
+      "weight": 5
+     },
+     {
+      "dst": "course",
+      "samples": [
+       {
+        "dst_file": "src/main/java/campus/course/api/CourseApi.java",
+        "line": 8,
+        "src_file": "src/main/java/campus/billing/service/CourseFeeService.java"
+       }
+      ],
+      "src": "billing",
+      "weight": 3
+     }
+    ],
+    "modules": [
+     {
+      "files": 104,
+      "group": "platform",
+      "loc": 19700,
+      "name": "core"
+     },
+     {
+      "files": 52,
+      "group": "platform",
+      "loc": 8100,
+      "name": "auth"
+     },
+     {
+      "files": 163,
+      "group": "teaching",
+      "loc": 36900,
+      "name": "course"
+     },
+     {
+      "files": 228,
+      "group": "teaching",
+      "loc": 58300,
+      "name": "exam"
+     },
+     {
+      "files": 131,
+      "group": "teaching",
+      "loc": 30200,
+      "name": "grading"
+     },
+     {
+      "files": 49,
+      "group": "platform",
+      "loc": 8600,
+      "name": "notification"
+     },
+     {
+      "files": 57,
+      "group": "platform",
+      "loc": 12400,
+      "name": "search"
+     },
+     {
+      "files": 74,
+      "group": "platform",
+      "loc": 14100,
+      "name": "billing"
+     },
+     {
+      "files": 262,
+      "group": "client",
+      "loc": 49800,
+      "name": "web"
+     }
+    ],
+    "resolution": {
+     "external": 19210,
+     "heuristic": 391,
+     "rate": 0.98,
+     "resolved": 8344,
+     "unresolved": 173
+    }
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample-b",
+     "type": "repo"
+    }
+   ],
+   "summary": "Dependency graph of head: 9 modules, 22 module edges, 446 references between modules",
+   "thinker": "model.dependencies",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  }
+ ]
+}

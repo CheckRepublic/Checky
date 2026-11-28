@@ -1,0 +1,216 @@
+{
+ "kind": "finding.ranked",
+ "notes": [
+  {
+   "confidence": 1,
+   "finding_key": "rule_violation:search|exam",
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_23c323fcf81f4856",
+   "kind": "finding.ranked",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "detector": "rule_violation",
+    "factors": {
+     "activity": 0.94,
+     "confidence": 1,
+     "reach": 0.88,
+     "severity": 1
+    },
+    "finding": "n_3273b3271e53bf3b",
+    "finding_key": "rule_violation:search|exam",
+    "missing": [],
+    "rank": 1,
+    "score": 0.83,
+    "title": "search imports exam against the rule"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "search",
+     "type": "module"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Rank 1 of 5: search imports exam against the rule, score 0.83",
+   "thinker": "rank.findings",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": "rule_violation:exam|grading",
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_2ada9a64b07cd063",
+   "kind": "finding.ranked",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "detector": "rule_violation",
+    "factors": {
+     "activity": 0.92,
+     "confidence": 1,
+     "reach": 0.86,
+     "severity": 1
+    },
+    "finding": "n_abb6fb55498c4175",
+    "finding_key": "rule_violation:exam|grading",
+    "missing": [],
+    "rank": 2,
+    "score": 0.79,
+    "title": "exam calls grading against ADR-0002"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    },
+    {
+     "ref": "grading",
+     "type": "module"
+    }
+   ],
+   "summary": "Rank 2 of 5: exam calls grading against ADR-0002, score 0.79",
+   "thinker": "rank.findings",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.9,
+   "finding_key": "hotspot:ExamSessionService",
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_3ac772d461475a17",
+   "kind": "finding.ranked",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "detector": "hotspot",
+    "factors": {
+     "activity": 0.99,
+     "confidence": 0.9,
+     "reach": 0.78,
+     "severity": 0.7
+    },
+    "finding": "n_75332ffdba4c207b",
+    "finding_key": "hotspot:ExamSessionService",
+    "missing": [],
+    "rank": 5,
+    "score": 0.49,
+    "title": "ExamSessionService changes often and is complex"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Rank 5 of 5: ExamSessionService changes often and is complex, score 0.49",
+   "thinker": "rank.findings",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.98,
+   "finding_key": "rule_violation:web|exam",
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_f7672c03b6248a5a",
+   "kind": "finding.ranked",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "detector": "rule_violation",
+    "factors": {
+     "activity": 0.86,
+     "confidence": 0.98,
+     "reach": 0.61,
+     "severity": 1
+    },
+    "finding": "n_b9129a300ee1522f",
+    "finding_key": "rule_violation:web|exam",
+    "missing": [],
+    "rank": 4,
+    "score": 0.52,
+    "title": "web uses internal packages of exam"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "web",
+     "type": "module"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Rank 4 of 5: web uses internal packages of exam, score 0.52",
+   "thinker": "rank.findings",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": "cycle.module:exam|grading",
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_ffa3e89b087bc9f4",
+   "kind": "finding.ranked",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "detector": "cycle.module",
+    "factors": {
+     "activity": 0.92,
+     "confidence": 1,
+     "reach": 0.86,
+     "severity": 0.9
+    },
+    "finding": "n_801f68f381b1362a",
+    "finding_key": "cycle.module:exam|grading",
+    "missing": [],
+    "rank": 3,
+    "score": 0.71,
+    "title": "Cycle between exam and grading"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    },
+    {
+     "ref": "grading",
+     "type": "module"
+    }
+   ],
+   "summary": "Rank 3 of 5: Cycle between exam and grading, score 0.71",
+   "thinker": "rank.findings",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  }
+ ]
+}

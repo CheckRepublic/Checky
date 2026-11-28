@@ -1,0 +1,213 @@
+{
+ "kind": "adr",
+ "notes": [
+  {
+   "confidence": 0.6,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_55f002e63100042c",
+   "kind": "adr",
+   "level": 3,
+   "locator": null,
+   "payload": {
+    "adr_id": "D-02",
+    "adr_status": "proposed",
+    "consequences": "Exam and grading now depend on each other. The two modules can no longer be built or released separately.",
+    "context": "Pull request #431 lets the exam service start a new grade calculation when a submission is reopened.",
+    "date": "2026-05-06",
+    "decision": "The exam module calls GradeCalculator directly. This lifts the direction rule of ADR-0002 for this one call.",
+    "model": "llm-large",
+    "origin": "derived",
+    "path": null,
+    "sources": [
+     "n_9b4640de5e97a36f",
+     "n_fcbf2e776477a4a2",
+     "n_44a7b1c7b554ce96"
+    ],
+    "title": "Exam may call the grade calculator"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "D-02",
+     "type": "adr"
+    }
+   ],
+   "summary": "D-02: Exam may call the grade calculator",
+   "thinker": "adr.retro",
+   "time_model": "decision",
+   "valid_from": "2026-05-06T00:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_70506ddd928d2e12",
+   "kind": "adr",
+   "level": 0,
+   "locator": {
+    "commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "end": 40,
+    "path": "docs/adr/0002-modules-by-domain.md",
+    "start": 1,
+    "url": "https://github.com/example/campus/blob/e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3/docs/adr/0002-modules-by-domain.md#L1-L40"
+   },
+   "payload": {
+    "adr_id": "ADR-0002",
+    "adr_status": "accepted",
+    "consequences": "Each module can change its internals freely. Calls across modules need an api method first.",
+    "context": "With twelve developers, changes to exams and courses kept colliding in the service layer.",
+    "date": "2024-02-14",
+    "decision": "The code is ordered by domain module. Another module may use a module only through its api, domain and dto packages. Grading depends on exam, never the other way.",
+    "model": "",
+    "origin": "documented",
+    "path": "docs/adr/0002-modules-by-domain.md",
+    "sources": [],
+    "title": "Modules by domain with an api package"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "ADR-0002",
+     "type": "adr"
+    }
+   ],
+   "summary": "ADR-0002: Modules by domain with an api package",
+   "thinker": "feeder.adr",
+   "time_model": "decision",
+   "valid_from": "2024-02-14T00:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.6,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_84f1267cb4075de0",
+   "kind": "adr",
+   "level": 3,
+   "locator": null,
+   "payload": {
+    "adr_id": "D-03",
+    "adr_status": "proposed",
+    "consequences": "A module can change its tables without breaking search. Each new index needs an api method.",
+    "context": "After the billing split, the search indexers were the last code that read repositories of other modules.",
+    "date": "2025-09-02",
+    "decision": "Indexers of the search module use the api package of the module they index. They do not read its repositories.",
+    "model": "llm-large",
+    "origin": "derived",
+    "path": null,
+    "sources": [
+     "n_8d160e170b427e0b",
+     "n_7c9ac0495b725760"
+    ],
+    "title": "Search reads other modules through their api only"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "D-03",
+     "type": "adr"
+    }
+   ],
+   "summary": "D-03: Search reads other modules through their api only",
+   "thinker": "adr.retro",
+   "time_model": "decision",
+   "valid_from": "2025-09-02T00:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_8b0a62c7b7fba7f5",
+   "kind": "adr",
+   "level": 0,
+   "locator": {
+    "commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "end": 40,
+    "path": "docs/adr/0001-layered-packages.md",
+    "start": 1,
+    "url": "https://github.com/example/campus/blob/e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3/docs/adr/0001-layered-packages.md#L1-L40"
+   },
+   "payload": {
+    "adr_id": "ADR-0001",
+    "adr_status": "superseded",
+    "consequences": "Features are spread over three packages. Adding a feature touches all layers.",
+    "context": "The first version of campus was one deployable with a handful of features. Every feature was written by the same four people.",
+    "date": "2023-05-10",
+    "decision": "Code is ordered by technical layer. The packages are web, service and data. A layer may only use the layer below it.",
+    "model": "",
+    "origin": "documented",
+    "path": "docs/adr/0001-layered-packages.md",
+    "sources": [],
+    "title": "Layered packages: web, service, data"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "ADR-0001",
+     "type": "adr"
+    }
+   ],
+   "summary": "ADR-0001: Layered packages: web, service, data",
+   "thinker": "feeder.adr",
+   "time_model": "decision",
+   "valid_from": "2023-05-10T00:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.6,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_c851f37b303485c6",
+   "kind": "adr",
+   "level": 3,
+   "locator": null,
+   "payload": {
+    "adr_id": "D-01",
+    "adr_status": "proposed",
+    "consequences": "Course does not know about money. Billing can be released on its own schedule.",
+    "context": "Pull request #412 added invoices for course fees. It created the module billing instead of extending course.",
+    "date": "2025-08-19",
+    "decision": "Billing is a separate module. It reads course data only through CourseApi and has no access to exam or grading.",
+    "model": "llm-large",
+    "origin": "derived",
+    "path": null,
+    "sources": [
+     "n_8d160e170b427e0b",
+     "n_55037481438ca616",
+     "n_7c9ac0495b725760"
+    ],
+    "title": "Billing is its own module"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "D-01",
+     "type": "adr"
+    }
+   ],
+   "summary": "D-01: Billing is its own module",
+   "thinker": "adr.retro",
+   "time_model": "decision",
+   "valid_from": "2025-08-19T00:00:00Z",
+   "valid_to": null
+  }
+ ]
+}

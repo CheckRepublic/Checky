@@ -1,0 +1,116 @@
+{
+ "kind": "topic",
+ "notes": [
+  {
+   "confidence": 0.75,
+   "finding_key": null,
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_4f761b252fa19cb4",
+   "kind": "topic",
+   "level": 4,
+   "locator": null,
+   "payload": {
+    "description": "The search indexer reads the exam repository. A written rule forbids this, and a derived decision says indexers use api packages only.",
+    "dimension": "architecture",
+    "members": [
+     "n_7d98f4dbff61bcfc",
+     "n_84f1267cb4075de0"
+    ],
+    "model": "llm-large",
+    "title": "Search reaches into other modules"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "search",
+     "type": "module"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Search reaches into other modules",
+   "thinker": "topic.compose",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.75,
+   "finding_key": null,
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_7b22f477bbf201ce",
+   "kind": "topic",
+   "level": 4,
+   "locator": null,
+   "payload": {
+    "description": "One pull request joined the two modules in both directions. The cycle, the lifted direction rule and the hotspot in the exam session service all come from the same place.",
+    "dimension": "architecture",
+    "members": [
+     "n_00a892b6307e4e9c",
+     "n_7a5b1139195c31fc",
+     "n_70506ddd928d2e12",
+     "n_55f002e63100042c"
+    ],
+    "model": "llm-large",
+    "title": "Exam and grading are growing into one module"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    },
+    {
+     "ref": "grading",
+     "type": "module"
+    }
+   ],
+   "summary": "Exam and grading are growing into one module",
+   "thinker": "topic.compose",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.75,
+   "finding_key": null,
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_b42de0290a3d1146",
+   "kind": "topic",
+   "level": 4,
+   "locator": null,
+   "payload": {
+    "description": "Billing arrived as its own module with access through api packages. No finding points at it.",
+    "dimension": "architecture",
+    "members": [
+     "n_c851f37b303485c6"
+    ],
+    "model": "llm-large",
+    "title": "Billing was split off cleanly"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "billing",
+     "type": "module"
+    }
+   ],
+   "summary": "Billing was split off cleanly",
+   "thinker": "topic.compose",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  }
+ ]
+}

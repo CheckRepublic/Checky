@@ -108,8 +108,18 @@ export interface Run {
   rejected: number;
   /** First line of the error of a failed run. */
   error: string | null;
+  /** What the write gate refused in this run, at most the first 20. */
+  rejections: Rejection[];
   /** False for a run that a later run of the same thinker and frame replaced. */
   current: boolean;
+}
+
+/** A note or relation the write gate refused, from the run record. */
+export interface Rejection {
+  what: string;
+  reason: string;
+  kind: string;
+  summary: string;
 }
 
 export interface UsageSlice {
@@ -143,7 +153,10 @@ export interface Manifest {
   /** Notes per kind on the whole board, including kinds that are not exported. */
   board_kinds: Record<string, number>;
   runs: Run[];
+  /** Everything ever spent on the board, with replaced runs and failed attempts. */
   usage: Usage;
+  /** What the runs cost whose output is shown. null when the export does not state it. */
+  usage_analysis: { input_tokens: number; output_tokens: number; cost_usd: number; runs: number } | null;
   resolution: Record<string, unknown>;
 }
 

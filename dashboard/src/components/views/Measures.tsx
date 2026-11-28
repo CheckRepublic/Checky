@@ -10,8 +10,19 @@ export function formatMeasure(value: unknown): string {
   if (typeof value === "number") return Number.isInteger(value) ? INT.format(value) : String(Number(value.toFixed(4)));
   if (typeof value === "boolean") return value ? "yes" : "no";
   if (typeof value === "string") return value;
-  if (Array.isArray(value)) return value.length === 0 ? "none" : value.map((item) => formatMeasure(item)).join(", ");
-  return JSON.stringify(value);
+  if (Array.isArray(value)) {
+    if (value.length === 0) return "none";
+    // A list of records is a small table. Here it shows as a count, and the finding page draws the table.
+    if (value.some(isStructured)) return `${value.length} ${value.length === 1 ? "entry" : "entries"}`;
+    return value.map((item) => formatMeasure(item)).join(", ");
+  }
+  const fields = Object.keys(value).length;
+  return `${fields} ${fields === 1 ? "field" : "fields"}`;
+}
+
+/** True for a measured value that is a record or a list with records: it needs more room than one table cell. */
+export function isStructured(value: unknown): boolean {
+  return typeof value === "object" && value !== null && (!Array.isArray(value) || value.some((item) => typeof item === "object" && item !== null));
 }
 
 export const measureLabel = (key: string): string => key.replace(/_/g, " ");

@@ -1,0 +1,391 @@
+{
+ "kind": "change",
+ "notes": [
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_55037481438ca616",
+   "kind": "change",
+   "level": 1,
+   "locator": null,
+   "payload": {
+    "authors": [
+     "L. Brandt",
+     "M. Okafor"
+    ],
+    "change_id": "pr:405",
+    "ci": {
+     "failed": 0,
+     "runs": 3
+    },
+    "commits": [
+     "94cdeea77cb823c3aa7ef35e192d18892051e2b7"
+    ],
+    "external_refs": [
+     "CAMP-790"
+    ],
+    "files": 41,
+    "intent": "The legacy report is replaced by the grading export. This removes the module and its page.",
+    "issue_numbers": [],
+    "labels": [
+     "cleanup"
+    ],
+    "merged_at": "2025-08-04T13:40:00Z",
+    "modules": [
+     "legacy-report",
+     "web",
+     "grading"
+    ],
+    "pr_number": 405,
+    "release": "2025.3",
+    "title": "Retire the legacy report module"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "405",
+     "type": "pr"
+    },
+    {
+     "ref": "legacy-report",
+     "type": "module"
+    },
+    {
+     "ref": "web",
+     "type": "module"
+    },
+    {
+     "ref": "grading",
+     "type": "module"
+    }
+   ],
+   "summary": "Pull request #405: Retire the legacy report module",
+   "thinker": "link.changes",
+   "time_model": "event",
+   "valid_from": "2025-08-04T13:40:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_5d241118bc9bc4d7",
+   "kind": "change",
+   "level": 1,
+   "locator": null,
+   "payload": {
+    "authors": [
+     "M. Okafor"
+    ],
+    "change_id": "pr:398",
+    "ci": {
+     "failed": 0,
+     "runs": 3
+    },
+    "commits": [
+     "1d312f53ec70e423673664cbbbb60d6d0e544868"
+    ],
+    "external_refs": [
+     "CAMP-812"
+    ],
+    "files": 14,
+    "intent": "Core must not know the auth module. The lookup moves behind an interface that auth implements.",
+    "issue_numbers": [],
+    "labels": [],
+    "merged_at": "2025-07-14T10:12:00Z",
+    "modules": [
+     "core",
+     "auth"
+    ],
+    "pr_number": 398,
+    "release": "2025.3",
+    "title": "Remove the user lookup from core"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "398",
+     "type": "pr"
+    },
+    {
+     "ref": "core",
+     "type": "module"
+    },
+    {
+     "ref": "auth",
+     "type": "module"
+    }
+   ],
+   "summary": "Pull request #398: Remove the user lookup from core",
+   "thinker": "link.changes",
+   "time_model": "event",
+   "valid_from": "2025-07-14T10:12:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_8d160e170b427e0b",
+   "kind": "change",
+   "level": 1,
+   "locator": null,
+   "payload": {
+    "authors": [
+     "S. Ito"
+    ],
+    "change_id": "pr:412",
+    "ci": {
+     "failed": 0,
+     "runs": 3
+    },
+    "commits": [
+     "cbf439db90fa3fa8946f193470772a97ca7dc322"
+    ],
+    "external_refs": [
+     "CAMP-640"
+    ],
+    "files": 96,
+    "intent": "Invoices for course fees. Billing gets its own module and uses course only through CourseApi.",
+    "issue_numbers": [],
+    "labels": [
+     "feature"
+    ],
+    "merged_at": "2025-08-19T09:05:00Z",
+    "modules": [
+     "billing",
+     "web",
+     "core",
+     "auth",
+     "course"
+    ],
+    "pr_number": 412,
+    "release": "2025.3",
+    "title": "Add billing as its own module"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "412",
+     "type": "pr"
+    },
+    {
+     "ref": "billing",
+     "type": "module"
+    },
+    {
+     "ref": "web",
+     "type": "module"
+    },
+    {
+     "ref": "core",
+     "type": "module"
+    },
+    {
+     "ref": "auth",
+     "type": "module"
+    },
+    {
+     "ref": "course",
+     "type": "module"
+    }
+   ],
+   "summary": "Pull request #412: Add billing as its own module",
+   "thinker": "link.changes",
+   "time_model": "event",
+   "valid_from": "2025-08-19T09:05:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_9b4640de5e97a36f",
+   "kind": "change",
+   "level": 1,
+   "locator": null,
+   "payload": {
+    "authors": [
+     "T. Nguyen"
+    ],
+    "change_id": "pr:431",
+    "ci": {
+     "failed": 1,
+     "runs": 3
+    },
+    "commits": [
+     "6a901d0c3ff5c07d565cac11609fe452b9f8db58"
+    ],
+    "external_refs": [
+     "CAMP-1104"
+    ],
+    "files": 23,
+    "intent": "A reopened submission must trigger a new grade. The exam service calls the grade calculator directly.",
+    "issue_numbers": [],
+    "labels": [],
+    "merged_at": "2026-05-06T16:22:00Z",
+    "modules": [
+     "exam",
+     "grading"
+    ],
+    "pr_number": 431,
+    "release": "2026.2",
+    "title": "Recalculate grades when a submission is reopened"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "431",
+     "type": "pr"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    },
+    {
+     "ref": "grading",
+     "type": "module"
+    }
+   ],
+   "summary": "Pull request #431: Recalculate grades when a submission is reopened",
+   "thinker": "link.changes",
+   "time_model": "event",
+   "valid_from": "2026-05-06T16:22:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_c3375178beaf89cf",
+   "kind": "change",
+   "level": 1,
+   "locator": null,
+   "payload": {
+    "authors": [
+     "A. Rossi"
+    ],
+    "change_id": "pr:447",
+    "ci": {
+     "failed": 0,
+     "runs": 3
+    },
+    "commits": [
+     "e92575af82f451af237e524261c7975a27955bd1"
+    ],
+    "external_refs": [
+     "CAMP-1131"
+    ],
+    "files": 18,
+    "intent": "Exams show up in the global search. The indexer reads the exam repository.",
+    "issue_numbers": [],
+    "labels": [],
+    "merged_at": "2026-06-18T08:31:00Z",
+    "modules": [
+     "search",
+     "exam"
+    ],
+    "pr_number": 447,
+    "release": "2026.2",
+    "title": "Index exams for the global search"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "447",
+     "type": "pr"
+    },
+    {
+     "ref": "search",
+     "type": "module"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Pull request #447: Index exams for the global search",
+   "thinker": "link.changes",
+   "time_model": "event",
+   "valid_from": "2026-06-18T08:31:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_fcbf2e776477a4a2",
+   "kind": "change",
+   "level": 1,
+   "locator": null,
+   "payload": {
+    "authors": [
+     "T. Nguyen",
+     "L. Brandt"
+    ],
+    "change_id": "pr:439",
+    "ci": {
+     "failed": 0,
+     "runs": 3
+    },
+    "commits": [
+     "c2e9a9163b741645d722361d07e9c20fc1ba587e"
+    ],
+    "external_refs": [
+     "CAMP-1120"
+    ],
+    "files": 31,
+    "intent": "Students get a reminder one day before an exam. Uses the mail sender of the notification module.",
+    "issue_numbers": [],
+    "labels": [],
+    "merged_at": "2026-05-27T11:48:00Z",
+    "modules": [
+     "exam",
+     "notification"
+    ],
+    "pr_number": 439,
+    "release": "2026.2",
+    "title": "Send exam reminders by mail"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "439",
+     "type": "pr"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    },
+    {
+     "ref": "notification",
+     "type": "module"
+    }
+   ],
+   "summary": "Pull request #439: Send exam reminders by mail",
+   "thinker": "link.changes",
+   "time_model": "event",
+   "valid_from": "2026-05-27T11:48:00Z",
+   "valid_to": null
+  }
+ ]
+}

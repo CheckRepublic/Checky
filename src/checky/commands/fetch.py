@@ -113,7 +113,10 @@ class HttpTransport:
 def make_transport() -> Transport:
     """``gh`` when it is installed and logged in, otherwise plain HTTPS."""
     if shutil.which("gh"):
-        probe = subprocess.run(["gh", "auth", "status"], capture_output=True, text=True, timeout=60)
+        try:
+            probe = subprocess.run(["gh", "auth", "status"], capture_output=True, text=True, timeout=60)
+        except (subprocess.TimeoutExpired, OSError):  # no answer, or gh cannot be started: the same as not logged in
+            return HttpTransport()
         if probe.returncode == 0:
             return GhTransport()
     return HttpTransport()

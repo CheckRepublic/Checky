@@ -186,3 +186,14 @@ a.claimText {
     grid-column: 2;
   }
 }
+
+/* A finding the earlier snapshot of the comparison did not have. A fact of the ranking, so it is plain text. */
+.fresh {
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--fg);
+  white-space: nowrap;
+}

@@ -1,0 +1,110 @@
+{
+ "kind": "cohort.report",
+ "notes": [
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_b68181e1f687dbbe",
+   "kind": "cohort.report",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "caveats": [
+     "The marker is a lower bound. Most use of AI tools leaves no trace in a commit or pull request.",
+     "38 changes carry a visible marker. A group this small is a signal, not proof.",
+     "Both groups come from the time after 2025-03-01, so they share the same code base and team.",
+     "The repository grew by 32% in files between the two snapshots. Per 1000 files is the fair comparison."
+    ],
+    "cohorts": {
+     "marked": {
+      "complexity_added": 3.1,
+      "duplicate_blocks": 9,
+      "files_per_change": 12.4,
+      "multi_module_share": 0.47,
+      "n": 38,
+      "new_module_edges": 2,
+      "rework_14d_share": 0.26
+     },
+     "unmarked": {
+      "complexity_added": 1.9,
+      "duplicate_blocks": 61,
+      "files_per_change": 8.6,
+      "multi_module_share": 0.34,
+      "n": 1378,
+      "new_module_edges": 5,
+      "rework_14d_share": 0.17
+     }
+    },
+    "cutoff": "2025-03-01",
+    "periods": {
+     "after": {
+      "changes": 1416,
+      "changes_per_month": 68.4,
+      "cross_module_refs": 446,
+      "cycles": 1,
+      "files": 1562,
+      "files_per_change": 8.7,
+      "files_touched": 12320,
+      "findings": {
+       "cycle.module": 1,
+       "hidden_coupling": 7,
+       "hotspot": 9,
+       "hub": 2,
+       "rule_violation": 3
+      },
+      "from": "2025-03-01",
+      "loc": 238100,
+      "module_edges": 22,
+      "modules": 9,
+      "months": 20.7,
+      "multi_module_share": 0.34,
+      "new_module_edges": 7,
+      "to": "2026-11-20"
+     },
+     "before": {
+      "changes": 1902,
+      "changes_per_month": 95.1,
+      "cross_module_refs": 384,
+      "cycles": 1,
+      "files": 1184,
+      "files_per_change": 6,
+      "files_touched": 11410,
+      "findings": {
+       "cycle.module": 1,
+       "hidden_coupling": 4,
+       "hotspot": 6,
+       "hub": 2,
+       "rule_violation": 1
+      },
+      "from": "2023-07-01",
+      "loc": 182800,
+      "module_edges": 19,
+      "modules": 9,
+      "months": 20,
+      "multi_module_share": 0.21,
+      "new_module_edges": 3,
+      "to": "2025-02-28"
+     }
+    },
+    "window_from": "2023-07-01",
+    "window_to": "2026-11-20"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample-b",
+     "type": "repo"
+    }
+   ],
+   "summary": "Before and after 2025-03-01: 1,902 changes before, 1,416 after, 38 of them with a visible marker",
+   "thinker": "cohort.compare",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  }
+ ]
+}

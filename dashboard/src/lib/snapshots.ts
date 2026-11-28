@@ -18,12 +18,15 @@ export function pickSnapshot(manifest: Manifest | null, label?: string | null): 
   return named ?? headSnapshot(manifest);
 }
 
-/** The snapshot before the given one in the order of the manifest, for a comparison. */
+/**
+ * The key snapshot before the given one, for a comparison. The manifest lists the snapshots in the order
+ * of the analysis. Two snapshots can share a date (the commits before and after one pull request), so the
+ * list is not sorted again here.
+ */
 export function previousSnapshot(manifest: Manifest | null, current: Snapshot | null): Snapshot | null {
   if (!manifest || !current) return null;
-  const sorted = [...manifest.snapshots].sort((a, b) => a.date.localeCompare(b.date) || a.label.localeCompare(b.label));
-  const index = sorted.findIndex((snapshot) => snapshot.frame === current.frame);
-  return index > 0 ? (sorted[index - 1] ?? null) : null;
+  const index = manifest.snapshots.findIndex((snapshot) => snapshot.frame === current.frame);
+  return index > 0 ? (manifest.snapshots[index - 1] ?? null) : null;
 }
 
 /** Adds or replaces search params of an internal href. An undefined value removes the param. */

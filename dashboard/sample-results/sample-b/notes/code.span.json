@@ -1,0 +1,205 @@
+{
+ "kind": "code.span",
+ "notes": [
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_00fd35e372d29248",
+   "kind": "code.span",
+   "level": 0,
+   "locator": {
+    "commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "end": 8,
+    "path": "src/main/java/campus/search/index/ExamIndexer.java",
+    "start": 5,
+    "url": "https://github.com/example/campus/blob/e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3/src/main/java/campus/search/index/ExamIndexer.java#L5-L8"
+   },
+   "payload": {
+    "commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "end": 8,
+    "language": "java",
+    "path": "src/main/java/campus/search/index/ExamIndexer.java",
+    "role": "Import of the exam repository",
+    "start": 5,
+    "text": "import campus.core.search.Indexer;\nimport campus.exam.domain.Exam;\nimport campus.exam.repository.ExamRepository;\nimport org.springframework.stereotype.Component;\n",
+    "url": "https://github.com/example/campus/blob/e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3/src/main/java/campus/search/index/ExamIndexer.java#L5-L8"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "src/main/java/campus/search/index/ExamIndexer.java",
+     "type": "file"
+    }
+   ],
+   "summary": "Import of the exam repository in ExamIndexer.java",
+   "thinker": "evidence.spans",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_3382cb2da124a767",
+   "kind": "code.span",
+   "level": 0,
+   "locator": {
+    "commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "end": 14,
+    "path": "src/main/java/campus/exam/service/ExamSubmissionService.java",
+    "start": 10,
+    "url": "https://github.com/example/campus/blob/e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3/src/main/java/campus/exam/service/ExamSubmissionService.java#L10-L14"
+   },
+   "payload": {
+    "commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "end": 14,
+    "language": "java",
+    "path": "src/main/java/campus/exam/service/ExamSubmissionService.java",
+    "role": "Import of the grading service",
+    "start": 10,
+    "text": "import campus.exam.domain.Submission;\nimport campus.exam.repository.SubmissionRepository;\nimport campus.grading.service.GradeCalculator;\nimport campus.grading.service.GradeResult;\nimport org.springframework.stereotype.Service;\n",
+    "url": "https://github.com/example/campus/blob/e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3/src/main/java/campus/exam/service/ExamSubmissionService.java#L10-L14"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "src/main/java/campus/exam/service/ExamSubmissionService.java",
+     "type": "file"
+    }
+   ],
+   "summary": "Import of the grading service in ExamSubmissionService.java",
+   "thinker": "evidence.spans",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_96e109316da22abe",
+   "kind": "code.span",
+   "level": 0,
+   "locator": {
+    "commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "end": 131,
+    "path": "src/main/java/campus/exam/service/ExamSessionService.java",
+    "start": 120,
+    "url": "https://github.com/example/campus/blob/e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3/src/main/java/campus/exam/service/ExamSessionService.java#L120-L131"
+   },
+   "payload": {
+    "commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "end": 131,
+    "language": "java",
+    "path": "src/main/java/campus/exam/service/ExamSessionService.java",
+    "role": "Most complex function of the hotspot",
+    "start": 120,
+    "text": "    public ExamSession start(long examId, long studentId) {\n        Exam exam = exams.getReferenceById(examId);\n        if (exam.isClosed() || !exam.isVisibleTo(studentId)) {\n            throw new ExamNotAvailableException(examId);\n        }\n        ExamSession session = sessions.findOpen(examId, studentId).orElseGet(() -> create(exam, studentId));\n        if (session.isExpired(clock.now())) {\n            session = extendOrClose(session, exam);\n        }\n        mailSender.sendStarted(session);\n        return session;\n    }\n",
+    "url": "https://github.com/example/campus/blob/e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3/src/main/java/campus/exam/service/ExamSessionService.java#L120-L131"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "src/main/java/campus/exam/service/ExamSessionService.java",
+     "type": "file"
+    }
+   ],
+   "summary": "Most complex function of the hotspot in ExamSessionService.java",
+   "thinker": "evidence.spans",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_a16aefe1e8a628db",
+   "kind": "code.span",
+   "level": 0,
+   "locator": {
+    "commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "end": 8,
+    "path": "src/main/java/campus/web/ExamPageController.java",
+    "start": 6,
+    "url": "https://github.com/example/campus/blob/e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3/src/main/java/campus/web/ExamPageController.java#L6-L8"
+   },
+   "payload": {
+    "commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "end": 8,
+    "language": "java",
+    "path": "src/main/java/campus/web/ExamPageController.java",
+    "role": "Import of an internal exam package",
+    "start": 6,
+    "text": "import campus.exam.api.ExamApi;\nimport campus.exam.service.ExamSessionService;\nimport campus.exam.service.internal.SessionLock;\n",
+    "url": "https://github.com/example/campus/blob/e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3/src/main/java/campus/web/ExamPageController.java#L6-L8"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "src/main/java/campus/web/ExamPageController.java",
+     "type": "file"
+    }
+   ],
+   "summary": "Import of an internal exam package in ExamPageController.java",
+   "thinker": "evidence.spans",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_d7414f94c17d7fb6",
+   "kind": "code.span",
+   "level": 0,
+   "locator": {
+    "commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "end": 95,
+    "path": "src/main/java/campus/exam/service/ExamSubmissionService.java",
+    "start": 88,
+    "url": "https://github.com/example/campus/blob/e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3/src/main/java/campus/exam/service/ExamSubmissionService.java#L88-L95"
+   },
+   "payload": {
+    "commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "end": 95,
+    "language": "java",
+    "path": "src/main/java/campus/exam/service/ExamSubmissionService.java",
+    "role": "Call that closes the cycle",
+    "start": 88,
+    "text": "    public Submission reopen(long submissionId) {\n        Submission submission = submissions.getReferenceById(submissionId);\n        submission.setState(SubmissionState.OPEN);\n        // a reopened submission needs a fresh grade\n        GradeResult result = gradeCalculator.recalculate(submission);\n        submission.setGrade(result.grade());\n        return submissions.save(submission);\n    }\n",
+    "url": "https://github.com/example/campus/blob/e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3/src/main/java/campus/exam/service/ExamSubmissionService.java#L88-L95"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "src/main/java/campus/exam/service/ExamSubmissionService.java",
+     "type": "file"
+    }
+   ],
+   "summary": "Call that closes the cycle in ExamSubmissionService.java",
+   "thinker": "evidence.spans",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  }
+ ]
+}

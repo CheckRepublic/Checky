@@ -6,6 +6,7 @@ import type { Note, Relation, ThinkerType, TraceChain as Chain, TraceLayer, Trac
 
 import { Chip } from "./Chip";
 import { CodeExcerpt } from "./CodeExcerpt";
+import { KindChip } from "./KindChip";
 import { LevelChip } from "./LevelChip";
 import { NoteCard } from "./NoteCard";
 import { NoteLink } from "./NoteLink";
@@ -27,6 +28,8 @@ interface TraceChainProps {
 }
 
 const MAX_VIA = 3;
+/** Notes of one level drawn as cards. The rest of the level is a list of one line per note, so a wide level stays readable. */
+const CARDS_PER_LAYER = 8;
 
 function codeOf(note: Note, github: string | undefined): ReactNode {
   if (note.kind !== "code.span") return null;
@@ -133,7 +136,7 @@ function Layer({
         </span>
       </div>
       <div className={styles.steps}>
-        {layer.steps.map((step) =>
+        {layer.steps.slice(0, CARDS_PER_LAYER).map((step) =>
           step.note ? (
             <NoteCard
               key={step.id}
@@ -154,6 +157,18 @@ function Layer({
             </div>
           ),
         )}
+        {layer.steps.length > CARDS_PER_LAYER ? (
+          <ul className={styles.lines} aria-label={`${layer.steps.length - CARDS_PER_LAYER} more notes of this level`}>
+            {layer.steps.slice(CARDS_PER_LAYER).map((step) => (
+              <li key={step.id}>
+                {step.note ? <KindChip kind={step.note.kind} /> : null}
+                <NoteLink repo={repo} id={step.id}>
+                  {step.note?.summary || `${step.id} is not in the export`}
+                </NoteLink>
+              </li>
+            ))}
+          </ul>
+        ) : null}
         {omitted > 0 ? (
           <p className={styles.omitted}>
             {omitted} more {chain.direction === "sources" ? "sources below" : "notes above"} these notes are not shown.

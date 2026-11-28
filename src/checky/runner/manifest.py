@@ -83,12 +83,15 @@ class ReadOnlyBoard:
     def search(self, text: str, limit: int = 20, kinds: Iterable[str] | None = None) -> list[Note]:
         return self._board.search(text, limit, kinds)
 
-    def outgoing(self, note_id: str, type_: str | None = None, current_only: bool = True) -> list[Relation]:
-        """Relations that start at a note. ``current_only=False`` also gives those of replaced runs."""
-        return self._board.outgoing(note_id, type_, current_only)
+    def outgoing(self, note_id: str, type_: str | None = None, current_only: bool = True,
+                 models: str | None = None) -> list[Relation]:
+        """Relations that start at a note. ``current_only=False`` also gives those of replaced runs.
+        ``models`` keeps only what runs with this model identity (``ctx.models.identity``) stated."""
+        return self._board.outgoing(note_id, type_, current_only, models=models)
 
-    def incoming(self, note_id: str, type_: str | None = None, current_only: bool = True) -> list[Relation]:
-        return self._board.incoming(note_id, type_, current_only)
+    def incoming(self, note_id: str, type_: str | None = None, current_only: bool = True,
+                 models: str | None = None) -> list[Relation]:
+        return self._board.incoming(note_id, type_, current_only, models=models)
 
     def attachment(self, note: Note) -> Any:
         return self._board.attachment(note)

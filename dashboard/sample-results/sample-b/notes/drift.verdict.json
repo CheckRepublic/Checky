@@ -1,0 +1,388 @@
+{
+ "kind": "drift.verdict",
+ "notes": [
+  {
+   "confidence": 0.4,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_0fd0f8b687cb807b",
+   "kind": "drift.verdict",
+   "level": 3,
+   "locator": null,
+   "payload": {
+    "against_derived_adr": false,
+    "basis": [],
+    "confidence": 0.4,
+    "drift_item": "n_d25b63c3d162f3e6",
+    "model": "decision-small",
+    "verdict": "goal_unknown"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "grading",
+     "type": "module"
+    },
+    {
+     "ref": "notification",
+     "type": "module"
+    }
+   ],
+   "summary": "grading now uses notification at 4 places: goal unknown",
+   "thinker": "classify.drift",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.93,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_3c01d467f203e99d",
+   "kind": "drift.verdict",
+   "level": 3,
+   "locator": null,
+   "payload": {
+    "against_derived_adr": false,
+    "basis": [
+     "n_8d160e170b427e0b",
+     "n_c851f37b303485c6"
+    ],
+    "confidence": 0.93,
+    "drift_item": "n_eb1169f26dcc50f1",
+    "model": "decision-small",
+    "verdict": "intended"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "web",
+     "type": "module"
+    },
+    {
+     "ref": "billing",
+     "type": "module"
+    }
+   ],
+   "summary": "web now uses billing at 7 places: intended",
+   "thinker": "classify.drift",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.91,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_4883770becc4871f",
+   "kind": "drift.verdict",
+   "level": 3,
+   "locator": null,
+   "payload": {
+    "against_derived_adr": false,
+    "basis": [
+     "n_55037481438ca616"
+    ],
+    "confidence": 0.91,
+    "drift_item": "n_c4dbfdb703273520",
+    "model": "decision-small",
+    "verdict": "intended"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "web",
+     "type": "module"
+    },
+    {
+     "ref": "legacy-report",
+     "type": "module"
+    }
+   ],
+   "summary": "web no longer uses legacy-report: intended",
+   "thinker": "classify.drift",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.9,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_4a69ad856131343d",
+   "kind": "drift.verdict",
+   "level": 3,
+   "locator": null,
+   "payload": {
+    "against_derived_adr": false,
+    "basis": [
+     "n_9b4640de5e97a36f",
+     "n_70506ddd928d2e12"
+    ],
+    "confidence": 0.9,
+    "drift_item": "n_8d5d78f093a1c9d6",
+    "model": "decision-small",
+    "verdict": "against_goal"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    },
+    {
+     "ref": "grading",
+     "type": "module"
+    }
+   ],
+   "summary": "New cycle between exam and grading: against the goal",
+   "thinker": "classify.drift",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.95,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_500aae0a3a475594",
+   "kind": "drift.verdict",
+   "level": 3,
+   "locator": null,
+   "payload": {
+    "against_derived_adr": false,
+    "basis": [
+     "n_5d241118bc9bc4d7"
+    ],
+    "confidence": 0.95,
+    "drift_item": "n_8de0229ffbc94e3b",
+    "model": "decision-small",
+    "verdict": "intended"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "core",
+     "type": "module"
+    },
+    {
+     "ref": "auth",
+     "type": "module"
+    }
+   ],
+   "summary": "core no longer uses auth: intended",
+   "thinker": "classify.drift",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.95,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_7fa2124ba142c564",
+   "kind": "drift.verdict",
+   "level": 3,
+   "locator": null,
+   "payload": {
+    "against_derived_adr": false,
+    "basis": [
+     "n_5d241118bc9bc4d7"
+    ],
+    "confidence": 0.95,
+    "drift_item": "n_a41088df8a7e8f5d",
+    "model": "decision-small",
+    "verdict": "intended"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "auth",
+     "type": "module"
+    },
+    {
+     "ref": "core",
+     "type": "module"
+    }
+   ],
+   "summary": "The cycle between auth and core is gone: intended",
+   "thinker": "classify.drift",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.64,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_8beab788d4e8dd9d",
+   "kind": "drift.verdict",
+   "level": 3,
+   "locator": null,
+   "payload": {
+    "against_derived_adr": false,
+    "basis": [
+     "n_fcbf2e776477a4a2"
+    ],
+    "confidence": 0.64,
+    "drift_item": "n_96f3a7adda315977",
+    "model": "decision-small",
+    "verdict": "incidental"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    },
+    {
+     "ref": "notification",
+     "type": "module"
+    }
+   ],
+   "summary": "exam uses notification at 19 places, up from 5: incidental",
+   "thinker": "classify.drift",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.88,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_8e6a2e286f045c1d",
+   "kind": "drift.verdict",
+   "level": 3,
+   "locator": null,
+   "payload": {
+    "against_derived_adr": false,
+    "basis": [
+     "n_8d160e170b427e0b",
+     "n_c851f37b303485c6"
+    ],
+    "confidence": 0.88,
+    "drift_item": "n_646985534c1038c0",
+    "model": "decision-small",
+    "verdict": "intended"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "billing",
+     "type": "module"
+    },
+    {
+     "ref": "course",
+     "type": "module"
+    }
+   ],
+   "summary": "billing now uses course at 3 places: intended",
+   "thinker": "classify.drift",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.86,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_a75895819e938f26",
+   "kind": "drift.verdict",
+   "level": 3,
+   "locator": null,
+   "payload": {
+    "against_derived_adr": false,
+    "basis": [
+     "n_9b4640de5e97a36f",
+     "n_70506ddd928d2e12"
+    ],
+    "confidence": 0.86,
+    "drift_item": "n_17970a762b8c27e2",
+    "model": "decision-small",
+    "verdict": "against_goal"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    },
+    {
+     "ref": "grading",
+     "type": "module"
+    }
+   ],
+   "summary": "exam now uses grading at 6 places: against the goal",
+   "thinker": "classify.drift",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.71,
+   "finding_key": null,
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
+   "has_attachment": false,
+   "id": "n_f2ad8f17aa7a4204",
+   "kind": "drift.verdict",
+   "level": 3,
+   "locator": null,
+   "payload": {
+    "against_derived_adr": true,
+    "basis": [
+     "n_c3375178beaf89cf",
+     "n_84f1267cb4075de0"
+    ],
+    "confidence": 0.71,
+    "drift_item": "n_10d6f0f1e7e9efe8",
+    "model": "decision-small",
+    "verdict": "against_goal"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "search",
+     "type": "module"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "search now uses exam at 6 places: against the goal",
+   "thinker": "classify.drift",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  }
+ ]
+}

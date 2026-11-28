@@ -252,10 +252,10 @@ class Runner:
                          board=self.board, gate=self.gate, gateway=self.gateway, inputs=inputs,
                          settings=self.settings, log=self.log)
         input_ids = sorted(n.id for notes in inputs.values() for n in notes)
+        models = self.gateway.identity() if thinker.type in ("llm", "decision_model") else None
         input_hash = content_hash(
             {"thinker": thinker.id, "version": thinker.version, "frame": frame.key, "inputs": input_ids,
-             "fingerprint": thinker.fingerprint(ctx),
-             "models": self.gateway.identity() if thinker.type in ("llm", "decision_model") else None}, 32)
+             "fingerprint": thinker.fingerprint(ctx), "models": models}, 32)
         run_id = "r_" + content_hash([thinker.id, thinker.version, frame.key, input_hash])
         if run_id in attempted:
             return 0
@@ -269,10 +269,9 @@ class Runner:
                 return 1
             return 0
         started, t0 = now_iso(), time.monotonic()
-        previous = self.board.current_run(thinker.id, frame.key)
         self.board.start_run({"id": run_id, "thinker": thinker.id, "version": thinker.version, "type": thinker.type,
                               "frame": frame.to_json(), "frame_key": frame.key, "input_hash": input_hash,
-                              "input_count": len(input_ids), "started_at": started})
+                              "input_count": len(input_ids), "started_at": started, "models": models})
         status, error = "done", None
         try:
             thinker.run(ctx)
@@ -289,8 +288,8 @@ class Runner:
                                       thinker_level=thinker.level, frame_key=frame.key, recorded_at=started,
                                       notes=ctx.notes, relations=ctx.relations, packs=ctx.packs)
             accepted, rejected = result.accepted, rejected + result.rejected
-        if status == "done" and ctx.kept and previous:
-            self.board.carry_relations(sorted(ctx.kept), previous["id"], run_id)
+        if status == "done" and ctx.kept:
+            self.board.carry_relations(sorted(ctx.kept), thinker.id, frame.key, run_id)
         self.board.finish_run(
             run_id, status=status, finished_at=now_iso(), input_tokens=ctx.input_tokens,
             output_tokens=ctx.output_tokens, cost_usd=round(ctx.cost_usd, 6),

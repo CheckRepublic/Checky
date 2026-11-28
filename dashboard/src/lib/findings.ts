@@ -48,6 +48,10 @@ export interface Finding {
   locations: FindingLocation[];
   /** The candidate only says that a source is missing. It is no statement about the code. */
   notAnalysed: boolean;
+  /** Names the same finding in every snapshot: the detector and the sorted subjects. Empty when the export has none. */
+  key: string;
+  /** Label of the earlier snapshot of the comparison, when the key did not exist there. Empty otherwise. */
+  newSince: string;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -100,6 +104,8 @@ function toFinding(ranked: Note | null, candidate: Note | null): Finding {
       role: text(location.role),
     })),
     notAnalysed: c.analysis_status === "not_analysed",
+    key: text(r.finding_key) || candidate?.finding_key || ranked?.finding_key || "",
+    newSince: text(r.new_since),
   };
 }
 
@@ -188,6 +194,37 @@ export async function getFindings(repo: string, snapshotLabel?: string | null): 
     ranked: inFrame.filter((finding) => !finding.notAnalysed && finding.rank !== null).sort(byRank),
     notAnalysed: inFrame.filter((finding) => finding.notAnalysed).sort(byRank),
     unranked: inFrame.filter((finding) => !finding.notAnalysed && finding.rank === null).sort(byRank),
+  };
+}
+
+export interface SnapshotComparison {
+  /** The earlier snapshot of the key pair that ends at this snapshot. */
+  earlier: Snapshot;
+  /** Ranked findings of this snapshot whose key the earlier snapshot did not have. */
+  fresh: Finding[];
+  /** Ranked findings of the earlier snapshot whose key this snapshot no longer has, in their order there. */
+  gone: Finding[];
+}
+
+/**
+ * What changed in the findings against the earlier snapshot of the comparison that ends here.
+ * This is the comparison rank.score uses for "new_since": the key pair of the manifest whose end is this
+ * snapshot, for example t0..head. null when no such pair exists.
+ */
+export async function compareFindings(repo: string, snapshotLabel?: string | null): Promise<SnapshotComparison | null> {
+  const [manifest, here] = await Promise.all([getManifest(repo), getFindings(repo, snapshotLabel)]);
+  const snapshot = here.snapshot;
+  if (!manifest || !snapshot) return null;
+  const pair = manifest.pairs.find((entry) => entry.to === snapshot.commit);
+  const earlier = pair ? manifest.snapshots.find((entry) => entry.commit === pair.from) : undefined;
+  if (!earlier) return null;
+  const before = await getFindings(repo, earlier.label);
+  const keysBefore = new Set(before.ranked.map((finding) => finding.key).filter((key) => key.length > 0));
+  const keysHere = new Set(here.ranked.map((finding) => finding.key).filter((key) => key.length > 0));
+  return {
+    earlier,
+    fresh: here.ranked.filter((finding) => finding.key.length > 0 && !keysBefore.has(finding.key)),
+    gone: before.ranked.filter((finding) => finding.key.length > 0 && !keysHere.has(finding.key)),
   };
 }
 

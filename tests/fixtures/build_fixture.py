@@ -13,6 +13,10 @@ What is planted, on purpose:
 - a test that refers to OrderService, none for InvoiceService
 - HTTP endpoints (Spring annotations), one added after the cutoff, plus docs/openapi.yaml
 - a documented decision in docs/adr/, commits with an AI co-author trailer, PR numbers in subjects
+- in the cache: every pull request, one issue, six CI runs, two releases and one deployment to a test environment
+- a saved question in the repo configuration
+- a scanner result file (sample.sarif next to this module) with a vulnerable package and two rule hits. Only
+  ``complete_config_dict`` names it: without it the example is the case "no scanner result was imported"
 """
 
 from __future__ import annotations
@@ -28,6 +32,7 @@ TEST = "server/src/test/java/com/example/shop"
 AUTHORS = {"ada": ("Ada Arslan", "ada@example.org"), "ben": ("Ben Berger", "ben@example.org"),
            "cem": ("Cem Celik", "cem@example.org")}
 AI_TRAILER = "Co-authored-by: Claude <noreply@anthropic.com>"
+SARIF = Path(__file__).parent / "sample.sarif"
 
 
 def java(module_pkg: str, name: str, imports: list[str], body: str, annotations: str = "") -> str:
@@ -250,6 +255,10 @@ def build_fixture(target: Path) -> Path:
         json.dumps({"type": "release", "name": tag, "sha": shas[idx], "created_at": history()[idx]["date"] + "Z",
                     "url": f"https://github.com/example/shop/releases/tag/{tag}"}) + "\n"
         for tag, idx in (("1.0.0", 7), ("2.0.0", len(shas) - 2))), encoding="utf-8")
+    (cache / "deployments.jsonl").write_text(
+        json.dumps({"type": "deployment", "name": "staging", "sha": shas[-2], "environment": "staging",
+                    "created_at": history()[-2]["date"] + "Z",
+                    "url": "https://api.github.com/repos/example/shop/deployments/1"}) + "\n", encoding="utf-8")
     return repo
 
 
@@ -281,6 +290,13 @@ def fixture_config_dict(repo: Path, cache: Path) -> dict:
                                    "oversized_percentile": 0.9, "duplicate_min_tokens": 60}},
         "limits": {"judge_top_n": 5, "triage_top_n": 10},
     }
+
+
+def complete_config_dict(repo: Path, cache: Path) -> dict:
+    """The example with every source switched on: the scanner results, and a light snapshot at every quarter
+    start, so every kind of note and every sort of frame occurs. The plain configuration stays without them,
+    because "no scanner result" and "two snapshots, one pair" are cases the other tests rely on."""
+    return {**fixture_config_dict(repo, cache), "sarif": [str(SARIF)], "quarterly_since": "2025-01-01"}
 
 
 if __name__ == "__main__":

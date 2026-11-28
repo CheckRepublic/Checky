@@ -174,7 +174,17 @@ export async function GraphFocus({ repo, module, snapshot }: GraphFocusProps) {
     total > FILE_EDGES ? `first ${FILE_EDGES} of ${formatInt(total)} file dependencies, in path order` : `${formatInt(total)} file dependencies, in path order`;
 
   const metricColumns: Column<Note>[] = [
-    { id: "metric", header: "Metric", nowrap: true, cell: (row) => <span className="mono">{String(row.payload.metric ?? "")}</span> },
+    {
+      id: "metric",
+      header: "Metric",
+      nowrap: true,
+      // The name opens the note. A column with the note id did not fit next to the findings.
+      cell: (row) => (
+        <NoteLink repo={repo} id={row.id} title="Open the metric note with its trace">
+          {String(row.payload.metric ?? row.id)}
+        </NoteLink>
+      ),
+    },
     {
       id: "value",
       header: "Value",
@@ -199,7 +209,6 @@ export async function GraphFocus({ repo, module, snapshot }: GraphFocusProps) {
         );
       },
     },
-    { id: "note", header: "Note", nowrap: true, cell: (row) => <NoteLink repo={repo} id={row.id} /> },
   ];
 
   return (

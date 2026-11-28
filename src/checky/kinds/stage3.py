@@ -85,9 +85,16 @@ class DriftItem(Payload):
         modules, graph_selectors ["src->dst"], locations = up to 5 import lines at the later snapshot
       edge_removed: a module edge that is gone. {"src", "dst", "weight_before"}
       edge_weight: an edge whose weight changed clearly. {"src", "dst", "weight_before", "weight_after"}
-      cycle_added / cycle_removed: a module cycle appeared or disappeared. {"modules": [...]}
-      metric_delta: {"metric", "before", "after", "delta", "relative"}, subject module or repo
-      hotspot_emerging: a file whose hotspot value rose strongly. {"path", "before", "after"}
+      edge_targets: an edge that stayed, with other imports behind it. {"src", "dst", "weight_before",
+        "weight_after", "added_count", "removed_count", "added": [{"src_file", "dst_file", "line"}],
+        "removed": [{"src_file", "dst_file"}]} (lists hold up to 5), locations = the added import lines
+      cycle_added / cycle_removed: a module cycle appeared or disappeared. {"modules": [...]}.
+        A cycle that grew has "joined": [...], one that shrank has "left": [...]
+      metric_delta: {"metric", "before", "after", "delta", "relative"}, subject module or repo.
+        Module counts also carry "share_before" and "share_after" (the module against the repo).
+        The item on repo.modules carries "added_modules" and "removed_modules"
+      hotspot_emerging: a file whose hotspot value rose strongly. {"path", "before", "after"}, and with
+        the churn table also "commits_before" and "commits_after" (commits in the twelve months before)
       api_added / api_removed / api_changed: {"method", "path", "handler", "file", "line"}
     direction: worse | better | neutral, read from the measurement alone (a new cycle is "worse",
     a removed one "better", a new usage is "neutral" until a rule or decision says otherwise).

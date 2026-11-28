@@ -13,6 +13,9 @@ class HistoryChurn(Payload):
     """Attachment: {"files": {path: {"commits", "commits_12m", "added", "deleted", "authors", "last_change"}}}.
 
     commits counts the window, commits_12m the twelve months before the snapshot.
+    Only files that exist in the snapshot have a row. The attachment also holds
+    {"modules": {module: {"commits", "commits_12m"}}}: commits that touched production code of a module.
+    More payload fields: commit, files_12m, cut_commits (commits whose file list was cut at 300 files).
     """
 
     window_from: str
@@ -29,6 +32,8 @@ class HistoryCochange(Payload):
 
     share = shared commits / commits of the less often changed file.
     Commits with more than 50 files do not count.
+    Only production source files. At most the 5000 strongest pairs are stored.
+    More payload fields: commit, pairs_found (before the cap), capped, max_files (the limit in use).
     """
 
     window_from: str
@@ -41,7 +46,11 @@ register(KindSpec("history.cochange", (1,), "state", HistoryCochange, 2, "Files 
 
 
 class HistoryOwnership(Payload):
-    """Attachment: {"files": {path: {"authors": int, "top_author": name, "top_share": float}}}."""
+    """Attachment: {"files": {path: {"authors": int, "top_author": name, "top_share": float}}}.
+
+    An author is one e-mail hash. Each row also has top_author_key, top_commits and commits.
+    More payload fields: commit, authors (in the window), files_with_one_author.
+    """
 
     window_from: str
     window_to: str
@@ -94,6 +103,11 @@ class FindingCandidate(Payload):
     locations are the code places behind the finding. evidence.spans turns them into code.span notes.
     graph_selectors point into the dependency graph note, for example "moduleA->moduleB".
     status "not_analysed" marks a finding that only says a source is missing (scanner without a run).
+
+    The first subject says what the finding is about: a module or a file. rank.score reads reach and
+    activity from the tables of that type. measures.file_edges and measures.heuristic_file_edges, when
+    given, are the file edges involved and how many of them came from a heuristic: rank.score reads its
+    confidence from them. The detectors of stage 2 also write the payload field commit.
     """
 
     detector: str
@@ -112,6 +126,9 @@ register(KindSpec("finding.candidate", (2,), "state", FindingCandidate, 2, "A ca
 
 
 class CodeSpan(Payload):
+    """A span holds at most 60 lines (limit span_max_lines). A longer place is cut: ``end`` is then the last line shown, and the
+    payload also has cut = true and full_end, the end the finding named."""
+
     path: str
     start: int
     end: int
@@ -128,7 +145,12 @@ register(
 
 
 class FindingRanked(Payload):
-    """The place of a finding in the order of its snapshot. Fixed before any model runs."""
+    """The place of a finding in the order of its snapshot. Fixed before any model runs.
+
+    More payload fields: category, analysis_status, of (number of ranked findings), commit,
+    basis {"reach": table, "activity": table} (the metric tables the two factors were read from),
+    new_since (label of the earlier snapshot, only when the finding key did not exist there).
+    """
 
     finding: str  # note id of the finding.candidate
     finding_key: str
@@ -200,6 +222,13 @@ class Briefing(Payload):
     """The precomputed answer to the implicit question of one persona for one snapshot.
 
     view is a view spec (see checky.views): {"title", "blocks": [...]}.
+    module_lights items also have in_top and alarm_findings.
+    trend: {metric: {"series": [{"label", "date", "value", "key"}], "against": label of the previous key
+    snapshot, "before", "after", "relative_to": metric or null, "change": relative, "verdict": better |
+    worse | steady}}. The verdict part is missing at the first key snapshot.
+    More payload fields: commit, mood_reason, findings, by_detector, new_findings, drift_verdicts,
+    max_per_detector (the limit in use, 0 = none) and passed_over {detector: number}: the findings the
+    selection of fix_first went past because their detector already had max_per_detector entries.
     """
 
     persona: str

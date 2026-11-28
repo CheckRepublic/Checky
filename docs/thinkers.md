@@ -44,6 +44,8 @@ at it. `pair`: once per pair of snapshots (`t0..head`), sees both snapshots, the
 
 `ctx.frame` has `type`, `key`, `label`, `commit`, `date`, and for pairs `commit_from`, `date_from`,
 `label_from`, `label_to`. Notes of the earlier snapshot of a pair: `ctx.inputs(kind, frame=f"snap:{ctx.frame.commit_from[:12]}")`.
+A pair run starts when one of the two snapshots has the required kind. The thinker writes nothing for a part
+that only one snapshot has, and names that snapshot with `ctx.log`.
 
 ## Run context
 
@@ -60,7 +62,7 @@ at it. `pair`: once per pair of snapshots (`t0..head`), sees both snapshots, the
 | `ctx.read_file(path, commit=None)` / `ctx.git` | file content and Git access without a checkout |
 | `ctx.repo` | the repo configuration (`module_of(path)`, `role_of(path)`, `limit(key, default)`) |
 | `ctx.settings["ranking"]` | `config/ranking.yaml` merged with the repo override |
-| `ctx.board` | read-only lookups: `get`, `get_many`, `notes`, `search`, `outgoing`, `incoming`. `outgoing` and `incoming` give the relations of current runs. `current_only=False` adds those of replaced runs |
+| `ctx.board` | read-only lookups: `get`, `get_many`, `notes`, `search`, `outgoing`, `incoming`. `outgoing` and `incoming` give the relations of current runs. `current_only=False` adds those of replaced runs, `models=ctx.models.identity` keeps only what runs with these models stated |
 | `ctx.models.claude(...)` / `ctx.models.jev(...)` | the only way to call a model, see below |
 | `ctx.log(text)` | a progress line |
 
@@ -77,7 +79,7 @@ at it. `pair`: once per pair of snapshots (`t0..head`), sees both snapshots, the
   completed run, or an earlier one whose input set came back. A thinker that works item by item re-emits or
   keeps (`ctx.keep`) what is still valid, otherwise it drops out. Relations follow the same rule: reads see
   only relations a current run stated, so a thinker states its relations again in every run.
-- A kept note takes along the relations the earlier run of the same thinker stated to or from it. A relation
+- A kept note takes along the relations the last run of the same thinker that held it stated to or from it. A relation
   between notes of other thinkers is current only while the thinker that stated it states it again
   (`relate.adr` does this for pairs it does not ask about again).
 - A thinker reads events like every other kind: the current notes are the output of the current run of their
@@ -120,6 +122,7 @@ A model thinker that works item by item must not pay twice for the same input. `
 has the helpers: `input_key(ctx, notes)` hashes the thinker, its version, `ctx.models.identity` (the mode and the
 models) and the ids of the input notes, and `earlier(ctx, anchor, key)` finds a note the thinker already derived
 from `anchor` with that key, also in a replaced run. Keep such a note with `ctx.keep` instead of calling the model.
+A thinker that writes relations only reads its earlier answers with `models=ctx.models.identity` (`relate.adr`).
 
 `ModelRefused` may be caught per item, so one unusable answer does not cost the others. What the refused
 call cost is already counted in the run.

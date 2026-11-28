@@ -1,0 +1,83 @@
+{
+ "kind": "api.surface",
+ "notes": [
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e7a3d05c9b1f",
+   "has_attachment": true,
+   "id": "n_dc93d6a6d917bb8d",
+   "kind": "api.surface",
+   "level": 1,
+   "locator": null,
+   "payload": {
+    "by_module": {
+     "auth": 1,
+     "billing": 2,
+     "course": 3,
+     "exam": 5,
+     "grading": 1,
+     "search": 1
+    },
+    "by_source": {
+     "annotation": 13
+    },
+    "commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "endpoints": 13
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample-b",
+     "type": "repo"
+    }
+   ],
+   "summary": "API surface of head: 13 endpoints in 6 modules",
+   "thinker": "model.api",
+   "time_model": "state",
+   "valid_from": "2026-11-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:1c9e4b7a2f6d",
+   "has_attachment": true,
+   "id": "n_ebb80c23b802fdb3",
+   "kind": "api.surface",
+   "level": 1,
+   "locator": null,
+   "payload": {
+    "by_module": {
+     "auth": 1,
+     "course": 3,
+     "exam": 5,
+     "grading": 1,
+     "legacy-report": 1,
+     "search": 1
+    },
+    "by_source": {
+     "annotation": 12
+    },
+    "commit": "1c9e4b7a2f6d8053b1a4c7e9d2f5a8b3c6e0d1f4",
+    "endpoints": 12
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample-b",
+     "type": "repo"
+    }
+   ],
+   "summary": "API surface of t0: 12 endpoints in 6 modules",
+   "thinker": "model.api",
+   "time_model": "state",
+   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_to": null
+  }
+ ]
+}
