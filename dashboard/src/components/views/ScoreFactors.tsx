@@ -1,4 +1,5 @@
 import { InfoTip } from "@/components/InfoTip";
+import { topList } from "@/lib/chartSummary";
 import { FACTORS, type Factor } from "@/lib/findings";
 import { cn } from "@/lib/utils";
 
@@ -44,7 +45,13 @@ export function ScoreFactors({ factors, missing = [], score, layout = "bars", ex
       (factor) => `${factor} ${factors[factor]?.toFixed(2) ?? "not set"}${missing.includes(factor) ? " (default, not measured)" : ""}`,
     ).join(", ");
     return (
-      <span className="inline-grid grid-cols-[auto_3rem] items-center gap-x-2 gap-y-1" role="img" aria-label={label} title={label}>
+      <span
+        className="inline-grid grid-cols-[auto_3rem] items-center gap-x-2 gap-y-1"
+        role="img"
+        aria-label={label}
+        title={label}
+        data-checky-data={`score factors, largest first: ${topList(present.map((factor) => ({ name: factor, value: factors[factor] ?? 0 })), FACTORS.length, (value) => value.toFixed(2))}`}
+      >
         {FACTORS.map((factor) => {
           const isMissing = missing.includes(factor);
           return (

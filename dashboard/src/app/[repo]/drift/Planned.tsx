@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { AppLink } from "@/components/AppLink";
+import { joinClauses } from "@/lib/chartSummary";
 import { ModelText } from "@/components/ModelText";
 import type { Verdict } from "@/lib/drift";
 import { formatInt } from "@/lib/format";
@@ -92,8 +93,14 @@ export function Planned({ repo, total, worse, better, exact, verdicts, decisions
   const reviewed = verdicts.length;
   const unclear = byVerdict.find((entry) => entry.value === "goal_unknown")?.count ?? 0;
 
+  // What Checky reads of the squares and the bar: the directions of the differences, then the verdicts.
+  const data = joinClauses([
+    total > 0 ? `of ${counted(total, one, many)}, ${formatInt(worse)} made things worse, ${formatInt(better)} better, ${formatInt(neutral)} neither` : "",
+    reviewed > 0 ? `of ${counted(reviewed, "reviewed change", "reviewed changes")}, ${byVerdict.map((entry) => `${formatInt(entry.count)} ${VERDICT_READING[entry.value]?.label}`).join(", ")}` : "",
+  ]);
+
   return (
-    <div className="flex min-w-0 flex-col gap-5">
+    <div className="flex min-w-0 flex-col gap-5" data-checky-data={data}>
       {total > 0 ? (
         <div className="flex flex-wrap items-center gap-x-7 gap-y-4">
           <svg

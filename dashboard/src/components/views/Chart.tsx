@@ -1,6 +1,7 @@
 import { Fold } from "@/components/Fold";
 import { NoteLink } from "@/components/NoteLink";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { joinClauses, seriesSummary, topList } from "@/lib/chartSummary";
 import { formatDate } from "@/lib/format";
 import type { Note } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -269,8 +270,19 @@ export async function Chart({ repo, query, mark, x, y, color }: ChartProps) {
     );
   }
 
+  // What Checky reads of the chart: per series its peak and its ends (a line, bars over time) or its largest bars.
+  const axis = buildScale(shown);
+  const rows = (name: string) => shown.filter((point) => point.series === name).sort((a, b) => axis.position(a) - axis.position(b) || a.note.id.localeCompare(b.note.id));
+  const summaryOf = (name: string, label: string) =>
+    mark === "bar" && axis.kind !== "time"
+      ? `${label}: largest ${topList(rows(name).map((point) => ({ name: point.xText || point.note.id, value: point.y })), 3, formatNumber)}`
+      : seriesSummary(label, rows(name).map((point) => ({ at: point.xText, value: point.y })), formatNumber);
+  const data = faceted
+    ? joinClauses([`${series.length} series of ${detail}`, ...series.map((name) => summaryOf(name, name).split("; ")[0] ?? "")])
+    : summaryOf(series[0] ?? "", fieldLabel(y));
+
   return (
-    <figure className={blockFrame}>
+    <figure className={blockFrame} data-checky-data={data}>
       {caption}
       <div className="min-w-0">{body}</div>
       {notes.map((text) => (

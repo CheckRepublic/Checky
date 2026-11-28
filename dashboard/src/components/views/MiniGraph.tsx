@@ -1,6 +1,7 @@
 import { AppLink } from "@/components/AppLink";
 import { EdgeSwatch, LegendItem, LegendRow } from "@/components/flow/Legend";
 import { ARROW_FILL, EDGE_LABEL, EDGE_STROKE } from "@/components/flow/marks";
+import { joinClauses } from "@/lib/chartSummary";
 import type { ModuleGraph } from "@/lib/graph";
 import { moduleHref } from "@/lib/links";
 import { cn } from "@/lib/utils";
@@ -92,8 +93,17 @@ export function MiniGraph({ repo, graph, modules, highlight, snapshot }: MiniGra
 
   const summary = `${count} modules, ${edges.length} edges between them, ${edges.filter((item) => item.hot).length} of them named by the finding`;
 
+  // What Checky reads of the picture: the heaviest named edge (else the heaviest edge), the counts, the cycles.
+  const named = edges.filter((item) => item.hot).map((item) => item.edge);
+  const heaviest = [...(named.length > 0 ? named : edges.map((item) => item.edge))].sort((a, b) => b.weight - a.weight)[0];
+  const inCycle = boxes.filter((box) => box.cycle).map((box) => box.name);
+  const data = joinClauses([
+    heaviest ? `${named.length > 0 ? "named by the finding" : "heaviest"}: ${heaviest.src} uses ${heaviest.dst}, ${heaviest.weight} ${heaviest.weight === 1 ? "reference" : "references"}` : "no edge between these modules",
+    summary,
+    inCycle.length > 0 ? `in a cycle: ${inCycle.join(", ")}` : "",
+  ]);
   return (
-    <figure className="m-0 min-w-0">
+    <figure className="m-0 min-w-0" data-checky-data={data}>
       <svg viewBox={`0 0 ${WIDTH} ${height}`} className="mx-auto block h-auto w-full max-w-[760px]" role="img" aria-label={summary}>
         {edges.map(({ edge, hot: isHot }) => {
           const a = boxOf.get(edge.src)!;
