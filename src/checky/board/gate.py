@@ -23,7 +23,8 @@ _PR = re.compile(r"(?<![\w/&])#(\d{1,6})\b")
 # A colon and the marks of Markdown emphasis may stand behind the label: "Merged PRs: #12", "**PRs:** #12"
 _PR_LABEL = re.compile(r"(?<![A-Za-z0-9])(PRs?|pull\s+requests?)[\s:*_`]*(?=#?\d)", re.IGNORECASE)
 _LIST_ITEM = re.compile(r"\s*(#?)(\d{1,6})\b")
-_LIST_SEP = re.compile(r"\s*(,\s*and|,\s*or|,|and|or|&|/)\s*(?=#?\d)", re.IGNORECASE)
+# A short note in brackets may stand behind an item: "PRs #12 (implementation) and #14 (tests)"
+_LIST_SEP = re.compile(r"\s*(?:\([^()\n]{0,80}\)\s*)?(,\s*and|,\s*or|,|and|or|&|/)\s*(?=#?\d)", re.IGNORECASE)
 _SHA = re.compile(r"\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b")
 _SHA_NAMED = re.compile(r"\bcommits?\s+([0-9a-f]{7,40})\b", re.IGNORECASE)  # "commit 1234567": a hash of digits only
 _TICK = re.compile(r"`([^`\n]*)`")  # every pair of back-ticks, so a short name cannot shift the pairing
