@@ -104,7 +104,7 @@ export function HashTabs({ tabs, defaultValue, className, listClassName, label }
         {tabs.map((tab) => (
           <TabsTrigger key={tab.value} value={tab.value}>
             {tab.label}
-            {tab.count !== undefined && tab.count !== null ? <span className="text-xs font-normal text-faint tabular-nums">{tab.count}</span> : null}
+            {tab.count !== undefined && tab.count !== null ? <span className="text-xs font-normal text-muted-foreground tabular-nums">{tab.count}</span> : null}
           </TabsTrigger>
         ))}
       </TabsList>

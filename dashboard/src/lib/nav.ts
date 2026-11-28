@@ -4,6 +4,7 @@
 export interface NavItem {
   id: string;
   label: string;
+  icon: NavIconId;
   /** Path below "/<repo>". The empty string is the repo start page. */
   path: string;
   /** Kinds of which at least one must exist. null: the link is always shown. */
@@ -14,21 +15,28 @@ export interface NavItem {
   search?: true;
 }
 
+/**
+ * Serializable icon id. The component behind it lives in MainNav (a client
+ * component), so this file stays importable from server and client code alike.
+ */
+export type NavIconId = "briefing" | "findings" | "drift" | "map" | "adrs" | "ask" | "topics" | "bonus" | "runs";
+
 export const NAV: readonly NavItem[] = [
-  { id: "briefing", label: "Briefing", path: "", requires: ["briefing"], labelWithoutData: "Overview" },
-  { id: "findings", label: "Findings", path: "/findings", requires: ["finding.ranked"] },
-  { id: "drift", label: "Drift", path: "/drift", requires: ["drift.item"] },
-  { id: "map", label: "Map", path: "/map", requires: ["code.dependency_graph"] },
-  { id: "adrs", label: "Decisions", path: "/adrs", requires: ["adr"] },
-  { id: "ask", label: "Ask", path: "/ask", requires: ["answer", "finding.ranked"], search: true },
-  { id: "topics", label: "Topics", path: "/topics", requires: ["topic"] },
-  { id: "bonus", label: "Before/after March 2025", path: "/bonus", requires: ["cohort.report"] },
-  { id: "runs", label: "Runs and cost", path: "/runs", requires: null },
+  { id: "briefing", icon: "briefing", label: "Briefing", path: "", requires: ["briefing"], labelWithoutData: "Overview" },
+  { id: "findings", icon: "findings", label: "Findings", path: "/findings", requires: ["finding.ranked"] },
+  { id: "drift", icon: "drift", label: "Drift", path: "/drift", requires: ["drift.item"] },
+  { id: "map", icon: "map", label: "Map", path: "/map", requires: ["code.dependency_graph"] },
+  { id: "adrs", icon: "adrs", label: "Decisions", path: "/adrs", requires: ["adr"] },
+  { id: "ask", icon: "ask", label: "Ask", path: "/ask", requires: ["answer", "finding.ranked"], search: true },
+  { id: "topics", icon: "topics", label: "Topics", path: "/topics", requires: ["topic"] },
+  { id: "bonus", icon: "bonus", label: "Before/after March 2025", path: "/bonus", requires: ["cohort.report"] },
+  { id: "runs", icon: "runs", label: "Runs and cost", path: "/runs", requires: null },
 ];
 
 export interface NavLink {
   id: string;
   label: string;
+  icon: NavIconId;
   href: string;
   search: boolean;
 }
@@ -38,7 +46,7 @@ export function navFor(repo: string, kinds: Record<string, number>): NavLink[] {
   const links: NavLink[] = [];
   for (const item of NAV) {
     const href = `/${repo}${item.path}`;
-    const base = { id: item.id, href, search: item.search === true };
+    const base = { id: item.id, icon: item.icon, href, search: item.search === true };
     if (item.requires === null || item.requires.some((kind) => (kinds[kind] ?? 0) > 0)) {
       links.push({ ...base, label: item.label });
     } else if (item.labelWithoutData) {

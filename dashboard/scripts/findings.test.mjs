@@ -17,6 +17,23 @@ registerHooks({
 
 const { compareFindings, findingsAnalysed, getFindings } = await import("../src/lib/findings.ts");
 const { getManifest } = await import("../src/lib/board.ts");
+const { SCORE_BANDS, scoreBand } = await import("../src/lib/scoreBand.ts");
+
+test("the score band is a fixed function of the shown score", () => {
+  const label = (score) => scoreBand(score)?.label;
+  assert.equal(label(1), "Very high");
+  assert.equal(label(0.5), "Very high");
+  assert.equal(label(0.49), "High");
+  assert.equal(label(0.25), "High");
+  assert.equal(label(0.249), "High", "0.249 is shown as 0.25");
+  assert.equal(label(0.244), "Medium");
+  assert.equal(label(0.1), "Medium");
+  assert.equal(label(0.094), "Low");
+  assert.equal(label(0), "Low");
+  assert.equal(scoreBand(Number.NaN), null);
+  // highest first, and the last band catches every score down to 0
+  assert.deepEqual(SCORE_BANDS.map((band) => band.min), [0.5, 0.25, 0.1, 0]);
+});
 
 const t0 = { label: "t0", commit: "old", frame: "snap:old" };
 const head = { label: "head", commit: "new", frame: "snap:new" };

@@ -23,9 +23,10 @@ function Tabs({
   )
 }
 
-// Check24 tabs are underlined: a 1px rule under the list, a 2px primary bar under the active tab.
+// Check24 draws tabs as one pill-shaped track with a hairline border; the active segment is a light blue pill.
+// Horizontal tracks scroll inside their own box on narrow screens so they never widen the page.
 const tabsListVariants = cva(
-  "group/tabs-list inline-flex items-center text-muted-foreground group-data-horizontal/tabs:w-full group-data-horizontal/tabs:justify-start group-data-horizontal/tabs:gap-5 group-data-horizontal/tabs:overflow-x-auto group-data-horizontal/tabs:shadow-[inset_0_-1px_0_var(--border)] group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col group-data-vertical/tabs:items-stretch group-data-vertical/tabs:shadow-[inset_-1px_0_0_var(--border)]",
+  "group/tabs-list inline-flex items-center text-muted-foreground group-data-horizontal/tabs:w-full group-data-horizontal/tabs:justify-start group-data-horizontal/tabs:gap-1 group-data-horizontal/tabs:overflow-x-auto group-data-horizontal/tabs:rounded-full group-data-horizontal/tabs:bg-card group-data-horizontal/tabs:p-1 group-data-horizontal/tabs:shadow-[inset_0_0_0_1px_var(--border)] group-data-horizontal/tabs:[scrollbar-width:none] group-data-horizontal/tabs:sm:w-fit group-data-horizontal/tabs:sm:max-w-full group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col group-data-vertical/tabs:items-stretch group-data-vertical/tabs:shadow-[inset_-1px_0_0_var(--border)]",
   {
     variants: {
       variant: {
@@ -63,10 +64,8 @@ function TabsTrigger({
     <TabsPrimitive.Trigger
       data-slot="tabs-trigger"
       className={cn(
-        "relative inline-flex items-center justify-center gap-1.5 rounded-none border-0 bg-transparent text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:rounded-sm focus-visible:ring-3 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-50 data-active:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-        "group-data-horizontal/tabs:h-10 group-data-horizontal/tabs:px-0.5 group-data-vertical/tabs:h-9 group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start group-data-vertical/tabs:px-3",
-        // The list's rule is an inset shadow, not a border, so its overflow-x-auto does not clip the active bar drawn on top of it.
-        "after:absolute after:bg-primary after:opacity-0 after:transition-opacity data-active:after:opacity-100 group-data-horizontal/tabs:after:inset-x-0 group-data-horizontal/tabs:after:bottom-0 group-data-horizontal/tabs:after:h-0.5 group-data-vertical/tabs:after:inset-y-0 group-data-vertical/tabs:after:right-0 group-data-vertical/tabs:after:w-0.5",
+        "relative inline-flex shrink-0 items-center justify-center gap-1.5 border-0 bg-transparent text-[15px] font-semibold whitespace-nowrap text-foreground transition-colors outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-50 data-active:bg-secondary data-active:text-primary [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "group-data-horizontal/tabs:h-10 group-data-horizontal/tabs:rounded-full group-data-horizontal/tabs:px-4 group-data-vertical/tabs:h-9 group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start group-data-vertical/tabs:rounded-md group-data-vertical/tabs:px-3",
         className
       )}
       {...props}

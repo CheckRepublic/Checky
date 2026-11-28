@@ -40,7 +40,7 @@ export function DataTable<Row>({ columns, rows, rowKey, empty = "No rows.", capt
     cn(
       EDGE,
       "align-top whitespace-normal",
-      column.numeric && "text-right font-mono tabular-nums whitespace-nowrap",
+      column.numeric && "text-right tabular-nums whitespace-nowrap",
       column.nowrap && "whitespace-nowrap",
       column.className,
     );

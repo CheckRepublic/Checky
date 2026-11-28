@@ -34,9 +34,9 @@ export async function TopBar({ repo }: { repo?: string }) {
 
   return (
     <header className={cn("bg-brand text-brand-foreground", repo && "border-b border-brand-foreground/20")}>
-      <div className={cn(shellContainer, "flex h-16 items-center gap-2 sm:gap-4 lg:gap-8")}>
+      <div className={cn(shellContainer, "flex h-16 items-center sm:h-[84px] gap-2 sm:gap-4 lg:gap-8")}>
         <AppLink href="/" title="All repositories" className={cn("-ml-1 shrink-0 rounded-md p-1 text-brand-foreground hover:text-brand-foreground", brandFocus)}>
-          <Logo title="Checky, all repositories" className="h-7 sm:h-8" />
+          <Logo title="Checky, all repositories" className="h-7 sm:h-9 lg:h-11" />
         </AppLink>
 
         <div className="flex min-w-0 flex-1 items-center max-[900px]:justify-end">{ask ? <AskPill href={ask.href} repoName={repoName} /> : null}</div>

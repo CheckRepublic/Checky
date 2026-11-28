@@ -787,7 +787,7 @@ export default async function FindingPage(props: Props) {
             ) : null}
           </span>
         }
-        actions={finding.score !== null && !finding.notAnalysed ? <ScoreBadge value={finding.score.toFixed(2)} /> : null}
+        actions={finding.score !== null && !finding.notAnalysed ? <ScoreBadge score={finding.score} /> : null}
       />
 
       {finding.notAnalysed ? (
