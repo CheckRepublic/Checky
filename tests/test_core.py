@@ -1038,6 +1038,22 @@ def test_the_gate_reads_lists_spellings_and_whole_names():
     # a file name without a folder
     assert "Ghost.java" in check_code_mentions(["The class in Ghost.java grows."], pack, names=False)
     assert check_code_mentions(["Scheduler.java runs on Node.js, see README.md."], pack, names=False) is None
+    assert "ghost.component.ts" in check_code_mentions(["The fix belongs in ghost.component.ts."], pack, names=False)
+    assert check_code_mentions(["The fix belongs in Scheduler.java."], pack, names=False) is None
+    # a count after a pull request is no pull request, a list still is
+    change_pack = [*pack, change]
+    assert check_references(["In PR #13013, 2 modules changed."], change_pack) is None
+    assert check_references(["PRs #13013 and #13013, 2 of them large."], change_pack) is None
+    assert "pull request #2" in check_references(["PRs 13013, 2."], change_pack)
+    assert "pull request #42" in check_references(["PR #13013 and #42 moved it."], change_pack)
+    assert "pull request #14" in check_references(["PRs 13013, 13013 and 14 changed 2 modules."], change_pack)
+    # a range must be shown as a whole, also in the form of a link, and a long file ending is a file too
+    for cited in ("src/sched/Scheduler.java:10-90", "src/sched/Scheduler.java#L99", "src/sched/Scheduler.java#L10-L90",
+                  "src/main/resources/application.properties:991"):
+        problem = check_code_mentions([f"See {cited}."], pack, names=False)
+        assert problem and "no note of the evidence pack shows" in problem, cited
+    for cited in ("src/sched/Scheduler.java:10-12", "src/sched/Scheduler.java#L11", "Scheduler.java#L10-L12"):
+        assert check_code_mentions([f"See {cited}."], pack, names=False) is None, cited
     # without the name check only files and lines count
     assert check_code_mentions(["InvoiceMailer fails often."], pack, names=False) is None
     assert "src/ghost.py:99" in check_code_mentions(["InvoiceMailer fails at src/ghost.py:99."], pack, names=False)
@@ -1104,3 +1120,26 @@ def test_the_last_snapshot_is_never_an_earlier_one_in_the_export(board):
     assert rules.last == "snap:" + "c" * 12 and rules.earlier == set()
     rules = Rules(board, [snap("t0", "a" * 12, "2025-01-01T00:00:00Z"), snap("head", "c" * 12, "2026-01-01T00:00:00Z")])
     assert rules.last == "snap:" + "c" * 12 and rules.earlier == {"snap:" + "a" * 12}
+
+
+def test_the_gate_checks_the_text_inside_the_blocks_of_an_answer(board):
+    pack = _pack_notes()
+    question = Note(kind="question", summary="Question: what runs the jobs?", subject=[subject("repo", "shop")],
+                    valid_from="2026-11-01T00:00:00Z", payload={"text": "What runs the jobs?", "intent": "question"})
+    submit(board, [*pack, question])
+    ids = [n.id for n in pack]
+
+    def answer(text, title="Scheduler"):
+        blocks = [{"component": "Tabs", "tabs": [{"title": title, "blocks": [{"component": "Text", "text": text}]}]}]
+        note = Note(kind="answer", summary="Answer", subject=[subject("repo", "shop")], valid_from="2026-11-01T00:00:00Z",
+                    payload={"question": question.id, "title": "The scheduler", "blocks": blocks})
+        note.frame = "repo"
+        WriteGate(board).check_note(note, "llm", 4)
+        return submit(board, [note], [Relation(note.id, question.id, "derived_from")], thinker_type="llm", level=4,
+                      packs={note.id: [*ids, question.id]})
+
+    # a text deep inside the blocks is checked like the title
+    refused = answer("See src/ghost.component.ts:991 for the fix.")
+    assert refused.accepted == [] and "ghost.component.ts:991" in refused.rejected[0].reason
+    assert "PR #42" in answer("It runs.", title="Since PR #42").rejected[0].reason.replace("pull request #", "PR #")
+    assert len(answer("The Scheduler in src/sched/Scheduler.java:11 runs every job, see PR #13013.").accepted) == 1

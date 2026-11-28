@@ -106,6 +106,6 @@ class Answer(Payload):
 register(
     KindSpec(
         "answer", (4,), "state", Answer, 4, "A view built for one question.",
-        text_fields=("title",), reference_fields=("question",),
+        text_fields=("title",), text_trees=("blocks",), reference_fields=("question",),
     )
 )
