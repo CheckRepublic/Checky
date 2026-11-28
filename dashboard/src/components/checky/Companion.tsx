@@ -1254,6 +1254,8 @@ function CheckyOnStage({ repos }: CompanionProps) {
       const control = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-checky-go], [data-checky-ask]") : null;
       if (!control || !stage.ready()) return;
       if (control.hasAttribute("data-checky-ask")) {
+        // Without his data the bubble has no question field: then the field stays the link to the Ask page.
+        if (!info) return;
         event.preventDefault();
         event.stopPropagation();
         openerRef.current = control;
@@ -1268,7 +1270,7 @@ function CheckyOnStage({ repos }: CompanionProps) {
     };
     window.addEventListener("click", onClick, true);
     return () => window.removeEventListener("click", onClick, true);
-  }, [stage, api]);
+  }, [stage, api, info]);
 
   // The full bubble closes on Escape and on a click outside.
   useEffect(() => {
@@ -1354,7 +1356,8 @@ function CheckyOnStage({ repos }: CompanionProps) {
         error = (await askQuestion(repo, NO_ANSWER, form)).error ?? "The command returned no answer.";
       } catch (thrown) {
         href = redirectTarget(thrown);
-        if (!href) error = "The question did not reach the server. Try again.";
+        // The connection can break after the server took the question, so he does not say "ask again".
+        if (!href) error = "I could not confirm that the question arrived. Look at all questions before you ask again.";
       }
       setAsk(null);
       if (href) {
@@ -1468,6 +1471,8 @@ function CheckyOnStage({ repos }: CompanionProps) {
       );
     }
     if (info.tour.length > 0 && full?.nav) chips.push(chip("tour", "Show me around", tour.start));
+    // The field of the top bar opens his bubble, so this chip is the way to the Ask page with every question.
+    if (view !== "ask") chips.push(chip("questions", "All questions", () => router.push(withPersona(`/${repo}/ask`, persona))));
     return chips;
   };
 
