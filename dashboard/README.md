@@ -12,7 +12,9 @@ pnpm lint && pnpm typecheck
 
 - `CHECKY_RESULTS_DIR` sets the folder with `index.json` (default `../results`).
 - The ask server action accepts one running question per repository. `CHECKY_ASK_MIN_INTERVAL_MS` sets the minimum time between starts in the same server process (default 3000 ms). Set it to 0 to allow an immediate retry once the previous ask finishes.
-- Navigation: `src/lib/nav.ts`. Data access: `src/lib/board.ts`. Tokens: `src/app/globals.css`.
+- Navigation: `src/lib/nav.ts` defines the header links. The entry marked `search` becomes the Ask field, the others chips in the second row. Data access: `src/lib/board.ts`.
+- Styling: Tailwind v4 and shadcn/ui. The components are in `src/components/ui`; add one with `pnpm dlx shadcn@latest add <name>`. The tokens are CSS variables in `src/app/globals.css`, used as Tailwind colours (`bg-card`, `text-muted-foreground`). Light and dark theme, switched in the header (`next-themes`). Fonts are Inter and IBM Plex Mono from `src/fonts`.
+- Colour rule: blue is for interactive things only (links, buttons, focus). The author of a note is grey for deterministic, amber for LLM, dashed slate for the decision model. Data marks (bars, sparklines, score badges) are navy, `chart-1`.
 - View specs: `src/components/views/ViewRenderer.tsx` renders them with the components in `registry.ts`. The query of a block: `src/lib/viewQuery.ts`. It returns the same notes in the same order as `run_query` in `src/checky/views.py` (the contract is `docs/views.md`). A component may draw fewer notes than the query returns and then says so.
 - Ask: the page runs `uv run checky ask <repo> <text> --persona <p> --json` in the repository root (`CHECKY_ROOT` sets another folder). `CHECKY_ASK_CMD` replaces `uv run checky ask`, for example `CHECKY_ASK_CMD="node dashboard/scripts/fake-ask.mjs"` for a test without a model. See "Ask" below for the environment.
 - Sample data: `sample-results/sample-b` holds drift, decisions, questions and the cohort report. `node scripts/make-sample-b.mjs` writes it again.

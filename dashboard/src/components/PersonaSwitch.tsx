@@ -1,14 +1,25 @@
 "use client";
 
+import { CheckIcon, UserRoundIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 
-import { DEFAULT_PERSONA, PERSONA_PARAM, PERSONAS, parsePersona, type Persona } from "@/lib/persona";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { DEFAULT_PERSONA, PERSONA_PARAM, PERSONAS, parsePersona, personaInfo, type Persona } from "@/lib/persona";
+import { cn } from "@/lib/utils";
 
-import styles from "./PersonaSwitch.module.css";
+import { brandFocus, brandGhost, headerItem, headerItemLabel } from "./shell";
 
-function Options({ pathname, query, active }: { pathname: string; query: string; active: Persona }) {
+function Menu({ pathname, query, active }: { pathname: string; query: string; active: Persona }) {
+  // Builds the current URL with another persona. A plain Link on purpose: AppLink
+  // would put the current persona back on the link for the default persona.
   const href = (persona: Persona) => {
     const params = new URLSearchParams(query);
     if (persona === DEFAULT_PERSONA) params.delete(PERSONA_PARAM);
@@ -18,37 +29,47 @@ function Options({ pathname, query, active }: { pathname: string; query: string;
   };
 
   return (
-    <div className={styles.options}>
-      {PERSONAS.map((persona) => (
-        <Link
-          key={persona.id}
-          href={href(persona.id)}
-          scroll={false}
-          className={styles.option}
-          aria-current={persona.id === active ? "true" : undefined}
-          title={persona.question}
-        >
-          {persona.label}
-        </Link>
-      ))}
-    </div>
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`Reading as ${personaInfo(active).label}. Change role`}
+        title="Read the dashboard as"
+        className={cn(headerItem, brandGhost, brandFocus)}
+      >
+        <UserRoundIcon aria-hidden="true" />
+        <span className={headerItemLabel}>{personaInfo(active).label}</span>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-80 p-1.5">
+        <DropdownMenuLabel className="px-2.5 pt-1.5 pb-1 text-xs font-normal">Read the dashboard as</DropdownMenuLabel>
+        {PERSONAS.map((persona) => {
+          const selected = persona.id === active;
+          return (
+            <DropdownMenuItem key={persona.id} asChild className="items-start gap-2.5 px-2.5 py-2">
+              <Link href={href(persona.id)} scroll={false} aria-current={selected ? "true" : undefined} className="text-foreground no-underline">
+                <CheckIcon className={cn("mt-0.5 text-primary", !selected && "invisible")} aria-hidden="true" />
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className={cn("font-medium", selected && "font-semibold")}>{persona.label}</span>
+                  <span className="text-[13px] leading-snug text-muted-foreground">{persona.question}</span>
+                </span>
+              </Link>
+            </DropdownMenuItem>
+          );
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
 function Live() {
   const pathname = usePathname();
   const params = useSearchParams();
-  return <Options pathname={pathname} query={params.toString()} active={parsePersona(params.get(PERSONA_PARAM))} />;
+  return <Menu pathname={pathname} query={params.toString()} active={parsePersona(params.get(PERSONA_PARAM))} />;
 }
 
 /** Chooses the reading role. The choice is the search param "persona" and stays on every link. */
 export function PersonaSwitch() {
   return (
-    <nav className={styles.persona} aria-label="Persona">
-      <span className={styles.label}>Reading as</span>
-      <Suspense fallback={<Options pathname="/" query="" active={DEFAULT_PERSONA} />}>
-        <Live />
-      </Suspense>
-    </nav>
+    <Suspense fallback={<Menu pathname="/" query="" active={DEFAULT_PERSONA} />}>
+      <Live />
+    </Suspense>
   );
 }

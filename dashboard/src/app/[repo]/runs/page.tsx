@@ -1,19 +1,20 @@
 import type { Metadata } from "next";
 
-import { Chip } from "@/components/Chip";
 import { DataTable, type Column } from "@/components/DataTable";
 import { EmptyState } from "@/components/EmptyState";
 import { KindChip } from "@/components/KindChip";
+import { PageGrid } from "@/components/PageGrid";
 import { PageHeader } from "@/components/PageHeader";
 import { Panel } from "@/components/Panel";
-import { ThinkerChip, ThinkerTypeChip } from "@/components/ThinkerChip";
+import { ThinkerChip } from "@/components/ThinkerChip";
 import { Tiles } from "@/components/Tiles";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Alert } from "@/components/ui/alert";
+import { ToneBadge } from "@/components/views/ToneBadge";
 import { getManifest, listRepos } from "@/lib/board";
 import { formatCost, formatDateTime, formatInt, formatPercent, shortFrameKey } from "@/lib/format";
-import { THINKER_TYPE_LABEL } from "@/lib/levels";
 import type { Run, ThinkerType } from "@/lib/types";
-
-import styles from "./page.module.css";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Runs and cost" };
 
@@ -59,14 +60,34 @@ function add(sum: Sum, run: Run): void {
 
 const inTrouble = (run: Run): boolean => run.error !== null || run.status !== "done";
 
+/** Cost bar. A decision model gets a lighter fill: its cost is real but it is not an LLM call. */
 function Share({ value, total, type }: { value: number; total: number; type?: ThinkerType }) {
   const share = total > 0 ? value / total : 0;
   return (
-    <span className={styles.share}>
-      <span className={styles.track}>
-        <i className={type ? styles[type] : undefined} style={{ width: `${Math.round(share * 100)}%` }} />
+    <span className="inline-flex min-w-28 items-center gap-2">
+      <span className="h-1.5 min-w-14 flex-1 overflow-hidden rounded-full bg-muted">
+        <i className={cn("block h-full min-w-0.5 rounded-full bg-chart-1", type === "decision_model" && "bg-chart-1/40")} style={{ width: `${Math.round(share * 100)}%` }} />
       </span>
-      <span className={styles.percent}>{formatPercent(share)}</span>
+      <span className="w-[4ch] text-right font-mono text-xs text-muted-foreground">{formatPercent(share)}</span>
+    </span>
+  );
+}
+
+const faint = (text: string) => <span className="text-faint">{text}</span>;
+
+/** Column layout of the thinker table. Header, rows and total share it so the figures line up. */
+const THINKER_GRID = "grid min-w-[980px] grid-cols-[minmax(190px,1.6fr)_56px_72px_72px_104px_104px_88px_minmax(140px,1fr)_20px] items-center gap-x-3 px-5";
+const NUM = "text-right font-mono tabular-nums whitespace-nowrap";
+
+function RunStatus({ run }: { run: Run }) {
+  const tone = run.error !== null ? "red" : run.status !== "done" ? "warn" : "muted";
+  return (
+    <span className="flex flex-col items-start gap-0.5 text-xs">
+      <ToneBadge tone={tone} className="text-xs">
+        {run.status || "unknown"}
+      </ToneBadge>
+      {run.current ? null : <span className="text-faint">replaced by a later run</span>}
+      {run.error ? <span className="max-w-[44ch] text-destructive [overflow-wrap:anywhere]">{run.error}</span> : null}
     </span>
   );
 }
@@ -78,12 +99,12 @@ export default async function RunsPage(props: PageProps<"/[repo]/runs">) {
   if (!manifest || manifest.runs.length === 0) {
     const known = manifest ? undefined : (await listRepos()).find((entry) => entry.name === repo);
     return (
-      <div className="stack">
-        <PageHeader eyebrow="Runs and cost" title={manifest?.display_name ?? known?.display_name ?? repo} />
+      <PageGrid>
+        <PageHeader title="Runs and cost" description={manifest?.display_name ?? known?.display_name ?? repo} />
         <EmptyState title="No run recorded yet" command="checky run">
           <p>After a run, this page lists every thinker with its tokens and its cost.</p>
         </EmptyState>
-      </div>
+      </PageGrid>
     );
   }
 
@@ -134,12 +155,12 @@ export default async function RunsPage(props: PageProps<"/[repo]/runs">) {
     (frameOrder.get(a.frame_key) ?? Number.MAX_SAFE_INTEGER) - (frameOrder.get(b.frame_key) ?? Number.MAX_SAFE_INTEGER) || Number(b.current) - Number(a.current);
 
   const modelColumns: Column<ModelRow>[] = [
-    { id: "model", header: "Model", nowrap: true, cell: (row) => <span className="mono">{row.model}</span> },
+    { id: "model", header: "Model", nowrap: true, cell: (row) => <span className="font-mono">{row.model}</span> },
     { id: "runs", header: "Runs", numeric: true, cell: (row) => formatInt(row.runs) },
     { id: "input", header: "Input tokens", numeric: true, cell: (row) => formatInt(row.input) },
     { id: "output", header: "Output tokens", numeric: true, cell: (row) => formatInt(row.output) },
     { id: "cost", header: "Cost", numeric: true, cell: (row) => formatCost(row.cost) },
-    { id: "share", header: "Share of cost", cell: (row) => (total.cost > 0 ? <Share value={row.cost} total={total.cost} /> : <span className="faint">no cost recorded</span>) },
+    { id: "share", header: "Share of cost", cell: (row) => (total.cost > 0 ? <Share value={row.cost} total={total.cost} /> : faint("no cost recorded")) },
   ];
 
   const runColumns: Column<Run>[] = [
@@ -151,9 +172,9 @@ export default async function RunsPage(props: PageProps<"/[repo]/runs">) {
         // two rows can share a label, for example "head" before and after a new commit
         const key = shortFrameKey(run.frame_key);
         return (
-          <span className="mono" title={run.frame_key || undefined}>
+          <span className="font-mono" title={run.frame_key || undefined}>
             {run.frame}
-            {key ? <span className="faint"> {key}</span> : null}
+            {key ? <span className="text-faint"> {key}</span> : null}
           </span>
         );
       },
@@ -162,21 +183,15 @@ export default async function RunsPage(props: PageProps<"/[repo]/runs">) {
       id: "detail",
       header: "Detail",
       nowrap: true,
-      cell: (run) => (run.frame_key === "repo" ? <span className="faint">whole repository</span> : light.has(run.frame_key) ? <span className="faint">metrics only</span> : "full"),
+      cell: (run) => (run.frame_key === "repo" ? faint("whole repository") : light.has(run.frame_key) ? faint("metrics only") : "full"),
     },
     {
       id: "status",
       header: "Status",
-      cell: (run) => (
-        <span className={styles.status}>
-          <Chip tone={inTrouble(run) ? "out" : "neutral"}>{run.status || "unknown"}</Chip>
-          {run.current ? null : <span className="faint">replaced by a later run</span>}
-          {run.error ? <span className={styles.error}>{run.error}</span> : null}
-        </span>
-      ),
+      cell: (run) => <RunStatus run={run} />,
     },
-    { id: "version", header: "Version", nowrap: true, cell: (run) => <span className="mono muted">{run.version}</span> },
-    { id: "model", header: "Model", nowrap: true, cell: (run) => (run.model ? <span className="mono">{run.model}</span> : <span className="faint">none</span>) },
+    { id: "version", header: "Version", nowrap: true, cell: (run) => <span className="font-mono text-muted-foreground">{run.version}</span> },
+    { id: "model", header: "Model", nowrap: true, cell: (run) => (run.model ? <span className="font-mono">{run.model}</span> : faint("none")) },
     { id: "input", header: "Input tokens", numeric: true, cell: (run) => formatInt(run.input_tokens) },
     { id: "output", header: "Output tokens", numeric: true, cell: (run) => formatInt(run.output_tokens) },
     { id: "cost", header: "Cost", numeric: true, cell: (run) => formatCost(run.cost_usd) },
@@ -184,183 +199,148 @@ export default async function RunsPage(props: PageProps<"/[repo]/runs">) {
     { id: "rejected", header: "Rejected", numeric: true, cell: (run) => formatInt(run.rejected) },
   ];
 
+  const rowCells = (row: ThinkerRow) => (
+    <>
+      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+        <ThinkerChip thinker={row.thinker} type={row.type} />
+        {row.trouble > 0 ? <ToneBadge tone="red" className="text-xs">{row.trouble} to check</ToneBadge> : null}
+      </span>
+      <span className={NUM}>{formatInt(row.runs)}</span>
+      <span className={NUM}>{formatInt(row.notes)}</span>
+      <span className={NUM}>{formatInt(row.rejected)}</span>
+      <span className={NUM}>{formatInt(row.input)}</span>
+      <span className={NUM}>{formatInt(row.output)}</span>
+      <span className={NUM}>{formatCost(row.cost)}</span>
+      <span>
+        {row.cost > 0 ? (
+          <Share value={row.cost} total={total.cost} type={row.type} />
+        ) : (
+          faint(row.type === "llm" || row.type === "decision_model" ? "no cost recorded" : "no model call")
+        )}
+      </span>
+    </>
+  );
+
   return (
-    <div className="stack">
+    <PageGrid>
       <PageHeader
-        eyebrow="Runs and cost"
-        title={`Token usage of the ${manifest.display_name} analysis`}
+        title="Runs and cost"
+        description={`Token usage of the ${manifest.display_name} analysis.`}
         meta={manifest.generated_at ? <span>exported {formatDateTime(manifest.generated_at)}</span> : null}
-      >
-        <span className={styles.key}>
-          <ThinkerTypeChip type="deterministic" />
-          <ThinkerTypeChip type="decision_model" />
-          <ThinkerTypeChip type="llm" />
-        </span>
-      </PageHeader>
+      />
 
       <Tiles
         items={[
           {
             label: "Cost",
             value: formatCost(shown.cost_usd),
-            hint: extra ? `of the analysis shown, ${formatCost(usage.cost_usd)} spent on this board in all` : analysis ? "of the analysis shown, nothing else was spent" : "spent on this board, all runs",
+            hint: extra ? `${formatCost(usage.cost_usd)} on this board in all` : undefined,
+            info: extra
+              ? "Cost of the analysis shown here. The hint adds everything ever spent on this board."
+              : analysis
+                ? "Cost of the analysis shown here. Nothing else was spent on this board."
+                : "Spent on this board, all runs.",
           },
           {
             label: "Input tokens",
             value: formatInt(shown.input_tokens),
-            hint: extra ? `${formatInt(usage.input_tokens)} in all runs` : analysis ? "of the analysis shown" : "all runs",
+            hint: extra ? `${formatInt(usage.input_tokens)} in all runs` : undefined,
           },
           {
             label: "Output tokens",
             value: formatInt(shown.output_tokens),
-            hint: extra ? `${formatInt(usage.output_tokens)} in all runs` : analysis ? "of the analysis shown" : "all runs",
+            hint: extra ? `${formatInt(usage.output_tokens)} in all runs` : undefined,
           },
           {
             label: "Runs",
             value: formatInt(total.runs),
-            hint: `${byThinker.size} thinkers${lightRuns > 0 ? `, ${formatInt(lightRuns)} runs on snapshots with metrics only` : ""}${replaced > 0 ? `, ${formatInt(replaced)} replaced` : ""}${
-              failed > 0 ? `, ${failed} to check` : ""
-            }`,
+            hint: `${byThinker.size} thinkers${failed > 0 ? `, ${failed} to check` : ""}`,
+            info: `${lightRuns > 0 ? `${formatInt(lightRuns)} runs were on snapshots with metrics only. ` : ""}${replaced > 0 ? `${formatInt(replaced)} runs were replaced by a later run. ` : ""}A run to check did not end with the status done, or carries an error remark.`,
           },
           {
             label: "Notes written",
             value: formatInt(total.notes),
-            hint: `${formatInt(total.rejected)} rejected${replaced > 0 ? ", current runs only" : ""}`,
-          },
-          {
-            label: "Without a model",
-            value: formatPercent(total.notes > 0 ? withoutModel / total.notes : 0),
-            hint: `${formatInt(withoutModel)} notes cost no tokens`,
+            hint: `${formatInt(total.rejected)} rejected`,
+            info: `${formatPercent(total.notes > 0 ? withoutModel / total.notes : 0)} of the notes (${formatInt(withoutModel)}) cost no tokens: no model wrote them.${replaced > 0 ? " Only current runs count." : ""}`,
           },
         ]}
       />
 
       {differs ? (
-        <p className={styles.warning}>
+        <Alert variant="warning">
           The totals in the manifest ({formatCost(usage.cost_usd)}, {formatInt(usage.input_tokens)} input and {formatInt(usage.output_tokens)} output tokens) differ
           from the sum of the runs below ({formatCost(total.cost)}, {formatInt(total.input)} and {formatInt(total.output)}).
-        </p>
+        </Alert>
       ) : null}
 
-      <div className="grid">
-        <Panel
-          title="Runs per thinker"
-          tag={`${formatInt(total.runs)} runs of ${byThinker.size} thinkers, sorted by cost${replaced > 0 ? ", notes of current runs only" : ""}. Open a thinker to see its runs.`}
-          flush
-        >
-          <div className={styles.thinkers} role="table" aria-label="Runs per thinker">
-            <div className={`${styles.line} ${styles.head}`} role="row">
-              <span role="columnheader">Thinker</span>
-              <span role="columnheader">Type</span>
-              <span role="columnheader" className={styles.num}>
-                Runs
-              </span>
-              <span role="columnheader" className={styles.num}>
-                Notes
-              </span>
-              <span role="columnheader" className={styles.num}>
-                Rejected
-              </span>
-              <span role="columnheader" className={styles.num}>
-                Input tokens
-              </span>
-              <span role="columnheader" className={styles.num}>
-                Output tokens
-              </span>
-              <span role="columnheader" className={styles.num}>
-                Cost
-              </span>
-              <span role="columnheader">Share of cost</span>
-            </div>
-            {thinkers.map((row) => (
-              // A thinker with a run that failed or was skipped, or with refused notes, starts open.
-              <details key={row.thinker} className={styles.thinker} open={row.trouble > 0 || row.rejected > 0}>
-                <summary className={styles.line} role="row">
-                  <span role="cell" className={styles.name}>
-                    <ThinkerChip thinker={row.thinker} type={row.type} />
-                    {row.trouble > 0 ? <Chip tone="out">{row.trouble} to check</Chip> : null}
-                  </span>
-                  <span role="cell" className="muted">
-                    {THINKER_TYPE_LABEL[row.type] ?? row.type}
-                  </span>
-                  <span role="cell" className={styles.num}>
-                    {formatInt(row.runs)}
-                  </span>
-                  <span role="cell" className={styles.num}>
-                    {formatInt(row.notes)}
-                  </span>
-                  <span role="cell" className={styles.num}>
-                    {formatInt(row.rejected)}
-                  </span>
-                  <span role="cell" className={styles.num}>
-                    {formatInt(row.input)}
-                  </span>
-                  <span role="cell" className={styles.num}>
-                    {formatInt(row.output)}
-                  </span>
-                  <span role="cell" className={styles.num}>
-                    {formatCost(row.cost)}
-                  </span>
-                  <span role="cell">
-                    {row.cost > 0 ? (
-                      <Share value={row.cost} total={total.cost} type={row.type} />
-                    ) : (
-                      <span className="faint">{row.type === "llm" || row.type === "decision_model" ? "no cost recorded" : "no model call"}</span>
-                    )}
-                  </span>
-                </summary>
-                {/* The id lets a link open one thinker: the browser unfolds the line that holds the target. */}
-                <div className={styles.runs} id={`runs-${row.thinker}`}>
-                  <DataTable columns={runColumns} rows={[...row.list].sort(byFrame)} rowKey={(run, index) => `${run.frame_key || run.frame}:${index}`} />
-                  {row.list.some((run) => run.rejections.length > 0) ? (
-                    <ul className={styles.rejections}>
-                      {row.list.flatMap((run, runIndex) =>
-                        run.rejections.map((item, index) => (
-                          <li key={`${runIndex}:${index}`}>
-                            <span className="mono muted">{run.frame}</span>
-                            {item.kind ? <KindChip kind={item.kind} /> : <span className="mono">{item.what}</span>}
-                            <span className={styles.error}>{item.reason}</span>
-                            {item.summary ? <span className="muted">{item.summary}</span> : null}
-                          </li>
-                        )),
-                      )}
-                    </ul>
-                  ) : null}
-                </div>
-              </details>
-            ))}
-            <div className={`${styles.line} ${styles.foot}`} role="row">
-              <span role="cell">Total</span>
-              <span role="cell" />
-              <span role="cell" className={styles.num}>
-                {formatInt(total.runs)}
-              </span>
-              <span role="cell" className={styles.num}>
-                {formatInt(total.notes)}
-              </span>
-              <span role="cell" className={styles.num}>
-                {formatInt(total.rejected)}
-              </span>
-              <span role="cell" className={styles.num}>
-                {formatInt(total.input)}
-              </span>
-              <span role="cell" className={styles.num}>
-                {formatInt(total.output)}
-              </span>
-              <span role="cell" className={styles.num}>
-                {formatCost(total.cost)}
-              </span>
-              <span role="cell" />
-            </div>
+      <Panel
+        title="Runs per thinker"
+        description="sorted by cost"
+        info={
+          <>
+            Open a thinker to see its runs. Thinkers with a run to check or a rejected note start open. Chip colour shows who wrote the notes: grey deterministic, amber LLM, dashed
+            decision model. A light cost bar marks a decision model.{replaced > 0 ? " Notes count current runs only." : ""}
+          </>
+        }
+        flush
+      >
+        <div className="overflow-x-auto text-[13px]">
+          <div className={cn(THINKER_GRID, "h-10 border-b font-semibold whitespace-nowrap text-muted-foreground")}>
+            <span>Thinker</span>
+            <span className="text-right">Runs</span>
+            <span className="text-right">Notes</span>
+            <span className="text-right">Rejected</span>
+            <span className="text-right">Input tokens</span>
+            <span className="text-right">Output tokens</span>
+            <span className="text-right">Cost</span>
+            <span>Share of cost</span>
+            <span aria-hidden="true" />
           </div>
-        </Panel>
+          <Accordion type="multiple" defaultValue={thinkers.filter((row) => row.trouble > 0 || row.rejected > 0).map((row) => row.thinker)}>
+            {thinkers.map((row) => (
+              <AccordionItem key={row.thinker} value={row.thinker}>
+                <AccordionTrigger className={cn(THINKER_GRID, "w-full rounded-none py-2 text-[13px] font-normal hover:bg-row-hover hover:text-foreground")}>{rowCells(row)}</AccordionTrigger>
+                <AccordionContent>
+                  <div className="bg-muted/50 py-2" id={`runs-${row.thinker}`}>
+                    <DataTable columns={runColumns} rows={[...row.list].sort(byFrame)} rowKey={(run, index) => `${run.frame_key || run.frame}:${index}`} />
+                    {row.list.some((run) => run.rejections.length > 0) ? (
+                      <ul className="flex list-none flex-col gap-1.5 px-5 pt-3 pb-1 text-[13px]">
+                        {row.list.flatMap((run, runIndex) =>
+                          run.rejections.map((item, index) => (
+                            <li key={`${runIndex}:${index}`} className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                              <span className="font-mono text-muted-foreground">{run.frame}</span>
+                              {item.kind ? <KindChip kind={item.kind} /> : <span className="font-mono">{item.what}</span>}
+                              <span className="text-destructive [overflow-wrap:anywhere]">{item.reason}</span>
+                              {item.summary ? <span className="text-muted-foreground">{item.summary}</span> : null}
+                            </li>
+                          )),
+                        )}
+                      </ul>
+                    ) : null}
+                  </div>
+                </AccordionContent>
+              </AccordionItem>
+            ))}
+          </Accordion>
+          <div className={cn(THINKER_GRID, "h-11 border-t font-semibold")}>
+            <span>Total</span>
+            <span className={NUM}>{formatInt(total.runs)}</span>
+            <span className={NUM}>{formatInt(total.notes)}</span>
+            <span className={NUM}>{formatInt(total.rejected)}</span>
+            <span className={NUM}>{formatInt(total.input)}</span>
+            <span className={NUM}>{formatInt(total.output)}</span>
+            <span className={NUM}>{formatCost(total.cost)}</span>
+            <span />
+            <span aria-hidden="true" />
+          </div>
+        </div>
+      </Panel>
 
-        {models.length > 0 ? (
-          <Panel title="Usage per model" tag="runs that named a model" flush>
-            <DataTable columns={modelColumns} rows={models} rowKey={(row) => row.model} />
-          </Panel>
-        ) : null}
-      </div>
-    </div>
+      {models.length > 0 ? (
+        <Panel title="Usage per model" description="runs that named a model" flush>
+          <DataTable columns={modelColumns} rows={models} rowKey={(row) => row.model} />
+        </Panel>
+      ) : null}
+    </PageGrid>
   );
 }

@@ -1,23 +1,27 @@
 import type { Metadata } from "next";
+import { ChevronDown, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { AppLink } from "@/components/AppLink";
-import { Chip } from "@/components/Chip";
 import { DataTable, type Column } from "@/components/DataTable";
 import { ModuleList } from "@/components/DriftMarks";
 import { EmptyState } from "@/components/EmptyState";
 import { NoteLink } from "@/components/NoteLink";
+import { PageGrid } from "@/components/PageGrid";
 import { PageHeader } from "@/components/PageHeader";
+import { HashTabs } from "@/components/HashTabs";
 import { Panel } from "@/components/Panel";
-import { Tiles } from "@/components/Tiles";
+import { StatCard } from "@/components/Tiles";
+import { Alert } from "@/components/ui/alert";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { ToneBadge } from "@/components/views/ToneBadge";
 import { fieldLabel } from "@/components/views/values";
 import { getManifest, getNotes } from "@/lib/board";
 import { CANDIDATE_CAP } from "@/lib/decisions";
 import { driftCounts, driftItems, listPairs, shownCount, type DriftItem } from "@/lib/drift";
 import { formatDate, formatInt, githubUrl } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { num, rec, str, strList, type Dict } from "@/lib/payload";
-
-import styles from "./page.module.css";
 
 export const metadata: Metadata = { title: "Before and after the cutoff" };
 
@@ -193,12 +197,12 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
 
   if (!report) {
     return (
-      <div className="stack">
-        <PageHeader eyebrow="Before and after the cutoff" title={name} />
+      <PageGrid>
+        <PageHeader title="Before and after the cutoff" description={name} />
         <EmptyState title="No comparison of the two periods yet" command="checky run">
           <p>This page compares the time before and after the cutoff date of the repository. The export holds no cohort.report note.</p>
         </EmptyState>
-      </div>
+      </PageGrid>
     );
   }
 
@@ -241,7 +245,7 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
     const finding = row.id.startsWith("findings.");
     if (value === null) {
       const label = row.notAnalysed?.[period] ? "not analysed" : finding ? "no finding recorded" : "none";
-      return <span className="faint">{label}</span>;
+      return <span className="text-faint">{label}</span>;
     }
     if (finding && value >= CANDIDATE_CAP) return `${formatInt(value)} or more`;
     return show(value, row.share, beside);
@@ -252,28 +256,37 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
       id: "measure",
       header: "Measure",
       cell: (row) => (
-        <span className={styles.measure}>
-          {row.first ? <span className={styles.group}>{row.group}</span> : null}
-          <span className={row.id.startsWith("findings.") ? "mono" : undefined}>{row.label}</span>
+        <span className="flex flex-col gap-0.5">
+          {row.first ? <span className="mt-1 text-xs font-medium text-muted-foreground">{row.group}</span> : null}
+          <span className={row.id.startsWith("findings.") ? "font-mono" : undefined}>{row.label}</span>
         </span>
       ),
+      className: "align-bottom",
     },
     {
       id: "before",
       header: "Before",
       numeric: true,
+      className: "align-bottom",
       cell: (row) => periodCell(row, "before"),
     },
     {
       id: "after",
       header: "After",
       numeric: true,
+      className: "align-bottom",
       cell: (row) => periodCell(row, "after"),
     },
-    { id: "change", header: "Change", numeric: true, cell: (row) => <span className="muted">{row.capped ? "" : change(row.before, row.after)}</span> },
-    { id: "perBefore", header: "Before per 1000 files", numeric: true, cell: (row) => show(per(row.perBefore), false, per(row.perAfter)) },
-    { id: "perAfter", header: "After per 1000 files", numeric: true, cell: (row) => show(per(row.perAfter), false, per(row.perBefore)) },
-    { id: "perChange", header: "Change per 1000 files", numeric: true, cell: (row) => (row.perBefore !== null && row.perAfter !== null ? <b>{change(row.perBefore, row.perAfter)}</b> : null) },
+    { id: "change", header: "Change", numeric: true, className: "align-bottom text-muted-foreground", cell: (row) => (row.capped ? "" : change(row.before, row.after)) },
+    { id: "perBefore", header: "Before per 1k files", numeric: true, className: "align-bottom", cell: (row) => show(per(row.perBefore), false, per(row.perAfter)) },
+    { id: "perAfter", header: "After per 1k files", numeric: true, className: "align-bottom", cell: (row) => show(per(row.perAfter), false, per(row.perBefore)) },
+    {
+      id: "perChange",
+      header: "Change per 1k files",
+      numeric: true,
+      className: "align-bottom",
+      cell: (row) => (row.perBefore !== null && row.perAfter !== null ? <span className="font-semibold">{change(row.perBefore, row.perAfter)}</span> : null),
+    },
   ];
 
   /** One number of a group, with the size of the group next to it. */
@@ -289,7 +302,7 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
     const value = num(group[measure.key]);
     const rework = measure.key === "rework_share";
     const n = num(rework ? group.rework_eligible : group.n);
-    if (value === null && !rework) return <span className="faint">not measured</span>;
+    if (value === null && !rework) return <span className="text-faint">not measured</span>;
     let size = rework ? "eligible count not stated" : "group size not stated";
     if (n !== null) {
       const groupSize = `${formatInt(n)} ${rework ? "eligible changes" : "changes"}`;
@@ -298,11 +311,13 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
       else size = `of ${groupSize}`;
     }
     return (
-      <span className={styles.cohortValue}>
-        {value === null ? <span className="faint">not measured</span> : (
-          <b>{rework ? `${(value * 100).toFixed(1)}%` : measure.share ? percent(value) : show(value)}</b>
+      <span className="inline-flex flex-col items-end gap-px">
+        {value === null ? (
+          <span className="text-faint">not measured</span>
+        ) : (
+          <span className="font-semibold">{rework ? `${(value * 100).toFixed(1)}%` : measure.share ? percent(value) : show(value)}</span>
         )}
-        <span className={styles.of}>{size}</span>
+        <span className="font-sans text-xs whitespace-normal text-faint">{size}</span>
       </span>
     );
   };
@@ -311,9 +326,9 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
       id: "measure",
       header: "Measure",
       cell: (measure) => (
-        <span className={styles.measure}>
+        <span className="flex flex-col gap-0.5">
           <span>{measure.label}</span>
-          {measure.hint ? <span className={styles.of}>{measure.hint}</span> : null}
+          {measure.hint ? <span className="text-xs text-faint">{measure.hint}</span> : null}
         </span>
       ),
     },
@@ -329,14 +344,16 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
     const first = formatDate(str(group.first_change));
     const last = formatDate(str(group.last_change));
     return (
-      <div className={styles.cohort}>
-        <span className={styles.cohortName}>{title}</span>
-        <span className={styles.cohortN}>{n !== null ? formatInt(n) : "?"}</span>
-        <span className={styles.cohortHint}>
-          changes{share !== null ? `, ${percent(share)} of the changes after the cutoff` : ""}
-        </span>
-        {first && last ? <span className={styles.cohortDates}>{first === last ? first : `${first} to ${last}`}</span> : null}
-        {n !== null && n < SMALL_GROUP ? <Chip tone="out">small group</Chip> : null}
+      <div className="flex flex-col gap-0.5 px-5 py-4 not-first:border-l">
+        <span className="text-[13px] text-muted-foreground">{title}</span>
+        <span className="font-mono text-[22px] leading-tight font-semibold tabular-nums">{n !== null ? formatInt(n) : "?"}</span>
+        <span className="text-xs text-muted-foreground">changes{share !== null ? `, ${percent(share)} of those after the cutoff` : ""}</span>
+        {first && last ? <span className="text-xs text-faint">{first === last ? first : `${first} to ${last}`}</span> : null}
+        {n !== null && n < SMALL_GROUP ? (
+          <ToneBadge tone="warn" className="mt-1 text-xs">
+            small group
+          </ToneBadge>
+        ) : null}
       </div>
     );
   };
@@ -349,12 +366,12 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
         const path = str(item.measures.path);
         const url = path && pair ? githubUrl(manifest?.github, { commit: pair.toCommit, path }) : null;
         return (
-          <span className={styles.fileCell}>
-            <NoteLink repo={repo} id={item.note.id} className={styles.file} title={item.note.summary}>
+          <span className="flex min-w-[min(400px,50vw)] flex-wrap items-baseline gap-x-3 gap-y-0.5">
+            <NoteLink repo={repo} id={item.note.id} className="inline-block font-mono text-xs [overflow-wrap:anywhere]" title={item.note.summary}>
               {path || item.title}
             </NoteLink>
             {url ? (
-              <a href={url} target="_blank" rel="noreferrer" className={styles.external}>
+              <a href={url} target="_blank" rel="noreferrer" className="text-xs whitespace-nowrap">
                 on GitHub
               </a>
             ) : null}
@@ -362,22 +379,70 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
         );
       },
     },
-    { id: "before", header: `Hotspot value at ${labels.before}`, numeric: true, cell: (item) => show(num(item.measures.before), false, num(item.measures.after)) },
-    { id: "after", header: `At ${labels.after}`, numeric: true, cell: (item) => show(num(item.measures.after), false, num(item.measures.before)) },
+    { id: "before", header: `Value at ${labels.before}`, numeric: true, cell: (item) => show(num(item.measures.before), false, num(item.measures.after)) },
+    { id: "after", header: `Value at ${labels.after}`, numeric: true, cell: (item) => show(num(item.measures.after), false, num(item.measures.before)) },
     {
       id: "commits",
-      header: "Commits in twelve months",
+      header: "Commits per year",
       numeric: true,
-      cell: (item) => (num(item.measures.commits_after) === null ? <span className="faint">not stated</span> : `${show(num(item.measures.commits_before))} to ${show(num(item.measures.commits_after))}`),
+      cell: (item) => (num(item.measures.commits_after) === null ? <span className="text-faint">not stated</span> : `${show(num(item.measures.commits_before))} to ${show(num(item.measures.commits_after))}`),
     },
-    { id: "modules", header: "Module", cell: (item) => <span className={styles.hotspotModules}><ModuleList modules={item.modules} /></span> },
+    { id: "modules", header: "Module", cell: (item) => <ModuleList modules={item.modules} /> },
   ];
 
+  const drift = pair ? (
+    <div id="drift" className="flex flex-col gap-3 rounded-lg bg-card p-5 shadow-card">
+      <p className="text-[13px] text-muted-foreground">
+        {formatInt(total)} {exact ? "measured" : "exported"} differences from {pair.fromLabel} to {pair.toLabel}
+      </p>
+      <dl className="grid grid-cols-1 gap-x-8 text-[13px] sm:grid-cols-2">
+        {[
+          ["Module edges", `${count("new_usage")} new, ${count("edge_removed")} removed`],
+          ["Edges that changed", `${count("edge_weight")} in weight, ${count("edge_targets")} in the imports behind them`],
+          [
+            "Module cycles",
+            `${count("cycle_added")} grew or appeared, ${count("cycle_removed")} shrank or went${count("cycle_merged", "cycle_split") > 0 ? `, ${count("cycle_merged")} merged, ${count("cycle_split")} split` : ""}`,
+          ],
+          ["Endpoints", `${formatInt(count("api_added"))} added, ${formatInt(count("api_removed"))} removed, ${formatInt(count("api_changed"))} moved`],
+        ].map(([term, text]) => (
+          <div key={term} className="flex items-baseline justify-between gap-4 border-b py-2">
+            <dt className="shrink-0 text-muted-foreground">{term}</dt>
+            <dd className="text-right">{text}</dd>
+          </div>
+        ))}
+        <div className="flex items-baseline justify-between gap-4 border-b py-2">
+          <dt className="shrink-0 text-muted-foreground">{exactDirections ? "Direction" : "Direction of exported items"}</dt>
+          <dd className="flex items-baseline gap-4">
+            <ToneBadge tone="green">{formatInt(direction("better"))} better</ToneBadge>
+            <ToneBadge tone="red">{formatInt(direction("worse"))} worse</ToneBadge>
+          </dd>
+        </div>
+      </dl>
+      <AppLink href={`/${repo}/drift?pair=${encodeURIComponent(pair.label)}`} className="text-[13px]">
+        Open the drift of {pair.label}
+      </AppLink>
+    </div>
+  ) : null;
+
+  const hotspotsView = (
+    <div id="hotspots" className="overflow-hidden rounded-lg bg-card shadow-card">
+      <p className="px-5 pt-4 pb-2 text-[13px] text-muted-foreground">
+        {pair ? [`Files whose hotspot value rose strongly from ${pair.fromLabel} to ${pair.toLabel}`, hotspotCoverage].filter(Boolean).join(" · ") : "No snapshot pair in the export for this report."}
+      </p>
+      <DataTable columns={hotspotColumns} rows={shownHotspots} rowKey={(item) => item.note.id} empty={pair ? "No emerging hotspot is listed for this pair." : "No hotspot list for this report."} />
+      {pair && hotspots.length > shownHotspots.length ? (
+        <p className="border-t px-5 py-3 text-[13px]">
+          <AppLink href={`/${repo}/drift?pair=${encodeURIComponent(pair.label)}&show=hotspots#hotspots`}>See the exported hotspots on the drift page</AppLink>
+        </p>
+      ) : null}
+    </div>
+  );
+
   return (
-    <div className="stack">
+    <PageGrid>
       <PageHeader
-        eyebrow="Bonus"
         title={`Before and after ${monthOf(cutoff)}`}
+        description="Compares the changes and the structure of the code before and after the cutoff date, and changes with a visible AI marker against those without."
         meta={
           <>
             <span>cutoff {cutoff || "unknown"}</span>
@@ -386,128 +451,114 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
             </span>
             {pair ? <span>snapshots {pair.label}</span> : null}
             <NoteLink repo={repo} id={report.id} title="Open the cohort report with its trace">
-              cohort.report {report.id}
+              <span className="font-mono">cohort.report {report.id}</span>
             </NoteLink>
           </>
         }
       />
 
-      <Tiles
-        items={[
-          { label: "Changes per month", value: arrow(num(before.changes_per_month), num(after.changes_per_month)), hint: sizes },
-          { label: "Median files per change", value: arrow(num(before.median_files_per_change), num(after.median_files_per_change)), hint: sizes },
-          { label: "Changes in several modules", value: arrow(num(before.share_multi_module), num(after.share_multi_module), true), hint: `share of ${sizes}` },
-          { label: "Module edges per 1000 files", value: edges ? arrow(per(edges.perBefore), per(edges.perAfter)) : "no data", hint: `at ${labels.before} and at ${labels.after}` },
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-4">
+        {[
+          { label: "Changes per month", value: arrow(num(before.changes_per_month), num(after.changes_per_month)), hint: "before to after", info: sizes },
+          { label: "Median files per change", value: arrow(num(before.median_files_per_change), num(after.median_files_per_change)), hint: "before to after", info: sizes },
+          { label: "Cross-module changes", value: arrow(num(before.share_multi_module), num(after.share_multi_module), true), hint: "share, before to after", info: `Share of the changes in each period: ${sizes}.` },
           {
-            label: "With a visible AI marker",
-            value: nMarked !== null ? formatInt(nMarked) : "no data",
-            hint: nMarked !== null && nUnmarked !== null ? `of ${formatInt(nMarked + nUnmarked)} changes after the cutoff, a lower bound` : undefined,
+            label: "Module edges per 1k files",
+            value: edges ? arrow(per(edges.perBefore), per(edges.perAfter)) : "no data",
+            hint: "before to after",
+            info: `Measured at ${labels.before} and at ${labels.after}.`,
           },
-        ]}
-      />
-
-      <div className="grid">
-        <Panel
-          title="The two periods"
-          tag={`before: ${formatDate(windowFrom) || "?"} to ${cutoff}, ${nBefore !== null ? plural(nBefore, "change", "changes") : "size not stated"} · after: ${cutoff} to ${formatDate(windowTo) || "?"}, ${nAfter !== null ? plural(nAfter, "change", "changes") : "size not stated"}`}
-          id="periods"
-          flush
-        >
-          <div className={styles.periods}>
-            <DataTable columns={periodColumns} rows={rows} rowKey={(row) => row.id} empty="The report holds no numbers for the two periods." />
-          </div>
-          <p className={styles.across}>
-            <span>
-              Change activity is counted over the changes merged in each period. Structure and findings are measured at one snapshot per period: {labels.before} stands for
-              before, {labels.after} for after.
-            </span>
-            {anyCapped ? (
-              <span>
-                A detector writes at most {CANDIDATE_CAP} findings per snapshot, the strongest first. A count of {CANDIDATE_CAP} therefore means {CANDIDATE_CAP} or more, and no change is
-                computed for it.
-              </span>
-            ) : null}
-          </p>
-        </Panel>
-
-        <Panel title="Changes with and without a visible AI marker" tag="changes merged after the cutoff" id="marker" flush>
-          <div className={hasSamePeriod ? `${styles.groups} ${styles.threeGroups}` : styles.groups}>
-            {cohortHead("With a visible AI marker", marked)}
-            {cohortHead("Without a visible marker", unmarked)}
-            {hasSamePeriod ? cohortHead("Without a visible marker (same period)", samePeriod) : null}
-          </div>
-          <DataTable columns={cohortColumns} rows={cohortMeasures} rowKey={(measure) => measure.key} empty="The report holds no group measures." />
-          {hasSamePeriod ? <p className={styles.across}>The same-period group uses the observed dates of changes with a visible AI marker. This limits the effect of comparing different times.</p> : null}
-        </Panel>
-
-        <Panel title="Limits of this comparison" id="caveats" span={pair ? 6 : 12}>
-          {caveats.length === 0 ? (
-            <p className="muted">The report states no caveat.</p>
-          ) : (
-            <ul className={styles.caveats}>
-              {caveats.map((caveat) => (
-                <li key={caveat}>{caveat}</li>
-              ))}
-            </ul>
-          )}
-          <p className={styles.wording}>
-            A marker can be a tool credit or a recognised AI account in a commit or pull request. The comparison describes observed differences between the groups.
-          </p>
-        </Panel>
-
-        {pair ? (
-          <Panel title="Drift across the cutoff" tag={`${formatInt(total)} ${exact ? "measured" : "exported"} differences from ${pair.fromLabel} to ${pair.toLabel}`} id="drift" span={6}>
-            <dl className={styles.drift}>
-              <div>
-                <dt>Module edges</dt>
-                <dd>
-                  {count("new_usage")} new, {count("edge_removed")} removed
-                </dd>
-              </div>
-              <div>
-                <dt>Edges that changed</dt>
-                <dd>
-                  {count("edge_weight")} in weight, {count("edge_targets")} in the imports behind them
-                </dd>
-              </div>
-              <div>
-                <dt>Module cycles</dt>
-                <dd>
-                  {count("cycle_added")} grew or appeared, {count("cycle_removed")} shrank or went
-                  {count("cycle_merged", "cycle_split") > 0 ? `, ${count("cycle_merged")} merged, ${count("cycle_split")} split` : ""}
-                </dd>
-              </div>
-              <div>
-                <dt>Endpoints</dt>
-                <dd>
-                  {formatInt(count("api_added"))} added, {formatInt(count("api_removed"))} removed, {formatInt(count("api_changed"))} moved
-                </dd>
-              </div>
-              <div>
-                <dt>{exactDirections ? "Direction" : "Direction of exported items"}</dt>
-                <dd>
-                  {formatInt(direction("better"))} better, {formatInt(direction("worse"))} worse
-                </dd>
-              </div>
-            </dl>
-            <AppLink href={`/${repo}/drift?pair=${encodeURIComponent(pair.label)}`}>Open the drift of {pair.label}</AppLink>
-          </Panel>
-        ) : null}
-
-        <Panel
-          title="Emerging hotspots"
-          tag={pair ? [`files whose hotspot value rose strongly from ${pair.fromLabel} to ${pair.toLabel}`, hotspotCoverage].filter(Boolean).join(" · ") : "no snapshot pair in the export for this report"}
-          id="hotspots"
-          flush
-        >
-          <DataTable columns={hotspotColumns} rows={shownHotspots} rowKey={(item) => item.note.id} empty={pair ? "No emerging hotspot is listed for this pair." : "No hotspot list for this report."} />
-          {pair && hotspots.length > shownHotspots.length ? (
-            <p className={styles.across}>
-              <AppLink href={`/${repo}/drift?pair=${encodeURIComponent(pair.label)}&show=hotspots#hotspots`}>See the exported hotspots on the drift page</AppLink>
-            </p>
-          ) : null}
-        </Panel>
+          {
+            label: "With an AI marker",
+            value: nMarked !== null ? formatInt(nMarked) : "no data",
+            hint: nMarked !== null && nUnmarked !== null ? `of ${formatInt(nMarked + nUnmarked)} changes after the cutoff` : undefined,
+            info: "Changes with a visible AI marker. This is a lower bound: a change can use AI without leaving a marker.",
+          },
+        ].map((item) => (
+          <StatCard key={item.label} {...item} className="[&>dd:nth-of-type(1)]:text-2xl" />
+        ))}
       </div>
-    </div>
+
+      <Panel
+        title="The two periods"
+        description={`before ${cutoff}: ${nBefore !== null ? plural(nBefore, "change", "changes") : "size not stated"} · after: ${nAfter !== null ? plural(nAfter, "change", "changes") : "size not stated"}`}
+        info={
+          <>
+            Change activity is counted over the changes merged in each period ({formatDate(windowFrom) || "?"} to {cutoff}, and {cutoff} to {formatDate(windowTo) || "?"}). Structure and
+            findings are measured at one snapshot per period: {labels.before} stands for before, {labels.after} for after. 1k files means per 1000 files.
+            {anyCapped ? ` A detector writes at most ${CANDIDATE_CAP} findings per snapshot, the strongest first. A count of ${CANDIDATE_CAP} therefore means ${CANDIDATE_CAP} or more, and no change is computed for it.` : ""}
+          </>
+        }
+        id="periods"
+        flush
+      >
+        <DataTable
+          columns={periodColumns}
+          rows={rows}
+          rowKey={(row) => row.id}
+          empty="The report holds no numbers for the two periods."
+        />
+      </Panel>
+
+      <Panel
+        title="With and without a visible AI marker"
+        description="changes merged after the cutoff"
+        info={
+          <>
+            A marker can be a tool credit or a recognised AI account in a commit or pull request.
+            {hasSamePeriod ? " The same-period group uses the observed dates of changes with a visible AI marker, which limits the effect of comparing different times." : ""}
+          </>
+        }
+        id="marker"
+        flush
+      >
+        <div className={cn("grid border-b", hasSamePeriod ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-1 sm:grid-cols-2")}>
+          {cohortHead("With a visible AI marker", marked)}
+          {cohortHead("Without a visible marker", unmarked)}
+          {hasSamePeriod ? cohortHead("Without a marker, same period", samePeriod) : null}
+        </div>
+        <DataTable columns={cohortColumns} rows={cohortMeasures} rowKey={(measure) => measure.key} empty="The report holds no group measures." />
+      </Panel>
+
+      <Collapsible id="caveats">
+        <Alert variant="warning" role="note" className="p-0">
+          <CollapsibleTrigger className="group/caveats flex w-full items-center gap-2.5 rounded-lg px-4 py-3 text-left text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/40">
+            <TriangleAlert className="size-4 shrink-0 text-warning-strong" aria-hidden="true" />
+            <span className="min-w-0 flex-1">
+              <span className="font-semibold">Limits of this comparison</span>
+              <span className="text-muted-foreground">
+                {" "}
+                · {caveats.length === 0 ? "the report states no caveat" : `${plural(caveats.length, "point", "points")} to keep in mind. The groups differ in more than the marker.`}
+              </span>
+            </span>
+            <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/caveats:rotate-180" aria-hidden="true" />
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <div className="flex flex-col gap-3 px-4 pb-4 pl-[42px] text-[13px]">
+              {caveats.length > 0 ? (
+                <ul className="flex list-disc flex-col gap-1.5 pl-4 marker:text-warning-strong">
+                  {caveats.map((caveat) => (
+                    <li key={caveat}>{caveat}</li>
+                  ))}
+                </ul>
+              ) : null}
+              <p className="text-muted-foreground">The comparison describes observed differences between the groups.</p>
+            </div>
+          </CollapsibleContent>
+        </Alert>
+      </Collapsible>
+
+      {pair ? (
+        <HashTabs
+          label="Drift and hotspots"
+          tabs={[
+            { value: "drift", label: "Drift across the cutoff", count: formatInt(total), content: drift },
+            { value: "hotspots", label: "Emerging hotspots", count: formatInt(hotspotTotal), content: hotspotsView },
+          ]}
+        />
+      ) : (
+        <div>{hotspotsView}</div>
+      )}
+    </PageGrid>
   );
 }

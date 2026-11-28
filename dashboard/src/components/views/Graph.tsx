@@ -1,14 +1,15 @@
 import { KindChip } from "@/components/KindChip";
 import { LevelChip } from "@/components/LevelChip";
+import { ARROW_FILL, DOT_SURFACE, EDGE_STROKE, NODE_BASE } from "@/components/flow/marks";
 import { NoteLink } from "@/components/NoteLink";
 import { getRelations } from "@/lib/board";
 import { LEVELS, RELATION_LABEL } from "@/lib/levels";
 import type { Note, Relation, ThinkerType } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { runQuery, type ViewQuery } from "@/lib/viewQuery";
 
 import { BlockCaption } from "./BlockCaption";
-import styles from "./Graph.module.css";
-import shared from "./views.module.css";
+import { BlockEmpty, blockFrame } from "./blocks";
 
 interface GraphProps {
   repo: string;
@@ -17,6 +18,25 @@ interface GraphProps {
 }
 
 const MAX_NODES = 48;
+
+/**
+ * Line style by relation type: the shape carries the meaning, colour only for a violation.
+ * Colours and arrowheads are the ones of the canvases (flow/marks.ts), so every diagram reads alike.
+ */
+const EDGE: Partial<Record<string, string>> = {
+  supersedes: "stroke-[2.25]",
+  patches: "stroke-[1.75] [stroke-dasharray:6_4]",
+  relates_to: "[stroke-dasharray:1.5_4] [stroke-linecap:round]",
+  violates: cn(EDGE_STROKE.cycle, "stroke-2"),
+};
+
+/** The left edge of a node says who wrote the note, like the mark in a table row. */
+const AUTHOR: Record<ThinkerType, string> = {
+  deterministic: "border-l-det",
+  llm: "border-l-llm-strong",
+  decision_model: "border-dashed border-l-dm-border",
+  feeder: "",
+};
 const COLUMNS = 4;
 const NODE = { width: 204, height: 62 };
 const GAP = { x: 26, y: 70 };
@@ -40,9 +60,9 @@ export async function Graph({ repo, query, thinkerTypes = {} }: GraphProps) {
   const caption = <BlockCaption name="Graph" query={query} result={result} detail="notes and the relations between them" shown={notes.length} />;
   if (notes.length === 0) {
     return (
-      <figure className={shared.block}>
+      <figure className={blockFrame}>
         {caption}
-        <p className={shared.emptyBlock}>No note matches this query.</p>
+        <BlockEmpty>No note matches this query.</BlockEmpty>
       </figure>
     );
   }
@@ -126,24 +146,29 @@ export async function Graph({ repo, query, thinkerTypes = {} }: GraphProps) {
   });
 
   const marker = `arrow-${notes[0]?.id ?? "graph"}`;
+  const violation = `${marker}-violates`;
   return (
-    <figure className={shared.block}>
+    <figure className={blockFrame}>
       {caption}
-      <div className={styles.scroll}>
-        <div className={styles.canvas} style={{ width, height }}>
-          <svg className={styles.edges} width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
+      <div className={cn("overflow-x-auto rounded-lg border border-border bg-muted/40", DOT_SURFACE)}>
+        <div className="relative" style={{ width, height }}>
+          <svg className="absolute inset-0" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
             <defs>
-              <marker id={marker} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
-                <path d="M0,0 L10,5 L0,10 z" className={styles.arrow} />
+              <marker id={marker} viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+                <path d="M1,1.2 L9,5 L1,8.8 z" className={ARROW_FILL.plain} />
+              </marker>
+              <marker id={violation} viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+                <path d="M1,1.2 L9,5 L1,8.8 z" className={ARROW_FILL.cycle} />
               </marker>
             </defs>
             {drawn.map((edge) => (
               <g key={edge.key}>
-                <path className={`${styles.edge} ${styles[edge.type] ?? ""}`} d={edge.d} markerEnd={`url(#${marker})`}>
+                <path className={cn("fill-none stroke-[1.25]", EDGE_STROKE.plain, EDGE[edge.type])} d={edge.d} markerEnd={`url(#${edge.type === "violates" ? violation : marker})`}>
                   <title>{edge.title}</title>
                 </path>
-                <rect className={styles.labelBack} x={edge.mid.x - edge.label.length * 3.1 - 4} y={edge.mid.y - 8} width={edge.label.length * 6.2 + 8} height={15} rx={3} />
-                <text className={styles.label} x={edge.mid.x} y={edge.mid.y + 3} textAnchor="middle">
+                {/* The relation name as a small pill, like the weight pill on the canvases. */}
+                <rect className="fill-card stroke-border" x={edge.mid.x - edge.label.length * 3.1 - 6} y={edge.mid.y - 8.5} width={edge.label.length * 6.2 + 12} height={17} rx={8.5} />
+                <text className={cn("font-mono text-[10px]", edge.type === "violates" ? "fill-destructive" : "fill-muted-foreground")} x={edge.mid.x} y={edge.mid.y + 3} textAnchor="middle">
                   {edge.label}
                 </text>
               </g>
@@ -152,12 +177,12 @@ export async function Graph({ repo, query, thinkerTypes = {} }: GraphProps) {
           {[...placed.values()].map((node) => {
             const type = thinkerTypes[node.note.thinker];
             return (
-              <div key={node.note.id} className={`${styles.node} ${type ? styles[`by_${type}`] : ""}`} style={{ left: node.x, top: node.y, width: NODE.width, height: NODE.height }}>
-                <span className={styles.chips}>
+              <div key={node.note.id} className={cn(NODE_BASE, "absolute flex flex-col gap-1.5 overflow-hidden border-l-[3px] px-2.5 py-2", type ? AUTHOR[type] : undefined)} style={{ left: node.x, top: node.y, width: NODE.width, height: NODE.height }}>
+                <span className="flex min-w-0 gap-1">
                   <LevelChip level={node.note.level} />
                   <KindChip kind={node.note.kind} />
                 </span>
-                <NoteLink repo={repo} id={node.note.id} className={styles.summary} title={node.note.summary}>
+                <NoteLink repo={repo} id={node.note.id} className="truncate text-[13px] leading-tight font-medium" title={node.note.summary}>
                   {node.note.summary || node.note.id}
                 </NoteLink>
               </div>
@@ -165,7 +190,7 @@ export async function Graph({ repo, query, thinkerTypes = {} }: GraphProps) {
           })}
         </div>
       </div>
-      {drawn.length === 0 ? <p className={styles.remark}>These notes have no relation to each other. Each note opens its own trace.</p> : null}
+      {drawn.length === 0 ? <p className="text-xs text-muted-foreground">These notes have no relation to each other. Each note opens its own trace.</p> : null}
     </figure>
   );
 }

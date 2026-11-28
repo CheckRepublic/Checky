@@ -2,9 +2,7 @@
 
 import { Component, type ReactNode } from "react";
 
-import { Mascot } from "../Mascot";
-
-import styles from "./views.module.css";
+import { BlockNotice } from "./BlockProblem";
 
 interface Props {
   component: string;
@@ -21,17 +19,6 @@ export class BlockBoundary extends Component<Props, { failed: boolean }> {
 
   render() {
     if (!this.state.failed) return this.props.children;
-    return (
-      <div className={styles.problem} role="note">
-        <Mascot mood="oops" size={36} />
-        <div className={styles.problemBody}>
-          <span className={styles.problemTitle}>
-            Block not drawn
-            <code>{this.props.component}</code>
-          </span>
-          <span className={styles.problemReason}>This block failed while it was drawn. The other blocks are not affected.</span>
-        </div>
-      </div>
-    );
+    return <BlockNotice title="Block not drawn" component={this.props.component} reason="This block failed while it was drawn. The other blocks are not affected." />;
   }
 }
