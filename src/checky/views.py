@@ -28,16 +28,34 @@ _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}Z)?$")
 # inside an id, a hash or a name: "v2", "n_12ab", "1eee080c" (docs/adr/0222).
 _NUMBER = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)([A-Za-z]{1,3})?(?!\w)")
 # Units of measure, in the spellings a text uses, with one name each. A unit may also stand after a blank.
+# Time, percent and money are read in any case.
 _UNITS = {
     "ms": "ms", "msec": "ms", "millisecond": "ms", "milliseconds": "ms",
     "s": "s", "sec": "s", "secs": "s", "second": "s", "seconds": "s",
     "min": "min", "mins": "min", "minute": "min", "minutes": "min",
     "h": "h", "hr": "h", "hrs": "h", "hour": "h", "hours": "h",
     "d": "d", "day": "d", "days": "d", "week": "w", "weeks": "w", "month": "mo", "months": "mo",
-    "year": "y", "years": "y", "byte": "B", "bytes": "B", "kb": "kB", "mb": "MB", "gb": "GB", "tb": "TB",
-    "percent": "%", "pct": "%",
+    "year": "y", "years": "y", "percent": "%", "pct": "%",
+    "usd": "USD", "dollar": "USD", "dollars": "USD", "eur": "EUR", "euro": "EUR", "euros": "EUR",
+    "cent": "cent", "cents": "cent",
+    "byte": "B", "bytes": "B", "kilobyte": "kB", "kilobytes": "kB", "megabyte": "MB", "megabytes": "MB",
+    "gigabyte": "GB", "gigabytes": "GB", "terabyte": "TB", "terabytes": "TB",
+    "bit": "bit", "bits": "bit", "kilobit": "kbit", "kilobits": "kbit", "megabit": "Mbit", "megabits": "Mbit",
+    "gigabit": "Gbit", "gigabits": "Gbit",
 }
+# Short size units keep their case: "MB" is megabytes and "Mb" is megabits, eight times less. A spelling that
+# is neither ("mb") stays as it is written and matches only itself.
+_SIZES = {"B": "B", "kB": "kB", "KB": "kB", "MB": "MB", "GB": "GB", "TB": "TB",
+          "kb": "kbit", "Kb": "kbit", "Mb": "Mbit", "Gb": "Gbit"}
 _UNIT_WORD = re.compile(r"[ \u00a0]?(%)|[ \u00a0]([A-Za-z]+)(?![\w-])")
+
+
+def _unit(word: str, attached: bool) -> str:
+    """The one name of a unit of measure. A word after a blank that is no unit of measure is no unit ("23
+    commits"). Letters directly behind the digits are a unit in any case, by their own spelling ("37x")."""
+    if word in _SIZES:
+        return _SIZES[word]
+    return _UNITS.get(word.lower(), word if attached else "")
 
 
 def numbers(text: str) -> list[tuple[str, str]]:
@@ -48,13 +66,11 @@ def numbers(text: str) -> list[tuple[str, str]]:
     "42 seconds" is another. A word that is no unit of measure ("23 commits") is no unit."""
     found = []
     for match in _NUMBER.finditer(text):
-        unit = match.group(2) or ""
-        if unit:
-            unit = _UNITS.get(unit.lower(), unit)
-        else:
+        unit = _unit(match.group(2), attached=True) if match.group(2) else ""
+        if not unit:
             word = _UNIT_WORD.match(text, match.end())
             if word:
-                unit = "%" if word.group(1) else _UNITS.get(word.group(2).lower(), "")
+                unit = "%" if word.group(1) else _unit(word.group(2), attached=False)
         found.append((match.group(1), unit))
     return found
 

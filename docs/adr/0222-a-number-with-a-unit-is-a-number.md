@@ -23,9 +23,12 @@ final code.
   "42", "42s" or "42 seconds": a measure that is wrong by a factor of 1,000 must not pass because its digits
   are right. A number without a unit in a note vouches only for that number without a unit.
 - A unit of measure may also stand after a blank, in the note and in the text: "42 milliseconds", "15
-  percent", "7 days". The units of time and size and the percent sign have one name each (`_UNITS`), so
-  "42 ms", "42ms" and "42 milliseconds" are the same number, and "42 seconds" is another. A word that is no
-  unit of measure is no unit: "23 commits" in a text needs the number 23 in a note, not the word.
+  percent", "7 days", "42 megabytes". The units of time, size and money and the percent sign have one name
+  each (`_UNITS`, `_SIZES`), so "42 ms", "42ms" and "42 milliseconds" are the same number, and "42 seconds"
+  is another. Short size units keep their case: "42MB" is megabytes and "42Mb" is megabits.
+- The list of units of measure is closed. A word after a blank that is not on it is no unit: "23 commits" in
+  a text needs the number 23 in a note, not the word. So a text can still name another thing than the note
+  counts ("23 files" for "23 commits"), and a unit that is not on the list is not compared after a blank.
 - Digits behind a letter, an underscore or a dot are still no number ("v12", "n_12ab"), and digits followed by
   letters and more digits are not either ("1eee080c", a time stamp such as "28T10").
 

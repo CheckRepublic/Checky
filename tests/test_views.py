@@ -185,6 +185,14 @@ def test_a_text_names_only_numbers_of_the_notes_it_lists(shop_config, board):
     for words, number in (("Latency was 42 seconds.", "42s"), ("Latency was 42 minutes.", "42min"), ("In 15 commits.", "15"),
                           ("Latency was 23 ms.", "23ms")):
         assert check_text(words, [spelled]) == f"states the number {number}, which no listed note contains", words
+    # sizes: spelled out and short, and bits are not bytes
+    sizes = Note(kind="metric.value", summary="The export has 42 megabytes and the link carries 64Mb per second.",
+                 subject=[subject("repo", "shop")], valid_from="2025-01-02T00:00:00Z", payload={})
+    for words in ("The export has 42MB.", "The export has 42 megabytes.", "The link carries 64 megabits."):
+        assert check_text(words, [sizes]) is None, words
+    for words, number in (("The export has 42 gigabytes.", "42GB"), ("The export has 42Mb.", "42Mbit"),
+                          ("The link carries 64MB.", "64MB"), ("The export costs 42 USD.", "42USD")):
+        assert check_text(words, [sizes]) == f"states the number {number}, which no listed note contains", words
     from checky.views import numbers
     assert numbers("1eee080c, v12, n_12ab, 2026-11-28T10:15:30Z, 42ms, 7 days and 23 commits") == [
         ("2026", ""), ("11", ""), ("15", ""), ("30", "Z"), ("42", "ms"), ("7", "d"), ("23", "")]
