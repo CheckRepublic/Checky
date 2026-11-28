@@ -302,8 +302,11 @@ class Runner:
         reads it for the runs behind the findings it shows. A run that is selected again because its input
         came back has its own entry. A run that is skipped for an unchanged input gets the configured cap:
         the cap is part of that input (docs/adr/0224)."""
+        cap = self.repo.limit("max_candidates_per_detector", 40)
         runs = dict((self.board.get_meta("limits") or {}).get("runs") or {})
-        runs[run_id] = self.repo.limit("max_candidates_per_detector", 40)
+        if runs.get(run_id) == cap:
+            return  # nothing to record: an idle round writes no meta and keeps the cache of current ids
+        runs[run_id] = cap
         self.board.set_meta("limits", {"runs": runs})
 
     def _gather(self, thinker: Thinker, frame: Frame) -> dict[str, list[Note]] | None:
