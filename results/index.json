@@ -1,0 +1,19 @@
+{
+ "repos": [
+  {
+   "display_name": "Artemis",
+   "github": "ls1intum/Artemis",
+   "name": "artemis"
+  },
+  {
+   "display_name": "Apache Hadoop",
+   "github": "apache/hadoop",
+   "name": "hadoop"
+  },
+  {
+   "display_name": "Apache Kafka",
+   "github": "apache/kafka",
+   "name": "kafka"
+  }
+ ]
+}

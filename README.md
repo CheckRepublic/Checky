@@ -92,6 +92,29 @@ pnpm dev:sample      # the same with the sample data in dashboard/sample-results
 left out of the export), `notes/<kind>.json`, `relations.json`, `attachments/`. `uv run checky export <repo>` writes it again
 from the board. It holds what a view reads, not the whole board: see the rules in `docs/adr/0137`.
 
+### The three analyses in this repository
+
+`results/` holds one analysis per repository. Each was run on 2026-11-28 from an empty board with
+`checky run <repo>` in mode `live`: `judge.finding` with `claude-sonnet-5-5`, the other model thinkers with
+`claude-haiku-5-5`, and the decision model `jev-1.14.0`. No run failed, and the write gate refused no model answer.
+
+| Repository | Snapshot before the cutoff (`t0`) | Newest snapshot (`head`) | Snapshots | Runs | Findings at `head` | Tokens in | Tokens out | Cost |
+|---|---|---|---|---|---|---|---|---|
+| Artemis (`ls1intum/Artemis`) | `93eba08f0530`, 2025-02-28 | `d8fc4519563d`, 2026-11-27 | 13 | 147 | 153 | 293,562 | 18,874 | 0.197 USD |
+| Kafka (`apache/kafka`) | `45f932819e9c`, 2025-02-28 | `1eee080cdfbe`, 2026-11-27 | 14 | 125 | 204 | 284,034 | 17,727 | 0.209 USD |
+| Hadoop (`apache/hadoop`) | `e5615d89da64`, 2025-02-28 | `429bf2ee95ad`, 2026-11-27 | 14 | 121 | 220 | 213,571 | 13,779 | 0.211 USD |
+
+Artemis has two more snapshots with the full analysis, the commits before and after pull request 13013
+(`3c318f8bfe64` and `f159eb7b90e7`). The other snapshots are quarter starts with metrics and drift only.
+
+The token use of an analysis is in its `manifest.json`: `usage_analysis` is the sum over the runs the export shows,
+and `usage.by_thinker` and `usage.by_model` split it. Every entry of `runs` has its own tokens, cost and model.
+The page "Runs and cost" of the dashboard shows the same numbers. About nine tenths of the cost are the ten
+judgments per repository that Sonnet writes. With Haiku for the judgments an analysis costs about 0.02 USD
+(`CHECKY_CLAUDE_MODEL=claude-haiku-5-5`, or the line `judge.finding` in `config/models.yaml`).
+
+To look at the results: `cd dashboard && pnpm install && pnpm dev`, then open http://localhost:3000.
+
 ## Bonus comparison
 
 For a snapshot pair that spans the cutoff, the bonus page compares change activity before and after
