@@ -1,5 +1,6 @@
 import { NoteRef } from "@/components/NoteRef";
 import type { Note } from "@/lib/types";
+import { CodeSpans } from "@/components/CodeSpans";
 
 interface TextProps {
   repo: string;
@@ -22,7 +23,7 @@ export function Text({ repo, text, notes = [] }: TextProps) {
       <div className="flex max-w-[80ch] flex-col gap-2 [overflow-wrap:anywhere]">
         {paragraphs.map((paragraph, index) => (
           <p key={index} className="text-[15px] leading-relaxed text-foreground">
-            {paragraph}
+            <CodeSpans text={paragraph} />
           </p>
         ))}
       </div>

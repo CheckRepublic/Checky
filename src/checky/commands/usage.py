@@ -18,14 +18,15 @@ from checky.llm.usage import (
     usage_log_path,
 )
 
-WORST_CASE_STATUS = ("unknown", "usage_unreadable")  # sent, and nobody knows what it cost
+WORST_CASE_STATUS = ("unknown", "usage_unreadable", "abandoned")  # sent, and nobody knows what it cost
 
 
 def usage_report(log: UsageLog) -> list[str]:
     """The report as lines: one block per provider, then one row per provider, model and purpose.
 
     A call is one request that was sent once. A request that the gateway sent again is a call of its own."""
-    entries, reservations = log.entries(), log.open_reservations()
+    entries = log.entries()
+    reservations = log.open_beside(entries)
     lines = [f"usage log {log.path}"]
     for provider in PROVIDERS:
         mine = [e for e in entries if e.get("provider") == provider]

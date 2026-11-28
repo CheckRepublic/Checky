@@ -13,13 +13,15 @@ import { getManifest, getNoteIndex, getNotes } from "@/lib/board";
 import { formatDate, formatInt, thinkerTypes } from "@/lib/format";
 import { str, strList } from "@/lib/payload";
 import type { Note } from "@/lib/types";
+import { CodeSpans } from "@/components/CodeSpans";
 
 export const metadata: Metadata = { title: "Topics" };
 
 /** What a member note is called in the list: decisions by id, judgments by their verdict. */
 function memberLabel(note: Note): string {
   if (note.kind === "adr") return `${str(note.payload.adr_id)}: ${str(note.payload.title, note.summary)}`;
-  if (note.kind === "judgment") return str(note.payload.claim, note.summary);
+  // a link text shows no code marks: the back-ticks around names of code are dropped
+  if (note.kind === "judgment") return str(note.payload.claim, note.summary).replace(/`([^`\n]+)`/g, "$1");
   return note.summary || note.id;
 }
 
@@ -105,7 +107,7 @@ export default async function TopicsPage(props: PageProps<"/[repo]/topics">) {
                 </h2>
               </header>
 
-              <p className="text-[13px] leading-relaxed text-muted-foreground">{str(topic.payload.description) || "No description."}</p>
+              <p className="text-[13px] leading-relaxed text-muted-foreground">{str(topic.payload.description) ? <CodeSpans text={str(topic.payload.description)} /> : "No description."}</p>
 
               {modules.length > 0 ? <ModuleList modules={modules} max={6} /> : null}
 

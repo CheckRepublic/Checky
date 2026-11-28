@@ -29,7 +29,7 @@ export function StatCard({ label, value, hint, info, className, ...rest }: StatC
         <span className="line-clamp-2 [overflow-wrap:anywhere]">{label}</span>
         {info ? <InfoTip label={typeof label === "string" ? `About ${label}` : undefined}>{info}</InfoTip> : null}
       </dt>
-      <dd className="truncate text-[28px] leading-tight font-semibold text-chart-1 tabular-nums">{value}</dd>
+      <dd className="text-[24px] leading-tight font-semibold text-chart-1 tabular-nums [overflow-wrap:anywhere] sm:text-[28px]">{value}</dd>
       {hint ? <dd className="text-sm text-muted-foreground">{hint}</dd> : null}
     </dl>
   );
