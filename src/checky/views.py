@@ -94,11 +94,11 @@ def direction_problem(text: str, haystack: str) -> str | None:
     changes |= {(float(value), "") for value in _DELTA.findall(haystack)}
     for start, number, unit in _quantities(text):
         said = _DIRECTION.search(text[max(0, start - 40):start])
-        value = float(number)
-        if not said or number[0] in "+-" or not value:
+        value = abs(float(number))  # the word states the direction, also before a number with a sign ("by +20")
+        if not said or not value:
             continue
         rise, fall = (value, unit) in changes, (-value, unit) in changes
-        stated = f"{number}{unit}"
+        stated = f"{number.lstrip('+-')}{unit}"
         if not rise and not fall:
             return (f"states a change by {stated}, and no listed note records a change of that size: "
                     "state the values before and after instead")

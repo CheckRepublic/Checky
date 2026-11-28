@@ -241,10 +241,15 @@ def test_a_text_names_only_numbers_of_the_notes_it_lists(shop_config, board):
         problem = check_text(words, [edges])
         assert problem and (f"states a change by {stated}, and no listed note records a change of that size" in problem
                             or "states the number" in problem), words
+    # a sign before the number changes nothing: the word states the direction
+    for words in ("Module edges increased by +20.", "Module edges increased by +38%.", "Module edges fell by -32."):
+        assert check_text(words, [edges]) is not None, words
+    assert check_text("Module edges fell by -38%.", [edges]) is None
     # two notes with a rise and a fall of the same size: the sentence could mean either
     files = Note(kind="drift.item", summary="Files rose from 5 to 17.", subject=[subject("repo", "shop")],
                  valid_from="2025-01-02T00:00:00Z", payload={"measures": {"before": 5, "after": 17, "delta": 12}})
     assert "a rise and a fall of that size" in check_text("Module dependencies increased by 12.", [edges, files])
+    assert "a rise and a fall of that size" in check_text("Module dependencies increased by +12.", [edges, files])
     assert check_text("Module edges went from 32 to 20, and files from 5 to 17.", [edges, files]) is None
     from checky.views import numbers
     assert numbers("1234abc and 45fabcd are hashes, 120Mbps and £15 are not") == [("120", "Mbps"), ("15", "GBP")]
