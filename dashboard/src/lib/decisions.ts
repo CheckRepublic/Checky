@@ -66,6 +66,8 @@ export interface Decision {
   sources: Note[];
   /** Source ids that the export does not hold. */
   missingSources: number;
+  /** Ids of the sources the decision names for its reason. */
+  reasonSourceIds: string[];
   path: string;
   model: string;
 }
@@ -106,6 +108,7 @@ function toDecision(note: Note, index: Map<string, Note>): Decision {
     removedAfter: str(payload.removed_after),
     sources,
     missingSources: sourceIds.length - sources.length,
+    reasonSourceIds: strList(payload.reason_sources),
     path: str(payload.path),
     model: str(payload.model),
   };

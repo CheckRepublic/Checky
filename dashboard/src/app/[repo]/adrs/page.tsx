@@ -14,7 +14,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tiles } from "@/components/Tiles";
 import { VerdictCell } from "@/components/VerdictCell";
 import { ReviewForm } from "@/components/ReviewForm";
-import { AdrTimeline } from "@/components/views/AdrTimeline";
+import { AdrTimeline, DecisionStripFor } from "@/components/views/AdrTimeline";
 import { getManifest, getNoteIndex, getNotes } from "@/lib/board";
 import { CANDIDATE_CAP, loadDecisions, loadRejected, loadRules, ruleTotals, type RuleInfo } from "@/lib/decisions";
 import { driftItems, driftVerdicts, listPairs, type DriftItem, type PairInfo, type Verdict } from "@/lib/drift";
@@ -72,7 +72,7 @@ function movement(first: SnapshotCount, last: SnapshotCount): string {
 
 export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
   const { repo } = await props.params;
-  const [manifest, { decisions }, rejected, rules, pairs, verdicts, index, changepoints] = await Promise.all([
+  const [manifest, { decisions, links }, rejected, rules, pairs, verdicts, index, changepoints] = await Promise.all([
     getManifest(repo),
     loadDecisions(repo),
     loadRejected(repo),
@@ -367,8 +367,10 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
       count: formatInt(decisions.length),
       content: (
         <Panel title={drafts ? "Drafts derived from the history" : "Timeline"} description="Oldest first">
+          {/* one strip for every decision of the page: the lanes are the groups below */}
+          {decisions.length > 1 ? <DecisionStripFor repo={repo} decisions={decisions} links={links} /> : null}
           {line.length > 0 ? (
-            <AdrTimeline repo={repo} notes={line} review={reviewer} linkable={guesses} />
+            <AdrTimeline repo={repo} notes={line} review={reviewer} linkable={guesses} strip={false} />
           ) : (
             <p className="text-[15px] font-medium">No decision is documented, confirmed or backed by a stated reason yet.</p>
           )}
@@ -380,7 +382,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
               <p className="my-2 max-w-[96ch] text-[13px] text-muted-foreground">
                 The history shows that something changed, not why. A reviewer who knows the reason can confirm such a draft and add it.
               </p>
-              <AdrTimeline repo={repo} notes={guesses} review={reviewer} linkable={line} />
+              <AdrTimeline repo={repo} notes={guesses} review={reviewer} linkable={line} strip={false} />
             </details>
           ) : null}
           {rejected.length > 0 ? (
