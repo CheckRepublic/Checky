@@ -55,13 +55,13 @@ SCHEMA: dict[str, Any] = {
 _DASHES = re.compile("\\s*[\u2014\u2013]\\s*")  # em and en dash
 
 
-def clean_line(text: str) -> str:
+def clean_line(text: str, limit: int = MAX_LINE) -> str:
     """The line as Checky says it: one line, no em or en dash (house style), no quotes around it, cut at a word."""
     line = re.sub("(\\d)\\s*[\u2013\u2014]\\s*(\\d)", r"\1 to \2", " ".join(str(text).split()))  # a range of numbers
     line = _DASHES.sub(", ", line).strip().strip('"\u201c\u201d').strip()
     line = re.sub(r",\s*([.!?])", r"\1", line)  # a dash before the end leaves ", ." behind
-    if len(line) > MAX_LINE:
-        head = line[: MAX_LINE - 1]
+    if len(line) > limit:
+        head = line[: limit - 1]
         line = head[: max(head.rfind(" "), 1)].rstrip(" ,;:") + "\u2026"
     return line
 

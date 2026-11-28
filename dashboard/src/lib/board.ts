@@ -279,12 +279,8 @@ async function loadManifest(repo: string): Promise<Manifest | null> {
     rounds: asArray(data.rounds)
       .filter(isRecord)
       .map((round) => ({ id: asString(round.id), source: asString(round.source), started_at: asString(round.started_at), finished_at: asString(round.finished_at) })),
-    levels: asArray(data.levels)
-      .filter(isRecord)
-      .map((level) => ({ level: asNumber(level.level), name: asString(level.name) })),
-    sources: asArray(data.sources)
-      .filter(isRecord)
-      .map((source) => ({ name: asString(source.name), thinkers: asArray(source.thinkers).filter((id): id is string => typeof id === "string") })),
+    levels: parseCatalogue(data).levels,
+    sources: parseCatalogue(data).sources,
     backups: asArray(data.backups)
       .filter(isRecord)
       .map((item) => ({ id: asString(item.id), set_aside_at: asString(item.set_aside_at) })),
@@ -340,6 +336,19 @@ function headSource(value: unknown): Manifest["head_source"] {
     bytes: asNumber(value.bytes),
     tokens_estimate: asNumber(value.tokens_estimate),
     languages,
+  };
+}
+
+/** The catalogue as the export or `checky catalog --pipeline` states it: thinkers, levels, first inputs. */
+export function parseCatalogue(data: Record<string, unknown>): Pick<Manifest, "levels" | "sources"> & { thinkers: NonNullable<Manifest["thinkers"]> } {
+  return {
+    thinkers: catalogThinkers(asArray(data.thinkers)),
+    levels: asArray(data.levels)
+      .filter(isRecord)
+      .map((level) => ({ level: asNumber(level.level), name: asString(level.name) })),
+    sources: asArray(data.sources)
+      .filter(isRecord)
+      .map((source) => ({ name: asString(source.name), thinkers: asArray(source.thinkers).filter((id): id is string => typeof id === "string") })),
   };
 }
 

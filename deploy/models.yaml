@@ -17,6 +17,7 @@ claude_models:
   answer.agent: claude-opus-5-5
   briefing.today: claude-opus-5-5  # weighs and connects the facts of the day for one role: docs/adr/0253
   box.explain: claude-haiku-5-5    # one line about a box while the reader waits: docs/adr/0305
+  chat.quick: claude-haiku-5-5     # the chat answers from the page when the full answer fails: docs/adr/0310
 
 # The effort per thinker. A line here wins over the effort a thinker names in its own call. Without a line
 # the thinker keeps its own effort, else CHECKY_CLAUDE_EFFORT, else the effort of the model. At xhigh and max
@@ -26,6 +27,7 @@ claude_efforts:
   topic.cluster: xhigh
   answer.agent: low   # a person waits for this answer: 7 s instead of 17 to 25 s on Artemis (docs/adr/0260)
   box.explain: low    # a person waits for this line: docs/adr/0305
+  chat.quick: low     # a person waits, and the full answer has failed already: docs/adr/0310
 
 cache_read_factor: 0.1    # cached input tokens cost this share of the input price
 cache_write_factor: 1.25   # tokens written to the cache cost this multiple of the input price

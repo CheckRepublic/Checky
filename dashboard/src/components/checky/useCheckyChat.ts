@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { askChecky, openAnswer, type CheckyReply } from "@/app/[repo]/ask/checkyActions";
-import { LINES, MARK_MODEL, THINK_STEP_MS } from "@/lib/checkyLines";
+import { askChecky, openAnswer, type BoardReply, type CheckyReply } from "@/app/[repo]/ask/checkyActions";
+import { LINES, MARK_MODEL, MARK_QUICK, THINK_STEP_MS } from "@/lib/checkyLines";
 import { boxText, pageContext } from "@/lib/checkyPage";
 import type { Persona } from "@/lib/persona";
 
@@ -18,8 +18,12 @@ export interface ChatMessage {
   error?: boolean;
   /** The box a question was about, or the box Checky explained. */
   about?: string;
-  /** How Checky knows what he says (MARK_BOARD or MARK_MODEL). */
+  /** How Checky knows what he says (MARK_BOARD, MARK_MODEL or MARK_QUICK). */
   mark?: string;
+  /** A quick answer or the line that none came (docs/adr/0310): the question, for "Try the full answer". */
+  retry?: string;
+  /** With `retry`: no answer came at all, so the chip asks again rather than for the full answer. */
+  sorry?: boolean;
 }
 
 /** The box the next question is about: Checky was dropped on it. */
@@ -30,7 +34,8 @@ export interface ChatAbout {
   element: HTMLElement;
 }
 
-export type AnswerReply = Extract<CheckyReply, { ok: true }>;
+/** A full answer with its view. A quick answer has no view and no board (docs/adr/0310). */
+export type AnswerReply = Exclude<Extract<CheckyReply, { ok: true }>, { quick: true }>;
 
 export interface ChatBoard {
   open: boolean;
@@ -46,6 +51,20 @@ const CLOSED: ChatBoard = { open: false, answerId: null, title: "", href: null, 
 const LOST = "I lost the line to the server. Look at All questions before you ask again.";
 
 const storageKey = (repo: string) => `checky:chat:${repo}`;
+
+/** Turns of the chat the quick answer reads, and their length on the server (lib/quickAnswer.ts). */
+const HISTORY_TURNS = 6;
+const HISTORY_LENGTH = 2000;
+
+/** The last turns of the chat as text, oldest first, for the quick answer. Errors are left out. */
+export function chatHistory(messages: readonly ChatMessage[]): string {
+  const text = messages
+    .filter((message) => !message.error && message.text.trim())
+    .slice(-HISTORY_TURNS)
+    .map((message) => `${message.from === "you" ? "User" : "Checky"}: ${message.text.replace(/\s+/g, " ").trim()}`)
+    .join("\n");
+  return text.length > HISTORY_LENGTH ? text.slice(text.length - HISTORY_LENGTH) : text;
+}
 
 function load(repo: string): ChatMessage[] {
   try {
@@ -133,13 +152,16 @@ export function useCheckyChat(repo: string | null, persona: Persona) {
     }
     running.current = false;
     setRun(null);
-    if (reply.ok) {
+    if (!reply.ok) {
+      append(to, [{ from: "checky", text: reply.error, error: true }]);
+    } else if (reply.quick) {
+      // No board and no "Show the board": the reply is all there is. A chip asks the full way again.
+      append(to, [{ from: "checky", text: reply.reply, mark: reply.sorry ? undefined : MARK_QUICK, retry: question, sorry: reply.sorry || undefined }]);
+    } else {
       keep(reply);
       append(to, [{ from: "checky", text: reply.reply, answerId: reply.answerId, title: reply.title, mark: MARK_MODEL }]);
       // The board belongs to the repository on screen. A late answer of another one waits in its chat.
       if (current.current === to) showOnBoard(reply);
-    } else {
-      append(to, [{ from: "checky", text: reply.error, error: true }]);
     }
     return reply;
   };
@@ -152,7 +174,8 @@ export function useCheckyChat(repo: string | null, persona: Persona) {
     const element = about?.element.isConnected ? about.element : null;
     const box = about ? { title: about.title, context: element ? boxText(element) : about.context, page: about.page } : undefined;
     const page = pageContext(element);
-    return answer((to) => askChecky(to, { question, persona, box, page }), question, about?.title);
+    const history = chatHistory(messages);
+    return answer((to) => askChecky(to, { question, persona, box, page, history }), question, about?.title);
   };
 
   /** A saved question: its stored answer, without the model. */
@@ -171,7 +194,7 @@ export function useCheckyChat(repo: string | null, persona: Persona) {
     if (repo === null) return;
     const to = repo;
     setBoard({ open: true, answerId, title, href: null, loading: true });
-    let reply: CheckyReply;
+    let reply: BoardReply;
     try {
       reply = await openAnswer(to, answerId, persona);
     } catch {
