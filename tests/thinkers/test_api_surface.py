@@ -32,7 +32,8 @@ class OrderRoutes {
 @RequestMapping(path = "/system", method = RequestMethod.GET)
 class SystemRoutes {
     @RequestMapping("/status") void status() {}
-    @RequestMapping(path = "/override", method = RequestMethod.PATCH) void override() {}
+    @RequestMapping(path = "/override", method = {RequestMethod.PATCH, RequestMethod.HEAD}) void override() {}
+    @PatchMapping("/shortcut") void shortcut() {}
 }
 
 class ExtraPaths {
@@ -96,13 +97,17 @@ paths:
     new, = board.notes("api.surface", frames=[frames["head"]])
     rows = board.attachment(old)["endpoints"]
     assert {e["path"] for e in rows if not e.get("unresolved_path")} == {
-        "/orders", "/reports/today", "/shipping/status", "/history", "/cache", "/exact/", "/system/status", "/system/override"}
+        "/orders", "/reports/today", "/shipping/status", "/history", "/cache", "/exact/", "/system/status", "/system/override", "/system/shortcut"}
+    assert {e["method"] for e in rows if e["path"] == "/system/override"} == {"GET", "PATCH", "HEAD"}
+    assert {e["method"] for e in rows if e["path"] == "/system/shortcut"} == {"GET", "PATCH"}
     items = api_items(board, Side(api=old), Side(api=new), "Between t0 and head")
     by_title = {i["title"]: i for i in items}
     assert set(by_title) == {
         "Endpoint path not resolved", "Endpoint removed: GET /reports/today", "New endpoint: GET /sales/today",
         "New endpoint: POST /updates", "New endpoint: GET /imported",
         "Endpoint removed: GET /system/status", "New endpoint: POST /system/status",
+        "Endpoint removed: GET /system/override", "New endpoint: POST /system/override",
+        "Endpoint removed: GET /system/shortcut", "New endpoint: POST /system/shortcut",
     }
     unknown = by_title["Endpoint path not resolved"]
     assert unknown["type"] == "api_path_unresolved"
