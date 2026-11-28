@@ -8,7 +8,7 @@
 # A changed line makes that thinker ask again, the others keep their answers (docs/models.md).
 claude_models:
   default: claude-haiku-5-5
-  judge.finding: claude-haiku-5-5
+  judge.finding: claude-sonnet-5-5   # the text a reader sees first: measured on Artemis, docs/adr/0196
   adr.retro: claude-haiku-5-5
   topic.cluster: claude-haiku-5-5
   answer.agent: claude-haiku-5-5
