@@ -35,9 +35,8 @@ export async function TopBar({ repo }: { repo?: string }) {
         <AppLink href="/" title="All repositories" className={cn("-ml-1 shrink-0 rounded-md p-1 text-brand-foreground hover:text-brand-foreground", brandFocus)}>
           <Logo title="Checky, all repositories" className="h-5 min-[375px]:h-6 min-[420px]:h-7 sm:h-9 lg:h-11" />
         </AppLink>
-        {/* Checky's seat: the companion draws him here, next to the logo (components/checky, docs/adr/0289).
-            Below 420px the logo and the gaps get a little smaller, so the seat fits beside the icon items.
-            There is no Ask field: to ask, one clicks Checky (docs/adr/0291). */}
+        {/* Checky's seat on a page without a place of its own: the companion draws him here, next to the logo
+            (components/checky, docs/adr/0303). There is no Ask field: to ask, one clicks Checky (docs/adr/0291). */}
         <span data-checky-home="" aria-hidden="true" className="sm:-ml-2 lg:-ml-5" />
 
         <div className="min-w-0 flex-1" />
