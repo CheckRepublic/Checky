@@ -20,6 +20,7 @@ import { ThinkerChip } from "@/components/ThinkerChip";
 import { TraceChain } from "@/components/TraceChain";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { getAttachment, getManifest, getNote, getNoteIndex, getRelations, traceChain, traceDependents } from "@/lib/board";
+import { pullRequestUrl } from "@/lib/drift";
 import { formatConfidence, formatDateTime, formatInt, githubUrl, lineRange, shortCommit, thinkerTypes } from "@/lib/format";
 import { RELATION_LABEL } from "@/lib/levels";
 import { mapHref, moduleHref } from "@/lib/links";
@@ -92,6 +93,8 @@ export default async function NotePage(props: Props) {
   const types = thinkerTypes(manifest);
   const github = manifest?.github;
   const sourceUrl = githubUrl(github, note.locator);
+  // A change and its review name the pull request by number only; the link is built as on the drift page.
+  const pullUrl = note.kind === "change" || note.kind === "change.review" ? pullRequestUrl(github, note) : null;
   const payload = note.payload;
 
   const others: OtherRelation[] = [
@@ -406,6 +409,17 @@ export default async function NotePage(props: Props) {
                 {note.kind} v{note.schema_version}
               </span>
             </Fact>
+            {pullUrl ? (
+              <Fact label="Pull request">
+                <span className="flex flex-col items-start gap-0.5">
+                  <span className="font-mono text-xs">#{String(payload.pr_number)}</span>
+                  {typeof payload.title === "string" && payload.title ? <span className="text-[13px] [overflow-wrap:anywhere]">{payload.title}</span> : null}
+                  <a href={pullUrl} target="_blank" rel="noreferrer" className="text-[13px] no-underline hover:underline">
+                    Open on GitHub
+                  </a>
+                </span>
+              </Fact>
+            ) : null}
             {note.locator ? (
               <Fact label="Source">
                 <span className="flex flex-col items-start gap-0.5">

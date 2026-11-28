@@ -3,6 +3,7 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 
 import { nearestSnap, type SnapPoint } from "@/lib/checkyGuide";
 
+import { BOX_SELECTOR } from "./stage";
 import type { CheckyApi } from "./types";
 
 export interface CheckyDrag {
@@ -14,11 +15,10 @@ export interface CheckyDrag {
 
 /** Pixels between pointer down and a move that turn a click into a drag. */
 const DRAG_AFTER = 6;
-/** How near a drop must be to a place to land on it. */
+/** How near a drop must be to his seat to land in it. */
 const SNAP_WITHIN = 140;
-// The dock of the companion. A drag never runs at phone width, where the dock is smaller.
-const DOCK_SIZE = 64;
-const DOCK_GAP = 20;
+/** The corner seat of the stage, while the bar with his seat is scrolled away. */
+const CORNER = { x: 8, y: 8, size: 48 };
 
 function clamp(value: number, max: number): number {
   return Math.max(0, Math.min(value, max));
@@ -28,41 +28,29 @@ function prevent(event: Event): void {
   event.preventDefault();
 }
 
-/** The box of an element in window coordinates, or null when it takes no room or is hidden. */
-function shownBox(element: HTMLElement): DOMRect | null {
-  const box = element.getBoundingClientRect();
-  if (box.width === 0 || box.height === 0 || getComputedStyle(element).visibility === "hidden") return null;
-  return box;
+/**
+ * The box under his centre: the topmost element there that is not Checky himself (his figure and his
+ * bubble), and the nearest box around it. The spotlight takes no pointer events, so it is not found.
+ */
+function boxAt(x: number, y: number): HTMLElement | null {
+  const under = document.elementsFromPoint(x, y).find((element) => !element.closest(".checky-figure"));
+  return under?.closest<HTMLElement>(BOX_SELECTOR) ?? null;
+}
+
+/** His seat as a point to snap to: its centre, or the corner seat while the bar is out of view. */
+function seatPoint(api: CheckyApi): SnapPoint<() => void> {
+  const seat = Array.from(document.querySelectorAll<HTMLElement>("[data-checky-home]")).find((element) => element.getClientRects().length > 0);
+  const box = seat?.getBoundingClientRect();
+  const item = () => api.park("home");
+  if (box && box.bottom > 0 && box.top + box.height / 2 > 0) return { x: box.left + box.width / 2, y: box.top + box.height / 2, item };
+  return { x: CORNER.x + CORNER.size / 2, y: CORNER.y + CORNER.size / 2, item };
 }
 
 /**
- * The places a drop can land on. Each point is where the centre of Checky (width x height) would be,
- * and its item puts him there. A point outside the window is no place: he would land out of sight.
+ * Dragging Checky: pick up after 6 px, follow the pointer, land on the drop. Dropped on a box he stands in
+ * its corner and the onDrop listeners hear of it; else he snaps to his seat when near, or stays where he
+ * is. The drag ends only his walk: the bubble, a tour and the spotlight go on.
  */
-function snapPoints(api: CheckyApi, checky: HTMLElement, width: number, height: number): SnapPoint<() => void>[] {
-  const root = document.documentElement;
-  const points: SnapPoint<() => void>[] = [];
-  const add = (x: number, y: number, item: () => void) => {
-    if (x >= 0 && x <= root.clientWidth && y >= 0 && y <= root.clientHeight) points.push({ x, y, item });
-  };
-  // His own overlay is the child of <body> he lives in. A card in it (his bubble) is no place.
-  let overlay: HTMLElement = checky;
-  while (overlay.parentElement && overlay.parentElement !== document.body) overlay = overlay.parentElement;
-  const own = (element: HTMLElement) => overlay.parentElement === document.body && overlay.contains(element);
-
-  document.querySelectorAll<HTMLElement>("[data-checky-perch]").forEach((perch) => {
-    const box = own(perch) ? null : shownBox(perch);
-    if (box) add(box.left + box.width / 2, box.top + box.height / 2, () => api.park(perch));
-  });
-  document.querySelectorAll<HTMLElement>('[data-slot="card"], [data-checky-target]').forEach((card) => {
-    const box = own(card) ? null : shownBox(card);
-    if (box) add(box.right - width / 2, box.top + height / 2, () => api.park(card, { corner: true }));
-  });
-  add(root.clientWidth - DOCK_GAP - DOCK_SIZE / 2, root.clientHeight - DOCK_GAP - DOCK_SIZE / 2, () => api.park("dock"));
-  return points;
-}
-
-/** Dragging Checky to another place: pick up after 6 px, follow the pointer, snap and land on the drop. */
 export function useCheckyDrag(api: CheckyApi): CheckyDrag {
   const dragged = useRef(false);
   // The gesture between pointer down and pointer up: `stop` only removes its listeners, `drop` also lands him.
@@ -82,8 +70,8 @@ export function useCheckyDrag(api: CheckyApi): CheckyDrag {
     (event: ReactPointerEvent<HTMLElement>) => {
       if (event.button !== 0 || event.pointerType === "touch") return;
       if (event.pointerType !== "mouse" && !window.matchMedia("(pointer: fine)").matches) return;
-      // A walk or a press moves him already.
-      if (api.still() || api.busy()) return;
+      // A press holds the click of the user (a lead); a plain walk may be interrupted.
+      if (api.still() || api.pressing()) return;
       const checky = api.element() ?? event.currentTarget;
       const start = checky.getBoundingClientRect();
       if (start.width === 0 || start.height === 0) return;
@@ -153,16 +141,20 @@ export function useCheckyDrag(api: CheckyApi): CheckyDrag {
         const at = corner();
         api.effect(null);
         api.hold(null);
-        const snap = nearestSnap(
-          at.x + at.width / 2,
-          at.y + at.height / 2,
-          snapPoints(api, checky, at.width, at.height),
-          SNAP_WITHIN,
-        );
-        if (snap) snap.item();
-        else api.park({ x: at.x, y: at.y });
+        const box = boxAt(at.x + at.width / 2, at.y + at.height / 2);
+        if (box) api.park(box, { corner: true });
+        else {
+          const snap = nearestSnap(at.x + at.width / 2, at.y + at.height / 2, [seatPoint(api)], SNAP_WITHIN);
+          if (snap) snap.item();
+          else api.park({ x: at.x, y: at.y });
+        }
         api.effect("squash");
-        api.sayMoment("putDown");
+        // On a box the listener explains it, so his "put down" line would only be overwritten. In an
+        // open bubble (a chat, a tour stop) the line would replace what the user reads there.
+        const quiet = api.bubbleOpen();
+        if (!box && !quiet) api.sayMoment("putDown");
+        const heard = api.dropped(box);
+        if (box && !heard && !quiet) api.sayMoment("putDown");
         waitForClick();
       };
 
@@ -183,9 +175,8 @@ export function useCheckyDrag(api: CheckyApi): CheckyDrag {
           } catch {
             // the window listeners still follow the pointer
           }
-          api.closeBubble();
           api.effect("wiggle");
-          api.sayMoment("pickedUp");
+          if (!api.bubbleOpen()) api.sayMoment("pickedUp");
         }
         if (frame) return;
         frame = requestAnimationFrame(() => {

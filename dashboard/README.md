@@ -11,8 +11,8 @@ pnpm lint && pnpm typecheck
 ```
 
 - `CHECKY_RESULTS_DIR` sets the folder with `index.json` (default `../results`).
-- The ask server action accepts one running question per repository. `CHECKY_ASK_MIN_INTERVAL_MS` sets the minimum time between starts in the same server process (default 3000 ms). Set it to 0 to allow an immediate retry once the previous ask finishes.
-- Navigation: `src/lib/nav.ts` defines the header links. The entry marked `search` becomes the Ask field, the others chips in the second row. Data access: `src/lib/board.ts`.
+- The ask server action accepts up to four running questions per repository; a fifth one gets a message to try again. Each one runs in a command of its own and none waits for another one or for the analysis ([ADR 0290](../docs/adr/0290-a-question-never-waits-for-the-analysis.md)). `CHECKY_ASK_MIN_INTERVAL_MS` sets a minimum time between two starts for the same repository in the same server process (default 0: no minimum).
+- Navigation: `src/lib/nav.ts` defines the header links. The entry marked `search` (Ask) gets no chip: one asks Checky, and his chip "All questions" opens the page. The others are chips in the second row. Data access: `src/lib/board.ts`.
 - Styling: Tailwind v4 and shadcn/ui. The components are in `src/components/ui`; add one with `pnpm dlx shadcn@latest add <name>`. The tokens are CSS variables in `src/app/globals.css`, used as Tailwind colours (`bg-card`, `text-muted-foreground`). Light and dark theme, switched in the header (`next-themes`). Fonts are Inter and IBM Plex Mono from `src/fonts`.
 - Colour rule: blue is for interactive things only (links, buttons, focus). The author of a note is grey for deterministic, amber for LLM, dashed slate for the decision model. Data marks (bars, sparklines, score badges) are navy, `chart-1`.
 - View specs: `src/components/views/ViewRenderer.tsx` renders them with the components in `registry.ts`. The query of a block: `src/lib/viewQuery.ts`. It returns the same notes in the same order as `run_query` in `src/checky/views.py` (the contract is `docs/views.md`). A component may draw fewer notes than the query returns and then says so.
@@ -34,9 +34,10 @@ pnpm lint && pnpm typecheck
 | `/<repo>/findings` | The ranked findings of a snapshot: every finding as a dot on the score axis, then the chosen slice as cards, 50 per page, and what changed against the earlier snapshot of the comparison. A dot opens its finding, and a drag across the chart picks a score range. Search params: `snapshot`, `band` (`medium`, `high` or `very-high`: that band and above), `score` (`0.20..0.45`, both ends included; it replaces `band`), `detector`, `category`, `module`, `new` (`1`: only findings new since the earlier snapshot), `page`. |
 | `/<repo>/findings/<id>` | One finding from the statement down to the lines of code. `<id>` is the id of the ranked note or of the candidate. |
 | `/<repo>/drift` | What differs between two snapshots: a ribbon over all snapshots with two handles to pick the period, the largest differences as before and after, whether they were planned, then the module graph with the changes, all items by type, the API surface and the repo metrics at every snapshot with the changepoints. Search params: `pair` (the label of an exported pair, or `<from>..<to>` with two snapshot labels: without an exported pair for them the steps in between are added up), `graph` (`changes` or `all`), `show` (id of the group that lists all its items: `better`, `worse`, `usages`, `removed`, `weights`, `targets`, `cycles`, `metrics`, `hotspots`, `api` for all modules of the endpoint table), `api` (module whose endpoints are listed). |
-| `/<repo>/adrs` | Decisions on a time line (documented, confirmed by a human, or drafts with a stated reason), guesses and rejected drafts folded below, a form for a verdict on every derived decision, the rules with their violations per key snapshot, and drift against decisions. |
+| `/<repo>/adrs` | Three figures (rule violations at head, rules kept, drafts to review), the history: a time line and one row per decision that opens to its sources, why and consequences, with a button to its page ("Review" for a draft when the viewer may review); restated and rejected drafts folded below, search and sort above 8 decisions. Then the rules, one row each with a bar per snapshot, and drift against decisions when there is some (`docs/adr/0292`). |
+| `/<repo>/adrs/<id>` | One decision: what was decided, what it was written from, why and what follows, and beside it the review form for a draft, then the previous and the next draft. |
 | `/<repo>/ask` | A question field that runs `checky ask`, the answer as a view, and the saved and earlier questions. Search params: `answer` (id of an answer note). |
-| `/<repo>/bonus` | The time before and after the cutoff date, and changes with and without a visible AI marker, from the `cohort.report` note of the pair that spans the cutoff. |
+| `/<repo>/bonus` | The time before and after the cutoff date, changes with and without a visible AI marker, and the review of merged pull requests per quarter with thinly reviewed changes against the rest (no marker needed), from the `cohort.report` note of the pair that spans the cutoff. Without review data in the export the review section says how to fetch it. |
 | `/<repo>/topics` | The topics with their member notes. |
 | `/api/<repo>/stamp` | When the export was written (`generated_at` of the manifest), as JSON. An open page asks every 30 seconds and loads its data again after a change. |
 | `/api/<repo>/checky?persona=` | What the bubble of the companion offers, as JSON and read-only: whether this login may ask, whether the start page shows a briefing, the finding the briefing names first, up to three saved questions with the ids of their answers, and the stops of the tour. Status 404: unknown repository. |
@@ -55,13 +56,13 @@ The building blocks are in `src/components/views/`: `ModuleMap`, `GraphFocus`, `
 - `data-checky-target="<name>"`: a target. He stands inside its top right corner.
 - `data-checky-say` on a target: the line he says there.
 - `data-checky-nav="<id>"`: marks a navigation chip, so he finds it. `MainNav` sets it.
-- `data-checky-ask`: marks the Ask field of the top bar. A click on it opens his bubble. `AskPill` sets it.
+- `data-checky-home`: his seat next to the logo in the top bar. There is no Ask field: a click on Checky opens his chat.
 
 The companion sets `data-checky="on"` on `<html>` while it runs, `data-checky-extra` on a place that is not his home, and `data-checky-pressed` on a control while he presses it. How he leads and asks: [ADR 0262](../docs/adr/0262-checky-leads-by-pressing-the-real-controls-and-a-question-to-him-runs-the-existing-ask-action.md). A new line is a variant in `src/lib/checkyLines.ts`, and it states no fact about the code ([ADR 0263](../docs/adr/0263-checky-speaks-in-character-lines-and-fact-lines-and-at-most-once-per-page-unasked.md)).
 
 ## Ask
 
-The ask page starts the Python command on the machine of the server. The command writes the question to the board, runs `answer.agent`, writes the export again and prints one JSON object. The page shows the answer from that output, and after a reload from the export.
+The ask page starts the Python command on the machine of the server. The command writes the question to the board, runs `answer.agent` for it, writes the export again and prints one JSON object. While another command holds the board (a round of the watcher, a run, a review, or another question that writes the export), the command does not wait and skips the export; a later export holds the answer, and the next round of the watcher writes one. The page shows the answer from that output, and after a reload from the export once an export holds it.
 
 The command gets the environment of the server. Set these variables where you start the dashboard:
 

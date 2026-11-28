@@ -18,9 +18,13 @@ import { ToneBadge } from "@/components/views/ToneBadge";
 import { fieldLabel } from "@/components/views/values";
 import { detectorCap, getManifest, getNotes } from "@/lib/board";
 import { driftCounts, driftItems, listPairs, shownCount, type DriftItem } from "@/lib/drift";
-import { formatDate, formatInt, githubUrl } from "@/lib/format";
+import { getFindingIndex } from "@/lib/findings";
+import { formatDate, formatInt, githubUrl, headSnapshot } from "@/lib/format";
+import { readReview } from "@/lib/reviewDepth";
 import { cn } from "@/lib/utils";
 import { num, rec, str, strList, type Dict } from "@/lib/payload";
+
+import { coverageLine, coverageText, reworkHeadline, ReviewTrend, ruleText, thinShareTile } from "./Review";
 
 export const metadata: Metadata = { title: "Before and after the cutoff" };
 
@@ -92,6 +96,133 @@ function change(before: number | null, after: number | null): string {
 }
 
 const plural = (count: number, one: string, many: string) => `${formatInt(count)} ${count === 1 ? one : many}`;
+
+/** A group of changes after the cutoff, as cohort.ai writes it, with how the page names it. */
+interface CohortGroup {
+  id: string;
+  /** Over the size of the group. */
+  title: string;
+  /** Over its column of the table. */
+  header: string;
+  group: Dict;
+  /** What `share` is a share of, after the percentage: "of those after the cutoff". */
+  shareOf: string;
+  /** What the group counts, after its size: "changes" or "merged pull requests". */
+  unit?: string;
+}
+
+const COHORT_KNOWN = new Set(["n", "share", "base", "first_change", "last_change", "rework_eligible", ...COHORT_MEASURES.map((measure) => measure.key)]);
+
+/** The measures of some groups: the known ones first, then any other number under its field name. */
+function cohortMeasures(groups: readonly CohortGroup[]): CohortMeasure[] {
+  return [
+    ...COHORT_MEASURES,
+    ...[...new Set(groups.flatMap((entry) => Object.keys(entry.group)))]
+      .filter((key) => !COHORT_KNOWN.has(key))
+      .sort()
+      .map((key) => ({ key, label: fieldLabel(key), hint: isShare(key) ? "share of the group" : "", share: isShare(key) })),
+  ].filter((measure) => measure.key === "rework_share" || groups.some((entry) => num(entry.group[measure.key]) !== null));
+}
+
+/** One number of a group, with the size of the group next to it. */
+function cohortCell(group: Dict, measure: CohortMeasure, noun: Noun): ReactNode {
+  const value = num(group[measure.key]);
+  const rework = measure.key === "rework_share";
+  const n = num(rework ? group.rework_eligible : group.n);
+  if (value === null && !rework) return <span className="text-faint">not measured</span>;
+  let size = rework ? "eligible count not stated" : "group size not stated";
+  if (n !== null) {
+    const groupSize = `${formatInt(n)} ${rework ? `eligible ${noun.plural}` : noun.plural}`;
+    if (value === null) size = groupSize;
+    else if (measure.share) size = `${formatInt(Math.round(value * n))} of ${groupSize}`;
+    else size = `of ${groupSize}`;
+  }
+  return (
+    <span className="inline-flex flex-col items-end gap-px">
+      {value === null ? (
+        <span className="text-faint">not measured</span>
+      ) : (
+        <span className="font-semibold">{rework ? `${(value * 100).toFixed(1)}%` : measure.share ? percent(value) : show(value)}</span>
+      )}
+      <span className="font-sans text-xs whitespace-normal text-faint">{size}</span>
+    </span>
+  );
+}
+
+function cohortColumns(groups: readonly CohortGroup[], noun: Noun): Column<CohortMeasure>[] {
+  return [
+    {
+      id: "measure",
+      header: "Measure",
+      cell: (measure) => (
+        <span className="flex flex-col gap-0.5">
+          <span>{measure.label}</span>
+          {measure.hint ? <span className="text-xs text-faint">{measure.hint}</span> : null}
+        </span>
+      ),
+    },
+    ...groups.map((entry): Column<CohortMeasure> => ({ id: entry.id, header: entry.header, numeric: true, cell: (measure) => cohortCell(entry.group, measure, noun) })),
+  ];
+}
+
+function CohortHead({ title, group, shareOf, unit = "changes" }: CohortGroup) {
+  const n = num(group.n);
+  const share = num(group.share);
+  const first = formatDate(str(group.first_change));
+  const last = formatDate(str(group.last_change));
+  return (
+    <div className="flex flex-col gap-0.5 px-5 py-4 not-first:border-t sm:not-first:border-t-0 sm:not-first:border-l">
+      <span className="text-[13px] text-muted-foreground">{title}</span>
+      <span className="text-[22px] leading-tight font-semibold tabular-nums">{n !== null ? formatInt(n) : "?"}</span>
+      <span className="text-xs text-muted-foreground">
+        {unit}
+        {share !== null ? `, ${percent(share)} ${shareOf}` : ""}
+      </span>
+      {first && last ? <span className="text-xs text-faint">{first === last ? first : `${first} to ${last}`}</span> : null}
+      {n !== null && n < SMALL_GROUP ? (
+        <ToneBadge tone="warn" className="mt-1 text-xs">
+          small group
+        </ToneBadge>
+      ) : null}
+    </div>
+  );
+}
+
+/** What the groups of a panel are made of: the measures name it in their labels and under each value. */
+interface Noun {
+  singular: string;
+  plural: string;
+}
+
+const CHANGES: Noun = { singular: "change", plural: "changes" };
+const PULL_REQUESTS: Noun = { singular: "pull request", plural: "pull requests" };
+
+/** The measure labels of COHORT_MEASURES, said of another noun than "change". */
+function measuresOf(measures: readonly CohortMeasure[], noun: Noun): CohortMeasure[] {
+  if (noun === CHANGES) return [...measures];
+  const capital = noun.plural.charAt(0).toUpperCase() + noun.plural.slice(1);
+  return measures.map((measure) => ({
+    ...measure,
+    label: measure.label.replace(/^Changes\b/, capital).replace(/\bper change$/, `per ${noun.singular}`),
+    hint: measure.hint.replace(/\bthe changes\b/, `the ${noun.plural}`),
+  }));
+}
+
+/** The sizes of some groups side by side, then their measures as a table. `lead` comes first, `children` after the sizes. */
+function Cohorts({ groups, noun = CHANGES, lead, children }: { groups: readonly CohortGroup[]; noun?: Noun; lead?: ReactNode; children?: ReactNode }) {
+  return (
+    <>
+      {lead}
+      <div className={cn("grid border-b", groups.length === 3 ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-1 sm:grid-cols-2")}>
+        {groups.map((entry) => (
+          <CohortHead key={entry.id} {...entry} />
+        ))}
+      </div>
+      {children}
+      <DataTable columns={cohortColumns(groups, noun)} rows={measuresOf(cohortMeasures(groups), noun)} rowKey={(measure) => measure.key} empty="The report holds no group measures." />
+    </>
+  );
+}
 
 interface PeriodRow {
   id: string;
@@ -309,74 +440,38 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
     },
   ];
 
-  /** One number of a group, with the size of the group next to it. */
-  const known = new Set(["n", "share", "first_change", "last_change", "rework_eligible", ...COHORT_MEASURES.map((measure) => measure.key)]);
-  const cohortMeasures: CohortMeasure[] = [
-    ...COHORT_MEASURES,
-    ...[...new Set([...Object.keys(marked), ...Object.keys(unmarked), ...Object.keys(samePeriod)])]
-      .filter((key) => !known.has(key))
-      .sort()
-      .map((key) => ({ key, label: fieldLabel(key), hint: isShare(key) ? "share of the group" : "", share: isShare(key) })),
-  ].filter((measure) => measure.key === "rework_share" || [marked, unmarked, samePeriod].some((group) => num(group[measure.key]) !== null));
-  const cohortCell = (group: Dict, measure: CohortMeasure): ReactNode => {
-    const value = num(group[measure.key]);
-    const rework = measure.key === "rework_share";
-    const n = num(rework ? group.rework_eligible : group.n);
-    if (value === null && !rework) return <span className="text-faint">not measured</span>;
-    let size = rework ? "eligible count not stated" : "group size not stated";
-    if (n !== null) {
-      const groupSize = `${formatInt(n)} ${rework ? "eligible changes" : "changes"}`;
-      if (value === null) size = groupSize;
-      else if (measure.share) size = `${formatInt(Math.round(value * n))} of ${groupSize}`;
-      else size = `of ${groupSize}`;
-    }
-    return (
-      <span className="inline-flex flex-col items-end gap-px">
-        {value === null ? (
-          <span className="text-faint">not measured</span>
-        ) : (
-          <span className="font-semibold">{rework ? `${(value * 100).toFixed(1)}%` : measure.share ? percent(value) : show(value)}</span>
-        )}
-        <span className="font-sans text-xs whitespace-normal text-faint">{size}</span>
-      </span>
-    );
-  };
-  const cohortColumns: Column<CohortMeasure>[] = [
-    {
-      id: "measure",
-      header: "Measure",
-      cell: (measure) => (
-        <span className="flex flex-col gap-0.5">
-          <span>{measure.label}</span>
-          {measure.hint ? <span className="text-xs text-faint">{measure.hint}</span> : null}
-        </span>
-      ),
-    },
-    { id: "marked", header: "With a visible AI marker", numeric: true, cell: (measure) => cohortCell(marked, measure) },
-    { id: "unmarked", header: "Without a visible marker", numeric: true, cell: (measure) => cohortCell(unmarked, measure) },
+  const markerGroups: CohortGroup[] = [
+    { id: "marked", title: "With a visible AI marker", header: "With a visible AI marker", group: marked, shareOf: "of those after the cutoff" },
+    { id: "unmarked", title: "Without a visible marker", header: "Without a visible marker", group: unmarked, shareOf: "of those after the cutoff" },
+    ...(hasSamePeriod
+      ? [{ id: "same-period", title: "Without a marker, same period", header: "Without a visible marker (same period)", group: samePeriod, shareOf: "of those after the cutoff" }]
+      : []),
   ];
-  if (hasSamePeriod) {
-    cohortColumns.push({ id: "same-period", header: "Without a visible marker (same period)", numeric: true, cell: (measure) => cohortCell(samePeriod, measure) });
-  }
-  const cohortHead = (title: string, group: Dict) => {
-    const n = num(group.n);
-    const share = num(group.share);
-    const first = formatDate(str(group.first_change));
-    const last = formatDate(str(group.last_change));
-    return (
-      <div className="flex flex-col gap-0.5 px-5 py-4 not-first:border-l">
-        <span className="text-[13px] text-muted-foreground">{title}</span>
-        <span className="text-[22px] leading-tight font-semibold tabular-nums">{n !== null ? formatInt(n) : "?"}</span>
-        <span className="text-xs text-muted-foreground">changes{share !== null ? `, ${percent(share)} of those after the cutoff` : ""}</span>
-        {first && last ? <span className="text-xs text-faint">{first === last ? first : `${first} to ${last}`}</span> : null}
-        {n !== null && n < SMALL_GROUP ? (
-          <ToneBadge tone="warn" className="mt-1 text-xs">
-            small group
-          </ToneBadge>
-        ) : null}
-      </div>
-    );
+
+  const review = readReview(payload);
+  const thinGroup = rec(rec(payload.cohorts).thin_review);
+  const reviewedGroup = rec(rec(payload.cohorts).reviewed);
+  const hasReviewGroups = review !== null && (num(thinGroup.n) !== null || num(reviewedGroup.n) !== null);
+  // Every change in these groups has a change.review note, which review.depth writes only for a merged pull request.
+  const withRecord = (group: Dict) => {
+    const base = num(group.base);
+    return base !== null ? `of the ${formatInt(base)} with a review record (bots left out)` : "of those with a review record (bots left out)";
   };
+  const reviewGroups: CohortGroup[] = [
+    { id: "thin", title: "Thinly reviewed", header: "Thinly reviewed", group: thinGroup, shareOf: withRecord(thinGroup), unit: "merged pull requests" },
+    { id: "reviewed", title: "Not thinly reviewed", header: "Not thinly reviewed", group: reviewedGroup, shareOf: withRecord(reviewedGroup), unit: "merged pull requests" },
+  ];
+  const reworkSaid = review ? reworkHeadline(thinGroup, reviewedGroup) : null;
+  const thinTile = review ? thinShareTile(review) : null;
+  const head = headSnapshot(manifest);
+  const findingIndex = review && head ? await getFindingIndex(repo) : null;
+  const thinFindings = (findingIndex?.all ?? [])
+    .filter((finding) => finding.frame === head?.frame && finding.detector === "thin_review" && !finding.notAnalysed)
+    .sort((a, b) => (a.rank ?? Number.MAX_SAFE_INTEGER) - (b.rank ?? Number.MAX_SAFE_INTEGER));
+  // The report counts the detector at the earlier snapshot of its pair; a checked zero there makes every head finding new.
+  const thinBefore = num(rec(before.findings_by_detector).thin_review);
+  const thinNewSince = thinBefore === 0 && head?.frame === pair?.to?.frame ? labels.before : "";
+  const rankedAtHead = (findingIndex?.all ?? []).filter((finding) => finding.frame === head?.frame && finding.rank !== null && !finding.notAnalysed).length;
 
   const hotspotColumns: Column<DriftItem>[] = [
     {
@@ -462,7 +557,7 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
     <PageGrid>
       <PageHeader
         title={`Before and after ${monthOf(cutoff)}`}
-        description="Compares the changes and the structure of the code before and after the cutoff date, and changes with a visible AI marker against those without."
+        description={`Compares the changes and the structure of the code before and after the cutoff date${review ? ", changes with a visible AI marker against those without, and how merged pull requests were reviewed." : ", and changes with a visible AI marker against those without."}`}
         meta={
           <>
             <span>cutoff {cutoff || "unknown"}</span>
@@ -477,7 +572,8 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
         }
       />
 
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-4">
+      {/* Six tiles fit one row of a wide screen only below 13rem each; five keep the wider tiles. */}
+      <div className={cn("grid gap-4", thinTile ? "grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))]" : "grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))]")}>
         {[
           { label: "Changes per month", value: arrow(num(before.changes_per_month), num(after.changes_per_month)), hint: "before to after", info: sizes },
           { label: "Median files per change", value: arrow(num(before.median_files_per_change), num(after.median_files_per_change)), hint: "before to after", info: sizes },
@@ -494,12 +590,14 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
             hint: nMarked !== null && nUnmarked !== null ? `of ${formatInt(nMarked + nUnmarked)} changes after the cutoff` : undefined,
             info: "Changes with a visible AI marker. This is a lower bound: a change can use AI without leaving a marker.",
           },
+          ...(thinTile ? [thinTile] : []),
         ].map((item) => (
-          <StatCard key={item.label} {...item} className="[&>dd:nth-of-type(1)]:text-2xl" />
+          <StatCard key={item.label} {...item} className={thinTile ? "[&>dd:nth-of-type(1)]:text-xl" : "[&>dd:nth-of-type(1)]:text-2xl"} />
         ))}
       </div>
 
       <Panel
+        data-checky-target="periods"
         title="The two periods"
         description={`before ${cutoff}: ${nBefore !== null ? plural(nBefore, "change", "changes") : "size not stated"} · after: ${nAfter !== null ? plural(nAfter, "change", "changes") : "size not stated"}`}
         info={
@@ -534,13 +632,42 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
         id="marker"
         flush
       >
-        <div className={cn("grid border-b", hasSamePeriod ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-1 sm:grid-cols-2")}>
-          {cohortHead("With a visible AI marker", marked)}
-          {cohortHead("Without a visible marker", unmarked)}
-          {hasSamePeriod ? cohortHead("Without a marker, same period", samePeriod) : null}
-        </div>
-        <DataTable columns={cohortColumns} rows={cohortMeasures} rowKey={(measure) => measure.key} empty="The report holds no group measures." />
+        <Cohorts groups={markerGroups} />
       </Panel>
+
+      <ReviewTrend repo={repo} review={review} cutoff={cutoff} thin={{ snapshot: head?.label ?? "head", findings: thinFindings, newSince: thinFindings[0]?.newSince || thinNewSince, rankedTotal: rankedAtHead }} />
+
+      {review && hasReviewGroups ? (
+        <Panel
+          title="With and without thin review"
+          description="after the cutoff, with a review record"
+          info={
+            <>
+              The same measures as for the marker groups, for groups that need no marker. Rework still counts a later touch by any change. {coverageText(review)}
+            </>
+          }
+          id="review-groups"
+          flush
+        >
+          <Cohorts
+            groups={reviewGroups}
+            noun={PULL_REQUESTS}
+            lead={
+              reworkSaid ? (
+                <div className="flex flex-col gap-1 border-b px-5 pb-4">
+                  <p className="text-lg leading-snug font-semibold text-pretty text-foreground">{reworkSaid.sentence}</p>
+                  <p className="text-[13px] text-muted-foreground">{reworkSaid.detail}</p>
+                </div>
+              ) : null
+            }
+          >
+            <div className="flex flex-col gap-1 border-b px-5 py-3 text-[13px] text-muted-foreground">
+              <p>{ruleText(review)}</p>
+              <p>{coverageLine(review)}</p>
+            </div>
+          </Cohorts>
+        </Panel>
+      ) : null}
 
       <Collapsible id="caveats">
         <Alert variant="warning" role="note" className="p-0">
@@ -550,7 +677,7 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
               <span className="font-semibold">Limits of this comparison</span>
               <span className="text-muted-foreground">
                 {" "}
-                · {caveats.length === 0 ? "the report states no caveat" : `${plural(caveats.length, "point", "points")} to keep in mind. The groups differ in more than the marker.`}
+                · {caveats.length === 0 ? "the report states no caveat" : `${plural(caveats.length, "point", "points")} to keep in mind. The groups differ in more than the ${review ? "marker or the review" : "marker"}.`}
               </span>
             </span>
             <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/caveats:rotate-180" aria-hidden="true" />

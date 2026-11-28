@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Refines 0108.
+Accepted. Refines 0108. Refined by 0290 (four questions per repository at once).
 
 ## Date
 
