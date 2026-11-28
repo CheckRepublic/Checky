@@ -1,10 +1,11 @@
+import Image from "next/image";
+
 import { authEnabled } from "@/lib/auth";
 import { getManifest, listRepos } from "@/lib/board";
 import { formatDate, headSnapshot, shortCommit } from "@/lib/format";
 import { currentViewer } from "@/lib/viewer";
 
 import { AppLink } from "./AppLink";
-import { Mascot } from "./Mascot";
 import { PersonaSwitch } from "./PersonaSwitch";
 import styles from "./TopBar.module.css";
 
@@ -17,8 +18,7 @@ export async function TopBar({ repo }: { repo?: string }) {
   return (
     <header className={styles.bar}>
       <AppLink href="/" className={styles.brand} title="All repositories">
-        <Mascot size={30} still />
-        <b>checky</b>
+        <Image src="/checky/logo-white.svg" width={104} height={25} alt="Checky" unoptimized />
       </AppLink>
 
       {repos.length > 0 ? (
