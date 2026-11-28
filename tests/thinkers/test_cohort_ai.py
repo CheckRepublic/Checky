@@ -2,6 +2,7 @@ import pytest
 
 from checky.board.model import subject
 from checky.board.store import Board
+from checky.config import SnapshotConfig
 from checky.runner.manifest import Thinker, needs
 from checky.thinkers.api_surface import ApiSurface
 from checky.thinkers.cohort_ai import CohortAi
@@ -82,13 +83,22 @@ def test_reports_shop_periods_cohorts_and_metric_sources(shop_config, board, tmp
     assert before["metrics"]["repo.cycle_count"] == 0
     assert after["metrics"]["repo.cycle_count"] == 1
     assert after["per_1000_files"]["repo.cross_module_refs"] == 13 * 1000 / 19
-    assert before["findings_by_detector"] == after["findings_by_detector"] == {"untested_hotspot": 1}
+    assert before["findings_by_detector"] == {"untested_hotspot": 1}
+    assert after["findings_by_detector"] == {"untested_hotspot": 1, "scanner": None}
+    assert before["detectors_analysed"] == after["detectors_analysed"] == ["untested_hotspot"]
 
-    marked, unmarked = (note.payload["cohorts"][key] for key in ("marked", "unmarked"))
+    marked, unmarked, same_period = (note.payload["cohorts"][key]
+                                     for key in ("marked", "unmarked", "unmarked_same_period"))
     assert marked == {"n": 4, "share": 4 / 13, "median_files_per_change": 3, "share_multi_module": 1,
-                      "share_hotspot": 3 / 4, "rework_share": 0}
+                      "share_hotspot": 3 / 4, "rework_share": 0, "rework_eligible": 4,
+                      "first_change": "2025-06-16T10:00:00Z", "last_change": "2026-07-06T10:00:00Z"}
     assert unmarked == {"n": 9, "share": 9 / 13, "median_files_per_change": 3, "share_multi_module": 5 / 9,
-                        "share_hotspot": 6 / 9, "rework_share": 0}
+                        "share_hotspot": 6 / 9, "rework_share": 0, "rework_eligible": 8,
+                        "first_change": "2025-04-07T10:00:00Z", "last_change": "2026-10-05T10:00:00Z"}
+    assert same_period == {"n": 4, "share": 4 / 13, "median_files_per_change": 3, "share_multi_module": 1,
+                           "share_hotspot": 1, "rework_share": 0, "rework_eligible": 4,
+                           "first_change": "2025-08-04T10:00:00Z", "last_change": "2026-06-01T10:00:00Z"}
+    assert any("not adjusted for time" in text for text in note.payload["caveats"])
     assert "4 changes" in note.summary and "9 had no visible marker" in note.summary
     assert any("fewer than 30" in text for text in note.payload["caveats"])
     sources = [board.get(r.dst) for r in board.outgoing(note.id, "derived_from")]
@@ -160,4 +170,35 @@ def test_empty_change_groups_still_report_snapshot_metrics(shop_config, board):
     assert note.payload["periods"]["after"]["changes_per_month"] == 0
     assert note.payload["cohorts"]["marked"]["n"] == note.payload["cohorts"]["unmarked"]["n"] == 0
     assert note.payload["cohorts"]["marked"]["rework_share"] is None
+    assert note.payload["cohorts"]["marked"]["rework_eligible"] == 0
     assert note.payload["cohorts"]["unmarked"]["share"] is None
+    assert note.payload["cohorts"]["unmarked"]["first_change"] is None
+    assert "unmarked_same_period" not in note.payload["cohorts"]
+
+
+def test_recent_changes_can_rework_an_eligible_change(shop_config, board):
+    class ScheduledChanges(FixtureChanges):
+        def run(self, ctx):
+            commit = ctx.inputs("git.commit")[0]
+            for number, date in enumerate(("2026-09-21T10:00:00Z", "2026-10-05T10:00:00Z"), 700):
+                self._emit(ctx, [commit], number, date, f"pr:{number}")
+
+    run(shop_config, board, FixtureSnapshots(), FixtureSymbols(), StructureMetrics(), FixtureCommits(),
+        ScheduledChanges(), CohortAi())
+    report, = board.notes("cohort.report")
+    unmarked = report.payload["cohorts"]["unmarked"]
+    assert unmarked["n"] == 2
+    assert unmarked["rework_eligible"] == 1
+    assert unmarked["rework_share"] == 1
+
+
+def test_only_the_pair_that_spans_the_cutoff_reports(shop_config, board):
+    cfg = shop_config.model_copy(update={
+        "snapshots": [*shop_config.snapshots, SnapshotConfig(label="recent", before="2026-10-01")],
+        "compare": [["t0", "head"], ["recent", "head"]],
+    })
+    lines: list[str] = []
+    runner = run(cfg, board, FixtureSnapshots(), FixtureSymbols(), StructureMetrics(), CohortAi(), log=lines.append)
+    report, = board.notes("cohort.report")
+    assert report.frame == next(frame.key for frame in runner.frames if frame.label == "t0..head")
+    assert any("recent..head: snapshots do not span the cutoff, no report" in line for line in lines)

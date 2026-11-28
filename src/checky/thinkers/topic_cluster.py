@@ -2,9 +2,15 @@
 
 One call per snapshot. The model gets every judgment (id, verdict, claim, modules) and every
 decision (id, title, decision, origin, modules) and returns at most six topics. Each topic names
-its members by note id. The thinker refuses a topic with a member outside the pack or with an
-unknown dimension. The write gate checks title and description like every model text, and the
-members against the pack.
+its members by note id. The answer schema of the call lists the ids of the pack as the only values
+of ``members``, at least one, so a topic cannot name another note (docs/adr/0186). Before the topics
+are emitted the thinker runs the check of the write gate on title and description
+(``check_references``), and one more: a file with a line, a file path or a name that only code has
+("InvoiceMailer", "send_invoice", "send()") must come from the pack, also without back-ticks
+(``check_code_mentions``, docs/adr/0181). When a check fails the model is asked once more with the
+reasons. A topic that fails again, or has an unknown dimension, is recorded as refused.
+
+On a snapshot that is not the newest, decisions dated after the snapshot are left out of the pack.
 
 Same input (the model is not asked again): the judgments and decisions of the pack are unchanged,
 and the thinker has the same version and the same models.
@@ -16,10 +22,19 @@ import json
 from functools import partial
 from typing import Any
 
+from checky.board.gate import check_code_mentions, check_references, pack_refs
 from checky.board.model import Note, subject
 from checky.llm.gateway import ModelRefused
 from checky.runner.manifest import RunContext, Thinker, needs
-from checky.thinkers.model_support import compact, earlier, in_model_snapshots, input_key, module_refs
+from checky.thinkers.model_support import (
+    ask_checked,
+    compact,
+    earlier,
+    id_enum,
+    in_model_snapshots,
+    input_key,
+    module_refs,
+)
 
 MAX_TOPICS = 6
 DIMENSIONS = ("architecture", "change_risk", "testing", "security", "decisions")
@@ -28,34 +43,78 @@ SYSTEM = """You group insights about a codebase into topics for a reader who wan
 You get a JSON list of notes: judgments of findings (with a claim and the modules they are about) and
 architecture decisions. The list is all you know.
 
-Rules:
-- At most 6 topics. A topic has at least one member. Notes that belong together go into the same topic.
-- "members" lists note ids from the list, nothing else.
-- "title" is a short heading. "description" is exactly two sentences and says what the members have in common.
-- Name no file, symbol, pull request or commit that is not in the list.
-- "dimension" is one of: architecture, change_risk, testing, security, decisions."""
+A topic is useful when it tells the reader what to do or to watch, not when it only names a category:
+- At most 6 topics, fewer when the notes are few. Notes that have one cause or one remedy in common go into
+  the same topic. A topic has at least one member, and a note may be a member of one topic only.
+- "title" is a short heading that names the subject, for example the module or the kind of risk.
+- "description" is exactly two sentences: what the members have in common, and what follows from it.
+- "dimension" is one of: architecture, change_risk, testing, security, decisions.
+- "members" lists the ids of the notes of the topic.
 
-SCHEMA: dict[str, Any] = {
-    "type": "object",
-    "additionalProperties": False,
-    "required": ["topics"],
-    "properties": {
-        "topics": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "additionalProperties": False,
-                "required": ["title", "description", "members", "dimension"],
-                "properties": {
-                    "title": {"type": "string"},
-                    "description": {"type": "string"},
-                    "members": {"type": "array", "items": {"type": "string"}},
-                    "dimension": {"type": "string", "enum": list(DIMENSIONS)},
+Rules. A program checks them, and a topic that breaks one is discarded:
+- Name modules and kinds of problems, not code. Name no file, line, class or function, unless it is spelled
+  exactly so in the list. Back-ticks are only for such a name. Put nothing else in back-ticks.
+- Cite no pull request number and no commit hash that is not in the list.
+- Numbers: copy them from the list as they stand. Do not count or compute new ones."""
+
+RETRY_ADVICE = ("Name modules, not code: no file, line, class or function that is not spelled so in the list. Use "
+                "back-ticks only for names of the list, and cite no pull request or commit that is not in it. Change "
+                "nothing else without need.")
+
+
+def answer_schema(pack: list[Note]) -> dict[str, Any]:
+    """The answer schema of one call. A member can only be the id of a note of this pack."""
+    return {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["topics"],
+        "properties": {
+            "topics": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "required": ["title", "description", "members", "dimension"],
+                    "properties": {
+                        "title": {"type": "string"},
+                        "description": {"type": "string"},
+                        "members": {"type": "array", "minItems": 1, "items": id_enum(pack)},
+                        "dimension": {"type": "string", "enum": list(DIMENSIONS)},
+                    },
                 },
             },
         },
-    },
-}
+    }
+
+
+def read_topics(answer: dict[str, Any]) -> list[dict[str, Any]]:
+    topics = answer.get("topics")
+    return [t for t in (topics if isinstance(topics, list) else []) if isinstance(t, dict)][:MAX_TOPICS]
+
+
+def read_members(topic: dict[str, Any]) -> list[str]:
+    return sorted({m for m in topic.get("members") or [] if isinstance(m, str)})
+
+
+def topic_problem(pack: list[Note], topic: dict[str, Any]) -> str | None:
+    """Why this topic cannot become a note, or None. The checks of the write gate, and code citations in prose."""
+    members = read_members(topic)
+    if not members:
+        return "the topic has no members"
+    outside = sorted(set(members) - {n.id for n in pack})
+    if outside:
+        return f"member {outside[0]} is not in the evidence pack"
+    if topic.get("dimension") not in DIMENSIONS:
+        return "unknown dimension"
+    refs, texts = pack_refs(pack), [str(topic.get("title") or ""), str(topic.get("description") or "")]
+    return check_references(texts, refs) or check_code_mentions(texts, refs)
+
+
+def answer_problem(pack: list[Note], answer: dict[str, Any]) -> str | None:
+    """The problems of all topics of an answer as one text, or None."""
+    problems = [f"topic \"{str(t.get('title', ''))[:80]}\": {problem}"
+                for t in read_topics(answer) if (problem := topic_problem(pack, t))]
+    return "; ".join(problems) or None
 
 
 def entries(judgments: list[Note], decisions: list[Note]) -> list[dict[str, Any]]:
@@ -84,7 +143,7 @@ def _fake(judgments: list[Note], decisions: list[Note]) -> dict[str, Any]:
 
 class TopicCluster(Thinker):
     id = "topic.cluster"
-    version = "1.0.0"
+    version = "1.1.0"
     type = "llm"
     level = 4
     stage = 5
@@ -103,6 +162,10 @@ class TopicCluster(Thinker):
         if len(judgments) < 2:
             return
         decisions = ctx.inputs("adr")
+        snapshots = sorted((f for f in ctx.frames if f.type == "snapshot"), key=lambda f: f.date)
+        if snapshots and ctx.frame.key != snapshots[-1].key and ctx.frame.date:
+            # an earlier snapshot: a decision taken later cannot be part of its picture
+            decisions = [d for d in decisions if (d.payload.get("date") or d.valid_from)[:10] <= ctx.frame.date[:10]]
         pack = [*judgments, *decisions]
         by_id = {n.id: n for n in pack}
         key = input_key(ctx, pack)
@@ -112,25 +175,23 @@ class TopicCluster(Thinker):
                 ctx.keep(old[note_id])
             ctx.log(f"{len(old)} topics kept from an earlier run")
             return
+        user = json.dumps({"notes": entries(judgments, decisions)}, ensure_ascii=False)
+        fake = partial(_fake, judgments, decisions)
         try:
-            result = ctx.models.claude(
-                system=SYSTEM, user=json.dumps({"notes": entries(judgments, decisions)}, ensure_ascii=False),
-                schema=SCHEMA, fake=partial(_fake, judgments, decisions), max_tokens=3000)
+            result, _problem = ask_checked(partial(self._ask, ctx, user, answer_schema(pack), fake),
+                                           partial(answer_problem, pack), RETRY_ADVICE)
         except ModelRefused as err:
             ctx.reject("answer", str(err), "topic")
             return
         written = refused = 0
-        topics = result.data.get("topics")
-        for topic in [t for t in (topics if isinstance(topics, list) else []) if isinstance(t, dict)][:MAX_TOPICS]:
+        for topic in read_topics(result.data):
             title = str(topic.get("title", ""))
-            members = sorted({m for m in topic.get("members") or [] if isinstance(m, str)})
-            outside = [m for m in members if m not in by_id]
-            if not members or outside or topic.get("dimension") not in DIMENSIONS:
-                reason = (f"member {outside[0]} is not in the pack" if outside
-                          else "the topic has no members" if not members else "unknown dimension")
-                ctx.reject("note", reason, "topic", title)
+            problem = topic_problem(pack, topic)
+            if problem:  # the other topics of the answer stay
+                ctx.reject("note", f"refused after one more request: {problem}", "topic", title)
                 refused += 1
                 continue
+            members = read_members(topic)
             modules = sorted({m for member in members for m in module_refs(by_id[member])})
             note = ctx.emit(
                 ctx.note("topic", f"Topic: {title}",
@@ -145,3 +206,7 @@ class TopicCluster(Thinker):
             for member in members:
                 ctx.relate(note, member, "relates_to")
         ctx.log(f"{written} topics written, {refused} refused before the gate")
+
+    @staticmethod
+    def _ask(ctx: RunContext, user: str, schema: dict[str, Any], fake: Any, extra: str) -> Any:
+        return ctx.models.claude(system=SYSTEM, user=user + extra, schema=schema, fake=fake, max_tokens=8000)

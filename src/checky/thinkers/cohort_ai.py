@@ -60,7 +60,7 @@ def _marked(change: dict, markers: set[str]) -> bool:
 
 class CohortAi(Thinker):
     id = "cohort.ai"
-    version = "1.1.0"
+    version = "1.2.0"
     level = 2
     stage = 5
     frame = "pair"
@@ -72,6 +72,11 @@ class CohortAi(Thinker):
                 [n.id for n in ctx.board.notes("git.commit")])
 
     def run(self, ctx: RunContext) -> None:
+        window_start, cutoff, window_end = map(_date, (ctx.repo.history_since, ctx.repo.cutoff, ctx.frame.date))
+        if not _date(ctx.frame.date_from) < cutoff <= window_end:
+            ctx.log(f"{ctx.frame.label}: snapshots do not span the cutoff, no report")
+            return
+
         before_frame = f"snap:{ctx.frame.commit_from[:12]}"
         after_frame = f"snap:{ctx.frame.commit[:12]}"
         metric_notes = {
@@ -89,25 +94,27 @@ class CohortAi(Thinker):
         for label in without:
             ctx.log(f"{ctx.frame.label}: the snapshot {label} has no repo metrics, its period states none")
 
-        window_start, cutoff, window_end = map(_date, (ctx.repo.history_since, ctx.repo.cutoff, ctx.frame.date))
         changes = {n.payload["change_id"]: n.payload for n in ctx.inputs("change") if n.payload["merged_at"]}
         dated = sorted(((_date(c["merged_at"]), c) for c in changes.values()),
                        key=lambda item: (item[0], item[1]["change_id"]))
-        before = [c for date, c in dated if window_start <= date < cutoff and date <= window_end]
+        before = [c for date, c in dated if window_start <= date < cutoff]
         after = [(date, c) for date, c in dated if max(window_start, cutoff) <= date <= window_end]
         periods = {
-            "before": self._period(ctx, before, min(cutoff, window_end) - window_start,
+            "before": self._period(ctx, before, cutoff - window_start,
                                    before_frame, metric_notes[before_frame]),
             "after": self._period(ctx, [c for _, c in after], window_end - max(cutoff, window_start),
                                   after_frame, metric_notes[after_frame]),
         }
-        cohorts = self._cohorts(ctx, after, after_frame)
+        cohorts = self._cohorts(ctx, after, after_frame, window_end)
         marked, unmarked = (cohorts[key]["n"] for key in ("marked", "unmarked"))
         caveats = [
             "Visible AI markers give a lower bound on use.",
-            "Unmarked means without a visible marker.",
+            "A change without a visible marker can still involve an AI tool.",
             f"Group sizes are {marked} marked and {unmarked} unmarked.",
+            "The full comparison is not adjusted for time. Hotspots are measured at the later snapshot.",
             "File-based shares use the paths recorded in commit notes.",
+            "Rework shares include only changes with 14 days of follow-up by the later snapshot.",
+            "Detector coverage comes from finding notes. Without an analysed finding, a zero cannot be inferred.",
         ]
         if marked < 30:
             caveats.append("The marked group has fewer than 30 changes, so its shares can vary widely.")
@@ -124,8 +131,9 @@ class CohortAi(Thinker):
     def _period(self, ctx, changes, duration, frame, notes: dict[str, Note]):
         metrics = {name: notes[name].payload["value"] if name in notes else None for name in _REPO_METRICS}
         files = metrics["repo.files"]
-        findings = Counter(n.payload["detector"] for n in ctx.inputs("finding.candidate", frame=frame)
-                           if n.payload["analysis_status"] == "analysed")
+        candidates = ctx.inputs("finding.candidate", frame=frame)
+        findings = Counter(n.payload["detector"] for n in candidates if n.payload["analysis_status"] == "analysed")
+        detectors = sorted({n.payload["detector"] for n in candidates})
         return {
             "changes": len(changes),
             "changes_per_month": _ratio(len(changes), duration / _MONTH) if duration > timedelta(0) else None,
@@ -133,10 +141,11 @@ class CohortAi(Thinker):
             "metrics": metrics,
             "per_1000_files": {name: _ratio(value * 1000, files) if value is not None else None
                                for name, value in metrics.items()},
-            "findings_by_detector": dict(sorted(findings.items())),
+            "findings_by_detector": {detector: findings.get(detector) for detector in detectors},
+            "detectors_analysed": sorted(findings),
         }
 
-    def _cohorts(self, ctx, after, frame):
+    def _cohorts(self, ctx, after, frame, window_end):
         hotspot = next((n for n in ctx.inputs("metric.value", frame=frame)
                         if n.payload["metric"] == "file.hotspot" and n.payload["scope"] == "file_table"), None)
         hot_paths = set()
@@ -148,17 +157,26 @@ class CohortAi(Thinker):
         markers = {n.payload["change_ref"] for n in ctx.inputs("change.ai_signal")}
         reworked = _reworked(after, paths)
         groups = {"marked": [], "unmarked": []}
-        for _, change in after:
-            groups["marked" if _marked(change, markers) else "unmarked"].append(change)
+        for date, change in after:
+            groups["marked" if _marked(change, markers) else "unmarked"].append((date, change))
+        marked = groups["marked"]
+        if marked:
+            groups["unmarked_same_period"] = [(date, change) for date, change in groups["unmarked"]
+                                              if marked[0][0] <= date <= marked[-1][0]]
 
-        return {
-            key: {
+        cohorts = {}
+        for key, group in groups.items():
+            changes = [change for _, change in group]
+            eligible = [change for date, change in group if date <= window_end - _REWORK]
+            cohorts[key] = {
                 "n": len(group),
                 "share": _ratio(len(group), len(after)),
-                **_change_stats(group),
-                "share_hotspot": _ratio(sum(bool(paths[c["change_id"]] & hot_paths) for c in group), len(group))
+                "first_change": group[0][0].isoformat().replace("+00:00", "Z") if group else None,
+                "last_change": group[-1][0].isoformat().replace("+00:00", "Z") if group else None,
+                **_change_stats(changes),
+                "share_hotspot": _ratio(sum(bool(paths[c["change_id"]] & hot_paths) for c in changes), len(group))
                 if hotspot else None,
-                "rework_share": _ratio(sum(c["change_id"] in reworked for c in group), len(group)),
+                "rework_share": _ratio(sum(c["change_id"] in reworked for c in eligible), len(eligible)),
+                "rework_eligible": len(eligible),
             }
-            for key, group in groups.items()
-        }
+        return cohorts

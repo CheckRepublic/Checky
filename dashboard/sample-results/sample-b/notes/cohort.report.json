@@ -4,7 +4,7 @@
   {
    "confidence": 1,
    "finding_key": null,
-   "frame": "repo",
+   "frame": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
    "has_attachment": false,
    "id": "n_b68181e1f687dbbe",
    "kind": "cohort.report",
@@ -12,84 +12,129 @@
    "locator": null,
    "payload": {
     "caveats": [
-     "The marker is a lower bound. Most use of AI tools leaves no trace in a commit or pull request.",
-     "38 changes carry a visible marker. A group this small is a signal, not proof.",
-     "Both groups come from the time after 2025-03-01, so they share the same code base and team.",
-     "The repository grew by 32% in files between the two snapshots. Per 1000 files is the fair comparison."
+     "Visible AI markers give a lower bound on use.",
+     "A change without a visible marker can still involve an AI tool.",
+     "Group sizes are 38 marked and 1378 unmarked.",
+     "The full comparison is not adjusted for time. Hotspots are measured at the later snapshot.",
+     "File-based shares use the paths recorded in commit notes.",
+     "Rework shares include only changes with 14 days of follow-up by the later snapshot.",
+     "Detector coverage comes from finding notes. Without an analysed finding, a zero cannot be inferred."
     ],
     "cohorts": {
      "marked": {
-      "complexity_added": 3.1,
-      "duplicate_blocks": 9,
-      "files_per_change": 12.4,
-      "multi_module_share": 0.47,
+      "first_change": "2025-09-02T10:00:00Z",
+      "last_change": "2026-11-16T10:00:00Z",
+      "median_files_per_change": 12,
       "n": 38,
-      "new_module_edges": 2,
-      "rework_14d_share": 0.26
+      "rework_eligible": 35,
+      "rework_share": 0.2571428571428571,
+      "share": 0.026836158192090395,
+      "share_hotspot": 0.3684210526315789,
+      "share_multi_module": 0.47368421052631576
      },
      "unmarked": {
-      "complexity_added": 1.9,
-      "duplicate_blocks": 61,
-      "files_per_change": 8.6,
-      "multi_module_share": 0.34,
+      "first_change": "2025-03-01T09:00:00Z",
+      "last_change": "2026-11-20T15:20:00Z",
+      "median_files_per_change": 8,
       "n": 1378,
-      "new_module_edges": 5,
-      "rework_14d_share": 0.17
+      "rework_eligible": 1337,
+      "rework_share": 0.16978309648466716,
+      "share": 0.9731638418079096,
+      "share_hotspot": 0.29027576197387517,
+      "share_multi_module": 0.33599419448476053
+     },
+     "unmarked_same_period": {
+      "first_change": "2025-09-02T11:00:00Z",
+      "last_change": "2026-11-16T09:00:00Z",
+      "median_files_per_change": 9,
+      "n": 1010,
+      "rework_eligible": 980,
+      "rework_share": 0.19693877551020408,
+      "share": 0.713276836158192,
+      "share_hotspot": 0.31683168316831684,
+      "share_multi_module": 0.3564356435643564
      }
     },
+    "commit": "e7a3d05c9b1f4862a0d3c6f9b2e5a8d1c4f7b0e3",
+    "commit_from": "1c9e4b7a2f6d8053b1a4c7e9d2f5a8b3c6e0d1f4",
     "cutoff": "2025-03-01",
     "periods": {
      "after": {
       "changes": 1416,
-      "changes_per_month": 68.4,
-      "cross_module_refs": 446,
-      "cycles": 1,
-      "files": 1562,
-      "files_per_change": 8.7,
-      "files_touched": 12320,
-      "findings": {
+      "changes_per_month": 68.44973485684034,
+      "detectors_analysed": [
+       "cycle.module",
+       "hidden_coupling",
+       "hotspot",
+       "hub",
+       "rule_violation"
+      ],
+      "findings_by_detector": {
        "cycle.module": 1,
        "hidden_coupling": 7,
        "hotspot": 9,
        "hub": 2,
-       "rule_violation": 3
+       "rule_violation": 3,
+       "scanner": null
       },
-      "from": "2025-03-01",
-      "loc": 238100,
-      "module_edges": 22,
-      "modules": 9,
-      "months": 20.7,
-      "multi_module_share": 0.34,
-      "new_module_edges": 7,
-      "to": "2026-11-20"
+      "median_files_per_change": 8,
+      "metrics": {
+       "repo.cross_module_refs": 446,
+       "repo.cycle_count": 1,
+       "repo.files": 1562,
+       "repo.loc": 238100,
+       "repo.module_edges": 22,
+       "repo.modules": 9
+      },
+      "per_1000_files": {
+       "repo.cross_module_refs": 285.5313700384123,
+       "repo.cycle_count": 0.6402048655569782,
+       "repo.files": 1000,
+       "repo.loc": 152432.77848911652,
+       "repo.module_edges": 14.084507042253522,
+       "repo.modules": 5.761843790012804
+      },
+      "share_multi_module": 0.34
      },
      "before": {
       "changes": 1902,
-      "changes_per_month": 95.1,
-      "cross_module_refs": 384,
-      "cycles": 1,
-      "files": 1184,
-      "files_per_change": 6,
-      "files_touched": 11410,
-      "findings": {
+      "changes_per_month": 95.05900862068964,
+      "detectors_analysed": [
+       "cycle.module",
+       "hidden_coupling",
+       "hotspot",
+       "hub",
+       "rule_violation"
+      ],
+      "findings_by_detector": {
        "cycle.module": 1,
        "hidden_coupling": 4,
        "hotspot": 6,
        "hub": 2,
        "rule_violation": 1
       },
-      "from": "2023-07-01",
-      "loc": 182800,
-      "module_edges": 19,
-      "modules": 9,
-      "months": 20,
-      "multi_module_share": 0.21,
-      "new_module_edges": 3,
-      "to": "2025-02-28"
+      "median_files_per_change": 6,
+      "metrics": {
+       "repo.cross_module_refs": 384,
+       "repo.cycle_count": 1,
+       "repo.files": 1184,
+       "repo.loc": 182800,
+       "repo.module_edges": 19,
+       "repo.modules": 9
+      },
+      "per_1000_files": {
+       "repo.cross_module_refs": 324.3243243243243,
+       "repo.cycle_count": 0.8445945945945946,
+       "repo.files": 1000,
+       "repo.loc": 154391.8918918919,
+       "repo.module_edges": 16.0472972972973,
+       "repo.modules": 7.601351351351352
+      },
+      "share_multi_module": 0.21
      }
     },
     "window_from": "2023-07-01",
-    "window_to": "2026-11-20"
+    "window_to": "2026-11-20T15:20:00Z"
    },
    "recorded_at": "2026-11-28T02:00:00Z",
    "schema_version": 1,
@@ -100,8 +145,8 @@
      "type": "repo"
     }
    ],
-   "summary": "Before and after 2025-03-01: 1,902 changes before, 1,416 after, 38 of them with a visible marker",
-   "thinker": "cohort.compare",
+   "summary": "After the cutoff, 38 changes had a visible AI marker and 1378 had no visible marker.",
+   "thinker": "cohort.ai",
    "time_model": "state",
    "valid_from": "2026-11-20T15:20:00Z",
    "valid_to": null

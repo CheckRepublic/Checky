@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 
-from checky.thinkers.topic_cluster import SCHEMA, TopicCluster
+from checky.thinkers.topic_cluster import TopicCluster
 
 from .model_stubs import (
     ADR_BILLING,
@@ -29,8 +29,10 @@ def test_cluster_writes_topics_for_the_judgments_and_decisions_of_head(shop_conf
     sent = json.loads(call["text"])["notes"]
     judgments = board.notes("judgment", frames=[head])
     decision = board.notes("adr")[0]
-    assert call["schema"] == SCHEMA and "At most 6 topics" in call["system"]
+    assert "At most 6 topics" in call["system"]
     assert {e["id"] for e in sent} == {n.id for n in judgments} | {decision.id}
+    members = call["schema"]["properties"]["topics"]["items"]["properties"]["members"]
+    assert members["items"] == {"type": "string", "enum": [e["id"] for e in sent]} and members["minItems"] == 1
     assert set(sent[0]) == {"id", "kind", "verdict", "claim", "modules"}
     assert set(sent[-1]) == {"id", "kind", "title", "decision", "origin", "modules"}
 
@@ -69,8 +71,38 @@ def test_a_topic_with_a_foreign_member_or_an_unknown_name_is_refused(shop_config
     assert set(topics_by_title(board)) == {"Architecture decisions"}
     reasons = [r["reason"] for r in run_record(board, "topic.cluster", frame_key(runner, "head"))["rejected"]
                if r["what"] == "note"]
-    assert sorted(reasons) == ["member n_0000000000000000 is not in the pack",
-                               "names `InvoiceMailer`, which is not in the evidence pack", "unknown dimension"]
+    assert sorted(reasons) == ["refused after one more request: member n_0000000000000000 is not in the evidence pack",
+                               "refused after one more request: names `InvoiceMailer`, which is not in the evidence pack",
+                               "refused after one more request: unknown dimension"]
+
+
+def test_a_topic_with_an_invented_code_place_in_plain_prose_is_refused(shop_config, board):
+    def answer(purpose, text, data):
+        data["topics"][0]["description"] = "InvoiceMailer fails at src/ghost.py:99. Fix it first."
+        data["topics"][1]["description"] = "The orders module calls send_invoice. It needs an owner."
+        return data
+
+    runner = run_thinkers(shop_config, board, [Judgments(count=4), Decisions(ADR_BILLING), TopicCluster()],
+                          Gateway(answer=answer))
+    assert set(topics_by_title(board)) == {"Architecture decisions"}
+    reasons = sorted(r["reason"] for r in run_record(board, "topic.cluster", frame_key(runner, "head"))["rejected"])
+    assert reasons == [
+        "refused after one more request: cites src/ghost.py:99, and no note of the evidence pack shows that line",
+        "refused after one more request: names send_invoice, which is not in the evidence pack"]
+
+
+def test_an_earlier_snapshot_leaves_out_later_decisions(shop_config, board):
+    later = {**ADR_BILLING, "adr_id": "0099", "date": "2099-01-01"}
+    shop_config.limits["model_snapshots"] = ["t0", "head"]
+    gateway = Gateway()
+    runner = run_thinkers(shop_config, board, [Judgments(count=4), Decisions(ADR_BILLING, later), TopicCluster()], gateway)
+    sent = {c["text"]: json.loads(c["text"])["notes"] for c in gateway.calls}
+    by_frame = {}
+    for note in board.notes("topic"):
+        by_frame.setdefault(note.frame, set()).update(note.payload["members"])
+    later_id = next(n.id for n in board.notes("adr") if n.payload["adr_id"] == "0099")
+    assert len(sent) == 2
+    assert later_id in by_frame[frame_key(runner, "head")] and later_id not in by_frame[frame_key(runner, "t0")]
 
 
 def test_cluster_takes_at_most_six_topics(shop_config, board):

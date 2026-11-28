@@ -24,7 +24,12 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 2px 12px;
-  min-width: min(560px, 50vw);
+  min-width: min(400px, 50vw);
+}
+
+.hotspotModules span {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .external {
@@ -92,6 +97,16 @@ a.file {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   border-bottom: 1px solid var(--line-soft);
+}
+
+.threeGroups {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.cohortDates {
+  flex-basis: 100%;
+  font-size: 12px;
+  color: var(--muted);
 }
 
 .cohort {

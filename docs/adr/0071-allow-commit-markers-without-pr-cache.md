@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Superseded in part by 0130.
+Accepted. Refined by 0130 and 0156.
 
 ## Date
 
@@ -14,7 +14,7 @@ Git messages are available from a clone. Pull request bodies and author types re
 
 ## Decision
 
-Make `github.pull_request` optional for `signal.ai_marker`. Prefer a matching trailer over other commit text, and matching PR text over the bot author. Use `other` for markers without a dedicated tool value and exclude the known maintenance bots.
+Make `github.pull_request` optional for `signal.ai_marker`. Prefer a matching trailer over other commit text, and matching PR text over the bot author. Use `other` for markers without a dedicated tool value and require a recognised AI tool login for an author-only marker.
 
 ## Consequences
 

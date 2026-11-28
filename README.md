@@ -88,9 +88,20 @@ pnpm dev:sample      # the same with the sample data in dashboard/sample-results
 
 ## Results
 
-`checky run` writes `results/<repo>/`: `manifest.json` (snapshots, pairs, runs, tokens and cost, what was not
-exported), `notes/<kind>.json`, `relations.json`, `attachments/`. `uv run checky export <repo>` writes it again
+`checky run` writes `results/<repo>/`: `manifest.json` (snapshots, pairs, runs, tokens and cost, drift totals, and what was
+left out of the export), `notes/<kind>.json`, `relations.json`, `attachments/`. `uv run checky export <repo>` writes it again
 from the board. It holds what a view reads, not the whole board: see the rules in `docs/adr/0137`.
+
+## Bonus comparison
+
+For a snapshot pair that spans the cutoff, the bonus page compares change activity before and after
+the date. It also compares later changes with a visible AI marker and without a visible marker.
+The marker can be an explicit tool credit or a recognised AI bot account in a commit or pull request.
+A change without a visible marker may still involve an AI tool.
+
+Each group shows its observed dates. The same-period comparison uses the date range of the group
+with a visible AI marker. The 14-day rework share counts only changes with 14 days of follow-up by
+the later snapshot. These measures describe observed differences. They establish no cause.
 
 ## Add a repository
 

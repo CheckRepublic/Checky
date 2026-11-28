@@ -26,6 +26,27 @@
  "cutoff": "2025-03-01",
  "default_ref": "main",
  "display_name": "Sample B",
+ "drift_directions": {
+  "pair:1c9e4b7a2f6d..e7a3d05c9b1f": {
+   "better": 4,
+   "neutral": 18,
+   "worse": 5
+  }
+ },
+ "drift_totals": {
+  "pair:1c9e4b7a2f6d..e7a3d05c9b1f": {
+   "api_added": 3,
+   "api_changed": 1,
+   "api_removed": 2,
+   "cycle_added": 1,
+   "cycle_removed": 1,
+   "edge_removed": 4,
+   "edge_weight": 1,
+   "hotspot_emerging": 3,
+   "metric_delta": 4,
+   "new_usage": 7
+  }
+ },
  "generated_at": "2026-11-28T02:00:00Z",
  "github": "example/campus",
  "kinds": {
@@ -386,8 +407,8 @@
    "cost_usd": 0,
    "current": true,
    "error": null,
-   "frame": "repo",
-   "frame_key": "repo",
+   "frame": "t0..head",
+   "frame_key": "pair:1c9e4b7a2f6d..e7a3d05c9b1f",
    "input_tokens": 0,
    "model": null,
    "notes": 1,
@@ -395,9 +416,9 @@
    "rejected": 0,
    "rejections": [],
    "status": "done",
-   "thinker": "cohort.compare",
+   "thinker": "cohort.ai",
    "type": "deterministic",
-   "version": "1.0.0"
+   "version": "1.2.0"
   },
   {
    "cost_usd": 0.0052,
@@ -488,7 +509,7 @@
  "snapshots": [
   {
    "commit": "1c9e4b7a2f6d8053b1a4c7e9d2f5a8b3c6e0d1f4",
-   "date": "2025-03-01T08:00:00Z",
+   "date": "2025-02-28T08:00:00Z",
    "frame": "snap:1c9e4b7a2f6d",
    "label": "t0"
   },
@@ -533,7 +554,7 @@
     "output_tokens": 10,
     "runs": 1
    },
-   "cohort.compare": {
+   "cohort.ai": {
     "cost_usd": 0,
     "input_tokens": 0,
     "output_tokens": 0,

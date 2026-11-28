@@ -88,7 +88,7 @@
      "test": 301
     },
     "commit": "1c9e4b7a2f6d8053b1a4c7e9d2f5a8b3c6e0d1f4",
-    "date": "2025-03-01T08:00:00Z",
+    "date": "2025-02-28T08:00:00Z",
     "files": 1184,
     "label": "t0"
    },
@@ -105,10 +105,10 @@
      "type": "commit"
     }
    ],
-   "summary": "Snapshot t0: commit 1c9e4b7a of 2025-03-01 with 1184 files",
+   "summary": "Snapshot t0: commit 1c9e4b7a of 2025-02-28 with 1184 files",
    "thinker": "feeder.git",
    "time_model": "state",
-   "valid_from": "2025-03-01T08:00:00Z",
+   "valid_from": "2025-02-28T08:00:00Z",
    "valid_to": null
   }
  ]

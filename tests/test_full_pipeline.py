@@ -29,7 +29,8 @@ KINDS = (
     "code.dependency_graph", "code.span", "code.symbols", "code.test_map", "cohort.report", "deploy.event",
     "drift.changepoint", "drift.item", "drift.verdict", "finding.candidate", "finding.ranked", "finding.triage",
     "git.commit", "github.issue", "github.pull_request", "history.churn", "history.cochange", "history.ownership",
-    "judgment", "metric.value", "module.map", "persona", "question", "repo.snapshot", "rule", "scan.finding", "topic",
+    "judgment", "metric.value", "module.map", "persona", "question", "repo.snapshot", "rule", "rule.check", "scan.finding",
+    "topic",
 )
 RELATIONS_BETWEEN_DECISIONS = ("supersedes", "patches", "relates_to")
 
@@ -64,11 +65,13 @@ def test_every_thinker_ran_and_nothing_failed_or_was_rejected(full):
     assert [(r["thinker"], r["error"]) for r in runs if r["error"]] == []
 
 
-def test_every_kind_of_the_catalogue_has_a_current_note(full):
+def test_every_kind_and_note_producing_thinker_has_a_current_note(full):
     board, _runner = full
     counts = board.counts_by_kind()
     assert [kind for kind in KINDS if not counts.get(kind)] == []
     assert set(counts) == set(KINDS)
+    writers = {note.thinker for note in board.notes()}
+    assert writers == {thinker.id for thinker in discover() if thinker.produces}
 
 
 def test_the_example_holds_every_source_in_both_of_its_forms(full):
@@ -94,3 +97,4 @@ def test_relate_adr_wrote_relations_between_decisions(full):
     assert stated and all(r.confidence == 0.6 for r in stated)
     run = next(r for r in board.runs() if r["thinker"] == "relate.adr")
     assert run["status"] == "done" and run["output_ids"] == [] and run["models"] == "fake"
+    assert run["id"] in board.current_run_ids() and board.run_has_relations(run["id"])

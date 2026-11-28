@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import gzip
 import json
+from collections import Counter
+from dataclasses import replace
 
 import pytest
 
@@ -82,8 +84,13 @@ def test_light_steps_keep_the_events_on_the_module_graph(analysed, tmp_path, mon
     named = {i for c in board.notes("drift.changepoint") for i in c.payload["items"]}
     on_board = [n for n in board.notes("drift.item") if n.frame in steps]
     kept = {n["id"] for n in notes("drift.item") if n["frame"] in steps}
-    events = {n.id for n in on_board if n.payload["type"] in export.LIGHT_DRIFT_TYPES}
-    assert events and events <= kept and kept <= events | named
+    types = {"new_usage", "edge_removed", "cycle_added", "cycle_removed"}
+    events = {n.id for n in on_board if n.payload["type"] in types}
+    assert events and kept == events | (named & {n.id for n in on_board})
+    # The shop history need not exhibit every type in a light step. Exercise all four rules.
+    rules = export.Rules(board, analysed[2].frames)
+    for kind in types:
+        assert rules.starts(replace(on_board[0], payload={**on_board[0].payload, "type": kind}))
     assert {n.payload["type"] for n in on_board if n.id not in kept} >= {"metric_delta"}
     left_out = manifest["not_exported"]["drift.item"]
     assert left_out["notes"] >= len(on_board) - len(kept) > 0 and "metric_delta" in left_out["by_type"]
@@ -103,6 +110,13 @@ def test_a_key_pair_keeps_the_largest_items_per_type_and_what_a_verdict_names(an
     assert len(judged) == 2 and kept == set(largest.values()) | (judged | named) & {n.id for n in on_board}
     assert len(kept) < len(on_board)
     assert manifest["not_exported"]["drift.item"]["by_frame"]["t0..head"] == len(on_board) - len(kept)
+    all_pairs = {**frames(analysed, False, "pair"), **frames(analysed, True, "pair")}
+    for field, payload_key in (("drift_totals", "type"), ("drift_directions", "direction")):
+        expected = {frame: Counter() for frame in all_pairs}
+        for item in board.notes("drift.item"):
+            expected[item.frame][item.payload[payload_key]] += 1
+        assert manifest[field] == expected
+        assert sum(manifest[field][pair].values()) > len(kept)
 
 
 def test_an_earlier_key_snapshot_keeps_the_ranking_and_the_detail_of_the_findings_shown(analysed, tmp_path, monkeypatch):

@@ -13,7 +13,7 @@ import { Tiles } from "@/components/Tiles";
 import { fieldLabel } from "@/components/views/values";
 import { getManifest, getNotes } from "@/lib/board";
 import { CANDIDATE_CAP } from "@/lib/decisions";
-import { driftItems, listPairs, pickPair, type DriftItem, type PairInfo } from "@/lib/drift";
+import { driftCounts, driftItems, listPairs, shownCount, type DriftItem } from "@/lib/drift";
 import { formatDate, formatInt, githubUrl } from "@/lib/format";
 import { num, rec, str, strList, type Dict } from "@/lib/payload";
 
@@ -48,7 +48,7 @@ interface CohortMeasure {
 }
 
 /** Fields of a period that have their own rows. Any other number of a period is listed under "Other measures". */
-const PERIOD_KNOWN = new Set(["changes", "changes_per_month", "median_files_per_change", "share_multi_module", "metrics", "per_1000_files", "findings_by_detector"]);
+const PERIOD_KNOWN = new Set(["changes", "changes_per_month", "median_files_per_change", "share_multi_module", "metrics", "per_1000_files", "findings_by_detector", "detectors_analysed"]);
 /** A field that holds a share of a group, by its name. */
 const isShare = (key: string) => key.startsWith("share_") || key.endsWith("_share");
 
@@ -57,7 +57,7 @@ const COHORT_MEASURES: readonly CohortMeasure[] = [
   { key: "median_files_per_change", label: "Median files per change", hint: "half of the changes touch this many files or fewer", share: false },
   { key: "share_multi_module", label: "Changes that touch several modules", hint: "share of the group", share: true },
   { key: "share_hotspot", label: "Changes that touch a hotspot file", hint: "hotspots of the later snapshot", share: true },
-  { key: "rework_share", label: "Changes reworked within 14 days", hint: "a file of the change was changed again within 14 days", share: true },
+  { key: "rework_share", label: "Changes reworked within 14 days", hint: "a later change touched a file within 14 days", share: true },
 ];
 
 /** Hotspot rows on this page. The drift page lists all of them. */
@@ -138,11 +138,12 @@ function periodRows(before: Dict, after: Dict, labels: { before: string; after: 
   const filesBefore = num(rec(before.metrics)["repo.files"]);
   const filesAfter = num(rec(after.metrics)["repo.files"]);
   const per = (count: number | null, files: number | null) => (count !== null && files !== null && files > 0 ? (count / files) * 1000 : null);
-  const found = [rec(before.findings_by_detector), rec(after.findings_by_detector)];
-  for (const detector of [...new Set(found.flatMap((entry) => Object.keys(entry)))].sort()) {
-    const a = num(found[0]?.[detector]) ?? 0;
-    const b = num(found[1]?.[detector]) ?? 0;
-    const capped = a >= CANDIDATE_CAP || b >= CANDIDATE_CAP;
+  const foundBefore = rec(before.findings_by_detector);
+  const foundAfter = rec(after.findings_by_detector);
+  for (const detector of [...new Set([...Object.keys(foundBefore), ...Object.keys(foundAfter)])].sort()) {
+    const a = num(foundBefore[detector]);
+    const b = num(foundAfter[detector]);
+    const capped = (a !== null && a >= CANDIDATE_CAP) || (b !== null && b >= CANDIDATE_CAP);
     rows.push({
       id: `findings.${detector}`,
       group: `Findings at ${labels.before} and at ${labels.after}, per detector`,
@@ -166,22 +167,21 @@ function periodRows(before: Dict, after: Dict, labels: { before: string; after: 
   return rows.map((row, index) => ({ ...row, first: index === 0 || rows[index - 1]?.group !== row.group }));
 }
 
-/** The key pair whose two snapshots lie on both sides of the cutoff, or the one that ends at head. */
-function spanning(pairs: readonly PairInfo[], cutoff: string): PairInfo | null {
-  const time = Date.parse(cutoff);
-  const hit = Number.isNaN(time)
-    ? undefined
-    : pairs.find((pair) => pair.from && pair.to && Date.parse(pair.from.date) <= time + 24 * 60 * 60 * 1000 && Date.parse(pair.to.date) >= time);
-  return hit ?? pickPair(pairs);
-}
-
 export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
   const { repo } = await props.params;
   const [manifest, reports, pairs] = await Promise.all([getManifest(repo), getNotes(repo, "cohort.report"), listPairs(repo)]);
   const name = manifest?.display_name ?? repo;
-  const newest = [...reports].sort((a, b) => b.valid_from.localeCompare(a.valid_from) || a.id.localeCompare(b.id))[0];
+  const byFrame = new Map(pairs.map((pair) => [pair.frame, pair]));
+  const report = [...reports]
+    .sort((a, b) => b.valid_from.localeCompare(a.valid_from) || a.id.localeCompare(b.id))
+    .find((note) => {
+      const pair = byFrame.get(note.frame);
+      if (!pair?.from || !pair.to) return true;
+      const cutoff = Date.parse(str(note.payload.cutoff));
+      return Date.parse(pair.from.date) < cutoff && cutoff <= Date.parse(pair.to.date);
+    });
 
-  if (!newest) {
+  if (!report) {
     return (
       <div className="stack">
         <PageHeader eyebrow="Before and after the cutoff" title={name} />
@@ -192,9 +192,7 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
     );
   }
 
-  // There is one report per key pair. The page shows the one of the pair that spans the cutoff.
-  const pair = spanning(pairs, str(newest.payload.cutoff));
-  const report = reports.find((note) => pair !== null && note.frame === pair.frame) ?? newest;
+  const pair = byFrame.get(report.frame);
   const payload = report.payload;
   const cutoff = str(payload.cutoff);
   const windowFrom = str(payload.window_from);
@@ -203,6 +201,8 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
   const after = rec(rec(payload.periods).after);
   const marked = rec(rec(payload.cohorts).marked);
   const unmarked = rec(rec(payload.cohorts).unmarked);
+  const samePeriod = rec(rec(payload.cohorts).unmarked_same_period);
+  const hasSamePeriod = num(samePeriod.n) !== null;
   const caveats = strList(payload.caveats);
   const labels = { before: pair?.fromLabel ?? "the earlier snapshot", after: pair?.toLabel ?? "the later snapshot" };
   const rows = periodRows(before, after, labels);
@@ -210,7 +210,10 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
 
   const items = pair ? await driftItems(repo, pair) : [];
   const hotspots = items.filter((item) => item.type === "hotspot_emerging");
-  const count = (...types: string[]) => items.filter((item) => types.includes(item.type)).length;
+  const { count, direction, exact, exactDirections, total } = driftCounts(manifest, pair ?? null, items);
+  const hotspotTotal = count("hotspot_emerging");
+  const shownHotspots = hotspots.slice(0, HOTSPOT_ROWS);
+  const hotspotCoverage = shownCount(shownHotspots.length, hotspotTotal);
 
   const nBefore = num(before.changes);
   const nAfter = num(after.changes);
@@ -222,7 +225,12 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
 
   /** Values per 1000 files are computed, so they are rounded to what can be read. */
   const per = (value: number | null) => (value === null ? null : Math.abs(value) >= 100 ? Math.round(value) : Math.round(value * 100) / 100);
-  const count40 = (row: PeriodRow, value: number | null) => (row.capped && value !== null && value >= CANDIDATE_CAP ? `${formatInt(value)} or more` : show(value, row.share, null));
+  const periodCell = (row: PeriodRow, value: number | null, beside: number | null) => {
+    const finding = row.id.startsWith("findings.");
+    if (value === null) return <span className="faint">{finding ? "not analysed" : "none"}</span>;
+    if (finding && value >= CANDIDATE_CAP) return `${formatInt(value)} or more`;
+    return show(value, row.share, beside);
+  };
 
   const periodColumns: Column<PeriodRow>[] = [
     {
@@ -239,13 +247,13 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
       id: "before",
       header: "Before",
       numeric: true,
-      cell: (row) => (row.id.startsWith("findings.") ? count40(row, row.before) : show(row.before, row.share, row.after)) || <span className="faint">none</span>,
+      cell: (row) => periodCell(row, row.before, row.after),
     },
     {
       id: "after",
       header: "After",
       numeric: true,
-      cell: (row) => (row.id.startsWith("findings.") ? count40(row, row.after) : show(row.after, row.share, row.before)) || <span className="faint">none</span>,
+      cell: (row) => periodCell(row, row.after, row.before),
     },
     { id: "change", header: "Change", numeric: true, cell: (row) => <span className="muted">{row.capped ? "" : change(row.before, row.after)}</span> },
     { id: "perBefore", header: "Before per 1000 files", numeric: true, cell: (row) => show(per(row.perBefore), false, per(row.perAfter)) },
@@ -254,22 +262,32 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
   ];
 
   /** One number of a group, with the size of the group next to it. */
-  const known = new Set(["n", "share", ...COHORT_MEASURES.map((measure) => measure.key)]);
+  const known = new Set(["n", "share", "first_change", "last_change", "rework_eligible", ...COHORT_MEASURES.map((measure) => measure.key)]);
   const cohortMeasures: CohortMeasure[] = [
     ...COHORT_MEASURES,
-    ...[...new Set([...Object.keys(marked), ...Object.keys(unmarked)])]
+    ...[...new Set([...Object.keys(marked), ...Object.keys(unmarked), ...Object.keys(samePeriod)])]
       .filter((key) => !known.has(key))
       .sort()
       .map((key) => ({ key, label: fieldLabel(key), hint: isShare(key) ? "share of the group" : "", share: isShare(key) })),
-  ].filter((measure) => num(marked[measure.key]) !== null || num(unmarked[measure.key]) !== null);
+  ].filter((measure) => measure.key === "rework_share" || [marked, unmarked, samePeriod].some((group) => num(group[measure.key]) !== null));
   const cohortCell = (group: Dict, measure: CohortMeasure): ReactNode => {
     const value = num(group[measure.key]);
-    const n = num(group.n);
-    if (value === null) return <span className="faint">not measured</span>;
+    const rework = measure.key === "rework_share";
+    const n = num(rework ? group.rework_eligible : group.n);
+    if (value === null && !rework) return <span className="faint">not measured</span>;
+    let size = rework ? "eligible count not stated" : "group size not stated";
+    if (n !== null) {
+      const groupSize = `${formatInt(n)} ${rework ? "eligible changes" : "changes"}`;
+      if (value === null) size = groupSize;
+      else if (measure.share) size = `${formatInt(Math.round(value * n))} of ${groupSize}`;
+      else size = `of ${groupSize}`;
+    }
     return (
       <span className={styles.cohortValue}>
-        <b>{measure.share ? percent(value) : show(value)}</b>
-        <span className={styles.of}>{n === null ? "group size not stated" : measure.share ? `${formatInt(Math.round(value * n))} of ${formatInt(n)} changes` : `of ${formatInt(n)} changes`}</span>
+        {value === null ? <span className="faint">not measured</span> : (
+          <b>{rework ? `${(value * 100).toFixed(1)}%` : measure.share ? percent(value) : show(value)}</b>
+        )}
+        <span className={styles.of}>{size}</span>
       </span>
     );
   };
@@ -287,9 +305,14 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
     { id: "marked", header: "With a visible AI marker", numeric: true, cell: (measure) => cohortCell(marked, measure) },
     { id: "unmarked", header: "Without a visible marker", numeric: true, cell: (measure) => cohortCell(unmarked, measure) },
   ];
+  if (hasSamePeriod) {
+    cohortColumns.push({ id: "same-period", header: "Without a visible marker (same period)", numeric: true, cell: (measure) => cohortCell(samePeriod, measure) });
+  }
   const cohortHead = (title: string, group: Dict) => {
     const n = num(group.n);
     const share = num(group.share);
+    const first = formatDate(str(group.first_change));
+    const last = formatDate(str(group.last_change));
     return (
       <div className={styles.cohort}>
         <span className={styles.cohortName}>{title}</span>
@@ -297,7 +320,8 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
         <span className={styles.cohortHint}>
           changes{share !== null ? `, ${percent(share)} of the changes after the cutoff` : ""}
         </span>
-        {n !== null && n < SMALL_GROUP ? <Chip tone="out">small group: a signal, not proof</Chip> : null}
+        {first && last ? <span className={styles.cohortDates}>{first === last ? first : `${first} to ${last}`}</span> : null}
+        {n !== null && n < SMALL_GROUP ? <Chip tone="out">small group</Chip> : null}
       </div>
     );
   };
@@ -331,7 +355,7 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
       numeric: true,
       cell: (item) => (num(item.measures.commits_after) === null ? <span className="faint">not stated</span> : `${show(num(item.measures.commits_before))} to ${show(num(item.measures.commits_after))}`),
     },
-    { id: "modules", header: "Module", cell: (item) => <ModuleList modules={item.modules} /> },
+    { id: "modules", header: "Module", cell: (item) => <span className={styles.hotspotModules}><ModuleList modules={item.modules} /></span> },
   ];
 
   return (
@@ -380,7 +404,7 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
           <p className={styles.across}>
             <span>
               Change activity is counted over the changes merged in each period. Structure and findings are measured at one snapshot per period: {labels.before} stands for
-              before, {labels.after} for after. A difference between the two periods is not shown to be caused by anything.
+              before, {labels.after} for after.
             </span>
             {anyCapped ? (
               <span>
@@ -391,15 +415,17 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
           </p>
         </Panel>
 
-        <Panel title="Changes with and without a visible AI marker" tag="changes merged after the cutoff only" span={7} id="marker" flush>
-          <div className={styles.groups}>
+        <Panel title="Changes with and without a visible AI marker" tag="changes merged after the cutoff" id="marker" flush>
+          <div className={hasSamePeriod ? `${styles.groups} ${styles.threeGroups}` : styles.groups}>
             {cohortHead("With a visible AI marker", marked)}
             {cohortHead("Without a visible marker", unmarked)}
+            {hasSamePeriod ? cohortHead("Without a visible marker (same period)", samePeriod) : null}
           </div>
-          <DataTable columns={cohortColumns} rows={cohortMeasures} rowKey={(measure) => measure.key} empty="The report holds no measures for the two groups." />
+          <DataTable columns={cohortColumns} rows={cohortMeasures} rowKey={(measure) => measure.key} empty="The report holds no group measures." />
+          {hasSamePeriod ? <p className={styles.across}>The same-period group uses the observed dates of changes with a visible AI marker. This limits the effect of comparing different times.</p> : null}
         </Panel>
 
-        <Panel title="Limits of this comparison" tag="stated by the report" span={5} id="caveats">
+        <Panel title="Limits of this comparison" id="caveats" span={pair ? 6 : 12}>
           {caveats.length === 0 ? (
             <p className="muted">The report states no caveat.</p>
           ) : (
@@ -410,30 +436,12 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
             </ul>
           )}
           <p className={styles.wording}>
-            A marker is a visible sign in a commit or pull request, such as a co-author line or a bot author. A change without a visible marker may still have used
-            such a tool. The two groups differ in more than the marker, so a difference between them is a signal and not a cause.
+            A marker can be a tool credit or a recognised AI account in a commit or pull request. The comparison describes observed differences between the groups.
           </p>
         </Panel>
 
-        <Panel
-          title="Emerging hotspots"
-          tag={pair ? `files whose hotspot value rose strongly from ${pair.fromLabel} to ${pair.toLabel}` : "no pair of snapshots spans the cutoff"}
-          id="hotspots"
-          flush
-        >
-          <DataTable columns={hotspotColumns} rows={hotspots.slice(0, HOTSPOT_ROWS)} rowKey={(item) => item.note.id} empty="No file became a hotspot across the cutoff." />
-          {pair && hotspots.length > HOTSPOT_ROWS ? (
-            <p className={styles.across}>
-              <span>
-                The {HOTSPOT_ROWS} largest of {formatInt(hotspots.length)} emerging hotspots.
-              </span>
-              <AppLink href={`/${repo}/drift?pair=${encodeURIComponent(pair.label)}&show=hotspots#hotspots`}>Show all {formatInt(hotspots.length)} on the drift page</AppLink>
-            </p>
-          ) : null}
-        </Panel>
-
         {pair ? (
-          <Panel title="Drift across the cutoff" tag={`${formatInt(items.length)} measured differences from ${pair.fromLabel} to ${pair.toLabel}`} id="drift">
+          <Panel title="Drift across the cutoff" tag={`${formatInt(total)} ${exact ? "measured" : "exported"} differences from ${pair.fromLabel} to ${pair.toLabel}`} id="drift" span={6}>
             <dl className={styles.drift}>
               <div>
                 <dt>Module edges</dt>
@@ -451,6 +459,7 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
                 <dt>Module cycles</dt>
                 <dd>
                   {count("cycle_added")} grew or appeared, {count("cycle_removed")} shrank or went
+                  {count("cycle_merged", "cycle_split") > 0 ? `, ${count("cycle_merged")} merged, ${count("cycle_split")} split` : ""}
                 </dd>
               </div>
               <div>
@@ -460,15 +469,29 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
                 </dd>
               </div>
               <div>
-                <dt>Direction</dt>
+                <dt>{exactDirections ? "Direction" : "Direction of exported items"}</dt>
                 <dd>
-                  {items.filter((item) => item.direction === "better").length} better, {items.filter((item) => item.direction === "worse").length} worse
+                  {formatInt(direction("better"))} better, {formatInt(direction("worse"))} worse
                 </dd>
               </div>
             </dl>
             <AppLink href={`/${repo}/drift?pair=${encodeURIComponent(pair.label)}`}>Open the drift of {pair.label}</AppLink>
           </Panel>
         ) : null}
+
+        <Panel
+          title="Emerging hotspots"
+          tag={pair ? [`files whose hotspot value rose strongly from ${pair.fromLabel} to ${pair.toLabel}`, hotspotCoverage].filter(Boolean).join(" · ") : "no snapshot pair in the export for this report"}
+          id="hotspots"
+          flush
+        >
+          <DataTable columns={hotspotColumns} rows={shownHotspots} rowKey={(item) => item.note.id} empty={pair ? "No emerging hotspot is listed for this pair." : "No hotspot list for this report."} />
+          {pair && hotspots.length > shownHotspots.length ? (
+            <p className={styles.across}>
+              <AppLink href={`/${repo}/drift?pair=${encodeURIComponent(pair.label)}&show=hotspots#hotspots`}>See the exported hotspots on the drift page</AppLink>
+            </p>
+          ) : null}
+        </Panel>
       </div>
     </div>
   );
