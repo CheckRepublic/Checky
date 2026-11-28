@@ -7,6 +7,8 @@
 name: checky
 
 x-hardening: &hardening
+  # tini as PID 1 reaps orphans: Node as PID 1 left one zombie git per parse worker of a rebuild, up to pids_limit.
+  init: true
   read_only: true
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
