@@ -160,3 +160,20 @@ def test_fixture_history_is_stable(shop, tmp_path):
     assert repo.commit_date(t0) == "2025-02-10T10:00:00Z"
     log = list(repo.log("main", since="2024-01-01"))
     assert len(log) == 21 and log[0].files and "Co-authored-by: Claude" in "".join(e.body for e in log)
+
+
+def test_relevance_is_a_read_function():
+    from checky.board.relevance import rank_by_relevance, relevance
+
+    def make(kind, valid_from, **kw):
+        return Note(kind=kind, summary="s", subject=[subject("repo", "r")], payload={}, valid_from=valid_from, **kw)
+
+    run = make("ci.run", "2026-10-01T00:00:00Z")  # event, half-life 30 days
+    assert relevance(run, "2026-10-01T00:00:00Z") == 1.0
+    assert abs(relevance(run, "2026-10-31T00:00:00Z") - 0.5) < 1e-9
+    assert relevance(run, "2026-09-01T00:00:00Z") == 0.0  # not yet valid
+    rule = make("rule", ALWAYS)  # decision: does not fade
+    assert relevance(rule, "2026-11-28T00:00:00Z") == 1.0
+    assert relevance(make("rule", ALWAYS, status="superseded"), "2026-11-28T00:00:00Z") == 0.0
+    old = make("ci.run", "2026-01-01T00:00:00Z")
+    assert [n for _, n in rank_by_relevance([old, run, rule], "2026-11-01T00:00:00Z")] == [rule, run, old]

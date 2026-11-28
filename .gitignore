@@ -31,3 +31,6 @@ next-env.d.ts
 .idea/
 .vscode/
 .DS_Store
+
+# local agent worktrees
+.claude/
