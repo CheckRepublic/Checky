@@ -18,7 +18,7 @@
      "The full comparison is not adjusted for time. Hotspots are measured at the later snapshot.",
      "File-based shares use the paths recorded in commit notes.",
      "Rework shares include only changes with 14 days of follow-up by the later snapshot.",
-     "Detector coverage comes from finding notes. Without an analysed finding, a zero cannot be inferred."
+     "Detector counts require a completed check. Finding notes can also say that a check was unavailable."
     ],
     "cohorts": {
      "marked": {
@@ -67,13 +67,18 @@
        "hidden_coupling",
        "hotspot",
        "hub",
+       "knowledge_island",
        "rule_violation"
+      ],
+      "detectors_not_analysed": [
+       "scanner"
       ],
       "findings_by_detector": {
        "cycle.module": 1,
        "hidden_coupling": 7,
        "hotspot": 9,
        "hub": 2,
+       "knowledge_island": 0,
        "rule_violation": 3,
        "scanner": null
       },
@@ -104,14 +109,18 @@
        "hidden_coupling",
        "hotspot",
        "hub",
+       "knowledge_island",
        "rule_violation"
       ],
+      "detectors_not_analysed": [],
       "findings_by_detector": {
        "cycle.module": 1,
        "hidden_coupling": 4,
        "hotspot": 6,
        "hub": 2,
-       "rule_violation": 1
+       "knowledge_island": 4,
+       "rule_violation": 1,
+       "scanner": null
       },
       "median_files_per_change": 6,
       "metrics": {

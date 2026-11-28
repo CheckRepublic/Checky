@@ -58,9 +58,23 @@ def _marked(change: dict, markers: set[str]) -> bool:
             or any(f"commit:{sha[:12]}" in markers for sha in change["commits"]))
 
 
+def _detector_coverage(ctx: RunContext) -> dict[str, dict[str, bool]]:
+    frames = (f"snap:{ctx.frame.commit_from[:12]}", f"snap:{ctx.frame.commit[:12]}")
+    writers = {n.payload["detector"]: n.thinker for n in ctx.inputs("finding.candidate") if n.frame in frames}
+    # The scanner import only checks the newest snapshot.
+    newest = ctx.snapshot_frames()[-1].key
+    return {
+        frame: {
+            detector: (detector != "scanner" or frame == newest) and ctx.board.analysis_completed(writer, frame)
+            for detector, writer in writers.items()
+        }
+        for frame in frames
+    }
+
+
 class CohortAi(Thinker):
     id = "cohort.ai"
-    version = "1.2.0"
+    version = "1.3.0"
     level = 2
     stage = 5
     frame = "pair"
@@ -69,7 +83,7 @@ class CohortAi(Thinker):
 
     def fingerprint(self, ctx: RunContext):
         return (ctx.repo.cutoff, ctx.repo.history_since, ctx.settings["ranking"]["thresholds"]["hotspot_percentile"],
-                [n.id for n in ctx.board.notes("git.commit")])
+                [n.id for n in ctx.board.notes("git.commit")], _detector_coverage(ctx))
 
     def run(self, ctx: RunContext) -> None:
         window_start, cutoff, window_end = map(_date, (ctx.repo.history_since, ctx.repo.cutoff, ctx.frame.date))
@@ -99,11 +113,12 @@ class CohortAi(Thinker):
                        key=lambda item: (item[0], item[1]["change_id"]))
         before = [c for date, c in dated if window_start <= date < cutoff]
         after = [(date, c) for date, c in dated if max(window_start, cutoff) <= date <= window_end]
+        coverage = _detector_coverage(ctx)
         periods = {
             "before": self._period(ctx, before, cutoff - window_start,
-                                   before_frame, metric_notes[before_frame]),
+                                   before_frame, metric_notes[before_frame], coverage[before_frame]),
             "after": self._period(ctx, [c for _, c in after], window_end - max(cutoff, window_start),
-                                  after_frame, metric_notes[after_frame]),
+                                  after_frame, metric_notes[after_frame], coverage[after_frame]),
         }
         cohorts = self._cohorts(ctx, after, after_frame, window_end)
         marked, unmarked = (cohorts[key]["n"] for key in ("marked", "unmarked"))
@@ -114,7 +129,7 @@ class CohortAi(Thinker):
             "The full comparison is not adjusted for time. Hotspots are measured at the later snapshot.",
             "File-based shares use the paths recorded in commit notes.",
             "Rework shares include only changes with 14 days of follow-up by the later snapshot.",
-            "Detector coverage comes from finding notes. Without an analysed finding, a zero cannot be inferred.",
+            "Detector counts require a completed check. Finding notes can also say that a check was unavailable.",
         ]
         if marked < 30:
             caveats.append("The marked group has fewer than 30 changes, so its shares can vary widely.")
@@ -128,12 +143,14 @@ class CohortAi(Thinker):
              "periods": periods, "cohorts": cohorts, "caveats": caveats},
         ), sources=sources)
 
-    def _period(self, ctx, changes, duration, frame, notes: dict[str, Note]):
+    def _period(self, ctx, changes, duration, frame, notes: dict[str, Note], coverage: dict[str, bool]):
         metrics = {name: notes[name].payload["value"] if name in notes else None for name in _REPO_METRICS}
         files = metrics["repo.files"]
         candidates = ctx.inputs("finding.candidate", frame=frame)
         findings = Counter(n.payload["detector"] for n in candidates if n.payload["analysis_status"] == "analysed")
-        detectors = sorted({n.payload["detector"] for n in candidates})
+        unavailable = {n.payload["detector"] for n in candidates if n.payload["analysis_status"] == "not_analysed"}
+        counts = {detector: findings[detector] if checked and detector not in unavailable else None
+                  for detector, checked in coverage.items()}
         return {
             "changes": len(changes),
             "changes_per_month": _ratio(len(changes), duration / _MONTH) if duration > timedelta(0) else None,
@@ -141,8 +158,9 @@ class CohortAi(Thinker):
             "metrics": metrics,
             "per_1000_files": {name: _ratio(value * 1000, files) if value is not None else None
                                for name, value in metrics.items()},
-            "findings_by_detector": {detector: findings.get(detector) for detector in detectors},
-            "detectors_analysed": sorted(findings),
+            "findings_by_detector": counts,
+            "detectors_analysed": sorted(detector for detector, count in counts.items() if count is not None),
+            "detectors_not_analysed": sorted(unavailable),
         }
 
     def _cohorts(self, ctx, after, frame, window_end):

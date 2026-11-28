@@ -656,7 +656,7 @@ for (const [type, method, route] of API_DRIFT) {
 const cutoff = "2025-03-01";
 const windowFrom = "2023-07-01";
 const meanMonthMs = 365.2425 * 24 * 60 * 60 * 1000 / 12;
-function period(from, to, changes, medianFiles, multiModuleShare, metrics, findings) {
+function period(from, to, changes, medianFiles, multiModuleShare, metrics, findings, notAnalysed = []) {
   return {
     changes,
     changes_per_month: changes * meanMonthMs / (Date.parse(to) - Date.parse(from)),
@@ -666,6 +666,7 @@ function period(from, to, changes, medianFiles, multiModuleShare, metrics, findi
     per_1000_files: Object.fromEntries(Object.entries(metrics).map(([name, value]) => [name, value * 1000 / metrics["repo.files"]])),
     findings_by_detector: findings,
     detectors_analysed: Object.keys(findings).filter((detector) => findings[detector] !== null).sort(),
+    detectors_not_analysed: notAnalysed,
   };
 }
 
@@ -685,11 +686,11 @@ const cohortNote = note(
       before: period(windowFrom, cutoff, 1902, 6, 0.21, {
         "repo.files": 1184, "repo.loc": 182800, "repo.modules": 9, "repo.module_edges": 19,
         "repo.cross_module_refs": 384, "repo.cycle_count": 1,
-      }, { "cycle.module": 1, hotspot: 6, hub: 2, rule_violation: 1, hidden_coupling: 4 }),
+      }, { "cycle.module": 1, hotspot: 6, hub: 2, rule_violation: 1, hidden_coupling: 4, knowledge_island: 4, scanner: null }),
       after: period(cutoff, HEAD.date, 1416, 8, 0.34, {
         "repo.files": 1562, "repo.loc": 238100, "repo.modules": 9, "repo.module_edges": 22,
         "repo.cross_module_refs": 446, "repo.cycle_count": 1,
-      }, { "cycle.module": 1, hotspot: 9, hub: 2, rule_violation: 3, hidden_coupling: 7, scanner: null }),
+      }, { "cycle.module": 1, hotspot: 9, hub: 2, rule_violation: 3, hidden_coupling: 7, knowledge_island: 0, scanner: null }, ["scanner"]),
     },
     cohorts: {
       marked: {
@@ -715,7 +716,7 @@ const cohortNote = note(
       "The full comparison is not adjusted for time. Hotspots are measured at the later snapshot.",
       "File-based shares use the paths recorded in commit notes.",
       "Rework shares include only changes with 14 days of follow-up by the later snapshot.",
-      "Detector coverage comes from finding notes. Without an analysed finding, a zero cannot be inferred.",
+      "Detector counts require a completed check. Finding notes can also say that a check was unavailable.",
     ],
   },
   { frame: PAIR.frame, thinker: "cohort.ai", valid_from: HEAD.date },
@@ -881,7 +882,7 @@ const runs = RUNS.map(([thinker, type, frame, frameKey, input, output, cost, mod
     slot.cost_usd = Math.round((slot.cost_usd + cost) * 1e6) / 1e6;
   }
   return {
-    thinker, version: thinker === "cohort.ai" ? "1.2.0" : "1.0.0", type, frame, frame_key: frameKey, status: "done", input_tokens: input, output_tokens: output, cost_usd: cost, model,
+    thinker, version: thinker === "cohort.ai" ? "1.3.0" : "1.0.0", type, frame, frame_key: frameKey, status: "done", input_tokens: input, output_tokens: output, cost_usd: cost, model,
     notes: notes.filter((item) => item.thinker === thinker && (item.frame === frameKey || frameKey === "repo")).length,
     rejected: 0, rejections: [], error: null, current: true,
   };
