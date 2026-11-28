@@ -5,6 +5,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { gunzip } from "node:zlib";
 
+import { authEnabled } from "./auth";
 import { LEVELS } from "./levels";
 import type {
   Level,
@@ -261,8 +262,41 @@ export async function getNotes(repo: string, kind: string): Promise<Note[]> {
   return current;
 }
 
-/** Every exported note of one kind, replaced ones included. */
+/** Every exported note of one kind, replaced ones included. Typed questions of other logins are left out. */
 export async function getAllNotes(repo: string, kind: string): Promise<Note[]> {
+  const notes = await loadAllNotes(repo, kind);
+  if (kind !== "question" && kind !== "answer") return notes;
+  const hidden = await hiddenIds(repo);
+  return hidden.size === 0 ? notes : notes.filter((note) => !hidden.has(note.id));
+}
+
+/**
+ * Ids of typed questions and their answers that the viewer of this request may not see (docs/adr/0228).
+ * Empty when login is off. Read per request, because each login sees its own questions.
+ */
+async function hiddenIds(repo: string): Promise<Set<string>> {
+  if (!authEnabled()) return new Set();
+  const { currentViewer, questionVisible } = await import("./viewer");
+  const viewer = await currentViewer();
+  if (viewer?.role === "admin") return new Set();
+  const [questions, answers] = await Promise.all([loadAllNotes(repo, "question"), loadAllNotes(repo, "answer")]);
+  const hidden = new Set<string>();
+  const visibleQuestion = new Map<string, boolean>();
+  for (const question of questions) {
+    const visible = questionVisible(viewer, question.id, question.payload.saved === true);
+    visibleQuestion.set(question.id, visible);
+    if (!visible) hidden.add(question.id);
+  }
+  for (const answer of answers) {
+    const asked = typeof answer.payload.question === "string" ? answer.payload.question : "";
+    const visible = visibleQuestion.get(asked) ?? questionVisible(viewer, answer.id, false);
+    if (!visible) hidden.add(answer.id);
+  }
+  return hidden;
+}
+
+/** Every exported note of one kind, for every viewer. Only this file uses it. */
+async function loadAllNotes(repo: string, kind: string): Promise<Note[]> {
   if (!safe(repo) || !safe(kind)) return [];
   const file = path.join(resultsDir(), repo, "notes", `${kind}.json`);
   const entry = await loadFile(file);
@@ -296,8 +330,23 @@ export async function listKinds(repo: string): Promise<string[]> {
 
 const indexCache = new Map<string, { stamp: string; index: Map<string, Note> }>();
 
-/** All notes of a repo by id. Rebuilt when a notes file changes. */
+const visibleIndexCache = new WeakMap<Map<string, Note>, { key: string; index: Map<string, Note> }>();
+
+/** All notes of a repo by id that the viewer of this request may see. */
 export async function getNoteIndex(repo: string): Promise<Map<string, Note>> {
+  const index = await loadNoteIndex(repo);
+  const hidden = await hiddenIds(repo);
+  if (hidden.size === 0) return index;
+  const key = [...hidden].sort().join(",");
+  const hit = visibleIndexCache.get(index);
+  if (hit && hit.key === key) return hit.index;
+  const visible = new Map([...index].filter(([id]) => !hidden.has(id)));
+  visibleIndexCache.set(index, { key, index: visible });
+  return visible;
+}
+
+/** All notes of a repo by id. Rebuilt when a notes file changes. */
+async function loadNoteIndex(repo: string): Promise<Map<string, Note>> {
   const kinds = await listKinds(repo);
   if (kinds.length === 0) return new Map();
 
@@ -308,7 +357,7 @@ export async function getNoteIndex(repo: string): Promise<Map<string, Note>> {
   if (hit && hit.stamp === stamp) return hit.index;
 
   const index = new Map<string, Note>();
-  const lists = await Promise.all(kinds.map((kind) => getAllNotes(repo, kind)));
+  const lists = await Promise.all(kinds.map((kind) => loadAllNotes(repo, kind)));
   for (const notes of lists) {
     for (const note of notes) index.set(note.id, note);
   }

@@ -15,6 +15,7 @@ import { formatCost, formatDateTime, formatInt } from "@/lib/format";
 import { rec, recList, str, strList } from "@/lib/payload";
 import { PERSONAS, parsePersona, personaInfo } from "@/lib/persona";
 import type { Note } from "@/lib/types";
+import { canAsk, currentViewer, questionVisible } from "@/lib/viewer";
 
 import { AskForm } from "./AskForm";
 import styles from "./page.module.css";
@@ -115,7 +116,9 @@ export default async function AskPage(props: PageProps<"/[repo]/ask">) {
   const name = manifest?.display_name ?? repo;
 
   // The answer: from the export when the command has written it there, else from this server's last results.
-  const recalled = answerId ? recallResult(repo, answerId) : null;
+  // A result of this server process is shown only to the login that asked it (docs/adr/0228).
+  const viewer = await currentViewer();
+  const recalled = answerId && questionVisible(viewer, answerId, false) ? recallResult(repo, answerId) : null;
   const exported = answerId ? await getNote(repo, answerId) : null;
   const answer: Note | null = exported?.kind === "answer" ? exported : (recalled?.answer ?? null);
   const questionId = answer ? str(answer.payload.question) : "";
@@ -141,9 +144,13 @@ export default async function AskPage(props: PageProps<"/[repo]/ask">) {
 
       <div className="grid">
         <Panel title="Question" tag="runs checky ask on this machine" id="question-panel">
-          <Suspense fallback={null}>
-            <AskForm key={answerId ?? "new"} repo={repo} />
-          </Suspense>
+          {canAsk(viewer?.role) ? (
+            <Suspense fallback={null}>
+              <AskForm key={answerId ?? "new"} repo={repo} canSave={viewer?.role === "admin"} />
+            </Suspense>
+          ) : (
+            <p className={styles.hint}>This login can read every answer, but it cannot ask. Use the login for asking.</p>
+          )}
         </Panel>
 
         {answerId ? (

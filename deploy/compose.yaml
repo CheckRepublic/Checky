@@ -1,0 +1,46 @@
+# The public dashboard on the server: app and nginx (docs/adr/0227). Cloudflare (orange cloud) reaches
+# the nginx of the host on 443, which passes checky.rocks to 127.0.0.1:8090. Nothing else is published.
+# Lives in /opt/checky on the server, owned by root.
+# image.env names the image (CHECKY_IMAGE); the deploy script changes only that line.
+# app.env holds the keys and password hashes; it is root-only (0600).
+
+name: checky
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  app:
+    <<: *hardening
+    image: ${CHECKY_IMAGE:?set CHECKY_IMAGE in image.env}
+    env_file: [app.env]
+    volumes:
+      - ./data:/data
+    tmpfs:
+      - /tmp:size=256m
+      - /home/checky:size=16m
+    mem_limit: 4g
+    pids_limit: 512
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  nginx:
+    <<: *hardening
+    image: nginx:1.28.0-alpine
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    tmpfs:
+      - /tmp:size=64m
+    cap_add: [SETUID, SETGID, CHOWN]
+    ports:
+      - "127.0.0.1:8090:8080"
+    depends_on: [app]

@@ -2,7 +2,8 @@
 
 export const MAX_QUESTION_LENGTH = 500;
 
-export const ASK_TIMEOUT_SECONDS = 120;
+// Below the 100 seconds Cloudflare waits for an answer, so a slow question ends with a message and not a 524.
+export const ASK_TIMEOUT_SECONDS = 90;
 
 /** Removes control characters and surrounding space. The text stays one line. */
 export function cleanQuestion(value: unknown): string {
