@@ -173,11 +173,21 @@ def test_a_text_names_only_numbers_of_the_notes_it_lists(shop_config, board):
     latency = Note(kind="metric.value", summary="Latency was 42ms at 120k requests.", subject=[subject("repo", "shop")],
                    valid_from="2025-01-02T00:00:00Z", payload={})
     assert check_text("Latency was 42ms at 120k requests.", [latency]) is None
-    assert check_text("Latency was 42 seconds.", [latency]) == "states the number 42, which no listed note contains"
+    assert check_text("Latency was 42 ms.", [latency]) is None  # the same unit after a blank
+    assert check_text("Latency was 42 seconds.", [latency]) == "states the number 42s, which no listed note contains"
     assert check_text("Latency was 42s.", [latency]) == "states the number 42s, which no listed note contains"
-    from checky.views import _NUMBER
-    assert [n for n, _ in _NUMBER.findall("1eee080c, v12, n_12ab, 2026-11-28T10:15:30Z and 42ms")] == [
-        "2026", "11", "15", "30", "42"]
+    assert check_text("Latency was 42.", [latency]) == "states the number 42, which no listed note contains"
+    # the unit counts also when a blank stands before it, in the note and in the text
+    spelled = Note(kind="metric.value", summary="Latency was 42 milliseconds, in 15 percent of 23 commits.",
+                   subject=[subject("repo", "shop")], valid_from="2025-01-02T00:00:00Z", payload={})
+    for words in ("Latency was 42 milliseconds.", "Latency was 42ms.", "In 15% of 23 commits.", "In 15 % of 23 changes."):
+        assert check_text(words, [spelled]) is None, words
+    for words, number in (("Latency was 42 seconds.", "42s"), ("Latency was 42 minutes.", "42min"), ("In 15 commits.", "15"),
+                          ("Latency was 23 ms.", "23ms")):
+        assert check_text(words, [spelled]) == f"states the number {number}, which no listed note contains", words
+    from checky.views import numbers
+    assert numbers("1eee080c, v12, n_12ab, 2026-11-28T10:15:30Z, 42ms, 7 days and 23 commits") == [
+        ("2026", ""), ("11", ""), ("15", ""), ("30", "Z"), ("42", "ms"), ("7", "d"), ("23", "")]
     assert "`PaymentService`" in text("Look at `PaymentService`.", [metric.id])[0]
     callout = {"component": "MascotCallout", "note": hotspot.id, "text": "Its hotspot value is 0.97."}
     assert errors_of(board, callout) == []
