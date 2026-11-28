@@ -523,6 +523,71 @@ def test_binding_uses_the_earlier_instant_on_the_same_day(shop_config, board):
         assert notes and all(n.valid_from == "2025-02-10T10:00:00Z" for n in notes)
 
 
+def test_the_lookalikes_of_the_review_and_the_attack_round():
+    """docs/adr/0245: the cases two reviews found in the first version of the rules, each with its true text."""
+    def drift(summary, metric, before, after, module=None):
+        subj = [subject("module", module)] if module else [subject("repo", "shop")]
+        return Note(kind="drift.item", summary=summary, subject=subj, valid_from="2025-01-02T00:00:00Z",
+                    payload={"measures": {"metric": metric, "before": before, "after": after, "delta": after - before}})
+
+    def text_note(summary, **payload):
+        return Note(kind="metric.value", summary=summary, subject=[subject("repo", "shop")],
+                    valid_from="2025-01-02T00:00:00Z", payload=payload)
+
+    # a metric is its own measure: fan-in does not vouch for fan-out, and the measure after "a rise of 14 in"
+    fan_in = drift("Fan-in of exam rose from 10 to 24.", "module.fan_in", 10, 24, "exam")
+    for words in ("Fan-out of exam rose by 14.", "Fan-out of exam rose from 10 to 24."):
+        assert check_text(words, [fan_in]) is not None, words
+    assert check_text("Fan-in of exam rose by 14.", [fan_in]) is None
+    edges = drift("Module edges fell from 32 to 20.", "repo.module_edges", 32, 20)
+    files = drift("Files grew from 17 to 31.", "repo.files", 17, 31)
+    assert check_text("There was a rise of 14 in module edges.", [edges, files]) is not None
+    assert check_text("There was a rise of 14 in files.", [edges, files]) is None
+    for words in ("Latency, however, rose by 14.", "Latency of the module fell by 12."):
+        assert "a measure that no listed note records a change of" in check_text(words, [edges, files]), words
+    for words in ("Files dropped sharply from 31 to 17.", "Files were cut from 31 to 17."):
+        assert check_text(words, [edges, files]) is not None, words
+    # values before and after keep their units
+    latency = text_note("Build latency rose from 42 ms to 55 ms.")
+    queue = text_note("The queue wait was 42 seconds, then 55 seconds.")
+    assert check_text("Build latency rose from 42 ms to 55 ms.", [latency]) is None
+    assert check_text("Build latency rose from 42 seconds to 55 seconds.", [latency, queue]) is not None
+    # a range is no change; a pair under other keys is one
+    coverage = text_note("Coverage report: lines from 120 to 134 are not covered; 14 lines in all.")
+    assert check_text("Coverage rose by 14.", [coverage]) is not None
+    weight = Note(kind="drift.item", summary="References from client-exercise to client-shared: 262 before, 268 now.",
+                  subject=[subject("module", "client-exercise")], valid_from="2025-01-02T00:00:00Z",
+                  payload={"weight_before": 262, "weight_after": 268})
+    assert check_text("The references from client-exercise to client-shared rose from 262 to 268.", [weight]) is None
+    code = drift("Lines of code rose from 575472 to 716214 (+24%).", "repo.loc", 575472, 716214)
+    assert check_text("Production code grew by 24%.", [code]) is None
+    # counted things: the head of a compound, the metric, and a number the notes hold without a thing
+    graph = text_note("60 modules, 680 module edges, 25924 file edges.")
+    assert check_text("The graph has 680 edges between modules.", [graph]) is None
+    assert check_text("The graph has 680 modules.", [graph]) == "states 680 as module, and the listed notes hold 680 as edge"
+    fan_out = drift("Between 2026-04 and head fan-out of lecture rose from 6 to 11 (+83%).", "module.fan_out", 6, 11, "lecture")
+    assert check_text("Fan-out of lecture rose from 6 to 11 modules.", [fan_out]) is None
+    loc = text_note("At 2026-10, the modules of artemis hold 575472 lines of production code.")
+    assert check_text("At 2026-10 the modules of artemis hold 575472 lines of production code.", [loc]) is None
+    assert check_text("There are 31 files at head.", [files]) is None
+    module_edges = text_note("Module edges at head.", metric="repo.module_edges", scope="repo", value=23, unit="edges")
+    assert "hold 23 as edge" in check_text("There are 23 modules at head.", [module_edges])
+    commits = text_note("23 commits in all.")
+    for words in ("There were 23 pull requests.", "There were 23 recently changed files."):
+        assert "hold 23 as commit" in check_text(words, [commits]), words
+    keyed = text_note("Module exam.", details={"file_edges": 11152})
+    assert "hold 11152 as edge" in check_text("It has 11,152 files.", [keyed])
+    # "times": a period counts, a comparison multiplies, an adverb counts
+    assert check_text("The job ran 22 times the previous day.", [text_note("The job ran 22 times.")]) is None
+    assert check_text("The exam module has 22 times a typical module's churn.",
+                      [text_note("The job ran 22 times a day.")]) is not None
+    assert check_text("Billing changes at 22x the median rate.",
+                      [text_note("Billing changed 22 times the week before release.")]) is not None
+    assert check_text("The file changed 29 times recently.", [text_note("Hotspot: 29 commits in twelve months.")]) is None
+    # a key with a window names no unit
+    assert check_text("The branch is 12 days old.", [text_note("Activity.", commits_last_30_days=12)]) is not None
+
+
 def test_a_query_value_that_no_note_has_is_refused(shop_config, board):
     run_stubs(shop_config, board)
     table = {"component": "Table", "query": {"kind": "metric.value", "where": {"metric": "module.hotspots"}},

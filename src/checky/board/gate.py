@@ -46,15 +46,15 @@ _FILE_NAME = re.compile(r"(?<![\w/.-])([A-Za-z_][\w-]*(?:\.[\w-]+)*\.(?:java|kt|
 _CODE_NAME = re.compile(
     r"\b(?:[A-Z][a-z0-9]+(?:[A-Z][A-Za-z0-9]*)+"  # InvoiceMailer: a capital inside the word
     r"|[a-z][a-z0-9]*[A-Z][A-Za-z0-9]*"  # getInvoice
-    r"|[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]+"  # invoice_mailer
-    # HTTPClient, IOException: an acronym, then a word of two or more small letters. Not APIs, PRs, OAuth, JUnit
-    # (one capital before the word) or RESTful (an ending, not a word) (docs/adr/0245)
-    r"|[A-Z]{2,}(?=[A-Z][a-z]{2})(?![A-Z](?:ful|ish|less|like|ing|ified)\b)[A-Z][a-z][A-Za-z0-9]*)\b"
+    r"|[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]+)\b"  # invoice_mailer
     r"|\b[A-Za-z_][\w.]*\(\)"  # send()
+    # HTTPClient, IOException: an acronym, then words that end in a part of a class name. Not APIs, OAuth, JUnit,
+    # RESTful or product names such as CAMPUSOnline (docs/adr/0245)
+    r"|\b[A-Z]{2,}(?:[A-Z][a-z0-9]+)*?(?:Client|Parser|Exception|Error|Service|Factory|Context|Utils?|Repository"
+    r"|Manager|Handler|Controller|Config|Configuration|Request|Response|Object|Builder|Mapper|View|Listener"
+    r"|Connection|Stream|Reader|Writer|Helper|Provider|Adapter|Resource|Entity|Component|Module|Test|Dto|Event"
+    r"|Filter|Interceptor|Converter|Serializer|Deserializer|Validator|Template|Session|Socket|Channel|Server)\b"
 )
-# Names of tools written like an acronym and a word. They are words of the text, not names of code.
-_TOOL_NAMES = frozenset({"ESLint", "TSLint", "PHPUnit", "PHPStan", "MSBuild", "VSCode", "SQLite", "HTTPie", "JSDoc",
-                         "TSDoc", "NGRx", "NgRx", "RxJS", "MySQL", "PostgreSQL", "NoSQL", "GraphQL", "OpenAPI"})
 # Free text a person wrote about a change. It may name anything, so it vouches for no name.
 FREE_TEXT_FIELDS = {"github.pull_request": ("body", "body_rest"), "github.issue": ("body", "body_rest"),
                     "git.commit": ("body", "body_rest", "trailers"), "change": ("intent",)}
@@ -236,8 +236,7 @@ def _named_pull_requests(text: str) -> list[tuple[int, int]]:
 
 
 # A state of pull requests that a heading counts: "Merged PRs: 37", "Open pull requests: 5"
-_STATUS = frozenset(("merged", "open", "opened", "closed", "new", "total", "reviewed", "pending", "draft", "stale",
-                     "approved", "reverted", "abandoned"))
+_STATUS = frozenset(("merged", "open", "opened", "closed", "new", "total"))
 
 
 def _status_count(text: str, label: re.Match[str]) -> bool:
@@ -245,17 +244,19 @@ def _status_count(text: str, label: re.Match[str]) -> bool:
     bare number that ends the sentence or the line ("Merged PRs: 37.", "**Open pull requests:** 5"). Anything
     else after the number keeps it a pull request: "Merged PRs: 14 was the cache fix" and "Merged PRs: 12, 14
     and 15" are checked. "Merged PRs: 2, 1 of them automated" is a count too (docs/adr/0245)."""
-    before = re.findall(r"[A-Za-z]+", text[max(0, label.start() - 40):label.start()])
-    if not before or before[-1].lower() not in _STATUS or ":" not in text[label.end(1):label.end()]:
+    state = re.search(r"([A-Za-z]+)[ *_`]*$", text[max(0, label.start() - 40):label.start()])  # right before the label
+    if not state or state.group(1).lower() not in _STATUS or ":" not in text[label.end(1):label.end()]:
         return False
     item = _LIST_ITEM.match(text, label.end())
     if not item or item.group(1):
         return False
     rest = text[item.end():]
-    if re.match(r"\s*(?:[.;)]|\n|$)", rest):
-        return True
-    more = re.match(r",\s*(?:and\s+)?[*_`]*(\d{1,6})\b", rest)  # "2, 1 of them automated"
-    return bool(more) and _counts(int(more.group(1)), rest[more.end():])
+    more = re.match(r",\s*(?:and\s+)?[*_`]*\d{1,6}\s+of\s+(?:them|these|those|which)\b", rest, re.IGNORECASE)
+    if more:
+        return True  # "Merged PRs: 2, 1 of them automated"
+    if _LIST_SEP.match(rest) or re.match(r"\s*\n\s*[*_`]*#\d", rest):
+        return False  # the list goes on, also on the next line: "Merged PRs: 13013\nand 14"
+    return re.match(r"[*_`]*\s*(?:\.\s*(?:\n|$)|\.?\s*\n|\.?$)", rest) is not None  # the end of a line
 
 
 # What a text counts next to pull requests. Only these words make a bare number a count: any other word may be
@@ -298,6 +299,13 @@ def _counts(number: int, rest: str) -> bool:
     return bool(words) and (words[0] in _COUNTED or (number == 1 and words[0] in _ONE_OF))
 
 
+def _whole_address(ticked: str) -> bool:
+    """True when the text between two back-ticks is one whole GitHub address and nothing else."""
+    address = _BLOB.search(ticked)
+    return bool(address) and re.fullmatch(r"(?:https?://)?(?:www\.)?" + re.escape(address.group(0)),
+                                          ticked.strip()) is not None
+
+
 def check_references(texts: list[str], pack: Any) -> str | None:
     """Every pull request, issue, commit and back-ticked name in a model's text must be in its evidence pack, by type.
 
@@ -321,8 +329,7 @@ def check_references(texts: list[str], pack: Any) -> str | None:
                 return f"cites commit {sha}, which is not in the evidence pack"
         for ticked in _TICK.finditer(text):
             name = ticked.group(1)
-            address = _BLOB.search(name)
-            if address and re.fullmatch(r"(?:https?://)?(?:www\.)?" + re.escape(address.group(0)), name.strip()):
+            if _whole_address(name):
                 # a whole address in back-ticks is checked as an address, exactly as written, not as a name
                 problem = _address_problem(name.strip(), refs, exact=True)
                 if problem:
@@ -421,6 +428,12 @@ def check_code_mentions(texts: list[str], pack: Any, names: bool = True) -> str 
     """
     refs = pack if isinstance(pack, PackRefs) else pack_refs(pack)
     for text in texts:
+        # an address alone in back-ticks is read exactly as written, then taken out of the text
+        for ticked in [t for t in _TICK.finditer(text) if _whole_address(t.group(1))]:
+            problem = _address_problem(ticked.group(1).strip(), refs, exact=True)
+            if problem:
+                return problem
+        text = _TICK.sub(lambda t: " " if _whole_address(t.group(1)) else t.group(0), text)
         problem = _address_problem(text, refs)
         if problem:
             return problem
@@ -438,7 +451,7 @@ def check_code_mentions(texts: list[str], pack: Any, names: bool = True) -> str 
             if not _has_name(path, refs.names):
                 return f"names the file {path}, which is not in the evidence pack"
         for name in _CODE_NAME.findall(text) if names else ():
-            if name not in _TOOL_NAMES and not _has_name(name.removesuffix("()"), refs.names):
+            if not _has_name(name.removesuffix("()"), refs.names):
                 return f"names {name}, which is not in the evidence pack"
     return None
 

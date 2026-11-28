@@ -1181,7 +1181,9 @@ def test_the_gate_passes_the_true_texts_it_refused_before_and_not_their_lookalik
         assert check_references([text], pack) is None, text
     for text, number in (("Fixing PR: 14", 14), ("Related PRs: 14 was the cache fix.", 14),
                          ("Merged PRs: 14 was the cache fix.", 14), ("Merged PRs: 12, 14 and 15.", 12),
-                         ("Merged PRs: 13013, 14.", 14)):
+                         ("Merged PRs: 13013, 14.", 14), ("Merged PRs: 13013\nand 14.", 14),
+                         ("**Status:** merged\n**PRs:** 14", 14), ("Merged PRs: 14; it fixed the cache.", 14),
+                         ("Merged PRs: 14, 2 files changed.", 14), ("Reverted PRs: 14.", 14)):
         assert f"pull request #{number}" in check_references([text], pack), text
     # 2. a count of further pull requests, behind a word that says so
     for text in ("PRs #13013, #13013, and 3 other PRs.", "PR #13013 and 2 more pull requests."):
@@ -1202,10 +1204,20 @@ def test_the_gate_passes_the_true_texts_it_refused_before_and_not_their_lookalik
         assert check_references([text], whole) is None and check_code_mentions([text], whole) is None, text
     for text in (f"See https://docs.example/*{link.removeprefix('https://')}*", f"See {link}_ for it."):
         assert "no note of the evidence pack shows" in (check_code_mentions([text], whole) or ""), text
+    # 15. an acronym before a part of a class name is code; a product name is not; a method of it stays one name
+    assert "names HTTPClient" in check_code_mentions(["The HTTPClient retries."], pack)
+    assert check_code_mentions(["It reads the CAMPUSOnline export and runs ESLint."], pack) is None
+    assert "names XMLParser.parse()" in check_code_mentions(["The fix moved into XMLParser.parse()."], pack)
     # 4. a whole address with lines in back-ticks is an address, not a name of code, and is read exactly
     assert check_references([f"See `{link}#L11`."], pack) is None
     assert "no note of the evidence pack shows" in check_references([f"See `{link}!#L11`."], pack)
     assert "no note of the evidence pack shows" in check_references([f"See `{link}#L99`."], pack)
+    # a path that really ends in a sign is read the same way by both checks
+    odd = Note(kind="code.span", summary="The file docs/Ship-it!", subject=[subject("file", "docs/Ship-it!")],
+               valid_from="2025-01-02T00:00:00Z", payload={},
+               locator={"commit": sha, "path": "docs/Ship-it!", "url": "https://github.com/example/shop/blob/x/y"})
+    odd_link = f"`https://github.com/example/shop/blob/{sha}/docs/Ship-it!`"
+    assert check_references([f"See {odd_link}."], [odd]) is None and check_code_mentions([f"See {odd_link}."], [odd]) is None
     # the revision of an address is a commit: a branch that starts with the hash is another revision
     branch = "https://github.com/example/shop/blob/1a2b3c4-preview/src/sched/Scheduler.java#L11"
     assert "no note of the evidence pack shows" in check_code_mentions([f"See {branch}."], pack)
