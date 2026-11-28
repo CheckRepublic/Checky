@@ -1063,6 +1063,11 @@ def test_the_gate_reads_lists_spellings_and_whole_names():
     # a word that is not on the list of counted things may be a verb, also one that ends in "s"
     assert "pull request #99" in check_references(["PRs 13013 and 99 address the same regression."], change_pack)
     assert "pull request #99" in check_references(["PRs 13013 and 99 discuss the build."], change_pack)
+    # "more" and "further" say nothing alone, only before the thing that is counted
+    assert "pull request #99" in check_references(["PRs 13013 and 99 further reduce latency."], change_pack)
+    assert "pull request #99" in check_references(["PRs 13013 and 99 more than doubled the build time."], change_pack)
+    assert check_references(["PRs #13013 and #13013 and 2 more commits."], change_pack) is None
+    assert check_references(["PRs #13013, #13013, and 3 other files."], change_pack) is None
     assert check_references(["PRs 13013, 13013, and 3 regressions followed."], change_pack) is None
     # a range must be shown as a whole, also in the form of a link, and a long file ending is a file too
     link = "https://github.com/example/shop/blob/1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d/src/sched/Scheduler.java"
