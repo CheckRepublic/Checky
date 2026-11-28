@@ -137,9 +137,10 @@ https://checky.rocks runs the dashboard for the presentation ([ADR 0227](docs/ad
   of Artemis shows on the dashboard a few minutes later. It clones Artemis into `data/repos/artemis` on its
   first start; `data/repos` must be writable for uid 10001. Its model calls have a usage log of their own (`data/watch-usage.jsonl`) with 30 USD in all and
   10 USD per day, apart from the budget of the Ask page. A `GITHUB_TOKEN` in `app.env` lets it read pull
-  requests and issues; without one the GitHub cache stays as it is. `CHECKY_WATCH` and
-  `CHECKY_FETCH_INTERVAL` in `image.env` change what is watched and how often. The new `compose.yaml` must be
-  copied to the server by hand once.
+  requests and issues; without one the GitHub cache stays as it is. To watch another
+  repository or fetch at another interval, change the defaults in the `command` line of `watch` in the
+  `compose.yaml` on the server, not `image.env`: the deploy script writes that file again on every deploy. The new
+  `compose.yaml` must be copied to the server by hand once.
 
 To try the login locally: `CHECKY_AUTH=on CHECKY_COOKIE_SECURE=off CHECKY_JWT_SECRET=<32+ characters>
 CHECKY_PASSWORD_HASHES=read:<hash>,ask:<hash>,admin:<hash> pnpm start` in `dashboard/`.
