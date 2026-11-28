@@ -62,7 +62,7 @@ _TS_REGEX = re.compile(
 )
 _REGEX_PREFIX = (
     set(_OPERATORS + _LANGUAGE_OPERATORS["typescript"]) - {"++", "--", "?."}
-    | set("( [ { , ; : ? = ! ~ + - * / % & | ^ < >".split())
+    | set("( [ { } , ; : ? = ! ~ + - * / % & | ^ < >".split())
 )
 _REGEX_PREFIX_WORDS = set("return throw case yield await delete void typeof new in of instanceof else do default".split())
 _CONTROL_HEADS = {"if", "while", "for", "with"}
@@ -85,7 +85,7 @@ Run = tuple[int, int, int, int, int, int, int, bool]  # file a, file b, tokens, 
 
 
 def _typescript_tokens(text: str) -> Iterator[tuple[str, str]]:
-    """Keep regex literals whole where the preceding tokens allow an expression."""
+    """Keep regex literals whole at expression and statement starts."""
     position = 0
     previous = before_previous = ""
     after_control = False
@@ -231,7 +231,7 @@ def common_runs(files: list[File], size: int) -> list[Run]:
 
 class DetectorDuplicates(Thinker):
     id = "detector.duplicates"
-    version = "1.2.0"
+    version = "1.2.1"
     type = "deterministic"
     level = 2
     stage = 2
