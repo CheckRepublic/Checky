@@ -117,6 +117,28 @@ pnpm dev:sample      # the same with the sample data in dashboard/sample-results
 `dashboard/README.md` lists the pages. The dashboard reads only the export. Its Ask page runs `checky ask`.
 An open page asks every 30 seconds when the export was written and loads its data again after a change.
 
+### Checky
+
+Checky, the small blue figure, is on every page of the dashboard
+([ADR 0261](docs/adr/0261-checky-is-one-companion-in-the-root-layout-and-a-page-offers-him-a-place.md)).
+
+![Checky greets, leads from the briefing to the finding and opens its graph and its code](docs/checky-leads.gif)
+
+- He greets you on the first page of a visit.
+- He leads you to the proof. On the briefing, "Show me" takes you to the finding to fix first. He gets
+  there by pressing the links and the tabs of the page
+  ([ADR 0262](docs/adr/0262-checky-leads-by-pressing-the-real-controls-and-a-question-to-him-runs-the-existing-ask-action.md)).
+- He answers questions. Click him or the field "Ask Checky" in the top bar and type. A view name such as
+  "drift" or "show me the map" takes you to that view. Anything else is a question, and he ends at its
+  answer on the Ask page. A saved question opens its stored answer at once.
+- "Show me around" is a tour of Map, Findings, Drift and Decisions, as far as the repository has data for
+  them, with one sentence at each stop.
+
+Every reply says how he knows it: "from the board, no model" or "a model chose the blocks, facts from the
+board" ([ADR 0263](docs/adr/0263-checky-speaks-in-character-lines-and-fact-lines-and-at-most-once-per-page-unasked.md)).
+An answer to a typed question takes about 7 seconds and costs about 0.05 USD, measured on Artemis with Opus
+at effort `low` ([ADR 0260](docs/adr/0260-the-answer-agent-asks-opus-at-low-effort.md)).
+
 ## Public deployment
 
 https://checky.rocks runs the dashboard for the presentation ([ADR 0227](docs/adr/0227-the-public-dashboard-runs-in-docker-behind-cloudflare.md),

@@ -1,0 +1,116 @@
+// What Checky says as the companion (docs/adr/0263). Two kinds of lines, never mixed in one sentence:
+// character lines (this file: a few words in first person, no fact about the code) and fact lines
+// (built from the export, shown with a mark that says where they come from).
+// No server code here: the companion in the browser and the tests both import this file.
+
+/** A moment in which Checky says a character line. */
+export type LineMoment =
+  | "greetMorning"
+  | "greetDay"
+  | "greetLate"
+  | "hover"
+  | "open"
+  | "asking"
+  | "askingLong"
+  | "busy"
+  | "lead"
+  | "press"
+  | "arrive"
+  | "unknown"
+  | "failed"
+  | "answerReady"
+  | "noRight"
+  | "pickedUp"
+  | "putDown"
+  | "petted"
+  | "wake"
+  | "start"
+  | "tourStart"
+  | "tourNext"
+  | "tourEnd"
+  | "missing"
+  | "empty";
+
+/** `{repo}` is replaced by the display name of the repository. An empty string means: he says nothing. */
+export const LINES: Record<LineMoment, readonly string[]> = {
+  greetMorning: ["Good morning. I read everything.", "Morning! I was up all night reading.", "You're up. I've got one thing for you."],
+  greetDay: ["Hi again.", "Back so soon?", "Hey. Nothing got past me."],
+  greetLate: ["Still here? Me too.", "Late one. I'll keep it short."],
+  hover: ["Hm?", "Yes?"],
+  open: ["Ask me about {repo}.", "Go on, ask.", "What do you want to know?", "I'm listening."],
+  asking: ["Reading the board…", "Give me a second…", "Looking it up…", "On it…"],
+  askingLong: ["Still reading. It's a big repo.", "Almost there…"],
+  busy: ["One at a time.", "Still on the last one."],
+  lead: ["Come along.", "This way.", "Follow me.", "I'll show you."],
+  press: ["Boop.", ""],
+  arrive: ["Here.", "This one.", "Right here.", "Look."],
+  unknown: ["Hm? I don't have that.", "Not sure what you mean."],
+  failed: ["That did not work.", "Hm. That didn't land.", "No luck. Try again?"],
+  answerReady: ["Got your answer.", "Your answer is ready."],
+  noRight: ["This login can read, not ask.", "Read-only here. I can still show you around."],
+  pickedUp: ["Whee.", "Whoa!", "Up we go.", "Careful!"],
+  putDown: ["Fine here.", "Good spot.", "Comfy.", "I'll watch from here."],
+  petted: ["Hehe.", "That tickles.", "Okay, okay.", "Again?"],
+  wake: ["I'm up.", "I wasn't sleeping.", "Just resting my eyes.", "Huh? Yes. Here."],
+  start: ["Pick a project. I know all three.", "Three repos. I read them all. Which one?", "Where to?"],
+  tourStart: ["Let me show you around.", "Four stops. Stay close."],
+  tourNext: ["Next stop.", "One more."],
+  tourEnd: ["That's the lot. Ask me anything.", "Tour's over. You know your way now."],
+  missing: ["Hm? Nothing here.", "Wrong turn."],
+  empty: ["Nothing here yet.", "No data. I'll nap."],
+};
+
+/** A few words before a fact line. The mood is computed from the board, so these may hint at it. */
+export const MOOD_LEADS: Record<"calm" | "attentive" | "alarmed" | "happy", readonly string[]> = {
+  calm: ["All quiet.", "Nothing for you today."],
+  attentive: ["One thing.", "Have a look at this."],
+  alarmed: ["Uh-oh.", "You should see this."],
+  happy: ["You'll like this.", "Good one today."],
+};
+
+/** The marks under a reply. They say how Checky knows what he says. */
+export const MARK_BOARD = "from the board, no model";
+export const MARK_MODEL = "a model chose the blocks, facts from the board";
+
+/** Lines that count things. They are true only for the number of repositories they name. */
+const COUNTED_START = new Set(["Pick a project. I know all three.", "Three repos. I read them all. Which one?"]);
+const COUNTED_TOUR = "Four stops. Stay close.";
+const COUNTED_NEXT = "One more.";
+
+/**
+ * One of `options`, never the one said last when there is another. `random` returns a number in [0, 1).
+ */
+export function pickOf(options: readonly string[], last: string | null = null, random: () => number = Math.random): string {
+  if (options.length === 0) return "";
+  const pool = options.length > 1 ? options.filter((line) => line !== last) : options;
+  return pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))] ?? "";
+}
+
+export interface LineFacts {
+  /** Display name of the repository, for "{repo}". */
+  repo?: string;
+  /** Number of repositories on the start page. The lines that say "three" are used only when it is 3. */
+  repos?: number;
+  /** Number of stops of the tour. The line that says "four" is used only when it is 4. */
+  stops?: number;
+  /** Number of stops of the tour that are still to come. The line that says "one more" is used only when it is 1. */
+  left?: number;
+}
+
+/** The character line for a moment. Lines that name a count are left out when the count is another one. */
+export function pickLine(moment: LineMoment, last: string | null = null, facts: LineFacts = {}, random: () => number = Math.random): string {
+  let options = LINES[moment];
+  if (moment === "start" && facts.repos !== 3) options = options.filter((line) => !COUNTED_START.has(line));
+  if (moment === "tourStart" && facts.stops !== 4) options = options.filter((line) => line !== COUNTED_TOUR);
+  if (moment === "tourNext" && facts.left !== 1) options = options.filter((line) => line !== COUNTED_NEXT);
+  if (moment === "open" && !facts.repo) options = options.filter((line) => !line.includes("{repo}"));
+  // The name is filled in before the choice: `last` is the line as it was said, with the name in it.
+  return pickOf(options.map((line) => line.replaceAll("{repo}", facts.repo ?? "")), last, random);
+}
+
+/** Which greeting fits the hour of the day (0 to 23, local time of the browser). */
+export function greetingMoment(hour: number): "greetMorning" | "greetDay" | "greetLate" {
+  if (hour >= 5 && hour < 11) return "greetMorning";
+  if (hour >= 11 && hour < 21) return "greetDay";
+  return "greetLate";
+}

@@ -9,12 +9,12 @@ import { AppLink } from "./AppLink";
 import { brandFocus } from "./shell";
 
 /**
- * Looks like a search field but is a link: the question is typed on the Ask
- * page, which keeps its own form state. Borderless white field like the one on check24.de; the gold outline is kept for the hero bar and the Ask page.
+ * Looks like a search field but is a link: the question is typed in Checky's bubble, or without the
+ * companion on the Ask page, which keeps its own form state. Borderless white field like the one on check24.de; the gold outline is kept for the hero bar and the Ask page.
  */
 export function AskPill({ href, repoName }: { href: string; repoName: string }) {
   const active = usePathname() === href;
-  const label = `Ask about ${repoName}`;
+  const label = `Ask Checky about ${repoName}`;
 
   return (
     <AppLink
@@ -22,6 +22,8 @@ export function AskPill({ href, repoName }: { href: string; repoName: string }) 
       aria-label={label}
       aria-current={active ? "page" : undefined}
       title={label}
+      // With the companion running a click opens his bubble instead (components/checky); without it this stays a link.
+      data-checky-ask=""
       className={cn(
         "group flex h-11 max-w-[730px] min-w-0 flex-1 items-center gap-3 rounded-full bg-card pr-5 pl-5 text-base text-muted-foreground no-underline transition-shadow hover:text-muted-foreground hover:shadow-md",
         // Below 900px the field folds into a round icon button.
