@@ -25,7 +25,7 @@ const oldFinding = { detector: "cycle.file", title: "Cycle", category: "architec
 const lackOfScan = { detector: "scanner", title: "Scan unavailable", category: "security", analysis_status: "not_analysed" };
 const oldFull = { detector: "duplicates", title: "Duplicate", category: "change_risk", analysis_status: "analysed" };
 
-async function fixture(t, repo, run) {
+async function fixture(t, repo, run, moreRuns = []) {
   const dir = await mkdtemp(path.join(tmpdir(), "checky-findings-"));
   const previous = process.env.CHECKY_RESULTS_DIR;
   process.env.CHECKY_RESULTS_DIR = dir;
@@ -36,11 +36,13 @@ async function fixture(t, repo, run) {
   });
 
   const manifest = { kinds, snapshots: [t0, head], pairs: [{ from: t0.commit, to: head.commit }],
-    runs: run ? [{ thinker: "detector.structure", frame_key: head.frame, current: true, status: "done", ...run }] : [] };
+    runs: [...(run ? [{ thinker: "detector.structure", ...run }] : []), ...moreRuns]
+      .map((entry) => ({ frame_key: head.frame, current: true, status: "done", ...entry })) };
+  // the last entry is the thinker that wrote the note
   const notes = [
-    ["candidate-cycle", "finding.candidate", {}, true],
-    ["candidate-scan", "finding.candidate", {}, true],
-    ["candidate-dupe", "finding.candidate", oldFull, false],
+    ["candidate-cycle", "finding.candidate", {}, true, "detector.structure"],
+    ["candidate-scan", "finding.candidate", {}, true, "import.scan"],
+    ["candidate-dupe", "finding.candidate", oldFull, false, "detector.duplicates"],
     ["ranked-cycle", "finding.ranked", { ...oldFinding, rank: 1, finding: "candidate-cycle", finding_key: "cycle.file:a|b" }],
     ["ranked-dupe", "finding.ranked", { rank: 2, finding: "candidate-dupe", finding_key: "duplicates:a|b" }],
     ["ranked-scan", "finding.ranked", { ...lackOfScan, rank: 3, finding: "candidate-scan", finding_key: "scanner:unavailable" }],
@@ -49,8 +51,8 @@ async function fixture(t, repo, run) {
   await mkdir(path.join(root, "notes"), { recursive: true });
   await writeFile(path.join(root, "manifest.json"), JSON.stringify(manifest));
   for (const kind of Object.keys(kinds)) {
-    const items = notes.filter((note) => note[1] === kind).map(([id, kind, payload, payload_omitted]) =>
-      ({ id, kind, frame: t0.frame, payload, payload_omitted, status: "active", current: true, level: 2 }));
+    const items = notes.filter((note) => note[1] === kind).map(([id, kind, payload, payload_omitted, thinker]) =>
+      ({ id, kind, frame: t0.frame, payload, payload_omitted, thinker: thinker ?? "rank.score", status: "active", current: true, level: 2 }));
     await writeFile(path.join(root, "notes", kind + ".json"), JSON.stringify({ notes: items }));
   }
 }
@@ -64,13 +66,26 @@ test("ranked category and analysis status survive an envelope-only candidate", a
   assert.deepEqual(notAnalysed.map((finding) => finding.id), ["ranked-scan"]);
 });
 
-test("a completed zero-finding run keeps the gone findings", async (t) => {
+test("a finding is gone only when its own detector checked the snapshot", async (t) => {
+  // only the structure detector ran at head: the cycle is gone, the duplicate was not looked for
   await fixture(t, "resolved", {});
   const manifest = await getManifest("resolved");
   assert.equal(findingsAnalysed(manifest, head), true);
   const comparison = await compareFindings("resolved", "head");
   assert.deepEqual(comparison.fresh, []);
+  assert.deepEqual(comparison.gone.map((finding) => finding.id), ["ranked-cycle"]);
+});
+
+test("the findings of every detector that finished at head are gone", async (t) => {
+  await fixture(t, "both", {}, [{ thinker: "detector.duplicates" }]);
+  const comparison = await compareFindings("both", "head");
   assert.deepEqual(comparison.gone.map((finding) => finding.id), ["ranked-cycle", "ranked-dupe"]);
+});
+
+test("a detector run that refused a note says nothing about absence", async (t) => {
+  await fixture(t, "refused", { rejected: 1 }, [{ thinker: "detector.duplicates" }]);
+  const comparison = await compareFindings("refused", "head");
+  assert.deepEqual(comparison.gone.map((finding) => finding.id), ["ranked-dupe"]);
 });
 
 test("an absent or retired run leaves the snapshot unanalysed", async (t) => {
