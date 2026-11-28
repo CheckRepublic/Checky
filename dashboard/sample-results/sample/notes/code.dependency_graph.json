@@ -29,6 +29,12 @@
         "src_file": "src/main/java/demo/account/AccountConfig.java"
        },
        {
+        "dst_file": "src/main/java/demo/core/DraftCoreImportService.java",
+        "heuristic": false,
+        "line": 21,
+        "src_file": "src/main/java/demo/account/AccountConfig.java"
+       },
+       {
         "dst_file": "src/main/java/demo/core/DraftCoreRepository.java",
         "heuristic": false,
         "line": 8,
@@ -38,12 +44,6 @@
         "dst_file": "src/main/java/demo/core/CoreCache.java",
         "heuristic": false,
         "line": 3,
-        "src_file": "src/main/java/demo/account/AccountDto.java"
-       },
-       {
-        "dst_file": "src/main/java/demo/core/CoreListener.java",
-        "heuristic": false,
-        "line": 33,
         "src_file": "src/main/java/demo/account/AccountDto.java"
        }
       ],
@@ -58,6 +58,12 @@
         "heuristic": false,
         "line": 23,
         "src_file": "src/main/java/demo/admin/AdminDto.java"
+       },
+       {
+        "dst_file": "src/main/java/demo/account/AccountValidator.java",
+        "heuristic": false,
+        "line": 32,
+        "src_file": "src/main/java/demo/admin/AdminEvent.java"
        },
        {
         "dst_file": "src/main/java/demo/account/AccountEvent.java",
@@ -76,12 +82,6 @@
         "heuristic": false,
         "line": 9,
         "src_file": "src/main/java/demo/admin/AdminExamResource.java"
-       },
-       {
-        "dst_file": "src/main/java/demo/account/AccountRepository.java",
-        "heuristic": false,
-        "line": 3,
-        "src_file": "src/main/java/demo/admin/AdminExamResource.java"
        }
       ],
       "src": "admin",
@@ -93,13 +93,13 @@
        {
         "dst_file": "src/main/java/demo/core/CoreService.java",
         "heuristic": false,
-        "line": 7,
+        "line": 14,
         "src_file": "src/main/java/demo/admin/AdminConfig.java"
        },
        {
-        "dst_file": "src/main/java/demo/core/CoreService.java",
+        "dst_file": "src/main/java/demo/core/DraftCoreExportService.java",
         "heuristic": false,
-        "line": 14,
+        "line": 7,
         "src_file": "src/main/java/demo/admin/AdminConfig.java"
        },
        {
@@ -198,7 +198,13 @@
        {
         "dst_file": "src/main/java/demo/core/CoreService.java",
         "heuristic": false,
-        "line": 29,
+        "line": 15,
+        "src_file": "src/main/java/demo/assessment/AssessmentCache.java"
+       },
+       {
+        "dst_file": "src/main/java/demo/core/DraftCoreScheduler.java",
+        "heuristic": false,
+        "line": 37,
         "src_file": "src/main/java/demo/assessment/AssessmentCache.java"
        },
        {
@@ -208,21 +214,15 @@
         "src_file": "src/main/java/demo/assessment/AssessmentConfig.java"
        },
        {
+        "dst_file": "src/main/java/demo/core/CoreImportService.java",
+        "heuristic": false,
+        "line": 35,
+        "src_file": "src/main/java/demo/assessment/AssessmentConfig.java"
+       },
+       {
         "dst_file": "src/main/java/demo/core/CoreListener.java",
         "heuristic": false,
         "line": 6,
-        "src_file": "src/main/java/demo/assessment/AssessmentConfig.java"
-       },
-       {
-        "dst_file": "src/main/java/demo/core/CoreService.java",
-        "heuristic": false,
-        "line": 26,
-        "src_file": "src/main/java/demo/assessment/AssessmentConfig.java"
-       },
-       {
-        "dst_file": "src/main/java/demo/core/CoreService.java",
-        "heuristic": false,
-        "line": 27,
         "src_file": "src/main/java/demo/assessment/AssessmentConfig.java"
        }
       ],
@@ -251,15 +251,15 @@
         "src_file": "src/main/java/demo/assessment/AssessmentExportService.java"
        },
        {
-        "dst_file": "src/main/java/demo/course/CourseDto.java",
-        "heuristic": true,
-        "line": 36,
+        "dst_file": "src/main/java/demo/course/CourseCache.java",
+        "heuristic": false,
+        "line": 13,
         "src_file": "src/main/java/demo/assessment/AssessmentRepository.java"
        },
        {
-        "dst_file": "src/main/java/demo/course/CourseResource.java",
-        "heuristic": false,
-        "line": 35,
+        "dst_file": "src/main/java/demo/course/CourseDto.java",
+        "heuristic": true,
+        "line": 36,
         "src_file": "src/main/java/demo/assessment/AssessmentRepository.java"
        }
       ],
@@ -294,10 +294,10 @@
         "src_file": "src/main/java/demo/assessment/AssessmentService.java"
        },
        {
-        "dst_file": "src/main/java/demo/notification/NotificationService.java",
+        "dst_file": "src/main/java/demo/notification/NotificationResource.java",
         "heuristic": false,
-        "line": 30,
-        "src_file": "src/main/java/demo/assessment/AssessmentService.java"
+        "line": 34,
+        "src_file": "src/main/java/demo/assessment/AssessmentValidator.java"
        }
       ],
       "src": "assessment",
@@ -331,9 +331,9 @@
         "src_file": "src/main/webapp/app/admin/admin.detail.component.ts"
        },
        {
-        "dst_file": "src/main/webapp/app/core/draft-core.service.ts",
+        "dst_file": "src/main/webapp/app/core/draft-core.detail.component.ts",
         "heuristic": false,
-        "line": 17,
+        "line": 36,
         "src_file": "src/main/webapp/app/admin/admin.detail.component.ts"
        }
       ],
@@ -356,15 +356,15 @@
         "src_file": "src/main/webapp/app/admin/admin.list.component.ts"
        },
        {
+        "dst_file": "src/main/webapp/app/course/draft-course.service.ts",
+        "heuristic": false,
+        "line": 6,
+        "src_file": "src/main/webapp/app/admin/admin.list.component.ts"
+       },
+       {
         "dst_file": "src/main/webapp/app/course/course.detail.component.ts",
         "heuristic": false,
         "line": 32,
-        "src_file": "src/main/webapp/app/admin/admin.service.ts"
-       },
-       {
-        "dst_file": "src/main/webapp/app/course/course.service.ts",
-        "heuristic": false,
-        "line": 6,
         "src_file": "src/main/webapp/app/admin/admin.service.ts"
        },
        {
@@ -426,18 +426,6 @@
        {
         "dst_file": "src/main/webapp/app/core/core.service.ts",
         "heuristic": false,
-        "line": 22,
-        "src_file": "src/main/webapp/app/course/course.component.ts"
-       },
-       {
-        "dst_file": "src/main/webapp/app/core/core.service.ts",
-        "heuristic": false,
-        "line": 32,
-        "src_file": "src/main/webapp/app/course/course.component.ts"
-       },
-       {
-        "dst_file": "src/main/webapp/app/core/core.service.ts",
-        "heuristic": false,
         "line": 35,
         "src_file": "src/main/webapp/app/course/course.component.ts"
        },
@@ -445,6 +433,18 @@
         "dst_file": "src/main/webapp/app/core/core.store.ts",
         "heuristic": false,
         "line": 28,
+        "src_file": "src/main/webapp/app/course/course.component.ts"
+       },
+       {
+        "dst_file": "src/main/webapp/app/core/draft-core.detail.component.ts",
+        "heuristic": false,
+        "line": 5,
+        "src_file": "src/main/webapp/app/course/course.component.ts"
+       },
+       {
+        "dst_file": "src/main/webapp/app/core/draft-core.routes.ts",
+        "heuristic": false,
+        "line": 36,
         "src_file": "src/main/webapp/app/course/course.component.ts"
        }
       ],
@@ -516,10 +516,10 @@
         "src_file": "src/main/webapp/app/exam/draft-exam.detail.component.ts"
        },
        {
-        "dst_file": "src/main/webapp/app/core/core.resolver.ts",
+        "dst_file": "src/main/webapp/app/core/draft-core.pipe.ts",
         "heuristic": false,
-        "line": 23,
-        "src_file": "src/main/webapp/app/exam/draft-exam.form.component.ts"
+        "line": 18,
+        "src_file": "src/main/webapp/app/exam/draft-exam.detail.component.ts"
        }
       ],
       "src": "client-exam",
@@ -543,14 +543,14 @@
        {
         "dst_file": "src/main/webapp/app/course/course.service.ts",
         "heuristic": false,
-        "line": 3,
+        "line": 24,
         "src_file": "src/main/webapp/app/exam/draft-exam.component.ts"
        },
        {
-        "dst_file": "src/main/webapp/app/course/course.service.ts",
+        "dst_file": "src/main/webapp/app/course/draft-course.list.component.ts",
         "heuristic": false,
         "line": 24,
-        "src_file": "src/main/webapp/app/exam/draft-exam.component.ts"
+        "src_file": "src/main/webapp/app/exam/draft-exam.form.component.ts"
        },
        {
         "dst_file": "src/main/webapp/app/course/course.component.ts",
@@ -609,9 +609,15 @@
         "src_file": "src/main/webapp/app/exam/draft-exam.component.ts"
        },
        {
+        "dst_file": "src/main/webapp/app/shared/draft-shared.routes.ts",
+        "heuristic": false,
+        "line": 10,
+        "src_file": "src/main/webapp/app/exam/draft-exam.component.ts"
+       },
+       {
         "dst_file": "src/main/webapp/app/shared/shared.component.ts",
         "heuristic": false,
-        "line": 19,
+        "line": 15,
         "src_file": "src/main/webapp/app/exam/draft-exam.detail.component.ts"
        },
        {
@@ -625,12 +631,6 @@
         "heuristic": false,
         "line": 31,
         "src_file": "src/main/webapp/app/exam/draft-exam.detail.component.ts"
-       },
-       {
-        "dst_file": "src/main/webapp/app/shared/shared.list.component.ts",
-        "heuristic": false,
-        "line": 12,
-        "src_file": "src/main/webapp/app/exam/draft-exam.list.component.ts"
        }
       ],
       "src": "client-exam",
@@ -639,6 +639,12 @@
      {
       "dst": "client-core",
       "samples": [
+       {
+        "dst_file": "src/main/webapp/app/core/core.store.ts",
+        "heuristic": false,
+        "line": 27,
+        "src_file": "src/main/webapp/app/lecture/draft-lecture.component.ts"
+       },
        {
         "dst_file": "src/main/webapp/app/core/draft-core.form.component.ts",
         "heuristic": false,
@@ -652,21 +658,15 @@
         "src_file": "src/main/webapp/app/lecture/draft-lecture.component.ts"
        },
        {
+        "dst_file": "src/main/webapp/app/core/draft-core.pipe.ts",
+        "heuristic": false,
+        "line": 11,
+        "src_file": "src/main/webapp/app/lecture/draft-lecture.component.ts"
+       },
+       {
         "dst_file": "src/main/webapp/app/core/core.pipe.ts",
         "heuristic": false,
         "line": 18,
-        "src_file": "src/main/webapp/app/lecture/draft-lecture.service.ts"
-       },
-       {
-        "dst_file": "src/main/webapp/app/core/core.service.ts",
-        "heuristic": false,
-        "line": 8,
-        "src_file": "src/main/webapp/app/lecture/draft-lecture.service.ts"
-       },
-       {
-        "dst_file": "src/main/webapp/app/core/core.service.ts",
-        "heuristic": false,
-        "line": 27,
         "src_file": "src/main/webapp/app/lecture/draft-lecture.service.ts"
        }
       ],
@@ -714,6 +714,12 @@
       "dst": "client-shared",
       "samples": [
        {
+        "dst_file": "src/main/webapp/app/shared/shared.component.ts",
+        "heuristic": false,
+        "line": 36,
+        "src_file": "src/main/webapp/app/lecture/draft-lecture.component.ts"
+       },
+       {
         "dst_file": "src/main/webapp/app/shared/shared.service.ts",
         "heuristic": false,
         "line": 14,
@@ -736,12 +742,6 @@
         "heuristic": false,
         "line": 25,
         "src_file": "src/main/webapp/app/lecture/lecture.component.ts"
-       },
-       {
-        "dst_file": "src/main/webapp/app/shared/shared.detail.component.ts",
-        "heuristic": false,
-        "line": 20,
-        "src_file": "src/main/webapp/app/lecture/lecture.detail.component.ts"
        }
       ],
       "src": "client-lecture",
@@ -763,6 +763,12 @@
         "src_file": "src/main/webapp/app/shared/draft-shared.component.ts"
        },
        {
+        "dst_file": "src/main/webapp/app/core/core.guard.ts",
+        "heuristic": false,
+        "line": 26,
+        "src_file": "src/main/webapp/app/shared/draft-shared.detail.component.ts"
+       },
+       {
         "dst_file": "src/main/webapp/app/core/core.resolver.ts",
         "heuristic": false,
         "line": 23,
@@ -773,12 +779,6 @@
         "heuristic": false,
         "line": 40,
         "src_file": "src/main/webapp/app/shared/draft-shared.detail.component.ts"
-       },
-       {
-        "dst_file": "src/main/webapp/app/core/core.component.ts",
-        "heuristic": false,
-        "line": 5,
-        "src_file": "src/main/webapp/app/shared/draft-shared.list.component.ts"
        }
       ],
       "src": "client-shared",
@@ -913,12 +913,6 @@
        {
         "dst_file": "src/main/java/demo/core/DraftCoreFactory.java",
         "heuristic": false,
-        "line": 7,
-        "src_file": "src/main/java/demo/exam/ArchivedExamDto.java"
-       },
-       {
-        "dst_file": "src/main/java/demo/core/DraftCoreFactory.java",
-        "heuristic": false,
         "line": 40,
         "src_file": "src/main/java/demo/exam/ArchivedExamDto.java"
        },
@@ -926,6 +920,12 @@
         "dst_file": "src/main/java/demo/core/CoreImportService.java",
         "heuristic": false,
         "line": 4,
+        "src_file": "src/main/java/demo/exam/ArchivedExamMapper.java"
+       },
+       {
+        "dst_file": "src/main/java/demo/core/CoreMapper.java",
+        "heuristic": false,
+        "line": 38,
         "src_file": "src/main/java/demo/exam/ArchivedExamMapper.java"
        }
       ],
@@ -1035,21 +1035,27 @@
       "dst": "core",
       "samples": [
        {
+        "dst_file": "src/main/java/demo/core/ArchivedCoreService.java",
+        "heuristic": false,
+        "line": 28,
+        "src_file": "src/main/java/demo/lecture/DraftLectureDto.java"
+       },
+       {
+        "dst_file": "src/main/java/demo/core/CoreScheduler.java",
+        "heuristic": false,
+        "line": 25,
+        "src_file": "src/main/java/demo/lecture/DraftLectureDto.java"
+       },
+       {
         "dst_file": "src/main/java/demo/core/CoreService.java",
         "heuristic": false,
         "line": 4,
         "src_file": "src/main/java/demo/lecture/DraftLectureDto.java"
        },
        {
-        "dst_file": "src/main/java/demo/core/CoreService.java",
-        "heuristic": true,
-        "line": 18,
-        "src_file": "src/main/java/demo/lecture/DraftLectureDto.java"
-       },
-       {
-        "dst_file": "src/main/java/demo/core/CoreService.java",
+        "dst_file": "src/main/java/demo/core/DraftCoreConfig.java",
         "heuristic": false,
-        "line": 23,
+        "line": 29,
         "src_file": "src/main/java/demo/lecture/DraftLectureDto.java"
        },
        {
@@ -1057,12 +1063,6 @@
         "heuristic": false,
         "line": 19,
         "src_file": "src/main/java/demo/lecture/DraftLectureDto.java"
-       },
-       {
-        "dst_file": "src/main/java/demo/core/CoreScheduler.java",
-        "heuristic": false,
-        "line": 30,
-        "src_file": "src/main/java/demo/lecture/DraftLectureMapper.java"
        }
       ],
       "src": "lecture",
@@ -1071,6 +1071,12 @@
      {
       "dst": "course",
       "samples": [
+       {
+        "dst_file": "src/main/java/demo/course/CourseListener.java",
+        "heuristic": false,
+        "line": 25,
+        "src_file": "src/main/java/demo/lecture/DraftLectureMapper.java"
+       },
        {
         "dst_file": "src/main/java/demo/course/CourseRepository.java",
         "heuristic": false,
@@ -1094,12 +1100,6 @@
         "heuristic": false,
         "line": 8,
         "src_file": "src/main/java/demo/lecture/DraftLectureRepository.java"
-       },
-       {
-        "dst_file": "src/main/java/demo/course/CourseDto.java",
-        "heuristic": true,
-        "line": 33,
-        "src_file": "src/main/java/demo/lecture/DraftLectureService.java"
        }
       ],
       "src": "lecture",
@@ -1154,12 +1154,6 @@
        {
         "dst_file": "src/main/java/demo/notification/NotificationService.java",
         "heuristic": true,
-        "line": 12,
-        "src_file": "src/main/java/demo/lecture/Lecture.java"
-       },
-       {
-        "dst_file": "src/main/java/demo/notification/NotificationService.java",
-        "heuristic": true,
         "line": 17,
         "src_file": "src/main/java/demo/lecture/Lecture.java"
        },
@@ -1174,6 +1168,12 @@
         "heuristic": false,
         "line": 17,
         "src_file": "src/main/java/demo/lecture/LectureMapper.java"
+       },
+       {
+        "dst_file": "src/main/java/demo/notification/NotificationEvent.java",
+        "heuristic": false,
+        "line": 6,
+        "src_file": "src/main/java/demo/lecture/LectureRepository.java"
        }
       ],
       "src": "lecture",
@@ -1189,15 +1189,15 @@
         "src_file": "src/main/java/demo/notification/NotificationFactory.java"
        },
        {
-        "dst_file": "src/main/java/demo/account/AccountRepository.java",
+        "dst_file": "src/main/java/demo/account/AccountImportService.java",
         "heuristic": false,
-        "line": 3,
+        "line": 28,
         "src_file": "src/main/java/demo/notification/NotificationRepository.java"
        },
        {
-        "dst_file": "src/main/java/demo/account/AccountService.java",
+        "dst_file": "src/main/java/demo/account/AccountRepository.java",
         "heuristic": false,
-        "line": 28,
+        "line": 3,
         "src_file": "src/main/java/demo/notification/NotificationRepository.java"
        },
        {
@@ -1226,12 +1226,6 @@
         "src_file": "src/main/java/demo/notification/NotificationConfig.java"
        },
        {
-        "dst_file": "src/main/java/demo/core/DraftCoreImportService.java",
-        "heuristic": false,
-        "line": 28,
-        "src_file": "src/main/java/demo/notification/NotificationConfig.java"
-       },
-       {
         "dst_file": "src/main/java/demo/core/ArchivedCoreService.java",
         "heuristic": false,
         "line": 11,
@@ -1247,6 +1241,12 @@
         "dst_file": "src/main/java/demo/core/CorePolicy.java",
         "heuristic": false,
         "line": 13,
+        "src_file": "src/main/java/demo/notification/NotificationDto.java"
+       },
+       {
+        "dst_file": "src/main/java/demo/core/DraftCoreDto.java",
+        "heuristic": false,
+        "line": 39,
         "src_file": "src/main/java/demo/notification/NotificationDto.java"
        }
       ],
@@ -1422,6 +1422,12 @@
         "src_file": "src/main/java/demo/admin/AdminDto.java"
        },
        {
+        "dst_file": "src/main/java/demo/account/AccountDto.java",
+        "heuristic": true,
+        "line": 13,
+        "src_file": "src/main/java/demo/admin/AdminDto.java"
+       },
+       {
         "dst_file": "src/main/java/demo/account/AccountEvent.java",
         "heuristic": false,
         "line": 10,
@@ -1437,12 +1443,6 @@
         "dst_file": "src/main/java/demo/account/AccountConfig.java",
         "heuristic": false,
         "line": 12,
-        "src_file": "src/main/java/demo/admin/AdminExamResource.java"
-       },
-       {
-        "dst_file": "src/main/java/demo/account/AccountDto.java",
-        "heuristic": false,
-        "line": 13,
         "src_file": "src/main/java/demo/admin/AdminExamResource.java"
        }
       ],
@@ -1465,12 +1465,6 @@
         "src_file": "src/main/java/demo/admin/AdminConfig.java"
        },
        {
-        "dst_file": "src/main/java/demo/core/CoreService.java",
-        "heuristic": false,
-        "line": 29,
-        "src_file": "src/main/java/demo/admin/AdminConfig.java"
-       },
-       {
         "dst_file": "src/main/java/demo/core/CoreFactory.java",
         "heuristic": false,
         "line": 27,
@@ -1480,6 +1474,12 @@
         "dst_file": "src/main/java/demo/core/CoreMapper.java",
         "heuristic": false,
         "line": 32,
+        "src_file": "src/main/java/demo/admin/AdminDto.java"
+       },
+       {
+        "dst_file": "src/main/java/demo/core/CoreService.java",
+        "heuristic": false,
+        "line": 36,
         "src_file": "src/main/java/demo/admin/AdminDto.java"
        }
       ],
@@ -1533,6 +1533,12 @@
         "src_file": "src/main/java/demo/assessment/AssessmentConfig.java"
        },
        {
+        "dst_file": "src/main/java/demo/core/CoreResource.java",
+        "heuristic": false,
+        "line": 8,
+        "src_file": "src/main/java/demo/assessment/AssessmentConfig.java"
+       },
+       {
         "dst_file": "src/main/java/demo/core/CoreService.java",
         "heuristic": false,
         "line": 8,
@@ -1548,12 +1554,6 @@
         "dst_file": "src/main/java/demo/core/DraftCoreEvent.java",
         "heuristic": false,
         "line": 10,
-        "src_file": "src/main/java/demo/assessment/AssessmentConfig.java"
-       },
-       {
-        "dst_file": "src/main/java/demo/core/DraftCoreService.java",
-        "heuristic": false,
-        "line": 38,
         "src_file": "src/main/java/demo/assessment/AssessmentConfig.java"
        }
       ],
@@ -1609,19 +1609,7 @@
        {
         "dst_file": "src/main/webapp/app/core/core.service.ts",
         "heuristic": false,
-        "line": 4,
-        "src_file": "src/main/webapp/app/course/course.component.ts"
-       },
-       {
-        "dst_file": "src/main/webapp/app/core/core.service.ts",
-        "heuristic": false,
         "line": 18,
-        "src_file": "src/main/webapp/app/course/course.component.ts"
-       },
-       {
-        "dst_file": "src/main/webapp/app/core/core.service.ts",
-        "heuristic": false,
-        "line": 20,
         "src_file": "src/main/webapp/app/course/course.component.ts"
        },
        {
@@ -1629,6 +1617,18 @@
         "heuristic": false,
         "line": 22,
         "src_file": "src/main/webapp/app/course/course.component.ts"
+       },
+       {
+        "dst_file": "src/main/webapp/app/core/core.component.ts",
+        "heuristic": false,
+        "line": 32,
+        "src_file": "src/main/webapp/app/course/course.detail.component.ts"
+       },
+       {
+        "dst_file": "src/main/webapp/app/core/core.detail.component.ts",
+        "heuristic": false,
+        "line": 7,
+        "src_file": "src/main/webapp/app/course/course.detail.component.ts"
        }
       ],
       "src": "client-course",
@@ -1683,12 +1683,6 @@
        {
         "dst_file": "src/main/webapp/app/core/core.model.ts",
         "heuristic": false,
-        "line": 28,
-        "src_file": "src/main/webapp/app/exam/draft-exam.component.ts"
-       },
-       {
-        "dst_file": "src/main/webapp/app/core/core.model.ts",
-        "heuristic": false,
         "line": 30,
         "src_file": "src/main/webapp/app/exam/draft-exam.component.ts"
        },
@@ -1696,6 +1690,12 @@
         "dst_file": "src/main/webapp/app/core/draft-core.component.ts",
         "heuristic": false,
         "line": 6,
+        "src_file": "src/main/webapp/app/exam/draft-exam.component.ts"
+       },
+       {
+        "dst_file": "src/main/webapp/app/core/draft-core.model.ts",
+        "heuristic": false,
+        "line": 4,
         "src_file": "src/main/webapp/app/exam/draft-exam.component.ts"
        },
        {
@@ -1712,6 +1712,12 @@
       "dst": "client-course",
       "samples": [
        {
+        "dst_file": "src/main/webapp/app/course/course.resolver.ts",
+        "heuristic": true,
+        "line": 33,
+        "src_file": "src/main/webapp/app/exam/draft-exam.list.component.ts"
+       },
+       {
         "dst_file": "src/main/webapp/app/course/course.routes.ts",
         "heuristic": false,
         "line": 5,
@@ -1724,21 +1730,15 @@
         "src_file": "src/main/webapp/app/exam/draft-exam.model.ts"
        },
        {
+        "dst_file": "src/main/webapp/app/course/course.pipe.ts",
+        "heuristic": false,
+        "line": 35,
+        "src_file": "src/main/webapp/app/exam/draft-exam.service.ts"
+       },
+       {
         "dst_file": "src/main/webapp/app/course/course.detail.component.ts",
         "heuristic": false,
         "line": 14,
-        "src_file": "src/main/webapp/app/exam/exam-detail.component.ts"
-       },
-       {
-        "dst_file": "src/main/webapp/app/course/course.service.ts",
-        "heuristic": true,
-        "line": 33,
-        "src_file": "src/main/webapp/app/exam/exam-detail.component.ts"
-       },
-       {
-        "dst_file": "src/main/webapp/app/course/course.service.ts",
-        "heuristic": false,
-        "line": 35,
         "src_file": "src/main/webapp/app/exam/exam-detail.component.ts"
        }
       ],
@@ -1761,12 +1761,6 @@
         "src_file": "src/main/webapp/app/exam/draft-exam.component.ts"
        },
        {
-        "dst_file": "src/main/webapp/app/shared/shared.service.ts",
-        "heuristic": false,
-        "line": 29,
-        "src_file": "src/main/webapp/app/exam/draft-exam.component.ts"
-       },
-       {
         "dst_file": "src/main/webapp/app/shared/draft-shared.service.ts",
         "heuristic": false,
         "line": 16,
@@ -1777,6 +1771,12 @@
         "heuristic": false,
         "line": 19,
         "src_file": "src/main/webapp/app/exam/draft-exam.model.ts"
+       },
+       {
+        "dst_file": "src/main/webapp/app/shared/draft-shared.detail.component.ts",
+        "heuristic": false,
+        "line": 34,
+        "src_file": "src/main/webapp/app/exam/draft-exam.service.ts"
        }
       ],
       "src": "client-exam",
@@ -1792,27 +1792,27 @@
         "src_file": "src/main/webapp/app/lecture/lecture.component.ts"
        },
        {
-        "dst_file": "src/main/webapp/app/core/core.component.ts",
+        "dst_file": "src/main/webapp/app/core/core.dialog.component.ts",
         "heuristic": false,
-        "line": 27,
-        "src_file": "src/main/webapp/app/lecture/lecture.component.ts"
-       },
-       {
-        "dst_file": "src/main/webapp/app/core/core.component.ts",
-        "heuristic": false,
-        "line": 39,
-        "src_file": "src/main/webapp/app/lecture/lecture.component.ts"
-       },
-       {
-        "dst_file": "src/main/webapp/app/core/core.form.component.ts",
-        "heuristic": false,
-        "line": 14,
+        "line": 26,
         "src_file": "src/main/webapp/app/lecture/lecture.component.ts"
        },
        {
         "dst_file": "src/main/webapp/app/core/core.form.component.ts",
         "heuristic": false,
         "line": 29,
+        "src_file": "src/main/webapp/app/lecture/lecture.component.ts"
+       },
+       {
+        "dst_file": "src/main/webapp/app/core/core.list.component.ts",
+        "heuristic": false,
+        "line": 35,
+        "src_file": "src/main/webapp/app/lecture/lecture.component.ts"
+       },
+       {
+        "dst_file": "src/main/webapp/app/core/core.model.ts",
+        "heuristic": false,
+        "line": 17,
         "src_file": "src/main/webapp/app/lecture/lecture.component.ts"
        }
       ],
@@ -1841,16 +1841,16 @@
         "src_file": "src/main/webapp/app/lecture/lecture.component.ts"
        },
        {
+        "dst_file": "src/main/webapp/app/course/course.service.ts",
+        "heuristic": false,
+        "line": 30,
+        "src_file": "src/main/webapp/app/lecture/lecture.component.ts"
+       },
+       {
         "dst_file": "src/main/webapp/app/course/course.store.ts",
         "heuristic": false,
         "line": 31,
         "src_file": "src/main/webapp/app/lecture/lecture.component.ts"
-       },
-       {
-        "dst_file": "src/main/webapp/app/course/course.detail.component.ts",
-        "heuristic": false,
-        "line": 30,
-        "src_file": "src/main/webapp/app/lecture/lecture.detail.component.ts"
        }
       ],
       "src": "client-lecture",
@@ -1859,6 +1859,12 @@
      {
       "dst": "client-shared",
       "samples": [
+       {
+        "dst_file": "src/main/webapp/app/shared/draft-shared.list.component.ts",
+        "heuristic": false,
+        "line": 18,
+        "src_file": "src/main/webapp/app/lecture/lecture.component.ts"
+       },
        {
         "dst_file": "src/main/webapp/app/shared/shared.detail.component.ts",
         "heuristic": false,
@@ -1882,12 +1888,6 @@
         "heuristic": false,
         "line": 39,
         "src_file": "src/main/webapp/app/lecture/lecture.detail.component.ts"
-       },
-       {
-        "dst_file": "src/main/webapp/app/shared/shared.service.ts",
-        "heuristic": false,
-        "line": 33,
-        "src_file": "src/main/webapp/app/lecture/lecture.detail.component.ts"
        }
       ],
       "src": "client-lecture",
@@ -1896,6 +1896,18 @@
      {
       "dst": "client-core",
       "samples": [
+       {
+        "dst_file": "src/main/webapp/app/core/core.resolver.ts",
+        "heuristic": false,
+        "line": 40,
+        "src_file": "src/main/webapp/app/shared/draft-shared.component.ts"
+       },
+       {
+        "dst_file": "src/main/webapp/app/core/draft-core.store.ts",
+        "heuristic": true,
+        "line": 9,
+        "src_file": "src/main/webapp/app/shared/draft-shared.component.ts"
+       },
        {
         "dst_file": "src/main/webapp/app/core/core.pipe.ts",
         "heuristic": false,
@@ -1913,18 +1925,6 @@
         "heuristic": false,
         "line": 38,
         "src_file": "src/main/webapp/app/shared/draft-shared.service.ts"
-       },
-       {
-        "dst_file": "src/main/webapp/app/core/core.component.ts",
-        "heuristic": false,
-        "line": 35,
-        "src_file": "src/main/webapp/app/shared/shared.component.ts"
-       },
-       {
-        "dst_file": "src/main/webapp/app/core/core.routes.ts",
-        "heuristic": false,
-        "line": 24,
-        "src_file": "src/main/webapp/app/shared/shared.component.ts"
        }
       ],
       "src": "client-shared",
@@ -1940,15 +1940,15 @@
         "src_file": "src/main/java/demo/course/CourseService.java"
        },
        {
-        "dst_file": "src/main/java/demo/account/AccountResource.java",
-        "heuristic": false,
-        "line": 20,
+        "dst_file": "src/main/java/demo/account/AccountListener.java",
+        "heuristic": true,
+        "line": 23,
         "src_file": "src/main/java/demo/course/CourseDto.java"
        },
        {
-        "dst_file": "src/main/java/demo/account/AccountService.java",
-        "heuristic": true,
-        "line": 23,
+        "dst_file": "src/main/java/demo/account/AccountResource.java",
+        "heuristic": false,
+        "line": 20,
         "src_file": "src/main/java/demo/course/CourseDto.java"
        },
        {
@@ -1973,6 +1973,18 @@
        {
         "dst_file": "src/main/java/demo/core/CoreExportService.java",
         "heuristic": false,
+        "line": 34,
+        "src_file": "src/main/java/demo/course/CourseCache.java"
+       },
+       {
+        "dst_file": "src/main/java/demo/core/CoreFactory.java",
+        "heuristic": false,
+        "line": 31,
+        "src_file": "src/main/java/demo/course/CourseCache.java"
+       },
+       {
+        "dst_file": "src/main/java/demo/core/CoreExportService.java",
+        "heuristic": false,
         "line": 21,
         "src_file": "src/main/java/demo/course/CourseConfig.java"
        },
@@ -1986,18 +1998,6 @@
         "dst_file": "src/main/java/demo/core/DraftCoreConfig.java",
         "heuristic": false,
         "line": 35,
-        "src_file": "src/main/java/demo/course/CourseConfig.java"
-       },
-       {
-        "dst_file": "src/main/java/demo/core/DraftCoreListener.java",
-        "heuristic": false,
-        "line": 38,
-        "src_file": "src/main/java/demo/course/CourseConfig.java"
-       },
-       {
-        "dst_file": "src/main/java/demo/core/DraftCoreMapper.java",
-        "heuristic": false,
-        "line": 10,
         "src_file": "src/main/java/demo/course/CourseConfig.java"
        }
       ],
@@ -2014,6 +2014,12 @@
         "src_file": "src/main/java/demo/exam/DraftExamImportService.java"
        },
        {
+        "dst_file": "src/main/java/demo/assessment/AssessmentExportService.java",
+        "heuristic": false,
+        "line": 13,
+        "src_file": "src/main/java/demo/exam/DraftExamListener.java"
+       },
+       {
         "dst_file": "src/main/java/demo/assessment/AssessmentValidator.java",
         "heuristic": false,
         "line": 39,
@@ -2026,16 +2032,10 @@
         "src_file": "src/main/java/demo/exam/DraftExamResource.java"
        },
        {
-        "dst_file": "src/main/java/demo/assessment/AssessmentMapper.java",
+        "dst_file": "src/main/java/demo/assessment/AssessmentResource.java",
         "heuristic": false,
-        "line": 15,
-        "src_file": "src/main/java/demo/exam/ExamConfig.java"
-       },
-       {
-        "dst_file": "src/main/java/demo/assessment/AssessmentPolicy.java",
-        "heuristic": false,
-        "line": 32,
-        "src_file": "src/main/java/demo/exam/ExamDto.java"
+        "line": 8,
+        "src_file": "src/main/java/demo/exam/ExamCache.java"
        }
       ],
       "src": "exam",
@@ -2044,6 +2044,18 @@
      {
       "dst": "core",
       "samples": [
+       {
+        "dst_file": "src/main/java/demo/core/CorePolicy.java",
+        "heuristic": false,
+        "line": 31,
+        "src_file": "src/main/java/demo/exam/DraftExamConfig.java"
+       },
+       {
+        "dst_file": "src/main/java/demo/core/CoreResource.java",
+        "heuristic": false,
+        "line": 30,
+        "src_file": "src/main/java/demo/exam/DraftExamConfig.java"
+       },
        {
         "dst_file": "src/main/java/demo/core/CoreService.java",
         "heuristic": false,
@@ -2061,18 +2073,6 @@
         "heuristic": false,
         "line": 25,
         "src_file": "src/main/java/demo/exam/DraftExamConfig.java"
-       },
-       {
-        "dst_file": "src/main/java/demo/core/CoreConfig.java",
-        "heuristic": false,
-        "line": 21,
-        "src_file": "src/main/java/demo/exam/DraftExamDto.java"
-       },
-       {
-        "dst_file": "src/main/java/demo/core/CoreResource.java",
-        "heuristic": false,
-        "line": 34,
-        "src_file": "src/main/java/demo/exam/DraftExamDto.java"
        }
       ],
       "src": "exam",
@@ -2082,9 +2082,21 @@
       "dst": "course",
       "samples": [
        {
+        "dst_file": "src/main/java/demo/course/CourseResource.java",
+        "heuristic": false,
+        "line": 17,
+        "src_file": "src/main/java/demo/exam/DraftExamConfig.java"
+       },
+       {
         "dst_file": "src/main/java/demo/course/CourseDto.java",
         "heuristic": false,
         "line": 19,
+        "src_file": "src/main/java/demo/exam/DraftExamDto.java"
+       },
+       {
+        "dst_file": "src/main/java/demo/course/CourseImportService.java",
+        "heuristic": false,
+        "line": 39,
         "src_file": "src/main/java/demo/exam/DraftExamDto.java"
        },
        {
@@ -2094,22 +2106,10 @@
         "src_file": "src/main/java/demo/exam/DraftExamEvent.java"
        },
        {
-        "dst_file": "src/main/java/demo/course/CourseExportService.java",
+        "dst_file": "src/main/java/demo/course/CourseRepository.java",
         "heuristic": false,
-        "line": 31,
-        "src_file": "src/main/java/demo/exam/DraftExamListener.java"
-       },
-       {
-        "dst_file": "src/main/java/demo/course/CourseConfig.java",
-        "heuristic": false,
-        "line": 3,
-        "src_file": "src/main/java/demo/exam/DraftExamMapper.java"
-       },
-       {
-        "dst_file": "src/main/java/demo/course/CourseConfig.java",
-        "heuristic": false,
-        "line": 9,
-        "src_file": "src/main/java/demo/exam/DraftExamRepository.java"
+        "line": 8,
+        "src_file": "src/main/java/demo/exam/DraftExamFactory.java"
        }
       ],
       "src": "exam",
@@ -2118,6 +2118,12 @@
      {
       "dst": "core",
       "samples": [
+       {
+        "dst_file": "src/main/java/demo/core/CoreCache.java",
+        "heuristic": false,
+        "line": 21,
+        "src_file": "src/main/java/demo/lecture/Lecture.java"
+       },
        {
         "dst_file": "src/main/java/demo/core/CoreListener.java",
         "heuristic": false,
@@ -2131,21 +2137,15 @@
         "src_file": "src/main/java/demo/lecture/Lecture.java"
        },
        {
-        "dst_file": "src/main/java/demo/core/CorePolicy.java",
-        "heuristic": false,
-        "line": 20,
-        "src_file": "src/main/java/demo/lecture/Lecture.java"
-       },
-       {
-        "dst_file": "src/main/java/demo/core/CorePolicy.java",
-        "heuristic": false,
-        "line": 37,
-        "src_file": "src/main/java/demo/lecture/Lecture.java"
-       },
-       {
         "dst_file": "src/main/java/demo/core/CoreRepository.java",
         "heuristic": false,
-        "line": 5,
+        "line": 25,
+        "src_file": "src/main/java/demo/lecture/Lecture.java"
+       },
+       {
+        "dst_file": "src/main/java/demo/core/CoreResource.java",
+        "heuristic": false,
+        "line": 35,
         "src_file": "src/main/java/demo/lecture/Lecture.java"
        }
       ],
@@ -2174,16 +2174,16 @@
         "src_file": "src/main/java/demo/lecture/LectureCache.java"
        },
        {
+        "dst_file": "src/main/java/demo/course/DraftCourseService.java",
+        "heuristic": false,
+        "line": 4,
+        "src_file": "src/main/java/demo/lecture/LectureCache.java"
+       },
+       {
         "dst_file": "src/main/java/demo/course/CourseFactory.java",
         "heuristic": false,
         "line": 8,
         "src_file": "src/main/java/demo/lecture/LectureConfig.java"
-       },
-       {
-        "dst_file": "src/main/java/demo/course/CourseMapper.java",
-        "heuristic": false,
-        "line": 21,
-        "src_file": "src/main/java/demo/lecture/LectureDto.java"
        }
       ],
       "src": "lecture",

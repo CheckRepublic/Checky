@@ -282,7 +282,7 @@ export function ModuleMapCanvas({ data, highlight, initial, syncUrl = false }: M
   const [selected, setSelected] = useState<string | null>(initial?.select && byId.has(initial.select) ? initial.select : null);
   const [edge, setEdge] = useState<EdgeRef | null>(parseEdge(initial?.edge));
   const [hover, setHover] = useState<string | null>(null);
-  const [detail, setDetail] = useState<{ key: string; value: EdgeDetail | null } | null>(null);
+  const [detail, setDetail] = useState<{ key: string; value: EdgeDetail | null; stale?: boolean } | null>(null);
 
   const minWeight = data.weights[minIndex] ?? 1;
   const needle = query.trim().toLowerCase();
@@ -292,16 +292,27 @@ export function ModuleMapCanvas({ data, highlight, initial, syncUrl = false }: M
 
   const visibility = useMemo(() => {
     const nodeShown = data.nodes.map((node) => (group === "" || node.group === group) && (!cyclesOnly || node.cycle !== -1));
-    let edges = 0;
-    const edgeShown = data.edges.map(([src, dst, weight]) => {
+    const passes = ([src, dst, weight]: MapData["edges"][number]): boolean => {
       const a = data.nodes[src];
       const b = data.nodes[dst];
-      const shown = Boolean(a && b && nodeShown[src] && nodeShown[dst] && weight >= minWeight && (!cyclesOnly || (a.cycle !== -1 && a.cycle === b.cycle)));
+      return Boolean(a && b && nodeShown[src] && nodeShown[dst] && weight >= minWeight && (!cyclesOnly || (a.cycle !== -1 && a.cycle === b.cycle)));
+    };
+    // The selected edge and its two modules stay in the picture, whatever the filters say.
+    const selectedIndex = edge ? data.edges.findIndex(([src, dst]) => data.nodes[src]?.id === edge.src && data.nodes[dst]?.id === edge.dst) : -1;
+    const selectedEdge = data.edges[selectedIndex];
+    const kept = selectedEdge !== undefined && !passes(selectedEdge);
+    if (selectedEdge) {
+      nodeShown[selectedEdge[0]] = true;
+      nodeShown[selectedEdge[1]] = true;
+    }
+    let edges = 0;
+    const edgeShown = data.edges.map((item, index) => {
+      const shown = index === selectedIndex || passes(item);
       if (shown) edges++;
       return shown;
     });
-    return { nodeShown, edgeShown, nodes: nodeShown.filter(Boolean).length, edges };
-  }, [data, group, cyclesOnly, minWeight]);
+    return { nodeShown, edgeShown, nodes: nodeShown.filter(Boolean).length, edges, kept };
+  }, [data, group, cyclesOnly, minWeight, edge]);
 
   useEffect(() => {
     personaRef.current = persona;
@@ -557,16 +568,21 @@ export function ModuleMapCanvas({ data, highlight, initial, syncUrl = false }: M
   useEffect(() => {
     if (!edge || !edgeKey) return;
     const abort = new AbortController();
-    const params = new URLSearchParams({ src: edge.src, dst: edge.dst });
+    // The id of the graph note goes along: the answer must come from the graph this map was drawn from.
+    const params = new URLSearchParams({ src: edge.src, dst: edge.dst, graph: data.graphNote });
     if (data.snapshot) params.set("snapshot", data.snapshot);
     fetch(`/api/${encodeURIComponent(data.repo)}/edge?${params.toString()}`, { signal: abort.signal })
-      .then((response) => (response.ok ? (response.json() as Promise<EdgeDetail>) : null))
-      .then((value) => setDetail({ key: edgeKey, value }))
+      .then(async (response) => {
+        // 409: a new export gave the snapshot another graph note after this page was loaded.
+        if (response.status === 409) return { key: edgeKey, value: null, stale: true };
+        return { key: edgeKey, value: response.ok ? ((await response.json()) as EdgeDetail) : null };
+      })
+      .then(setDetail)
       .catch(() => {
         if (!abort.signal.aborted) setDetail({ key: edgeKey, value: null });
       });
     return () => abort.abort();
-  }, [data.repo, data.snapshot, edge, edgeKey]);
+  }, [data.repo, data.snapshot, data.graphNote, edge, edgeKey]);
 
   // Keep the state in the address without a round trip to the server.
   useEffect(() => {
@@ -710,8 +726,11 @@ export function ModuleMapCanvas({ data, highlight, initial, syncUrl = false }: M
                 <span aria-label="depends on"> → </span>
                 <AppLink href={moduleHref(data.repo, edge.dst, data.snapshot || undefined)}>{edge.dst}</AppLink>
               </p>
+              {visibility.kept ? <p className={styles.dimText}>The filters would hide this edge. It is shown because it is selected.</p> : null}
               {!shownDetail ? (
                 <p className={styles.dimText}>Loading the references</p>
+              ) : shownDetail.stale ? (
+                <p className={styles.dimText}>The data of this snapshot changed after this page was loaded. Reload the page to see the references of this edge.</p>
               ) : !shownDetail.value ? (
                 <p className={styles.dimText}>The graph of this snapshot has no such edge.</p>
               ) : (
