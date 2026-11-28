@@ -65,12 +65,22 @@ register(
 
 
 class CodeTestMap(Payload):
-    """Attachment: {"file_tests": {production path: [test paths]}}. A direct reference only:
-    a test file that imports or names the production file. No coverage measurement."""
+    """Attachment: {"file_tests": {production path: [test paths]}, "http_tests": {production path: [test paths]},
+    "endpoints": {production path: {"total", "compared", "called"}}, "by_name": {production path: [test paths]}}.
+
+    A direct reference only, of two kinds: a test file imports the production file (file_tests), or a test
+    file calls one of its endpoints over HTTP (http_tests). endpoints says how many endpoints a file has,
+    how many of them have a path that could be compared with a call, and for how many a call was read.
+    http_tests, endpoints and http_called_files exist only for a snapshot with an api.surface note. by_name
+    is a test file with the name of the production file: no reference. No coverage measurement.
+    See docs/adr/0273.
+    """
 
     tests: int
-    referenced_files: int
+    referenced_files: int  # a direct reference of either kind
     unreferenced_files: int
+    imported_files: int | None = None
+    http_called_files: int | None = None
 
 
 register(KindSpec("code.test_map", (1,), "state", CodeTestMap, 4, "Which test refers to which file."))
