@@ -13,6 +13,7 @@ import { Panel } from "@/components/Panel";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tiles } from "@/components/Tiles";
 import { VerdictCell } from "@/components/VerdictCell";
+import { DecisionListControls } from "@/components/DecisionListControls";
 import { ReviewForm } from "@/components/ReviewForm";
 import { AdrTimeline, DecisionStripFor } from "@/components/views/AdrTimeline";
 import { getManifest, getNoteIndex, getNotes } from "@/lib/board";
@@ -129,10 +130,11 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
   // A draft without a stated reason is a guess: it waits below for someone who knows the reason.
   const line = decisions.filter((decision) => decision.tier !== "guess").map((decision) => decision.note.id);
   const guesses = decisions.filter((decision) => decision.tier === "guess").map((decision) => decision.note.id);
-  // Grouped by year, newest first. In a year the reasoned and reviewed decisions come first, the guesses fold.
+  // Grouped by year, the oldest first as the list is by default. A year is a fold. In a year the reasoned and
+  // reviewed decisions come first, and the guesses are a fold of their own.
   const shown = decisions.map((decision) => decision.note.id);
   const shownIds = new Set(shown);
-  const years = [...new Set(decisions.map((decision) => decision.date.slice(0, 4) || "undated"))].sort().reverse();
+  const years = [...new Set(decisions.map((decision) => decision.date.slice(0, 4) || "undated"))].sort();
   const ofYear = (year: string, guess: boolean) =>
     decisions.filter((decision) => (decision.date.slice(0, 4) || "undated") === year && (decision.tier === "guess") === guess).map((decision) => decision.note.id);
   const titles = new Map(every.map((decision) => [decision.note.id, decision]));
@@ -381,25 +383,27 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
       label: drafts ? "Drafts" : "Timeline",
       count: formatInt(decisions.length),
       content: (
-        <Panel title={drafts ? "Drafts derived from the history" : "Timeline"} description="By year, the newest first. In a year the oldest decision comes first.">
+        <Panel title={drafts ? "Drafts derived from the history" : "Timeline"} description="When the team decided what, by year. Zoom the strip, search and sort the list.">
           {/* one strip for every decision of the page: the lanes are the groups below */}
           {decisions.length > 1 ? <DecisionStripFor repo={repo} decisions={decisions} links={links.filter((link) => shownIds.has(link.from) && shownIds.has(link.to))} /> : null}
+          {decisions.length > 1 ? <DecisionListControls scope="decision-list" /> : null}
+          <div id="decision-list" className="flex flex-col gap-4">
           {line.length === 0 ? <p className="text-[15px] font-medium">No decision is documented, confirmed or backed by a stated reason yet.</p> : null}
           {years.map((year) => {
             const reasoned = ofYear(year, false);
             const unreasoned = ofYear(year, true);
             return (
-              <section key={year} id={`year-${year}`} className="flex flex-col gap-3 border-t border-border pt-3 first:border-t-0 first:pt-0">
-                <h3 className="m-0 text-sm font-semibold">
+              <details key={year} id={`year-${year}`} open data-fold className="border-t border-border pt-3 first:border-t-0 first:pt-0 [&>summary]:cursor-pointer [&>summary]:text-sm [&>summary]:font-semibold [&[open]>summary]:mb-3">
+                <summary>
                   {year}{" "}
                   <span className="font-normal text-muted-foreground">
                     {plural(reasoned.length, "decision", "decisions")} stated, confirmed or with a stated reason
                     {unreasoned.length > 0 ? `, ${plural(unreasoned.length, "guess", "guesses")}` : ""}
                   </span>
-                </h3>
+                </summary>
                 {reasoned.length > 0 ? <AdrTimeline repo={repo} notes={reasoned} review={reviewer} linkable={shown} strip={false} /> : null}
                 {unreasoned.length > 0 ? (
-                  <details className="[&>summary]:cursor-pointer [&>summary]:text-[13px] [&>summary]:font-medium">
+                  <details data-fold className="mt-3 [&>summary]:cursor-pointer [&>summary]:text-[13px] [&>summary]:font-medium">
                     <summary>
                       {plural(unreasoned.length, "guess", "guesses")} of {year}: drafts for which no pull request or issue states a reason
                     </summary>
@@ -409,7 +413,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
                     <AdrTimeline repo={repo} notes={unreasoned} review={reviewer} linkable={shown} strip={false} />
                   </details>
                 ) : null}
-              </section>
+              </details>
             );
           })}
           {restated.length > 0 ? (
@@ -429,6 +433,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
               </ul>
             </details>
           ) : null}
+          </div>
           {rejected.length > 0 ? (
             <details className={fold} id="rejected">
               <summary>Rejected: {rejected.length}</summary>

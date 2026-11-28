@@ -5,15 +5,17 @@ svg g,svg ellipse{transform-box:view-box}.fb{transform-box:fill-box!important;tr
 .hd{transform-origin:60px 102px}.shd{transform-origin:60px 108px}.fc{transform-origin:60px 70px}.hair{transform-origin:60px 41px}
 .bk{animation:blink 4.8s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
-.waving .aR{animation:wave 2.4s ease-in-out infinite}.waving .hd{animation:wHd 2.4s ease-in-out infinite}
-.waving .aL{animation:swL 4s ease-in-out infinite alternate}.waving .hair{animation:hsw 1.2s ease-in-out infinite alternate}
-.waving .dash{animation:wDash 2.4s ease-in-out infinite}
+.waving .aR{animation:wave 6s ease-in-out infinite}.waving .hd{animation:wHd 6s ease-in-out infinite}
+.waving .fc{animation:wLook 6s ease-in-out infinite}
+.waving .aL{animation:wPt 6s ease-in-out infinite}.waving .hair{animation:hsw 1.2s ease-in-out infinite alternate}
+.waving .dash{animation:wDash 6s ease-in-out infinite}
 @keyframes blink{0%,91%,100%{transform:scaleY(1)}94%{transform:scaleY(.08)}97%{transform:scaleY(1)}}
-@keyframes wave{0%,100%{transform:none}10%,30%,50%{transform:rotate(-18deg)}20%,40%{transform:rotate(12deg)}62%{transform:none}}
-@keyframes wHd{0%,70%,100%{transform:none}12%,50%{transform:rotate(2.5deg)}}
-@keyframes swL{from{transform:rotate(-3deg)}to{transform:rotate(5deg)}}
+@keyframes wave{0%,100%{transform:none}4%,12%,20%{transform:rotate(-18deg)}8%,16%{transform:rotate(12deg)}26%,90%{transform:rotate(130deg)}}
+@keyframes wHd{0%,28%,36%,48%,60%,72%,100%{transform:none}5%,20%{transform:rotate(2.5deg)}42%,54%,66%{transform:scale(1.03,.95)}}
+@keyframes wLook{0%,28%,88%,100%{transform:none}36%,80%{transform:translate(-1.5px,2.5px)}}
+@keyframes wPt{0%,28%,90%,100%{transform:none}36%,48%,60%,72%{transform:rotate(55deg)}42%,54%,66%{transform:translateY(4px) rotate(22deg)}80%{transform:rotate(30deg)}}
 @keyframes hsw{from{transform:rotate(-5deg)}to{transform:rotate(5deg)}}
-@keyframes wDash{0%,62%,100%{opacity:0}10%,50%{opacity:1}}
+@keyframes wDash{0%,26%,100%{opacity:0}4%,20%{opacity:1}}
 </style>
 <defs>
 <radialGradient id="kb" cx="34%" cy="26%" r="85%"><stop offset="0" stop-color="#e6f6ff"/><stop offset=".42" stop-color="#9ad8f7"/><stop offset="1" stop-color="#549fd6"/></radialGradient>

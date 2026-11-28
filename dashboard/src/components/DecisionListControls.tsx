@@ -1,0 +1,116 @@
+"use client";
+
+import { SearchIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+
+import { Input } from "@/components/ui/input";
+import { RANGE_EVENT } from "@/lib/decisionStrip";
+
+type Sort = "oldest" | "newest" | "title";
+
+const SORTS: Array<{ value: Sort; label: string }> = [
+  { value: "oldest", label: "Oldest first" },
+  { value: "newest", label: "Newest first" },
+  { value: "title", label: "Title, A to Z" },
+];
+
+interface DecisionListControlsProps {
+  /** Id of the element that holds the lists. Every entry in it carries data-decision, data-date, data-title and data-search. */
+  scope: string;
+}
+
+/**
+ * Search and sort order for the decisions below. The entries are rendered on the server and stay where
+ * they are: this only hides the ones that do not match and gives the others their place in the order.
+ * When the time strip is zoomed, the list shows the decisions of the span the strip shows.
+ */
+export function DecisionListControls({ scope }: DecisionListControlsProps) {
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<Sort>("oldest");
+  const [range, setRange] = useState<{ from: string; to: string } | null>(null);
+  const count = useRef<HTMLSpanElement>(null);
+  const empty = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    const onRange = (event: Event) => setRange((event as CustomEvent<{ from: string; to: string } | null>).detail);
+    window.addEventListener(RANGE_EVENT, onRange);
+    return () => window.removeEventListener(RANGE_EVENT, onRange);
+  }, []);
+
+  useEffect(() => {
+    const root = document.getElementById(scope);
+    if (!root) return;
+    const items = [...root.querySelectorAll<HTMLElement>("[data-decision]")];
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    const filtered = words.length > 0 || range !== null;
+    // A shorter list makes the page shorter, and a browser then moves what the reader looks at: the
+    // strip would jump while it is zoomed. So the list keeps the room it had while a filter is on.
+    if (!filtered) root.style.minHeight = "";
+    else if (!root.style.minHeight) root.style.minHeight = `${root.offsetHeight}px`;
+
+    const byDate = (a: HTMLElement, b: HTMLElement) => (a.dataset.date ?? "").localeCompare(b.dataset.date ?? "") || (a.dataset.title ?? "").localeCompare(b.dataset.title ?? "");
+    const ordered = [...items].sort(sort === "title" ? (a, b) => (a.dataset.title ?? "").localeCompare(b.dataset.title ?? "") : byDate);
+    if (sort === "newest") ordered.reverse();
+    ordered.forEach((item, index) => {
+      item.style.order = String(index);
+    });
+
+    let shown = 0;
+    for (const item of items) {
+      const text = item.dataset.search ?? "";
+      const date = item.dataset.date ?? "";
+      const visible = words.every((word) => text.includes(word)) && (range === null || (date >= range.from && date <= range.to));
+      item.hidden = !visible;
+      if (visible) shown += 1;
+    }
+    // A folded group opens while a filter is on, so a match inside it is seen, and goes away when it holds none.
+    for (const fold of root.querySelectorAll<HTMLDetailsElement>("details[data-fold]")) {
+      const inside = [...fold.querySelectorAll<HTMLElement>("[data-decision]")];
+      if (inside.length === 0) continue;
+      const matches = inside.some((item) => !item.hidden);
+      fold.hidden = filtered && !matches;
+      if (filtered && matches) fold.open = true;
+    }
+    if (count.current) count.current.textContent = filtered ? `${shown} of ${items.length} decisions` : `${items.length} decisions`;
+    if (empty.current) empty.current.hidden = shown > 0;
+  }, [query, sort, range, scope]);
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2 text-[13px]">
+        <label className="relative flex min-w-0 flex-1 basis-64 items-center">
+          <span className="sr-only">Search the decisions</span>
+          <SearchIcon className="pointer-events-none absolute left-3 size-3.5 text-muted-foreground" aria-hidden="true" />
+          <Input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search title, decision, reason or a pull request number"
+            className="h-8 pl-8"
+          />
+        </label>
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+          Sort
+          <select
+            value={sort}
+            onChange={(event) => setSort(event.target.value as Sort)}
+            className="h-8 rounded-lg border border-input bg-card px-2.5 text-[13px] text-foreground outline-none focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-ring/25"
+          >
+            {SORTS.map((entry) => (
+              <option key={entry.value} value={entry.value}>
+                {entry.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <span className="text-xs text-muted-foreground tabular-nums">
+          <span ref={count} />
+          {range ? <span> in the period the strip shows</span> : null}
+        </span>
+      </div>
+      <p ref={empty} hidden className="m-0 text-[13px] text-muted-foreground">
+        No decision matches. Clear the search, or show the whole strip.
+      </p>
+    </div>
+  );
+}
