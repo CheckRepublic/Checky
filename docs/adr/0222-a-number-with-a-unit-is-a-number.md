@@ -22,14 +22,18 @@ final code.
 - Value and unit must match together. "42ms" in a note vouches for "42ms" in a text. It does not vouch for
   "42", "42s" or "42 seconds": a measure that is wrong by a factor of 1,000 must not pass because its digits
   are right. A number without a unit in a note vouches only for that number without a unit.
+- A unit of measure may also stand after a blank, in the note and in the text: "42 milliseconds", "15
+  percent", "7 days". The units of time and size and the percent sign have one name each (`_UNITS`), so
+  "42 ms", "42ms" and "42 milliseconds" are the same number, and "42 seconds" is another. A word that is no
+  unit of measure is no unit: "23 commits" in a text needs the number 23 in a note, not the word.
 - Digits behind a letter, an underscore or a dot are still no number ("v12", "n_12ab"), and digits followed by
   letters and more digits are not either ("1eee080c", a time stamp such as "28T10").
 
 ## Consequences
 
 - An ordinal such as "10th" counts as the number 10 with the unit "th" and needs a note that writes it so.
-- A text that writes "42 ms" with a space for a note that writes "42ms" is refused. The reason names the
-  number, and the model is asked once more.
+- A text that adds a unit of measure to a number that a note holds without one ("42 seconds" for a payload
+  value 42) is refused. The reason names the number, and the model is asked once more.
 - The version of `answer.agent` rises, so answers kept under the weaker rule are asked again.
 - A short hash made of digits and at most three letters at its end reads as a number. A commit is cited with
   the word "commit", and the write gate checks that form.

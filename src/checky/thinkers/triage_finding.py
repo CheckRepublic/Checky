@@ -63,14 +63,19 @@ def finding_state(candidate: Note) -> str:
     }))
 
 
-def _fake(ranked: Note) -> dict[str, dict[str, Any]]:
-    severity = float(ranked.payload.get("factors", {}).get("severity", 0.5))
-    return {"plausible": {"noul": 0.9}, "severity": {"score": float(round(4 * severity)), "confidence": 0.8}}
+# The fixed answer of the fake gateway. It reads the candidate only, like the key of an answer: a board that
+# kept an answer and a fresh board then show the same level, whatever the ranking is configured to.
+_FAKE_LEVEL = {"rule_violation": 4.0, "cycle.module": 4.0, "hotspot": 3.0}
+
+
+def _fake(candidate: Note) -> dict[str, dict[str, Any]]:
+    level = _FAKE_LEVEL.get(str(candidate.payload.get("detector")), 2.0)
+    return {"plausible": {"noul": 0.9}, "severity": {"score": level, "confidence": 0.8}}
 
 
 class TriageFinding(Thinker):
     id = "triage.finding"
-    version = "1.2.0"
+    version = "1.2.1"
     type = "decision_model"
     level = 2
     stage = 2
@@ -106,7 +111,7 @@ class TriageFinding(Thinker):
         for ranked, candidate, key in missing:
             try:
                 result = ctx.models.jev(state=finding_state(candidate), questions=QUESTIONS,
-                                        fake=partial(_fake, ranked))
+                                        fake=partial(_fake, candidate))
             except ModelRefused as err:  # one unusable answer must not cost the others
                 ctx.reject("answer", str(err), "finding.triage", ranked.summary)
                 refused += 1

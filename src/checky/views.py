@@ -27,6 +27,36 @@ _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}Z)?$")
 # A number and the unit of up to three letters that may stand behind it ("42ms", "120k", "37x"). Not the digits
 # inside an id, a hash or a name: "v2", "n_12ab", "1eee080c" (docs/adr/0222).
 _NUMBER = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)([A-Za-z]{1,3})?(?!\w)")
+# Units of measure, in the spellings a text uses, with one name each. A unit may also stand after a blank.
+_UNITS = {
+    "ms": "ms", "msec": "ms", "millisecond": "ms", "milliseconds": "ms",
+    "s": "s", "sec": "s", "secs": "s", "second": "s", "seconds": "s",
+    "min": "min", "mins": "min", "minute": "min", "minutes": "min",
+    "h": "h", "hr": "h", "hrs": "h", "hour": "h", "hours": "h",
+    "d": "d", "day": "d", "days": "d", "week": "w", "weeks": "w", "month": "mo", "months": "mo",
+    "year": "y", "years": "y", "byte": "B", "bytes": "B", "kb": "kB", "mb": "MB", "gb": "GB", "tb": "TB",
+    "percent": "%", "pct": "%",
+}
+_UNIT_WORD = re.compile(r"[ \u00a0]?(%)|[ \u00a0]([A-Za-z]+)(?![\w-])")
+
+
+def numbers(text: str) -> list[tuple[str, str]]:
+    """Every number of a text with its unit, or "" when it has none.
+
+    The unit is what stands directly behind the digits ("42ms", "37x"), or a unit of measure after a blank
+    ("42 milliseconds", "5 percent"). Units of measure get one name, so "42 ms" and "42ms" are the same and
+    "42 seconds" is another. A word that is no unit of measure ("23 commits") is no unit."""
+    found = []
+    for match in _NUMBER.finditer(text):
+        unit = match.group(2) or ""
+        if unit:
+            unit = _UNITS.get(unit.lower(), unit)
+        else:
+            word = _UNIT_WORD.match(text, match.end())
+            if word:
+                unit = "%" if word.group(1) else _UNITS.get(word.group(2).lower(), "")
+        found.append((match.group(1), unit))
+    return found
 
 
 @dataclass(frozen=True)
@@ -251,15 +281,16 @@ def _walk_ids(blocks: Any) -> Iterator[str]:
 def check_text(text: str, notes: list[Note], context: Iterable[Note] = ()) -> str | None:
     """A text selects, it does not calculate: its numbers and names must come from the notes it lists.
 
-    Every number with two or more digits must occur, with the same value and the same unit behind it,
-    in the flattened text of the listed notes: "42ms" in a note vouches for "42ms", not for "42" or "42s".
+    Every number with two or more digits must occur, with the same value and the same unit, in the
+    flattened text of the listed notes: "42ms" in a note vouches for "42ms" and "42 ms", not for "42",
+    "42s" or "42 seconds" (``numbers``).
     Pull request numbers, commit hashes and back-ticked names follow the
     rule of the write gate. Code references need listed evidence even if the question mentions them.
     """
     with_context = [*notes, *context]
     haystack = "\n".join(note_text(n) for n in with_context)
-    known = {(float(number), unit) for number, unit in _NUMBER.findall(haystack)}
-    for number, unit in _NUMBER.findall(text):
+    known = {(float(number), unit) for number, unit in numbers(haystack)}
+    for number, unit in numbers(text):
         if sum(c.isdigit() for c in number) >= 2 and (float(number), unit) not in known:
             return f"states the number {number}{unit}, which no listed note contains"
     return check_references([text], with_context) or check_code_mentions([text], notes)

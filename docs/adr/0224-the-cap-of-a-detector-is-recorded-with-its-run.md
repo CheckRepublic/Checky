@@ -24,10 +24,12 @@ showed three ways in which that number was wrong for the findings on the board:
 ## Decision
 
 - The runner records the cap when a run of a thinker that can write findings ends as done or partial, under
-  the thinker and the frame of the run (board meta `limits.runs`). No other invocation changes it. A run
-  that is skipped because its input is unchanged keeps the entry of the run that wrote its findings.
-- The manifest states one cap: the smallest among the runs that wrote the current findings. When one of
-  these runs has no entry, the manifest states no cap.
+  the id of the run (board meta `limits.runs`). No other invocation changes it. A run that is skipped
+  because its input is unchanged keeps its entry.
+- The manifest states one cap: the smallest among the runs that are selected for the thinkers and frames of
+  the current findings. When an earlier input comes back, for example the earlier cap, the runner selects
+  the earlier run again, and the manifest states the cap of that run. When one of the selected runs has no
+  entry, the manifest states no cap.
 - A view without a stated cap takes no detector for complete: nothing is "gone".
 
 ## Consequences
@@ -41,5 +43,7 @@ showed three ways in which that number was wrong for the findings on the board:
 ## Alternatives rejected
 
 - One cap per board, recorded by the last invocation: wrong in the three ways above.
+- A cap per thinker and frame: wrong when an earlier run is selected again, because the entry then holds
+  the cap of the run in between.
 - A cap per detector in the manifest: exact also for mixed caps, but every view that compares snapshots
   would have to read it per detector and per snapshot. The mixed case arises only from partial invocations.
