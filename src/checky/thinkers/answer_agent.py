@@ -22,6 +22,10 @@ written into every query, and a block that names a note outside them is refused 
 ``checky ask`` runs the agent for its own question only (the setting ``ask_question``). It keeps the other
 answers as they are and leaves the rest to the analysis, so several questions can be answered at once, each
 in a process of its own, while a round of the analysis runs (docs/adr/0290).
+
+A question from Checky's chat carries ``payload.context``: what the user sees on the page (docs/adr/0300). It goes
+to the model in a section of its own, after the input, and a short head of it to the routing. A question without
+it gets the same prompt and the same reuse as before, so the version stays.
 """
 
 from __future__ import annotations
@@ -92,6 +96,12 @@ ANSWER_SCHEMA = {
 }
 FAKE_TITLES = {intent: f"View for a question about {intent}" for intent in INTENTS}
 NO_ANSWER = "No answer could be built for this question"
+# A question about one box: the dashboard puts that box first in the context, starting with these words and ending
+# at the first blank line. Same text as BOX_MARK in dashboard/src/lib/askRun.ts.
+BOX_MARK = "The user asks about the box"
+BOX_RETRIEVAL = 600  # of the box, the characters the search gets, as much as the question held before (0300)
+PAGE_BRIEF = 300  # of the context, the characters the routing gets to tell two pages apart
+PAGE_SECTION = "## What the user sees on the page"
 
 
 @cache
@@ -242,6 +252,7 @@ class AnswerAgent(Thinker):
                 if a.id in answers.own and a.payload["question"] != question.id and not a.payload.get("error")
                 and _same_input(ctx, a) and answers.fresh(a, ctx.board.get(a.payload["question"]))
                 and _reusable(ctx.board.get(a.payload["question"]))
+                and (bool(asked.get("context")) or not _has_context(ctx.board.get(a.payload["question"])))
             ][:REUSE_CANDIDATES]
             intent, persona, reused = _route(ctx, asked, text, similar)
             if reused is not None:
@@ -329,6 +340,37 @@ def _reusable(question: Note | None) -> bool:
     return question is not None and question.payload.get("saved") is True
 
 
+def _has_context(question: Note | None) -> bool:
+    """An answer to such a question may be shaped by its page, so a question without one does not reuse it."""
+    return question is not None and bool(question.payload.get("context"))
+
+
+def _box_of(asked: dict[str, Any]) -> str:
+    """The box a question is about, from the head of its context, or ""."""
+    context = asked.get("context") or ""
+    return context.split("\n\n", 1)[0][:BOX_RETRIEVAL] if context.startswith(BOX_MARK) else ""
+
+
+def _page_brief(asked: dict[str, Any]) -> str:
+    """The head of the context: the box asked about, else the page and its first box in view."""
+    return " ".join((asked.get("context") or "")[:PAGE_BRIEF].split())
+
+
+def _page_section(asked: dict[str, Any]) -> str:
+    """The context for the model, after the input. Empty without one, so such a prompt stays as it was."""
+    context = asked.get("context") or ""
+    if not context:
+        return ""
+    return (
+        f"\n\n{PAGE_SECTION}\n\n"
+        "The user asked from a page of the dashboard. This is that page as text: its name and address, then its "
+        "boxes with their visible lines and the data of their charts, the boxes in view first. When the question "
+        "refers to it (\"this\", \"here\", \"the chart\", a box), relate the answer to what the user sees: show the "
+        "notes behind it. When it does not, answer the question alone. Note ids still come only from the candidates.\n\n"
+        + context
+    )
+
+
 def _same_input(ctx: RunContext, answer: Note) -> bool:
     """True when this version of the thinker wrote the answer with the models in use now.
     An answer of the fake gateway is not kept or reused in a live run, and the other way round."""
@@ -384,13 +426,20 @@ def _route(ctx: RunContext, asked: dict[str, Any], text: str, similar: list[Note
     answer already fits. Returns (intent, persona, answer to reuse or None)."""
     mine = {"text": text, "persona": asked.get("persona") or "", "scope": asked.get("scope") or "",
             "as_of": asked.get("as_of")}
+    same = "It was built for a question with the same meaning, scope and point in time."
+    if asked.get("context"):  # only then: a question without one sends what it always sent
+        mine["page"] = _page_brief(asked)
+        same += ' When the question refers to the page, "page" of both is the same box or part of the page.'
     existing = []
     for answer in similar:
         earlier = ctx.board.get(answer.payload["question"])
-        existing.append({"title": answer.payload["title"], "persona": answer.payload.get("persona", ""),
-                         "text": earlier.payload.get("text") if earlier else None,
-                         "scope": earlier.payload.get("scope", "") if earlier else "",
-                         "as_of": earlier.payload.get("as_of") if earlier else None})
+        entry = {"title": answer.payload["title"], "persona": answer.payload.get("persona", ""),
+                 "text": earlier.payload.get("text") if earlier else None,
+                 "scope": earlier.payload.get("scope", "") if earlier else "",
+                 "as_of": earlier.payload.get("as_of") if earlier else None}
+        if _has_context(earlier):
+            entry["page"] = _page_brief(earlier.payload)
+        existing.append(entry)
     questions: dict[str, dict[str, Any]] = {
         "intent": {"type": "choice", "instructions": "What is the question about?", "criteria": INTENTS}
     }
@@ -401,7 +450,7 @@ def _route(ctx: RunContext, asked: dict[str, Any], text: str, similar: list[Note
         questions[f"reuse_{index}"] = {
             "type": "noul",
             "instructions": f"Does existing_answers[{index}] already answer the new question?",
-            "criteria": {"true": "It was built for a question with the same meaning, scope and point in time.",
+            "criteria": {"true": same,
                          "false": "The new question asks for something else, or for another scope or time."},
         }
     state = {"question": mine, "existing_answers": existing}
@@ -436,7 +485,11 @@ def _candidates(ctx: RunContext, text: str, asked: dict[str, Any], intent: str) 
     seeds = [n for kind in INTENT_KINDS.get(intent, ()) for n in ctx.board.notes(kind)
              if in_scope(n, wanted) and relevance(n, cutoff or n.valid_from) > 0]
     seeds = _newest_by_rank(seeds)[:SEED_LIMIT]
-    found = find(ctx.board, text, scope=scope, as_of=as_of, limit=CANDIDATE_LIMIT - len(seeds))
+    # A question about a box searches with the box, as it did when the box text was part of the question. The rest
+    # of the page is left out: every module name on it would be an exact hit and crowd out the question.
+    box = _box_of(asked)
+    found = find(ctx.board, f"{text} {box}" if box else text, scope=scope, as_of=as_of,
+                 limit=CANDIDATE_LIMIT - len(seeds))
     known = {n.id for n in found}
     return found + [n for n in seeds if n.id not in known]
 
@@ -458,7 +511,7 @@ def _user_message(ctx: RunContext, text: str, persona: str, asked: dict[str, Any
         "candidates": [{"id": c.id, "kind": c.kind, "level": c.level, "frame": labels.get(c.frame, c.frame),
                         "summary": c.summary, "subject": [f"{s['type']}:{s['ref']}" for s in c.subject]}
                        for c in candidates],
-    }, ensure_ascii=False, indent=1)
+    }, ensure_ascii=False, indent=1) + _page_section(asked)
 
 
 def _check_view(ctx: RunContext, spec: Any, question: Note, candidates: dict[str, Note] | None) -> list[str]:
@@ -523,7 +576,8 @@ def fake_routing(mine: dict[str, Any], existing: list[dict[str, Any]],
         out["persona"] = {"choice": persona, "confidence": 1.0}
     for index, other in enumerate(existing):
         same = (normal(other["text"]) == normal(mine["text"]) and other["scope"] == mine["scope"]
-                and other["as_of"] == mine["as_of"] and mine["persona"] in ("", other["persona"]))
+                and other["as_of"] == mine["as_of"] and mine["persona"] in ("", other["persona"])
+                and other.get("page", "") == mine.get("page", ""))
         out[f"reuse_{index}"] = {"noul": 1.0 if same else 0.0}
     return out
 

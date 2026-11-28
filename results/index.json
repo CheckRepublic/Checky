@@ -6,6 +6,11 @@
    "name": "artemis"
   },
   {
+   "display_name": "Checky",
+   "github": "CheckRepublic/Checky",
+   "name": "checky"
+  },
+  {
    "display_name": "Apache Hadoop",
    "github": "apache/hadoop",
    "name": "hadoop"
