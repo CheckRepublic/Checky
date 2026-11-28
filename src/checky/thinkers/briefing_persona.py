@@ -22,8 +22,8 @@ mood, a fixed function (numbers under ``briefing`` in config/ranking.yaml), firs
   attentive  anything else
 module_lights: red when a module has a finding of an alarm detector or one in the top
 ``red_top_share`` of the ranking, amber for any other finding, green without one. A finding
-that names more than the share ``red_max_module_share`` of all modules (a cycle through half
-the repo) says something about the repo, not about one module: it counts as amber.
+that names more than the share ``red_max_module_share`` of all modules counts as amber.
+A finding that names at most two modules always counts as local.
 trend: three repo metrics over all snapshots up to this one, and a verdict against the
 previous key snapshot. Lower is better. Two of them are divided by the size of the repo first
 (``trend_relative_to``), so plain growth is not read as decline. See docs/adr/0045.
@@ -40,7 +40,7 @@ from checky.runner.manifest import RunContext, Thinker, needs, optional
 from checky.thinkers._stats import count
 
 TREND = ("repo.cross_module_refs", "repo.cycle_count", "repo.module_edges")
-FOCUS = {  # persona -> (how, detectors): "only" these when there are any, or these "first"
+FOCUS = {  # persona -> (how, detectors): "only" these, or these "first"
     "newcomer": ("only", ("hotspot",)),
     "architect": ("first", ("rule_violation", "cycle.module", "cycle.file", "unstable_dependency")),
 }
@@ -65,7 +65,11 @@ def _active(notes: list[Note]) -> list[Note]:
 
 def _repo_metrics(ctx: RunContext) -> dict[str, dict[str, Note]]:
     """frame key -> metric -> note, for the repo metrics of every snapshot up to this one."""
-    frames = [f.key for f in ctx.snapshot_frames() if (f.date or "") <= (ctx.frame.date or "")]
+    frames = []
+    for frame in ctx.snapshot_frames():
+        frames.append(frame.key)
+        if frame.key == ctx.frame.key:
+            break
     wanted = {*TREND, *ctx.settings["ranking"]["briefing"]["trend_relative_to"].values()}
     found: dict[str, dict[str, Note]] = {}
     for note in ctx.board.notes("metric.value", frames=frames, subject=("repo", ctx.repo.name)):
@@ -76,7 +80,7 @@ def _repo_metrics(ctx: RunContext) -> dict[str, dict[str, Note]]:
 
 class BriefingPersona(Thinker):
     id = "briefing.persona"
-    version = "1.1.0"
+    version = "1.2.0"
     type = "deterministic"
     level = 4
     stage = 2
@@ -127,7 +131,8 @@ class BriefingPersona(Thinker):
                 blocks.append({"component": "MascotCallout", "note": chosen[0].id})
                 blocks.append({"component": "FindingList", "notes": [n.id for n in chosen]})
             else:
-                blocks.append({"component": "Text", "text": "No findings at this snapshot."})
+                text = "No hotspots at this snapshot." if who == "newcomer" else "No findings at this snapshot."
+                blocks.append({"component": "Text", "text": text})
             payload = {
                 "persona": who, "snapshot": label, "commit": ctx.frame.commit, "headline": headline, "mood": mood,
                 "mood_reason": reason, "fix_first": fix_first, "module_lights": lights, "trend": trend,
@@ -148,7 +153,7 @@ class BriefingPersona(Thinker):
         detector the number of findings that were passed over for it."""
         how, detectors = FOCUS.get(persona, ("first", ()))
         focus = [n for n in ranked if n.payload["detector"] in detectors]
-        if how == "only" and focus:  # one detector by design
+        if how == "only":  # one detector by design
             return focus[:top_n], {}
         chosen: list[Note] = []
         taken: Counter[str] = Counter()
@@ -194,7 +199,7 @@ class BriefingPersona(Thinker):
         found: dict[str, list[tuple[Note, bool]]] = {}
         named = {note.id: sorted({s["ref"] for s in note.subject if s["type"] == "module"}) for note in ranked}
         modules = modules | {ref for refs in named.values() for ref in refs}
-        wide = settings["red_max_module_share"] * len(modules)
+        wide = max(2, settings["red_max_module_share"] * len(modules))
         for note in ranked:
             for ref in named[note.id]:
                 found.setdefault(ref, []).append((note, len(named[note.id]) <= wide))
@@ -223,8 +228,8 @@ class BriefingPersona(Thinker):
                       for f in frames if value(f, metric) is not None]
             if not series:
                 continue
-            entry: dict[str, Any] = {"series": series}
             now, then = value(ctx.frame, metric), value(previous, metric)
+            entry: dict[str, Any] = {"series": series, "after": now}
             if now is not None and then is not None:
                 per = settings["trend_relative_to"].get(metric)
                 size_now, size_then = (value(ctx.frame, per), value(previous, per)) if per else (1, 1)
@@ -242,6 +247,8 @@ class BriefingPersona(Thinker):
     def _headline(persona: str, label: str, ranked: list[Note], chosen: list[Note], by_detector: Counter[str],
                   lights: list[dict[str, Any]], new: list[Note], verdicts: Counter[str],
                   settings: dict[str, Any]) -> str:
+        if persona == "newcomer" and not chosen:
+            return f"No hotspots at {label}."
         if not ranked:
             return f"No findings at {label}."
         first = chosen[0].payload["title"]

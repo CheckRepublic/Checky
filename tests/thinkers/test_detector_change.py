@@ -9,6 +9,7 @@ from tests.thinkers.stage2_support import (
     ORDER_SERVICE,
     STAGE2,
     STOCK_AUDIT,
+    clone_with_commit,
     config,
     findings,
     metric,
@@ -28,7 +29,7 @@ def test_hotspot_with_its_most_complex_functions(shop_board):
     assert p["measures"] == {"commits_12m": 5, "complexity": complexity, "churn_percentile": 0.8889,
                              "complexity_percentile": 1.0, "hotspot": 0.8889}
     assert p["title"] == f"Hotspot OrderService.java: 5 commits in twelve months, complexity {complexity}"
-    assert "more often than 89% and is more complex than 100% of the production files" in note.summary
+    assert "its churn percentile is 89 and its complexity percentile is 100 among production files" in note.summary
     assert note.subject == [subject("file", ORDER_SERVICE), subject("module", "orders")]
     functions = board.attachment(one(board, runner, "code.symbols", "head"))["files"][ORDER_SERVICE]["functions"]
     top = sorted(functions, key=lambda f: (-f["complexity"], f["start"]))[:3]
@@ -49,6 +50,7 @@ def test_knowledge_island_names_the_author(shop_board):
         assert measures["top_share"] == share
         assert subject("person", "Ada Arslan") in note.subject and note.subject[0] == subject("file", ORDER_SERVICE)
         assert note.payload["title"] == f"Knowledge island OrderService.java: Ada Arslan made {made} of its {total} commits"
+        assert f"from 2024-01-01 through {note.valid_from[:10]}" in note.summary
         assert len(note.payload["locations"]) == 1
     assert len(findings(board, runner, "head", "knowledge_island")) == 1
 
@@ -88,4 +90,30 @@ def test_thresholds_come_from_the_ranking(shop, tmp_path):
     assert not findings(board, runner, "head", "knowledge_island")
     assert not findings(board, runner, "head", "hidden_coupling")
     assert findings(board, runner, "head", "hotspot")
+    board.close()
+
+
+def test_each_change_finding_names_its_own_sources(shop_board):
+    board, runner = shop_board
+    expected = {
+        "hotspot": {"history.churn", "metric.value", "code.symbols"},
+        "hidden_coupling": {"history.cochange", "code.dependency_graph"},
+        "knowledge_island": {"history.ownership", "metric.value", "code.symbols"},
+    }
+    for detector, kinds in expected.items():
+        notes = findings(board, runner, "head", detector)
+        assert notes
+        for note in notes.values():
+            assert {board.get(r.dst).kind for r in board.outgoing(note.id, "derived_from")} == kinds
+
+
+def test_a_rename_does_not_make_its_author_appear_to_own_the_file(shop, tmp_path):
+    renamed = ORDER_SERVICE.replace("OrderService", "OrderServiceMoved")
+    repo = clone_with_commit(shop, tmp_path / "repo", lambda git: git("mv", ORDER_SERVICE, renamed))
+    cfg = config(shop, path=repo, ranking={"thresholds": {
+        "hotspot_percentile": 0, "knowledge_island_min_commits": 1, "knowledge_island_top_share": 0.95,
+    }})
+    board, runner = run_stage2(cfg, tmp_path / "b.sqlite")
+    assert f"hotspot:{renamed}" in findings(board, runner, "head", "hotspot")
+    assert f"knowledge_island:{renamed}" not in findings(board, runner, "head", "knowledge_island")
     board.close()

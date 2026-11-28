@@ -48,7 +48,7 @@ def _size_class(size: int) -> str:
 
 class DetectorStructure(Thinker):
     id = "detector.structure"
-    version = "1.0.0"
+    version = "1.1.0"
     type = "deterministic"
     level = 2
     stage = 2
@@ -150,8 +150,6 @@ class DetectorStructure(Thinker):
             links: dict[tuple[int, str, str], list[Edge]] = {}
             for edge in edges:
                 links.setdefault(link(edge), []).append(edge)
-            where = (f"module {modules[0]}" if len(modules) == 1 else
-                     f"modules {names(modules)}" if len(modules) <= 3 else f"{len(modules)} modules")
             if len(cycle) <= SMALL_CYCLE:
                 key = "|".join(paths)
                 title = f"File cycle between {names([short(p) for p in paths])}"
@@ -164,7 +162,15 @@ class DetectorStructure(Thinker):
                 seen[key] += 1
                 if seen[key] > 1:  # a second cycle of the same modules and size class
                     key += f"#{seen[key]}"
-                title = f"File cycle of {len(cycle)} files" + (f" in {where}" if modules else "")
+                title = f"File cycle of {len(cycle)} files"
+                if len(modules) == 1:
+                    title += f" in module {modules[0]}"
+                elif 1 < len(modules) <= 3:
+                    title += f" in modules {names(modules)}"
+                elif modules:
+                    title += f" in {len(modules)} modules"
+                else:
+                    title += f", including {names([short(p) for p in paths[:2]])}"
                 # the thinnest links: between modules first, then between folders, each with the fewest references
                 thin = sorted(links, key=lambda k: (k[0], len(links[k]), k))[:MAX_LOCATIONS]
                 shown = [min(links[k]) for k in thin]
@@ -185,6 +191,8 @@ class DetectorStructure(Thinker):
                                                  "between": ("modules", "folders", "folder")[k[0]]} for k in thin]},
                 "locations": locations, "graph_selectors": crossing, "modules": modules, "files": listed,
             }
+            if len(listed) < len(paths):
+                payload["members"] = sorted(paths)
             summary = (f"{title}: {len(edges)} references between these files close the circle, "
                        f"{heuristic} of them found through a heuristic.")
             evidence = [(view.note, f"{s}->{d}") for s, d, _line, _f in shown]

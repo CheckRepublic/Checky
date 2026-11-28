@@ -106,7 +106,7 @@ class GraphStub(Thinker):
     id, type, level, stage, frame = "t.graph", "feeder", 1, 1, "snapshot"
     produces = ("module.map", "code.dependency_graph")
 
-    def __init__(self, files: dict[str, str], edges: list[tuple[str, str, int, int]]):
+    def __init__(self, files: dict[str, str | None], edges: list[tuple[str, str, int, int]]):
         self.files, self.edges = files, edges
 
     def fingerprint(self, ctx):
@@ -116,11 +116,11 @@ class GraphStub(Thinker):
         root = ctx.emit(Note(kind="module.map", summary="Module map of a test graph", subject=[subject("repo", "shop")],
                              payload={"patterns": []}, valid_from="1970-01-01T00:00:00Z"))
         paths = sorted(self.files)
-        modules = sorted(set(self.files.values()))
+        modules = sorted({module for module in self.files.values() if module})
         between: dict[tuple[str, str], list[tuple[str, str, int, int]]] = {}
         for src, dst, line, flag in sorted(self.edges):
             a, b = self.files[src], self.files[dst]
-            if a != b:
+            if a and b and a != b:
                 between.setdefault((a, b), []).append((src, dst, line, flag))
         payload = {
             "commit": ctx.frame.commit,
@@ -130,7 +130,7 @@ class GraphStub(Thinker):
                              for (a, b), found in sorted(between.items())],
             "resolution": {"rate": 1.0},
         }
-        attachment = {"files": paths, "file_module": [modules.index(self.files[p]) for p in paths],
+        attachment = {"files": paths, "file_module": [modules.index(self.files[p]) if self.files[p] else -1 for p in paths],
                       "file_test": [0] * len(paths), "modules": modules,
                       "edges": [[paths.index(s), paths.index(d), line, flag] for s, d, line, flag in sorted(self.edges)],
                       "test_edges": []}

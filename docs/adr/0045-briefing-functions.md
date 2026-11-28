@@ -24,14 +24,15 @@ cycle, and the repo has grown by half in two years.
   improvement.
 - A module is red when it has a finding of an alarm detector or one in the top `red_top_share` of
   the ranking, amber with any other finding, green without one. A finding that names more than
-  `red_max_module_share` of all modules turns none of them red: it says something about the repo,
-  not about one module.
+  `red_max_module_share` of all modules turns none of them red. A finding that names at most
+  two modules always counts as local.
 - Trend: `repo.cross_module_refs`, `repo.cycle_count` and `repo.module_edges` over all snapshots
-  up to this one, the light ones too. The verdict compares with the previous key snapshot. Lower
+  up to this one in analysis frame order, the light ones too. The verdict compares with the previous key snapshot. Lower
   is better. References are divided by the number of files and edges by the number of modules
   first (`trend_relative_to`). A change within `trend_steady_band` is steady.
 - `fix_first` leaves out findings that only say a source is missing. The newcomer gets the top
-  hotspots, the architect gets rule violations, cycles and unstable dependencies first. The rank
+  hotspots and an empty selection when there are none. The architect gets rule violations,
+  cycles and unstable dependencies first. The rank
   shown is the rank of the whole ranking.
 - The metric notes of other snapshots and the ranking of the previous key snapshot are looked up
   on the board. Their ids are in the fingerprint.

@@ -310,6 +310,13 @@ async function Trend({ repo, note, manifest, snapshot }: { repo: string; note: N
   // The snapshot the values are compared with: "against" of a metric, the label of the previous key snapshot.
   let from = text(trend.from) || text(Object.values(trend).filter(isRecord).find((entry) => text(entry.against))?.against);
   let to = text(trend.to) || (snapshot?.label ?? "");
+  if (manifest && snapshot) {
+    const index = manifest.all_snapshots.findIndex((entry) => entry.frame === snapshot.frame);
+    if (index >= 0) {
+      const later = new Set(manifest.all_snapshots.slice(index + 1).map((entry) => entry.label));
+      rows = rows.map((row) => ({ ...row, series: row.series.filter((point) => !later.has(point.label)) }));
+    }
+  }
   // briefing.persona follows three metrics that count couplings and cycles: for each of them lower is better.
   // It writes them with a series. Rows in another form make no such promise.
   let source = rows.some((row) => row.series.length > 0) ? "lower is better, from the briefing note" : "from the briefing note";
@@ -354,7 +361,7 @@ async function Trend({ repo, note, manifest, snapshot }: { repo: string; note: N
       header: to || "After",
       numeric: true,
       cell: (row) => {
-        const value = row.after ?? row.series.at(-1)?.value;
+        const value = row.after ?? row.series.find((point) => point.label === to)?.value;
         return row.notes[1] ? <NoteLink repo={repo} id={row.notes[1]}>{formatMeasure(value)}</NoteLink> : formatMeasure(value);
       },
     },

@@ -9,6 +9,7 @@
     "start": "NEXT_TELEMETRY_DISABLED=1 next start",
     "start:sample": "NEXT_TELEMETRY_DISABLED=1 CHECKY_RESULTS_DIR=./sample-results next start",
     "lint": "eslint",
+    "test:findings": "node --conditions=react-server --test scripts/findings.test.mjs",
     "typecheck": "NEXT_TELEMETRY_DISABLED=1 next typegen && tsc --noEmit",
     "sample": "node scripts/build-sample.mjs"
   },

@@ -80,6 +80,9 @@ class ReadOnlyBoard:
     def notes(self, kind: str | None = None, **kw: Any) -> list[Note]:
         return self._board.notes(kind, **kw)
 
+    def analysis_completed(self, thinker: str, frame_key: str) -> bool:
+        return self._board.analysis_completed(thinker, frame_key)
+
     def search(self, text: str, limit: int = 20, kinds: Iterable[str] | None = None) -> list[Note]:
         return self._board.search(text, limit, kinds)
 
