@@ -11,7 +11,7 @@ const BEAT_EVERY_MS = 15_000;
 
 // What a round does right now, as server-sent events. The runner is another process and writes the status
 // file of the repo beside the export. This route sends the file on connect and again whenever it changed.
-// It holds thinker names, counts and cost, no error text, so every login may read it (docs/adr/0283).
+// It holds thinker names, counts and cost, no error text, so every login may read it (docs/adr/0291).
 export async function GET(request: Request, context: RouteContext<"/api/[repo]/status">) {
   if (!(await currentViewer())) return Response.json({ error: "login required" }, { status: 401 });
   const { repo } = await context.params;

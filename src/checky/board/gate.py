@@ -576,10 +576,11 @@ class WriteGate:
                 note = batch.pop(note_id)
                 result.rejected.append(Rejection("note", reason, note.kind, note.summary[:200]))
 
-        for note in batch.values():
+        for note in batch.values():  # the files first: the write transaction below then holds the board briefly
             if note.attachment is not None:
                 self.board.put_attachment(note.attachment_hash, note.attachment)
                 note.attachment = None
+        for note in batch.values():
             self.board.insert_note(note)
             result.accepted.append(note)
         for rel in good_relations:

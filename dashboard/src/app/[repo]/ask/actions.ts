@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 
 import { rememberResult, runAsk, type AskUsage } from "@/lib/ask";
 import { cleanQuestion, questionProblem } from "@/lib/askLimits";
-import { isBusy, limitAsk } from "@/lib/askThrottle";
+import { isBusy, limitAsk, MAX_ASKS_PER_REPO } from "@/lib/askThrottle";
 import { authEnabled, recordOwner } from "@/lib/auth";
 import { listRepos } from "@/lib/board";
 import { parsePersona, withPersona } from "@/lib/persona";
@@ -61,7 +61,7 @@ export async function askQuestion(repo: string, _previous: AskState, form: FormD
   }
 
   // A busy repository refuses before any limit is counted, so a refused question costs no one a slot.
-  if (isBusy(repo)) return { error: "Another question is being answered for this repository. Try again in a minute.", text, usage: null };
+  if (isBusy(repo)) return { error: `${MAX_ASKS_PER_REPO} questions are being answered for this repository. Try again in a minute.`, text, usage: null };
 
   if (authEnabled() && viewer.role !== "admin") {
     const ip = clientIp(await headers());

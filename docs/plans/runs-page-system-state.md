@@ -1,12 +1,13 @@
 # Plan: the Runs page shows the state of the system
 
-Status: agreed on 2026-11-28 and built. The decision record is `docs/adr/0283`.
+Status: agreed on 2026-11-28 and built. The decision record is `docs/adr/0291`.
 
 Changed while building:
 - The cost page is at `/<repo>/runs/cost`, below the runs page, so the navigation needs no new entry.
 - The tile "origin is ahead" is left out. The watcher fetches and analyses in one round, so the head of the export is the head of the clone whenever the watcher runs, and without a watcher nobody knows the remote head.
 - The layout is not computed by ELK. Columns by level with the run order inside are fixed, so a new thinker moves nothing else.
 - The status route is `/api/<repo>/status` and reads the file every 500 ms.
+- A question is not shown in the live strip. Since `docs/adr/0290` a question runs beside the analysis without waiting for it, and two rounds would write one status file. Its round still counts on the cost page.
 - The sample data of the dashboard has no catalogue. Its runs page shows a notice in place of the graph.
 
 ## Decisions of the review with Matthias

@@ -215,7 +215,7 @@ class Runner:
     def __init__(self, repo: RepoConfig, board: Board, *, gateway: ModelGateway | None = None,
                  thinkers: list[Thinker] | None = None, max_stage: int = 5, only: set[str] | None = None,
                  log: Callable[[str], None] = print, use_recorded_frames: bool = False,
-                 source: str = "run", status: StatusFile | None = None):
+                 settings: dict[str, Any] | None = None, source: str = "run", status: StatusFile | None = None):
         # source: the command that started this round (run, watch, ask, review). status: where a reader
         # follows the round while it runs, None for no such file.
         self.source, self.status = source, status
@@ -233,7 +233,7 @@ class Runner:
         self.use_recorded_frames = use_recorded_frames
         self.frames = ([Frame.from_json(f) for f in board.get_meta("frames")]
                        if use_recorded_frames else resolve_frames(repo, self.git))
-        self.settings: dict[str, Any] = {"ranking": load_ranking(repo)}
+        self.settings: dict[str, Any] = {"ranking": load_ranking(repo), **(settings or {})}
         self.report: list[dict[str, Any]] = []
         self.changed = False  # a run was executed, selected again or retired: the export is out of date
 

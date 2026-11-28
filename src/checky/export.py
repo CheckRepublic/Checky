@@ -325,7 +325,7 @@ def catalogue(order: list[Thinker]) -> dict[str, Any]:
     """Every thinker of the catalogue in run order, whether it ran or not: its type, what it reads and writes and,
     for a model thinker, what the model does there. Then the names of the levels, and the first inputs of the
     pipeline: what a thinker without input kinds reads, and what a command writes (a question). A view draws the
-    pipeline from this alone, so a new thinker needs no change of the view (docs/adr/0283)."""
+    pipeline from this alone, so a new thinker needs no change of the view (docs/adr/0291)."""
     sources: dict[str, list[str]] = {}
     for thinker in order:
         for name in thinker.sources:
@@ -468,7 +468,8 @@ def export_board(repo: RepoConfig, board: Board, frames: list[Frame] | None = No
     final = out_root / repo.name
     if final.parent != out_root:
         raise ValueError(f"repo name {repo.name!r} is not a plain folder name")
-    with export_lock(out_root, repo.name):
+    # one state of the board for the whole export, also while a question writes to it (docs/adr/0290)
+    with export_lock(out_root, repo.name), board.snapshot():
         return _publish_board(repo, board, frames, out_root, final)
 
 

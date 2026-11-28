@@ -1,6 +1,6 @@
 // The pipeline of the thinkers, worked out from the manifest alone: which thinker stands where, what feeds
 // what, and how the last attempt of each thinker on each frame ended. Nothing here names a thinker, a level
-// or a kind, so a new thinker shows up without a change (docs/adr/0283).
+// or a kind, so a new thinker shows up without a change (docs/adr/0291).
 
 import type { CatalogThinker, Manifest, PipelineSource, Round, Run } from "./types";
 
