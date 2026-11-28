@@ -1,0 +1,221 @@
+"""The view spec check and the board query, on a board filled by the stubs."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from checky.views import (
+    COMPONENTS,
+    catalogue_text,
+    check_text,
+    field_value,
+    named_notes,
+    run_query,
+    validate_view,
+)
+from reading_stubs import ORDER_SERVICE, run_stubs
+
+
+def ids(board, kind, frame=None):
+    return [n.id for n in board.notes(kind, frames=[frame] if frame else None)]
+
+
+def errors_of(board, *blocks, frames=None):
+    return validate_view({"title": "A view", "blocks": list(blocks)}, board, frames)
+
+
+def test_the_example_spec_of_the_concept_is_valid(shop_config, board):
+    runner = run_stubs(shop_config, board)
+    ranked = ids(board, "finding.ranked")
+    spec = {
+        "title": "Coupling between the modules",
+        "blocks": [
+            {"component": "FindingList", "notes": ranked[:3]},
+            {"component": "Chart", "mark": "line",
+             "query": {"kind": "metric.value", "where": {"metric": "coupling.cross_module"},
+                       "from": "2025-03-01", "to": "2026-11-28"},
+             "x": "valid_from", "y": "value", "color": "subject.ref"},
+            {"component": "Table", "query": {"kind": "drift.item", "where": {"subject": "module:exam"}},
+             "columns": ["summary", "valid_from"]},
+            {"component": "MascotCallout", "note": ranked[0]},
+        ],
+    }
+    assert validate_view(spec, board) == []
+    assert validate_view(spec, board, runner.frames) == []
+    assert named_notes(spec) == ranked[:3]
+
+
+def test_every_component_with_all_its_props_is_valid(shop_config, board):
+    runner = run_stubs(shop_config, board)
+    ranked, span, adr = ids(board, "finding.ranked"), ids(board, "code.span")[0], ids(board, "adr")
+    query = {"kind": "metric.value", "where": {"metric": "module.instability", "level": 2}, "frame": "head", "limit": 5}
+    blocks = [
+        {"component": "ModuleMap", "snapshot": "head", "highlight": ["billing"]},
+        {"component": "GraphFocus", "module": "orders", "snapshot": "t0"},
+        {"component": "DiffGraph", "pair": "t0..head"},
+        {"component": "AdrTimeline", "notes": adr},
+        {"component": "CodeExcerpt", "note": span},
+        {"component": "Stack", "blocks": [
+            {"component": "Tabs", "tabs": [
+                {"title": "Table", "blocks": [{"component": "Table", "query": query, "columns": ["subject.ref", "value"]}]},
+                {"title": "Graph", "blocks": [{"component": "Graph", "query": {"kind": "adr"}}]},
+            ]},
+            {"component": "Timeline", "query": {"kind": "adr"}, "at": "date"},
+            {"component": "Text", "text": "The first finding is a cycle.", "notes": ranked[:1]},
+        ]},
+    ]
+    assert errors_of(board, *blocks, frames=runner.frames) == []
+    assert set(named_notes({"blocks": blocks})) == {*adr, span, ranked[0]}
+
+
+def test_refuses_what_is_not_in_the_catalogue_or_on_the_board(shop_config, board):
+    runner = run_stubs(shop_config, board)
+    ranked, metric = ids(board, "finding.ranked")[0], ids(board, "metric.value")[0]
+
+    def one(block, frames=None):
+        errors = errors_of(board, block, frames=frames)
+        assert len(errors) == 1, errors
+        return errors[0]
+
+    assert "unknown component Sparkline" in one({"component": "Sparkline"})
+    assert "n_0000000000000000 is not a current note" in one({"component": "FindingList", "notes": ["n_0000000000000000"]})
+    assert "takes finding.ranked" in one({"component": "FindingList", "notes": [metric]})
+    assert "needs the prop notes" in one({"component": "FindingList"})
+    assert "has no prop where" in one({"component": "FindingList", "notes": [ranked], "where": {}})
+    assert "kind metric.nope is not registered" in one({"component": "Graph", "query": {"kind": "metric.nope"}})
+    assert "kind git.commit is not exported" in one({"component": "Graph", "query": {"kind": "git.commit"}})
+    table = {"component": "Table", "query": {"kind": "metric.value"}, "columns": ["value"]}
+    assert "colour is not a field of metric.value" in one({**table, "columns": ["colour"]})
+    assert "nope is not a field" in one({**table, "query": {"kind": "metric.value", "where": {"nope": 1}}})
+    assert "nope is not a field" in one({"component": "Chart", "query": {"kind": "metric.value"}, "mark": "bar",
+                                         "x": "valid_from", "y": "nope"})
+    assert "must be one of line, bar" in one({"component": "Chart", "query": {"kind": "metric.value"}, "mark": "pie",
+                                              "x": "valid_from", "y": "value"})
+    assert "YYYY-MM-DD" in one({**table, "query": {"kind": "metric.value", "from": "March 2025"}})
+    assert "limit" in one({**table, "query": {"kind": "metric.value", "limit": 0}})
+    assert "no key order" in one({**table, "query": {"kind": "metric.value", "order": "value"}})
+    assert "about a module payments" in one({"component": "GraphFocus", "module": "payments"})
+    assert "t9 is not a snapshot" in one({"component": "ModuleMap", "snapshot": "t9"}, runner.frames)
+    assert "t9 is not a frame" in one({**table, "query": {"kind": "metric.value", "frame": "t9"}}, runner.frames)
+    assert validate_view({"blocks": []}, board) == ["title: must be a text"]
+    assert validate_view([], board) == ["the view spec must be an object with title and blocks"]
+
+
+def test_a_malformed_spec_gives_errors_and_never_an_exception(shop_config, board):
+    run_stubs(shop_config, board)
+    query = {"kind": "metric.value"}
+    for block in (
+        None, 7, "Text", {}, {"component": ["Text"]}, {"component": 7},
+        {"component": "FindingList", "notes": "n_1"}, {"component": "FindingList", "notes": [1, None, {}]},
+        {"component": "FindingList", "notes": []}, {"component": "CodeExcerpt", "note": ["n_1"]},
+        {"component": "Text", "text": 5, "notes": [1]}, {"component": "MascotCallout", "note": 5, "text": "Look at 12."},
+        {"component": "Table", "query": "metric.value", "columns": "value"},
+        {"component": "Table", "query": {**query, "where": [], "frame": 5, "limit": "5", "from": 5}, "columns": [1]},
+        {"component": "Table", "query": {**query, "where": {"value": {"gt": 1}}}, "columns": []},
+        {"component": "Chart", "query": query, "mark": ["line"], "x": None, "y": {}},
+        {"component": "GraphFocus", "module": 5, "snapshot": []}, {"component": "ModuleMap", "highlight": "billing"},
+        {"component": "Stack", "blocks": {"component": "Text"}}, {"component": "Tabs", "tabs": []},
+        {"component": "Tabs", "tabs": [{"title": 1, "blocks": []}, "x", {"title": "T"}]},
+    ):
+        assert errors_of(board, block), block
+        assert named_notes({"blocks": [block]}) is not None
+    for spec in (None, 5, "view", [], {"title": 5, "blocks": "x"}, {"title": "T", "blocks": [], "note": "x"}):
+        assert validate_view(spec, board) and named_notes(spec) == []
+
+
+def test_refuses_nesting_deeper_than_three(shop_config, board):
+    run_stubs(shop_config, board)
+    text = {"component": "Text", "text": "Deep."}
+
+    def stack(inner):
+        return {"component": "Stack", "blocks": [inner]}
+
+    assert errors_of(board, stack(stack(text))) == []
+    assert errors_of(board, stack(stack(stack(text)))) == ["blocks[0].blocks[0].blocks[0].blocks[0]: nesting deeper than 3"]
+    tabs = {"component": "Tabs", "tabs": [{"title": "One", "blocks": [stack(stack(text))]}]}
+    assert "nesting deeper than 3" in errors_of(board, tabs)[0]
+
+
+def test_an_unknown_payload_field_counts_only_when_a_current_note_has_it(shop_config, board):
+    run_stubs(shop_config, board)
+
+    def table(*columns):
+        return errors_of(board, {"component": "Table", "query": {"kind": "metric.value"}, "columns": list(columns)})
+
+    assert table("trend", "details.ca", "payload.value", "unit") == []  # trend is an extra field of the stub
+    assert "trendy is not a field" in table("trendy")[0]
+    assert "details.zz is not a field" in table("details.zz")[0]
+
+
+def test_a_text_names_only_numbers_of_the_notes_it_lists(shop_config, board):
+    run_stubs(shop_config, board)
+    metric = next(n for n in board.notes("metric.value") if n.payload["value"] == 0.75)
+    hotspot = next(n for n in board.notes("finding.candidate") if n.payload["detector"] == "hotspot")
+
+    def text(words, notes=None):
+        return errors_of(board, {"component": "Text", "text": words, **({"notes": notes} if notes else {})})
+
+    assert text("The instability of billing is 0.75.", [metric.id]) == []
+    assert text("There are 2 modules and 1 cycle.") == []  # single digits are not checked
+    assert "states the number 0.8" in text("The instability of billing is about 0.8.", [metric.id])[0]
+    assert "states the number 75" in text("The instability is 75 percent.", [metric.id])[0]
+    assert "states the number 12" in text("We found 12 problems.")[0]
+    assert "`PaymentService`" in text("Look at `PaymentService`.", [metric.id])[0]
+    callout = {"component": "MascotCallout", "note": hotspot.id, "text": "Its hotspot value is 0.97."}
+    assert errors_of(board, callout) == []
+    assert "states the number 0.99" in errors_of(board, {**callout, "text": "Its hotspot value is 0.99."})[0]
+    assert check_text("PR #12 touches it.", [metric]) == "states the number 12, which no listed note contains"
+
+
+def test_a_replaced_note_is_refused(shop_config, board):
+    run_stubs(shop_config, board)
+    before = next(n.id for n in board.notes("finding.ranked") if n.payload["score"] == 0.42)
+    run_stubs(shop_config, board, score=0.43)
+    assert board.get(before) is not None
+    assert "is not a current note" in errors_of(board, {"component": "FindingList", "notes": [before]})[0]
+
+
+def test_run_query_filters_by_where_subject_time_and_frame(shop_config, board):
+    runner = run_stubs(shop_config, board)
+    frames = runner.frames
+    head = next(f for f in frames if f.label == "head")
+
+    def run(**query):
+        return run_query(board, {"kind": "metric.value", **query}, frames)
+
+    everything = run()
+    assert len(everything) == 8
+    assert [(n.valid_from, n.id) for n in everything] == sorted((n.valid_from, n.id) for n in everything)
+    instability = run(where={"metric": "module.instability"})
+    assert len(instability) == 4 and {n.payload["metric"] for n in instability} == {"module.instability"}
+    billing = run(where={"metric": "module.instability", "subject": "module:billing"})
+    assert [field_value(n, "value") for n in billing] == [0.5, 0.75]  # t0, then head
+    assert run(where={"subject.ref": "billing", "value": 0.75}) == billing[1:]
+    assert run(where={"details.ca": 1, "level": 2}) == instability
+    assert run(where={"value": True}) == []  # true is not the number 1
+    assert run(frame="head") == run(frame=head.key) and len(run(frame="head")) == 4
+    assert {n.frame for n in run(frame="t0")} == {next(f.key for f in frames if f.label == "t0")}
+    assert len(run(**{"from": "2025-03-01"})) == 4 and run(**{"from": "2025-03-01"}) == run(frame="head")
+    assert run(to="2025-02-10") == run(frame="t0")  # a day as upper bound includes that day
+    assert run(to="2025-02-09") == [] and run(**{"from": "2025-02-10T10:00:00Z", "to": "2025-02-10T10:00:00Z"}) == run(frame="t0")
+    assert run(limit=3) == everything[:3]
+    by_list = run_query(board, {"kind": "finding.candidate", "where": {"files": ORDER_SERVICE}}, frames)
+    assert len(by_list) == 2 and {n.payload["detector"] for n in by_list} == {"hotspot"}  # a list matches by containment
+    assert run_query(board, {"kind": "question"}, frames) == []
+
+
+def test_field_values(shop_config, board):
+    run_stubs(shop_config, board)
+    note = next(n for n in board.notes("finding.ranked") if n.payload["rank"] == 1)
+    assert field_value(note, "subject") == ["module:billing", "module:orders"]
+    assert field_value(note, "subject.ref") == ["billing", "orders"]
+    assert field_value(note, "factors.severity") == 0.9 and field_value(note, "level") == 2
+    assert field_value(note, "factors.nope") is None and field_value(note, "id") == note.id
+
+
+def test_the_reference_names_every_component_and_query_key():
+    reference = (Path(__file__).parents[1] / "docs" / "views.md").read_text(encoding="utf-8")
+    for name in COMPONENTS:
+        assert f"`{name}`" in reference and f"- {name} " in catalogue_text()
+    for key in ("kind", "where", "from", "to", "frame", "limit"):
+        assert f"`{key}`" in reference

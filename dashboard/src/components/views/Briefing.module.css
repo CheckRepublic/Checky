@@ -1,0 +1,493 @@
+.checky {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 24px;
+  padding: 12px 16px;
+  background: var(--panel);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+}
+
+/* Why Checky looks the way it does: the rule of the briefing, in words. */
+.mood {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 46ch;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.moodName {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.padded {
+  padding: 14px 16px;
+  color: var(--muted);
+}
+
+/* Findings the briefing left out, one link per detector. */
+.passedOver {
+  padding: 0 2px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.passedOverWhy {
+  display: block;
+  font-size: 12px;
+  color: var(--faint);
+}
+
+/* Trend */
+.trendName {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.trendMetric {
+  display: block;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--faint);
+}
+
+.trendChange {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+/* A measurement over time, so it has the colour of deterministic notes. */
+.spark {
+  display: block;
+  overflow: visible;
+}
+
+.spark polyline {
+  fill: none;
+  stroke: var(--det);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.spark circle {
+  fill: var(--panel);
+  stroke: var(--det);
+  stroke-width: 1.5;
+}
+
+.spark circle.sparkLast {
+  fill: var(--det);
+}
+
+a.action {
+  font-size: 12.5px;
+}
+
+/* Fix first */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 6px 2px 0;
+}
+
+.sectionHead h2 {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.sectionTag {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--faint);
+}
+
+a.sectionLink {
+  margin-left: auto;
+  font-size: 12.5px;
+}
+
+.nothing {
+  padding: 14px 16px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--muted);
+}
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.card {
+  min-width: 0;
+  background: var(--panel);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+}
+
+/* A warning is an outline in the urgency colour. A left edge would read as "who wrote this". */
+.warningCard {
+  border-color: var(--warn);
+}
+
+.cardHead {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) max-content;
+  gap: 4px 12px;
+  align-items: start;
+  padding: 12px 16px 11px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.position {
+  font-family: var(--mono);
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  text-align: right;
+  color: var(--fg);
+}
+
+.cardTitle {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cardTitle h3 {
+  font-size: 16.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.cardTitle h3 a {
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.cardTitle h3 a:hover {
+  color: var(--det);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.cardMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.overall {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--faint);
+}
+
+.modules {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px 9px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+
+.modules a {
+  color: var(--fg);
+}
+
+a.noteId {
+  font-size: 11px;
+  color: var(--faint);
+  text-decoration: none;
+}
+
+a.noteId:hover {
+  color: var(--det);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+a.button {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--fg);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+a.button:hover {
+  border-color: var(--det);
+  color: var(--det);
+}
+
+a.primary {
+  border-color: var(--fg);
+  background: var(--fg);
+  color: var(--panel);
+}
+
+a.primary:hover {
+  border-color: var(--det);
+  background: var(--det);
+  color: var(--panel);
+}
+
+.cardBody {
+  display: grid;
+  grid-template-columns: minmax(230px, 0.8fr) minmax(210px, 0.8fr) minmax(0, 1.7fr);
+  gap: 0;
+}
+
+.part {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cardBody > .part {
+  padding: 11px 16px 14px;
+  border-right: 1px solid var(--line-soft);
+}
+
+.cardBody > .part:last-child {
+  border-right: 0;
+}
+
+.partTitle {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.partNote {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.partNote a {
+  color: var(--det);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+/* Module lights */
+.lights {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+a.light {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) max-content;
+  gap: 8px;
+  align-items: center;
+  padding: 5px 9px;
+  border: 1px solid var(--line-soft);
+  border-radius: 4px;
+  background: var(--panel-2);
+  color: var(--fg);
+  text-decoration: none;
+}
+
+a.light:hover {
+  border-color: var(--faint);
+}
+
+.lamp {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--line);
+}
+
+.red {
+  background: var(--out);
+  box-shadow: 0 0 0 3px var(--out-bg);
+}
+
+.amber {
+  background: var(--warn);
+  box-shadow: 0 0 0 3px var(--warn-bg);
+}
+
+.green {
+  background: var(--core);
+}
+
+.lightName {
+  font-family: var(--mono);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lightCount {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Developer */
+.picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  padding: 10px 14px;
+  background: var(--panel);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  font-size: 13px;
+}
+
+.usageColumns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 14px 28px;
+}
+
+.usages {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.usages li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  padding-left: 9px;
+  border-left: 3px solid var(--det);
+}
+
+a.usageModule {
+  font-family: var(--mono);
+  font-weight: 600;
+  color: var(--fg);
+}
+
+/* Architect */
+.links {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.links li {
+  display: flex;
+  flex-direction: column;
+}
+
+.links a {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+@media (max-width: 1100px) {
+  .cardBody {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .cardBody > .part:nth-child(2) {
+    border-right: 0;
+  }
+
+  .cardBody > .part:last-child {
+    grid-column: 1 / -1;
+    border-top: 1px solid var(--line-soft);
+  }
+}
+
+@media (max-width: 720px) {
+  .cardHead {
+    grid-template-columns: 34px minmax(0, 1fr);
+  }
+
+  .buttons {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+
+  .cardBody {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cardBody > .part {
+    border-right: 0;
+    border-top: 1px solid var(--line-soft);
+  }
+
+  .cardBody > .part:first-child {
+    border-top: 0;
+  }
+}

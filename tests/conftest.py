@@ -49,3 +49,12 @@ def shop_board(shop, tmp_path_factory) -> tuple[Board, Runner]:
     """One full run of all thinkers on the example repo, shared by the tests that only read."""
     cfg = RepoConfig.model_validate(fixture_config_dict(shop["repo"], shop["cache"]))
     return run_pipeline(cfg, tmp_path_factory.mktemp("board") / "shop.sqlite")
+
+
+def requires(*thinker_ids: str):
+    """Skip a test when a thinker it needs is not in this build. The build stages are stacked:
+    a test of an early stage may check behaviour that only shows with a thinker of a later one."""
+    from checky.runner.runner import discover
+
+    missing = sorted(set(thinker_ids) - {t.id for t in discover()})
+    return pytest.mark.skipif(bool(missing), reason=f"needs {', '.join(missing)} from a later build stage")

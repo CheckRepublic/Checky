@@ -1,0 +1,169 @@
+.filters {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.filterRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.filterLabel {
+  width: 66px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+a.option {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 3px 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 3px;
+  background: var(--panel-2);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+a.option:hover {
+  border-color: var(--faint);
+  color: var(--fg);
+}
+
+a.option[aria-current="true"] {
+  border-color: var(--det);
+  background: var(--det-bg);
+  color: var(--det);
+  font-weight: 600;
+}
+
+.optionCount {
+  font-weight: 400;
+  color: var(--faint);
+}
+
+a.option[aria-current="true"] .optionCount {
+  color: var(--det);
+}
+
+.moduleFilter {
+  margin-left: auto;
+}
+
+a.clear {
+  font-size: 12.5px;
+}
+
+.nothing,
+.more {
+  padding: 14px 16px;
+  color: var(--muted);
+}
+
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 12.5px;
+}
+
+.warning {
+  margin: 12px 16px 2px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--out);
+  border-radius: 0 4px 4px 0;
+  background: var(--out-bg);
+  font-size: 13px;
+}
+
+/* What changed against the earlier snapshot of the comparison. */
+.compare {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  padding: 8px 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: var(--panel);
+  font-size: 13px;
+}
+
+.compareLabel {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.compare b {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.fold {
+  border-top: 1px solid var(--line-soft);
+}
+
+.fold > summary {
+  width: fit-content;
+  padding: 8px 16px;
+  cursor: pointer;
+  font-size: 12.5px;
+  color: var(--det);
+}
+
+.goneLines {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 2px 16px 12px;
+  list-style: none;
+  font-size: 13px;
+}
+
+.goneLines li {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) max-content;
+  gap: 10px;
+  align-items: baseline;
+}
+
+.goneRank {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--muted);
+}
+
+.goneLines a {
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+
+.goneDetector {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--faint);
+}
