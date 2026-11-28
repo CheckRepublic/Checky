@@ -1,0 +1,3275 @@
+{
+ "backups": [],
+ "board_kinds": {
+  "adr": 244,
+  "adr.coverage": 1,
+  "adr.occasion": 2,
+  "answer": 2,
+  "api.surface": 3,
+  "briefing": 6,
+  "briefing.today": 4,
+  "change": 44,
+  "change.ai_signal": 55,
+  "change.review": 42,
+  "change.triage": 44,
+  "ci.run": 65,
+  "code.dependency_graph": 3,
+  "code.span": 77,
+  "code.symbols": 3,
+  "code.test_map": 3,
+  "cohort.report": 1,
+  "deploy.event": 30,
+  "drift.changepoint": 1,
+  "drift.item": 33,
+  "drift.verdict": 33,
+  "finding.candidate": 26,
+  "finding.ranked": 26,
+  "finding.triage": 20,
+  "git.commit": 233,
+  "github.pull_request": 49,
+  "github.review": 43,
+  "history.churn": 3,
+  "history.cochange": 3,
+  "history.ownership": 3,
+  "judgment": 10,
+  "metric.value": 250,
+  "module.map": 1,
+  "news.facts": 2,
+  "persona": 2,
+  "question": 2,
+  "repo.snapshot": 3,
+  "topic": 6,
+  "verdict.balance": 1
+ },
+ "budget": {
+  "anthropic": {
+   "budget_usd": 12.66,
+   "limit_usd": 11.394,
+   "per_day_usd": null,
+   "spent_today_usd": 9.127963,
+   "spent_usd": 9.127963
+  },
+  "typesafe": {
+   "budget_usd": 10.0,
+   "limit_usd": 9.0,
+   "per_day_usd": null,
+   "spent_today_usd": 0.358169,
+   "spent_usd": 0.358169
+  }
+ },
+ "cutoff": "2026-11-28",
+ "default_ref": "origin/main",
+ "display_name": "Checky",
+ "drift_directions": {
+  "pair:3fe5e348aae6..da72c6de9ee4": {
+   "neutral": 5,
+   "worse": 2
+  },
+  "pair:87515f3c1a01..da72c6de9ee4": {
+   "neutral": 24,
+   "worse": 2
+  }
+ },
+ "drift_totals": {
+  "pair:3fe5e348aae6..da72c6de9ee4": {
+   "cycle_added": 1,
+   "metric_delta": 6
+  },
+  "pair:87515f3c1a01..da72c6de9ee4": {
+   "cycle_added": 1,
+   "edge_targets": 6,
+   "edge_weight": 7,
+   "metric_delta": 9,
+   "new_usage": 3
+  }
+ },
+ "generated_at": "2026-11-28T21:25:52Z",
+ "github": "CheckRepublic/Checky",
+ "head_source": {
+  "bytes": 1697004,
+  "commit": "da72c6de9ee46b0719ceaa669826ecebe3d370ed",
+  "files": 270,
+  "label": "head",
+  "languages": {
+   "typescript": {
+    "bytes": 1697004,
+    "files": 270
+   }
+  },
+  "tokens_estimate": 424251
+ },
+ "idle": [
+  {
+   "frame": "snapshot",
+   "missing": [
+    {
+     "kind": "rule",
+     "writers": [
+      {
+       "ran": true,
+       "thinker": "feed.config"
+      }
+     ]
+    }
+   ],
+   "thinker": "detector.rules",
+   "type": "deterministic"
+  }
+ ],
+ "kinds": {
+  "adr": 244,
+  "adr.coverage": 1,
+  "answer": 2,
+  "api.surface": 3,
+  "briefing": 6,
+  "briefing.today": 4,
+  "change": 29,
+  "change.review": 27,
+  "change.triage": 1,
+  "code.dependency_graph": 3,
+  "code.span": 56,
+  "code.symbols": 3,
+  "code.test_map": 3,
+  "cohort.report": 1,
+  "deploy.event": 30,
+  "drift.changepoint": 1,
+  "drift.item": 33,
+  "drift.verdict": 33,
+  "finding.candidate": 26,
+  "finding.ranked": 26,
+  "finding.triage": 20,
+  "git.commit": 199,
+  "github.pull_request": 36,
+  "github.review": 27,
+  "history.churn": 3,
+  "history.cochange": 3,
+  "history.ownership": 3,
+  "judgment": 10,
+  "metric.value": 250,
+  "module.map": 1,
+  "news.facts": 2,
+  "persona": 2,
+  "question": 2,
+  "repo.snapshot": 3,
+  "topic": 6,
+  "verdict.balance": 1
+ },
+ "levels": [
+  {
+   "level": 0,
+   "name": "observation"
+  },
+  {
+   "level": 1,
+   "name": "model"
+  },
+  {
+   "level": 2,
+   "name": "signal"
+  },
+  {
+   "level": 3,
+   "name": "insight"
+  },
+  {
+   "level": 4,
+   "name": "topic"
+  }
+ ],
+ "limits": {
+  "by_frame": {
+   "snap:87515f3c1a01": {
+    "hotspot": 40,
+    "oversized_component": 40,
+    "untested_hotspot": 40
+   },
+   "snap:da72c6de9ee4": {
+    "cycle.module": 40,
+    "duplicates": 40,
+    "hotspot": 40,
+    "oversized_component": 40,
+    "scanner": 40,
+    "thin_review": 40,
+    "unstable_dependency": 40,
+    "untested_hotspot": 40
+   }
+  },
+  "max_candidates_per_detector": 40
+ },
+ "not_exported": {
+  "code.dependency_graph": {
+   "attachments": 2,
+   "frames": [
+    "prev",
+    "t0"
+   ]
+  },
+  "code.span": {
+   "by_frame": {
+    "head": 21
+   },
+   "envelopes": 0,
+   "notes": 21
+  },
+  "git.commit": {
+   "notes_without_these_fields": 199,
+   "payload_fields": [
+    "files"
+   ]
+  }
+ },
+ "pairs": [
+  {
+   "frame": "pair:87515f3c1a01..da72c6de9ee4",
+   "from": "87515f3c1a018189efc9ac803a982d71422ca85c",
+   "from_label": "t0",
+   "key": true,
+   "label": "t0..head",
+   "to": "da72c6de9ee46b0719ceaa669826ecebe3d370ed",
+   "to_label": "head"
+  },
+  {
+   "frame": "pair:3fe5e348aae6..da72c6de9ee4",
+   "from": "3fe5e348aae60b39244ee8bdd654b0af1eb1220b",
+   "from_label": "prev",
+   "key": true,
+   "label": "prev..head",
+   "to": "da72c6de9ee46b0719ceaa669826ecebe3d370ed",
+   "to_label": "head"
+  }
+ ],
+ "repo": "checky",
+ "resolution": {
+  "snap:3fe5e348aae6": {
+   "ambiguous": 0,
+   "by_language": {},
+   "excluded": 0,
+   "external": 0,
+   "heuristic": 0,
+   "rate": 1.0,
+   "resolved": 0,
+   "unresolved": 0,
+   "unresolved_examples": []
+  },
+  "snap:87515f3c1a01": {
+   "ambiguous": 0,
+   "by_language": {
+    "typescript": {
+     "excluded": 42,
+     "external": 54,
+     "heuristic": 141,
+     "rate": 1.0,
+     "resolved": 62,
+     "unresolved": 0
+    }
+   },
+   "excluded": 42,
+   "external": 54,
+   "heuristic": 141,
+   "rate": 1.0,
+   "resolved": 62,
+   "unresolved": 0,
+   "unresolved_examples": []
+  },
+  "snap:da72c6de9ee4": {
+   "ambiguous": 0,
+   "by_language": {
+    "typescript": {
+     "excluded": 4,
+     "external": 300,
+     "heuristic": 1043,
+     "rate": 1.0,
+     "resolved": 293,
+     "unresolved": 0
+    }
+   },
+   "excluded": 4,
+   "external": 300,
+   "heuristic": 1043,
+   "rate": 1.0,
+   "resolved": 293,
+   "unresolved": 0,
+   "unresolved_examples": []
+  }
+ },
+ "reviews": {
+  "pending": 0,
+  "since": null
+ },
+ "rounds": [
+  {
+   "finished_at": "2026-11-28T21:25:52Z",
+   "id": "2026-11-28T21:19:30Z",
+   "source": "run",
+   "started_at": "2026-11-28T21:19:30Z"
+  }
+ ],
+ "runs": [
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:30Z",
+   "frame": "repo",
+   "frame_key": "repo",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 95,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:30Z",
+   "status": "done",
+   "thinker": "feed.ci",
+   "type": "feeder",
+   "version": "1.0.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:30Z",
+   "frame": "repo",
+   "frame_key": "repo",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 5,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:30Z",
+   "status": "done",
+   "thinker": "feed.config",
+   "type": "feeder",
+   "version": "1.0.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:31Z",
+   "frame": "repo",
+   "frame_key": "repo",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 240,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:30Z",
+   "status": "done",
+   "thinker": "feed.docs",
+   "type": "feeder",
+   "version": "1.4.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:31Z",
+   "frame": "repo",
+   "frame_key": "repo",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 236,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:31Z",
+   "status": "done",
+   "thinker": "feed.git",
+   "type": "feeder",
+   "version": "1.2.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:31Z",
+   "frame": "prev",
+   "frame_key": "snap:3fe5e348aae6",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 1,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:31Z",
+   "status": "done",
+   "thinker": "api.surface",
+   "type": "deterministic",
+   "version": "1.3.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:31Z",
+   "frame": "t0",
+   "frame_key": "snap:87515f3c1a01",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 1,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:31Z",
+   "status": "done",
+   "thinker": "api.surface",
+   "type": "deterministic",
+   "version": "1.3.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:31Z",
+   "frame": "head",
+   "frame_key": "snap:da72c6de9ee4",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 1,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:31Z",
+   "status": "done",
+   "thinker": "api.surface",
+   "type": "deterministic",
+   "version": "1.3.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:31Z",
+   "frame": "prev",
+   "frame_key": "snap:3fe5e348aae6",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 0,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:31Z",
+   "status": "done",
+   "thinker": "detector.duplicates",
+   "type": "deterministic",
+   "version": "1.2.2"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:31Z",
+   "frame": "t0",
+   "frame_key": "snap:87515f3c1a01",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 0,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:31Z",
+   "status": "done",
+   "thinker": "detector.duplicates",
+   "type": "deterministic",
+   "version": "1.2.2"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:32Z",
+   "frame": "head",
+   "frame_key": "snap:da72c6de9ee4",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 1,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:31Z",
+   "status": "done",
+   "thinker": "detector.duplicates",
+   "type": "deterministic",
+   "version": "1.2.2"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:32Z",
+   "frame": "repo",
+   "frame_key": "repo",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 49,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:32Z",
+   "status": "done",
+   "thinker": "feed.github",
+   "type": "feeder",
+   "version": "1.2.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:32Z",
+   "frame": "repo",
+   "frame_key": "repo",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 43,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:32Z",
+   "status": "done",
+   "thinker": "feed.pull_review",
+   "type": "feeder",
+   "version": "1.0.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:32Z",
+   "frame": "repo",
+   "frame_key": "repo",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 0,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:32Z",
+   "status": "done",
+   "thinker": "feed.reviews",
+   "type": "feeder",
+   "version": "1.0.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:32Z",
+   "frame": "repo",
+   "frame_key": "repo",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 0,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:32Z",
+   "status": "done",
+   "thinker": "feed.scan",
+   "type": "feeder",
+   "version": "1.2.1"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:32Z",
+   "frame": "prev",
+   "frame_key": "snap:3fe5e348aae6",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 3,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:32Z",
+   "status": "done",
+   "thinker": "history.churn",
+   "type": "deterministic",
+   "version": "1.5.1"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:32Z",
+   "frame": "t0",
+   "frame_key": "snap:87515f3c1a01",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 3,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:32Z",
+   "status": "done",
+   "thinker": "history.churn",
+   "type": "deterministic",
+   "version": "1.5.1"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:32Z",
+   "frame": "head",
+   "frame_key": "snap:da72c6de9ee4",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 3,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:32Z",
+   "status": "done",
+   "thinker": "history.churn",
+   "type": "deterministic",
+   "version": "1.5.1"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:32Z",
+   "frame": "prev",
+   "frame_key": "snap:3fe5e348aae6",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 0,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:32Z",
+   "status": "done",
+   "thinker": "import.scan",
+   "type": "deterministic",
+   "version": "1.1.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:32Z",
+   "frame": "t0",
+   "frame_key": "snap:87515f3c1a01",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 0,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:32Z",
+   "status": "done",
+   "thinker": "import.scan",
+   "type": "deterministic",
+   "version": "1.1.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:32Z",
+   "frame": "head",
+   "frame_key": "snap:da72c6de9ee4",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 1,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:32Z",
+   "status": "done",
+   "thinker": "import.scan",
+   "type": "deterministic",
+   "version": "1.1.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:33Z",
+   "frame": "repo",
+   "frame_key": "repo",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 44,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:32Z",
+   "status": "done",
+   "thinker": "link.change",
+   "type": "deterministic",
+   "version": "1.3.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:33Z",
+   "frame": "prev",
+   "frame_key": "snap:3fe5e348aae6",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 1,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:33Z",
+   "status": "done",
+   "thinker": "parse.treesitter",
+   "type": "deterministic",
+   "version": "1.0.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:33Z",
+   "frame": "t0",
+   "frame_key": "snap:87515f3c1a01",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 1,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:33Z",
+   "status": "done",
+   "thinker": "parse.treesitter",
+   "type": "deterministic",
+   "version": "1.0.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:33Z",
+   "frame": "head",
+   "frame_key": "snap:da72c6de9ee4",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 1,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:33Z",
+   "status": "done",
+   "thinker": "parse.treesitter",
+   "type": "deterministic",
+   "version": "1.0.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:33Z",
+   "frame": "prev",
+   "frame_key": "snap:3fe5e348aae6",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 4,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:33Z",
+   "status": "done",
+   "thinker": "metric.change",
+   "type": "deterministic",
+   "version": "1.0.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:33Z",
+   "frame": "t0",
+   "frame_key": "snap:87515f3c1a01",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 20,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:33Z",
+   "status": "done",
+   "thinker": "metric.change",
+   "type": "deterministic",
+   "version": "1.0.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:33Z",
+   "frame": "head",
+   "frame_key": "snap:da72c6de9ee4",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 40,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:33Z",
+   "status": "done",
+   "thinker": "metric.change",
+   "type": "deterministic",
+   "version": "1.0.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:33Z",
+   "frame": "prev",
+   "frame_key": "snap:3fe5e348aae6",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 1,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:33Z",
+   "status": "done",
+   "thinker": "resolve.imports",
+   "type": "deterministic",
+   "version": "1.0.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:33Z",
+   "frame": "t0",
+   "frame_key": "snap:87515f3c1a01",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 1,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:33Z",
+   "status": "done",
+   "thinker": "resolve.imports",
+   "type": "deterministic",
+   "version": "1.0.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:33Z",
+   "frame": "head",
+   "frame_key": "snap:da72c6de9ee4",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 1,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:33Z",
+   "status": "done",
+   "thinker": "resolve.imports",
+   "type": "deterministic",
+   "version": "1.0.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:33Z",
+   "frame": "prev",
+   "frame_key": "snap:3fe5e348aae6",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 10,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:33Z",
+   "status": "done",
+   "thinker": "metric.structure",
+   "type": "deterministic",
+   "version": "1.0.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:33Z",
+   "frame": "t0",
+   "frame_key": "snap:87515f3c1a01",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 58,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:33Z",
+   "status": "done",
+   "thinker": "metric.structure",
+   "type": "deterministic",
+   "version": "1.0.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:33Z",
+   "frame": "head",
+   "frame_key": "snap:da72c6de9ee4",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 118,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:33Z",
+   "status": "done",
+   "thinker": "metric.structure",
+   "type": "deterministic",
+   "version": "1.0.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:33Z",
+   "frame": "prev",
+   "frame_key": "snap:3fe5e348aae6",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 0,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:33Z",
+   "status": "done",
+   "thinker": "detector.change",
+   "type": "deterministic",
+   "version": "1.4.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:33Z",
+   "frame": "t0",
+   "frame_key": "snap:87515f3c1a01",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 2,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:33Z",
+   "status": "done",
+   "thinker": "detector.change",
+   "type": "deterministic",
+   "version": "1.4.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:33Z",
+   "frame": "head",
+   "frame_key": "snap:da72c6de9ee4",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 6,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:33Z",
+   "status": "done",
+   "thinker": "detector.change",
+   "type": "deterministic",
+   "version": "1.4.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:33Z",
+   "frame": "prev",
+   "frame_key": "snap:3fe5e348aae6",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 0,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:33Z",
+   "status": "done",
+   "thinker": "detector.structure",
+   "type": "deterministic",
+   "version": "1.1.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:33Z",
+   "frame": "t0",
+   "frame_key": "snap:87515f3c1a01",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 1,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:33Z",
+   "status": "done",
+   "thinker": "detector.structure",
+   "type": "deterministic",
+   "version": "1.1.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:33Z",
+   "frame": "head",
+   "frame_key": "snap:da72c6de9ee4",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 3,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:33Z",
+   "status": "done",
+   "thinker": "detector.structure",
+   "type": "deterministic",
+   "version": "1.1.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:33Z",
+   "frame": "t0..head",
+   "frame_key": "pair:87515f3c1a01..da72c6de9ee4",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 26,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:33Z",
+   "status": "done",
+   "thinker": "drift.diff",
+   "type": "deterministic",
+   "version": "1.2.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:34Z",
+   "frame": "prev..head",
+   "frame_key": "pair:3fe5e348aae6..da72c6de9ee4",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 7,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:34Z",
+   "status": "done",
+   "thinker": "drift.diff",
+   "type": "deterministic",
+   "version": "1.2.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:34Z",
+   "frame": "repo",
+   "frame_key": "repo",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 1,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:34Z",
+   "status": "done",
+   "thinker": "drift.changepoint",
+   "type": "deterministic",
+   "version": "1.2.1"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:34Z",
+   "frame": "repo",
+   "frame_key": "repo",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 42,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:34Z",
+   "status": "done",
+   "thinker": "review.depth",
+   "type": "deterministic",
+   "version": "1.1.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:34Z",
+   "frame": "prev",
+   "frame_key": "snap:3fe5e348aae6",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 0,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:34Z",
+   "status": "done",
+   "thinker": "detector.review",
+   "type": "deterministic",
+   "version": "1.1.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:34Z",
+   "frame": "t0",
+   "frame_key": "snap:87515f3c1a01",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 0,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:34Z",
+   "status": "done",
+   "thinker": "detector.review",
+   "type": "deterministic",
+   "version": "1.1.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:34Z",
+   "frame": "head",
+   "frame_key": "snap:da72c6de9ee4",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 4,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:34Z",
+   "status": "done",
+   "thinker": "detector.review",
+   "type": "deterministic",
+   "version": "1.1.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:34Z",
+   "frame": "repo",
+   "frame_key": "repo",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 55,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:34Z",
+   "status": "done",
+   "thinker": "signal.ai_marker",
+   "type": "deterministic",
+   "version": "1.3.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:34Z",
+   "frame": "prev",
+   "frame_key": "snap:3fe5e348aae6",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 1,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:34Z",
+   "status": "done",
+   "thinker": "test.map",
+   "type": "deterministic",
+   "version": "1.0.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:34Z",
+   "frame": "t0",
+   "frame_key": "snap:87515f3c1a01",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 1,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:34Z",
+   "status": "done",
+   "thinker": "test.map",
+   "type": "deterministic",
+   "version": "1.0.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:34Z",
+   "frame": "head",
+   "frame_key": "snap:da72c6de9ee4",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 1,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:34Z",
+   "status": "done",
+   "thinker": "test.map",
+   "type": "deterministic",
+   "version": "1.0.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:34Z",
+   "frame": "prev",
+   "frame_key": "snap:3fe5e348aae6",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 0,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:34Z",
+   "status": "done",
+   "thinker": "detector.untested",
+   "type": "deterministic",
+   "version": "1.1.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:34Z",
+   "frame": "t0",
+   "frame_key": "snap:87515f3c1a01",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 2,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:34Z",
+   "status": "done",
+   "thinker": "detector.untested",
+   "type": "deterministic",
+   "version": "1.1.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:34Z",
+   "frame": "head",
+   "frame_key": "snap:da72c6de9ee4",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 6,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:34Z",
+   "status": "done",
+   "thinker": "detector.untested",
+   "type": "deterministic",
+   "version": "1.1.0"
+  },
+  {
+   "cost_usd": 0.001275,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:19:45Z",
+   "frame": "repo",
+   "frame_key": "repo",
+   "input_tokens": 30353,
+   "model": "jev-1.14.0",
+   "notes": 44,
+   "output_tokens": 2025,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:34Z",
+   "status": "done",
+   "thinker": "triage.change",
+   "type": "decision_model",
+   "version": "1.0.0"
+  },
+  {
+   "cost_usd": 0.068394,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:20:08Z",
+   "frame": "repo",
+   "frame_key": "repo",
+   "input_tokens": 20747,
+   "model": "claude-sonnet-5-5",
+   "notes": 7,
+   "output_tokens": 2690,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:19:45Z",
+   "status": "done",
+   "thinker": "adr.retro",
+   "type": "llm",
+   "version": "3.0.0"
+  },
+  {
+   "cost_usd": 0.004672,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:20:13Z",
+   "frame": "t0..head",
+   "frame_key": "pair:87515f3c1a01..da72c6de9ee4",
+   "input_tokens": 111239,
+   "model": "jev-1.14.0",
+   "notes": 26,
+   "output_tokens": 4368,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:20:08Z",
+   "status": "done",
+   "thinker": "classify.drift",
+   "type": "decision_model",
+   "version": "2.5.0"
+  },
+  {
+   "cost_usd": 0.000489,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:20:13Z",
+   "frame": "prev..head",
+   "frame_key": "pair:3fe5e348aae6..da72c6de9ee4",
+   "input_tokens": 11640,
+   "model": "jev-1.14.0",
+   "notes": 7,
+   "output_tokens": 442,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:20:13Z",
+   "status": "done",
+   "thinker": "classify.drift",
+   "type": "decision_model",
+   "version": "2.5.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:20:13Z",
+   "frame": "t0..head",
+   "frame_key": "pair:87515f3c1a01..da72c6de9ee4",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 0,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:20:13Z",
+   "status": "done",
+   "thinker": "cohort.ai",
+   "type": "deterministic",
+   "version": "1.5.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:20:13Z",
+   "frame": "prev..head",
+   "frame_key": "pair:3fe5e348aae6..da72c6de9ee4",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 1,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:20:13Z",
+   "status": "done",
+   "thinker": "cohort.ai",
+   "type": "deterministic",
+   "version": "1.5.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:20:14Z",
+   "frame": "t0",
+   "frame_key": "snap:87515f3c1a01",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 11,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:20:14Z",
+   "status": "done",
+   "thinker": "evidence.spans",
+   "type": "deterministic",
+   "version": "1.0.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:20:14Z",
+   "frame": "head",
+   "frame_key": "snap:da72c6de9ee4",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 66,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:20:14Z",
+   "status": "done",
+   "thinker": "evidence.spans",
+   "type": "deterministic",
+   "version": "1.0.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:20:14Z",
+   "frame": "t0",
+   "frame_key": "snap:87515f3c1a01",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 5,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:20:14Z",
+   "status": "done",
+   "thinker": "rank.score",
+   "type": "deterministic",
+   "version": "1.2.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:20:14Z",
+   "frame": "head",
+   "frame_key": "snap:da72c6de9ee4",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 21,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:20:14Z",
+   "status": "done",
+   "thinker": "rank.score",
+   "type": "deterministic",
+   "version": "1.2.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:20:14Z",
+   "frame": "t0..head",
+   "frame_key": "pair:87515f3c1a01..da72c6de9ee4",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 1,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:20:14Z",
+   "status": "done",
+   "thinker": "news.facts",
+   "type": "deterministic",
+   "version": "1.3.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:20:14Z",
+   "frame": "prev..head",
+   "frame_key": "pair:3fe5e348aae6..da72c6de9ee4",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 1,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:20:14Z",
+   "status": "done",
+   "thinker": "news.facts",
+   "type": "deterministic",
+   "version": "1.3.0"
+  },
+  {
+   "cost_usd": 0.090546,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:20:40Z",
+   "frame": "t0..head",
+   "frame_key": "pair:87515f3c1a01..da72c6de9ee4",
+   "input_tokens": 27933,
+   "model": "claude-sonnet-5-5",
+   "notes": 2,
+   "output_tokens": 3468,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:20:14Z",
+   "status": "done",
+   "thinker": "briefing.today",
+   "type": "llm",
+   "version": "1.2.0"
+  },
+  {
+   "cost_usd": 0.084234,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:21:03Z",
+   "frame": "prev..head",
+   "frame_key": "pair:3fe5e348aae6..da72c6de9ee4",
+   "input_tokens": 26562,
+   "model": "claude-sonnet-5-5",
+   "notes": 2,
+   "output_tokens": 3111,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:20:40Z",
+   "status": "done",
+   "thinker": "briefing.today",
+   "type": "llm",
+   "version": "1.2.0"
+  },
+  {
+   "cost_usd": 0.039974,
+   "current": true,
+   "error": "stopped early: token budget of relate.adr reached (1000000)",
+   "finished_at": "2026-11-28T21:23:44Z",
+   "frame": "repo",
+   "frame_key": "repo",
+   "input_tokens": 951766,
+   "model": "jev-1.14.0",
+   "notes": 0,
+   "output_tokens": 49417,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:21:03Z",
+   "status": "partial",
+   "thinker": "relate.adr",
+   "type": "decision_model",
+   "version": "1.3.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:23:44Z",
+   "frame": "t0",
+   "frame_key": "snap:87515f3c1a01",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 0,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:23:44Z",
+   "status": "done",
+   "thinker": "triage.finding",
+   "type": "decision_model",
+   "version": "1.2.1"
+  },
+  {
+   "cost_usd": 0.000539,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:23:49Z",
+   "frame": "head",
+   "frame_key": "snap:da72c6de9ee4",
+   "input_tokens": 12825,
+   "model": "jev-1.14.0",
+   "notes": 20,
+   "output_tokens": 700,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:23:44Z",
+   "status": "done",
+   "thinker": "triage.finding",
+   "type": "decision_model",
+   "version": "1.2.1"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:23:49Z",
+   "frame": "t0",
+   "frame_key": "snap:87515f3c1a01",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 0,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:23:49Z",
+   "status": "done",
+   "thinker": "judge.finding",
+   "type": "llm",
+   "version": "1.3.0"
+  },
+  {
+   "cost_usd": 0.24068,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:24:46Z",
+   "frame": "head",
+   "frame_key": "snap:da72c6de9ee4",
+   "input_tokens": 95005,
+   "model": "claude-sonnet-5-5",
+   "notes": 10,
+   "output_tokens": 5067,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:23:49Z",
+   "status": "done",
+   "thinker": "judge.finding",
+   "type": "llm",
+   "version": "1.3.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:24:46Z",
+   "frame": "prev",
+   "frame_key": "snap:3fe5e348aae6",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 2,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:24:46Z",
+   "status": "done",
+   "thinker": "briefing.persona",
+   "type": "deterministic",
+   "version": "1.4.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:24:46Z",
+   "frame": "t0",
+   "frame_key": "snap:87515f3c1a01",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 2,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:24:46Z",
+   "status": "done",
+   "thinker": "briefing.persona",
+   "type": "deterministic",
+   "version": "1.4.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:24:47Z",
+   "frame": "head",
+   "frame_key": "snap:da72c6de9ee4",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 2,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:24:47Z",
+   "status": "done",
+   "thinker": "briefing.persona",
+   "type": "deterministic",
+   "version": "1.4.0"
+  },
+  {
+   "cost_usd": 0.24871,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:25:36Z",
+   "frame": "head",
+   "frame_key": "snap:da72c6de9ee4",
+   "input_tokens": 105315,
+   "model": "claude-sonnet-5-5",
+   "notes": 6,
+   "output_tokens": 3808,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:24:47Z",
+   "status": "done",
+   "thinker": "topic.cluster",
+   "type": "llm",
+   "version": "1.3.0"
+  },
+  {
+   "cost_usd": 0.003493,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:25:52Z",
+   "frame": "repo",
+   "frame_key": "repo",
+   "input_tokens": 19716,
+   "model": "claude-haiku-5-5,jev-1.14.0",
+   "notes": 2,
+   "output_tokens": 3300,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:25:36Z",
+   "status": "done",
+   "thinker": "answer.agent",
+   "type": "llm",
+   "version": "1.3.12"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:25:52Z",
+   "frame": "t0..head",
+   "frame_key": "pair:87515f3c1a01..da72c6de9ee4",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 0,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:25:52Z",
+   "status": "done",
+   "thinker": "verdict.balance",
+   "type": "deterministic",
+   "version": "1.0.0"
+  },
+  {
+   "cost_usd": 0.0,
+   "current": true,
+   "error": null,
+   "finished_at": "2026-11-28T21:25:52Z",
+   "frame": "prev..head",
+   "frame_key": "pair:3fe5e348aae6..da72c6de9ee4",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 1,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "round": "2026-11-28T21:19:30Z",
+   "started_at": "2026-11-28T21:25:52Z",
+   "status": "done",
+   "thinker": "verdict.balance",
+   "type": "deterministic",
+   "version": "1.0.0"
+  }
+ ],
+ "snapshots": [
+  {
+   "commit": "3fe5e348aae60b39244ee8bdd654b0af1eb1220b",
+   "date": "2026-11-27T21:31:20Z",
+   "frame": "snap:3fe5e348aae6",
+   "key": true,
+   "label": "prev",
+   "relative": true
+  },
+  {
+   "commit": "87515f3c1a018189efc9ac803a982d71422ca85c",
+   "date": "2026-11-28T12:24:11Z",
+   "frame": "snap:87515f3c1a01",
+   "key": true,
+   "label": "t0",
+   "relative": false
+  },
+  {
+   "commit": "da72c6de9ee46b0719ceaa669826ecebe3d370ed",
+   "date": "2026-11-28T21:11:42Z",
+   "frame": "snap:da72c6de9ee4",
+   "key": true,
+   "label": "head",
+   "relative": false
+  }
+ ],
+ "sources": [
+  {
+   "name": "GitHub cache",
+   "thinkers": [
+    "feed.ci",
+    "feed.github",
+    "feed.pull_review"
+   ]
+  },
+  {
+   "name": "git clone",
+   "thinkers": [
+    "feed.docs",
+    "feed.git"
+   ]
+  },
+  {
+   "name": "question of a user",
+   "thinkers": [
+    "answer.agent"
+   ]
+  },
+  {
+   "name": "repo config file",
+   "thinkers": [
+    "feed.config"
+   ]
+  },
+  {
+   "name": "review log",
+   "thinkers": [
+    "feed.reviews"
+   ]
+  },
+  {
+   "name": "scanner reports",
+   "thinkers": [
+    "feed.scan"
+   ]
+  }
+ ],
+ "thinkers": [
+  {
+   "consumes": [],
+   "detail": "key",
+   "frame": "repo",
+   "id": "feed.ci",
+   "level": 0,
+   "model_use": null,
+   "produces": [
+    "ci.run",
+    "deploy.event"
+   ],
+   "type": "feeder",
+   "version": "1.0.0"
+  },
+  {
+   "consumes": [],
+   "detail": "key",
+   "frame": "repo",
+   "id": "feed.config",
+   "level": 0,
+   "model_use": null,
+   "produces": [
+    "module.map",
+    "rule",
+    "persona",
+    "question"
+   ],
+   "type": "feeder",
+   "version": "1.0.0"
+  },
+  {
+   "consumes": [],
+   "detail": "key",
+   "frame": "repo",
+   "id": "feed.docs",
+   "level": 0,
+   "model_use": null,
+   "produces": [
+    "adr",
+    "api.spec"
+   ],
+   "type": "feeder",
+   "version": "1.4.0"
+  },
+  {
+   "consumes": [],
+   "detail": "key",
+   "frame": "repo",
+   "id": "feed.git",
+   "level": 0,
+   "model_use": null,
+   "produces": [
+    "git.commit",
+    "repo.snapshot"
+   ],
+   "type": "feeder",
+   "version": "1.2.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "repo.snapshot",
+     "optional": false
+    },
+    {
+     "kind": "api.spec",
+     "optional": true
+    }
+   ],
+   "detail": "key",
+   "frame": "snapshot",
+   "id": "api.surface",
+   "level": 1,
+   "model_use": null,
+   "produces": [
+    "api.surface"
+   ],
+   "type": "deterministic",
+   "version": "1.3.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "repo.snapshot",
+     "optional": false
+    }
+   ],
+   "detail": "key",
+   "frame": "snapshot",
+   "id": "detector.duplicates",
+   "level": 2,
+   "model_use": null,
+   "produces": [
+    "finding.candidate"
+   ],
+   "type": "deterministic",
+   "version": "1.2.2"
+  },
+  {
+   "consumes": [],
+   "detail": "key",
+   "frame": "repo",
+   "id": "feed.github",
+   "level": 0,
+   "model_use": null,
+   "produces": [
+    "github.pull_request",
+    "github.issue"
+   ],
+   "type": "feeder",
+   "version": "1.2.0"
+  },
+  {
+   "consumes": [],
+   "detail": "key",
+   "frame": "repo",
+   "id": "feed.pull_review",
+   "level": 0,
+   "model_use": null,
+   "produces": [
+    "github.review"
+   ],
+   "type": "feeder",
+   "version": "1.0.0"
+  },
+  {
+   "consumes": [],
+   "detail": "key",
+   "frame": "repo",
+   "id": "feed.reviews",
+   "level": 0,
+   "model_use": null,
+   "produces": [
+    "adr.review"
+   ],
+   "type": "feeder",
+   "version": "1.0.0"
+  },
+  {
+   "consumes": [],
+   "detail": "key",
+   "frame": "repo",
+   "id": "feed.scan",
+   "level": 0,
+   "model_use": null,
+   "produces": [
+    "scan.finding"
+   ],
+   "type": "feeder",
+   "version": "1.2.1"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "repo.snapshot",
+     "optional": false
+    },
+    {
+     "kind": "git.commit",
+     "optional": true
+    }
+   ],
+   "detail": "all",
+   "frame": "snapshot",
+   "id": "history.churn",
+   "level": 1,
+   "model_use": null,
+   "produces": [
+    "history.churn",
+    "history.cochange",
+    "history.ownership"
+   ],
+   "type": "deterministic",
+   "version": "1.5.1"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "scan.finding",
+     "optional": true
+    }
+   ],
+   "detail": "key",
+   "frame": "snapshot",
+   "id": "import.scan",
+   "level": 2,
+   "model_use": null,
+   "produces": [
+    "finding.candidate"
+   ],
+   "type": "deterministic",
+   "version": "1.1.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "git.commit",
+     "optional": false
+    },
+    {
+     "kind": "github.pull_request",
+     "optional": true
+    },
+    {
+     "kind": "github.issue",
+     "optional": true
+    },
+    {
+     "kind": "ci.run",
+     "optional": true
+    },
+    {
+     "kind": "deploy.event",
+     "optional": true
+    }
+   ],
+   "detail": "key",
+   "frame": "repo",
+   "id": "link.change",
+   "level": 1,
+   "model_use": null,
+   "produces": [
+    "change"
+   ],
+   "type": "deterministic",
+   "version": "1.3.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "repo.snapshot",
+     "optional": false
+    }
+   ],
+   "detail": "all",
+   "frame": "snapshot",
+   "id": "parse.treesitter",
+   "level": 1,
+   "model_use": null,
+   "produces": [
+    "code.symbols"
+   ],
+   "type": "deterministic",
+   "version": "1.0.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "history.churn",
+     "optional": false
+    },
+    {
+     "kind": "code.symbols",
+     "optional": false
+    }
+   ],
+   "detail": "all",
+   "frame": "snapshot",
+   "id": "metric.change",
+   "level": 2,
+   "model_use": null,
+   "produces": [
+    "metric.value"
+   ],
+   "type": "deterministic",
+   "version": "1.0.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "code.symbols",
+     "optional": false
+    },
+    {
+     "kind": "module.map",
+     "optional": false
+    }
+   ],
+   "detail": "all",
+   "frame": "snapshot",
+   "id": "resolve.imports",
+   "level": 1,
+   "model_use": null,
+   "produces": [
+    "code.dependency_graph"
+   ],
+   "type": "deterministic",
+   "version": "1.0.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "code.dependency_graph",
+     "optional": false
+    }
+   ],
+   "detail": "all",
+   "frame": "snapshot",
+   "id": "metric.structure",
+   "level": 2,
+   "model_use": null,
+   "produces": [
+    "metric.value"
+   ],
+   "type": "deterministic",
+   "version": "1.0.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "history.churn",
+     "optional": false
+    },
+    {
+     "kind": "history.cochange",
+     "optional": false
+    },
+    {
+     "kind": "history.ownership",
+     "optional": false
+    },
+    {
+     "kind": "code.dependency_graph",
+     "optional": false
+    },
+    {
+     "kind": "metric.value",
+     "optional": false
+    }
+   ],
+   "detail": "key",
+   "frame": "snapshot",
+   "id": "detector.change",
+   "level": 2,
+   "model_use": null,
+   "produces": [
+    "finding.candidate"
+   ],
+   "type": "deterministic",
+   "version": "1.4.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "code.dependency_graph",
+     "optional": false
+    },
+    {
+     "kind": "metric.value",
+     "optional": false
+    }
+   ],
+   "detail": "key",
+   "frame": "snapshot",
+   "id": "detector.structure",
+   "level": 2,
+   "model_use": null,
+   "produces": [
+    "finding.candidate"
+   ],
+   "type": "deterministic",
+   "version": "1.1.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "code.dependency_graph",
+     "optional": false
+    },
+    {
+     "kind": "metric.value",
+     "optional": true
+    },
+    {
+     "kind": "api.surface",
+     "optional": true
+    }
+   ],
+   "detail": "all",
+   "frame": "pair",
+   "id": "drift.diff",
+   "level": 2,
+   "model_use": null,
+   "produces": [
+    "drift.item"
+   ],
+   "type": "deterministic",
+   "version": "1.2.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "drift.item",
+     "optional": true
+    },
+    {
+     "kind": "code.dependency_graph",
+     "optional": true
+    }
+   ],
+   "detail": "key",
+   "frame": "repo",
+   "id": "drift.changepoint",
+   "level": 2,
+   "model_use": null,
+   "produces": [
+    "drift.changepoint"
+   ],
+   "type": "deterministic",
+   "version": "1.2.1"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "change",
+     "optional": false
+    },
+    {
+     "kind": "github.review",
+     "optional": false
+    },
+    {
+     "kind": "github.pull_request",
+     "optional": true
+    },
+    {
+     "kind": "git.commit",
+     "optional": true
+    }
+   ],
+   "detail": "key",
+   "frame": "repo",
+   "id": "review.depth",
+   "level": 1,
+   "model_use": null,
+   "produces": [
+    "change.review"
+   ],
+   "type": "deterministic",
+   "version": "1.1.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "change.review",
+     "optional": false
+    },
+    {
+     "kind": "metric.value",
+     "optional": false
+    }
+   ],
+   "detail": "key",
+   "frame": "snapshot",
+   "id": "detector.review",
+   "level": 2,
+   "model_use": null,
+   "produces": [
+    "finding.candidate"
+   ],
+   "type": "deterministic",
+   "version": "1.1.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "git.commit",
+     "optional": false
+    },
+    {
+     "kind": "github.pull_request",
+     "optional": true
+    }
+   ],
+   "detail": "key",
+   "frame": "repo",
+   "id": "signal.ai_marker",
+   "level": 1,
+   "model_use": null,
+   "produces": [
+    "change.ai_signal"
+   ],
+   "type": "deterministic",
+   "version": "1.3.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "code.symbols",
+     "optional": false
+    },
+    {
+     "kind": "code.dependency_graph",
+     "optional": false
+    }
+   ],
+   "detail": "key",
+   "frame": "snapshot",
+   "id": "test.map",
+   "level": 1,
+   "model_use": null,
+   "produces": [
+    "code.test_map"
+   ],
+   "type": "deterministic",
+   "version": "1.0.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "code.test_map",
+     "optional": false
+    },
+    {
+     "kind": "metric.value",
+     "optional": false
+    }
+   ],
+   "detail": "key",
+   "frame": "snapshot",
+   "id": "detector.untested",
+   "level": 2,
+   "model_use": null,
+   "produces": [
+    "finding.candidate"
+   ],
+   "type": "deterministic",
+   "version": "1.1.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "change",
+     "optional": false
+    }
+   ],
+   "detail": "key",
+   "frame": "repo",
+   "id": "triage.change",
+   "level": 2,
+   "model_use": "Sorts every merged change with one choice question: architecture decision, feature decision, no decision or unclear. Keywords in the title missed decisions, so the pull request text has to be read.",
+   "produces": [
+    "change.triage"
+   ],
+   "type": "decision_model",
+   "version": "1.0.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "change",
+     "optional": false
+    },
+    {
+     "kind": "change.triage",
+     "optional": false
+    },
+    {
+     "kind": "drift.item",
+     "optional": true
+    },
+    {
+     "kind": "drift.changepoint",
+     "optional": true
+    },
+    {
+     "kind": "git.commit",
+     "optional": true
+    },
+    {
+     "kind": "github.pull_request",
+     "optional": true
+    },
+    {
+     "kind": "github.issue",
+     "optional": true
+    },
+    {
+     "kind": "adr.review",
+     "optional": true
+    }
+   ],
+   "detail": "key",
+   "frame": "repo",
+   "id": "adr.retro",
+   "level": 3,
+   "model_use": "Drafts the architecture decisions nobody wrote down, from the pull requests and issues of the time. What the team wanted is only in those texts, and a rule cannot read them.",
+   "produces": [
+    "adr",
+    "adr.occasion",
+    "adr.coverage"
+   ],
+   "type": "llm",
+   "version": "3.0.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "drift.item",
+     "optional": false
+    },
+    {
+     "kind": "change",
+     "optional": true
+    },
+    {
+     "kind": "adr",
+     "optional": true
+    },
+    {
+     "kind": "metric.value",
+     "optional": true
+    }
+   ],
+   "detail": "key",
+   "frame": "pair",
+   "id": "classify.drift",
+   "level": 3,
+   "model_use": "Answers yes or no per large difference between two snapshots: did a merged change intend it, or go against a stated goal? That depends on what the texts mean, so a rule cannot decide it.",
+   "produces": [
+    "drift.verdict"
+   ],
+   "type": "decision_model",
+   "version": "2.5.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "code.dependency_graph",
+     "optional": false
+    },
+    {
+     "kind": "rule",
+     "optional": false
+    },
+    {
+     "kind": "adr",
+     "optional": true
+    }
+   ],
+   "detail": "key",
+   "frame": "snapshot",
+   "id": "detector.rules",
+   "level": 2,
+   "model_use": null,
+   "produces": [
+    "finding.candidate",
+    "rule.check"
+   ],
+   "type": "deterministic",
+   "version": "1.1.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "metric.value",
+     "optional": false
+    },
+    {
+     "kind": "change.ai_signal",
+     "optional": true
+    },
+    {
+     "kind": "change",
+     "optional": true
+    },
+    {
+     "kind": "finding.candidate",
+     "optional": true
+    },
+    {
+     "kind": "change.review",
+     "optional": true
+    }
+   ],
+   "detail": "key",
+   "frame": "pair",
+   "id": "cohort.ai",
+   "level": 2,
+   "model_use": null,
+   "produces": [
+    "cohort.report"
+   ],
+   "type": "deterministic",
+   "version": "1.5.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "finding.candidate",
+     "optional": false
+    },
+    {
+     "kind": "repo.snapshot",
+     "optional": false
+    },
+    {
+     "kind": "drift.item",
+     "optional": true
+    }
+   ],
+   "detail": "key",
+   "frame": "snapshot",
+   "id": "evidence.spans",
+   "level": 0,
+   "model_use": null,
+   "produces": [
+    "code.span"
+   ],
+   "type": "deterministic",
+   "version": "1.0.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "finding.candidate",
+     "optional": false
+    },
+    {
+     "kind": "metric.value",
+     "optional": false
+    },
+    {
+     "kind": "drift.item",
+     "optional": true
+    }
+   ],
+   "detail": "key",
+   "frame": "snapshot",
+   "id": "rank.score",
+   "level": 2,
+   "model_use": null,
+   "produces": [
+    "finding.ranked"
+   ],
+   "type": "deterministic",
+   "version": "1.2.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "change",
+     "optional": false
+    },
+    {
+     "kind": "github.issue",
+     "optional": true
+    },
+    {
+     "kind": "github.pull_request",
+     "optional": true
+    },
+    {
+     "kind": "change.ai_signal",
+     "optional": true
+    },
+    {
+     "kind": "git.commit",
+     "optional": true
+    },
+    {
+     "kind": "rule.check",
+     "optional": true
+    },
+    {
+     "kind": "finding.candidate",
+     "optional": true
+    },
+    {
+     "kind": "finding.ranked",
+     "optional": true
+    },
+    {
+     "kind": "metric.value",
+     "optional": true
+    },
+    {
+     "kind": "drift.item",
+     "optional": true
+    },
+    {
+     "kind": "adr",
+     "optional": true
+    }
+   ],
+   "detail": "key",
+   "frame": "pair",
+   "id": "news.facts",
+   "level": 3,
+   "model_use": null,
+   "produces": [
+    "news.facts"
+   ],
+   "type": "deterministic",
+   "version": "1.3.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "news.facts",
+     "optional": false
+    },
+    {
+     "kind": "persona",
+     "optional": false
+    }
+   ],
+   "detail": "key",
+   "frame": "pair",
+   "id": "briefing.today",
+   "level": 4,
+   "model_use": "Picks up to three topics from the measured facts of a comparison and writes the briefing for one role. Choosing and wording is writing, and every number is checked against the facts.",
+   "produces": [
+    "briefing.today"
+   ],
+   "type": "llm",
+   "version": "1.2.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "adr",
+     "optional": false
+    }
+   ],
+   "detail": "key",
+   "frame": "repo",
+   "id": "relate.adr",
+   "level": 3,
+   "model_use": "Says whether a newer decision supersedes, patches or only relates to an older one. A rule pairs them, but only their texts say which.",
+   "produces": [],
+   "type": "decision_model",
+   "version": "1.3.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "finding.ranked",
+     "optional": false
+    }
+   ],
+   "detail": "key",
+   "frame": "snapshot",
+   "id": "triage.finding",
+   "level": 2,
+   "model_use": "Answers two typed questions per top finding: is it a plausible problem, and how severe. That takes judgment, and the answer never moves the rank.",
+   "produces": [
+    "finding.triage"
+   ],
+   "type": "decision_model",
+   "version": "1.2.1"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "finding.ranked",
+     "optional": false
+    },
+    {
+     "kind": "code.span",
+     "optional": false
+    },
+    {
+     "kind": "finding.triage",
+     "optional": true
+    },
+    {
+     "kind": "drift.verdict",
+     "optional": true
+    }
+   ],
+   "detail": "key",
+   "frame": "snapshot",
+   "id": "judge.finding",
+   "level": 3,
+   "model_use": "Reads the code and history behind each top finding and writes a judgment that quotes them. Whether a finding is a real problem cannot be counted, it takes reading the code.",
+   "produces": [
+    "judgment"
+   ],
+   "type": "llm",
+   "version": "1.3.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "persona",
+     "optional": false
+    },
+    {
+     "kind": "metric.value",
+     "optional": false
+    },
+    {
+     "kind": "finding.ranked",
+     "optional": true
+    },
+    {
+     "kind": "judgment",
+     "optional": true
+    },
+    {
+     "kind": "drift.verdict",
+     "optional": true
+    }
+   ],
+   "detail": "key",
+   "frame": "snapshot",
+   "id": "briefing.persona",
+   "level": 4,
+   "model_use": null,
+   "produces": [
+    "briefing"
+   ],
+   "type": "deterministic",
+   "version": "1.4.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "judgment",
+     "optional": false
+    },
+    {
+     "kind": "adr",
+     "optional": true
+    }
+   ],
+   "detail": "key",
+   "frame": "snapshot",
+   "id": "topic.cluster",
+   "level": 4,
+   "model_use": "Groups the judgments and decisions of a snapshot under at most six named headings. Grouping free text by meaning has no fixed rule.",
+   "produces": [
+    "topic"
+   ],
+   "type": "llm",
+   "version": "1.3.0"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "question",
+     "optional": false
+    },
+    {
+     "kind": "briefing",
+     "optional": true
+    },
+    {
+     "kind": "topic",
+     "optional": true
+    },
+    {
+     "kind": "cohort.report",
+     "optional": true
+    },
+    {
+     "kind": "finding.ranked",
+     "optional": true
+    },
+    {
+     "kind": "judgment",
+     "optional": true
+    },
+    {
+     "kind": "drift.item",
+     "optional": true
+    },
+    {
+     "kind": "drift.verdict",
+     "optional": true
+    },
+    {
+     "kind": "drift.changepoint",
+     "optional": true
+    },
+    {
+     "kind": "adr",
+     "optional": true
+    },
+    {
+     "kind": "rule",
+     "optional": true
+    }
+   ],
+   "detail": "key",
+   "frame": "repo",
+   "id": "answer.agent",
+   "level": 4,
+   "model_use": "Picks the views that answer a free question, and asks the decision model to route it. A question in plain words has no fixed form for a rule to parse. The numbers shown come from the analysis.",
+   "produces": [
+    "answer"
+   ],
+   "type": "llm",
+   "version": "1.3.12"
+  },
+  {
+   "consumes": [
+    {
+     "kind": "metric.value",
+     "optional": false
+    },
+    {
+     "kind": "rule",
+     "optional": true
+    },
+    {
+     "kind": "rule.check",
+     "optional": true
+    },
+    {
+     "kind": "finding.candidate",
+     "optional": true
+    },
+    {
+     "kind": "change",
+     "optional": true
+    },
+    {
+     "kind": "drift.item",
+     "optional": true
+    },
+    {
+     "kind": "drift.verdict",
+     "optional": true
+    }
+   ],
+   "detail": "key",
+   "frame": "pair",
+   "id": "verdict.balance",
+   "level": 3,
+   "model_use": null,
+   "produces": [
+    "verdict.balance"
+   ],
+   "type": "deterministic",
+   "version": "1.0.0"
+  }
+ ],
+ "usage": {
+  "by_model": {
+   "claude-haiku-5-5,jev-1.14.0": {
+    "cost_usd": 0.003493,
+    "input_tokens": 19716,
+    "output_tokens": 3300,
+    "runs": 1
+   },
+   "claude-sonnet-5-5": {
+    "cost_usd": 0.732564,
+    "input_tokens": 275562,
+    "output_tokens": 18144,
+    "runs": 5
+   },
+   "jev-1.14.0": {
+    "cost_usd": 0.046949,
+    "input_tokens": 1117823,
+    "output_tokens": 56952,
+    "runs": 5
+   }
+  },
+  "by_thinker": {
+   "adr.retro": {
+    "cost_usd": 0.068394,
+    "input_tokens": 20747,
+    "output_tokens": 2690,
+    "runs": 1
+   },
+   "answer.agent": {
+    "cost_usd": 0.003493,
+    "input_tokens": 19716,
+    "output_tokens": 3300,
+    "runs": 1
+   },
+   "api.surface": {
+    "cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "runs": 3
+   },
+   "briefing.persona": {
+    "cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "runs": 3
+   },
+   "briefing.today": {
+    "cost_usd": 0.17478,
+    "input_tokens": 54495,
+    "output_tokens": 6579,
+    "runs": 2
+   },
+   "classify.drift": {
+    "cost_usd": 0.005161,
+    "input_tokens": 122879,
+    "output_tokens": 4810,
+    "runs": 2
+   },
+   "cohort.ai": {
+    "cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "runs": 2
+   },
+   "detector.change": {
+    "cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "runs": 3
+   },
+   "detector.duplicates": {
+    "cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "runs": 3
+   },
+   "detector.review": {
+    "cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "runs": 3
+   },
+   "detector.structure": {
+    "cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "runs": 3
+   },
+   "detector.untested": {
+    "cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "runs": 3
+   },
+   "drift.changepoint": {
+    "cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "runs": 1
+   },
+   "drift.diff": {
+    "cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "runs": 2
+   },
+   "evidence.spans": {
+    "cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "runs": 2
+   },
+   "feed.ci": {
+    "cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "runs": 1
+   },
+   "feed.config": {
+    "cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "runs": 1
+   },
+   "feed.docs": {
+    "cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "runs": 1
+   },
+   "feed.git": {
+    "cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "runs": 1
+   },
+   "feed.github": {
+    "cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "runs": 1
+   },
+   "feed.pull_review": {
+    "cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "runs": 1
+   },
+   "feed.reviews": {
+    "cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "runs": 1
+   },
+   "feed.scan": {
+    "cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "runs": 1
+   },
+   "history.churn": {
+    "cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "runs": 3
+   },
+   "import.scan": {
+    "cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "runs": 3
+   },
+   "judge.finding": {
+    "cost_usd": 0.24068,
+    "input_tokens": 95005,
+    "output_tokens": 5067,
+    "runs": 2
+   },
+   "link.change": {
+    "cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "runs": 1
+   },
+   "metric.change": {
+    "cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "runs": 3
+   },
+   "metric.structure": {
+    "cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "runs": 3
+   },
+   "news.facts": {
+    "cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "runs": 2
+   },
+   "parse.treesitter": {
+    "cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "runs": 3
+   },
+   "rank.score": {
+    "cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "runs": 2
+   },
+   "relate.adr": {
+    "cost_usd": 0.039974,
+    "input_tokens": 951766,
+    "output_tokens": 49417,
+    "runs": 1
+   },
+   "resolve.imports": {
+    "cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "runs": 3
+   },
+   "review.depth": {
+    "cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "runs": 1
+   },
+   "signal.ai_marker": {
+    "cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "runs": 1
+   },
+   "test.map": {
+    "cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "runs": 3
+   },
+   "topic.cluster": {
+    "cost_usd": 0.24871,
+    "input_tokens": 105315,
+    "output_tokens": 3808,
+    "runs": 1
+   },
+   "triage.change": {
+    "cost_usd": 0.001275,
+    "input_tokens": 30353,
+    "output_tokens": 2025,
+    "runs": 1
+   },
+   "triage.finding": {
+    "cost_usd": 0.000539,
+    "input_tokens": 12825,
+    "output_tokens": 700,
+    "runs": 2
+   },
+   "verdict.balance": {
+    "cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "runs": 2
+   }
+  },
+  "cost_usd": 0.783006,
+  "input_tokens": 1413101,
+  "output_tokens": 78396
+ },
+ "usage_analysis": {
+  "cost_usd": 0.783006,
+  "input_tokens": 1413101,
+  "output_tokens": 78396,
+  "runs": 79
+ }
+}

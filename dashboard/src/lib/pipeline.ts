@@ -60,7 +60,10 @@ export function lastAttempts(runs: readonly Run[]): Map<string, Run> {
   return last;
 }
 
-export function thinkerStates(manifest: Manifest): ThinkerState[] {
+/** What the state of the thinkers needs. A repo without a run has the catalogue and nothing else. */
+export type StateSource = Pick<Manifest, "thinkers" | "runs" | "all_snapshots" | "all_pairs" | "board_kinds">;
+
+export function thinkerStates(manifest: StateSource): ThinkerState[] {
   const last = lastAttempts(manifest.runs);
   const frames: Record<string, { frame: string; label: string; key?: boolean }[]> = {
     repo: [{ frame: "repo", label: "repo" }],

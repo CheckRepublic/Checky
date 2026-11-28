@@ -1,13 +1,15 @@
 from checky.board.model import subject
 from checky.board.store import Board
 from checky.runner.manifest import Thinker, needs
-from checky.thinkers.detector_untested import DetectorUntested
+from checky.thinkers.api_surface import ApiSurface
+from checky.thinkers.detector_untested import DetectorUntested, _over_http
 from checky.thinkers.evidence_spans import EvidenceSpans
 from checky.thinkers.test_map import TestMap
 from tests.fixtures.build_fixture import JAVA, TEST
 from tests.thinkers.test_test_map import (
     INVOICE,
     ORDER,
+    RESOURCE,
     FixtureGraph,
     FixtureSnapshots,
     FixtureSymbols,
@@ -99,3 +101,60 @@ def test_percentile_uses_all_rows_before_filtering_references(shop_config, board
     shop_config.ranking["thresholds"]["hotspot_percentile"] = 1
     run(shop_config, board, *_thinkers())
     assert board.notes("finding.candidate") == []
+
+
+def test_a_hotspot_with_an_endpoint_that_a_test_calls_is_not_reported(shop_config, board, tmp_path):
+    shop_config.ranking["thresholds"]["hotspot_percentile"] = 0  # every production file counts as a hotspot
+    api_test = f"{TEST}/orders/web/OrderApiTest.java"
+    cfg = shop_with_files(shop_config, tmp_path / "repo", {
+        api_test: 'class OrderApiTest {\n    void cancels() {\n'
+                  '        request.delete("/api/orders/" + order.getId(), HttpStatus.OK);\n    }\n}\n',
+    })
+    runner = run(cfg, board, *_thinkers(), ApiSurface())
+    t0, head = runner.frames[1:3]
+
+    # At t0 the test does not exist yet, and no other test sends a request: the controller is reported, and
+    # the summary says that nothing could be compared with its endpoints.
+    findings = {n.payload["files"][0]: n for n in board.notes("finding.candidate", frames=[t0.key])}
+    finding = findings[RESOURCE]
+    assert finding.summary == ("Hotspot without a direct test reference: OrderResource.java; no test file imports it, "
+                               "and its 2 endpoints could not be checked, because no call over HTTP was read in any "
+                               "test file.")
+    assert finding.payload["measures"]["endpoints"] == 2
+    # A file without endpoints names the one check that applies, and has no measure about endpoints.
+    assert findings[INVOICE].summary == ("Hotspot without a direct test reference: InvoiceService.java; "
+                                         "no test file imports it.")
+    assert sorted(findings[INVOICE].payload["measures"]) == ["churn_12m", "complexity", "hotspot",
+                                                             "referenced_by_name"]
+
+    # At head one test calls one of the three endpoints. That is a reference, like one import.
+    findings = {n.payload["files"][0] for n in board.notes("finding.candidate", frames=[head.key])}
+    assert RESOURCE not in findings and ORDER not in findings
+    assert INVOICE in findings
+
+
+def test_the_summary_says_what_the_look_for_calls_over_http_gave():
+    def count(total, compared):
+        return {"total": total, "compared": compared, "called": 0}
+
+    assert _over_http(None, True) == ""
+    assert _over_http(count(2, 2), True) == ", and no call of one of its 2 endpoints over HTTP was found in a test file"
+    assert _over_http(count(1, 1), True) == ", and no call of its endpoint over HTTP was found in a test file"
+    assert _over_http(count(7, 3), True) == (", and no call over HTTP was found in a test file for the 3 of its 7 "
+                                             "endpoints whose path could be compared")
+    assert _over_http(count(7, 0), True) == (", and its 7 endpoints could not be checked, because their paths could "
+                                             "not be compared")
+    assert _over_http(count(1, 0), True) == (", and its endpoint could not be checked, because its path could not be "
+                                             "compared")
+    # The tests of the snapshot send no request in a form that is read: nothing was compared with any endpoint.
+    assert _over_http(count(7, 7), False) == (", and its 7 endpoints could not be checked, because no call over HTTP "
+                                              "was read in any test file")
+
+
+def test_without_an_api_surface_the_finding_names_imports_only(shop_config, board):
+    runner = run(shop_config, board, *_thinkers())
+    for frame in runner.frames[1:3]:
+        finding, = board.notes("finding.candidate", frames=[frame.key])
+        assert finding.summary == ("Hotspot without a direct test reference: InvoiceService.java; "
+                                   "no test file imports it.")
+        assert "endpoints" not in finding.payload["measures"]

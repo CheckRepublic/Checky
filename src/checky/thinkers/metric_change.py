@@ -8,8 +8,8 @@ hotspot = percentile of churn_12m times percentile of complexity, 0..1. The perc
 value is the share of the other production files with a smaller value (``_stats``), so a file
 without a commit has hotspot 0, however complex it is.
 
-Per module: complexity (sum over its production files) and churn_12m (commits that touched
-production code of the module, each commit once).
+Per module: complexity (sum over its production files) and churn_12m (commits that touched a
+production file of the module, also at an earlier path of the file, each commit once).
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from checky.thinkers._stats import percentile_ranks
 
 class MetricChange(Thinker):
     id = "metric.change"
-    version = "1.0.0"
+    version = "1.0.1"  # 1.0.1: the text of the module churn says that it follows a renamed file
     type = "deterministic"
     level = 2
     stage = 2
@@ -83,7 +83,7 @@ class MetricChange(Thinker):
                  f"{by_module[module]}.", module, "decision points")
             commits = module_churn.get(module, {}).get("commits_12m", 0)
             emit("module.churn_12m", "module", commits,
-                 f"At {label}, {commits} commits of the twelve months before touched production code of the module "
-                 f"{module}.", module, "commits")
+                 f"At {label}, {commits} commits of the twelve months before touched the production files of the "
+                 f"module {module}, also at their earlier paths.", module, "commits")
         ctx.log(f"{label}: {len(production)} production files, {sum(1 for v in hotspot.values() if v)} with a "
                 f"hotspot value above 0")

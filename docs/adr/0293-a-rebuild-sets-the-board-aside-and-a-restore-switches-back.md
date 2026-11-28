@@ -17,6 +17,8 @@ A board grows over many runs, with thinkers of several versions and models. Some
 - `checky restore <repo> <id>` puts a backup in the place of the board, sets the current board aside under a new id, and writes the export. It calls no model. Without an id it lists the backups. So a restore is a switch between two boards and loses nothing.
 - The export lists the backups (`backups` in `manifest.json`). The runs page shows an admin the button "Rebuild from zero" with a question that states what the board cost so far, and "Switch back" for every backup. Both start the command in the background, like "Run now". An id reaches the command only when it has the form of an id and the export lists it.
 - Nothing deletes a backup. Someone removes the folder by hand.
+- A command that the page starts ("Run now", "Rebuild from zero", "Switch back") leaves a trace in three places: every line it prints goes to the log of the dashboard server, to `<results>/<repo>.command.log`, and its last lines with the exit code go to `<results>/<repo>.command.json`. The runs page shows an admin that record: the command, when it started, how it ended, and what it printed.
+- A rebuild fetches the sources before it sets the board aside. A fetch of a long history takes minutes, and a watcher that finds no board meanwhile would start from zero itself, with its own budget. A fetch that fails does not end the rebuild: it goes on with the clone and the cache that are there.
 
 ## Consequences
 - A rebuild pays for every model call again, within the budget per day. With a long history the decision record needs several rounds: the watcher goes on after the rebuild.
@@ -25,6 +27,7 @@ A board grows over many runs, with thinkers of several versions and models. Some
 - A backup of an older board version cannot be opened. A restore says so before it moves anything.
 - A question that runs at the moment of a rebuild writes to the board that was set aside (docs/adr/0290 lets a question run without the lock). Its answer is lost for the new board.
 - A rebuild cannot start while a round that the dashboard started is under way.
+- A command from the page runs in the process environment of the dashboard, not of the watcher: on the server it counts against the usage log and the budget of the dashboard.
 
 ## Alternatives rejected
 - Delete the board: the old state would be gone, and with it what the models were paid for.
