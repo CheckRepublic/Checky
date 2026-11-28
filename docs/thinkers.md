@@ -120,6 +120,11 @@ One rule for every model thinker, when a call does not give an answer:
   like that of a `done` run, but its input set does not count as processed. The next `checky run` runs the
   thinker again with the same input. So a model thinker that works item by item needs the keep rule below: it then
   keeps what it has and asks only for what is missing. One invocation tries a run once.
+- Keep first, then ask. A run that stops early shows only what it emitted and kept up to that point. So a model
+  thinker keeps every earlier output that is still valid before its first model call, for all its items, and
+  only then asks for the missing ones. A loop that keeps and asks item by item loses the answer of item three
+  when the service fails at item two. The runner cannot do this for the thinker: it does not know which of the
+  earlier notes still hold for the inputs of this run.
 - A run that was stopped before it emitted or kept anything is `skipped`. What an earlier run wrote stays current.
   It is tried again at the next invocation too.
 

@@ -18,12 +18,16 @@ from checky.board.store import Board
 
 MODEL_TYPES = ("llm", "decision_model")
 _PR = re.compile(r"(?<![\w/&])#(\d{1,6})\b")
-_PR_NAMED = re.compile(r"\b(?:PRs?|[Pp]ull [Rr]equests?)\s*#?(\d{1,6})\b")  # says that the number is a pull request
+# Says that the numbers are pull requests, in any spelling, also for a list: "PRs #12, #13 and #14"
+_PR_NAMED = re.compile(r"\b(?:PRs?|pull\s+requests?)\s*(#?\d{1,6}(?:\s*(?:,|and|or|&|/|,\s*and|,\s*or)\s*#?\d{1,6})*)\b", re.IGNORECASE)
+_NUMBER = re.compile(r"\d{1,6}")
 _SHA = re.compile(r"\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b")
+_SHA_NAMED = re.compile(r"\bcommits?\s+([0-9a-f]{7,40})\b", re.IGNORECASE)  # "commit 1234567": a hash of digits only
 _TICK = re.compile(r"`([^`\n]*)`")  # every pair of back-ticks, so a short name cannot shift the pairing
 # Code citations in plain prose: a file with a line, a file path, and names that only code has
-_FILE_LINE = re.compile(r"(?<![\w/.-])((?:[\w.-]+/)*[\w-]+\.[A-Za-z][A-Za-z0-9]{0,5}):(\d+)\b")
-_PATH = re.compile(r"(?<![\w/.-])((?:[\w.-]+/)+[\w-]+\.[A-Za-z][A-Za-z0-9]{0,5})\b")
+# The file name may have several dots: "ghost.component.ts"
+_FILE_LINE = re.compile(r"(?<![\w/.-])((?:[\w.-]+/)*[\w-]+(?:\.[\w-]+)*\.[A-Za-z][A-Za-z0-9]{0,5}):(\d+)\b")
+_PATH = re.compile(r"(?<![\w/.-])((?:[\w.-]+/)+[\w-]+(?:\.[\w-]+)*\.[A-Za-z][A-Za-z0-9]{0,5})\b")
 _CODE_NAME = re.compile(
     r"\b(?:[A-Z][a-z0-9]+(?:[A-Z][A-Za-z0-9]*)+"  # InvoiceMailer: a capital inside the word
     r"|[a-z][a-z0-9]*[A-Z][A-Za-z0-9]*"  # getInvoice
@@ -35,6 +39,8 @@ FREE_TEXT_FIELDS = {"github.pull_request": ("body",), "github.issue": ("body",),
                     "change": ("intent",)}
 # Payload fields that hold commit hashes as data, not as text
 COMMIT_FIELDS = ("sha", "commit", "commits", "from_commit", "to_commit", "commit_from", "head_sha", "merge_commit_sha")
+# Kinds whose model text may name code only from the pack, also without back-ticks (docs/adr/0181, 0199)
+CODE_NAME_KINDS = ("adr", "topic")
 
 
 def note_text(note: Note, skip: tuple[str, ...] = ()) -> str:
@@ -136,35 +142,49 @@ def _known_commit(sha: str, commits: set[str]) -> bool:
     return any(known.startswith(sha) or sha.startswith(known) for known in commits)
 
 
+def _has_name(name: str, text: str) -> bool:
+    """True when ``name`` stands in ``text`` as a whole name: "Schedule" is not in "Scheduler", and
+    "HistoryRepo" is not in "OrderHistoryRepository". A name that starts or ends with another sign than a
+    letter, a digit or an underscore has no boundary on that side."""
+    before = r"(?<![A-Za-z0-9_])" if re.match(r"\w", name) else ""
+    after = r"(?![A-Za-z0-9_])" if re.search(r"\w$", name) else ""
+    return re.search(before + re.escape(name) + after, text) is not None
+
+
 def check_references(texts: list[str], pack: Any) -> str | None:
     """Every pull request, issue, commit and back-ticked name in a model's text must be in its evidence pack, by type.
 
-    "PR #12", "PR 12" and "pull request #12" must be a pull request of the pack. "#12" and "issue #12" may be a
-    pull request or an issue of the pack. ``pack`` is a list of notes or their PackRefs.
+    "PR #12", "pr 12", "pull request #12" and every number of "PRs #12 and #13" must be a pull request of
+    the pack. "#12" and "issue #12" may be a pull request or an issue of the pack. A hash, also one of
+    digits only after the word "commit", must be a known commit. A back-ticked name must stand in the pack
+    as a whole name. ``pack`` is a list of notes or their PackRefs.
     """
     refs = pack if isinstance(pack, PackRefs) else pack_refs(pack)
     for text in texts:
-        named = {m.start(1) for m in _PR_NAMED.finditer(text)}
+        named: set[int] = set()  # positions of the numbers that a label calls pull requests
         for match in _PR_NAMED.finditer(text):
-            if int(match.group(1)) not in refs.prs:
-                return f"cites pull request #{match.group(1)}, which is not a pull request of the evidence pack"
+            for number in _NUMBER.finditer(match.group(1)):
+                named.add(match.start(1) + number.start())
+                if int(number.group()) not in refs.prs:
+                    return f"cites pull request #{number.group()}, which is not a pull request of the evidence pack"
         for match in _PR.finditer(text):
             if match.start(1) not in named and int(match.group(1)) not in refs.prs | refs.issues:
                 return f"cites #{match.group(1)}, which is no pull request or issue of the evidence pack"
-        for sha in _SHA.findall(text):
+        for sha in [*_SHA.findall(text), *_SHA_NAMED.findall(text)]:
             if not _known_commit(sha.lower(), refs.commits):
                 return f"cites commit {sha}, which is not in the evidence pack"
         for name in _TICK.findall(text):
-            if len(name) >= 2 and name not in refs.names:
+            if len(name) >= 2 and not _has_name(name, refs.names):
                 return f"names `{name}`, which is not in the evidence pack"
     return None
 
 
-def check_code_mentions(texts: list[str], pack: Any) -> str | None:
+def check_code_mentions(texts: list[str], pack: Any, names: bool = True) -> str | None:
     """Code citations in plain prose, also without back-ticks, must come from the pack.
 
-    A file with a line ("src/a.py:99") needs a place of the pack that covers the line. A file path and a
-    name that only code has (a capital inside the word, an underscore, "name()") must occur in the pack.
+    A file with a line ("src/a.py:99") needs a place of the pack that covers the line. A file path must
+    occur in the pack. With ``names`` a name that only code has (a capital inside the word, an underscore,
+    "name()") must occur in the pack too.
     """
     refs = pack if isinstance(pack, PackRefs) else pack_refs(pack)
     for text in texts:
@@ -174,10 +194,10 @@ def check_code_mentions(texts: list[str], pack: Any) -> str | None:
             if not covered:
                 return f"cites {path}:{line}, and no note of the evidence pack shows that line"
         for path in _PATH.findall(text):
-            if path not in refs.names:
+            if not _has_name(path, refs.names):
                 return f"names the file {path}, which is not in the evidence pack"
-        for name in _CODE_NAME.findall(text):
-            if name.removesuffix("()") not in refs.names:
+        for name in _CODE_NAME.findall(text) if names else ():
+            if not _has_name(name.removesuffix("()"), refs.names):
                 return f"names {name}, which is not in the evidence pack"
     return None
 
@@ -351,7 +371,10 @@ class WriteGate:
                 return f"cited note {note_id} is not in the evidence pack"
             if quote and quote not in note_text(target):
                 return f"quote is not in note {target.id} word for word"
-        return check_references(texts, list(pack_notes.values()))
+        refs = pack_refs(pack_notes.values())
+        # a file with a line and a file path must come from the pack in every model text, a code name
+        # without back-ticks in the kinds that have no code of their own
+        return check_references(texts, refs) or check_code_mentions(texts, refs, names=note.kind in CODE_NAME_KINDS)
 
     def _check_relation(self, rel: Relation, batch: dict[str, Note]) -> str | None:
         if rel.type not in RELATION_TYPES:

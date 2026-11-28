@@ -88,7 +88,7 @@ function toFinding(ranked: Note | null, candidate: Note | null): Finding {
     rejectedJudgment: null,
     title: text(r.title) || text(c.title) || anchor.summary,
     detector: text(r.detector) || text(c.detector),
-    category: text(c.category),
+    category: text(r.category) || text(c.category),
     rank: typeof r.rank === "number" ? r.rank : null,
     score: typeof r.score === "number" ? r.score : null,
     factors,
@@ -103,7 +103,7 @@ function toFinding(ranked: Note | null, candidate: Note | null): Finding {
       end: typeof location.end === "number" ? location.end : typeof location.start === "number" ? location.start : 0,
       role: text(location.role),
     })),
-    notAnalysed: c.analysis_status === "not_analysed",
+    notAnalysed: (r.analysis_status ?? c.analysis_status) === "not_analysed",
     key: text(r.finding_key) || candidate?.finding_key || ranked?.finding_key || "",
     newSince: text(r.new_since),
   };
