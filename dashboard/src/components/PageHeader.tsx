@@ -30,7 +30,7 @@ export function PageHeader({ eyebrow, breadcrumb, title, description, meta, acti
         {description ? <p className="max-w-[80ch] text-sm text-muted-foreground">{description}</p> : null}
         {meta ? <div className="mt-0.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs text-muted-foreground">{meta}</div> : null}
       </div>
-      {side ? <div className="flex shrink-0 flex-wrap items-center gap-2.5">{side}</div> : null}
+      {side ? <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2.5 sm:shrink-0">{side}</div> : null}
     </header>
   );
 }

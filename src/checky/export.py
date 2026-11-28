@@ -19,11 +19,12 @@ from pathlib import Path
 from typing import Any
 
 from checky import kinds
+from checky.board.caps import finding_caps
 from checky.board.lock import export_lock
 from checky.board.model import Frame, Note
 from checky.board.store import Board
 from checky.config import RepoConfig, project_root
-from checky.runner.runner import now_iso
+from checky.runner.runner import EXTERNAL_WRITERS, discover, now_iso
 
 # ---- What the export leaves out -------------------------------------------------------------------
 # The export goes into a Git repository, so it holds what a view reads and not the whole board.
@@ -249,21 +250,43 @@ def not_exported(board: Board, frames: list[Frame], rules: Rules, selection: Sel
     return out
 
 
-def detector_limits(board: Board) -> dict[str, int]:
+def detector_limits(board: Board) -> dict[str, Any]:
     """The cap a view needs to read a count: a detector at its cap may have found more.
 
-    The runner records the cap of every run that can write findings, under the id of the run. The manifest
-    states one cap: the smallest among the runs that wrote the current findings. When one of these runs has
-    no recorded cap, as on a board of an older version, the manifest states none, and a view then takes no
-    detector for complete (docs/adr/0224)."""
-    recorded = (board.get_meta("limits") or {}).get("runs") or {}
-    writers = sorted({(note.thinker, note.frame) for note in board.notes("finding.candidate")})
-    # the run that is selected for the thinker and the frame, which may be an earlier run whose input came back
-    selected = [board.current_run(thinker, frame) for thinker, frame in writers]
-    caps = [recorded.get(run["id"]) if run else None for run in selected]
-    if not caps or not all(isinstance(cap, int) and not isinstance(cap, bool) for cap in caps):
+    The runner records the cap of every run that can write findings, under the id of the run. ``by_frame`` states
+    the cap per snapshot and detector, from the runs that wrote the current findings (docs/adr/0246). The smallest
+    of them stays as ``max_candidates_per_detector`` for older readers. When one of these runs has no recorded
+    cap, as on a board of an older version, that entry is null and the smallest is not stated: a view then takes
+    no detector for complete (docs/adr/0224)."""
+    by_frame = finding_caps(board)
+    caps = [cap for detectors in by_frame.values() for cap in detectors.values()]
+    if not caps:
         return {}
-    return {"max_candidates_per_detector": min(caps)}
+    if any(cap is None for cap in caps):
+        return {"by_frame": by_frame}
+    return {"max_candidates_per_detector": min(caps), "by_frame": by_frame}
+
+
+def idle_thinkers(board: Board, kinds_on_board: dict[str, int]) -> list[dict[str, Any]]:
+    """The thinkers of the catalogue that never ran on this board, each with the needed kinds no note has and the
+    thinkers that write them (and whether those ran). So a view can say why a thinker has nothing: "no rule is
+    stated for this repository", not only that it is missing (docs/adr/0246). A thinker that ran once and then
+    lost its input has a run with that error, and the Runs page shows it."""
+    recorded = set(board.get_meta("thinkers") or [])
+    ran = {run["thinker"] for run in board.runs()}
+    catalog = {thinker.id: thinker for thinker in discover()}
+    idle = []
+    for thinker_id in sorted(recorded - ran - EXTERNAL_WRITERS):
+        thinker = catalog.get(thinker_id)
+        if thinker is None:
+            continue
+        missing = [
+            {"kind": need.kind, "writers": [{"thinker": other.id, "ran": other.id in ran}
+                                             for other in catalog.values() if need.kind in other.produces]}
+            for need in thinker.consumes if not need.optional and not kinds_on_board.get(need.kind)
+        ]
+        idle.append({"thinker": thinker_id, "type": thinker.type, "frame": thinker.frame, "missing": missing})
+    return idle
 
 
 def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: dict[str, Note],
@@ -298,6 +321,7 @@ def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: d
     for note in notes.values():
         if note.kind == "code.dependency_graph":
             resolution[note.frame] = note.payload.get("resolution", {})
+    board_kinds = board.counts_by_kind()
     drift_totals = {f.key: Counter() for f in frames if f.type == "pair"}
     drift_directions = {frame: Counter() for frame in drift_totals}
     for note in board.notes("drift.item"):
@@ -323,7 +347,9 @@ def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: d
             for f in frames if f.type == "pair"
         ],
         "kinds": dict(sorted(counts.items())),
-        "board_kinds": board.counts_by_kind(),
+        "board_kinds": board_kinds,
+        # thinkers that never ran here, with the inputs they lack
+        "idle": idle_thinkers(board, board_kinds),
         # what the export rules left out, per kind: see the top of checky/export.py
         "not_exported": left_out or {},
         # Measured differences before the detail limits, keyed by pair frame.

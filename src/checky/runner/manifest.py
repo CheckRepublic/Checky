@@ -10,6 +10,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any, ClassVar
 
+from checky.board.caps import finding_caps
 from checky.board.gate import WriteGate
 from checky.board.model import ALWAYS, Frame, Note, Rejection, Relation
 from checky.board.store import Board
@@ -102,6 +103,10 @@ class ReadOnlyBoard:
 
     def attachment(self, note: Note) -> Any:
         return self._board.attachment(note)
+
+    def finding_caps(self, frames: list[str] | None = None) -> dict[str, dict[str, int | None]]:
+        """The cap per snapshot and detector that the current findings were written under (board/caps.py)."""
+        return finding_caps(self._board, frames)
 
 
 class BoundModels:
@@ -196,6 +201,10 @@ class RunContext:
 
     def attachment(self, note: Note) -> Any:
         return self._board.attachment(note)
+
+    def finding_caps(self, frames: list[str] | None = None) -> dict[str, dict[str, int | None]]:
+        """The cap per snapshot and detector that the current findings were written under (board/caps.py)."""
+        return finding_caps(self._board, frames)
 
     def snapshot_frames(self) -> list[Frame]:
         return [f for f in self.frames if f.type == "snapshot"]

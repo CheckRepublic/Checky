@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Refines 0042.
+Refined by 0246. Accepted. Refines 0042.
 
 ## Date
 

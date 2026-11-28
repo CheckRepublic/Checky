@@ -17,7 +17,8 @@ import { DecisionListControls } from "@/components/DecisionListControls";
 import { ReviewForm } from "@/components/ReviewForm";
 import { AdrTimeline, DecisionStripFor } from "@/components/views/AdrTimeline";
 import { getManifest, getNoteIndex, getNotes } from "@/lib/board";
-import { CANDIDATE_CAP, loadCoverage, loadDecisions, loadRejected, loadRules, ruleTotals, type RuleInfo } from "@/lib/decisions";
+import { detectorCap } from "@/lib/board";
+import { loadCoverage, loadDecisions, loadRejected, loadRules, ruleTotals, type RuleInfo } from "@/lib/decisions";
 import { driftItems, driftVerdicts, listPairs, type DriftItem, type PairInfo, type Verdict } from "@/lib/drift";
 import { formatDate, formatInt, githubUrl, headSnapshot } from "@/lib/format";
 import { findingsHref } from "@/lib/links";
@@ -146,7 +147,8 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
   // A violation is a module pair that breaks a rule at one snapshot. The detector states the true numbers per
   // rule and snapshot, because it writes only the largest pairs as findings.
   const perSnapshot: SnapshotCount[] = snapshots.map((snapshot) => {
-    const totals = rules.map((rule) => ruleTotals(rule, snapshot.frame)).filter((entry) => entry !== null);
+    const cap = detectorCap(manifest, snapshot.frame, "rule_violation");
+    const totals = rules.map((rule) => ruleTotals(rule, snapshot.frame, cap)).filter((entry) => entry !== null);
     return {
       snapshot,
       unchecked: rules.length - totals.length,
@@ -221,7 +223,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
           <span className="flex min-w-52 flex-col items-start gap-1.5">
             <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs whitespace-nowrap tabular-nums">
               {snapshots.map((snapshot) => {
-                const totals = ruleTotals(rule, snapshot.frame);
+                const totals = ruleTotals(rule, snapshot.frame, detectorCap(manifest, snapshot.frame, "rule_violation"));
                 if (!totals) return <span key={snapshot.frame} className="text-faint">{snapshot.label} not checked</span>;
                 const title = `${countText(totals.pairs, totals.exact)} ${totals.pairs === 1 ? "violation" : "violations"} with ${totals.importsExact ? "" : "at least "}${plural(totals.imports, "import", "imports")} at ${snapshot.label} (${formatDate(snapshot.date)})`;
                 return (
@@ -359,7 +361,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
                   ? `The detector writes only the largest violations of a rule as findings: ${cut.map((entry) => `${formatInt(entry.written)} of ${formatInt(entry.count)} at ${entry.snapshot.label}`).join(", ")}. The counts and the imports are the true numbers.`
                   : ""}
                 {anyCapped
-                  ? ` This export does not state the true numbers. The counts come from the ranking, and the detector writes at most ${CANDIDATE_CAP} findings per rule and snapshot, the largest first, so a count of ${CANDIDATE_CAP} means at least ${CANDIDATE_CAP}.`
+                  ? ` This export does not state the true numbers. The counts come from the ranking, and the detector writes only a limited number of findings per rule and snapshot (its cap), the largest first, so a count at the cap is a lower bound.`
                   : ""}
               </p>
             ) : null}

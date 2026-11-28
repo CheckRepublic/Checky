@@ -62,10 +62,23 @@ _TS_REGEX = re.compile(
 )
 _REGEX_PREFIX = (
     set(_OPERATORS + _LANGUAGE_OPERATORS["typescript"]) - {"++", "--", "?."}
-    | set("( [ { } , ; : ? = ! ~ + - * / % & | ^ < >".split())
+    | set("( [ { , ; : ? = ! ~ + - * / % & | ^ < >".split())
 )
 _REGEX_PREFIX_WORDS = set("return throw case yield await delete void typeof new in of instanceof else do default".split())
 _CONTROL_HEADS = {"if", "while", "for", "with"}
+_BLOCK_AFTER_WORDS = {"else", "do", "try", "finally"}
+
+
+def _brace_is_block(previous: str, braces: list[bool]) -> bool:
+    """True when a "{" after ``previous`` opens a block of statements, not an object literal or a JSX
+    expression. After the braceIsBlock rule of the acorn tokenizer (docs/adr/0246)."""
+    if previous in ("", ")", ";", "}", "=>") or previous in _BLOCK_AFTER_WORDS:
+        return True
+    if previous in ("{", ":"):
+        return bool(braces) and braces[-1]  # a label or a case inside a block; a property value inside an object
+    if previous in _REGEX_PREFIX or previous in _REGEX_PREFIX_WORDS:
+        return False  # "= {", "({", "return {": an object literal
+    return True  # a name: the body of a class, an interface, an enum, a namespace
 _MEMBER_ACCESS = {".", "?."}
 _TOKEN = {}
 for _language, _imports in _IMPORT.items():
@@ -88,8 +101,9 @@ def _typescript_tokens(text: str) -> Iterator[tuple[str, str]]:
     """Keep regex literals whole at expression and statement starts."""
     position = 0
     previous = before_previous = ""
-    after_control = False
+    after_control = closed_block = False
     parentheses: list[bool] = []
+    braces: list[bool] = []  # True: the "{" opened a block of statements
     while match := _TOKEN["typescript"].search(text, position):
         skipped, word = match.groups("")
         position = match.end()
@@ -98,9 +112,15 @@ def _typescript_tokens(text: str) -> Iterator[tuple[str, str]]:
             continue
         if word in {"/", "/="}:
             after_keyword = previous in _REGEX_PREFIX_WORDS and before_previous not in _MEMBER_ACCESS
-            if after_control or not previous or previous in _REGEX_PREFIX or after_keyword:
+            # after "}" a regex can start only when the "}" closed a block: "{a:1} / 2 / 3" divides
+            allowed = closed_block if previous == "}" else (
+                after_control or not previous or previous in _REGEX_PREFIX or after_keyword)
+            if allowed:
                 if literal := _TS_REGEX.match(text, match.start()):
                     word, position = literal.group(), literal.end()
+        if word == "{":
+            braces.append(_brace_is_block(previous, braces))
+        closed_block = word == "}" and (braces.pop() if braces else True)  # code that does not balance: a block
         if word == "(":
             parentheses.append(previous in _CONTROL_HEADS and before_previous not in _MEMBER_ACCESS)
         after_control = word == ")" and bool(parentheses) and parentheses.pop()
@@ -231,7 +251,7 @@ def common_runs(files: list[File], size: int) -> list[Run]:
 
 class DetectorDuplicates(Thinker):
     id = "detector.duplicates"
-    version = "1.2.1"
+    version = "1.2.2"  # 1.2.2: a "/" after the "}" of an object divides (docs/adr/0246)
     type = "deterministic"
     level = 2
     stage = 2
