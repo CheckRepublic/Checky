@@ -9,7 +9,7 @@ from checky.thinkers.detector_untested import DetectorUntested
 from checky.thinkers.import_scan import ImportScan
 from checky.thinkers.signal_ai_marker import SignalAiMarker
 from checky.thinkers.test_map import TestMap
-from tests.thinkers.test_api_surface import FixtureSpec
+from tests.thinkers.test_api_surface_routes import FixtureSpec
 from tests.thinkers.test_detector_untested import HotspotMetrics
 from tests.thinkers.test_signal_ai_marker import FixtureCommits
 from tests.thinkers.test_test_map import FixtureGraph, FixtureSnapshots, FixtureSymbols, run
