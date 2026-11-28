@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. Refined by 0312 (the texts call the number of a file functions plus decision points).
 
 ## Date
 

@@ -62,7 +62,11 @@ def test_percentile_name_only_and_function_evidence(shop_config, board, tmp_path
         assert measures["churn_12m"] == 2
         assert measures["complexity"] > 1
         symbols, = board.notes("code.symbols", frames=[frame.key])
-        _, discount = board.attachment(symbols)["files"][INVOICE]["functions"]
+        info = board.attachment(symbols)["files"][INVOICE]
+        _, discount = info["functions"]
+        # the size of the file as the hotspot states it, next to the keys that other code reads
+        assert (measures["non_blank_lines"], measures["functions"], measures["highest_function_complexity"]) == (
+            info["loc"], 2, discount["complexity"])
         assert finding.payload["locations"] == [{"path": INVOICE, "start": discount["start"], "end": discount["end"],
                                                  "role": "most complex function"}]
         links = board.outgoing(finding.id, "evidence")
@@ -87,6 +91,9 @@ def test_percentile_includes_ties_and_cap_keeps_highest(shop_config, board):
         assert {n.finding_key for n in notes} == {f"untested_hotspot:{p}" for p in (INVOICE, TAX)}
         finding = next(n for n in notes if n.payload["files"] == [TAX])
         assert finding.payload["locations"] == [{"path": TAX, "start": 1, "end": 8, "role": ""}]
+        # a file without a function has no most complex one
+        assert finding.payload["measures"]["functions"] == 0
+        assert "highest_function_complexity" not in finding.payload["measures"]
         relation, = [r for r in board.outgoing(finding.id, "evidence") if board.get(r.dst).kind == "code.span"]
         span = board.get(relation.dst)
         assert span.locator["commit"] == frame.commit
@@ -124,8 +131,9 @@ def test_a_hotspot_with_an_endpoint_that_a_test_calls_is_not_reported(shop_confi
     # A file without endpoints names the one check that applies, and has no measure about endpoints.
     assert findings[INVOICE].summary == ("Hotspot without a direct test reference: InvoiceService.java; "
                                          "no test file imports it.")
-    assert sorted(findings[INVOICE].payload["measures"]) == ["churn_12m", "complexity", "hotspot",
-                                                             "referenced_by_name"]
+    assert sorted(findings[INVOICE].payload["measures"]) == [
+        "churn_12m", "complexity", "functions", "highest_function_complexity", "hotspot", "non_blank_lines",
+        "referenced_by_name"]
 
     # At head one test calls one of the three endpoints. That is a reference, like one import.
     findings = {n.payload["files"][0] for n in board.notes("finding.candidate", frames=[head.key])}

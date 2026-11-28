@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Refined by 0190 and 0274.
+Accepted. Refined by 0190, 0274 and 0312 (what the title and the summary of a hotspot say).
 
 ## Date
 

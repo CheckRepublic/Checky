@@ -1,12 +1,16 @@
-"""metric.change: complexity and churn per file and per module at one snapshot.
+"""metric.change: functions plus decision points, and churn, per file and per module at one snapshot.
 
 Per file, as tables over the production files: complexity and loc as parse.treesitter counts
 them, churn_12m (commits in the 365 days before the snapshot) and hotspot. A file that did not
 change in that time has churn 0.
 
+The metrics ``file.complexity`` and ``module.complexity`` keep their names. What they count is the
+functions of a file plus its decision points, and every text says so: the number follows the lines
+of the file and has no effect of its own at equal size (docs/adr/0312).
+
 hotspot = percentile of churn_12m times percentile of complexity, 0..1. The percentile of a
 value is the share of the other production files with a smaller value (``_stats``), so a file
-without a commit has hotspot 0, however complex it is.
+without a commit has hotspot 0, however many functions and decision points it has.
 
 Per module: complexity (sum over its production files) and churn_12m (commits that touched a
 production file of the module, also at an earlier path of the file, each commit once).
@@ -23,7 +27,7 @@ from checky.thinkers._stats import percentile_ranks
 
 class MetricChange(Thinker):
     id = "metric.change"
-    version = "1.0.1"  # 1.0.1: the text of the module churn says that it follows a renamed file
+    version = "1.1.0"  # 1.1.0: the texts say functions plus decision points (docs/adr/0312). 1.0.1: the module churn follows a renamed file
     type = "deterministic"
     level = 2
     stage = 2
@@ -58,12 +62,11 @@ class MetricChange(Thinker):
                      sources=[churn_note, symbols_note])
 
         tables = (
-            ("file.complexity", complexity, "decision points",
-             "its complexity (functions plus decision points)"),
+            ("file.complexity", complexity, "functions plus decision points", "its functions plus decision points"),
             ("file.loc", loc, "lines", "its lines of code without blank lines"),
             ("file.churn_12m", churn, "commits", "the commits that changed it in the twelve months before"),
-            ("file.hotspot", hotspot, "",
-             "its hotspot value, the percentile of its churn times the percentile of its complexity"),
+            ("file.hotspot", hotspot, "", "its hotspot value, the percentile of its churn times the percentile of "
+                                          "its functions plus decision points"),
         )
         for metric, rows, unit, what in tables:
             top = min(rows, key=lambda p, rows=rows: (-rows[p], p)) if rows else None
@@ -79,8 +82,8 @@ class MetricChange(Thinker):
         module_churn = history.get("modules", {})
         for module in sorted(by_module):
             emit("module.complexity", "module", by_module[module],
-                 f"At {label}, the production files of the module {module} have a summed complexity of "
-                 f"{by_module[module]}.", module, "decision points")
+                 f"At {label}, the functions plus decision points of the production files of the module {module} "
+                 f"sum to {by_module[module]}.", module, "functions plus decision points")
             commits = module_churn.get(module, {}).get("commits_12m", 0)
             emit("module.churn_12m", "module", commits,
                  f"At {label}, {commits} commits of the twelve months before touched the production files of the "

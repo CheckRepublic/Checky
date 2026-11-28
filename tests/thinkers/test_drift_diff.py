@@ -30,6 +30,7 @@ from checky.thinkers.feed_docs import FeedDocs
 from checky.thinkers.feed_git import FeedGit
 from checky.thinkers.parse_treesitter import ParseTreesitter
 from checky.thinkers.resolve_imports import ResolveImports
+from checky.views import check_text
 from fixtures.build_fixture import JAVA, fixture_config_dict
 from tests.conftest import run_pipeline
 
@@ -422,6 +423,22 @@ def test_metric_deltas_relative_to_the_repo():
     assert items["Instability of a rose from 0.2 to 0.5"]["magnitude"] == pytest.approx(0.3 * 200 / 400)
     strict = metric_items(old, new, {**T, "drift_module_metric_min_relative": 5}, "")
     assert [i["title"] for i in strict] == ["Module cycles fell from 2 to 1", "Lines of code rose from 100 to 150"]
+
+
+def test_a_change_of_module_complexity_is_named_for_what_it_counts():
+    """The metric keeps its name. The text says functions plus decision points, and a text about the item that
+    names the measure that way is bound to it (docs/adr/0312)."""
+    names = {"a": 100, "b": 100}
+    old = with_metrics(side(names, {}), {}, {("module.complexity", "a"): 10, ("module.complexity", "b"): 30})
+    new = with_metrics(side(names, {}), {}, {("module.complexity", "a"): 30, ("module.complexity", "b"): 30})
+    (item,) = metric_items(old, new, T, "Between x and y")
+    assert item["title"] == "Functions plus decision points of a rose from 10 to 30"
+    assert item["summary"] == ("Between x and y functions plus decision points of a rose from 10 to 30 (+200%), from "
+                               "25.0% to 50.0% of the total of all modules.")
+    note = Note(kind="drift.item", summary=item["summary"], subject=[subject("module", "a")], valid_from="x",
+                payload={"type": "metric_delta", "title": item["title"], "measures": item["measures"]})
+    assert check_text("The functions plus decision points of a rose from 10 to 30.", [note]) is None
+    assert check_text("The lines of code of a rose from 10 to 30.", [note]) is not None
 
 
 @pytest.mark.parametrize("after", [0, 1])

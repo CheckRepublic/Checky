@@ -70,7 +70,8 @@ than 50, so the export keeps every link. Two more payload fields are data for tw
 `landed` has one entry per module at the newer snapshot (lines of code, merged changes of the span, and the
 candidate types `rule-break` and `structure` that name the module and did not get better), and `files` has
 the 300 files with the highest hotspot value plus every file of a ranked hotspot finding (commits of twelve
-months, complexity, hotspot rank, touched by a change of the span). No sentence is built from them.
+months, functions plus decision points under the key `complexity`, hotspot rank, touched by a change of the
+span). No sentence is built from them.
 `briefing.today` does not send them to its model, and their numbers are not numbers its text may state.
 
 `verdict.balance` is a pair thinker without a model too (`docs/adr/0272`). It answers "is the project better

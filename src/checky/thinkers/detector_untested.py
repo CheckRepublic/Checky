@@ -13,13 +13,16 @@ file of the snapshot (the tests may send requests in a form it does not read) or
 the paths. A finding has no measure for the test files that import it or for the endpoints a test
 calls: both are zero in every finding. A file without endpoints, and every file of a snapshot without an
 API surface, names the import only.
+The measures repeat the numbers of the hotspot: the commits of twelve months, the size of the file as
+``_hotspots.size_measures`` states it, and ``complexity``, which counts functions plus decision points
+(docs/adr/0312).
 """
 
 from pathlib import PurePosixPath
 
 from checky.board.model import Note, subject
 from checky.runner.manifest import RunContext, Thinker, needs
-from checky.thinkers._hotspots import top_hotspot_paths
+from checky.thinkers._hotspots import size_measures, top_hotspot_paths
 
 
 def _symbols(ctx: RunContext) -> Note | None:
@@ -58,7 +61,7 @@ def _locations(ctx, path, functions):
 
 class DetectorUntested(Thinker):
     id = "detector.untested"
-    version = "1.3.0"
+    version = "1.4.0"  # 1.4.0: the measures carry lines, functions and the most complex function (docs/adr/0312)
     level = 2
     stage = 4
     consumes = needs("code.test_map", "metric.value")
@@ -105,6 +108,7 @@ class DetectorUntested(Thinker):
                 subjects.append(subject("module", module))
             title = f"Hotspot without a direct test reference: {PurePosixPath(path).name}"
             measures = {"hotspot": rows[path], "churn_12m": churn_rows.get(path),
+                        **size_measures(files.get(path, {})),
                         "complexity": complexity_rows.get(path),
                         "referenced_by_name": bool(tests.get("by_name", {}).get(path))}
             if path in endpoints:

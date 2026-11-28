@@ -1,11 +1,15 @@
 """detector.change: hotspots, hidden coupling and knowledge islands of one snapshot.
 
 - hotspot: a production file whose hotspot value is at or above ``hotspot_percentile`` of the
-  table (the same cut as detector.untested, see ``_hotspots``) and above 0. The locations are its
-  three most complex functions. A file the parser could only read with syntax errors is marked
-  (``measures.syntax_errors``), because its complexity is then an estimate. The commits include those
-  at the earlier paths of a renamed file (history.churn, docs/adr/0274). When there are such commits in
-  the twelve months, the summary says how many, because ``git log`` of the current path does not show them.
+  table (the same cut as detector.untested, see ``_hotspots``) and above 0. The title says what was
+  measured: the commits of twelve months, the non-blank lines, the functions and the complexity of the
+  most complex function. The summary adds the second factor of the hotspot value by its name, functions
+  plus decision points (``measures.complexity``), and the two percentiles. The locations are its three
+  most complex functions. A file the parser could only read with syntax errors is marked
+  (``measures.syntax_errors``), because its functions and decision points are then an estimate.
+  See docs/adr/0312. The commits include those at the earlier paths of a renamed file (history.churn,
+  docs/adr/0274). When there are such commits in the twelve months, the summary says how many, because
+  ``git log`` of the current path does not show them.
 - hidden_coupling: two production files that changed together in at least the share
   ``cochange_min_share`` of the commits of the less often changed one, with no reference between
   them in either direction and in different folders. Both files must be in the dependency graph,
@@ -27,7 +31,7 @@ from checky.board.model import Note
 from checky.runner.manifest import RunContext, Thinker, needs
 from checky.thinkers._findings import HEAD_LINES, Draft, location, short, write
 from checky.thinkers._graphs import GraphView
-from checky.thinkers._hotspots import top_hotspot_paths
+from checky.thinkers._hotspots import size_measures, size_text, top_hotspot_paths
 from checky.thinkers._stats import Metrics, count, percentile_ranks
 
 THRESHOLDS = ("hotspot_percentile", "cochange_min_share", "knowledge_island_top_share",
@@ -48,7 +52,7 @@ def _pair_names(a: str, b: str) -> tuple[str, str]:
 
 class DetectorChange(Thinker):
     id = "detector.change"
-    version = "1.5.0"  # 1.5: commits at an earlier path are named, and an island follows a rename
+    version = "1.6.0"  # 1.6: a hotspot names lines, functions and the most complex function (docs/adr/0312). 1.5: commits at an earlier path are named, and an island follows a rename
     type = "deterministic"
     level = 2
     stage = 2
@@ -95,26 +99,31 @@ class DetectorChange(Thinker):
         if hot:
             churn_rank, complexity_rank = percentile_ranks(commits), percentile_ranks(complexity)
         for path in hot:
-            title = (f"Hotspot {short(path)}: {count(commits[path], 'commit')} in twelve months, "
-                     f"complexity {complexity[path]}")
+            # ``complexity`` keeps its name as a key, because other code reads it. The texts call it what it
+            # counts, functions plus decision points, and the title shows the size a developer can check
+            size = size_measures(functions.get(path, {}))
+            title = f"Hotspot {short(path)}: {count(commits[path], 'commit')} in twelve months"
+            if size:
+                title += f", {size_text(size)}"
             payload = {
                 "category": "change_risk", "title": title,
-                "measures": {"commits_12m": commits[path], "complexity": complexity[path],
+                "measures": {"commits_12m": commits[path], **size, "complexity": complexity[path],
                              "churn_percentile": churn_rank[path], "complexity_percentile": complexity_rank[path],
                              "hotspot": hotspot[path]},
                 "locations": places(path, 3), "modules": module_of(path), "files": [path],
             }
             churn_percentile = min(999, int(churn_rank[path] * 1000)) / 10
             complexity_percentile = min(999, int(complexity_rank[path] * 1000)) / 10
-            summary = (f"{title}, with churn at percentile {churn_percentile:.1f} and complexity at percentile "
-                       f"{complexity_percentile:.1f} among production files")
+            summary = (f"{title}, with churn at percentile {churn_percentile:.1f} and functions plus decision points "
+                       f"({complexity[path]}) at percentile {complexity_percentile:.1f} among production files")
             earlier = history.get(path, {}).get("commits_12m_earlier")
             if earlier:  # git log of the current path alone shows fewer commits
                 payload["measures"]["commits_12m_earlier"] = earlier
                 summary += f"; {earlier} of the commits were made at an earlier path of the file (renames are followed)"
             if path in broken:  # the parser recovered from an error: functions and decision points can be off
                 payload["measures"]["syntax_errors"] = True
-                summary += "; the parser reported syntax errors in this file, so its complexity is an estimate"
+                summary += ("; the parser reported syntax errors in this file, so its functions and decision "
+                            "points are an estimate")
             summary += "."
             evidence = [(metrics.tables[m], path) for m in ("file.hotspot", "file.churn_12m", "file.complexity")]
             evidence.append((churn, path))

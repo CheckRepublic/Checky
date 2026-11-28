@@ -69,8 +69,9 @@ const placeIn = (points: readonly HotspotPoint[], value: (point: HotspotPoint) =
   points.filter((point) => value(point) > own).length + 1;
 
 /**
- * The hotspot among all hotspots of its snapshot: commits in twelve months against complexity, the two
- * values the detector multiplies. Every dot is a real candidate of the export.
+ * The hotspot among all hotspots of its snapshot: commits in twelve months against functions plus decision
+ * points (the field "complexity"), the two values the detector multiplies. Every dot is a real candidate of
+ * the export.
  */
 export function HotspotChart({ points, ownId, total }: { points: readonly HotspotPoint[]; ownId: string; total: number }) {
   const own = points.find((point) => point.id === ownId);
@@ -84,10 +85,10 @@ export function HotspotChart({ points, ownId, total }: { points: readonly Hotspo
   const y = (value: number) => MARGIN.top + PLOT.height - (value / yMax) * PLOT.height;
 
   const changed = placeIn(points, (point) => point.commits, own.commits);
-  const complex = placeIn(points, (point) => point.complexity, own.complexity);
+  const sized = placeIn(points, (point) => point.complexity, own.complexity);
   // An earlier snapshot keeps the values of only its first findings in the export. The others cannot be drawn.
   const group = total > points.length ? `${points.length} hotspots of this snapshot whose values are in the export (${total} in all)` : `${points.length} hotspots of this snapshot`;
-  const takeaway = `${own.name} has ${formatNumber(own.commits)} commits in twelve months and a complexity of ${formatNumber(own.complexity)}. Of the ${group} it is the ${ordinal(changed)} most changed and the ${ordinal(complex)} most complex.`;
+  const takeaway = `${own.name} has ${formatNumber(own.commits)} commits in twelve months and ${formatNumber(own.complexity)} functions plus decision points. Of the ${group} it is the ${ordinal(changed)} by commits and the ${ordinal(sized)} by functions plus decision points.`;
 
   const ox = x(own.commits);
   const oy = y(own.complexity);
@@ -123,11 +124,11 @@ export function HotspotChart({ points, ownId, total }: { points: readonly Hotspo
             commits in the twelve months before the snapshot
           </text>
           <text transform={`translate(12 ${MARGIN.top + PLOT.height / 2}) rotate(-90)`} textAnchor="middle" className="fill-muted-foreground text-[11px]">
-            complexity
+            functions plus decision points
           </text>
           {others.map((point) => (
             <circle key={point.id} cx={x(point.commits)} cy={y(point.complexity)} r={DOT_RADIUS} className="fill-chart-5/50 stroke-chart-5">
-              <title>{`${point.name}: ${formatNumber(point.commits)} commits, complexity ${formatNumber(point.complexity)}`}</title>
+              <title>{`${point.name}: ${formatNumber(point.commits)} commits, ${formatNumber(point.complexity)} functions plus decision points`}</title>
             </circle>
           ))}
           {label.leader ? <line x1={ox} y1={oy} x2={label.anchorX} y2={label.anchorY} className="stroke-foreground" strokeWidth={1} /> : null}
@@ -138,7 +139,7 @@ export function HotspotChart({ points, ownId, total }: { points: readonly Hotspo
         </svg>
       </div>
       <figcaption className="max-w-[72ch] text-[13px] text-muted-foreground">
-        Each dot is one of the {group}. The larger dot with the name is this file, the {ordinal(changed)} most changed and the {ordinal(complex)} most complex of them.
+        Each dot is one of the {group}. The larger dot with the name is this file, the {ordinal(changed)} of them by commits and the {ordinal(sized)} by functions plus decision points.
       </figcaption>
     </figure>
   );

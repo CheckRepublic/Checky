@@ -104,8 +104,8 @@ class NewsFacts(Payload):
     only a module that is new in a cycle or that uses another module newly is named}.
     files: the 300 files with the highest hotspot value at the newer snapshot and every file of a ranked
     hotspot finding there, sorted by path: {"path", "module": name or null, "commits": commits in the twelve
-    months before, "complexity", "hotspot": rank of its ranked hotspot finding or null, "touched": true when
-    a merged change of the event span changed the file}.
+    months before, "complexity": its functions plus decision points, "hotspot": rank of its ranked hotspot
+    finding or null, "touched": true when a merged change of the event span changed the file}.
     """
 
     compare: str  # label of the comparison snapshot: prev | d30 | t0 | ...

@@ -11,7 +11,8 @@ import { comparisonPhrase, type Facts } from "@/lib/today";
 import { cn } from "@/lib/utils";
 
 // "Which files to be careful with": every file of the facts as a dot, by how often it changed and how
-// complex it is. The data is the field "files" of the news.facts note (src/checky/kinds/stage5.py).
+// large it is: its functions plus decision points, the field "complexity" (docs/adr/0312). The data is the
+// field "files" of the news.facts note (src/checky/kinds/stage5.py).
 // The axes and the zone come from the whole list, so a dot keeps its place when a module is chosen.
 
 interface ChartFile {
@@ -19,6 +20,7 @@ interface ChartFile {
   module: string;
   /** Commits in the last twelve months. */
   commits: number;
+  /** Functions plus decision points of the file. */
   complexity: number;
   /** Rank of the ranked hotspot finding of the file, or null. */
   hotspot: number | null;
@@ -40,7 +42,7 @@ function chartFiles(facts: Facts): ChartFile[] {
 const FEW_FILES = 3;
 /** The list holds the 300 files with the highest hotspot value, plus the files of ranked hotspots. */
 const MOST_ACTIVE = 300;
-/** The zone "Changes often and is complex" starts at this share of the files, on both axes. */
+/** The zone "Changes often and is large" starts at this share of the files, on both axes. */
 const ZONE_SHARE = 0.9;
 
 /** The value that the given share of the values does not exceed (nearest rank). */
@@ -179,7 +181,7 @@ function describe(file: ChartFile, since: string): string {
   return [
     file.path,
     `${formatInt(file.commits)} commits in the last twelve months`,
-    `complexity ${formatInt(file.complexity)}`,
+    `${formatInt(file.complexity)} functions plus decision points`,
     file.hotspot !== null ? `ranked hotspot, rank ${formatInt(file.hotspot)}` : "",
     file.touched ? `changed ${since}` : "",
   ]
@@ -268,8 +270,8 @@ export async function FileScatter({ repo, facts, module = "", span = 12 }: FileS
     >
       {/* The legend stands next to the chart when the panel is wide enough, whatever the screen. */}
       <div className="grid gap-x-8 gap-y-4 @3xl:grid-cols-[minmax(0,1fr)_240px]">
-        <figure className={cn("m-0 min-w-0 overflow-hidden pt-2 pr-3", few && "opacity-40")} aria-label="Files by commits in the last twelve months and complexity" data-checky-data={data}>
-          <p className="mb-2 text-xs text-muted-foreground">Complexity (square-root scale)</p>
+        <figure className={cn("m-0 min-w-0 overflow-hidden pt-2 pr-3", few && "opacity-40")} aria-label="Files by commits in the last twelve months and functions plus decision points" data-checky-data={data}>
+          <p className="mb-2 text-xs text-muted-foreground">Functions plus decision points (square-root scale)</p>
           <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2">
             <div className="relative min-w-7 text-right text-xs text-muted-foreground tabular-nums" style={{ height: HEIGHT }} aria-hidden="true">
               {rootTicks(scale.yEnd).map((tick) => (
@@ -296,7 +298,7 @@ export async function FileScatter({ repo, facts, module = "", span = 12 }: FileS
               <div className="absolute top-0 right-0 bg-warning-bg/70" style={{ left: percent(zoneLeft), bottom: percent(zoneBottom) }}>
                 {/* Above the dots, with a halo in the colour of the zone, so a hotspot in its corner does not cover the words and stays visible. A click still reaches the dot. */}
                 <p className="pointer-events-none relative z-20 px-1.5 py-1 text-[11px] leading-[14px] font-semibold text-warning [text-shadow:0_0_2px_var(--warning-bg),0_0_3px_var(--warning-bg),0_0_4px_var(--warning-bg)]">
-                  Changes often and is complex
+                  Changes often and is large
                 </p>
               </div>
 
@@ -369,7 +371,7 @@ export async function FileScatter({ repo, facts, module = "", span = 12 }: FileS
             <LegendRow mark={<span className="size-[10px] rounded-full bg-chart-1" />}>A ranked hotspot, named where there is room</LegendRow>
             <LegendRow mark={<span className={cn("size-[10px] rounded-full bg-chart-1", RING)} />}>A file that changed {since}</LegendRow>
             <LegendRow mark={<span className="size-3.5 rounded-sm bg-warning-bg" />}>
-              From {formatInt(scale.zoneX)} commits and a complexity of {formatInt(scale.zoneY)}. 9 of 10 files in the list are at or below each value.
+              From {formatInt(scale.zoneX)} commits and {formatInt(scale.zoneY)} functions plus decision points. 9 of 10 files in the list are at or below each value.
             </LegendRow>
           </ul>
           <div className="flex flex-col gap-2 border-t border-border pt-3 text-foreground">

@@ -22,9 +22,9 @@ Item types (see the DriftItem schema):
   item with both paths, not a removed and an added endpoint (``path_changes`` has the rule).
 
 A module metric counts when it changed by ``drift_module_metric_min_relative``. A repo grows over
-time, so a count (lines, complexity) must also have moved that much against the repo: as the
-module's share of the total of all modules, and fan-in and fan-out as a share of the other
-modules. A module that grew as fast as the repo shows no drift. Instability is a ratio and is
+time, so a count (lines, functions plus decision points) must also have moved that much against the
+repo: as the module's share of the total of all modules, and fan-in and fan-out as a share of the
+other modules. A module that grew as fast as the repo shows no drift. Instability is a ratio and is
 compared when defined at both snapshots.
 
 direction is read from the measurement alone: a new cycle is worse, a removed one better, a
@@ -67,7 +67,7 @@ LABELS = {
     "repo.file_cycle_count": "File cycles", "repo.resolution_rate": "Resolution rate", "repo.files": "Files",
     "repo.loc": "Lines of code", "module.fan_in": "Fan-in", "module.fan_out": "Fan-out",
     "module.instability": "Instability", "module.loc": "Lines of code", "module.files": "Files",
-    "module.complexity": "Complexity", "module.churn_12m": "Commits in twelve months",
+    "module.complexity": "Functions plus decision points", "module.churn_12m": "Commits in twelve months",
 }
 RISING_IS_WORSE = ("repo.cycle_count", "repo.file_cycle_count", "module.fan_out")
 # Not compared as a metric: repo.modules is written from the graphs with the module names. module.in_cycle
@@ -601,7 +601,7 @@ def api_items(ctx: RunContext, old: Side, new: Side, between: str) -> list[Item]
 
 class DriftDiff(Thinker):
     id = "drift.diff"
-    version = "1.4.0"
+    version = "1.5.0"  # 1.5.0: module.complexity is named functions plus decision points (docs/adr/0312)
     type = "deterministic"
     level = 2
     stage = 3
