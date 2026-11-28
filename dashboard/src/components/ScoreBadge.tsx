@@ -26,6 +26,27 @@ export function ScoreBadge({ score, align = "end", className }: ScoreBadgeProps)
   );
 }
 
+/**
+ * The score as a rating card ("Checky Score"), for the head of a finding page and the finding cards: the name, the number large, and the band word
+ * in a dark band at the foot, like the rating squares on comparison sites. Lists keep ScoreBadge.
+ */
+export function ScoreCard({ score, size = "md", className }: { score: number; size?: "sm" | "md"; className?: string }) {
+  const band = scoreBand(score);
+  const sm = size === "sm";
+  return (
+    <span
+      className={cn("flex shrink-0 flex-col overflow-hidden rounded-lg border-2 border-foreground bg-card text-center text-foreground", sm ? "w-20" : "w-28", className)}
+      role="img"
+      aria-label={`Checky Score ${formatScore(score)}${band ? `, ${band.label}` : ""}`}
+    >
+      <span className={cn("leading-none font-extrabold tracking-wide uppercase italic", sm ? "pt-1 text-[10px]" : "pt-1.5 text-[13px]")}>Checky</span>
+      <span className={cn("leading-tight", sm ? "text-[11px]" : "text-sm")}>Score</span>
+      <span className={cn("py-1 leading-none font-extrabold tabular-nums", sm ? "text-[22px]" : "text-[34px]")}>{formatScore(score)}</span>
+      {band ? <span className={cn("bg-foreground font-bold whitespace-nowrap text-background", sm ? "py-0.5 text-[11px]" : "py-1 text-sm")}>{band.label}</span> : null}
+    </span>
+  );
+}
+
 interface RankNumeralProps {
   rank: number | string;
   size?: "sm" | "md";

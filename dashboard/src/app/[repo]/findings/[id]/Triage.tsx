@@ -36,7 +36,7 @@ export async function Triage({ repo, finding, github }: { repo: string; finding:
 
   if (dismissal) {
     return (
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex max-w-60 flex-col items-stretch gap-2">
         {issueLinks}
         <Chip tone="neutral" title={dismissal.reason || undefined}>
           dismissed {DATE.format(new Date(dismissal.at))}
@@ -44,7 +44,7 @@ export async function Triage({ repo, finding, github }: { repo: string; finding:
         </Chip>
         {admin ? (
           <form action={restoreFinding.bind(null, repo, finding.id)}>
-            <Button type="submit" variant="ghost" size="sm">
+            <Button type="submit" variant="ghost" size="sm" className="w-full">
               Restore
             </Button>
           </form>
@@ -58,7 +58,7 @@ export async function Triage({ repo, finding, github }: { repo: string; finding:
   const findingUrl = `${proto}://${host}${findingHref(repo, finding.id)}`;
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex max-w-60 flex-col items-stretch gap-2">
       {issueLinks}
       {admin && github && open.length === 0 ? (
         <Button asChild size="sm">

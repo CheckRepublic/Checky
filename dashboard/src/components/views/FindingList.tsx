@@ -4,7 +4,7 @@ import { AppLink } from "@/components/AppLink";
 import { Chip } from "@/components/Chip";
 import { NoteLink } from "@/components/NoteLink";
 import { LabelChip, RESULT_LINK, ResultAction } from "@/components/ResultCard";
-import { RankNumeral, ScoreBadge } from "@/components/ScoreBadge";
+import { RankNumeral, ScoreBadge, ScoreCard } from "@/components/ScoreBadge";
 import { getManifest } from "@/lib/board";
 import { FACTORS, getFindingsById, type Finding } from "@/lib/findings";
 import { findingHref, mapHref, moduleHref } from "@/lib/links";
@@ -202,7 +202,7 @@ function Row({ repo, finding, showFiles, snapshot, layout, label, triaged }: { r
         ) : (
           // The factors are in the hover text only; bars repeated on every row are too small to read.
           <span title={scoreTitle(finding)}>
-            <ScoreBadge score={finding.score} />
+            {cards ? <ScoreCard score={finding.score} size="sm" /> : <ScoreBadge score={finding.score} />}
           </span>
         )}
       </div>
