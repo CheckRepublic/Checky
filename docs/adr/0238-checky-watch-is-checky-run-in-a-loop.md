@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Extends 0009.
+Accepted. Extends 0009. Refined by 0290 (a question does not wait for a round).
 
 ## Date
 

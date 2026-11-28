@@ -9,7 +9,7 @@ import { after, before, test } from "node:test";
 import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
-import { limitAsk } from "../src/lib/askThrottle.ts";
+import { isBusy, limitAsk } from "../src/lib/askThrottle.ts";
 
 const dashboard = fileURLToPath(new URL("..", import.meta.url));
 const answer = "n_regression_answer";
@@ -181,7 +181,7 @@ test("bar facets use one signed scale", async () => {
   assert.match(html, /left:20\.00%;width:80\.00%/);
 });
 
-test("each repository admits one command, with a configurable interval between starts", async (t) => {
+test("each repository admits four commands at once, with an interval between starts only when one is set", async (t) => {
   let now = 0;
   t.mock.method(performance, "now", () => now);
   const previous = process.env.CHECKY_ASK_MIN_INTERVAL_MS;
@@ -196,25 +196,29 @@ test("each repository admits one command, with a configurable interval between s
     spawned.push(repo);
     return Promise.resolve({ repo });
   };
-  const held = Promise.withResolvers();
-  const first = limitAsk("sample", async () => {
+  // four jury members ask at the same moment: all four start, the fifth is refused
+  const held = [1, 2, 3, 4].map(() => Promise.withResolvers());
+  const running = held.map((gate) => limitAsk("sample", async () => {
     await start("sample");
-    return held.promise;
-  });
-  assert.match(await limitAsk("sample", () => start("sample")), /Another question is being answered/);
+    return gate.promise;
+  }));
+  assert.equal(isBusy("sample"), true);
+  assert.match(await limitAsk("sample", () => start("sample")), /4 questions are being answered/);
   assert.deepEqual(await limitAsk("sample-b", () => start("sample-b")), { repo: "sample-b" });
-  held.resolve({ repo: "sample" });
-  await first;
-  now = 2999;
-  assert.match(await limitAsk("sample", () => start("sample")), /before asking again/);
-  now = 3000;
-  assert.deepEqual(await limitAsk("sample", () => start("sample")), { repo: "sample" });
+  held[0].resolve({ repo: "sample" });
+  await running[0];
+  assert.equal(isBusy("sample"), false);
+  assert.deepEqual(await limitAsk("sample", () => start("sample")), { repo: "sample" });  // a free place, no interval
+  for (const gate of held.slice(1)) gate.resolve({ repo: "sample" });
+  await Promise.all(running);
   process.env.CHECKY_ASK_MIN_INTERVAL_MS = "20";
-  now = 3020;
+  now = 10;
+  assert.match(await limitAsk("sample", () => start("sample")), /before asking again/);
+  now = 20;
   await assert.rejects(limitAsk("sample", async () => { throw new Error("command failed"); }), /command failed/);
-  now = 3040;
+  now = 40;
   assert.deepEqual(await limitAsk("sample", () => start("sample")), { repo: "sample" });
-  assert.deepEqual(spawned, ["sample", "sample-b", "sample", "sample"]);
+  assert.deepEqual(spawned, ["sample", "sample", "sample", "sample", "sample-b", "sample", "sample"]);
 });
 
 test("a literal query id links to its replaced note even when the table is empty", async () => {

@@ -209,7 +209,8 @@ def now_iso() -> str:
 class Runner:
     def __init__(self, repo: RepoConfig, board: Board, *, gateway: ModelGateway | None = None,
                  thinkers: list[Thinker] | None = None, max_stage: int = 5, only: set[str] | None = None,
-                 log: Callable[[str], None] = print, use_recorded_frames: bool = False):
+                 log: Callable[[str], None] = print, use_recorded_frames: bool = False,
+                 settings: dict[str, Any] | None = None):
         self.repo, self.board, self.log = repo, board, log
         self.git = GitRepo(repo.repo_path(), check=not use_recorded_frames)
         self.gateway = gateway or build_gateway()
@@ -223,7 +224,7 @@ class Runner:
         self.use_recorded_frames = use_recorded_frames
         self.frames = ([Frame.from_json(f) for f in board.get_meta("frames")]
                        if use_recorded_frames else resolve_frames(repo, self.git))
-        self.settings: dict[str, Any] = {"ranking": load_ranking(repo)}
+        self.settings: dict[str, Any] = {"ranking": load_ranking(repo), **(settings or {})}
         self.report: list[dict[str, Any]] = []
         self.changed = False  # a run was executed, selected again or retired: the export is out of date
 
