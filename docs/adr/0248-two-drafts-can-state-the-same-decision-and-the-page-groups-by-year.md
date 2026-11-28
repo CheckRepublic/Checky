@@ -1,0 +1,31 @@
+# 0248. Two drafts can state the same decision, the page groups by year, and a rejection can say "not architecture"
+
+## Status
+Accepted. Refines 0121, 0234 and 0235.
+
+## Date
+2026-11-28
+
+## Context
+With occasions over the whole history a repository has dozens of drafts, later hundreds. `relate.adr` asked 30 pairs. The same choice can come from a step and from a batch, with other first changes and so with two ids. The page showed one time line. And nothing recorded how often the sorting of changes was wrong.
+
+## Decision
+- `relate.adr` asks up to `relate_max_pairs` pairs, by default 200. Pairs that share more come first as before. Of two pairs that share as much, the one dated within 120 days comes first. So the limit keeps the pairs within the same module and period.
+- The choice `same_decision` is offered whenever one of the two is a draft, not only for a draft next to a written record. It is still written as `relates_to` with the selector "same decision".
+- The page folds a draft with such a relation into the older decision: it is listed under "restates another decision" and counts nowhere else. Nothing is deleted on the board.
+- The page groups decisions by year, the newest year first. In a year the documented, confirmed and reasoned decisions come first, and the guesses are a fold.
+- A panel "What was checked" reads `adr.coverage`: changes checked, architecture decisions and the changes behind them, feature decisions, changes without a decision, changes still waiting, steps read, and per year how much is read.
+- A decision shows its kind, the sentence why, and "unsure" where no change of the module graph was measured.
+- A rejection can carry a ground: `checky review ... --verdict rejected --ground not_architecture`, the button "Not architecture" in the form. The review log keeps it, and `adr.coverage` counts these rejections.
+
+## Consequences
+- Measured on Artemis with 24 drafts: 176 pairs asked, 45 relations, 0.006 USD, 32 seconds. No pair was called the same decision.
+- A pair answered "unrelated" is still asked again when the thinker runs (0121). With 200 pairs that is 0.006 USD per run.
+- A duplicate is found only when its pair is among the pairs asked. With several hundred drafts the limit may cut such a pair.
+- Every card of a year is rendered on the server, so a page with several hundred decisions is long.
+
+## Alternatives rejected
+- Merge duplicates in `adr.retro` by title words: no model, and two titles for one choice share few words.
+- Drop the newer draft from the board: a wrong answer of the decision model would delete a paid draft.
+- Group by module: a decision names several modules and would stand in several groups.
+- A verdict of its own for "not architecture": every reader of verdicts would need the new value. A ground is one optional field.

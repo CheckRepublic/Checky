@@ -16,7 +16,7 @@ import { VerdictCell } from "@/components/VerdictCell";
 import { ReviewForm } from "@/components/ReviewForm";
 import { AdrTimeline } from "@/components/views/AdrTimeline";
 import { getManifest, getNoteIndex, getNotes } from "@/lib/board";
-import { CANDIDATE_CAP, loadDecisions, loadRejected, loadRules, ruleTotals, type RuleInfo } from "@/lib/decisions";
+import { CANDIDATE_CAP, loadCoverage, loadDecisions, loadRejected, loadRules, ruleTotals, type RuleInfo } from "@/lib/decisions";
 import { driftItems, driftVerdicts, listPairs, type DriftItem, type PairInfo, type Verdict } from "@/lib/drift";
 import { formatDate, formatInt, githubUrl, headSnapshot } from "@/lib/format";
 import { findingsHref } from "@/lib/links";
@@ -72,9 +72,10 @@ function movement(first: SnapshotCount, last: SnapshotCount): string {
 
 export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
   const { repo } = await props.params;
-  const [manifest, { decisions }, rejected, rules, pairs, verdicts, index, changepoints] = await Promise.all([
+  const [manifest, { decisions: every }, coverage, rejected, rules, pairs, verdicts, index, changepoints] = await Promise.all([
     getManifest(repo),
     loadDecisions(repo),
+    loadCoverage(repo),
     loadRejected(repo),
     loadRules(repo),
     listPairs(repo),
@@ -83,6 +84,10 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
     getNotes(repo, "drift.changepoint"),
   ]);
   const name = manifest?.display_name ?? repo;
+  // A draft that restates another decision (the same choice came from two occasions, or the team wrote it
+  // down) is folded into that one: it is listed at the end and counts nowhere else.
+  const restated = every.filter((decision) => decision.restates !== null);
+  const decisions = every.filter((decision) => decision.restates === null);
   const reviewer = canReview((await currentViewer())?.role);
 
   if (decisions.length === 0 && rules.length === 0 && rejected.length === 0) {
@@ -95,9 +100,12 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
             there is nothing to check the code against.
           </p>
           <p>
-            {changepoints.length === 0
-              ? "A draft of a decision is derived for a step of the history in which the module structure changed more than in the other steps, and for a change whose title reads like a decision. No draft was written for this repository."
-              : "A draft of a decision is derived for a step of the history in which the module structure changed more than in the other steps, and for a change whose title reads like a decision. The export holds such steps, but no draft for them."}
+            A draft of a decision is derived from the history: every change is sorted first, and a model reads the ones that may hold an architecture decision, in batches per quarter, and the steps between snapshots in which the module graph changed.{" "}
+            {coverage
+              ? `${formatInt(coverage.sorted)} of ${formatInt(coverage.changes)} changes are sorted, and no draft was written.`
+              : changepoints.length === 0
+                ? "No draft was written for this repository."
+                : "The export holds such steps, but no draft for them."}
           </p>
         </EmptyState>
       </div>
@@ -121,6 +129,12 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
   // A draft without a stated reason is a guess: it waits below for someone who knows the reason.
   const line = decisions.filter((decision) => decision.tier !== "guess").map((decision) => decision.note.id);
   const guesses = decisions.filter((decision) => decision.tier === "guess").map((decision) => decision.note.id);
+  // Grouped by year, newest first. In a year the reasoned and reviewed decisions come first, the guesses fold.
+  const shown = decisions.map((decision) => decision.note.id);
+  const years = [...new Set(decisions.map((decision) => decision.date.slice(0, 4) || "undated"))].sort().reverse();
+  const ofYear = (year: string, guess: boolean) =>
+    decisions.filter((decision) => (decision.date.slice(0, 4) || "undated") === year && (decision.tier === "guess") === guess).map((decision) => decision.note.id);
+  const titles = new Map(every.map((decision) => [decision.note.id, decision]));
   const github = manifest?.github;
   const snapshots = manifest?.snapshots ?? [];
   const head = headSnapshot(manifest);
@@ -366,21 +380,50 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
       label: drafts ? "Drafts" : "Timeline",
       count: formatInt(decisions.length),
       content: (
-        <Panel title={drafts ? "Drafts derived from the history" : "Timeline"} description="Oldest first">
-          {line.length > 0 ? (
-            <AdrTimeline repo={repo} notes={line} review={reviewer} linkable={guesses} />
-          ) : (
-            <p className="text-[15px] font-medium">No decision is documented, confirmed or backed by a stated reason yet.</p>
-          )}
-          {guesses.length > 0 ? (
-            <details className={fold} id="guesses">
-              <summary>
-                {plural(guesses.length, "guess", "guesses")}: drafts for which no pull request or issue states a reason
-              </summary>
+        <Panel title={drafts ? "Drafts derived from the history" : "Timeline"} description="By year, the newest first. In a year the oldest decision comes first.">
+          {line.length === 0 ? <p className="text-[15px] font-medium">No decision is documented, confirmed or backed by a stated reason yet.</p> : null}
+          {years.map((year) => {
+            const reasoned = ofYear(year, false);
+            const unreasoned = ofYear(year, true);
+            return (
+              <section key={year} id={`year-${year}`} className="flex flex-col gap-3 border-t border-border pt-3 first:border-t-0 first:pt-0">
+                <h3 className="m-0 text-sm font-semibold">
+                  {year}{" "}
+                  <span className="font-normal text-muted-foreground">
+                    {plural(reasoned.length, "decision", "decisions")} stated, confirmed or with a stated reason
+                    {unreasoned.length > 0 ? `, ${plural(unreasoned.length, "guess", "guesses")}` : ""}
+                  </span>
+                </h3>
+                {reasoned.length > 0 ? <AdrTimeline repo={repo} notes={reasoned} review={reviewer} linkable={shown} /> : null}
+                {unreasoned.length > 0 ? (
+                  <details className="[&>summary]:cursor-pointer [&>summary]:text-[13px] [&>summary]:font-medium">
+                    <summary>
+                      {plural(unreasoned.length, "guess", "guesses")} of {year}: drafts for which no pull request or issue states a reason
+                    </summary>
+                    <p className="my-2 max-w-[96ch] text-[13px] text-muted-foreground">
+                      The history shows that something changed, not why. A reviewer who knows the reason can confirm such a draft and add it.
+                    </p>
+                    <AdrTimeline repo={repo} notes={unreasoned} review={reviewer} linkable={shown} />
+                  </details>
+                ) : null}
+              </section>
+            );
+          })}
+          {restated.length > 0 ? (
+            <details className={fold} id="restated">
+              <summary>{plural(restated.length, "draft restates", "drafts restate")} another decision and {restated.length === 1 ? "is" : "are"} folded into it</summary>
               <p className="my-2 max-w-[96ch] text-[13px] text-muted-foreground">
-                The history shows that something changed, not why. A reviewer who knows the reason can confirm such a draft and add it.
+                The same choice came from two occasions, or the team wrote it down. The decision model found the pair. The older decision stays in the list above.
               </p>
-              <AdrTimeline repo={repo} notes={guesses} review={reviewer} linkable={line} />
+              <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-[13px]">
+                {restated.map((decision) => (
+                  <li key={decision.note.id}>
+                    <span className="font-mono text-xs">{decision.adrId}</span> <NoteLink repo={repo} id={decision.note.id}>{decision.title}</NoteLink>
+                    <span className="text-muted-foreground"> restates </span>
+                    <AppLink href={`#adr-${decision.restates}`}>{titles.get(decision.restates ?? "")?.title ?? "another decision"}</AppLink>
+                  </li>
+                ))}
+              </ul>
             </details>
           ) : null}
           {rejected.length > 0 ? (
@@ -394,7 +437,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
                       {entry.date ? <span className="text-muted-foreground">({entry.date})</span> : null}
                     </div>
                     <div className="text-muted-foreground">
-                      Rejected by <b>{entry.review.reviewer}</b> on {entry.review.at.slice(0, 10)}
+                      Rejected{entry.review.ground === "not_architecture" ? " as no architecture topic" : ""} by <b>{entry.review.reviewer}</b> on {entry.review.at.slice(0, 10)}
                       {entry.review.comment ? `: ${entry.review.comment}` : "."}
                     </div>
                     {entry.decision ? <div>{entry.decision}</div> : null}
@@ -448,7 +491,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
           <AlertTitle>{name} has no decision records in its repository.</AlertTitle>
           <AlertDescription>
             {decisions.length > 0
-              ? `The ${decisions.length === 1 ? "decision" : `${decisions.length} decisions`} below ${decisions.length === 1 ? "is a draft" : "are drafts"} that a model derived from the history: for the steps in which the module structure changed most, and for single changes that read like a decision. A draft causes no rule violation until a reviewer confirms it. Drift against a draft counts as a signal only.`
+              ? `The ${decisions.length === 1 ? "decision" : `${decisions.length} decisions`} below ${decisions.length === 1 ? "is a draft" : "are drafts"} that a model derived from the history: from the changes that may hold an architecture decision, and from the steps between snapshots in which the module graph changed. A draft causes no rule violation until a reviewer confirms it. Drift against a draft counts as a signal only.`
               : "No draft was derived from its history either. The rules below are what the repository states about its own structure."}
           </AlertDescription>
         </Alert>
@@ -461,7 +504,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
             label: "Derived drafts",
             value: formatInt(derived),
             hint: `${formatInt(guesses.length)} without a stated reason, ${formatInt(confirmed)} confirmed, ${formatInt(rejected.length)} rejected`,
-            info: "Written by a model from the history: for each step in which the module structure changed most, and for single changes that read like a decision.",
+            info: "Written by a model from the history: from the changes a first sort passes on as possible architecture decisions, in batches per quarter, and from the steps between snapshots in which the module graph changed.",
           },
           { label: "Rules", value: formatInt(rules.length), hint: "checked per snapshot" },
           {
@@ -484,6 +527,32 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
           },
         ]}
       />
+
+      {coverage ? (
+        <Panel
+          title="What was checked"
+          description="Every change is sorted once, and a model reads the ones that may hold an architecture decision"
+          info="A change is a pull request or a lone commit. A decision model sorts each one from its title and the start of its text. A larger model reads what may be an architecture decision and writes a draft only when the choice is about structure, technology, a convention or a property of the whole system. A feature or product decision gets no draft and is counted here."
+        >
+          <p className="max-w-[110ch] text-[15px] font-medium">
+            {formatInt(coverage.sorted)} of {formatInt(coverage.changes)} changes{coverage.since ? ` since ${coverage.since}` : ""} checked: {plural(coverage.decisions, "architecture decision", "architecture decisions")} from{" "}
+            {plural(coverage.architecture, "change", "changes")}, {plural(coverage.feature, "feature or product decision", "feature or product decisions")}, {formatInt(coverage.none)} without a decision.
+            {coverage.waiting > 0 ? ` ${plural(coverage.waiting, "change still waits", "changes still wait")} for the model: the record is not complete yet.` : ""}
+          </p>
+          <p className="max-w-[110ch] text-[13px] text-muted-foreground">
+            {coverage.steps > 0 ? `${formatInt(coverage.stepsAsked)} of ${plural(coverage.steps, "step", "steps")} between snapshots with a changed module graph ${coverage.stepsAsked === 1 ? "is" : "are"} read. ` : "No step between snapshots has a changed module graph, so every draft rests on the text of pull requests. "}
+            {coverage.notArchitecture > 0 ? `A reviewer rejected ${plural(coverage.notArchitecture, "draft", "drafts")} as no architecture topic. ` : ""}
+            {restated.length > 0 ? `${plural(restated.length, "draft restates", "drafts restate")} another decision and ${restated.length === 1 ? "is" : "are"} not counted twice.` : ""}
+          </p>
+          <ul className="m-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0 font-mono text-xs tabular-nums text-muted-foreground">
+            {coverage.years.map((row) => (
+              <li key={row.year} title={`${row.year}: ${formatInt(row.sorted)} of ${formatInt(row.changes)} changes sorted, ${formatInt(row.architecture)} behind a decision, ${formatInt(row.feature)} feature or product decisions, ${formatInt(row.waiting)} waiting`}>
+                <b className="font-semibold text-foreground">{row.year}</b> {formatInt(row.changes)} changes, {row.waiting > 0 || row.sorted < row.changes ? `${formatInt(row.waiting + row.changes - row.sorted)} not read yet` : "all read"}
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      ) : null}
 
       <HashTabs label="Decisions" tabs={tabs} defaultValue={tabs[0]?.value} />
     </div>

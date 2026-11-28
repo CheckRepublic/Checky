@@ -199,6 +199,7 @@ export async function AdrTimeline({ repo, notes, bounds, review = false, linkabl
           const rows: Array<[string, string, string]> = [
             ["Context", decision.context, "not stated"],
             ["Decision", decision.decision, "not stated"],
+            ...(fromHistory && decision.kindReason ? ([["Why it is an architecture decision", decision.kindReason, ""]] as Array<[string, string, string]>) : []),
             ...(fromHistory ? ([["Reason", decision.reason, "no pull request or issue states one"]] as Array<[string, string, string]>) : []),
             ...(fromHistory && decision.alternatives ? ([["Alternatives", decision.alternatives, ""]] as Array<[string, string, string]>) : []),
             ["Consequences", decision.consequences, "not stated"],
@@ -245,6 +246,12 @@ export async function AdrTimeline({ repo, notes, bounds, review = false, linkabl
                       ) : (
                         <span title="No pull request or issue states a reason. Someone who was there can add it.">guess, no stated reason</span>
                       )
+                    ) : null}
+                    {fromHistory && decision.kind ? (
+                      <span title={decision.kindReason || "The criterion of an architecture decision this one meets"}>
+                        {decision.kind}
+                        {decision.kindUnsure ? ", unsure: no change of the module graph was measured" : ""}
+                      </span>
                     ) : null}
                     {decision.removedAfter ? <span title="The newest snapshot no longer holds this file">removed after {decision.removedAfter}</span> : null}
                   </div>
