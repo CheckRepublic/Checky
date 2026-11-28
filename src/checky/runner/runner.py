@@ -217,7 +217,8 @@ class Runner:
     def _record_cap(self, run_id: str) -> None:
         """The cap of findings per detector that a run worked with, kept under the id of the run. The export
         reads it for the runs behind the findings it shows. A run that is selected again because its input
-        came back has its own entry, and a run that is skipped keeps the one it has (docs/adr/0224)."""
+        came back has its own entry. A run that is skipped for an unchanged input gets the configured cap:
+        the cap is part of that input (docs/adr/0224)."""
         runs = dict((self.board.get_meta("limits") or {}).get("runs") or {})
         runs[run_id] = self.repo.limit("max_candidates_per_detector", 40)
         self.board.set_meta("limits", {"runs": runs})
@@ -273,6 +274,10 @@ class Runner:
         attempted.add(run_id)
         if self.board.find_done_run(thinker.id, thinker.version, frame.key, input_hash):
             # the thinker has seen this input set before: no new run, but that run is the current one again
+            if "finding.candidate" in thinker.produces:
+                # the cap is part of the input of a thinker that writes findings, so the same input is the
+                # same cap: a board that has no entry for this run yet gets one (docs/adr/0224)
+                self._record_cap(run_id)
             current = self.board.current_run(thinker.id, frame.key)
             if current and current["id"] != run_id:
                 self.board.select_run(run_id)

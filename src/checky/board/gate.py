@@ -214,6 +214,9 @@ def _named_pull_requests(text: str) -> list[tuple[int, int]]:
     found: list[tuple[int, int]] = []
     for label in _PR_LABEL.finditer(text):
         plural, position = label.group(1).lower().endswith("s"), label.end()
+        first = _LIST_ITEM.match(text, position)
+        if first and not first.group(1) and ":" in label.group(0) and not _LIST_SEP.match(text, first.end()):
+            continue  # "Merged PRs: 37" states how many there are. "PRs: 12 and 14" and "PRs: #37" name them
         while item := _LIST_ITEM.match(text, position):
             if position != label.end() and not item.group(1) and (
                     not plural or _counts(int(item.group(2)), text[item.end():])):
@@ -230,11 +233,11 @@ def _named_pull_requests(text: str) -> list[tuple[int, int]]:
 # What a text counts next to pull requests. Only these words make a bare number a count: any other word may be
 # a verb ("PRs 12 and 99 address the same regression"), and then the number is a pull request and is checked.
 _COUNTED = frozenset((
-    "others", "commits", "files", "modules", "changes", "lines", "tests", "issues",
+    "others", "prs", "pull", "commits", "files", "modules", "changes", "lines", "tests", "issues",
     "classes", "packages", "edges", "findings", "imports", "reviews", "comments", "regressions", "bugs", "functions",
     "methods", "endpoints", "cycles", "authors", "days", "weeks", "months", "years", "times"))
 # The same in the singular. It reads as a count only behind the number 1: "change" and "test" are verbs too.
-_ONE_OF = frozenset(("commit", "file", "module", "change", "line", "test", "issue", "class", "package", "edge",
+_ONE_OF = frozenset(("pr", "pull", "commit", "file", "module", "change", "line", "test", "issue", "class", "package", "edge",
                      "finding", "import", "review", "comment", "regression", "bug", "function", "method", "endpoint",
                      "cycle", "author", "day", "week", "month", "year", "time"))
 
@@ -303,10 +306,11 @@ def _same_file(known: str, cited: str) -> bool:
 def _cited_path(path: str) -> str:
     """The path of an address as the repository spells it: without the signs that end a sentence or close a
     Markdown link behind it, and with escapes such as "%5B" read as the sign they stand for."""
-    path = path.rstrip(".,;:!\"'>")
+    ends = ".,;:!\"'>`*~"  # also the marks that close back-ticks or bold around the address
+    path = path.rstrip(ends)
     for opening, closing in (("(", ")"), ("[", "]")):
         while path.endswith(closing) and path.count(opening) < path.count(closing):
-            path = path[:-1].rstrip(".,;:!\"'>")
+            path = path[:-1].rstrip(ends)
     return unquote(path)
 
 
@@ -316,9 +320,11 @@ def _address_problem(text: str, refs: PackRefs) -> str | None:
     for repository, revision, path, line, last in _BLOB.findall(text):
         path, revision = _cited_path(path), revision.lower()
         first, final = (int(line), int(last or line)) if line else (None, None)
+        # an underscore at the end may close italics around the address, or belong to the name of the file
+        paths = {path, path.rstrip("_")}
 
-        def shows(place: Place, revision=revision, path=path, repository=repository, first=first, final=final) -> bool:
-            if place.path != path or place.repository != repository.lower() or len(revision) < 7 or not place.commit:
+        def shows(place: Place, revision=revision, paths=paths, repository=repository, first=first, final=final) -> bool:
+            if place.path not in paths or place.repository != repository.lower() or len(revision) < 7 or not place.commit:
                 return False
             if not (place.commit.startswith(revision) or revision.startswith(place.commit)):
                 return False
