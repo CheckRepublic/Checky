@@ -4,8 +4,9 @@ import { createElement, type ReactNode } from "react";
 
 import { ViewRenderer } from "@/components/views/ViewRenderer";
 import { cleanQuestion } from "@/lib/askLimits";
-import { answerReply, boxQuestion, loadAnswer, runQuestion, typedOfBox } from "@/lib/askRun";
+import { answerReply, loadAnswer, questionContext, runQuestion, typedOfBox, type BoxContext } from "@/lib/askRun";
 import { listRepos } from "@/lib/board";
+import { MAX_BOX_CONTEXT } from "@/lib/checkyPage";
 import { isRecord, str } from "@/lib/payload";
 import { PERSONAS, parsePersona, withPersona, type Persona } from "@/lib/persona";
 import { currentViewer } from "@/lib/viewer";
@@ -30,12 +31,13 @@ export type CheckyReply =
     }
   | { ok: false; error: string };
 
-/** The box a question is about, from the browser. Every field is cut to a size the question can hold. */
-function boxOf(value: unknown): { title: string; context: string; page: string } | null {
+/** The box a question is about, from the browser. Its text keeps its lines; questionContext cleans and cuts it. */
+function boxOf(value: unknown): BoxContext | null {
   if (!isRecord(value)) return null;
   const title = cleanQuestion(value.title).slice(0, 120);
   if (!title) return null;
-  return { title, context: cleanQuestion(value.context).slice(0, 600), page: cleanQuestion(value.page).slice(0, 40) };
+  const context = typeof value.context === "string" ? value.context.slice(0, MAX_BOX_CONTEXT * 2) : "";
+  return { title, context, page: cleanQuestion(value.page).slice(0, 80) };
 }
 
 async function reply(repo: string, answerId: string, persona: Persona, question: string | null): Promise<CheckyReply> {
@@ -45,8 +47,8 @@ async function reply(repo: string, answerId: string, persona: Persona, question:
   if (str(answer.payload.error)) return { ok: false, error: "This question has no answer yet. The last try failed." };
   const { title: written, reply: line, mentions } = await answerReply(repo, answer, recalled?.notes);
   const implicit = PERSONAS.find((entry) => entry.id === str(answer.payload.persona))?.question;
-  // A question about a box went out with the box around it. A title that repeats that text would put
-  // the box context on the board: the typed question stands in for it.
+  // An older question about a box went out with the box around it. A title that repeats that text would
+  // put the box context on the board: the typed question stands in for it.
   const sent = loaded.questionText;
   const typed = sent ? typedOfBox(sent) : null;
   const title = sent && typed && written.includes(sent) ? written.replace(sent, typed) : written;
@@ -65,16 +67,20 @@ async function reply(repo: string, answerId: string, persona: Persona, question:
   };
 }
 
-/** Asks one question for Checky's chat. A question about a box sends the box with it to the command. */
+/**
+ * Asks one question for Checky's chat. `page` is what the user sees on the page (lib/checkyPage.ts); it
+ * goes to the command beside the question, with the box the question is about first (docs/adr/0300).
+ */
 export async function askChecky(
   repo: string,
-  input: { question: string; persona: string; box?: { title: string; context: string; page: string } },
+  input: { question: string; persona: string; box?: BoxContext; page?: string },
 ): Promise<CheckyReply> {
   const question = cleanQuestion(input?.question);
   const persona = parsePersona(typeof input?.persona === "string" ? input.persona : null);
   const box = boxOf(input?.box);
-  const sent = box ? boxQuestion(question, box) : undefined;
-  const run = await runQuestion(repo, question, persona, { sent });
+  // Cut before it is cleaned: a page of the browser is never longer than the limit, a forged one may be.
+  const page = typeof input?.page === "string" ? input.page.slice(0, 8000) : "";
+  const run = await runQuestion(repo, question, persona, { context: questionContext(page, box) });
   if (!run.ok) return { ok: false, error: run.error };
   return reply(repo, run.answer.id, persona, question);
 }

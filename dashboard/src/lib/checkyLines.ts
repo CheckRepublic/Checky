@@ -85,9 +85,22 @@ export const MOOD_LEADS: Record<"calm" | "attentive" | "alarmed" | "happy", read
   happy: ["You'll like this.", "Good one today."],
 };
 
+/**
+ * The words before what he noticed on a page by himself (checkyNotice.ts, docs/adr/0302), by the tone of
+ * the mark. One per tone, so the same page reads the same on every visit.
+ */
+export const NOTICE_LEADS: Record<"worse" | "alert" | "new" | "warning", string> = {
+  worse: "Heads up:",
+  alert: "Heads up:",
+  new: "Something new:",
+  warning: "Worth a look:",
+};
+
 /** The marks under a reply. They say how Checky knows what he says. */
 export const MARK_BOARD = "from the board, no model";
 export const MARK_MODEL = "a model chose the blocks, facts from the board";
+/** Under a line a model wrote about a box (docs/adr/0305), the words of the dashboard for model text (0109). */
+export const MARK_WRITTEN = "written by a model";
 
 /** Lines that count things. They are true only for the number of repositories they name. */
 const COUNTED_START = new Set(["Pick a project. I know all three.", "Three repos. I read them all. Which one?"]);

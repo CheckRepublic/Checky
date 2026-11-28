@@ -77,6 +77,11 @@ export interface CheckyApi {
   /** Opens the full bubble, with a scene or with its usual content. `focus` moves the focus into it. */
   openBubble(scene?: BubbleScene, options?: { focus?: boolean }): void;
   closeBubble(): void;
+  /**
+   * Changes the line of the scene that is open (a stop of the tour), in place: the focus stays where it is.
+   * Does nothing when no scene is open.
+   */
+  sceneLine(text: string, mark?: string): void;
 
   /**
    * Shows a drawing. null: back to the mood of his place. `once`: the drawing plays one cycle
@@ -96,8 +101,8 @@ export interface CheckyApi {
   hold(point: { x: number; y: number } | null): void;
   /** Puts him at a spot without a walk. He stays there until the next page. */
   park(spot: CheckySpot, options?: SpotOptions): void;
-  /** A short motion of his body. null stops "wiggle". No effect when still() is true. */
-  effect(name: "wiggle" | "squash" | "hop" | null): void;
+  /** A short motion of his body ("sway": he shifts his weight). null stops "wiggle". No effect when still() is true. */
+  effect(name: "wiggle" | "squash" | "hop" | "pop" | "sway" | null): void;
   /**
    * A ring around the element and the rest of the page dimmed. It follows scroll and resize. null clears it;
    * a route change clears it too.
@@ -112,4 +117,25 @@ export interface CheckyApi {
   dropped(box: HTMLElement | null): boolean;
   /** He walks to a control to press it, or presses it. A drag waits for that; it may interrupt a plain walk. */
   pressing(): boolean;
+
+  /**
+   * Whether he is free for a small action of his own (docs/adr/0306), and which: "seat" (he may stroll in
+   * the bar), "spot" (he stays on his spot), "small" (a phone: looks only). null while anything real
+   * happens (a walk, a press, a drag, a bubble, a question, the tour, the spotlight) and without motion.
+   */
+  idle(): "seat" | "spot" | "small" | null;
+  /**
+   * A look of his own: another drawing for `ms` (null: his usual one), and with `flip` the other side
+   * ("other": he turns round). He stays where he is; anything real ends it.
+   */
+  look(mood: MascotMood | null, options?: { flip?: boolean | "other"; ms?: number }): void;
+  /**
+   * Strolls slowly to `dx` pixels right of his seat in the bar (0: back), as far as the bar is free. His
+   * anchor stays the seat. Resolves on arrival, or where something real stopped him.
+   */
+  stroll(dx: number): Promise<void>;
+  /** How far he may stroll right of his seat now, in pixels. 0 when he is not in his seat. */
+  strollRoom(): number;
+  /** How far right of his seat he stands now, in pixels. */
+  strolled(): number;
 }

@@ -7,7 +7,11 @@ records who wrote it. Then the runner runs answer.agent for this question.
 A question never waits for the analysis (docs/adr/0290). It does not take the board lock that
 run, export, review and watch share: it writes through short SQLite transactions beside them, and
 several questions run at once. It writes the export only when that lock is free, because an export
-in the middle of a round would show half an analysis.
+in the middle of a round would show half an analysis, and only after it has printed the answer, so the
+asker does not wait for the export (docs/adr/0299).
+
+``--context`` is what the user sees on the page the question comes from: up to 4000 characters of text
+beside the question (docs/adr/0300). It is stored with the question note and goes to answer.agent.
 """
 
 from __future__ import annotations
@@ -38,10 +42,18 @@ AS_OF = re.compile(r"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}Z)?$")
 ASK_VERSION = "1.0.0"
 NO_ANALYSIS = 3
 AGENT = "answer.agent"
+CONTEXT_LIMIT = 4000  # the page as text; the question itself keeps its own limit of the dashboard
+_CONTROL = re.compile(r"[\x00-\x09\x0b-\x1f\x7f]+")  # every control character but the newline
+
+
+def clean_context(context: str) -> str:
+    """The page context as it is stored: without control characters, its lines kept, at most 4000 characters."""
+    return _CONTROL.sub(" ", context).strip()[:CONTEXT_LIMIT].rstrip()
 
 
 def write_question(cfg: RepoConfig, board: Board, text: str, *, persona: str = "", scope: str = "",
-                   as_of: str | None = None, saved: bool = False, owner: str = "") -> tuple[Note | None, str | None]:
+                   as_of: str | None = None, saved: bool = False, owner: str = "",
+                   context: str = "") -> tuple[Note | None, str | None]:
     """Write the question through the gate and record the run. Returns (note, reason it was refused).
 
     Current notes are the output of the last run per thinker. So each run of ``ask.cli`` keeps the
@@ -50,15 +62,17 @@ def write_question(cfg: RepoConfig, board: Board, text: str, *, persona: str = "
     """
     with board.transaction():
         return _write_question(cfg, board, text, persona=persona, scope=scope, as_of=as_of, saved=saved,
-                               owner=owner)
+                               owner=owner, context=clean_context(context))
 
 
 def _write_question(cfg: RepoConfig, board: Board, text: str, *, persona: str, scope: str, as_of: str | None,
-                    saved: bool, owner: str) -> tuple[Note | None, str | None]:
+                    saved: bool, owner: str, context: str) -> tuple[Note | None, str | None]:
     now = now_iso()  # a question is an event: it happens when it is asked
     payload = {"text": text, "persona": persona, "scope": scope, "as_of": as_of, "intent": "question", "saved": saved}
     if owner:  # the login of the public dashboard that asked it (docs/adr/0228)
         payload["owner"] = owner
+    if context:  # only when given: a question without it keeps the payload, and so the id, it always had
+        payload["context"] = context
     about = ([subject("persona", persona)] if persona else []) + [subject("repo", cfg.name)]
     note = Note(kind="question", summary=f"Question: {text}", subject=about, payload=payload, valid_from=now)
     frame = Frame("repo", "repo", "repo")
@@ -80,12 +94,13 @@ def _write_question(cfg: RepoConfig, board: Board, text: str, *, persona: str, s
 
 
 def ask(cfg: RepoConfig, board: Board, text: str, *, persona: str = "", scope: str = "", as_of: str | None = None,
-        saved: bool = False, llm: str | None = None, owner: str = "") -> tuple[dict[str, Any], list[Frame]]:
+        saved: bool = False, llm: str | None = None, owner: str = "",
+        context: str = "") -> tuple[dict[str, Any], list[Frame]]:
     """Write the question, run answer.agent, and collect what the dashboard needs. Returns (result, frames)."""
     out: dict[str, Any] = {"question": None, "answer": None, "notes": [], "relations": [], "error": None,
                            "usage": {"input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0}}
     question, refused = write_question(cfg, board, text, persona=persona, scope=scope, as_of=as_of, saved=saved,
-                                       owner=owner)
+                                       owner=owner, context=context)
     if question is None:
         out["error"] = f"the question was refused: {refused}"
         return out, []
@@ -186,6 +201,8 @@ def register(app: typer.Typer) -> None:
         export: bool = typer.Option(True, help="Write results/<repo>/ again, so a reload shows the answer. Skipped "
                                     "while another command works on the board: it writes the export itself."),
         owner: str = typer.Option("", help="Login id of the public dashboard that asks; stored with the question."),
+        context: str = typer.Option("", help="What the user sees on the page the question comes from, as text. "
+                                    "Stored with the question; longer than 4000 characters is cut."),
     ) -> None:
         """Ask a question about a repository. The answer is a view built from notes on the board."""
         cfg = load_repo(repo)
@@ -205,13 +222,15 @@ def register(app: typer.Typer) -> None:
         _require_analysis(cfg, path)  # before anything is written: a missing board must not get even a lock file
         with closing(Board(path)) as store:
             out, frames = ask(cfg, store, " ".join(text.split()), persona=persona or "", scope=scope, as_of=as_of,
-                              saved=save, llm=llm, owner=owner)
-            if export and frames:
-                _export_unless_busy(cfg, store, frames, path)
+                              saved=save, llm=llm, owner=owner, context=context)
+            # The answer first, then the export: the dashboard shows the answer from this line while the
+            # export is written (docs/adr/0299). echo flushes the line.
             if as_json:
                 typer.echo(json.dumps(out, ensure_ascii=False))
             else:
                 _print_text(store, out, frames)
+            if export and frames:
+                _export_unless_busy(cfg, store, frames, path)
 
 
 def _export_unless_busy(cfg: RepoConfig, store: Board, frames: list[Frame], path: Path) -> None:

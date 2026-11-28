@@ -5,6 +5,7 @@ import { NoteLink } from "@/components/NoteLink";
 import { Panel, type PanelSpan } from "@/components/Panel";
 import { RESULT_LINK } from "@/components/ResultCard";
 import { getManifest, getNotes } from "@/lib/board";
+import { joinClauses, topList } from "@/lib/chartSummary";
 import { toItem, type DriftItem } from "@/lib/drift";
 import { getFindings, type Finding } from "@/lib/findings";
 import { formatInt } from "@/lib/format";
@@ -202,6 +203,16 @@ export async function UsesMatrix({ repo, facts, module = "", actions, span = 12 
     .sort((a, b) => mine(pointing(a).from, pointing(a).to) - mine(pointing(b).from, pointing(b).to));
   const unstableElsewhere = unstable.length - unstableInside.length;
 
+  // What Checky reads of the matrix: its strongest cells, how many pairs use each other, and the marked cells.
+  const used = names.flatMap((row) => names.filter((column) => column !== row && weightOf(row, column) > 0).map((column) => ({ name: `${row} uses ${column}`, value: weightOf(row, column) })));
+  const freshInside = fresh.filter((item) => inside.has(ends(item).src) && inside.has(ends(item).dst)).length;
+  const data = joinClauses([
+    used.length > 0 ? `heaviest use, in references: ${topList(used, 3)}` : "no module uses another",
+    `${names.length} modules, ${used.length} pairs where one uses the other`,
+    `${freshInside} new ${since}`,
+    `${unstableInside.length} ranked as pointing at less stable code`,
+  ]);
+
   const scope =
     names.length === graph.modules.length
       ? `All ${names.length} modules`
@@ -210,7 +221,7 @@ export async function UsesMatrix({ repo, facts, module = "", actions, span = 12 
   return (
     <Panel id={MAP_ANCHOR} data-checky-target="map" title="Who uses whom" description="Row uses column" className="scroll-mt-4" actions={actions} span={span}>
       <div className="grid gap-x-8 gap-y-5 xl:grid-cols-[minmax(0,1fr)_minmax(240px,300px)]">
-        <div className="flex min-w-0 flex-col gap-3">
+        <div className="flex min-w-0 flex-col gap-3" data-checky-data={data}>
           <p className="text-[13px] text-muted-foreground">
             {scope}, sorted from stable to unstable. A dependency below the diagonal points at more stable code, one above it at less stable code.
           </p>
