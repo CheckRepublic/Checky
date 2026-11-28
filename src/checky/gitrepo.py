@@ -117,11 +117,11 @@ class GitRepo:
     def log(self, ref: str, since: str | None = None, until_commit: str | None = None) -> Iterator[LogEntry]:
         """Commits reachable from ``ref`` (or ``until_commit``), newest first, without merges, with numstat."""
         sep, end = "\x1f", "\x1e"
-        fmt = sep.join(["%H", "%P", "%an", "%ae", "%at", "%s", "%b"]) + end
+        fmt = sep.join(["%H", "%P", "%aN", "%aE", "%at", "%s", "%b"]) + end
         # quotePath off: paths as they are in the tree, also with non-ASCII characters.
         # no-renames: a rename is a delete plus an add, so no "{old => new}" text has to be parsed.
-        args = ["git", "-C", str(self.path), "-c", "core.quotePath=false", "log", "--no-merges", "--no-renames",
-                "--numstat", f"--format={end}{fmt}"]
+        args = ["git", "-C", str(self.path), "-c", "core.quotePath=false", "-c", f"mailmap.blob={ref}:.mailmap",
+                "log", "--no-merges", "--no-renames", "--numstat", f"--format={end}{fmt}"]
         if since:
             args.append(f"--since={since}T00:00:00Z")
         args.append(until_commit or ref)
@@ -147,6 +147,35 @@ class GitRepo:
                 deleted = int(parts[1]) if parts[1].isdigit() else 0
                 entry.files.append((parts[2], added, deleted))
             yield entry
+
+    def commit_stats(self, sha: str) -> list[tuple[str, int, int]]:
+        """Unabridged file statistics for a commit stored before full lists were attached."""
+        records = self._git("show", "--format=", "--no-renames", "--numstat", "-z", sha).split("\0")
+        files = []
+        for record in records:
+            if record:
+                added, deleted, path = record.split("\t", 2)
+                files.append((path, int(added) if added.isdigit() else 0, int(deleted) if deleted.isdigit() else 0))
+        return sorted(files)
+
+    def history_ancestors(self, commit: str, since: str) -> set[str]:
+        return set(self._git("rev-list", "--no-merges", f"--since={since}T00:00:00Z", commit).splitlines())
+
+    def path_history(self, ref: str, since: str) -> Iterator[tuple[str, list[tuple[str, str, str]]]]:
+        """Changed paths in reverse topological order. A rename gives both paths."""
+        data = self._git("log", "--topo-order", "--no-merges", "--find-renames", "--name-status", "-z",
+                         "--format=%x00%H", f"--since={since}T00:00:00Z", ref)
+        fields = iter(data.split("\0"))
+        next(fields)  # initial separator before the first commit
+        while sha := next(fields, ""):
+            changes: list[tuple[str, str, str]] = []
+            for status in fields:
+                if not status:
+                    break
+                code = status.lstrip("\n")[0]
+                path = next(fields)
+                changes.append((code, path, next(fields) if code == "R" else path))
+            yield sha, changes
 
     def close(self) -> None:
         if self._cat and self._cat.poll() is None:

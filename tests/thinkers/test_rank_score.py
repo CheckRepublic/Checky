@@ -4,14 +4,21 @@ from __future__ import annotations
 
 import pytest
 
+from checky.board.model import subject
 from checky.export import top_findings
+from checky.runner.manifest import Thinker, needs
 from checky.runner.runner import discover
+from checky.thinkers.detector_structure import DetectorStructure
+from checky.thinkers.feed_git import FeedGit
+from checky.thinkers.metric_structure import MetricStructure
+from checky.thinkers.rank_score import RankScore
 from tests.conftest import requires, run_pipeline
 from tests.thinkers.stage2_support import (
     ORDER_EXPORT,
     ORDER_SERVICE,
     STAGE2,
     DriftStub,
+    GraphStub,
     config,
     findings,
     frame_key,
@@ -44,8 +51,8 @@ def test_one_ranked_note_per_candidate(shop_board):
             assert p["finding"] == candidate.id and note.subject == candidate.subject and note.level == 2
             assert (p["title"], p["detector"]) == (candidate.payload["title"], candidate.payload["detector"])
             assert [r.dst for r in board.outgoing(note.id, "derived_from")] == [candidate.id]
-            assert set(p["factors"]) == {"severity", "reach", "activity", "confidence"} and p["of"] == len(ranked)
-            assert note.summary.startswith(f"Rank {p['rank']} of {len(ranked)} at {label}: {p['title']}")
+            assert set(p["factors"]) == {"severity", "reach", "activity", "confidence"} and "of" not in p
+            assert note.summary.startswith(f"Rank {p['rank']} at {label}: {p['title']}")
 
 
 def test_score_and_order_follow_the_configuration(shop_board):
@@ -61,7 +68,11 @@ def test_score_and_order_follow_the_configuration(shop_board):
     order = sorted(ranked, key=lambda n: (n.payload["analysis_status"] != "analysed", -n.payload["score"],
                                           -n.payload["factors"]["severity"], n.payload["finding_key"]))
     assert [n.id for n in order] == [n.id for n in ranked]
-    assert ranked[0].payload["finding_key"] == CYCLE and ranked[0].payload["factors"]["severity"] == 0.9
+    # the module cycle leads among the findings of the structure and change detectors; a rule violation
+    # (a thinker of build stage 3, severity 1.0) may stand above it
+    first = next(n for n in ranked if n.payload["detector"] != "rule_violation")
+    assert first.payload["finding_key"] == CYCLE and first.payload["factors"]["severity"] == 0.9
+    assert all(n.payload["factors"]["severity"] == 1.0 for n in ranked[:ranked.index(first)])
     # equal score and severity: the finding key decides
     ties = [(a, b) for a, b in zip(ranked, ranked[1:], strict=False)
             if a.payload["score"] == b.payload["score"] and a.payload["factors"] == b.payload["factors"]]
@@ -147,3 +158,106 @@ def test_new_since_marks_findings_the_earlier_snapshot_did_not_have(shop, tmp_pa
     assert scores == {n.payload["finding_key"]: (n.payload["rank"], n.payload["score"])
                       for n in ranking(other, other_runner, "head")}
     other.close()
+
+
+class CandidateStub(Thinker):
+    id, level, stage = "t.candidate", 2, 2
+    consumes = needs("repo.snapshot")
+    produces = ("finding.candidate",)
+
+    def __init__(self, *cases):
+        self.cases = cases
+
+    def fingerprint(self, ctx):
+        return self.cases
+
+    def run(self, ctx):
+        for label, detector, key, subjects, status in self.cases:
+            if label != ctx.frame.label:
+                continue
+            ctx.emit(ctx.note("finding.candidate", f"Candidate {key}.", subjects,
+                              {"commit": ctx.frame.commit, "detector": detector, "category": "architecture",
+                               "title": key, "analysis_status": status},
+                              finding_key=f"{detector}:{key}"), sources=[ctx.one("repo.snapshot")])
+
+
+class ActivityStub(Thinker):
+    id, level, stage = "t.activity", 2, 2
+    consumes = needs("repo.snapshot")
+    produces = ("metric.value",)
+
+    def __init__(self, paths):
+        self.paths = paths
+
+    def run(self, ctx):
+        modules = sorted({module for module in self.paths.values() if module})
+        source = ctx.one("repo.snapshot")
+        for i, module in enumerate(modules):
+            ctx.emit(ctx.note("metric.value", f"Activity of module {module}.", [subject("module", module)],
+                              {"metric": "module.churn_12m", "scope": "module", "value": i}), sources=[source])
+        latest = sorted(self.paths)[-1]
+        ctx.emit(ctx.note("metric.value", "File activity.", [subject("repo", ctx.repo.name)],
+                          {"metric": "file.churn_12m", "scope": "file_table", "value": len(self.paths)},
+                          attachment={"rows": {p: int(p == latest) for p in sorted(self.paths)}}), sources=[source])
+
+
+def test_cycle_ranks_every_member_even_when_the_file_list_is_cut(shop_config, tmp_path):
+    paths = [f"a/F{i:02}.java" for i in range(40)]
+    files = dict.fromkeys(paths, "a")
+    edges = [(path, paths[(i + 1) % len(paths)], 1, 0) for i, path in enumerate(paths)]
+    board, runner = run_pipeline(shop_config, tmp_path / "rank.sqlite",
+                                 thinkers=[FeedGit(), GraphStub(files, edges), ActivityStub(files), MetricStructure(),
+                                           DetectorStructure(), RankScore()])
+    candidate, = findings(board, runner, "head", "cycle.file").values()
+    assert candidate.payload["members"] == paths and len(candidate.payload["files"]) == 30
+    assert len(candidate.payload["locations"]) <= 5 and paths[-1] not in candidate.payload["files"]
+    ranked, = [n.payload for n in ranking(board, runner, "head") if n.payload["detector"] == "cycle.file"]
+    assert ranked["factors"]["activity"] == 1.0
+    board.close()
+
+
+def test_rule_violation_gets_module_reach_and_activity(shop_config, tmp_path):
+    files = {"a/A.java": "a", "b/B.java": "b", "c/C.java": "c"}
+    subjects = [subject("rule", "no-b-to-c"), subject("module", "b"), subject("module", "c")]
+    cases = CandidateStub(("head", "rule_violation", "r|b|c", subjects, "analysed"))
+    board, runner = run_pipeline(shop_config, tmp_path / "rank.sqlite",
+                                 thinkers=[FeedGit(), GraphStub(files, [("b/B.java", "c/C.java", 1, 0)]),
+                                           ActivityStub(files), MetricStructure(), cases, RankScore()])
+    ranked, = ranking(board, runner, "head")
+    assert ranked.subject == subjects
+    assert ranked.payload["basis"] == {"reach": "module.fan_in", "activity": "module.churn_12m"}
+    assert ranked.payload["score"] == 1.0 and ranked.payload["missing"] == []
+    board.close()
+
+
+def test_unchecked_and_capped_detectors_do_not_get_new_since(shop, tmp_path):
+    subjects = [subject("repo", "shop")]
+    cases = CandidateStub(
+        ("t0", "capped", "older-item", subjects, "analysed"),
+        ("head", "capped", "later-item", subjects, "analysed"),
+        ("head", "head-only", "reported", subjects, "analysed"),
+        ("t0", "missing", "unknown", subjects, "not_analysed"),
+        ("head", "missing", "reported", subjects, "analysed"),
+    )
+    cfg = config(shop, limits={"max_candidates_per_detector": 1})
+    thinkers = [t for t in discover() if t.id in STAGE2] + [DriftStub(), cases]
+    board, runner = run_pipeline(cfg, tmp_path / "rank.sqlite", thinkers=thinkers)
+    notes = [n for n in ranking(board, runner, "head") if n.payload["detector"] in {"capped", "head-only", "missing"}]
+    assert len(notes) == 3 and all("new_since" not in n.payload for n in notes)
+    board.close()
+
+
+def test_adding_a_lower_rank_does_not_replace_unchanged_ranked_notes(shop_config, tmp_path):
+    subjects = [subject("module", "billing")]
+    main = ("head", "cycle.module", "billing", subjects, "analysed")
+    low = ("head", "duplicates", "billing", subjects, "analysed")
+    path = tmp_path / "rank.sqlite"
+    thinkers = [t for t in discover() if t.id in STAGE2]
+    board, runner = run_pipeline(shop_config, path, thinkers=[*thinkers, CandidateStub(main)])
+    first = ranking(board, runner, "head")
+    board.close()
+    board, runner = run_pipeline(shop_config, path, thinkers=[*thinkers, CandidateStub(main, low)])
+    after = ranking(board, runner, "head")
+    assert len(after) == len(first) + 1
+    assert after[0].id == first[0].id and after[0].payload["rank"] == first[0].payload["rank"]
+    board.close()

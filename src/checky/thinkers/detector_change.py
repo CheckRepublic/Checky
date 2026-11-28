@@ -44,7 +44,7 @@ def _pair_names(a: str, b: str) -> tuple[str, str]:
 
 class DetectorChange(Thinker):
     id = "detector.change"
-    version = "1.0.0"
+    version = "1.1.0"
     type = "deterministic"
     level = 2
     stage = 2
@@ -99,15 +99,17 @@ class DetectorChange(Thinker):
                              "hotspot": hotspot[path]},
                 "locations": places(path, 3), "modules": module_of(path), "files": [path],
             }
-            summary = (f"{title}; it changed more often than {churn_rank[path] * 100:.0f}% and is more complex than "
-                       f"{complexity_rank[path] * 100:.0f}% of the production files")
+            summary = (f"{title}; its churn percentile is {churn_rank[path] * 100:.0f} and its complexity "
+                       f"percentile is {complexity_rank[path] * 100:.0f} among production files")
             if path in broken:  # the parser recovered from an error: functions and decision points can be off
                 payload["measures"]["syntax_errors"] = True
                 summary += "; the parser reported syntax errors in this file, so its complexity is an estimate"
             summary += "."
             evidence = [(metrics.tables[m], path) for m in ("file.hotspot", "file.churn_12m", "file.complexity")]
-            drafts.append(Draft("hotspot", path, (-hotspot[path], path), summary, payload,
-                                [*evidence, (churn, path)], about="file"))
+            evidence.append((churn, path))
+            if symbols:
+                evidence.append((symbols, path))
+            drafts.append(Draft("hotspot", path, (-hotspot[path], path), summary, payload, evidence, about="file"))
 
         view = GraphView(graph, ctx.attachment(graph), ctx.repo.role_of)
         known = {view.files[i] for i in view.production}
@@ -134,6 +136,7 @@ class DetectorChange(Thinker):
 
         owners = ctx.attachment(ownership)["files"]
         since = ownership.payload["window_from"][:10]
+        until = ownership.payload["window_to"][:10]
         for path in hot:
             owner = owners.get(path)
             if (not owner or owner["top_share"] < thresholds["knowledge_island_top_share"]
@@ -149,10 +152,12 @@ class DetectorChange(Thinker):
                              "authors": owner["authors"], "hotspot": hotspot[path]},
                 "locations": places(path, 1), "modules": module_of(path), "files": [path],
             }
-            summary = f"{title} since {since}, and the file is a hotspot."
+            summary = f"{title} in the recorded file history from {since} through {until}, and the file is a hotspot."
+            evidence = [(ownership, path), (metrics.tables["file.hotspot"], path)]
+            if symbols:
+                evidence.append((symbols, path))
             drafts.append(Draft("knowledge_island", path, (-(hotspot[path] * owner["top_share"]), path), summary,
-                                payload, [(ownership, path), (metrics.tables["file.hotspot"], path)], about="file",
-                                person=author))
+                                payload, evidence, about="file", person=author))
 
-        written = write(ctx, drafts, [churn, cochange, ownership, graph])
+        written = write(ctx, drafts, [])
         ctx.log(f"{ctx.frame.label}: " + (", ".join(f"{n} {d}" for d, n in written.items()) or "no findings"))

@@ -20,6 +20,8 @@ other build stages. `rank.score` reads only candidates and metric notes.
   percentile of `file.reach` and of `file.churn_12m` over its files. A module finding takes the
   highest percentile of `module.fan_in` and of `module.churn_12m` over its modules. The payload
   names the tables used (`basis`).
+- A large file cycle uses all members for scoring. A rule violation uses the module tables
+  for its named modules, with the rule left as the first subject.
 - Confidence is read from `measures.file_edges` and `measures.heuristic_file_edges` when the
   detector gives them. Otherwise it is counted on the file edges behind the `graph_selectors`
   ("moduleA->moduleB" or "fileA->fileB"), from the graph note of the snapshot. A finding without
@@ -28,11 +30,14 @@ other build stages. `rank.score` reads only candidates and metric notes.
   activity have the floor `min_factor`.
 - Order: score, then the fields of `tie_break`, then the note id. A candidate with
   `analysis_status` not_analysed has score 0 and comes last.
-- `new_since` is set when a comparison of the configuration (a key pair with drift items) ends at
-  this snapshot and the finding key is not among the candidates of the earlier snapshot. It does
-  not change the score.
-- The fingerprint holds the whole ranking configuration, the id of the graph note and the finding
-  keys of the earlier snapshot, because these are read outside the declared inputs.
+- When a key pair with drift items ends here, `new_since` only marks an absent key if the
+  earlier detector completed successfully and its candidates for the same group were below the cap.
+  A missing-input marker or a head-only scan gives no earlier coverage. A completed stage 2
+  detector can also establish coverage when it returned zero findings.
+- The fingerprint includes the ranking configuration, the graph note ID, and the earlier
+  finding keys and comparable groups.
+- A ranked note stores its place. The views count the ranked notes to display the total, so new
+  candidates below an existing finding preserve that finding's rank note ID.
 
 ## Consequences
 

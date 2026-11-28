@@ -227,3 +227,45 @@ def test_the_briefing_exists_without_a_model(shop, tmp_path):
                                       "fix first: Module cycle between billing and orders")
     assert validate_view(cto["view"], board, runner.frames) == []
     board.close()
+
+
+def test_newcomer_with_no_hotspots_has_no_fallback_findings(shop, tmp_path):
+    cfg = config(shop, ranking={"thresholds": {"hotspot_percentile": 1}})
+    # The earlier snapshot precedes the history window but still has structural findings.
+    cfg.history_since = "2026-01-01"
+    board, runner = run_stage2(cfg, tmp_path / "b.sqlite")
+    newcomer = briefings(board, runner, "t0")["newcomer"].payload
+    assert newcomer["findings"] > 0 and newcomer["fix_first"] == []
+    assert newcomer["headline"] == "No hotspots at t0."
+    assert newcomer["view"]["blocks"][-1] == {"component": "Text", "text": "No hotspots at this snapshot."}
+    board.close()
+
+
+def test_rule_and_two_module_cycle_are_red_in_a_six_module_repo():
+    rule = ranked_note(1, "rule_violation", "rule_violation:r|m0|m1", ("m0", "m1"))
+    cycle = ranked_note(2, "cycle.module", "cycle.module:m0|m1", ("m0", "m1"))
+    modules = {f"m{i}" for i in range(6)}
+    lights = BriefingPersona._lights(modules, [rule, cycle], SETTINGS)
+    assert [item["light"] for item in lights] == ["red", "red", "green", "green", "green", "green"]
+    assert [item["alarm_findings"] for item in lights[:2]] == [2, 2]
+
+
+def test_trend_stops_at_current_snapshot_when_timestamps_match(shop_config, tmp_path, monkeypatch):
+    from checky.runner import runner as runner_module
+
+    resolve_frames = runner_module.resolve_frames
+
+    def same_time(repo, git):
+        frames = resolve_frames(repo, git)
+        first, last = [frame for frame in frames if frame.type == "snapshot"]
+        last.date = first.date
+        return frames
+
+    monkeypatch.setattr(runner_module, "resolve_frames", same_time)
+    board, runner = run_stage2(shop_config, tmp_path / "b.sqlite")
+    first = briefings(board, runner, "t0")["cto"].payload["trend"]["repo.cycle_count"]
+    last = briefings(board, runner, "head")["cto"].payload["trend"]["repo.cycle_count"]
+    assert [point["label"] for point in first["series"]] == ["t0"]
+    assert first["after"] == first["series"][0]["value"]
+    assert [point["label"] for point in last["series"]] == ["t0", "head"]
+    board.close()
