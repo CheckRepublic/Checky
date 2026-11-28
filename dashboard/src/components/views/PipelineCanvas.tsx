@@ -9,6 +9,7 @@ import { EdgeSwatch, LegendItem, LegendRow } from "@/components/flow/Legend";
 import { EDGE_STROKE, FADED, NODE_BASE, NODE_SELECTED, type EdgeTone } from "@/components/flow/marks";
 import { ThinkerChip } from "@/components/ThinkerChip";
 import { formatInt } from "@/lib/format";
+import { THINKER_TYPE_LABEL } from "@/lib/levels";
 import { SOURCE_WIDTH, dotKey, layoutPipeline, pipelineEdges, sourceId, type DotStatus, type Placed, type ThinkerState } from "@/lib/pipeline";
 import type { PipelineSource } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -51,6 +52,8 @@ type ThinkerNodeData = {
   faded: boolean;
   /** The kinds of this thinker that the thinker in focus reads. */
   marked: ReadonlySet<string>;
+  /** Name of the level of the thinker, for the tooltip. */
+  levelName: string;
 };
 type ThinkerNode = Node<ThinkerNodeData, "thinker">;
 type SourceNode = Node<{ name: string; faded: boolean }, "source">;
@@ -59,6 +62,7 @@ type PipeNode = ThinkerNode | SourceNode | LevelNode;
 type PipeEdge = Edge<{ path: string; tone: EdgeTone; optional: boolean; faded: boolean; title: string }, "pipe">;
 
 const HANDLE = "pointer-events-none size-px min-h-0 min-w-0 border-0 opacity-0";
+const FRAME_TEXT: Record<string, string> = { repo: "repository", snapshot: "snapshot", pair: "step between two snapshots" };
 const MAX_KINDS = 3;
 
 function ThinkerCard({ data }: NodeProps<ThinkerNode>) {
@@ -76,30 +80,39 @@ function ThinkerCard({ data }: NodeProps<ThinkerNode>) {
       )}
     >
       <Handle type="target" position={Position.Left} isConnectable={false} className={HANDLE} />
-      <ThinkerChip thinker={state.thinker.id} type={state.thinker.type} className="max-w-full self-start truncate" />
-      <span className="flex min-w-0 flex-wrap items-center gap-[3px]">
+      <ThinkerChip
+        thinker={state.thinker.id}
+        type={state.thinker.type}
+        className="max-w-full self-start truncate"
+        title={`${state.thinker.id}: a ${THINKER_TYPE_LABEL[state.thinker.type] ?? state.thinker.type} thinker of level E${state.thinker.level}${data.levelName ? ` (${data.levelName})` : ""}. It runs once per ${FRAME_TEXT[state.thinker.frame] ?? state.thinker.frame}. The colour of the name says who writes its notes: grey a rule, amber an LLM, dashed a decision model. Click the card to see its runs.`}
+      />
+      <span className="flex min-w-0 flex-wrap items-center gap-[3px]" title={`One square per ${FRAME_TEXT[state.thinker.frame] ?? state.thinker.frame} this thinker runs on. The colour is how its last attempt there ended.`}>
           {state.dots.map((dot) => {
             const status = overlay.get(dotKey(state.thinker.id, dot.frame)) ?? dot.status;
-            return <StatusDot key={dot.frame} status={status} title={`${dot.label}: ${statusText(status)}`} />;
+            return <StatusDot key={dot.frame} status={status} title={`${dot.frame === "repo" ? "The whole repository" : `${state.thinker.frame === "pair" ? "Step" : "Snapshot"} ${dot.label}`}: ${statusText(status)}.${dot.run?.started_at ? ` Last attempt ${dot.run.started_at.replace("T", " ").replace("Z", " UTC")}.` : ""}`} />;
           })}
           {state.light ? (
-            <span className="ml-0.5 flex items-center gap-[3px] text-[10px] text-muted-foreground tabular-nums" title={`${state.light.frames} snapshots or steps with metrics only: ${statusText(state.light.status)}`}>
+            <span className="ml-0.5 flex items-center gap-[3px] text-[10px] text-muted-foreground tabular-nums" title={`${state.light.frames} more snapshots or steps in between, analysed for metrics and drift only. The worst state among them: ${statusText(state.light.status)}.`}>
               <StatusDot status={state.light.status} className="size-1.5 rounded-full" />+{state.light.frames}
             </span>
           ) : null}
       </span>
       <ul className="m-0 flex list-none flex-col p-0 text-[11px] leading-[16px]">
         {kinds.map((item) => (
-          <li key={item.kind} className={cn("flex min-w-0 items-baseline justify-between gap-2 text-muted-foreground", data.marked.has(item.kind) && "font-semibold text-primary")}>
+          <li
+            key={item.kind}
+            className={cn("flex min-w-0 items-baseline justify-between gap-2 text-muted-foreground", data.marked.has(item.kind) && "font-semibold text-primary")}
+            title={`This thinker writes notes of the kind ${item.kind}. ${formatInt(item.notes)} of them are on the board now${data.marked.has(item.kind) ? ", and the thinker in focus reads them" : ""}.`}
+          >
             <span className="truncate font-mono">{item.kind}</span>
             <span className="shrink-0 tabular-nums">{formatInt(item.notes)}</span>
           </li>
         ))}
         {kinds.length < state.produces.length ? <li className="text-faint">+{state.produces.length - kinds.length} more kinds</li> : null}
-        {state.produces.length === 0 ? <li className="text-faint">writes relations only</li> : null}
+        {state.produces.length === 0 ? <li className="text-faint" title="This thinker writes no notes of its own. It links notes that exist.">writes relations only</li> : null}
       </ul>
       {data.running ? (
-        <span className="absolute inset-x-0 bottom-0 h-1 bg-primary/15">
+        <span className="absolute inset-x-0 bottom-0 h-1 bg-primary/15" title={data.progress === null ? "Running now. This thinker does not say how far it is." : `Running now: ${Math.round(data.progress * 100)}% of its own work is done.`}>
           <i className={cn("block h-full bg-primary transition-[width] duration-300", data.progress === null && "w-1/3 animate-pulse")} style={data.progress === null ? undefined : { width: `${Math.round(data.progress * 100)}%` }} />
         </span>
       ) : null}
@@ -111,8 +124,11 @@ function ThinkerCard({ data }: NodeProps<ThinkerNode>) {
 /** A first input: something outside the board that a thinker reads. Drawn dashed, it is no thinker. */
 function SourceCard({ data }: NodeProps<SourceNode>) {
   return (
-    <div className={cn("flex size-full items-center rounded-full border border-dashed border-border-strong bg-muted px-3.5 text-[12px] font-medium text-foreground transition-opacity", data.faded && FADED)}>
-      <span className="truncate" title={data.name}>
+    <div
+      className={cn("flex size-full items-center rounded-full border border-dashed border-border-strong bg-muted px-3.5 text-[12px] font-medium text-foreground transition-opacity", data.faded && FADED)}
+      title={`${data.name}: a first input. It lies outside the board, and the thinkers it points at read it and write the first notes from it.`}
+    >
+      <span className="truncate">
         {data.name}
       </span>
       <Handle type="source" position={Position.Right} isConnectable={false} className={HANDLE} />
@@ -231,7 +247,7 @@ function Canvas({ states, sources, levels, overlay, running, selected, onSelect 
         className: "group/node cursor-pointer rounded-lg outline-none",
         ariaLabel: `${state.thinker.id}, ${state.thinker.type} thinker of level ${state.thinker.level}`,
         zIndex: 10,
-        data: { state, overlay, progress: isRunning ? running.progress : null, running: isRunning, selected: selected === at.id, faded: near !== null && !near.has(at.id), marked: marked.get(at.id) ?? NO_KINDS },
+        data: { state, overlay, progress: isRunning ? running.progress : null, running: isRunning, selected: selected === at.id, faded: near !== null && !near.has(at.id), marked: marked.get(at.id) ?? NO_KINDS, levelName: names.get(state.thinker.level) ?? "" },
       });
     }
     return out;
