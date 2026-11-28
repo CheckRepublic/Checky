@@ -24,9 +24,11 @@ MARKS = ("line", "bar")
 BASE_FIELDS = ("summary", "valid_from", "status", "level", "confidence", "id", "subject", "subject.ref")
 QUERY_KEYS = ("kind", "where", "from", "to", "frame", "limit")
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}Z)?$")
-# A number and the unit of up to three letters that may stand behind it ("42ms", "120k", "37x"). Not the digits
-# inside an id, a hash or a name: "v2", "n_12ab", "1eee080c" (docs/adr/0222).
-_NUMBER = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)([A-Za-z]{1,3})?(?!\w)")
+# A number with what stands around it: a currency before it ("USD 42", "$42") and the letters directly behind
+# it ("42ms", "120Mbps", "37x"). Not the digits inside an id or a name: "v2", "n_12ab" (docs/adr/0222).
+_NUMBER = re.compile(r"(?:\b(USD|EUR|GBP|CHF)[ \u00a0]?|([$€£])|(?<![\w.]))(\d+(?:\.\d+)?)([A-Za-z]+)?(?!\w)")
+_MONEY = {"USD": "USD", "EUR": "EUR", "GBP": "GBP", "CHF": "CHF", "$": "USD", "€": "EUR", "£": "GBP"}
+_HEX = re.compile(r"[0-9a-fA-F]{7,40}")
 # Units of measure, in the spellings a text uses, with one name each. A unit may also stand after a blank.
 # Time, percent and money are read in any case.
 _UNITS = {
@@ -61,17 +63,21 @@ def _unit(word: str, attached: bool) -> str:
 def numbers(text: str) -> list[tuple[str, str]]:
     """Every number of a text with its unit, or "" when it has none.
 
-    The unit is what stands directly behind the digits ("42ms", "37x"), or a unit of measure after a blank
-    ("42 milliseconds", "5 percent"). Units of measure get one name, so "42 ms" and "42ms" are the same and
-    "42 seconds" is another. A word that is no unit of measure ("23 commits") is no unit."""
+    The unit is what stands directly behind the digits ("42ms", "120Mbps", "37x"), or a unit of measure after
+    a blank ("42 milliseconds", "5 percent"), or a currency before the number ("USD 42", "$42"). Units of
+    measure get one name, so "42 ms" and "42ms" are the same and "42 seconds" is another. A word that is no
+    unit of measure ("23 commits") is no unit. A commit hash that starts with digits is no number."""
     found = []
     for match in _NUMBER.finditer(text):
-        unit = _unit(match.group(2), attached=True) if match.group(2) else ""
+        code, symbol, value, attached = match.groups()
+        if attached and _HEX.fullmatch(value + attached):
+            continue  # "1234abc" is a hash, and the write gate checks hashes
+        unit = _unit(attached, attached=True) if attached else ""
         if not unit:
             word = _UNIT_WORD.match(text, match.end())
             if word:
                 unit = "%" if word.group(1) else _unit(word.group(2), attached=False)
-        found.append((match.group(1), unit))
+        found.append((value, unit or _MONEY.get(code or symbol or "", "")))
     return found
 
 

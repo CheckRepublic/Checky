@@ -18,7 +18,8 @@ final code.
 
 ## Decision
 
-- A number may carry up to three letters behind it. The digits are the value, the letters are its unit.
+- A number may carry letters behind it, of any length ("42ms", "120Mbps"). The digits are the value, the
+  letters are its unit. A currency before the number is its unit too ("USD 42", "$42", "€42").
 - Value and unit must match together. "42ms" in a note vouches for "42ms" in a text. It does not vouch for
   "42", "42s" or "42 seconds": a measure that is wrong by a factor of 1,000 must not pass because its digits
   are right. A number without a unit in a note vouches only for that number without a unit.
@@ -30,7 +31,8 @@ final code.
   a text needs the number 23 in a note, not the word. So a text can still name another thing than the note
   counts ("23 files" for "23 commits"), and a unit that is not on the list is not compared after a blank.
 - Digits behind a letter, an underscore or a dot are still no number ("v12", "n_12ab"), and digits followed by
-  letters and more digits are not either ("1eee080c", a time stamp such as "28T10").
+  letters and more digits are not either ("1eee080c", a time stamp such as "28T10"). Seven or more signs
+  that are all hexadecimal are a commit hash ("1234abc"), which the write gate checks.
 
 ## Consequences
 

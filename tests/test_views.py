@@ -193,7 +193,16 @@ def test_a_text_names_only_numbers_of_the_notes_it_lists(shop_config, board):
     for words, number in (("The export has 42 gigabytes.", "42GB"), ("The export has 42Mb.", "42Mbit"),
                           ("The link carries 64MB.", "64MB"), ("The export costs 42 USD.", "42USD")):
         assert check_text(words, [sizes]) == f"states the number {number}, which no listed note contains", words
+    # a long unit behind the digits does not hide the number, and a currency before it is its unit
+    for words, number in (("Throughput was 120Mbps.", "120Mbps"), ("It costs EUR 42.", "42EUR"), ("It costs €42.", "42EUR")):
+        assert check_text(words, [sizes]) == f"states the number {number}, which no listed note contains", words
+    money = Note(kind="metric.value", summary="The run cost USD 42 at 120Mbps, see 1234abc.", subject=[subject("repo", "shop")],
+                 valid_from="2025-01-02T00:00:00Z", payload={})
+    for words in ("The run cost $42.", "The run cost 42 USD.", "The run cost 42 dollars at 120Mbps."):
+        assert check_text(words, [money]) is None, words
+    assert check_text("The run cost EUR 42.", [money]) == "states the number 42EUR, which no listed note contains"
     from checky.views import numbers
+    assert numbers("1234abc and 45fabcd are hashes, 120Mbps and £15 are not") == [("120", "Mbps"), ("15", "GBP")]
     assert numbers("1eee080c, v12, n_12ab, 2026-11-28T10:15:30Z, 42ms, 7 days and 23 commits") == [
         ("2026", ""), ("11", ""), ("15", ""), ("30", "Z"), ("42", "ms"), ("7", "d"), ("23", "")]
     assert "`PaymentService`" in text("Look at `PaymentService`.", [metric.id])[0]
