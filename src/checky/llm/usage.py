@@ -92,6 +92,16 @@ def claude_models(env: Mapping[str, str] = os.environ) -> tuple[str, dict[str, s
     return default, {thinker: model for thinker, model in models.items() if model != default}
 
 
+def claude_efforts() -> dict[str, str]:
+    """The effort per thinker id, from the section ``claude_efforts`` of config/models.yaml.
+
+    A line here wins over the effort a thinker names in its own call. A thinker without a line keeps
+    its own effort, else CHECKY_CLAUDE_EFFORT, else the effort of the model (docs/adr/0225).
+    """
+    section = load_yaml(config_dir() / "models.yaml").get("claude_efforts") or {}
+    return {str(thinker): str(effort) for thinker, effort in section.items() if effort}
+
+
 def price_for(prices: Mapping[str, Mapping[str, Price]], provider: str, model: str) -> Price:
     """The price of the longest key the model id starts with. A model without a price must not be called."""
     keys = [key for key in prices.get(provider, {}) if model.startswith(key)]
