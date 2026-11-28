@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import json
 
-from checky.llm.gateway import FakeGateway, ModelResult
+from checky.llm.gateway import FakeGateway, ModelRefused, ModelResult
 from checky.runner.runner import check_catalog
-from checky.thinkers.answer_agent import ANSWER_SCHEMA, AnswerAgent, system_prompt
-from checky.views import COMPONENTS, named_notes, validate_view
+from checky.thinkers.answer_agent import ANSWER_SCHEMA, INTENT_KINDS, NO_ANSWER, AnswerAgent, system_prompt
+from checky.views import COMPONENTS, bounds_errors, named_notes, run_query, validate_view
 from reading_stubs import StubFeed, StubSnapshot, run_stubs
 
 CYCLE = ("Which modules depend on each other in a cycle?", "2026-11-01T09:00:00Z", "architect")
@@ -26,7 +26,9 @@ class Counting(FakeGateway):
         self.claude_calls += 1
         self.prompts.append(user)
         assert purpose == "answer.agent" and system == system_prompt() and schema == ANSWER_SCHEMA
-        data = fake() if self.view is None else {"view": self.view}
+        view = self.view.pop(0) if isinstance(self.view, list) and len(self.view) > 1 else (
+            self.view[0] if isinstance(self.view, list) else self.view)
+        data = fake() if view is None else {"view": view}
         return ModelResult(data, model="fake-claude", input_tokens=100, output_tokens=20, provider="fake")
 
     def jev(self, *, purpose, state, questions, fake):
@@ -252,21 +254,55 @@ def test_answers_again_when_a_note_of_a_kind_that_is_no_input_is_replaced(shop_c
     assert {r.dst for r in board.outgoing(forth.id, "relates_to")} == set(named_notes(after.payload))
 
 
-def test_writes_nothing_when_the_view_fails_the_check_twice(shop_config, board):
+def test_remembers_a_question_whose_view_fails_the_check_twice(shop_config, board):
     bad = json.dumps({"title": "A view", "blocks": [{"component": "Sparkline"},
                                                     {"component": "FindingList", "notes": ["n_0000000000000000"]}]})
     lines, gateway, _ = ask(shop_config, board, [CYCLE], gateway=Counting(view=bad))
-    assert gateway.claude_calls == 2 and board.notes("answer") == []
-    assert [(line["status"], line["notes"], line["rejected"]) for line in lines] == [("done", 0, 1)]
+    assert gateway.claude_calls == 2
+    [failed] = board.notes("answer")  # an answer without blocks that says why
+    assert failed.payload["blocks"] == [] and "failed the check twice" in failed.payload["error"]
+    assert failed.payload["title"] == NO_ANSWER and board.outgoing(failed.id, "relates_to") == []
+    # a run with a question it could not answer is not finished (the status of a run that refused something)
+    assert [(line["status"], line["notes"], line["rejected"]) for line in lines] == [("partial", 1, 1)]
     assert "unknown component Sparkline" in gateway.prompts[1] and "not in the candidate list" in gateway.prompts[1]
     assert gateway.prompts[1].startswith(gateway.prompts[0]) and bad in gateway.prompts[1]
     [run] = [r for r in board.runs() if r["thinker"] == "answer.agent"]
     assert "failed the check twice" in run["rejected"][0]["reason"]
 
+    # the next ask of another question does not ask the failed one again
+    lines, again, _ = ask(shop_config, board, [CYCLE, HOTSPOT], gateway=Counting(view=bad))
+    assert (again.jev_calls, again.claude_calls) == (1, 2) and json.loads(again.prompts[0])["question"] == HOTSPOT[0]
+    assert failed.id in {n.id for n in board.notes("answer")}
+
     for view in ("not json", json.dumps({"title": "Too many", "blocks": [{"component": "Text", "text": "One."}] * 7})):
         store_gateway = Counting(view=view)
         ask(shop_config, board, [CYCLE, (f"Another question {len(view)}", "2026-11-05T09:00:00Z", "cto")], gateway=store_gateway)
-        assert store_gateway.claude_calls >= 2 and board.notes("answer") == []
+        assert store_gateway.claude_calls == 2 and all(not a.payload["blocks"] for a in board.notes("answer"))
+
+
+def test_a_refusal_costs_only_its_own_question(shop_config, board):
+    class Refusing(Counting):
+        def claude(self, **kwargs):
+            if HOTSPOT[0] in kwargs["user"]:
+                self.claude_calls += 1
+                raise ModelRefused("fake-claude stopped at max_tokens=4000 before the answer was complete")
+            return super().claude(**kwargs)
+
+    lines, gateway, _ = ask(shop_config, board, [CYCLE, HOTSPOT], gateway=Refusing())
+    by_text = answers_by_question(board)
+    assert by_text[CYCLE[0]].payload["blocks"] != []  # the good answer stays
+    assert by_text[HOTSPOT[0]].payload["blocks"] == [] and "max_tokens" in by_text[HOTSPOT[0]].payload["error"]
+    assert [(line["status"], line["notes"], line["rejected"]) for line in lines] == [("partial", 2, 1)]
+    # the unfinished run is run again. It keeps both notes: the refused question is not asked again
+    lines, again, _ = ask(shop_config, board, [CYCLE, HOTSPOT], gateway=Refusing())
+    assert [(line["status"], line["notes"], line["rejected"]) for line in lines] == [("done", 2, 0)]
+    assert (again.jev_calls, again.claude_calls) == (0, 0)
+    lines, again, _ = ask(shop_config, board, [CYCLE, HOTSPOT], gateway=Refusing())
+    assert lines == [] and again.claude_calls == 0  # finished: nothing runs
+
+    # one of the candidates of the refused question is replaced: it is asked again
+    lines, again, _ = ask(shop_config, board, [CYCLE, HOTSPOT], gateway=Counting(), bump=0.01)
+    assert again.claude_calls >= 1 and answers_by_question(board)[HOTSPOT[0]].payload["blocks"] != []
 
 
 def test_a_question_without_text_is_the_question_of_its_persona(shop_config, board):
@@ -274,3 +310,74 @@ def test_a_question_without_text_is_the_question_of_its_persona(shop_config, boa
     [answer] = board.notes("answer")
     assert json.loads(gateway.prompts[0])["question"] == "How does the system hang together?"
     assert answer.payload["persona"] == "newcomer" and "How does the system hang together?" in answer.summary
+
+
+def test_scope_and_cutoff_bind_the_final_view(shop_config, board):
+    _, _, runner = ask(shop_config, board, [CYCLE])
+    t0, head = (next(f for f in runner.frames if f.label == label) for label in ("t0", "head"))
+    ranked_head = next(n for n in board.notes("finding.ranked", frames=[head.key]) if n.payload["rank"] == 1)
+    late = json.dumps({"title": "Orders", "blocks": [{"component": "FindingList", "notes": [ranked_head.id]}]})
+    table = json.dumps({"title": "Orders", "blocks": [
+        {"component": "Table", "query": {"kind": "metric.value", "where": {"metric": "module.instability"}},
+         "columns": ["subject.ref", "value"]}]})
+    scoped = ("How unstable was orders?", "2026-11-03T09:00:00Z", "developer",
+              {"scope": "module:orders", "as_of": t0.date})
+    gateway = Counting(view=[late, table])
+    ask(shop_config, board, [CYCLE, scoped], gateway=gateway)
+    assert "after the cutoff" in gateway.prompts[1]  # the head finding was refused
+    answer = answers_by_question(board)[scoped[0]]
+    [block] = answer.payload["blocks"]
+    assert block["query"]["where"] == {"metric": "module.instability", "subject": "module:orders"}
+    rows = run_query(board, block["query"], runner.frames)
+    assert rows and {n.frame for n in rows} == {t0.key} and {n.subject[0]["ref"] for n in rows} == {"orders"}
+
+
+def test_a_reused_view_is_bound_to_the_new_question(shop_config, board):
+    _, _, runner = ask(shop_config, board, [CYCLE])
+    t0 = next(f for f in runner.frames if f.label == "t0")
+    same_text = (CYCLE[0], "2026-11-04T09:00:00Z", "architect", {"scope": "module:orders", "as_of": t0.date})
+    gateway = Counting(reuse=1.0)
+    ask(shop_config, board, [CYCLE, same_text], gateway=gateway)
+    answers = [a for a in board.notes("answer") if board.get(a.payload["question"]).payload.get("scope")]
+    [answer] = answers
+    # the earlier view shows head findings, after the cutoff: it is not reused, a new view is built
+    assert answer.payload["model"] == "fake-claude" and gateway.claude_calls == 1
+    spec = {"title": answer.payload["title"], "blocks": answer.payload["blocks"]}
+    assert bounds_errors(spec, board, runner.frames, "module:orders", t0.date) == []
+
+
+def test_a_query_filter_on_id_must_name_a_candidate_and_is_shown(shop_config, board):
+    ask(shop_config, board, [CYCLE])
+    persona = board.notes("persona")[0]  # on the board, but never a candidate for this question
+    view = json.dumps({"title": "One note", "blocks": [
+        {"component": "Table", "query": {"kind": "persona", "where": {"id": persona.id}}, "columns": ["summary"]}]})
+    gateway = Counting(view=view)
+    ask(shop_config, board, [CYCLE, HOTSPOT], gateway=gateway)
+    assert f"note {persona.id} is not in the candidate list" in gateway.prompts[1]
+
+    class ByCandidate(Counting):
+        """Shows the first candidate through a query filter on its id."""
+
+        def claude(self, **kwargs):
+            first = json.loads(kwargs["user"].split("\n\nYour last view")[0])["candidates"][0]
+            self.view = json.dumps({"title": "One note", "blocks": [
+                {"component": "Table", "query": {"kind": first["kind"], "where": {"id": first["id"]}},
+                 "columns": ["summary"]}]})
+            self.shown = first["id"]
+            return super().claude(**kwargs)
+
+    asked = ("What is the instability of billing?", "2026-11-05T09:00:00Z", "developer")
+    gateway = ByCandidate()
+    ask(shop_config, board, [CYCLE, HOTSPOT, asked], gateway=gateway)
+    answer = answers_by_question(board)[asked[0]]
+    assert answer.payload["blocks"] and gateway.claude_calls == 1
+    assert {r.dst for r in board.outgoing(answer.id, "relates_to")} == {gateway.shown}
+
+
+def test_a_module_question_sees_the_ranked_findings(shop_config, board):
+    asked = ("Which module uses which?", "2026-11-06T09:00:00Z", "architect")
+    _, gateway, _ = ask(shop_config, board, [asked])
+    message = json.loads(gateway.prompts[0])
+    assert message["intent"] == "module"
+    assert "finding.ranked" in {c["kind"] for c in message["candidates"]}
+    assert INTENT_KINDS["module"] == ("finding.ranked",)  # seeded, not left to the full-text search

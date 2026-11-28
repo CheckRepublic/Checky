@@ -1,7 +1,7 @@
 # 0082. A text in a view names only numbers that its listed notes contain
 
 ## Status
-Accepted
+Accepted. Refined by 0180 and 0184.
 
 ## Date
 2026-11-28
@@ -13,7 +13,7 @@ The answer agent selects, it does not calculate. `Text` and the `text` of a `Mas
 - A number is a run of digits with an optional decimal part that is not inside a word, an id or a hash.
 - Every number with two or more digits in the text must occur, with the same value, in the flattened text of the notes the block lists (`note_text` of the write gate: id, summary, payload, subject, locator).
 - Single digits are not checked. "2 modules" passes.
-- The text also passes the rule of the write gate (`check_model_text`): pull request numbers, commit hashes and back-ticked names must occur in the listed notes.
+- The text also passes the rule of the write gate (`check_references`, 0180): pull request numbers, commit hashes and back-ticked names must be in the listed notes, by type. Titles and tab titles follow the same rule (0184).
 - A text without listed notes may name no such number and no such name.
 
 ## Consequences

@@ -95,7 +95,11 @@ register(
 
 
 class Answer(Payload):
-    """The answer to a question: a view spec plus relations to every note it shows."""
+    """The answer to a question: a view spec plus relations to every note it shows.
+
+    A question that got no answer has an answer note without blocks, and ``error`` says why. It shows
+    nothing: a view says "no answer" with the reason (docs/views.md).
+    """
 
     question: str  # note id of the question
     title: str
@@ -103,6 +107,7 @@ class Answer(Payload):
     persona: str = ""
     intent: str = ""
     model: str = ""
+    error: str = ""  # set only when no view could be built
 
 
 register(

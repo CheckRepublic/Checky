@@ -91,6 +91,8 @@ def ask(cfg: RepoConfig, board: Board, text: str, *, persona: str = "", scope: s
     answer = answers[-1]
     relations = board.outgoing(answer.id)
     out["answer"] = answer.to_json()
+    if answer.payload.get("error"):  # the note that remembers a question without an answer (docs/adr/0182)
+        out["error"] = answer.payload["error"]
     out["notes"] = [n.to_json() for n in board.get_many(r.dst for r in relations if r.type == "relates_to")]
     out["relations"] = [r.to_json() for r in relations]
     return out, runner.frames
@@ -107,7 +109,7 @@ def _why_no_answer(board: Board, lines: list[dict[str, Any]]) -> str:
 
 def _print_text(board: Board, out: dict[str, Any], frames: list[Frame]) -> None:
     typer.echo(f"Question: {out['question']['payload']['text']}" if out["question"] else "No question.")
-    if out["answer"] is None:
+    if out["answer"] is None or out["error"]:
         typer.echo(f"No answer: {out['error']}")
         return
     answer = out["answer"]["payload"]

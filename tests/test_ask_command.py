@@ -171,6 +171,22 @@ def test_exit_code_zero_and_an_error_when_no_answer_can_be_built(cli):
     assert "answer.agent skipped" in out["error"] and "switched off" in out["error"]
 
 
+def test_a_question_without_a_usable_view_is_reported_as_an_error(cli, monkeypatch):
+    from checky.llm.gateway import ModelResult
+
+    class NoView(FakeGateway):
+        def claude(self, **kwargs):
+            return ModelResult({"view": "not json"}, model="fake-claude", input_tokens=100, output_tokens=20, provider="fake")
+
+    monkeypatch.setattr("checky.commands.ask.build_gateway", lambda _mode: NoView())
+    out = json.loads(cli("What should we fix first?", "--json", "--llm", "fake").stdout)
+    # the note that remembers the failure is returned, and the caller sees an error, not an empty view
+    assert out["error"].startswith("the view spec failed the check twice")
+    assert out["answer"]["payload"]["blocks"] == [] and out["usage"]["input_tokens"] == 200
+    text = cli("What should we fix first?", "--llm", "fake").output
+    assert "No answer: the view spec failed the check twice" in text and "Answer:" not in text
+
+
 def test_refuses_an_unknown_persona(cli):
     result = cli("What should we fix first?", "--persona", "pirate", "--json", "--llm", "fake")
     assert result.exit_code == 2 and "unknown persona pirate" in result.output
