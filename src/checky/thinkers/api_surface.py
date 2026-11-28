@@ -190,7 +190,8 @@ def _routes(method: Node, class_annotations: dict[str, Node]):
             verbs = [_SPRING[name]]
         elif name == "RequestMapping":
             args = _arguments(node)
-            verbs = [_text(item).rsplit(".", 1)[-1] for item in _items(args.get("method"))]
+            restriction = args.get("method", _arguments(class_annotations.get("RequestMapping")).get("method"))
+            verbs = [_text(item).rsplit(".", 1)[-1] for item in _items(restriction)]
             verbs = [verb for verb in verbs if verb in _HTTP] or ["ANY"]
         elif name in _JAX_RS:
             yield name, class_annotations.get("Path"), annotations.get("Path"), node
@@ -233,7 +234,7 @@ def _may_have_routes(blob: bytes) -> bool:
 
 class ApiSurface(Thinker):
     id = "api.surface"
-    version = "1.1.0"
+    version = "1.2.0"
     stage = 3
     consumes = needs("repo.snapshot") + optional("api.spec")
     produces = ("api.surface",)

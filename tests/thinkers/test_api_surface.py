@@ -29,6 +29,12 @@ class OrderRoutes {
     @GetMapping(computedPath()) void archive() {}
 }
 
+@RequestMapping(path = "/system", method = RequestMethod.GET)
+class SystemRoutes {
+    @RequestMapping("/status") void status() {}
+    @RequestMapping(path = "/override", method = RequestMethod.PATCH) void override() {}
+}
+
 class ExtraPaths {
     static final String PATH = "/history";
 }
@@ -39,7 +45,8 @@ class ExactRoute {
 }
 """
 AFTER = (BEFORE.replace("OLD_NAME", "NEW_NAME").replace('"/reports"', '"/sales"')
-         .replace('"/cache"', 'CACHE_PATH').replace('computedPath()', '"/archive"'))
+         .replace('"/cache"', 'CACHE_PATH').replace('computedPath()', '"/archive"')
+         .replace("RequestMethod.GET", "RequestMethod.POST"))
 
 
 def test_java_constants_root_paths_and_unresolved_drift(tmp_path):
@@ -89,12 +96,13 @@ paths:
     new, = board.notes("api.surface", frames=[frames["head"]])
     rows = board.attachment(old)["endpoints"]
     assert {e["path"] for e in rows if not e.get("unresolved_path")} == {
-        "/orders", "/reports/today", "/shipping/status", "/history", "/cache", "/exact/"}
+        "/orders", "/reports/today", "/shipping/status", "/history", "/cache", "/exact/", "/system/status", "/system/override"}
     items = api_items(board, Side(api=old), Side(api=new), "Between t0 and head")
     by_title = {i["title"]: i for i in items}
     assert set(by_title) == {
         "Endpoint path not resolved", "Endpoint removed: GET /reports/today", "New endpoint: GET /sales/today",
         "New endpoint: POST /updates", "New endpoint: GET /imported",
+        "Endpoint removed: GET /system/status", "New endpoint: POST /system/status",
     }
     unknown = by_title["Endpoint path not resolved"]
     assert unknown["type"] == "api_path_unresolved"
