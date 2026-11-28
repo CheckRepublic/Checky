@@ -141,6 +141,10 @@ def test_runner_runs_once_per_input_set(shop_config, board, tmp_path):
     assert manifest["kinds"] == {"metric.value": 1, "persona": 2}
     assert [s["label"] for s in manifest["snapshots"]] == ["t0", "head"]
     assert manifest["limits"] == {"max_candidates_per_detector": shop_config.limit("max_candidates_per_detector", 40)}
+    # the export states the limit of the analysis, not the one the configuration has later
+    later = shop_config.model_copy(update={"limits": {**shop_config.limits, "max_candidates_per_detector": 7}})
+    assert json.loads((export_board(later, board, again.frames, tmp_path / "later") / "manifest.json").read_text())[
+        "limits"] == manifest["limits"]
     assert json.loads((out / "notes" / "persona.json").read_text())["notes"][0]["thinker"] == "t.feed"
 
 
@@ -1053,13 +1057,17 @@ def test_the_gate_reads_lists_spellings_and_whole_names():
     assert check_references(["PRs #13013 and #13013, 2 of them large."], change_pack) is None
     assert "pull request #2" in check_references(["PRs 13013, 2."], change_pack)
     assert "pull request #42" in check_references(["PR #13013 and #42 moved it."], change_pack)
-    assert "pull request #14" in check_references(["PRs 13013, 13013 and 14 changed 2 modules."], change_pack)
+    assert "pull request #14" in check_references(["PRs 13013, 13013 and 14."], change_pack)
+    assert check_references(["I reviewed PRs #13013, #13013, and 2 commits."], change_pack) is None
     # a range must be shown as a whole, also in the form of a link, and a long file ending is a file too
+    link = "https://github.com/example/shop/blob/1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d/src/sched/Scheduler.java"
     for cited in ("src/sched/Scheduler.java:10-90", "src/sched/Scheduler.java#L99", "src/sched/Scheduler.java#L10-L90",
-                  "src/main/resources/application.properties:991"):
+                  "src/main/resources/application.properties:991", "src/sched/Scheduler.java:10\u201390",
+                  "src/sched/Scheduler.java:12-10", f"{link}#L10-L90"):
         problem = check_code_mentions([f"See {cited}."], pack, names=False)
         assert problem and "no note of the evidence pack shows" in problem, cited
-    for cited in ("src/sched/Scheduler.java:10-12", "src/sched/Scheduler.java#L11", "Scheduler.java#L10-L12"):
+    for cited in ("src/sched/Scheduler.java:10-12", "src/sched/Scheduler.java#L11", "Scheduler.java#L10-L12",
+                  "src/sched/Scheduler.java:10\u201312", f"{link}#L10-L12"):
         assert check_code_mentions([f"See {cited}."], pack, names=False) is None, cited
     # without the name check only files and lines count
     assert check_code_mentions(["InvoiceMailer fails often."], pack, names=False) is None
@@ -1197,3 +1205,11 @@ def test_the_gate_checks_the_text_inside_the_blocks_of_an_answer(board):
     assert refused.accepted == [] and "ghost.component.ts:991" in refused.rejected[0].reason
     assert "PR #42" in answer("It runs.", title="Since PR #42").rejected[0].reason.replace("pull request #", "PR #")
     assert len(answer("The Scheduler in src/sched/Scheduler.java:11 runs every job, see PR #13013.").accepted) == 1
+    # the filter of a query is no visible text
+    table = {"component": "Table", "query": {"kind": "question", "where": {"text": "What changed in PR #42?"}}}
+    note = Note(kind="answer", summary="Answer with a table", subject=[subject("repo", "shop")],
+                valid_from="2026-11-01T00:00:00Z", payload={"question": question.id, "title": "Earlier questions", "blocks": [table]})
+    note.frame = "repo"
+    WriteGate(board).check_note(note, "llm", 4)
+    assert len(submit(board, [note], [Relation(note.id, question.id, "derived_from")], thinker_type="llm", level=4,
+                      packs={note.id: [*ids, question.id]}).accepted) == 1

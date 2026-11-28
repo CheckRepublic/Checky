@@ -44,6 +44,17 @@ function graphFrame(ctx: ViewContext, kind: "snapshot" | "pair", label?: string)
   return label ? optional(ctx.graphFrames[`${kind}:${label}`]) : undefined;
 }
 
+/**
+ * The frame of a graph block. An answer with a cutoff must show the graph it recorded: an answer written
+ * before frames were recorded has none, and the graph of today's label could lie after its cutoff.
+ */
+function boundFrame(ctx: ViewContext, kind: "snapshot" | "pair", label?: string): string | undefined {
+  const frame = graphFrame(ctx, kind, label);
+  need(frame || !ctx.decisionBounds?.asOf,
+    "This answer has a cutoff and does not record which snapshot its graph showed, so the graph is not shown. Ask the question again.");
+  return frame;
+}
+
 export const REGISTRY: Record<string, BlockRenderer> = {
   // Domain components
   FindingList: (block, ctx) => {
@@ -54,18 +65,18 @@ export const REGISTRY: Record<string, BlockRenderer> = {
   ModuleMap: (block, ctx) => {
     const snapshot = optional(block.snapshot);
     return createElement(ModuleMap, {
-      repo: ctx.repo, snapshot, frame: graphFrame(ctx, "snapshot", snapshot), highlight: strList(block.highlight),
+      repo: ctx.repo, snapshot, frame: boundFrame(ctx, "snapshot", snapshot), highlight: strList(block.highlight),
     });
   },
   GraphFocus: (block, ctx) => {
     const name = str(block.module);
     need(name, 'It needs the name of a module in "module".');
     const snapshot = optional(block.snapshot);
-    return createElement(GraphFocus, { repo: ctx.repo, module: name, snapshot, frame: graphFrame(ctx, "snapshot", snapshot) });
+    return createElement(GraphFocus, { repo: ctx.repo, module: name, snapshot, frame: boundFrame(ctx, "snapshot", snapshot) });
   },
   DiffGraph: (block, ctx) => {
     const pair = optional(block.pair);
-    return createElement(DiffGraph, { repo: ctx.repo, pair, frame: graphFrame(ctx, "pair", pair) });
+    return createElement(DiffGraph, { repo: ctx.repo, pair, frame: boundFrame(ctx, "pair", pair) });
   },
   AdrTimeline: (block, ctx) => createElement(AdrTimeline, {
     repo: ctx.repo, notes: Array.isArray(block.notes) ? strList(block.notes) : undefined, bounds: ctx.decisionBounds,

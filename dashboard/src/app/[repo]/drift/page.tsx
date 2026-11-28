@@ -467,9 +467,12 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
       <div className="grid">
         {items.length === 0 ? (
           <div className={styles.full}>
-            <EmptyState title="No measured differences" command="checky run">
+            {/* the export keeps no detail rows for a pair between two quarter snapshots: say what was measured */}
+            <EmptyState title={total > 0 ? `${differenceCount}, without detail in the export` : "No measured differences"} command="checky run">
               <p>
-                The graph below compares the two snapshots when both dependency graphs are in the export.
+                {total > 0
+                  ? "The export holds the counts of this pair and not its single differences. The graph below compares the two snapshots when both dependency graphs are in the export."
+                  : "The graph below compares the two snapshots when both dependency graphs are in the export."}
               </p>
             </EmptyState>
           </div>

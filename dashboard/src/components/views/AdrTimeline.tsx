@@ -129,9 +129,10 @@ export async function AdrTimeline({ repo, notes, bounds }: AdrTimelineProps) {
     getManifest(repo),
   ]);
   if (decisions.length === 0) {
+    // "notes" given: the view names its decisions. An empty list, or named ones outside the view, match nothing.
     let message = "The export holds no decision.";
-    if (notes?.length) {
-      message = hasNamedDecision ? "No decision matches this view." : "None of the named decisions is in the export.";
+    if (notes) {
+      message = notes.length === 0 || hasNamedDecision ? "No decision matches this view." : "None of the named decisions is in the export.";
     }
     return <p className={shared.emptyBlock}>{message}</p>;
   }

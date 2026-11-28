@@ -26,6 +26,8 @@ A frame move starts a run even when the note inputs stay the same. The answer is
 before it can use the new frame. An export can advance before the answer is checked again. The
 saved answer then keeps its original graph when that frame is still available.
 
+- An answer with a cutoff that records no frame (written before frames were recorded) shows no graph, with a notice to ask again.
+
 ## Alternatives rejected
 
 Track named notes only. A graph need not name a note. Add the set of graphs in the last answer to
