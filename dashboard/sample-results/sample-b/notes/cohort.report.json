@@ -18,7 +18,14 @@
      "The full comparison is not adjusted for time. Hotspots are measured at the later snapshot.",
      "File-based shares use the paths recorded in commit notes.",
      "Rework shares include only changes with 14 days of follow-up by the later snapshot.",
-     "Detector counts require a completed check. Finding notes can also say that a check was unavailable."
+     "Detector counts require a completed check. Finding notes can also say that a check was unavailable.",
+     "Review measures describe the review activity GitHub recorded, not what caused it and not its quality.",
+     "Inline review comments are not the only form of review: an approval after reading, a talk or pair work leave no comment.",
+     "Thinly reviewed means at least 50 changed lines, at most 1 approval and at most 0.25 inline review comments per 100 changed lines. Bots do not count as reviewers.",
+     "1302 of the 1416 changes after the cutoff have a review record. Lone commits and pull requests missing from the cache are in neither review group, so a missing record never counts as unreviewed.",
+     "Changed lines are the additions and deletions GitHub reports for the whole pull request, tests and generated files included.",
+     "84 pull requests opened by bots are left out of the review groups.",
+     "The last quarter ends at the later snapshot and is partial."
     ],
     "cohorts": {
      "marked": {
@@ -31,6 +38,30 @@
       "share": 0.026836158192090395,
       "share_hotspot": 0.3684210526315789,
       "share_multi_module": 0.47368421052631576
+     },
+     "reviewed": {
+      "base": 1218,
+      "first_change": "2025-03-01T09:00:00Z",
+      "last_change": "2026-11-20T15:20:00Z",
+      "median_files_per_change": 7,
+      "n": 821,
+      "rework_eligible": 795,
+      "rework_share": 0.14465408805031446,
+      "share": 0.674055829228243,
+      "share_hotspot": 0.28989037758830694,
+      "share_multi_module": 0.3105968331303289
+     },
+     "thin_review": {
+      "base": 1218,
+      "first_change": "2025-03-03T08:14:00Z",
+      "last_change": "2026-11-18T17:02:00Z",
+      "median_files_per_change": 9,
+      "n": 397,
+      "rework_eligible": 381,
+      "rework_share": 0.23097112860892388,
+      "share": 0.32594417077175697,
+      "share_hotspot": 0.3501259445843829,
+      "share_multi_module": 0.380352644836272
      },
      "unmarked": {
       "first_change": "2025-03-01T09:00:00Z",
@@ -68,7 +99,8 @@
        "hotspot",
        "hub",
        "knowledge_island",
-       "rule_violation"
+       "rule_violation",
+       "thin_review"
       ],
       "detectors_not_analysed": [
        "scanner"
@@ -80,7 +112,8 @@
        "hub": 2,
        "knowledge_island": 0,
        "rule_violation": 3,
-       "scanner": null
+       "scanner": null,
+       "thin_review": 1
       },
       "median_files_per_change": 8,
       "metrics": {
@@ -110,7 +143,8 @@
        "hotspot",
        "hub",
        "knowledge_island",
-       "rule_violation"
+       "rule_violation",
+       "thin_review"
       ],
       "detectors_not_analysed": [],
       "findings_by_detector": {
@@ -120,7 +154,8 @@
        "hub": 2,
        "knowledge_island": 4,
        "rule_violation": 1,
-       "scanner": null
+       "scanner": null,
+       "thin_review": 0
       },
       "median_files_per_change": 6,
       "metrics": {
@@ -142,6 +177,261 @@
       "share_multi_module": 0.21
      }
     },
+    "review": {
+     "coverage": {
+      "base": 1218,
+      "bot_pull_requests": 84,
+      "changes": 1416,
+      "pull_request_changes": 1390,
+      "share_with_record": 0.9194915254237288,
+      "with_record": 1302
+     },
+     "quarters": [
+      {
+       "bot_pull_requests": 4,
+       "changed_lines": 41200,
+       "changes": 192,
+       "from": "2023-07-01T00:00:00Z",
+       "median_minutes_to_merge": 610,
+       "merged_pull_requests": 182,
+       "partial": false,
+       "quarter": "2023-Q3",
+       "review_comments": 902,
+       "review_comments_per_100_lines": 2.1893203883495147,
+       "share_self_merged": 0.21,
+       "share_thin": 0.17,
+       "share_without_approval": 0.04,
+       "to": "2023-10-01T00:00:00Z",
+       "with_record": 186
+      },
+      {
+       "bot_pull_requests": 5,
+       "changed_lines": 44800,
+       "changes": 202,
+       "from": "2023-10-01T00:00:00Z",
+       "median_minutes_to_merge": 590,
+       "merged_pull_requests": 191,
+       "partial": false,
+       "quarter": "2023-Q4",
+       "review_comments": 915,
+       "review_comments_per_100_lines": 2.0424107142857144,
+       "share_self_merged": 0.22,
+       "share_thin": 0.18,
+       "share_without_approval": 0.04,
+       "to": "2024-01-01T00:00:00Z",
+       "with_record": 196
+      },
+      {
+       "bot_pull_requests": 6,
+       "changed_lines": 47900,
+       "changes": 218,
+       "from": "2024-01-01T00:00:00Z",
+       "median_minutes_to_merge": 575,
+       "merged_pull_requests": 205,
+       "partial": false,
+       "quarter": "2024-Q1",
+       "review_comments": 931,
+       "review_comments_per_100_lines": 1.9436325678496869,
+       "share_self_merged": 0.22,
+       "share_thin": 0.19,
+       "share_without_approval": 0.05,
+       "to": "2024-04-01T00:00:00Z",
+       "with_record": 211
+      },
+      {
+       "bot_pull_requests": 5,
+       "changed_lines": 46300,
+       "changes": 209,
+       "from": "2024-04-01T00:00:00Z",
+       "median_minutes_to_merge": 560,
+       "merged_pull_requests": 198,
+       "partial": false,
+       "quarter": "2024-Q2",
+       "review_comments": 897,
+       "review_comments_per_100_lines": 1.937365010799136,
+       "share_self_merged": 0.23,
+       "share_thin": 0.19,
+       "share_without_approval": 0.05,
+       "to": "2024-07-01T00:00:00Z",
+       "with_record": 203
+      },
+      {
+       "bot_pull_requests": 7,
+       "changed_lines": 51700,
+       "changes": 228,
+       "from": "2024-07-01T00:00:00Z",
+       "median_minutes_to_merge": 548,
+       "merged_pull_requests": 214,
+       "partial": false,
+       "quarter": "2024-Q3",
+       "review_comments": 940,
+       "review_comments_per_100_lines": 1.8181818181818181,
+       "share_self_merged": 0.24,
+       "share_thin": 0.2,
+       "share_without_approval": 0.05,
+       "to": "2024-10-01T00:00:00Z",
+       "with_record": 221
+      },
+      {
+       "bot_pull_requests": 6,
+       "changed_lines": 54100,
+       "changes": 233,
+       "from": "2024-10-01T00:00:00Z",
+       "median_minutes_to_merge": 530,
+       "merged_pull_requests": 221,
+       "partial": false,
+       "quarter": "2024-Q4",
+       "review_comments": 952,
+       "review_comments_per_100_lines": 1.7597042513863217,
+       "share_self_merged": 0.25,
+       "share_thin": 0.21,
+       "share_without_approval": 0.06,
+       "to": "2025-01-01T00:00:00Z",
+       "with_record": 227
+      },
+      {
+       "bot_pull_requests": 8,
+       "changed_lines": 58800,
+       "changes": 245,
+       "from": "2025-01-01T00:00:00Z",
+       "median_minutes_to_merge": 505,
+       "merged_pull_requests": 229,
+       "partial": false,
+       "quarter": "2025-Q1",
+       "review_comments": 948,
+       "review_comments_per_100_lines": 1.6122448979591837,
+       "share_self_merged": 0.26,
+       "share_thin": 0.23,
+       "share_without_approval": 0.06,
+       "to": "2025-04-01T00:00:00Z",
+       "with_record": 237
+      },
+      {
+       "bot_pull_requests": 9,
+       "changed_lines": 69400,
+       "changes": 263,
+       "from": "2025-04-01T00:00:00Z",
+       "median_minutes_to_merge": 455,
+       "merged_pull_requests": 246,
+       "partial": false,
+       "quarter": "2025-Q2",
+       "review_comments": 961,
+       "review_comments_per_100_lines": 1.3847262247838616,
+       "share_self_merged": 0.29,
+       "share_thin": 0.27,
+       "share_without_approval": 0.07,
+       "to": "2025-07-01T00:00:00Z",
+       "with_record": 255
+      },
+      {
+       "bot_pull_requests": 11,
+       "changed_lines": 78900,
+       "changes": 282,
+       "from": "2025-07-01T00:00:00Z",
+       "median_minutes_to_merge": 410,
+       "merged_pull_requests": 262,
+       "partial": false,
+       "quarter": "2025-Q3",
+       "review_comments": 955,
+       "review_comments_per_100_lines": 1.2103929024081115,
+       "share_self_merged": 0.31,
+       "share_thin": 0.3,
+       "share_without_approval": 0.08,
+       "to": "2025-10-01T00:00:00Z",
+       "with_record": 273
+      },
+      {
+       "bot_pull_requests": 12,
+       "changed_lines": 86200,
+       "changes": 292,
+       "from": "2025-10-01T00:00:00Z",
+       "median_minutes_to_merge": 372,
+       "merged_pull_requests": 271,
+       "partial": false,
+       "quarter": "2025-Q4",
+       "review_comments": 949,
+       "review_comments_per_100_lines": 1.1009280742459397,
+       "share_self_merged": 0.33,
+       "share_thin": 0.32,
+       "share_without_approval": 0.09,
+       "to": "2026-01-01T00:00:00Z",
+       "with_record": 283
+      },
+      {
+       "bot_pull_requests": 13,
+       "changed_lines": 93800,
+       "changes": 307,
+       "from": "2026-01-01T00:00:00Z",
+       "median_minutes_to_merge": 341,
+       "merged_pull_requests": 284,
+       "partial": false,
+       "quarter": "2026-Q1",
+       "review_comments": 941,
+       "review_comments_per_100_lines": 1.0031982942430704,
+       "share_self_merged": 0.34,
+       "share_thin": 0.34,
+       "share_without_approval": 0.1,
+       "to": "2026-04-01T00:00:00Z",
+       "with_record": 297
+      },
+      {
+       "bot_pull_requests": 12,
+       "changed_lines": 99100,
+       "changes": 314,
+       "from": "2026-04-01T00:00:00Z",
+       "median_minutes_to_merge": 318,
+       "merged_pull_requests": 293,
+       "partial": false,
+       "quarter": "2026-Q2",
+       "review_comments": 938,
+       "review_comments_per_100_lines": 0.9465186680121089,
+       "share_self_merged": 0.36,
+       "share_thin": 0.35,
+       "share_without_approval": 0.1,
+       "to": "2026-07-01T00:00:00Z",
+       "with_record": 305
+      },
+      {
+       "bot_pull_requests": 14,
+       "changed_lines": 104600,
+       "changes": 325,
+       "from": "2026-07-01T00:00:00Z",
+       "median_minutes_to_merge": 296,
+       "merged_pull_requests": 301,
+       "partial": false,
+       "quarter": "2026-Q3",
+       "review_comments": 930,
+       "review_comments_per_100_lines": 0.8891013384321224,
+       "share_self_merged": 0.37,
+       "share_thin": 0.36,
+       "share_without_approval": 0.11,
+       "to": "2026-10-01T00:00:00Z",
+       "with_record": 315
+      },
+      {
+       "bot_pull_requests": 7,
+       "changed_lines": 57200,
+       "changes": 175,
+       "from": "2026-10-01T00:00:00Z",
+       "median_minutes_to_merge": 284,
+       "merged_pull_requests": 160,
+       "partial": true,
+       "quarter": "2026-Q4",
+       "review_comments": 488,
+       "review_comments_per_100_lines": 0.8531468531468531,
+       "share_self_merged": 0.38,
+       "share_thin": 0.37,
+       "share_without_approval": 0.11,
+       "to": "2026-11-20T15:20:00Z",
+       "with_record": 167
+      }
+     ],
+     "rule": {
+      "max_approvals": 1,
+      "max_comments_per_100_lines": 0.25,
+      "min_lines": 50
+     }
+    },
     "window_from": "2023-07-01",
     "window_to": "2026-11-20T15:20:00Z"
    },
@@ -154,7 +444,7 @@
      "type": "repo"
     }
    ],
-   "summary": "After the cutoff, 38 changes had a visible AI marker and 1378 had no visible marker.",
+   "summary": "After the cutoff, 38 changes had a visible AI marker and 1378 had no visible marker. 397 of the 1218 changes with a review record were thinly reviewed.",
    "thinker": "cohort.ai",
    "time_model": "state",
    "valid_from": "2026-11-20T15:20:00Z",

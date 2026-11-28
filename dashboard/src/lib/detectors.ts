@@ -11,6 +11,7 @@ const DETECTOR_NOUN: Record<string, [string, string]> = {
   oversized_component: ["oversized component", "oversized components"],
   rule_violation: ["rule violation", "rule violations"],
   scanner: ["scanner finding", "scanner findings"],
+  thin_review: ["thinly reviewed module", "thinly reviewed modules"],
   unstable_dependency: ["unstable dependency", "unstable dependencies"],
   untested_hotspot: ["untested hotspot", "untested hotspots"],
 };

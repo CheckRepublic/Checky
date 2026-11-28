@@ -61,7 +61,7 @@ export const PAGE_LINES: Record<CheckyView, string> = {
   adrs: "The decisions, and where the code breaks them.",
   ask: "Your questions and my answers. Every answer is built from notes on the board.",
   topics: "Findings that belong together, grouped by topic.",
-  bonus: "Before and after March 2025, with and without an AI marker.",
+  bonus: "Before and after March 2025: AI markers, and how pull requests were reviewed.",
   runs: "Every run: which model it asked and what it cost.",
   note: "One note, and every note it was derived from.",
   other: "",
@@ -76,7 +76,7 @@ const VIEW_WORDS: Record<string, readonly string[]> = {
   adrs: ["decisions", "decision", "adrs", "adr", "rules"],
   ask: ["ask", "questions", "answers"],
   topics: ["topics", "topic"],
-  bonus: ["bonus", "before after", "before/after", "cohorts", "ai"],
+  bonus: ["bonus", "before after", "before/after", "cohorts", "ai", "review", "reviews"],
   runs: ["runs", "cost", "costs", "runs and cost", "usage"],
 };
 

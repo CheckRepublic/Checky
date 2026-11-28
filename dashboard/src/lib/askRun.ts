@@ -6,7 +6,7 @@ import { headers } from "next/headers";
 
 import { recallResult, rememberResult, runAsk, type AskResult, type AskUsage } from "./ask";
 import { MAX_QUESTION_LENGTH, cleanQuestion, questionProblem } from "./askLimits";
-import { isBusy, limitAsk } from "./askThrottle";
+import { isBusy, limitAsk, MAX_ASKS_PER_REPO } from "./askThrottle";
 import { authEnabled, recordOwner, type Viewer } from "./auth";
 import { getNote, getNotesById, listRepos } from "./board";
 import type { DecisionBounds } from "./decisions";
@@ -59,7 +59,7 @@ export async function runQuestion(repo: string, typed: string, persona: Persona,
   }
 
   // A busy repository refuses before any limit is counted, so a refused question costs no one a slot.
-  if (isBusy(repo)) return { ok: false, error: "Another question is being answered for this repository. Try again in a minute.", usage: null };
+  if (isBusy(repo)) return { ok: false, error: `${MAX_ASKS_PER_REPO} questions are being answered for this repository. Try again in a minute.`, usage: null };
 
   if (authEnabled() && viewer.role !== "admin") {
     const ip = clientIp(await headers());

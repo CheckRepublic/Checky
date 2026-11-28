@@ -1,0 +1,1444 @@
+{
+ "kind": "change.review",
+ "notes": [
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_17ad7de4a004d5f7",
+   "kind": "change.review",
+   "level": 1,
+   "locator": null,
+   "payload": {
+    "approvals": 1,
+    "author": "dev2",
+    "bot": false,
+    "change_id": "pr:478",
+    "changed_lines": 70,
+    "changes_requested": 0,
+    "comments_per_100_lines": 0,
+    "conversation_comments": 2,
+    "file_added": {
+     "src/main/java/campus/exam/service/ExamSessionService.java": 8,
+     "src/main/java/campus/exam/service/ExamSubmissionService.java": 5
+    },
+    "lines_source": "github",
+    "merged_at": "2026-11-03T15:12:00Z",
+    "merged_by": "maintainer",
+    "minutes_to_merge": 230,
+    "module_added": {
+     "exam": 13
+    },
+    "modules": [
+     "exam"
+    ],
+    "opened_at": "2026-11-03T11:22:00Z",
+    "pr_number": 478,
+    "review_comments": 0,
+    "review_threads": 0,
+    "reviewers": 1,
+    "reviews_complete": true,
+    "self_merge": false,
+    "thin": true,
+    "title": "Keep the draft of an answer on reconnect"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "478",
+     "type": "pr"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Pull request #478 was merged with 1 approval and 0 review comments on 70 changed lines, 230 minutes after it was opened; it counts as thinly reviewed.",
+   "thinker": "review.depth",
+   "time_model": "event",
+   "valid_from": "2026-11-03T15:12:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_1ee92a0f6e5e857a",
+   "kind": "change.review",
+   "level": 1,
+   "locator": null,
+   "payload": {
+    "approvals": 1,
+    "author": "dev4",
+    "bot": false,
+    "change_id": "pr:452",
+    "changed_lines": 420,
+    "changes_requested": 0,
+    "comments_per_100_lines": 0.238,
+    "conversation_comments": 2,
+    "file_added": {
+     "src/main/java/campus/exam/service/ExamSessionService.java": 41,
+     "src/main/java/campus/exam/service/ExamSubmissionService.java": 27
+    },
+    "lines_source": "github",
+    "merged_at": "2026-07-02T09:14:00Z",
+    "merged_by": "maintainer",
+    "minutes_to_merge": 75,
+    "module_added": {
+     "exam": 68
+    },
+    "modules": [
+     "exam"
+    ],
+    "opened_at": "2026-07-02T07:59:00Z",
+    "pr_number": 452,
+    "review_comments": 1,
+    "review_threads": 1,
+    "reviewers": 1,
+    "reviews_complete": true,
+    "self_merge": false,
+    "thin": true,
+    "title": "Let examiners extend a running session"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "452",
+     "type": "pr"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Pull request #452 was merged with 1 approval and 1 review comment on 420 changed lines, 75 minutes after it was opened; it counts as thinly reviewed.",
+   "thinker": "review.depth",
+   "time_model": "event",
+   "valid_from": "2026-07-02T09:14:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_27c82744772f5f46",
+   "kind": "change.review",
+   "level": 1,
+   "locator": null,
+   "payload": {
+    "approvals": 0,
+    "author": "dev5",
+    "bot": false,
+    "change_id": "pr:418",
+    "changed_lines": 176,
+    "changes_requested": 0,
+    "comments_per_100_lines": 0,
+    "conversation_comments": 2,
+    "file_added": {
+     "src/main/java/campus/exam/service/ExamSessionService.java": 37,
+     "src/main/java/campus/exam/service/ExamSubmissionService.java": 24
+    },
+    "lines_source": "github",
+    "merged_at": "2025-12-03T14:40:00Z",
+    "merged_by": "dev5",
+    "minutes_to_merge": 22,
+    "module_added": {
+     "exam": 61
+    },
+    "modules": [
+     "exam"
+    ],
+    "opened_at": "2025-12-03T14:18:00Z",
+    "pr_number": 418,
+    "review_comments": 0,
+    "review_threads": 0,
+    "reviewers": 0,
+    "reviews_complete": true,
+    "self_merge": true,
+    "thin": true,
+    "title": "Close sessions left open after the end time"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "418",
+     "type": "pr"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Pull request #418 was merged with 0 approvals and 0 review comments on 176 changed lines, 22 minutes after it was opened; it counts as thinly reviewed.",
+   "thinker": "review.depth",
+   "time_model": "event",
+   "valid_from": "2025-12-03T14:40:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_334bd20fc8e4e78a",
+   "kind": "change.review",
+   "level": 1,
+   "locator": null,
+   "payload": {
+    "approvals": 1,
+    "author": "dev3",
+    "bot": false,
+    "change_id": "pr:444",
+    "changed_lines": 102,
+    "changes_requested": 0,
+    "comments_per_100_lines": 0,
+    "conversation_comments": 2,
+    "file_added": {
+     "src/main/java/campus/exam/service/ExamSessionService.java": 19,
+     "src/main/java/campus/exam/service/ExamSubmissionService.java": 12
+    },
+    "lines_source": "github",
+    "merged_at": "2026-06-09T12:18:00Z",
+    "merged_by": "maintainer",
+    "minutes_to_merge": 205,
+    "module_added": {
+     "exam": 31,
+     "notification": 8
+    },
+    "modules": [
+     "exam",
+     "notification"
+    ],
+    "opened_at": "2026-06-09T08:53:00Z",
+    "pr_number": 444,
+    "review_comments": 0,
+    "review_threads": 0,
+    "reviewers": 1,
+    "reviews_complete": true,
+    "self_merge": false,
+    "thin": true,
+    "title": "Send the session summary to the examiner"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "444",
+     "type": "pr"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    },
+    {
+     "ref": "notification",
+     "type": "module"
+    }
+   ],
+   "summary": "Pull request #444 was merged with 1 approval and 0 review comments on 102 changed lines, 205 minutes after it was opened; it counts as thinly reviewed.",
+   "thinker": "review.depth",
+   "time_model": "event",
+   "valid_from": "2026-06-09T12:18:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_37d0e6aea2a72825",
+   "kind": "change.review",
+   "level": 1,
+   "locator": null,
+   "payload": {
+    "approvals": 1,
+    "author": "dev1",
+    "bot": false,
+    "change_id": "pr:463",
+    "changed_lines": 460,
+    "changes_requested": 0,
+    "comments_per_100_lines": 0.217,
+    "conversation_comments": 2,
+    "file_added": {
+     "src/main/java/campus/exam/service/ExamSessionService.java": 26,
+     "src/main/java/campus/exam/service/ExamSubmissionService.java": 17
+    },
+    "lines_source": "github",
+    "merged_at": "2026-08-19T13:47:00Z",
+    "merged_by": "maintainer",
+    "minutes_to_merge": 95,
+    "module_added": {
+     "course": 30,
+     "exam": 43
+    },
+    "modules": [
+     "exam",
+     "course"
+    ],
+    "opened_at": "2026-08-19T12:12:00Z",
+    "pr_number": 463,
+    "review_comments": 1,
+    "review_threads": 1,
+    "reviewers": 1,
+    "reviews_complete": true,
+    "self_merge": false,
+    "thin": true,
+    "title": "Copy exam settings from the last term"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "463",
+     "type": "pr"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    },
+    {
+     "ref": "course",
+     "type": "module"
+    }
+   ],
+   "summary": "Pull request #463 was merged with 1 approval and 1 review comment on 460 changed lines, 95 minutes after it was opened; it counts as thinly reviewed.",
+   "thinker": "review.depth",
+   "time_model": "event",
+   "valid_from": "2026-08-19T13:47:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_39bc925837f7149a",
+   "kind": "change.review",
+   "level": 1,
+   "locator": null,
+   "payload": {
+    "approvals": 1,
+    "author": "dev1",
+    "bot": false,
+    "change_id": "pr:484",
+    "changed_lines": 52,
+    "changes_requested": 0,
+    "comments_per_100_lines": 0,
+    "conversation_comments": 2,
+    "file_added": {
+     "src/main/java/campus/exam/service/ExamSessionService.java": 4,
+     "src/main/java/campus/exam/service/ExamSubmissionService.java": 3
+    },
+    "lines_source": "github",
+    "merged_at": "2026-11-17T13:58:00Z",
+    "merged_by": "maintainer",
+    "minutes_to_merge": 88,
+    "module_added": {
+     "exam": 7
+    },
+    "modules": [
+     "exam"
+    ],
+    "opened_at": "2026-11-17T12:30:00Z",
+    "pr_number": 484,
+    "review_comments": 0,
+    "review_threads": 0,
+    "reviewers": 1,
+    "reviews_complete": true,
+    "self_merge": false,
+    "thin": true,
+    "title": "Round the session length to minutes"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "484",
+     "type": "pr"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Pull request #484 was merged with 1 approval and 0 review comments on 52 changed lines, 88 minutes after it was opened; it counts as thinly reviewed.",
+   "thinker": "review.depth",
+   "time_model": "event",
+   "valid_from": "2026-11-17T13:58:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_3f5f5e9a3afbbae2",
+   "kind": "change.review",
+   "level": 1,
+   "locator": null,
+   "payload": {
+    "approvals": 1,
+    "author": "dev1",
+    "bot": false,
+    "change_id": "pr:456",
+    "changed_lines": 150,
+    "changes_requested": 0,
+    "comments_per_100_lines": 0,
+    "conversation_comments": 2,
+    "file_added": {
+     "src/main/java/campus/exam/service/ExamSessionService.java": 33,
+     "src/main/java/campus/exam/service/ExamSubmissionService.java": 22
+    },
+    "lines_source": "github",
+    "merged_at": "2026-07-21T10:05:00Z",
+    "merged_by": "maintainer",
+    "minutes_to_merge": 140,
+    "module_added": {
+     "exam": 55
+    },
+    "modules": [
+     "exam"
+    ],
+    "opened_at": "2026-07-21T07:45:00Z",
+    "pr_number": 456,
+    "review_comments": 0,
+    "review_threads": 0,
+    "reviewers": 1,
+    "reviews_complete": true,
+    "self_merge": false,
+    "thin": true,
+    "title": "Store the seat number with the session"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "456",
+     "type": "pr"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Pull request #456 was merged with 1 approval and 0 review comments on 150 changed lines, 140 minutes after it was opened; it counts as thinly reviewed.",
+   "thinker": "review.depth",
+   "time_model": "event",
+   "valid_from": "2026-07-21T10:05:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_4b8b7ebd18761fe4",
+   "kind": "change.review",
+   "level": 1,
+   "locator": null,
+   "payload": {
+    "approvals": 1,
+    "author": "dev0",
+    "bot": false,
+    "change_id": "pr:469",
+    "changed_lines": 106,
+    "changes_requested": 0,
+    "comments_per_100_lines": 0,
+    "conversation_comments": 2,
+    "file_added": {
+     "src/main/java/campus/exam/service/ExamSessionService.java": 20,
+     "src/main/java/campus/exam/service/ExamSubmissionService.java": 13
+    },
+    "lines_source": "github",
+    "merged_at": "2026-09-15T10:41:00Z",
+    "merged_by": "maintainer",
+    "minutes_to_merge": 180,
+    "module_added": {
+     "exam": 33
+    },
+    "modules": [
+     "exam"
+    ],
+    "opened_at": "2026-09-15T07:41:00Z",
+    "pr_number": 469,
+    "review_comments": 0,
+    "review_threads": 0,
+    "reviewers": 1,
+    "reviews_complete": true,
+    "self_merge": false,
+    "thin": true,
+    "title": "Cache the exam list per course"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "469",
+     "type": "pr"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Pull request #469 was merged with 1 approval and 0 review comments on 106 changed lines, 180 minutes after it was opened; it counts as thinly reviewed.",
+   "thinker": "review.depth",
+   "time_model": "event",
+   "valid_from": "2026-09-15T10:41:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_52f8be7daba3fe1a",
+   "kind": "change.review",
+   "level": 1,
+   "locator": null,
+   "payload": {
+    "approvals": 1,
+    "author": "dev3",
+    "bot": false,
+    "change_id": "pr:472",
+    "changed_lines": 98,
+    "changes_requested": 0,
+    "comments_per_100_lines": 0,
+    "conversation_comments": 2,
+    "file_added": {
+     "src/main/java/campus/exam/service/ExamSessionService.java": 17,
+     "src/main/java/campus/exam/service/ExamSubmissionService.java": 12
+    },
+    "lines_source": "github",
+    "merged_at": "2026-10-06T09:02:00Z",
+    "merged_by": "dev3",
+    "minutes_to_merge": 39,
+    "module_added": {
+     "exam": 29
+    },
+    "modules": [
+     "exam"
+    ],
+    "opened_at": "2026-10-06T08:23:00Z",
+    "pr_number": 472,
+    "review_comments": 0,
+    "review_threads": 0,
+    "reviewers": 1,
+    "reviews_complete": true,
+    "self_merge": true,
+    "thin": true,
+    "title": "Validate the time zone of an exam date"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "472",
+     "type": "pr"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Pull request #472 was merged with 1 approval and 0 review comments on 98 changed lines, 39 minutes after it was opened; it counts as thinly reviewed.",
+   "thinker": "review.depth",
+   "time_model": "event",
+   "valid_from": "2026-10-06T09:02:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_56af46ca31bd8bcc",
+   "kind": "change.review",
+   "level": 1,
+   "locator": null,
+   "payload": {
+    "approvals": 1,
+    "author": "dev3",
+    "bot": false,
+    "change_id": "pr:458",
+    "changed_lines": 58,
+    "changes_requested": 0,
+    "comments_per_100_lines": 0,
+    "conversation_comments": 2,
+    "file_added": {
+     "src/main/java/campus/exam/service/ExamSessionService.java": 5,
+     "src/main/java/campus/exam/service/ExamSubmissionService.java": 4
+    },
+    "lines_source": "github",
+    "merged_at": "2026-07-28T09:09:00Z",
+    "merged_by": "maintainer",
+    "minutes_to_merge": 66,
+    "module_added": {
+     "exam": 9
+    },
+    "modules": [
+     "exam"
+    ],
+    "opened_at": "2026-07-28T08:03:00Z",
+    "pr_number": 458,
+    "review_comments": 0,
+    "review_threads": 0,
+    "reviewers": 1,
+    "reviews_complete": true,
+    "self_merge": false,
+    "thin": true,
+    "title": "Trim spaces in exam titles"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "458",
+     "type": "pr"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Pull request #458 was merged with 1 approval and 0 review comments on 58 changed lines, 66 minutes after it was opened; it counts as thinly reviewed.",
+   "thinker": "review.depth",
+   "time_model": "event",
+   "valid_from": "2026-07-28T09:09:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_5c6b53ba21255016",
+   "kind": "change.review",
+   "level": 1,
+   "locator": null,
+   "payload": {
+    "approvals": 1,
+    "author": "dev5",
+    "bot": false,
+    "change_id": "pr:439",
+    "changed_lines": 488,
+    "changes_requested": 0,
+    "comments_per_100_lines": 0,
+    "conversation_comments": 2,
+    "file_added": {
+     "src/main/java/campus/exam/service/ExamSessionService.java": 241,
+     "src/main/java/campus/exam/service/ExamSubmissionService.java": 161
+    },
+    "lines_source": "github",
+    "merged_at": "2026-05-27T11:48:00Z",
+    "merged_by": "maintainer",
+    "minutes_to_merge": 51,
+    "module_added": {
+     "exam": 402,
+     "notification": 22
+    },
+    "modules": [
+     "exam",
+     "notification"
+    ],
+    "opened_at": "2026-05-27T10:57:00Z",
+    "pr_number": 439,
+    "review_comments": 0,
+    "review_threads": 0,
+    "reviewers": 1,
+    "reviews_complete": true,
+    "self_merge": false,
+    "thin": true,
+    "title": "Send exam reminders by mail"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "439",
+     "type": "pr"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    },
+    {
+     "ref": "notification",
+     "type": "module"
+    }
+   ],
+   "summary": "Pull request #439 was merged with 1 approval and 0 review comments on 488 changed lines, 51 minutes after it was opened; it counts as thinly reviewed.",
+   "thinker": "review.depth",
+   "time_model": "event",
+   "valid_from": "2026-05-27T11:48:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_5eec97d81431de33",
+   "kind": "change.review",
+   "level": 1,
+   "locator": null,
+   "payload": {
+    "approvals": 1,
+    "author": "dev3",
+    "bot": false,
+    "change_id": "pr:423",
+    "changed_lines": 144,
+    "changes_requested": 0,
+    "comments_per_100_lines": 0,
+    "conversation_comments": 2,
+    "file_added": {
+     "src/main/java/campus/exam/service/ExamSessionService.java": 31,
+     "src/main/java/campus/exam/service/ExamSubmissionService.java": 21
+    },
+    "lines_source": "github",
+    "merged_at": "2026-01-14T08:51:00Z",
+    "merged_by": "dev3",
+    "minutes_to_merge": 48,
+    "module_added": {
+     "exam": 52
+    },
+    "modules": [
+     "exam"
+    ],
+    "opened_at": "2026-01-14T08:03:00Z",
+    "pr_number": 423,
+    "review_comments": 0,
+    "review_threads": 0,
+    "reviewers": 1,
+    "reviews_complete": true,
+    "self_merge": true,
+    "thin": true,
+    "title": "Reject submissions after the deadline"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "423",
+     "type": "pr"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Pull request #423 was merged with 1 approval and 0 review comments on 144 changed lines, 48 minutes after it was opened; it counts as thinly reviewed.",
+   "thinker": "review.depth",
+   "time_model": "event",
+   "valid_from": "2026-01-14T08:51:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_615d01ade8a17d19",
+   "kind": "change.review",
+   "level": 1,
+   "locator": null,
+   "payload": {
+    "approvals": 0,
+    "author": "dev5",
+    "bot": false,
+    "change_id": "pr:481",
+    "changed_lines": 64,
+    "changes_requested": 0,
+    "comments_per_100_lines": 0,
+    "conversation_comments": 2,
+    "file_added": {
+     "src/main/java/campus/exam/service/ExamSessionService.java": 7,
+     "src/main/java/campus/exam/service/ExamSubmissionService.java": 5
+    },
+    "lines_source": "github",
+    "merged_at": "2026-11-10T10:27:00Z",
+    "merged_by": "maintainer",
+    "minutes_to_merge": 19,
+    "module_added": {
+     "exam": 12
+    },
+    "modules": [
+     "exam"
+    ],
+    "opened_at": "2026-11-10T10:08:00Z",
+    "pr_number": 481,
+    "review_comments": 0,
+    "review_threads": 0,
+    "reviewers": 0,
+    "reviews_complete": true,
+    "self_merge": false,
+    "thin": true,
+    "title": "Fix the order of questions in a printout"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "481",
+     "type": "pr"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Pull request #481 was merged with 0 approvals and 0 review comments on 64 changed lines, 19 minutes after it was opened; it counts as thinly reviewed.",
+   "thinker": "review.depth",
+   "time_model": "event",
+   "valid_from": "2026-11-10T10:27:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_6a22db0e0982fc8f",
+   "kind": "change.review",
+   "level": 1,
+   "locator": null,
+   "payload": {
+    "approvals": 0,
+    "author": "dev1",
+    "bot": false,
+    "change_id": "pr:449",
+    "changed_lines": 94,
+    "changes_requested": 0,
+    "comments_per_100_lines": 0,
+    "conversation_comments": 2,
+    "file_added": {
+     "src/main/java/campus/exam/service/ExamSessionService.java": 16,
+     "src/main/java/campus/exam/service/ExamSubmissionService.java": 11
+    },
+    "lines_source": "github",
+    "merged_at": "2026-06-23T14:55:00Z",
+    "merged_by": "maintainer",
+    "minutes_to_merge": 27,
+    "module_added": {
+     "exam": 27
+    },
+    "modules": [
+     "exam"
+    ],
+    "opened_at": "2026-06-23T14:28:00Z",
+    "pr_number": 449,
+    "review_comments": 0,
+    "review_threads": 0,
+    "reviewers": 0,
+    "reviews_complete": true,
+    "self_merge": false,
+    "thin": true,
+    "title": "Export the submission list as CSV"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "449",
+     "type": "pr"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Pull request #449 was merged with 0 approvals and 0 review comments on 94 changed lines, 27 minutes after it was opened; it counts as thinly reviewed.",
+   "thinker": "review.depth",
+   "time_model": "event",
+   "valid_from": "2026-06-23T14:55:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_6bfe796f31620faf",
+   "kind": "change.review",
+   "level": 1,
+   "locator": null,
+   "payload": {
+    "approvals": 1,
+    "author": "dev6",
+    "bot": false,
+    "change_id": "pr:454",
+    "changed_lines": 86,
+    "changes_requested": 0,
+    "comments_per_100_lines": 0,
+    "conversation_comments": 2,
+    "file_added": {
+     "src/main/java/campus/exam/service/ExamSessionService.java": 14,
+     "src/main/java/campus/exam/service/ExamSubmissionService.java": 9
+    },
+    "lines_source": "github",
+    "merged_at": "2026-07-14T08:44:00Z",
+    "merged_by": "dev6",
+    "minutes_to_merge": 58,
+    "module_added": {
+     "exam": 23
+    },
+    "modules": [
+     "exam"
+    ],
+    "opened_at": "2026-07-14T07:46:00Z",
+    "pr_number": 454,
+    "review_comments": 0,
+    "review_threads": 0,
+    "reviewers": 1,
+    "reviews_complete": true,
+    "self_merge": true,
+    "thin": true,
+    "title": "Count late submissions per exam"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "454",
+     "type": "pr"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Pull request #454 was merged with 1 approval and 0 review comments on 86 changed lines, 58 minutes after it was opened; it counts as thinly reviewed.",
+   "thinker": "review.depth",
+   "time_model": "event",
+   "valid_from": "2026-07-14T08:44:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_7e5810be66b8e16d",
+   "kind": "change.review",
+   "level": 1,
+   "locator": null,
+   "payload": {
+    "approvals": 1,
+    "author": "dev0",
+    "bot": false,
+    "change_id": "pr:434",
+    "changed_lines": 120,
+    "changes_requested": 0,
+    "comments_per_100_lines": 0,
+    "conversation_comments": 2,
+    "file_added": {
+     "src/main/java/campus/exam/service/ExamSessionService.java": 24,
+     "src/main/java/campus/exam/service/ExamSubmissionService.java": 16
+    },
+    "lines_source": "github",
+    "merged_at": "2026-05-12T09:33:00Z",
+    "merged_by": "maintainer",
+    "minutes_to_merge": 310,
+    "module_added": {
+     "exam": 40
+    },
+    "modules": [
+     "exam"
+    ],
+    "opened_at": "2026-05-12T04:23:00Z",
+    "pr_number": 434,
+    "review_comments": 0,
+    "review_threads": 0,
+    "reviewers": 1,
+    "reviews_complete": true,
+    "self_merge": false,
+    "thin": true,
+    "title": "Allow a second attempt for excused students"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "434",
+     "type": "pr"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Pull request #434 was merged with 1 approval and 0 review comments on 120 changed lines, 310 minutes after it was opened; it counts as thinly reviewed.",
+   "thinker": "review.depth",
+   "time_model": "event",
+   "valid_from": "2026-05-12T09:33:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_99e98e3840ae2820",
+   "kind": "change.review",
+   "level": 1,
+   "locator": null,
+   "payload": {
+    "approvals": 0,
+    "author": "dev0",
+    "bot": false,
+    "change_id": "pr:427",
+    "changed_lines": 132,
+    "changes_requested": 0,
+    "comments_per_100_lines": 0,
+    "conversation_comments": 2,
+    "file_added": {
+     "src/main/java/campus/exam/service/ExamSessionService.java": 28,
+     "src/main/java/campus/exam/service/ExamSubmissionService.java": 18
+    },
+    "lines_source": "github",
+    "merged_at": "2026-02-02T11:12:00Z",
+    "merged_by": "dev0",
+    "minutes_to_merge": 15,
+    "module_added": {
+     "exam": 46
+    },
+    "modules": [
+     "exam"
+    ],
+    "opened_at": "2026-02-02T10:57:00Z",
+    "pr_number": 427,
+    "review_comments": 0,
+    "review_threads": 0,
+    "reviewers": 0,
+    "reviews_complete": true,
+    "self_merge": true,
+    "thin": true,
+    "title": "Lock a submission while it is graded"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "427",
+     "type": "pr"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Pull request #427 was merged with 0 approvals and 0 review comments on 132 changed lines, 15 minutes after it was opened; it counts as thinly reviewed.",
+   "thinker": "review.depth",
+   "time_model": "event",
+   "valid_from": "2026-02-02T11:12:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_a1b236b3baae6551",
+   "kind": "change.review",
+   "level": 1,
+   "locator": null,
+   "payload": {
+    "approvals": 1,
+    "author": "dev6",
+    "bot": false,
+    "change_id": "pr:475",
+    "changed_lines": 90,
+    "changes_requested": 0,
+    "comments_per_100_lines": 0,
+    "conversation_comments": 2,
+    "file_added": {
+     "src/main/java/campus/exam/service/ExamSessionService.java": 15,
+     "src/main/java/campus/exam/service/ExamSubmissionService.java": 10
+    },
+    "lines_source": "github",
+    "merged_at": "2026-10-20T11:36:00Z",
+    "merged_by": "maintainer",
+    "minutes_to_merge": 125,
+    "module_added": {
+     "exam": 25
+    },
+    "modules": [
+     "exam"
+    ],
+    "opened_at": "2026-10-20T09:31:00Z",
+    "pr_number": 475,
+    "review_comments": 0,
+    "review_threads": 0,
+    "reviewers": 1,
+    "reviews_complete": true,
+    "self_merge": false,
+    "thin": true,
+    "title": "Hide unpublished exams from students"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "475",
+     "type": "pr"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Pull request #475 was merged with 1 approval and 0 review comments on 90 changed lines, 125 minutes after it was opened; it counts as thinly reviewed.",
+   "thinker": "review.depth",
+   "time_model": "event",
+   "valid_from": "2026-10-20T11:36:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_a9197c48e3e23a0d",
+   "kind": "change.review",
+   "level": 1,
+   "locator": null,
+   "payload": {
+    "approvals": 1,
+    "author": "dev5",
+    "bot": false,
+    "change_id": "pr:460",
+    "changed_lines": 138,
+    "changes_requested": 0,
+    "comments_per_100_lines": 0,
+    "conversation_comments": 2,
+    "file_added": {
+     "src/main/java/campus/exam/service/ExamSessionService.java": 29,
+     "src/main/java/campus/exam/service/ExamSubmissionService.java": 20
+    },
+    "lines_source": "github",
+    "merged_at": "2026-08-04T15:30:00Z",
+    "merged_by": "maintainer",
+    "minutes_to_merge": 260,
+    "module_added": {
+     "exam": 49,
+     "web": 20
+    },
+    "modules": [
+     "exam",
+     "web"
+    ],
+    "opened_at": "2026-08-04T11:10:00Z",
+    "pr_number": 460,
+    "review_comments": 0,
+    "review_threads": 0,
+    "reviewers": 1,
+    "reviews_complete": true,
+    "self_merge": false,
+    "thin": true,
+    "title": "Show the remaining time in the exam header"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "460",
+     "type": "pr"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    },
+    {
+     "ref": "web",
+     "type": "module"
+    }
+   ],
+   "summary": "Pull request #460 was merged with 1 approval and 0 review comments on 138 changed lines, 260 minutes after it was opened; it counts as thinly reviewed.",
+   "thinker": "review.depth",
+   "time_model": "event",
+   "valid_from": "2026-08-04T15:30:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_baa8cad8372bccef",
+   "kind": "change.review",
+   "level": 1,
+   "locator": null,
+   "payload": {
+    "approvals": 0,
+    "author": "dev4",
+    "bot": false,
+    "change_id": "pr:431",
+    "changed_lines": 612,
+    "changes_requested": 0,
+    "comments_per_100_lines": 0,
+    "conversation_comments": 2,
+    "file_added": {
+     "src/main/java/campus/exam/service/ExamSessionService.java": 259,
+     "src/main/java/campus/exam/service/ExamSubmissionService.java": 172
+    },
+    "lines_source": "github",
+    "merged_at": "2026-05-06T16:22:00Z",
+    "merged_by": "dev4",
+    "minutes_to_merge": 34,
+    "module_added": {
+     "exam": 431,
+     "grading": 96
+    },
+    "modules": [
+     "exam",
+     "grading"
+    ],
+    "opened_at": "2026-05-06T15:48:00Z",
+    "pr_number": 431,
+    "review_comments": 0,
+    "review_threads": 0,
+    "reviewers": 0,
+    "reviews_complete": true,
+    "self_merge": true,
+    "thin": true,
+    "title": "Recalculate grades when a submission is reopened"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "431",
+     "type": "pr"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    },
+    {
+     "ref": "grading",
+     "type": "module"
+    }
+   ],
+   "summary": "Pull request #431 was merged with 0 approvals and 0 review comments on 612 changed lines, 34 minutes after it was opened; it counts as thinly reviewed.",
+   "thinker": "review.depth",
+   "time_model": "event",
+   "valid_from": "2026-05-06T16:22:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_cfe12391cdcc8665",
+   "kind": "change.review",
+   "level": 1,
+   "locator": null,
+   "payload": {
+    "approvals": 1,
+    "author": "dev6",
+    "bot": false,
+    "change_id": "pr:447",
+    "changed_lines": 530,
+    "changes_requested": 0,
+    "comments_per_100_lines": 0.189,
+    "conversation_comments": 2,
+    "file_added": {
+     "src/main/java/campus/exam/service/ExamSessionService.java": 187,
+     "src/main/java/campus/exam/service/ExamSubmissionService.java": 124
+    },
+    "lines_source": "github",
+    "merged_at": "2026-06-18T08:31:00Z",
+    "merged_by": "maintainer",
+    "minutes_to_merge": 190,
+    "module_added": {
+     "exam": 311,
+     "search": 168
+    },
+    "modules": [
+     "exam",
+     "search"
+    ],
+    "opened_at": "2026-06-18T05:21:00Z",
+    "pr_number": 447,
+    "review_comments": 1,
+    "review_threads": 1,
+    "reviewers": 1,
+    "reviews_complete": true,
+    "self_merge": false,
+    "thin": true,
+    "title": "Index exams for the global search"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "447",
+     "type": "pr"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    },
+    {
+     "ref": "search",
+     "type": "module"
+    }
+   ],
+   "summary": "Pull request #447 was merged with 1 approval and 1 review comment on 530 changed lines, 190 minutes after it was opened; it counts as thinly reviewed.",
+   "thinker": "review.depth",
+   "time_model": "event",
+   "valid_from": "2026-06-18T08:31:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_f425505efa46e4f9",
+   "kind": "change.review",
+   "level": 1,
+   "locator": null,
+   "payload": {
+    "approvals": 1,
+    "author": "dev4",
+    "bot": false,
+    "change_id": "pr:466",
+    "changed_lines": 116,
+    "changes_requested": 0,
+    "comments_per_100_lines": 0,
+    "conversation_comments": 2,
+    "file_added": {
+     "src/main/java/campus/exam/service/ExamSessionService.java": 23,
+     "src/main/java/campus/exam/service/ExamSubmissionService.java": 15
+    },
+    "lines_source": "github",
+    "merged_at": "2026-09-01T08:20:00Z",
+    "merged_by": "dev4",
+    "minutes_to_merge": 44,
+    "module_added": {
+     "exam": 38
+    },
+    "modules": [
+     "exam"
+    ],
+    "opened_at": "2026-09-01T07:36:00Z",
+    "pr_number": 466,
+    "review_comments": 0,
+    "review_threads": 0,
+    "reviewers": 1,
+    "reviews_complete": true,
+    "self_merge": true,
+    "thin": true,
+    "title": "Log every state change of a submission"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "466",
+     "type": "pr"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Pull request #466 was merged with 1 approval and 0 review comments on 116 changed lines, 44 minutes after it was opened; it counts as thinly reviewed.",
+   "thinker": "review.depth",
+   "time_model": "event",
+   "valid_from": "2026-09-01T08:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_f74836ad0b7aebfd",
+   "kind": "change.review",
+   "level": 1,
+   "locator": null,
+   "payload": {
+    "approvals": 0,
+    "author": "dev1",
+    "bot": false,
+    "change_id": "pr:442",
+    "changed_lines": 110,
+    "changes_requested": 0,
+    "comments_per_100_lines": 0,
+    "conversation_comments": 2,
+    "file_added": {
+     "src/main/java/campus/exam/service/ExamSessionService.java": 21,
+     "src/main/java/campus/exam/service/ExamSubmissionService.java": 14
+    },
+    "lines_source": "github",
+    "merged_at": "2026-06-02T16:05:00Z",
+    "merged_by": "dev1",
+    "minutes_to_merge": 12,
+    "module_added": {
+     "exam": 35
+    },
+    "modules": [
+     "exam"
+    ],
+    "opened_at": "2026-06-02T15:53:00Z",
+    "pr_number": 442,
+    "review_comments": 0,
+    "review_threads": 0,
+    "reviewers": 0,
+    "reviews_complete": true,
+    "self_merge": true,
+    "thin": true,
+    "title": "Rename exam rooms in the planner"
+   },
+   "recorded_at": "2026-11-28T02:00:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "442",
+     "type": "pr"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Pull request #442 was merged with 0 approvals and 0 review comments on 110 changed lines, 12 minutes after it was opened; it counts as thinly reviewed.",
+   "thinker": "review.depth",
+   "time_model": "event",
+   "valid_from": "2026-06-02T16:05:00Z",
+   "valid_to": null
+  }
+ ]
+}

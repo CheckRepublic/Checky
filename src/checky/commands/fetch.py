@@ -1,8 +1,12 @@
-"""``checky fetch <repo>``: copy pull requests, issues, CI runs, releases and deployments of a public
-GitHub repo into the cache folder as JSON lines. The feeders ``feed.github`` and ``feed.ci`` read them.
+"""``checky fetch <repo>``: copy pull requests, issues, CI runs, releases, deployments and the reviews of merged
+pull requests of a public GitHub repo into the cache folder as JSON lines. The feeders ``feed.github``,
+``feed.ci`` and ``feed.pull_review`` read them.
 
 Only the public repo name goes to the API. Files are written whole (temp file, then rename), so a failed or
 interrupted run leaves the old file in place. One failing endpoint does not stop the others, a rate limit does.
+
+The reviews come from the GraphQL API, which needs a login: without ``gh`` and without ``GITHUB_TOKEN`` the
+endpoint is not available and its file stays as it is (docs/adr/0280).
 
 A pull request merged in the last 60 days of the list also gets ``approved``: did a review approve it at or
 before the merge? That is one request per pull request, asked once: the next fetch takes the answer from the
@@ -30,8 +34,14 @@ import typer
 from checky.config import RepoConfig, load_repo
 from checky.sources import read_jsonl
 
-WHAT = ("pulls", "issues", "runs", "releases", "deployments")
+WHAT = ("pulls", "issues", "runs", "releases", "deployments", "reviews")
 PER_PAGE = 100
+# Measured on Kafka and Artemis: a page of 50 pull requests costs 1 point and takes about 5 s. A page of 100 took
+# 10 to 13 s, close to the time GitHub allows a query, and failed once.
+REVIEW_PAGE = 50
+REVIEW_MIN_PAGE = 12  # a query that times out is asked again with half the page, down to this size
+REVIEW_NODES = 50  # the latest reviews per pull request; more than 50 occurred once in 400 pull requests
+OPINION_NODES = 20  # reviewers with an approval or a change request, one entry each
 BODY_LIMIT = 4000
 BODY_MAX = 65536  # the longest text GitHub stores for a pull request
 MAX_RUNS = 1000
@@ -53,6 +63,11 @@ class ApiError(Exception):
         self.status = status
 
 
+class LoginNeeded(ApiError):
+    """An endpoint that only answers with a login, asked without one. That is "not available", unlike a 401
+    for a token GitHub rejects, which is a failure the caller has to see."""
+
+
 @dataclass
 class Response:
     status: int
@@ -64,6 +79,8 @@ class Transport(Protocol):
     name: str
 
     def get(self, path: str, params: dict[str, Any] | None = None) -> Response: ...
+
+    def graphql(self, query: str, variables: dict[str, Any]) -> Response: ...
 
 
 def _json_or_text(body: str) -> Any:
@@ -83,6 +100,15 @@ class GhTransport:
         try:
             proc = subprocess.run(["gh", "api", "-i", target], capture_output=True, text=True, timeout=180)
         except subprocess.TimeoutExpired as err:  # no answer: the same as a failed request
+            raise ApiError(0, "gh api timed out after 180 seconds") from err
+        return parse_gh_output(proc.stdout, proc.stderr)
+
+    def graphql(self, query: str, variables: dict[str, Any]) -> Response:
+        body = json.dumps({"query": query, "variables": variables})
+        try:
+            proc = subprocess.run(["gh", "api", "-i", "graphql", "--input", "-"], input=body, capture_output=True,
+                                  text=True, timeout=180)
+        except subprocess.TimeoutExpired as err:
             raise ApiError(0, "gh api timed out after 180 seconds") from err
         return parse_gh_output(proc.stdout, proc.stderr)
 
@@ -110,12 +136,22 @@ class HttpTransport:
         token = os.environ.get("GITHUB_TOKEN")
         if token:
             headers["Authorization"] = f"Bearer {token}"
+        self.logged_in = bool(token)
         self.client = client or httpx.Client(base_url="https://api.github.com", headers=headers, timeout=60)
 
     def get(self, path: str, params: dict[str, Any] | None = None) -> Response:
         try:
             reply = self.client.get("/" + path.lstrip("/"), params=params)
         except httpx.HTTPError as err:  # no connection, timeout: the same as a failed request
+            raise ApiError(0, f"{type(err).__name__}: {err}"[:300]) from err
+        return Response(reply.status_code, {k.lower(): v for k, v in reply.headers.items()}, _json_or_text(reply.text))
+
+    def graphql(self, query: str, variables: dict[str, Any]) -> Response:
+        if not self.logged_in:  # GitHub refuses every anonymous GraphQL query, so none is sent
+            raise LoginNeeded(401, "the GraphQL API needs a login: `gh auth login` or GITHUB_TOKEN")
+        try:
+            reply = self.client.post("/graphql", json={"query": query, "variables": variables})
+        except httpx.HTTPError as err:
             raise ApiError(0, f"{type(err).__name__}: {err}"[:300]) from err
         return Response(reply.status_code, {k.lower(): v for k, v in reply.headers.items()}, _json_or_text(reply.text))
 
@@ -139,9 +175,7 @@ def _message(data: Any) -> str:
     return str(data.get("message") if isinstance(data, dict) else data)[:300]
 
 
-def get_ok(transport: Transport, path: str, params: dict[str, Any] | None = None) -> Response:
-    """One request. Raises RateLimited or ApiError unless the answer is 200."""
-    reply = transport.get(path, params)
+def _check_limit(reply: Response) -> None:
     remaining = reply.headers.get("x-ratelimit-remaining")
     limited = reply.status == 429 or (
         reply.status == 403
@@ -149,6 +183,13 @@ def get_ok(transport: Transport, path: str, params: dict[str, Any] | None = None
     )
     if limited:
         raise RateLimited(f"rate limit reached ({_message(reply.data)}); reset at {_reset(reply.headers)}")
+
+
+def get_ok(transport: Transport, path: str, params: dict[str, Any] | None = None) -> Response:
+    """One request. Raises RateLimited or ApiError unless the answer is 200."""
+    reply = transport.get(path, params)
+    remaining = reply.headers.get("x-ratelimit-remaining")
+    _check_limit(reply)
     if reply.status != 200:
         raise ApiError(reply.status, _message(reply.data))
     if remaining is not None and remaining.isdigit() and int(remaining) <= 1:
@@ -198,6 +239,30 @@ def newest_first(transport: Transport, path: str, params: dict[str, Any], since:
     return out
 
 
+# GraphQL answers 200 also for a failed query and names the reason in "errors"
+_GRAPHQL_STATUS = {"NOT_FOUND": 404, "FORBIDDEN": 403}
+
+
+def graphql_ok(transport: Transport, query: str, variables: dict[str, Any]) -> tuple[dict[str, Any], bool]:
+    """One GraphQL query. Returns its "data" and whether the budget is spent after it. Raises like ``get_ok``."""
+    reply = transport.graphql(query, variables)
+    _check_limit(reply)
+    errors = reply.data.get("errors") if isinstance(reply.data, dict) else None
+    if errors and any(isinstance(e, dict) and e.get("type") == "RATE_LIMITED" for e in errors):
+        raise RateLimited(f"rate limit reached ({_message(errors[0])}); reset at {_reset(reply.headers)}")
+    if reply.status != 200:
+        raise ApiError(reply.status, _message(reply.data))
+    if errors or not isinstance(reply.data, dict) or not isinstance(reply.data.get("data"), dict):
+        first = errors[0] if errors and isinstance(errors[0], dict) else {}
+        raise ApiError(_GRAPHQL_STATUS.get(first.get("type"), reply.status), _message(first or reply.data))
+    data = reply.data["data"]
+    rate = data.get("rateLimit") or {}
+    remaining = reply.headers.get("x-ratelimit-remaining")
+    spent = (isinstance(rate.get("remaining"), int) and rate["remaining"] < max(1, rate.get("cost") or 1)) or (
+        remaining is not None and remaining.isdigit() and int(remaining) <= 1)
+    return data, spent
+
+
 # ---- rows: the fields the feeders read (see GithubItem, CiRun and DeployEvent in checky.kinds) ----
 
 
@@ -221,6 +286,43 @@ def pull_row(item: dict) -> dict[str, Any]:
     row["merge_commit_sha"] = item.get("merge_commit_sha") if item.get("merged_at") else None
     row["approved"] = None  # not known from the list, see add_approvals
     return row
+
+
+def _is_bot(actor: dict | None) -> bool:
+    return bool(actor) and actor.get("__typename") == "Bot"
+
+
+def review_row(node: dict) -> dict[str, Any]:
+    """How one merged pull request was reviewed. Bots do not count as reviewers: on Artemis a review bot wrote more
+    reviews than people did, and an automatic comment is no sign that a person read the change. Their inline
+    comments are kept apart. The author's replies in a review thread are no review either."""
+    author = node.get("author") or {}
+    login = author.get("login") or ""
+    merger = node.get("mergedBy")
+    opinions = (node.get("latestOpinionatedReviews") or {}).get("nodes") or []
+    people = [o for o in opinions if o.get("author") and not _is_bot(o["author"]) and o["author"].get("login") != login]
+    approvers = sorted({o["author"]["login"] for o in people if o.get("state") == "APPROVED"})
+    requesting = sorted({o["author"]["login"] for o in people if o.get("state") == "CHANGES_REQUESTED"})
+    reviews = node.get("reviews") or {}
+    shown = reviews.get("nodes") or []
+    by_people = [r for r in shown if r.get("author") and not _is_bot(r["author"]) and r["author"].get("login") != login]
+    return {
+        "number": node["number"], "author": login, "author_type": "Bot" if _is_bot(author) else "User",
+        "merged_by": merger.get("login") if merger else None,
+        "merged_by_type": ("Bot" if _is_bot(merger) else "User") if merger else None,
+        "created_at": node.get("createdAt") or "", "merged_at": node.get("mergedAt"),
+        "additions": node.get("additions") or 0, "deletions": node.get("deletions") or 0,
+        "changed_files": node.get("changedFiles") or 0,
+        "approvals": len(approvers), "approvers": approvers, "changes_requested": len(requesting),
+        "reviewers": sorted({r["author"]["login"] for r in by_people} | set(approvers) | set(requesting)),
+        "review_comments": sum((r.get("comments") or {}).get("totalCount") or 0 for r in by_people),
+        "bot_review_comments": sum((r.get("comments") or {}).get("totalCount") or 0 for r in shown
+                                   if _is_bot(r.get("author"))),
+        "review_threads": (node.get("reviewThreads") or {}).get("totalCount") or 0,
+        "comments": (node.get("comments") or {}).get("totalCount") or 0,
+        "reviews": reviews.get("totalCount") or 0,
+        "reviews_complete": (reviews.get("totalCount") or 0) <= len(shown),
+    }
 
 
 def run_row(item: dict) -> dict[str, Any]:
@@ -316,9 +418,59 @@ def fetch_deployments(t: Transport, repo: str, since: str, **_: Any) -> list[dic
     return sorted((deployment_row(i) for i in items), key=lambda r: (r["created_at"], r["name"], r["sha"]))
 
 
+REVIEWS_QUERY = """
+query($owner: String!, $name: String!, $first: Int!, $cursor: String, $opinions: Int!, $reviews: Int!) {
+  rateLimit { cost remaining resetAt }
+  repository(owner: $owner, name: $name) {
+    pullRequests(first: $first, after: $cursor, states: MERGED, orderBy: {field: CREATED_AT, direction: DESC}) {
+      pageInfo { hasNextPage endCursor }
+      nodes {
+        number createdAt mergedAt additions deletions changedFiles
+        author { __typename login }
+        mergedBy { __typename login }
+        comments { totalCount }
+        reviewThreads { totalCount }
+        latestOpinionatedReviews(first: $opinions) { nodes { state author { __typename login } } }
+        reviews(last: $reviews) { totalCount nodes { state author { __typename login } comments { totalCount } } }
+      }
+    }
+  }
+}
+"""
+
+
+def fetch_reviews(t: Transport, repo: str, since: str, **_: Any) -> list[dict]:
+    """Merged pull requests created on or after ``since``, newest first like ``fetch_pulls``, one row each."""
+    owner, name = repo.split("/", 1)
+    rows: dict[int, dict] = {}  # a pull request merged during the walk shifts the pages, so one can come twice
+    cursor, first = None, REVIEW_PAGE
+    while True:
+        try:
+            data, spent = graphql_ok(t, REVIEWS_QUERY, {"owner": owner, "name": name, "first": first, "cursor": cursor,
+                                                        "opinions": OPINION_NODES, "reviews": REVIEW_NODES})
+        except ApiError as err:
+            if err.status in (502, 504) and first > REVIEW_MIN_PAGE:  # GitHub stopped a slow query: ask for less
+                first //= 2
+                continue
+            raise
+        if not isinstance(data.get("repository"), dict):
+            raise ApiError(404, f"no repository {repo}")
+        found = data["repository"]["pullRequests"]
+        for node in found["nodes"]:
+            if (node.get("createdAt") or "")[:10] < since:
+                return [rows[n] for n in sorted(rows)]
+            rows.setdefault(node["number"], review_row(node))
+        if not found["pageInfo"]["hasNextPage"]:
+            return [rows[n] for n in sorted(rows)]
+        if spent:
+            reset = (data.get("rateLimit") or {}).get("resetAt") or "unknown"
+            raise RateLimited(f"rate limit of the GraphQL API reached; reset at {reset}")
+        cursor = found["pageInfo"]["endCursor"]
+
+
 ENDPOINTS: dict[str, Callable[..., list[dict]]] = {
     "pulls": fetch_pulls, "issues": fetch_issues, "runs": fetch_runs,
-    "releases": fetch_releases, "deployments": fetch_deployments,
+    "releases": fetch_releases, "deployments": fetch_deployments, "reviews": fetch_reviews,
 }
 
 
@@ -361,7 +513,7 @@ def run_fetch(cfg: RepoConfig, what: list[str], since: str, transport: Transport
                     "Remaining endpoints were not tried.")
             return 1
         except ApiError as err:
-            unavailable = err.status in (403, 404, 410)
+            unavailable = isinstance(err, LoginNeeded) or err.status in (403, 404, 410)
             say(f"{name}: {'not available' if unavailable else 'failed'} ({err}), file not changed")
             failed = failed or not unavailable
             continue
@@ -377,7 +529,7 @@ def register(app: typer.Typer) -> None:
         what: str = typer.Option(",".join(WHAT), "--what", help=f"Comma-separated: {', '.join(WHAT)}."),
         since: str | None = typer.Option(None, "--since", help="YYYY-MM-DD. Default: history_since of the repo."),
     ) -> None:
-        """Download pull requests, issues, CI runs, releases and deployments from GitHub into the cache."""
+        """Download pull requests, issues, CI runs, releases, deployments and reviews from GitHub into the cache."""
         cfg = load_repo(repo)
         wanted = [w.strip() for w in what.split(",") if w.strip()]
         unknown = [w for w in wanted if w not in ENDPOINTS]

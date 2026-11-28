@@ -195,6 +195,7 @@ const METRICS = {
     fan_in: { core: 7, auth: 2, course: 4, exam: 3, grading: 1, notification: 3, search: 1, web: 0, billing: 1 },
   },
 };
+const metricNote = {};
 for (const snapshot of [T0, HEAD]) {
   const data = METRICS[snapshot.label];
   const common = { frame: frameOf(snapshot), valid_from: snapshot.date, thinker: "model.metrics" };
@@ -204,7 +205,7 @@ for (const snapshot of [T0, HEAD]) {
   }
   for (const [name, table] of [["module.instability", data.instability], ["module.fan_in", data.fan_in]]) {
     for (const [module, value] of Object.entries(table)) {
-      const metricId = note(`metric:${snapshot.label}:${name}:${module}`, "metric.value", 2, `${name} of ${module} at ${snapshot.label}: ${value}`, [["module", module]], { metric: name, scope: "module", value, unit: "", details: {} }, common);
+      const metricId = metricNote[`${snapshot.label}:${name}:${module}`] = note(`metric:${snapshot.label}:${name}:${module}`, "metric.value", 2, `${name} of ${module} at ${snapshot.label}: ${value}`, [["module", module]], { metric: name, scope: "module", value, unit: "", details: {} }, common);
       relate(metricId, graphNote[snapshot.label], "derived_from");
     }
   }
@@ -491,9 +492,85 @@ span("search-exam-import", javaFile("search", "index/ExamIndexer"), 5,
 span("web-exam-internal", javaFile("web", "ExamPageController"), 6,
   "import campus.exam.api.ExamApi;\nimport campus.exam.service.ExamSessionService;\nimport campus.exam.service.internal.SessionLock;\n",
   "Import of an internal exam package");
+// The thinly reviewed pull requests of the year before head that added lines to exam, as review.depth writes them
+// and detector.review sums them: [number, title, merged, approvals, review comments, changed lines, self-merge,
+// minutes to merge, lines added to exam, lines added to other modules]. #431, #439 and #447 are the changes above.
+const THIN = [
+  [431, "Recalculate grades when a submission is reopened", "2026-05-06T16:22:00Z", 0, 0, 612, true, 34, 431, { grading: 96 }],
+  [439, "Send exam reminders by mail", "2026-05-27T11:48:00Z", 1, 0, 488, false, 51, 402, { notification: 22 }],
+  [447, "Index exams for the global search", "2026-06-18T08:31:00Z", 1, 1, 530, false, 190, 311, { search: 168 }],
+  [452, "Let examiners extend a running session", "2026-07-02T09:14:00Z", 1, 1, 420, false, 75, 68, {}],
+  [418, "Close sessions left open after the end time", "2025-12-03T14:40:00Z", 0, 0, 176, true, 22, 61, {}],
+  [456, "Store the seat number with the session", "2026-07-21T10:05:00Z", 1, 0, 150, false, 140, 55, {}],
+  [423, "Reject submissions after the deadline", "2026-01-14T08:51:00Z", 1, 0, 144, true, 48, 52, {}],
+  [460, "Show the remaining time in the exam header", "2026-08-04T15:30:00Z", 1, 0, 138, false, 260, 49, { web: 20 }],
+  [427, "Lock a submission while it is graded", "2026-02-02T11:12:00Z", 0, 0, 132, true, 15, 46, {}],
+  [463, "Copy exam settings from the last term", "2026-08-19T13:47:00Z", 1, 1, 460, false, 95, 43, { course: 30 }],
+  [434, "Allow a second attempt for excused students", "2026-05-12T09:33:00Z", 1, 0, 120, false, 310, 40, {}],
+  [466, "Log every state change of a submission", "2026-09-01T08:20:00Z", 1, 0, 116, true, 44, 38, {}],
+  [442, "Rename exam rooms in the planner", "2026-06-02T16:05:00Z", 0, 0, 110, true, 12, 35, {}],
+  [469, "Cache the exam list per course", "2026-09-15T10:41:00Z", 1, 0, 106, false, 180, 33, {}],
+  [444, "Send the session summary to the examiner", "2026-06-09T12:18:00Z", 1, 0, 102, false, 205, 31, { notification: 8 }],
+  [472, "Validate the time zone of an exam date", "2026-10-06T09:02:00Z", 1, 0, 98, true, 39, 29, {}],
+  [449, "Export the submission list as CSV", "2026-06-23T14:55:00Z", 0, 0, 94, false, 27, 27, {}],
+  [475, "Hide unpublished exams from students", "2026-10-20T11:36:00Z", 1, 0, 90, false, 125, 25, {}],
+  [454, "Count late submissions per exam", "2026-07-14T08:44:00Z", 1, 0, 86, true, 58, 23, {}],
+  [478, "Keep the draft of an answer on reconnect", "2026-11-03T15:12:00Z", 1, 0, 70, false, 230, 13, {}],
+  [481, "Fix the order of questions in a printout", "2026-11-10T10:27:00Z", 0, 0, 64, false, 19, 12, {}],
+  [458, "Trim spaces in exam titles", "2026-07-28T09:09:00Z", 1, 0, 58, false, 66, 9, {}],
+  [484, "Round the session length to minutes", "2026-11-17T13:58:00Z", 1, 0, 52, false, 88, 7, {}],
+];
+const SESSION_FILE = javaFile("exam", "service/ExamSessionService");
+const SUBMISSION_FILE = javaFile("exam", "service/ExamSubmissionService");
+const sessionLines = (exam) => Math.round(exam * 0.6);
+const thinTotals = THIN.reduce(
+  (sum, [, , , approvals, comments, , selfMerge, , exam]) => ({
+    lines: sum.lines + exam, session: sum.session + sessionLines(exam), submission: sum.submission + exam - sessionLines(exam),
+    noApproval: sum.noApproval + (approvals === 0), selfMerged: sum.selfMerged + selfMerge, comments: sum.comments + comments,
+  }),
+  { lines: 0, session: 0, submission: 0, noApproval: 0, selfMerged: 0, comments: 0 },
+);
+span("thin-exam-session", SESSION_FILE, 1,
+  "package campus.exam.service;\n\nimport campus.core.time.Clock;\nimport campus.exam.domain.Exam;\nimport campus.exam.domain.ExamSession;\nimport campus.exam.repository.ExamRepository;\nimport campus.exam.repository.ExamSessionRepository;\nimport campus.notification.service.MailSender;\nimport org.springframework.stereotype.Service;\n",
+  `took ${thinTotals.session.toLocaleString("en-US")} of these lines`);
+span("thin-exam-submission", SUBMISSION_FILE, 1,
+  "package campus.exam.service;\n\nimport campus.exam.domain.Submission;\nimport campus.exam.domain.SubmissionState;\n",
+  `took ${thinTotals.submission.toLocaleString("en-US")} of these lines`);
 span("hotspot-session", javaFile("exam", "service/ExamSessionService"), 120,
   "    public ExamSession start(long examId, long studentId) {\n        Exam exam = exams.getReferenceById(examId);\n        if (exam.isClosed() || !exam.isVisibleTo(studentId)) {\n            throw new ExamNotAvailableException(examId);\n        }\n        ExamSession session = sessions.findOpen(examId, studentId).orElseGet(() -> create(exam, studentId));\n        if (session.isExpired(clock.now())) {\n            session = extendOrClose(session, exam);\n        }\n        mailSender.sendStarted(session);\n        return session;\n    }\n",
   "Most complex function of the hotspot");
+
+// How the thinly reviewed exam pull requests were reviewed (review.depth, kind change.review)
+const reviewNote = {};
+for (const [pr, title, mergedAt, approvals, comments, lines, selfMerge, minutes, exam, other] of THIN) {
+  const modules = ["exam", ...Object.keys(other)];
+  const perHundred = Math.round((comments * 100 / lines) * 1000) / 1000;
+  const openedAt = new Date(Date.parse(mergedAt) - minutes * 60000).toISOString().replace(".000Z", "Z");
+  const author = `dev${pr % 7}`;
+  reviewNote[pr] = note(
+    `review:pr:${pr}`,
+    "change.review",
+    1,
+    `Pull request #${pr} was merged with ${approvals} approval${approvals === 1 ? "" : "s"} and ${comments} review comment${comments === 1 ? "" : "s"} on ${lines} changed lines, ${minutes} minutes after it was opened; it counts as thinly reviewed.`,
+    [["pr", String(pr)], ...modules.map((module) => ["module", module])],
+    {
+      change_id: `pr:${pr}`, pr_number: pr, title, merged_at: mergedAt, opened_at: openedAt,
+      author, merged_by: selfMerge ? author : "maintainer", bot: false,
+      self_merge: selfMerge, approvals, changes_requested: 0, reviewers: approvals, review_comments: comments,
+      review_threads: comments, conversation_comments: 2, changed_lines: lines, lines_source: "github",
+      comments_per_100_lines: perHundred, minutes_to_merge: minutes, thin: true, reviews_complete: true,
+      modules, module_added: Object.fromEntries(Object.entries({ exam, ...other }).sort(([x], [y]) => x.localeCompare(y))),
+      file_added: { [SESSION_FILE]: sessionLines(exam), [SUBMISSION_FILE]: exam - sessionLines(exam) },
+    },
+    { time_model: "event", valid_from: mergedAt, thinker: "review.depth", frame: "repo" },
+  );
+  if (changeNote[pr]) relate(reviewNote[pr], changeNote[pr], "derived_from");
+}
+// detector.review keeps the 20 largest by lines added to the module, then by number (EVIDENCE in detector_review.py)
+const thinShown = [...THIN].sort((x, y) => y[8] - x[8] || x[0] - y[0]).slice(0, 20).map(([pr]) => pr);
+const largestThin = THIN.find(([pr]) => pr === thinShown[0]);
+const THIN_ADDED = 2710;
+const thinTitle = `exam took ${thinTotals.lines.toLocaleString("en-US")} lines through ${THIN.length} thinly reviewed pull requests`;
 
 const findingNote = {};
 const rankedNote = {};
@@ -504,14 +581,27 @@ const FINDINGS = [
   ["cycle.module:exam|grading", "cycle.module", "architecture", "Cycle between exam and grading", ["exam", "grading"], { references: 47, modules: 2, weakest_edge: "exam->grading", weakest_edge_references: 6 }, ["exam->grading", "grading->exam"], ["exam-grading-call"], 0.71, { severity: 0.9, reach: 0.86, activity: 0.92, confidence: 1.0 }],
   ["rule_violation:web|exam", "rule_violation", "architecture", "web uses internal packages of exam", ["web", "exam"], { references: 2, rule: "module-access" }, ["web->exam"], ["web-exam-internal"], 0.52, { severity: 1.0, reach: 0.61, activity: 0.86, confidence: 0.98 }],
   ["hotspot:ExamSessionService", "hotspot", "change_risk", "ExamSessionService changes often and is complex", ["exam"], { churn_12m: 64, complexity: 211, hotspot: 0.93 }, [], ["hotspot-session"], 0.49, { severity: 0.7, reach: 0.78, activity: 0.99, confidence: 0.9 }],
+  ["thin_review:exam", "thin_review", "change_risk", thinTitle, ["exam"],
+    { thin_lines: thinTotals.lines, added_lines: THIN_ADDED, thin_share: Math.round((thinTotals.lines / THIN_ADDED) * 10000) / 10000, thin_pull_requests: THIN.length, without_approval: thinTotals.noApproval, self_merged: thinTotals.selfMerged, review_comments: thinTotals.comments, fan_in: 3, fan_in_rank: 3, modules: 9, reach_percentile: 0.625, window_from: "2025-11-20T15:20:00Z", window_to: HEAD.date },
+    [], ["thin-exam-session", "thin-exam-submission"], 0.29, { severity: 0.5, reach: 0.625, activity: 0.94, confidence: 1.0 },
+    {
+      summary: `${thinTitle} in the 365 days up to 2026-11-20. That is ${Math.round((thinTotals.lines / THIN_ADDED) * 100)}% of the 2,710 lines added to exam by pull requests with a review record in that time. Of these pull requests ${thinTotals.noApproval} had no approval and ${thinTotals.selfMerged} were merged by the author; together they drew ${thinTotals.comments} review comments. exam ranks 3 of 9 modules by fan-in (modules that depend on it). Thinly reviewed means at most 1 approval and at most 0.25 review comments per 100 changed lines, on a pull request of at least 50 changed lines.`,
+      payload: {
+        impact: `${thinTotals.lines.toLocaleString("en-US")} lines that at most one person approved and that drew ${thinTotals.comments} inline review comments in all landed in exam, which 3 of the 8 other modules depend on. A mistake in them can reach those 3 modules, and the review record shows next to no discussion of them.`,
+        action: `Read the largest of these pull requests after the fact, starting with #${largestThin[0]} (${largestThin[8]} lines added to exam), or require a second approval for changes to exam.`,
+        files: [SESSION_FILE, SUBMISSION_FILE], details: { pull_requests: thinShown },
+      },
+      evidence: thinShown,
+      metrics: [metricNote["head:module.fan_in:exam"]],
+    }],
 ];
-FINDINGS.forEach(([key, detector, category, title, modules, measures, selectors, spans, score, factors], index) => {
+FINDINGS.forEach(([key, detector, category, title, modules, measures, selectors, spans, score, factors, extra = {}], index) => {
   const subject = modules.map((module) => ["module", module]);
   findingNote[key] = note(
     `finding:${key}`,
     "finding.candidate",
     2,
-    title,
+    extra.summary ?? title,
     subject,
     {
       detector,
@@ -527,9 +617,12 @@ FINDINGS.forEach(([key, detector, category, title, modules, measures, selectors,
       files: [],
       analysis_status: "analysed",
       details: {},
+      ...extra.payload,
     },
-    { frame: frameOf(HEAD), finding_key: key, thinker: detector === "rule_violation" ? "detector.rules" : detector === "hotspot" ? "detector.change" : "detector.structure" },
+    { frame: frameOf(HEAD), finding_key: key, thinker: { rule_violation: "detector.rules", hotspot: "detector.change", thin_review: "detector.review" }[detector] ?? "detector.structure" },
   );
+  for (const pr of extra.evidence ?? []) relate(findingNote[key], reviewNote[pr], "evidence", `pr:${pr}`);
+  for (const metricId of extra.metrics ?? []) relate(findingNote[key], metricId, "evidence", modules[0]);
   relate(findingNote[key], graphNote.head, "derived_from");
   for (const selector of selectors) relate(findingNote[key], graphNote.head, "evidence", selector);
   for (const spanKey of spans) relate(findingNote[key], spanNote[spanKey], "evidence");
@@ -670,11 +763,34 @@ function period(from, to, changes, medianFiles, multiModuleShare, metrics, findi
   };
 }
 
+// Review activity per quarter from window_from to the later snapshot: more pull requests and lines, about as many
+// review comments, so fewer comments per 100 lines and a growing share of thinly reviewed changes.
+const QUARTERS = [
+  ["2023-Q3", 182, 41200, 902, 610, 0.17, 0.21, 0.04, 4, 0], ["2023-Q4", 191, 44800, 915, 590, 0.18, 0.22, 0.04, 5, 0],
+  ["2024-Q1", 205, 47900, 931, 575, 0.19, 0.22, 0.05, 6, 1], ["2024-Q2", 198, 46300, 897, 560, 0.19, 0.23, 0.05, 5, 0],
+  ["2024-Q3", 214, 51700, 940, 548, 0.2, 0.24, 0.05, 7, 1], ["2024-Q4", 221, 54100, 952, 530, 0.21, 0.25, 0.06, 6, 0],
+  ["2025-Q1", 229, 58800, 948, 505, 0.23, 0.26, 0.06, 8, 2], ["2025-Q2", 246, 69400, 961, 455, 0.27, 0.29, 0.07, 9, 2],
+  ["2025-Q3", 262, 78900, 955, 410, 0.3, 0.31, 0.08, 11, 3], ["2025-Q4", 271, 86200, 949, 372, 0.32, 0.33, 0.09, 12, 3],
+  ["2026-Q1", 284, 93800, 941, 341, 0.34, 0.34, 0.1, 13, 4], ["2026-Q2", 293, 99100, 938, 318, 0.35, 0.36, 0.1, 12, 3],
+  ["2026-Q3", 301, 104600, 930, 296, 0.36, 0.37, 0.11, 14, 4], ["2026-Q4", 160, 57200, 488, 284, 0.37, 0.38, 0.11, 7, 2],
+].map(([quarter, prs, lines, comments, minutes, thin, self, noApproval, bots, lone]) => {
+  const [year, q] = quarter.split("-Q").map(Number);
+  const from = `${year}-${String(3 * (q - 1) + 1).padStart(2, "0")}-01T00:00:00Z`;
+  const last = quarter === "2026-Q4";
+  const to = last ? HEAD.date : q === 4 ? `${year + 1}-01-01T00:00:00Z` : `${year}-${String(3 * q + 1).padStart(2, "0")}-01T00:00:00Z`;
+  return {
+    quarter, from, to, partial: last,
+    changes: prs + bots + lone + 6, with_record: prs + bots, bot_pull_requests: bots, merged_pull_requests: prs,
+    changed_lines: lines, review_comments: comments, review_comments_per_100_lines: comments * 100 / lines,
+    median_minutes_to_merge: minutes, share_thin: thin, share_self_merged: self, share_without_approval: noApproval,
+  };
+});
+
 const cohortNote = note(
   "cohort:report",
   "cohort.report",
   2,
-  "After the cutoff, 38 changes had a visible AI marker and 1378 had no visible marker.",
+  "After the cutoff, 38 changes had a visible AI marker and 1378 had no visible marker. 397 of the 1218 changes with a review record were thinly reviewed.",
   [["repo", REPO]],
   {
     cutoff,
@@ -686,11 +802,11 @@ const cohortNote = note(
       before: period(windowFrom, cutoff, 1902, 6, 0.21, {
         "repo.files": 1184, "repo.loc": 182800, "repo.modules": 9, "repo.module_edges": 19,
         "repo.cross_module_refs": 384, "repo.cycle_count": 1,
-      }, { "cycle.module": 1, hotspot: 6, hub: 2, rule_violation: 1, hidden_coupling: 4, knowledge_island: 4, scanner: null }),
+      }, { "cycle.module": 1, hotspot: 6, hub: 2, rule_violation: 1, hidden_coupling: 4, knowledge_island: 4, thin_review: 0, scanner: null }),
       after: period(cutoff, HEAD.date, 1416, 8, 0.34, {
         "repo.files": 1562, "repo.loc": 238100, "repo.modules": 9, "repo.module_edges": 22,
         "repo.cross_module_refs": 446, "repo.cycle_count": 1,
-      }, { "cycle.module": 1, hotspot: 9, hub: 2, rule_violation: 3, hidden_coupling: 7, knowledge_island: 0, scanner: null }, ["scanner"]),
+      }, { "cycle.module": 1, hotspot: 9, hub: 2, rule_violation: 3, hidden_coupling: 7, knowledge_island: 0, thin_review: 1, scanner: null }, ["scanner"]),
     },
     cohorts: {
       marked: {
@@ -708,6 +824,21 @@ const cohortNote = note(
         median_files_per_change: 9, share_multi_module: 360 / 1010, share_hotspot: 320 / 1010,
         rework_share: 193 / 980, rework_eligible: 980,
       },
+      thin_review: {
+        n: 397, base: 1218, share: 397 / 1218, first_change: "2025-03-03T08:14:00Z", last_change: "2026-11-18T17:02:00Z",
+        median_files_per_change: 9, share_multi_module: 151 / 397, share_hotspot: 139 / 397,
+        rework_share: 88 / 381, rework_eligible: 381,
+      },
+      reviewed: {
+        n: 821, base: 1218, share: 821 / 1218, first_change: "2025-03-01T09:00:00Z", last_change: HEAD.date,
+        median_files_per_change: 7, share_multi_module: 255 / 821, share_hotspot: 238 / 821,
+        rework_share: 115 / 795, rework_eligible: 795,
+      },
+    },
+    review: {
+      rule: { min_lines: 50, max_approvals: 1, max_comments_per_100_lines: 0.25 },
+      coverage: { changes: 1416, pull_request_changes: 1390, with_record: 1302, bot_pull_requests: 84, base: 1218, share_with_record: 1302 / 1416 },
+      quarters: QUARTERS,
     },
     caveats: [
       "Visible AI markers give a lower bound on use.",
@@ -717,6 +848,13 @@ const cohortNote = note(
       "File-based shares use the paths recorded in commit notes.",
       "Rework shares include only changes with 14 days of follow-up by the later snapshot.",
       "Detector counts require a completed check. Finding notes can also say that a check was unavailable.",
+      "Review measures describe the review activity GitHub recorded, not what caused it and not its quality.",
+      "Inline review comments are not the only form of review: an approval after reading, a talk or pair work leave no comment.",
+      "Thinly reviewed means at least 50 changed lines, at most 1 approval and at most 0.25 inline review comments per 100 changed lines. Bots do not count as reviewers.",
+      "1302 of the 1416 changes after the cutoff have a review record. Lone commits and pull requests missing from the cache are in neither review group, so a missing record never counts as unreviewed.",
+      "Changed lines are the additions and deletions GitHub reports for the whole pull request, tests and generated files included.",
+      "84 pull requests opened by bots are left out of the review groups.",
+      "The last quarter ends at the later snapshot and is partial.",
     ],
   },
   { frame: PAIR.frame, thinker: "cohort.ai", valid_from: HEAD.date },
@@ -853,6 +991,8 @@ const RUNS = [
   ["detector.structure", "deterministic", "head", frameOf(HEAD), 0, 0, 0, null],
   ["detector.change", "deterministic", "head", frameOf(HEAD), 0, 0, 0, null],
   ["detector.rules", "deterministic", "head", frameOf(HEAD), 0, 0, 0, null],
+  ["detector.review", "deterministic", "head", frameOf(HEAD), 0, 0, 0, null],
+  ["review.depth", "deterministic", "repo", "repo", 0, 0, 0, null],
   ["evidence.spans", "deterministic", "head", frameOf(HEAD), 0, 0, 0, null],
   ["rank.findings", "deterministic", "head", frameOf(HEAD), 0, 0, 0, null],
   ["drift.diff", "deterministic", PAIR.label, PAIR.frame, 0, 0, 0, null],
@@ -882,7 +1022,7 @@ const runs = RUNS.map(([thinker, type, frame, frameKey, input, output, cost, mod
     slot.cost_usd = Math.round((slot.cost_usd + cost) * 1e6) / 1e6;
   }
   return {
-    thinker, version: thinker === "cohort.ai" ? "1.3.0" : "1.0.0", type, frame, frame_key: frameKey, status: "done", input_tokens: input, output_tokens: output, cost_usd: cost, model,
+    thinker, version: { "cohort.ai": "1.5.0", "detector.review": "1.1.0", "review.depth": "1.1.0" }[thinker] ?? "1.0.0", type, frame, frame_key: frameKey, status: "done", input_tokens: input, output_tokens: output, cost_usd: cost, model,
     notes: notes.filter((item) => item.thinker === thinker && (item.frame === frameKey || frameKey === "repo")).length,
     rejected: 0, rejections: [], error: null, current: true,
   };
@@ -929,7 +1069,7 @@ const manifest = {
   kinds,
   drift_totals: driftCounts("type"),
   drift_directions: driftCounts("direction"),
-  board_kinds: { ...kinds, "git.commit": 3318, "github.pull_request": 2907, change: 3318, "code.symbols": 2, "change.ai_signal": 41 },
+  board_kinds: { ...kinds, "git.commit": 3318, "github.pull_request": 2907, change: 3318, "code.symbols": 2, "change.ai_signal": 41, "github.review": 2611, "change.review": 2611 },
   runs,
   usage,
   head_source: headSource(notes.find((item) => item.id === snapshotNote.head).payload),
