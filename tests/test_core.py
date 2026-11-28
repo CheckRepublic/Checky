@@ -1057,6 +1057,9 @@ def test_the_gate_reads_lists_spellings_and_whole_names():
     # it is a count before the thing that is counted, after a comma and after "and" alone
     assert check_references(["PRs #13013 and #13013 and 2 commits."], change_pack) is None
     assert check_references(["PRs #13013 and #13013 and 1 file changed."], change_pack) is None
+    # a singular noun counts only behind the number 1: "change" and "test" are verbs behind any other number
+    assert "pull request #99" in check_references(["PRs 13013 and 99 change billing."], change_pack)
+    assert "pull request #42" in check_references(["PRs 13013 and 42 test the build."], change_pack)
     assert check_references(["PRs 13013, 13013, and 3 regressions followed."], change_pack) is None
     # a range must be shown as a whole, also in the form of a link, and a long file ending is a file too
     link = "https://github.com/example/shop/blob/1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d/src/sched/Scheduler.java"
@@ -1075,6 +1078,29 @@ def test_the_gate_reads_lists_spellings_and_whole_names():
     for cited in (link.replace("/src/", "/old/src/"), link.replace("example/shop", "other/repo"),
                   link.replace("1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d", "develop")):
         assert "that file at that commit" in check_code_mentions([f"See {cited}."], pack, names=False), cited
+    # a query between the path and the lines hides no line
+    assert "that line" in check_code_mentions([f"See {link}?plain=1#L90."], pack, names=False)
+    assert check_code_mentions([f"See {link}?plain=1#L11."], pack, names=False) is None
+    # a note may show a file as a whole: its locator vouches for a link without lines, and for no line
+    spec = Note(kind="api.spec", summary="API description api/openapi.yaml", subject=[subject("file", "api/openapi.yaml")],
+                valid_from="2025-01-02T00:00:00Z",
+                locator={"commit": "1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d", "path": "api/openapi.yaml",
+                         "url": "https://github.com/example/shop/blob/1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d/api/openapi.yaml"},
+                payload={"path": "api/openapi.yaml"})
+    whole = link.replace("src/sched/Scheduler.java", "api/openapi.yaml")
+    assert check_code_mentions([f"See {whole}."], [*pack, spec], names=False) is None
+    assert "that line" in check_code_mentions([f"See {whole}#L3."], [*pack, spec], names=False)
+    assert "api/openapi.yaml:3" in check_code_mentions(["See api/openapi.yaml:3."], [*pack, spec], names=False)
+    # a path with brackets, plain and escaped, and an address inside a Markdown link
+    page = Note(kind="code.span", summary="Lines 1 to 9 of dashboard/src/app/[repo]/drift/page.tsx",
+                subject=[subject("file", "dashboard/src/app/[repo]/drift/page.tsx")], valid_from="2025-01-02T00:00:00Z",
+                locator={"commit": "1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d", "path": "dashboard/src/app/[repo]/drift/page.tsx",
+                         "start": 1, "end": 9, "url": link.replace("src/sched/Scheduler.java", "dashboard/src/app/%5Brepo%5D/drift/page.tsx")},
+                payload={"path": "dashboard/src/app/[repo]/drift/page.tsx", "start": 1, "end": 9, "text": "export default"})
+    for spelled in ("dashboard/src/app/[repo]/drift/page.tsx", "dashboard/src/app/%5Brepo%5D/drift/page.tsx"):
+        address = link.replace("src/sched/Scheduler.java", spelled)
+        assert check_code_mentions([f"See {address}#L2-L3, and [the page]({address})."], [*pack, page], names=False) is None
+        assert "that line" in check_code_mentions([f"See {address}?plain=1#L99."], [*pack, page], names=False)
     # repository, commit, path and lines must come from the same place: the lines of one commit do not vouch
     # for another commit of the pack, and a repository that some text mentions does not vouch for a link
     other = "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432"
@@ -1231,6 +1257,10 @@ def test_the_manifest_states_the_cap_of_the_runs_behind_the_current_findings(sho
     finder.count = 3
     assert {r["thinker"] for r in go(capped(100), FeedPersona(), OtherFeed(), finder)} == {"t.finder"}
     assert detector_limits(board) == {"max_candidates_per_detector": 100}
+    # the cap goes back to 2: the first runs are selected again, and the manifest states their cap
+    finder.count = 2
+    assert go(capped(2), FeedPersona(), OtherFeed(), finder) == []
+    assert len(board.notes("finding.candidate")) == 4 and detector_limits(board) == {"max_candidates_per_detector": 2}
     # a board of an older version has no cap per run: the cap of its findings is not known
     board.set_meta("limits", {"max_candidates_per_detector": 40})
     assert detector_limits(board) == {}

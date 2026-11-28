@@ -249,13 +249,15 @@ def not_exported(board: Board, frames: list[Frame], rules: Rules, selection: Sel
 def detector_limits(board: Board) -> dict[str, int]:
     """The cap a view needs to read a count: a detector at its cap may have found more.
 
-    The runner records the cap of every run that can write findings. The manifest states one cap: the
-    smallest among the runs that wrote the current findings. When one of these runs has no recorded cap, as
-    on a board of an older version, the manifest states none, and a view then takes no detector for
-    complete (docs/adr/0224)."""
+    The runner records the cap of every run that can write findings, under the id of the run. The manifest
+    states one cap: the smallest among the runs that wrote the current findings. When one of these runs has
+    no recorded cap, as on a board of an older version, the manifest states none, and a view then takes no
+    detector for complete (docs/adr/0224)."""
     recorded = (board.get_meta("limits") or {}).get("runs") or {}
-    caps = [recorded.get(f"{thinker}|{frame}") for thinker, frame
-            in sorted({(note.thinker, note.frame) for note in board.notes("finding.candidate")})]
+    writers = sorted({(note.thinker, note.frame) for note in board.notes("finding.candidate")})
+    # the run that is selected for the thinker and the frame, which may be an earlier run whose input came back
+    selected = [board.current_run(thinker, frame) for thinker, frame in writers]
+    caps = [recorded.get(run["id"]) if run else None for run in selected]
     if not caps or not all(isinstance(cap, int) and not isinstance(cap, bool) for cap in caps):
         return {}
     return {"max_candidates_per_detector": min(caps)}
