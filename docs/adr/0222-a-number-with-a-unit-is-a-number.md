@@ -40,11 +40,14 @@ final code.
   that are all hexadecimal in lower case are a commit hash ("1234abc"), which the write gate checks. A
   known unit behind the digits is never part of a hash ("500000B").
 
-- A text must not turn a recorded change around. The wording "rose by", "fell by" and the like before a
-  number is read against the changes the notes record with a sign (the payload field `delta`): "increased
-  by 12" is refused when a note holds the delta -12 and none holds 12, and the other way round. Any other
-  wording of a direction is not read. The blocks of a view show the recorded values themselves, and the
-  dashboard marks a text as written by a model (0109).
+- A text that says "rose by N", "fell by N" and the like needs one change of that size and direction in
+  its notes. A change is what a note records with a sign: the payload field `delta` and every quantity
+  written with "+" or "-" ("-38%", "+2%"). "Increased by 12" is refused when a note holds the delta -12,
+  "increased by 38%" when a note says "(-38%)". A value before or after a change is no change: "20" in "fell
+  from 32 to 20" does not vouch for "by 20". When the notes hold a rise and a fall of the same size, the
+  sentence could mean either and is refused: the reason tells the model to state the values before and
+  after. Only the wording with "by" is read. Any other wording of a direction is not read. The blocks of a
+  view show the recorded values themselves, and the dashboard marks a text as written by a model (0109).
 
 ## Consequences
 

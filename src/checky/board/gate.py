@@ -22,9 +22,11 @@ _PR = re.compile(r"(?<![\w/&])#(\d{1,6})\b")
 # A label says that the numbers after it are pull requests, in any spelling, also for a list: "PRs #12, #13 and #14"
 # A colon and the marks of Markdown emphasis may stand behind the label: "Merged PRs: #12", "**PRs:** #12"
 _PR_LABEL = re.compile(r"(?<![A-Za-z0-9])(PRs?|pull\s+requests?)[\s:*_`]*(?=#?\d)", re.IGNORECASE)
-_LIST_ITEM = re.compile(r"\s*(#?)(\d{1,6})\b")
+_LABEL_NAME = re.compile(r"PRs?|pull\s+requests?", re.IGNORECASE)  # a label in back-ticks is no name of code
+# The marks of emphasis may stand around a number: "**#12** and **#14**"
+_LIST_ITEM = re.compile(r"[\s*_`]*(#?)(\d{1,6})(?![0-9A-Za-z])[*_`]*")
 # A short note in brackets may stand behind an item: "PRs #12 (implementation) and #14 (tests)"
-_LIST_SEP = re.compile(r"\s*(?:\([^()\n]{0,80}\)\s*)?(,\s*and|,\s*or|,|and|or|&|/)\s*(?=#?\d)", re.IGNORECASE)
+_LIST_SEP = re.compile(r"\s*(?:\([^()\n]{0,80}\)\s*)?(,\s*and|,\s*or|,|and|or|&|/)\s*(?=[*_`]*#?\d)", re.IGNORECASE)
 _SHA = re.compile(r"\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b")
 _SHA_NAMED = re.compile(r"\bcommits?\s+([0-9a-f]{7,40})\b", re.IGNORECASE)  # "commit 1234567": a hash of digits only
 _TICK = re.compile(r"`([^`\n]*)`")  # every pair of back-ticks, so a short name cannot shift the pairing
@@ -275,8 +277,11 @@ def check_references(texts: list[str], pack: Any) -> str | None:
         for sha in [*_SHA.findall(text), *_SHA_NAMED.findall(text)]:
             if not _known_commit(sha.lower(), refs.commits):
                 return f"cites commit {sha}, which is not in the evidence pack"
-        for name in _TICK.findall(text):
-            if len(name) >= 2 and not _has_name(name, refs.names):
+        for ticked in _TICK.finditer(text):
+            name = ticked.group(1)
+            # a label in back-ticks that introduces a number is no name of code: "`PRs`: #12 and #13"
+            label = _LABEL_NAME.fullmatch(name.strip()) and re.match(r"[\s:*_`]*#?\d", text[ticked.end():])
+            if len(name) >= 2 and not label and not _has_name(name, refs.names):
                 return f"names `{name}`, which is not in the evidence pack"
     return None
 
