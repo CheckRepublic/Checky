@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import json
+import os
+import signal
+import subprocess
+import sys
 import threading
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import anthropic
 import httpx
@@ -869,3 +873,42 @@ def test_the_effort_per_thinker_comes_from_the_config(tmp_path, monkeypatch):
     assert settings.claude_efforts == {"judge.finding": "xhigh"}
     assert settings.claude_effort_for("judge.finding", "low") == "xhigh"
     assert settings.claude_effort_for("adr.retro", "medium") == "medium" and settings.claude_effort_for("adr.retro") == "low"
+
+
+def test_an_abandoned_reservation_becomes_a_line_of_its_own_day(tmp_path):
+    # a process stopped while its request was open left this reservation behind, yesterday
+    yesterday = (datetime.now(UTC) - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    fresh = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    (tmp_path / "usage.jsonl.open").write_text(
+        json.dumps({"id": "old", "timestamp": yesterday, "provider": "anthropic", "model": "m", "purpose": "p",
+                    "cost_usd": 0.7}) + "\n"
+        + json.dumps({"id": "new", "timestamp": fresh, "provider": "anthropic", "model": "m", "purpose": "p",
+                      "cost_usd": 0.1}) + "\n")
+    log = UsageLog(tmp_path / "usage.jsonl", {"anthropic": 50.0, "typesafe": 10.0}, {"anthropic": 0.5})
+    log.reserve("anthropic", "m", "p", 0.3)  # today: 0.1 open + 0.3 fit under 0.5; yesterday's 0.7 does not count
+    lines = read_entries(tmp_path / "usage.jsonl")
+    assert lines == [{"timestamp": yesterday, "provider": "anthropic", "model": "m", "purpose": "p", "cost_usd": 0.7,
+                      "status": "abandoned"}]
+    assert "old" not in {r["id"] for r in log.open_reservations()} and len(log.open_reservations()) == 2
+    assert log.spent("anthropic") == pytest.approx(1.1)  # the overall limit still counts its worst case
+    assert log.spent_today("anthropic") == pytest.approx(0.4)
+
+
+def test_sigterm_lets_an_open_request_settle(tmp_path):
+    # the dashboard stops a slow question with SIGTERM: the finally of the open request must still run
+    script = tmp_path / "stop.py"
+    script.write_text(
+        "import sys, time\n"
+        "from checky.cli import _main\n"
+        "_main()\n"
+        "try:\n"
+        "    print('ready', flush=True)\n"
+        "    time.sleep(30)\n"
+        "finally:\n"
+        f"    open({str(tmp_path / 'settled')!r}, 'w').write('yes')\n")
+    proc = subprocess.Popen([sys.executable, str(script)], stdout=subprocess.PIPE, text=True,
+                            env={**os.environ, "CHECKY_ENV_FILE": "/nonexistent"})
+    assert proc.stdout.readline().strip() == "ready"
+    proc.send_signal(signal.SIGTERM)
+    assert proc.wait(timeout=10) == 128 + signal.SIGTERM
+    assert (tmp_path / "settled").read_text() == "yes"

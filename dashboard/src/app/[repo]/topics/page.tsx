@@ -13,6 +13,7 @@ import { getManifest, getNoteIndex, getNotes } from "@/lib/board";
 import { formatDate, formatInt, thinkerTypes } from "@/lib/format";
 import { str, strList } from "@/lib/payload";
 import type { Note } from "@/lib/types";
+import { CodeSpans } from "@/components/CodeSpans";
 
 export const metadata: Metadata = { title: "Topics" };
 
@@ -105,7 +106,7 @@ export default async function TopicsPage(props: PageProps<"/[repo]/topics">) {
                 </h2>
               </header>
 
-              <p className="text-[13px] leading-relaxed text-muted-foreground">{str(topic.payload.description) || "No description."}</p>
+              <p className="text-[13px] leading-relaxed text-muted-foreground">{str(topic.payload.description) ? <CodeSpans text={str(topic.payload.description)} /> : "No description."}</p>
 
               {modules.length > 0 ? <ModuleList modules={modules} max={6} /> : null}
 

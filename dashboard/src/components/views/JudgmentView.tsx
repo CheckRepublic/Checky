@@ -6,6 +6,7 @@ import type { Finding } from "@/lib/findings";
 import type { Note } from "@/lib/types";
 
 import { ModelBlock } from "./ModelBlock";
+import { CodeSpans } from "@/components/CodeSpans";
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 
@@ -82,7 +83,9 @@ export function JudgmentView({ repo, finding, detail = false, notes }: JudgmentV
           {parts.map((part) => (
             <div key={part.label} className="flex flex-col gap-0.5">
               <span className="text-xs font-semibold text-muted-foreground">{part.label}</span>
-              <p className="leading-relaxed">{part.value}</p>
+              <p className="leading-relaxed [overflow-wrap:anywhere]">
+                <CodeSpans text={part.value} />
+              </p>
             </div>
           ))}
         </div>

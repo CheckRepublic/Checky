@@ -1,3 +1,5 @@
+# check=skip=SecretsUsedInArgOrEnv
+# (CHECKY_AUTH and CHECKY_AUTH_STATE are a switch and a file path, no secret: the secrets are in app.env.)
 # The public dashboard: the Next.js server and the Python command line it runs for a question.
 # The same image runs `checky watch` as a second container (deploy/compose.yaml).
 # Build from the repository root:  docker build -f deploy/Dockerfile -t checky .

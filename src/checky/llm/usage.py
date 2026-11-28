@@ -7,6 +7,9 @@ A request first reserves its worst-case cost, then writes its line with the real
 reservations live in a small file next to the log (``<log>.open``) and count as spent, so
 requests that run at the same time cannot cross the limit together. One reservation covers one
 request that is sent once: a retry is a new request with a new reservation and a new line.
+A reservation that is still open after ``OPEN_FOR_SECONDS`` belongs to a process that was stopped while its
+request was open. It becomes a line of its own with the worst case as cost (status "abandoned"), so it counts
+on the day it was made and not on every later day.
 """
 
 from __future__ import annotations
@@ -29,6 +32,8 @@ PROVIDERS = ("anthropic", "typesafe")
 DEFAULT_CLAUDE_MODEL = "claude-haiku-5-5"
 DEFAULT_BUDGET_USD = {"anthropic": 50.0, "typesafe": 10.0}
 LIMIT_SHARE = 0.9  # calls stop when this share of the budget is spent or reserved
+# No request stays open this long: the longest wait for one answer is 15 minutes (live.DEEP_TIMEOUT_SECONDS)
+OPEN_FOR_SECONDS = 3600
 
 
 def usage_log_path(env: Mapping[str, str] = os.environ) -> Path:
@@ -176,8 +181,8 @@ class UsageLog:
         """
         with self._locked() as fh:
             fh.seek(0)
-            reservations = self.open_reservations()
             entries = _parse_lines(fh.read())
+            reservations = self._close_abandoned(fh, entries)
             spent = _cost(entries, provider) + _cost(reservations, provider)
             limit, budget = self.limit(provider), self.budgets[provider]
             if spent >= limit:
@@ -204,6 +209,27 @@ class UsageLog:
             fh.flush()
             os.fsync(fh.fileno())
             self._write_open([r for r in self.open_reservations() if r.get("id") != reservation_id])
+
+    def _close_abandoned(self, fh: TextIO, entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Write the reservations older than OPEN_FOR_SECONDS as lines with their worst case. Returns the rest.
+        Call it with the lock held; ``entries`` gets the new lines too."""
+        now, still_open, closed = datetime.now(UTC), [], []
+        for reservation in self.open_reservations():
+            try:
+                age = (now - datetime.fromisoformat(str(reservation.get("timestamp", "")).replace("Z", "+00:00")))
+                old = age.total_seconds() > OPEN_FOR_SECONDS
+            except ValueError:
+                old = True  # a reservation without a readable time cannot be told from an abandoned one
+            (closed if old else still_open).append(reservation)
+        if closed:
+            for reservation in closed:
+                line = {k: v for k, v in reservation.items() if k != "id"} | {"status": "abandoned"}
+                fh.write(json.dumps(line) + "\n")
+                entries.append(line)
+            fh.flush()
+            os.fsync(fh.fileno())
+            self._write_open(still_open)
+        return still_open
 
     @contextmanager
     def _locked(self) -> Iterator[TextIO]:

@@ -758,7 +758,7 @@ export default async function FindingPage(props: Props) {
           </span>
         }
         meta={
-          <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 font-mono text-faint">
+          <span className="flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 gap-y-1 font-mono text-faint">
             {finding.ranked ? (
               <span>
                 ranked <NoteLink repo={repo} id={finding.ranked.id} className="text-faint hover:text-primary" />

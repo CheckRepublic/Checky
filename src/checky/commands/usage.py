@@ -18,7 +18,7 @@ from checky.llm.usage import (
     usage_log_path,
 )
 
-WORST_CASE_STATUS = ("unknown", "usage_unreadable")  # sent, and nobody knows what it cost
+WORST_CASE_STATUS = ("unknown", "usage_unreadable", "abandoned")  # sent, and nobody knows what it cost
 
 
 def usage_report(log: UsageLog) -> list[str]:
