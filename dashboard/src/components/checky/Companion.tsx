@@ -421,13 +421,15 @@ function CheckyOnStage({ repos }: CompanionProps) {
       return;
     }
     // On a phone the bubble gives way to the sheet with the answer; a tap on him brings the chat back.
-    if (sheet()) {
+    // A quick answer has no sheet: it stays in the bubble (docs/adr/0310).
+    if (sheet() && !reply.quick) {
       api.closeBubble();
       setLive(reply.reply);
       return;
     }
     if (closed) setLive(reply.reply);
-    pointAt(reply);
+    // The line that no answer came names no box.
+    if (!(reply.quick && reply.sorry)) pointAt(reply);
   };
 
   const sendQuestion = (question: string) => {
@@ -454,6 +456,11 @@ function CheckyOnStage({ repos }: CompanionProps) {
     setText("");
     api.closeBubble();
     void api.press(item.element);
+  };
+
+  /** "Try the full answer" under a quick answer: the same question once more (docs/adr/0310). */
+  const retry = (message: ChatMessage) => {
+    if (message.retry) sendQuestion(message.retry);
   };
 
   const showBoard = (message: ChatMessage) => {
@@ -644,6 +651,7 @@ function CheckyOnStage({ repos }: CompanionProps) {
               suggestions={suggestions}
               chips={usualChips()}
               onShowBoard={showBoard}
+              onRetry={retry}
               onClear={repo !== null ? chat.clear : null}
               field={
                 withField

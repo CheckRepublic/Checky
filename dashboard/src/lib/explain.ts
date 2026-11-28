@@ -41,15 +41,21 @@ const ALL_LOGINS = { limit: 300, windowMs: 60_000 };
 const CACHE_LIMIT = 500;
 
 /**
- * Program and first arguments of "checky explain". Where CHECKY_ASK_CMD names the command line ("... checky
- * ask"), the same program is used with "explain". Another CHECKY_ASK_CMD is a test script, such as
- * scripts/fake-ask.mjs: it gets "explain" as its first argument. Without one: uv run checky explain.
+ * Program and first arguments of a "checky" command beside "ask": "explain" here, "chat" for the quick
+ * answer (lib/quickAnswer.ts). Where CHECKY_ASK_CMD names the command line ("... checky ask"), the same
+ * program is used with the other command. Another CHECKY_ASK_CMD is a test script, such as
+ * scripts/fake-ask.mjs: it gets the command as its first argument. Without one: uv run checky <command>.
  */
-export function explainCommand(): string[] {
+export function checkyCommand(command: "explain" | "chat"): string[] {
   const custom = configured();
-  if (custom && custom.at(-1) === "ask") return [...custom.slice(0, -1), "explain"];
-  if (custom) return [...custom, "explain"];
-  return ["uv", "run", "checky", "explain"];
+  if (custom && custom.at(-1) === "ask") return [...custom.slice(0, -1), command];
+  if (custom) return [...custom, command];
+  return ["uv", "run", "checky", command];
+}
+
+/** Program and first arguments of "checky explain". */
+export function explainCommand(): string[] {
+  return checkyCommand("explain");
 }
 
 /** The box text with its lines kept: control characters out, space inside a line folded, empty lines dropped. */
