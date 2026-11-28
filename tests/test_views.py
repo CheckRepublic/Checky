@@ -111,7 +111,8 @@ def test_a_malformed_spec_gives_errors_and_never_an_exception(shop_config, board
         None, 7, "Text", {}, {"component": ["Text"]}, {"component": 7},
         {"component": "FindingList", "notes": "n_1"}, {"component": "FindingList", "notes": [1, None, {}]},
         {"component": "FindingList", "notes": []}, {"component": "CodeExcerpt", "note": ["n_1"]},
-        {"component": "Text", "text": 5, "notes": [1]}, {"component": "MascotCallout", "note": 5, "text": "Look at 12."},
+        {"component": "Text", "text": 5, "notes": [1]},
+        {"component": "Text", "text": "Look here.", "notes": 5}, {"component": "MascotCallout", "note": 5, "text": "Look at 12."},
         {"component": "Table", "query": "metric.value", "columns": "value"},
         {"component": "Table", "query": {**query, "where": [], "frame": 5, "limit": "5", "from": 5}, "columns": [1]},
         {"component": "Table", "query": {**query, "where": {"value": {"gt": 1}}}, "columns": []},
@@ -304,3 +305,54 @@ def test_bounds_errors_refuse_notes_and_graphs_outside_scope_or_cutoff(shop_conf
     assert any(e.startswith("blocks[4]: t0..head is from") for e in errors)
     assert bounds_errors({"title": "x", "blocks": [{"component": "GraphFocus", "module": "orders", "snapshot": "t0"}]},
                          board, runner.frames, "module:orders", t0.date) == []
+
+
+def test_visible_code_mentions_need_listed_evidence(shop_config, board):
+    run_stubs(shop_config, board)
+    span = board.notes("code.span")[0]
+    text = "Inspect src/missing.py:7 and MissingSymbol()."
+    question = question_note("shop", text, "2026-11-01T09:00:00Z")
+    spec = {"title": text, "blocks": [
+        {"component": "Text", "text": text},
+        {"component": "MascotCallout", "note": span.id, "text": text},
+        {"component": "Tabs", "tabs": [{"title": text, "blocks": [{"component": "Text", "text": "Overview"}]}]},
+    ]}
+    errors = validate_view(spec, board, context=[question])
+    assert [e.split(":", 1)[0] for e in errors] == [
+        "title", "blocks[0].text", "blocks[1].text", "blocks[2].tabs[0].title",
+    ]
+    assert all("src/missing.py:7" in e for e in errors)
+    assert "MissingSymbol" in check_text("Inspect MissingSymbol().", [span])
+    assert "no note of the evidence pack shows that line" in check_text(f"Inspect {span.payload['path']}:7.", [span])
+    assert check_text(f"Inspect {span.payload['path']}:3 and InvoiceService.", [span]) is None
+
+
+def test_bound_decision_timeline_needs_matching_ids(shop_config, board):
+    runner = run_stubs(shop_config, board)
+    [adr] = board.notes("adr")
+    spec = {"title": "Decisions", "blocks": [{"component": "AdrTimeline"}]}
+    for scope, cutoff in (("module:billing", None), (None, "2025-01-01")):
+        assert bounds_errors(spec, board, runner.frames, scope, cutoff) == [
+            "blocks[0]: AdrTimeline needs decision note ids for a scope or cutoff",
+        ]
+    assert bounds_errors(spec, board, runner.frames, None, None) == []
+    spec["blocks"][0]["notes"] = []
+    assert bounds_errors(spec, board, runner.frames, None, "2025-01-01")
+    spec["blocks"][0]["notes"] = [adr.id]
+    assert bounds_errors(spec, board, runner.frames, "module:billing", None) == [
+        f"note {adr.id} is not about module:billing",
+    ]
+    assert "after the cutoff" in bounds_errors(spec, board, runner.frames, None, "2024-02-29")[0]
+    assert bounds_errors(spec, board, runner.frames, "adr:ADR-0001", "2024-03-01") == []
+
+
+def test_binding_uses_the_earlier_instant_on_the_same_day(shop_config, board):
+    runner = run_stubs(shop_config, board)
+    bounds = ("2026-10-05", "2026-10-05T09:00:00Z")
+    for query_to, as_of in (bounds, bounds[::-1]):
+        query = {"kind": "metric.value", "to": query_to}
+        spec = {"title": "Earlier metrics", "blocks": [{"component": "Table", "query": query, "columns": ["summary"]}]}
+        assert bind_view(spec, None, as_of) == []
+        assert query["to"] == bounds[1]
+        notes = run_query(board, query, runner.frames)
+        assert notes and all(n.valid_from == "2025-02-10T10:00:00Z" for n in notes)

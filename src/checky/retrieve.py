@@ -11,7 +11,7 @@ import re
 from typing import Any
 
 from checky.board.model import Note
-from checky.board.relevance import relevance
+from checky.board.relevance import relevance, upper_bound
 from checky.views import CurrentNotes
 
 EXCLUDED_KINDS = frozenset({"question", "answer", "persona"})  # who asks and what was answered is not evidence
@@ -53,13 +53,17 @@ def find(board: Any, text: str, scope: str | None = None, as_of: str | None = No
 
     ``board`` needs ``notes``, ``search``, ``get_many``, ``outgoing`` and ``incoming``.
     """
+    try:
+        cutoff = upper_bound(as_of) if as_of else None
+    except ValueError:
+        return []
     current = CurrentNotes(board)
     wanted = parse_scope(scope)
     found: dict[str, Note] = {}
     tiers: dict[str, int] = {}
 
     def add(note: Note, tier: int) -> bool:
-        if note.id in found or note.kind in EXCLUDED_KINDS or relevance(note, as_of or note.valid_from) <= 0:
+        if note.id in found or note.kind in EXCLUDED_KINDS or relevance(note, cutoff or note.valid_from) <= 0:
             return False
         found[note.id], tiers[note.id] = note, tier
         return True
@@ -86,7 +90,7 @@ def find(board: Any, text: str, scope: str | None = None, as_of: str | None = No
 
     if not found:
         return []
-    moment = as_of or max(note.valid_from for note in found.values())
+    moment = cutoff or max(note.valid_from for note in found.values())
     # Keep the best findings for a named subject even when its direct hits fill the candidate budget.
     ranked = sorted(found.values(), key=lambda n: (
         n.payload["rank"] if tiers[n.id] == 0 and n.kind == "finding.ranked" else 0, n.id

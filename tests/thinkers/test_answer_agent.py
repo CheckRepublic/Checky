@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 
 from checky.llm.gateway import FakeGateway, ModelRefused, ModelResult
-from checky.runner.runner import check_catalog
+from checky.runner.runner import Runner, check_catalog
 from checky.thinkers.answer_agent import ANSWER_SCHEMA, INTENT_KINDS, NO_ANSWER, AnswerAgent, system_prompt
 from checky.views import COMPONENTS, bounds_errors, named_notes, run_query, validate_view
 from reading_stubs import StubFeed, StubSnapshot, run_stubs
@@ -381,3 +381,72 @@ def test_a_module_question_sees_the_ranked_findings(shop_config, board):
     assert message["intent"] == "module"
     assert "finding.ranked" in {c["kind"] for c in message["candidates"]}
     assert INTENT_KINDS["module"] == ("finding.ranked",)  # seeded, not left to the full-text search
+
+
+def test_historical_graph_is_rebuilt_when_its_label_moves(shop_config, board):
+    asked = ("How did the modules fit together?", "2026-11-03T09:00:00Z", "newcomer", {"as_of": "2025-03-01"})
+    graph = json.dumps({"title": "Module map", "blocks": [{"component": "ModuleMap", "snapshot": "head"}]})
+    fallback = json.dumps({"title": "Earlier modules", "blocks": [{"component": "Text", "text": "No matching map."}]})
+
+    def run(snapshot, gateway):
+        cfg = shop_config.model_copy(update={"snapshots": [snapshot.model_copy(update={"label": "head"})], "compare": []})
+        runner = Runner(cfg, board, thinkers=[StubFeed([asked]), AnswerAgent()], gateway=gateway)
+        runner.run()
+        return runner
+
+    first = run(shop_config.snapshots[0], Counting(view=graph))
+    before, = board.notes("answer")
+    assert before.payload["blocks"][0]["component"] == "ModuleMap"
+    assert not named_notes(before.payload)
+    second = Counting(view=[graph, fallback])
+    unchanged = run(shop_config.snapshots[0], Counting(view=fallback))
+    assert unchanged.report == []
+    moved = run(shop_config.snapshots[-1], second)
+    assert moved.frames[-1].key != first.frames[-1].key
+    assert [line["thinker"] for line in moved.report] == ["answer.agent"]
+    assert (second.jev_calls, second.claude_calls) == (1, 2)
+    assert "after the cutoff" in second.prompts[1]
+    after, = board.notes("answer")
+    assert after.id != before.id and after.payload["blocks"][0]["component"] == "Text"
+
+
+def test_identical_refusal_after_candidate_replacement_costs_no_calls_on_retry(shop_config, board):
+    class Refusing(Counting):
+        def claude(self, **kwargs):
+            self.claude_calls += 1
+            self.prompts.append(kwargs["user"])
+            raise ModelRefused("No usable view")
+
+    first, gateway, _ = ask(shop_config, board, [HOTSPOT], gateway=Refusing())
+    assert (gateway.jev_calls, gateway.claude_calls) == (1, 1)
+    old, = board.notes("answer")
+    second, gateway, _ = ask(shop_config, board, [HOTSPOT], gateway=Refusing(), bump=0.01)
+    assert (gateway.jev_calls, gateway.claude_calls) == (1, 1)
+    failed, = board.notes("answer")
+    current = {n["id"] for n in json.loads(gateway.prompts[0])["candidates"]}
+    assert failed.id != old.id and failed.payload["error"] == old.payload["error"]
+    assert {r.dst for r in board.outgoing(failed.id, "derived_from", current_only=False)} == {
+        failed.payload["question"], *current,
+    }
+    assert [line["status"] for line in [*first, *second]] == ["partial", "partial"]
+
+    retry, gateway, _ = ask(shop_config, board, [HOTSPOT], gateway=Refusing(), bump=0.01)
+    assert [line["status"] for line in retry] == ["done"]
+    assert (gateway.jev_calls, gateway.claude_calls) == (0, 0)
+    assert answers_by_question(board)[HOTSPOT[0]].id == failed.id
+
+
+def test_malformed_text_notes_cost_only_one_questions_retry(shop_config, board):
+    bad = json.dumps({"title": "A view", "blocks": [{"component": "Text", "text": "Overview.", "notes": 7}]})
+    lines, gateway, _ = ask(shop_config, board, [CYCLE, HOTSPOT], gateway=Counting(view=[None, bad]))
+    assert (gateway.jev_calls, gateway.claude_calls) == (2, 3)
+    assert [(line["status"], line["notes"], line["rejected"]) for line in lines] == [("partial", 2, 1)]
+    assert [(line["input_tokens"], line["output_tokens"]) for line in lines] == [(320, 60)]
+    assert json.loads(gateway.prompts[0])["question"] == HOTSPOT[0]
+    assert "blocks[0].notes: must be a list" in gateway.prompts[2]
+    by_text = answers_by_question(board)
+    assert by_text[HOTSPOT[0]].payload["blocks"]
+    assert "blocks[0].notes: must be a list" in by_text[CYCLE[0]].payload["error"]
+    retry, gateway, _ = ask(shop_config, board, [CYCLE, HOTSPOT])
+    assert [line["status"] for line in retry] == ["done"]
+    assert (gateway.jev_calls, gateway.claude_calls) == (0, 0)

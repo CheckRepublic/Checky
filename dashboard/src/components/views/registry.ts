@@ -54,7 +54,9 @@ export const REGISTRY: Record<string, BlockRenderer> = {
     return createElement(GraphFocus, { repo: ctx.repo, module: name, snapshot: optional(block.snapshot) });
   },
   DiffGraph: (block, ctx) => createElement(DiffGraph, { repo: ctx.repo, pair: optional(block.pair) }),
-  AdrTimeline: (block, ctx) => createElement(AdrTimeline, { repo: ctx.repo, notes: Array.isArray(block.notes) ? strList(block.notes) : undefined }),
+  AdrTimeline: (block, ctx) => createElement(AdrTimeline, {
+    repo: ctx.repo, notes: Array.isArray(block.notes) ? strList(block.notes) : undefined, bounds: ctx.decisionBounds,
+  }),
   CodeExcerpt: async (block, ctx) => {
     const id = str(block.note);
     need(id, 'It needs the id of a code.span note in "note".');

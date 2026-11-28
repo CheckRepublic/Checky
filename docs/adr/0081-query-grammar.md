@@ -1,7 +1,7 @@
 # 0081. The board query: equality only, exported kinds only, fixed order
 
 ## Status
-Accepted
+Accepted. Refined by 0213.
 
 ## Date
 2026-11-28
@@ -27,5 +27,6 @@ Generic components (Table, Chart, Graph, Timeline) take a board query. Python ru
 
 ## Alternatives rejected
 - Operators in `where` (`{"gt": 5}`): more to check and to port, and no view needs it yet.
-- Parsing dates: two implementations would have to agree on time zones.
+- Parsing every returned note's time: query bounds and note times use a fixed UTC format.
+  The comparison of an existing upper bound and a question cutoff uses instants (0213).
 - Allowing every registered kind: the same spec would show different rows in Python and in the dashboard.
