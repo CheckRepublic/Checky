@@ -1,0 +1,104 @@
+"""``checky watch <repo>``: ``checky run`` in a loop, so the board and the export follow their sources.
+
+One round per repo: update the sources when it is time (``git fetch`` on the clone, ``checky fetch`` for the
+GitHub cache), run every thinker that has new input, and write the export when a run changed something. The
+command is one process without a server. Stop it with Ctrl+C: the boards are as valid as after ``checky run``.
+"""
+
+from __future__ import annotations
+
+import subprocess
+import time
+from collections.abc import Callable
+from contextlib import closing
+from pathlib import Path
+
+import typer
+
+from checky.board.lock import board_lock
+from checky.board.store import Board
+from checky.commands.fetch import WHAT, Transport, make_transport, run_fetch
+from checky.config import RepoConfig, board_path, load_repo
+from checky.export import export_board, results_dir
+from checky.gitrepo import GitRepo
+from checky.llm.gateway import ModelGateway, ModelUnavailable, build_gateway
+from checky.runner.runner import Runner
+
+
+def clone_url(github: str) -> str:
+    return f"https://github.com/{github}.git"
+
+
+def fetch_clone(cfg: RepoConfig, say: Callable[[str], None] = print) -> None:
+    """``git fetch`` on the clone. A clone that cannot be fetched stays as it is. A clone that is missing
+    is made from GitHub first, so a new machine or server needs no step by hand (docs/adr/0243)."""
+    try:
+        path = cfg.repo_path()
+        if not path.exists() and cfg.github:
+            say(f"no clone of {cfg.name} in {path}, cloning {cfg.github}")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            subprocess.run(["git", "clone", "--quiet", clone_url(cfg.github), str(path)], check=True, timeout=3600)
+        git = GitRepo(path)
+        git.fetch()
+        git.close()
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError) as err:
+        say(f"git fetch failed, the clone of {cfg.name} stays as it is: {err}")
+
+
+def fetch_github(cfg: RepoConfig, say: Callable[[str], None] = print, transport: Transport | None = None) -> None:
+    """``checky fetch`` for every endpoint. A file that cannot be fetched stays as it is."""
+    if cfg.github:
+        run_fetch(cfg, list(WHAT), cfg.history_since, transport or make_transport(), say)
+
+
+def cycle(cfg: RepoConfig, board_file: Path, gateway: ModelGateway, *, results: Path | None = None,
+          say: Callable[[str], None] = print) -> bool:
+    """Run every thinker that has new input. Returns True when the export was written."""
+    with board_lock(board_file, lambda: say(f"Waiting for another command on {cfg.name}.")), \
+            closing(Board(board_file)) as store:
+        runner = Runner(cfg, store, gateway=gateway, log=say)
+        store.set_meta("repo", cfg.name)
+        report = runner.run()
+        manifest = (results or results_dir()) / cfg.name / "manifest.json"
+        if not runner.changed and manifest.exists():
+            return False
+        failed = sum(r["status"] == "failed" for r in report)
+        say(f"{len(report)} runs, {failed} failed, cost {sum(r['cost_usd'] for r in report):.4f} USD, "
+            f"exported to {export_board(cfg, store, runner.frames, results)}")
+        return True
+
+
+def register(app: typer.Typer) -> None:
+    @app.command("watch")
+    def watch(
+        repos: list[str] = typer.Argument(..., help="Names of files in config/repos, or paths to YAML files."),
+        interval: int = typer.Option(60, min=1, help="Seconds between two rounds."),
+        fetch_interval: int = typer.Option(3600, min=0, help="Seconds between two `git fetch` of a clone. A new "
+                                           "head runs every model thinker again."),
+        github_interval: int = typer.Option(3600, min=0, help="Seconds between two fetches of the GitHub cache. "
+                                            "Each one reads everything since history_since again."),
+        llm: str | None = typer.Option(None, help="off | fake | live. Default: live when a key is set, else off."),
+        results: Path | None = typer.Option(None, help="Folder for the export. Default: ./results"),
+    ) -> None:
+        """Keep the boards and the exports up to date until the command is stopped."""
+        configs = [load_repo(repo) for repo in repos]
+        try:
+            gateway = build_gateway(llm)
+        except ModelUnavailable as err:
+            typer.echo(f"{err}. Run with --llm off or --llm fake.")
+            raise typer.Exit(2) from err
+        typer.echo(f"models: {gateway.mode}, a round every {interval}s, git fetch every {fetch_interval}s, "
+                   f"GitHub cache every {github_interval}s")
+        # per source: the seconds between two fetches, how to fetch, and when each repo was fetched last
+        sources = [(fetch_interval, fetch_clone, {}), (github_interval, fetch_github, {})]
+        while True:
+            for cfg in configs:
+                try:
+                    for every, fetch, last in sources:
+                        if cfg.name not in last or time.monotonic() - last[cfg.name] >= every:
+                            last[cfg.name] = time.monotonic()
+                            fetch(cfg, typer.echo)
+                    cycle(cfg, board_path(cfg.name), gateway, results=results, say=typer.echo)
+                except Exception as err:  # one bad round must not end the watch: the next one tries again
+                    typer.echo(f"{cfg.name}: round failed: {type(err).__name__}: {err}", err=True)
+            time.sleep(interval)

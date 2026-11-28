@@ -87,6 +87,19 @@ that only one snapshot has, and names that snapshot with `ctx.log`.
 - The frame is part of the note id: the same statement about two snapshots is two notes.
 - The kinds a thinker reads and writes must not form a cycle. `uv run checky catalog` checks this.
 
+## A feeder for a new source
+
+A new source of events needs no change to the runner (`docs/adr/0242`):
+
+1. Whatever knows the events writes JSON lines into a file of its own in `ctx.repo.cache_path()`: the whole
+   file into a temp file, then a rename. One file per writer, so no two writers share a file.
+2. A feeder (`type = "feeder"`, `frame = "repo"`) reads the file and emits one note per line, of a kind of
+   its own with a schema in `src/checky/kinds/`.
+3. Its `fingerprint` is `hash_files([...])` over the file, as in `feed_github.py`. A changed file is a new
+   input set, so the next `checky run` or the next round of `checky watch` runs the feeder, and then every
+   thinker that reads the kind.
+4. A missing file is no error: the feeder logs it and emits nothing.
+
 ## Subjects
 
 | type | ref |

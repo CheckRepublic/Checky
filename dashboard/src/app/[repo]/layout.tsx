@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 
+import { LiveReload } from "@/components/LiveReload";
 import { shellMain } from "@/components/shell";
 import { TopBar } from "@/components/TopBar";
 import { getManifest, listRepos } from "@/lib/board";
@@ -12,6 +13,7 @@ export default async function RepoLayout(props: LayoutProps<"/[repo]">) {
 
   return (
     <>
+      <LiveReload repo={repo} stamp={manifest?.generated_at ?? null} />
       <TopBar repo={repo} />
       <main className={shellMain}>{props.children}</main>
     </>

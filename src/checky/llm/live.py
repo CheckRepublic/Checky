@@ -36,6 +36,7 @@ from checky.llm.usage import (
     Price,
     UsageLog,
     budgets,
+    budgets_per_day,
     claude_efforts,
     claude_models,
     load_prices,
@@ -83,6 +84,7 @@ class LiveSettings:
     jev_model: str = DEFAULT_JEV_MODEL
     usage_log: Path = Path("llm-usage.jsonl")
     budgets_usd: dict[str, float] = field(default_factory=dict)
+    per_day_usd: dict[str, float] = field(default_factory=dict)
     prices: dict[str, dict[str, Price]] = field(default_factory=dict)
 
     def claude_model_for(self, purpose: str) -> str:
@@ -110,6 +112,7 @@ class LiveSettings:
             jev_model=env.get("CHECKY_JEV_MODEL") or DEFAULT_JEV_MODEL,
             usage_log=usage_log_path(env),
             budgets_usd=budgets(env),
+            per_day_usd=budgets_per_day(env),
             prices=load_prices(env),
         )
 
@@ -120,7 +123,7 @@ class LiveGateway(ModelGateway):
     def __init__(self, settings: LiveSettings, *, anthropic_http_client: httpx2.Client | None = None,
                  jev_transport: httpx.BaseTransport | None = None, sleep: Callable[[float], None] = time.sleep):
         self.settings = settings
-        self.log = UsageLog(settings.usage_log, settings.budgets_usd)
+        self.log = UsageLog(settings.usage_log, settings.budgets_usd, settings.per_day_usd)
         self._anthropic_http_client, self._jev_transport, self._sleep = anthropic_http_client, jev_transport, sleep
         self._anthropic: anthropic.Anthropic | None = None
         self._jev: httpx.Client | None = None
