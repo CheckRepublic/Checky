@@ -988,6 +988,22 @@ def test_a_model_run_that_got_nowhere_is_skipped_and_tried_again(shop_config, bo
     assert go(Answers()) == [("done", None)] and len(answers_on(board)) == 3
 
 
+def test_a_skipped_run_leaves_the_export_as_it_is(shop_config, board):
+    from checky.llm.gateway import BudgetExceeded
+
+    class Broke(FakeGateway):
+        def claude(self, **kw):
+            raise BudgetExceeded("the limit is reached")
+
+    def go():
+        runner = Runner(shop_config, board, gateway=Broke(), thinkers=[ThreePersonas(), AskPerPersona()],
+                        log=lambda _m: None)
+        return [line["status"] for line in runner.run() if line["thinker"] == "t.items"], runner.changed
+
+    assert go() == (["skipped"], True)  # t.three wrote the personas
+    assert go() == (["skipped"], False)  # only the skipped run: nothing a view shows has changed
+
+
 def _pack_notes():
     """A pull request 13013 whose title names issue 42, its commit, and a code span."""
     pull = Note(kind="github.pull_request", summary='PR #13013 "Fix issue #42 in the scheduler", merged on 2025-01-02.',

@@ -86,6 +86,24 @@ def test_a_new_line_in_a_cache_file_is_new_input(own_shop):
     assert "feed.github" in ran and "judge.finding" not in ran  # the head is the same: no model is asked
 
 
+def test_an_unfinished_run_is_not_tried_again_in_every_round(own_shop):
+    from checky.llm.gateway import ModelGateway
+
+    assert round_of(own_shop) is True  # filled with the fake models
+    retry: dict[str, float] = {}
+
+    def off_round():
+        return watch.cycle(own_shop["cfg"], own_shop["board"], ModelGateway(), results=own_shop["results"],
+                           say=lambda _line: None, retry_after=retry)
+
+    off_round()  # the model thinkers run once with the models off and do not finish
+    manifest = own_shop["results"] / "shop" / "manifest.json"
+    before = manifest.read_text(encoding="utf-8")
+    assert retry  # the unfinished runs are remembered
+    assert off_round() is False  # the next round tries none of them and writes nothing
+    assert manifest.read_text(encoding="utf-8") == before
+
+
 def test_a_missing_export_is_written_again(own_shop):
     round_of(own_shop)
     (own_shop["results"] / "shop" / "manifest.json").unlink()
