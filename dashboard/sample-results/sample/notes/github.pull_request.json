@@ -1,0 +1,56 @@
+{
+ "kind": "github.pull_request",
+ "notes": [
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_43c3734a98ceba3b",
+   "kind": "github.pull_request",
+   "level": 0,
+   "locator": {
+    "commit": null,
+    "end": null,
+    "path": null,
+    "start": null,
+    "url": "https://github.com/example/sample/pull/415"
+   },
+   "payload": {
+    "author": "t-arnold",
+    "author_type": "User",
+    "body": "The scheduler asked for the same course once per session. It now asks once per run.\n\nGenerated with an AI coding tool.",
+    "body_rest": "",
+    "closed_at": "2026-11-20T15:02:00Z",
+    "created_at": "2026-11-20T08:40:00Z",
+    "labels": [
+     "exam"
+    ],
+    "merge_commit_sha": null,
+    "merged_at": "2026-11-20T15:02:00Z",
+    "number": 415,
+    "state": "closed",
+    "title": "Cache course lookups in the exam scheduler",
+    "url": "https://github.com/example/sample/pull/415"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "415",
+     "type": "pr"
+    },
+    {
+     "ref": "t-arnold",
+     "type": "person"
+    }
+   ],
+   "summary": "Pull request #415 \"Cache course lookups in the exam scheduler\" by t-arnold, merged on 2026-11-20.",
+   "thinker": "feed.github",
+   "time_model": "event",
+   "valid_from": "2026-11-20T08:40:00Z",
+   "valid_to": null
+  }
+ ]
+}

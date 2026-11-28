@@ -18,10 +18,8 @@ from checky.runner.runner import Runner
 ORDER_SERVICE = "server/src/main/java/com/example/shop/orders/service/OrderService.java"
 INVOICE_SERVICE = "server/src/main/java/com/example/shop/billing/InvoiceService.java"
 PERSONAS = {
-    "cto": "What do I have to watch today?",
-    "developer": "What is going on in my area?",
-    "newcomer": "How does the system hang together?",
-    "architect": "Where does the code deviate from the decisions?",
+    "cto": "What do I have to raise with my team?",
+    "engineer": "How does the system hang together?",
 }
 
 

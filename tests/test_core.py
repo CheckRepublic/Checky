@@ -105,7 +105,7 @@ class FeedPersona(Thinker):
     id, type, level, stage, frame, produces = "t.feed", "feeder", 0, 1, "repo", ("persona",)
 
     def run(self, ctx):
-        for pid in ("cto", "developer"):
+        for pid in ("cto", "engineer"):
             ctx.emit(persona_note(pid))
 
 
@@ -222,7 +222,7 @@ def test_keep_carries_notes_and_their_relations_over(shop_config, board):
             return Feed.extra
 
         def run(self, ctx):
-            for pid in ("cto", "developer") + (("architect",) if Feed.extra else ()):
+            for pid in ("cto", "engineer") + (("reader",) if Feed.extra else ()):
                 ctx.emit(persona_note(pid))
             ctx.emit(Note(kind="question", summary="Question: why?", subject=[subject("persona", "cto")],
                           payload={"text": "why?" if not Feed.extra else "why now?"}, valid_from="2026-11-01T00:00:00Z"))
@@ -854,7 +854,7 @@ class ThreePersonas(FeedPersona):
     id = "t.three"
 
     def run(self, ctx):
-        for pid in ("architect", "cto", "developer"):
+        for pid in ("cto", "engineer", "reader"):  # they are asked in this order, the order of their note ids
             ctx.emit(persona_note(pid))
 
 
@@ -873,14 +873,14 @@ def test_a_model_run_with_a_refused_item_is_shown_but_not_finished(shop_config, 
         return [line["status"] for line in runner.run() if line["thinker"] == "t.items"], gateway.calls
 
     # one answer is refused: the two others are shown, and the run does not count as finished
-    assert go(Answers(refuse={"cto"})) == (["partial"], ["architect", "cto", "developer"])  # one attempt per invocation
-    assert answers_on(board) == ["Answer for architect", "Answer for developer"]
+    assert go(Answers(refuse={"engineer"})) == (["partial"], ["cto", "engineer", "reader"])  # one attempt per invocation
+    assert answers_on(board) == ["Answer for cto", "Answer for reader"]
     assert board.find_done_run("t.items", "1.0.0", "repo", board.runs()[-1]["input_hash"]) is None
     # the next invocation runs the thinker again. It keeps what it has and asks only for the missing answer
-    assert go(Answers(refuse={"cto"})) == (["partial"], ["cto"])
-    assert answers_on(board) == ["Answer for architect", "Answer for developer"]
-    assert go(Answers()) == (["done"], ["cto"])
-    assert answers_on(board) == ["Answer for architect", "Answer for cto", "Answer for developer"]
+    assert go(Answers(refuse={"engineer"})) == (["partial"], ["engineer"])
+    assert answers_on(board) == ["Answer for cto", "Answer for reader"]
+    assert go(Answers()) == (["done"], ["engineer"])
+    assert answers_on(board) == ["Answer for cto", "Answer for engineer", "Answer for reader"]
     assert all(len(board.outgoing(n.id, "derived_from")) == 1 for n in board.notes("metric.value"))
     assert go(Answers()) == ([], [])  # finished: nothing runs
     # every attempt stays on record with what it cost
@@ -895,17 +895,17 @@ def test_a_service_error_in_the_middle_does_not_lose_the_paid_answers(shop_confi
         return [(line["status"], line["notes"], line["error"]) for line in runner.run() if line["thinker"] == "t.items"]
 
     # the service fails at the third item: the two answers before it were paid for and are kept
-    assert go(Answers(down={"developer"})) == [("partial", 2, "stopped early: the service is down")]
-    assert answers_on(board) == ["Answer for architect", "Answer for cto"]
+    assert go(Answers(down={"reader"})) == [("partial", 2, "stopped early: the service is down")]
+    assert answers_on(board) == ["Answer for cto", "Answer for engineer"]
     run = next(r for r in board.runs() if r["thinker"] == "t.items")
     assert (run["input_tokens"], run["cost_usd"]) == (80, 0.02)
     # still down: the answers stay, nothing is asked twice
-    down = Answers(down={"developer"})
-    assert go(down) == [("partial", 2, "stopped early: the service is down")] and down.calls == ["developer"]
-    assert answers_on(board) == ["Answer for architect", "Answer for cto"]
+    down = Answers(down={"reader"})
+    assert go(down) == [("partial", 2, "stopped early: the service is down")] and down.calls == ["reader"]
+    assert answers_on(board) == ["Answer for cto", "Answer for engineer"]
     # back in service: only the missing answer is asked
     back = Answers()
-    assert go(back) == [("done", 3, None)] and back.calls == ["developer"]
+    assert go(back) == [("done", 3, None)] and back.calls == ["reader"]
     assert len(answers_on(board)) == 3
 
 
@@ -914,12 +914,12 @@ def test_a_retry_that_stops_early_keeps_the_answers_it_did_not_reach(shop_config
         Runner(shop_config, board, gateway=gateway, thinkers=[ThreePersonas(), AskPerPersona()], log=lambda _m: None).run()
         return gateway.calls
 
-    # architect and developer are answered, cto is refused
-    go(Answers(refuse={"cto"}))
-    assert answers_on(board) == ["Answer for architect", "Answer for developer"]
-    # the retry asks only for cto, and the service is down: the answer for developer, which comes after cto, stays
-    assert go(Answers(down={"cto"})) == ["cto"]
-    assert answers_on(board) == ["Answer for architect", "Answer for developer"]
+    # cto and reader are answered, engineer is refused
+    go(Answers(refuse={"engineer"}))
+    assert answers_on(board) == ["Answer for cto", "Answer for reader"]
+    # the retry asks only for engineer, and the service is down: the answer for reader, which comes after engineer, stays
+    assert go(Answers(down={"engineer"})) == ["engineer"]
+    assert answers_on(board) == ["Answer for cto", "Answer for reader"]
     assert item_runs(board)[-1] == ("partial", 2, 0)
 
 

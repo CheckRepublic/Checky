@@ -60,10 +60,8 @@ INTENTS = {
     "other": "none of the others",
 }
 PERSONAS = {
-    "cto": "management: what to watch, and whether it gets better or worse",
-    "developer": "works in the code: what is going on in one area",
-    "newcomer": "new to the team: how the system hangs together",
-    "architect": "owns the structure: where the code deviates from the decisions",
+    "cto": "leads the project: whether it is better than before, what broke, what to raise with the team",
+    "engineer": "works in the code: one area, who uses a module, rules and decisions, how the system hangs together",
 }
 # the kinds an intent is about. Their newest notes join the candidates, so a question
 # like "what should we fix first" finds the ranked findings without naming a word of them
@@ -153,7 +151,7 @@ Stack and Tabs, at most three levels deep.
 - Prefer FindingList, GraphFocus, AdrTimeline and CodeExcerpt when they fit the question. Use the
   generic components for everything else.
 - Put one MascotCallout on the single most important note of the view.
-- For the persona "newcomer", start with the ModuleMap.
+- For a question about how the system hangs together, start with the ModuleMap.
 - When the candidates do not answer the question, say so in one Text block. Do not fill the view
   with notes that are beside the point.
 """
@@ -161,7 +159,7 @@ Stack and Tabs, at most three levels deep.
 
 class AnswerAgent(Thinker):
     id = "answer.agent"
-    version = "1.3.11"  # raised with every change of the text rules, so kept answers are checked again
+    version = "1.3.12"  # raised with every change of the text rules, so kept answers are checked again
     type = "llm"
     level = 4
     stage = 4
@@ -488,9 +486,8 @@ def fake_routing(mine: dict[str, Any], existing: list[dict[str, Any]],
         ("module", {"module", "modules", "file", "depend", "depends", "uses"}),
     ], "briefing" if "matters" in words else "other")
     persona = first([
-        ("newcomer", {"overview", "together", "structure", "start"}),
-        ("architect", {"adr", "adrs", "decision", "decisions", "rule", "rules", "deviate", "deviates"}),
-        ("developer", {"my", "module", "file", "code"}),
+        ("engineer", {"overview", "together", "structure", "start", "adr", "adrs", "decision", "decisions", "rule",
+                      "rules", "deviate", "deviates", "my", "module", "file", "code"}),
     ], "cto")
 
     def normal(value: str | None) -> str:

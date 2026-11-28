@@ -63,7 +63,7 @@ def test_scope_as_of_and_what_is_left_out(shop_config, board):
     found = find(board, "cycle", scope="module:orders")
     first_tiers = [n for n in found if about(n, "module", "orders")]
     assert found[: len(first_tiers)] == first_tiers and len(first_tiers) == 12
-    everything = find(board, "cto newcomer cycle billing")
+    everything = find(board, "cto engineer cycle billing")
     assert everything and not {n.kind for n in everything} & {"question", "answer", "persona"}
     assert find(board, "billing", as_of="2024-01-01") == []  # nothing was valid yet
 

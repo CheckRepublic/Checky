@@ -205,7 +205,8 @@ def github_cache() -> dict[str, list[dict]]:
         pulls.append({"number": number, "position": position, "title": subject.rsplit(" (#", 1)[0], "body": body,
                       "author": AUTHORS[commit["author"]][0].split()[0].lower(), "author_type": "User", "labels": [],
                       "state": "closed", "created_at": commit["date"] + "Z", "closed_at": commit["date"] + "Z",
-                      "merged_at": commit["date"] + "Z", "url": f"https://github.com/example/shop/pull/{number}"})
+                      "merged_at": commit["date"] + "Z", "url": f"https://github.com/example/shop/pull/{number}",
+                      "approved": number % 3 != 0})  # every third pull request was merged without an approval
     issues = [{"number": 100, "title": "Invoices show stale order state", "body": "Billing needs the current order state. See #10.",
                "author": "ben", "author_type": "User", "labels": ["bug"], "state": "closed",
                "created_at": "2025-03-20T08:00:00Z", "closed_at": "2025-04-07T10:00:00Z", "merged_at": None,
@@ -284,7 +285,7 @@ def fixture_config_dict(repo: Path, cache: Path) -> dict:
             {"rule_id": "notifications-not-billing", "title": "notifications must not depend on billing",
              "type": "forbidden_dependency", "origin": "documented", "params": {"from": "notifications", "to": "billing"}},
         ],
-        "questions": [{"text": "Which modules depend on each other in a cycle?", "persona": "architect", "saved": True}],
+        "questions": [{"text": "Which modules depend on each other in a cycle?", "persona": "engineer", "saved": True}],
         "github_cache": str(cache),
         "ranking": {"thresholds": {"cochange_min_shared": 4, "hub_percentile": 0.8, "hotspot_percentile": 0.9,
                                    "oversized_percentile": 0.9, "duplicate_min_tokens": 60}},

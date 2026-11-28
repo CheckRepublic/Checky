@@ -340,3 +340,64 @@
     transition-duration: 0.001ms !important;
   }
 }
+
+/*
+  The briefing of the day (docs/adr/0254). Each motion runs once and says one thing: a card arrives
+  (briefing-in), a line was measured over time (briefing-draw), a tile changed after a new export
+  (briefing-pulse, set by components/briefing/Motion.tsx). The rule at the end switches all three off.
+*/
+@keyframes briefing-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.briefing-in {
+  animation: briefing-in 0.4s ease-out both;
+}
+
+/* A wipe from the left. The negative insets keep the round line ends and the dots outside the box visible. */
+@keyframes briefing-draw {
+  from {
+    clip-path: inset(-20% 100% -20% -2%);
+  }
+  to {
+    clip-path: inset(-20% -2% -20% -2%);
+  }
+}
+
+.briefing-draw {
+  animation: briefing-draw 0.9s ease-out both;
+}
+
+/* The ring lies on a pseudo element, so it does not restart the arrival of the tile it marks. */
+@keyframes briefing-pulse {
+  from {
+    box-shadow: 0 0 0 2px var(--primary), 0 0 0 2px color-mix(in srgb, var(--primary) 30%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 2px transparent, 0 0 0 12px transparent;
+  }
+}
+
+[data-briefing-pulse]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  animation: briefing-pulse 1.4s ease-out both;
+}
+
+/*
+  The global rule shortens an animation but keeps its delay, so a tile would still be hidden for a moment
+  and then appear. With reduced motion the page is complete from the first frame.
+*/
+@media (prefers-reduced-motion: reduce) {
+  .briefing-in,
+  .briefing-draw,
+  [data-briefing-pulse]::after {
+    animation: none !important;
+  }
+}

@@ -16,7 +16,7 @@ import { askedQuestions, recallResult, type AskedQuestion } from "@/lib/ask";
 import { getManifest, getNote, getNotesById } from "@/lib/board";
 import { formatCost, formatDateTime, formatInt } from "@/lib/format";
 import { rec, recList, str, strList } from "@/lib/payload";
-import { PERSONAS, parsePersona, personaInfo } from "@/lib/persona";
+import { PERSONAS, parsePersona, personaInfo, personaLabel } from "@/lib/persona";
 import type { Note } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { canAsk, currentViewer, questionVisible } from "@/lib/viewer";
@@ -30,10 +30,6 @@ const single = (value: string | string[] | undefined) => (Array.isArray(value) ?
 /** The time of a note for a list. A question from the repo file has the fixed start date, which says nothing here. */
 function when(value: string): string {
   return Date.parse(value) === 0 ? "" : formatDateTime(value);
-}
-
-function personaLabel(id: string): string {
-  return PERSONAS.find((persona) => persona.id === id)?.label ?? (id || "unknown");
 }
 
 /** IDs explicitly cited by an answer, including literal query filters. */

@@ -6,10 +6,12 @@ import gzip
 import json
 from collections import Counter
 from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
 
 from checky import export
+from checky.board.model import Frame
 from checky.config import RepoConfig, config_dir, load_yaml
 from conftest import run_pipeline
 from fixtures.build_fixture import fixture_config_dict
@@ -110,10 +112,13 @@ def test_a_key_pair_keeps_the_largest_items_per_type_and_what_a_verdict_names(an
     kept = {n["id"] for n in notes("drift.item") if n["frame"] == pair}
     judged = {v.payload["drift_item"] for v in board.notes("drift.verdict")}
     named = {i for c in board.notes("drift.changepoint") for i in c.payload["items"]}
+    # the facts of a briefing name the changes of structure and the endpoints of their pair as sources
+    in_facts = {r.dst for facts in board.notes("news.facts") for r in board.outgoing(facts.id, "derived_from")}
     largest = {}
     for item in sorted(on_board, key=lambda n: (-n.payload["magnitude"], n.payload["title"], n.id)):
         largest.setdefault(item.payload["type"], item.id)
-    assert len(judged) == 2 and kept == set(largest.values()) | (judged | named) & {n.id for n in on_board}
+    assert in_facts & {n.id for n in on_board} - set(largest.values()) - judged - named
+    assert len(judged) == 2 and kept == set(largest.values()) | (judged | named | in_facts) & {n.id for n in on_board}
     assert len(kept) < len(on_board)
     assert manifest["not_exported"]["drift.item"]["by_frame"]["t0..head"] == len(on_board) - len(kept)
     coverage = {item.id for item in on_board if item.payload["type"] == "api_path_unresolved"}
@@ -188,3 +193,17 @@ def test_the_file_edges_of_the_graph_are_exported_for_the_last_key_snapshot_only
     surfaces = [n for n in notes("api.surface") if labels[n["frame"]] in ("t0", "head")]
     assert len(surfaces) == 2 and all((out / n["attachment_file"]).exists() for n in surfaces)
     assert manifest["not_exported"]["code.dependency_graph"] == {"attachments": 1, "frames": ["t0"]}
+
+
+def test_a_commit_that_is_a_light_and_a_key_snapshot_is_exported_in_full(board):
+    # "prev" on the first day of a quarter: the quarter start and the day before the head are one commit
+    day = {"commit": "c" * 40, "date": "2026-10-01T08:00:00Z"}
+    frames = [Frame("snapshot", "snap:dddddddddddd", "2026-07", commit="d" * 40, date="2026-07-01T08:00:00Z", key_frame=False),
+              Frame("snapshot", "snap:cccccccccccc", "2026-10", key_frame=False, **day),
+              Frame("snapshot", "snap:cccccccccccc", "prev", relative=True, **day)]
+    rules = export.Rules(board, frames)
+    assert rules.light == {"snap:dddddddddddd"}
+    graph = SimpleNamespace(id="n_1", kind="code.dependency_graph", frame="snap:cccccccccccc", payload={})
+    assert rules.starts(graph) and not rules.envelope(graph) and rules.attachment(graph)
+    light = SimpleNamespace(id="n_2", kind="code.dependency_graph", frame="snap:dddddddddddd", payload={})
+    assert not rules.starts(light) and rules.envelope(light) and not rules.attachment(light)

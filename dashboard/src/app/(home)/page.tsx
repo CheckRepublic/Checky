@@ -62,7 +62,7 @@ async function summarise(repo: RepoRef, persona: Persona): Promise<RepoSummary> 
   };
 }
 
-function RepoCard({ repo, persona }: { repo: RepoSummary; persona: Persona }) {
+function RepoCard({ repo }: { repo: RepoSummary }) {
   return (
     <AppLink
       href={`/${repo.name}`}
@@ -88,7 +88,7 @@ function RepoCard({ repo, persona }: { repo: RepoSummary; persona: Persona }) {
         {repo.fromBriefing ? (
           <>
             <span className="shrink-0 rounded-full bg-secondary px-2.5 py-1 text-sm font-bold text-secondary-foreground">
-              {persona === "newcomer" ? "Know first" : "Fix first"}
+              Fix first
             </span>
             <span className="truncate">{repo.first}</span>
           </>
@@ -150,7 +150,7 @@ export default async function HomePage(props: PageProps<"/">) {
       </section>
 
       <div className={cn(shellContainer, "relative -mt-12 md:-mt-9")}>
-        <HeroSearch repos={heroRepos} action={persona === "newcomer" ? "What do I learn first?" : "What do I fix first?"} />
+        <HeroSearch repos={heroRepos} action="What do I fix first?" />
       </div>
 
       <section className={cn(shellContainer, "mt-12 flex flex-col gap-5")} aria-labelledby="repos-heading">
@@ -159,7 +159,7 @@ export default async function HomePage(props: PageProps<"/">) {
         </h2>
         <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3 lg:gap-6">
           {summaries.map((repo) => (
-            <RepoCard key={repo.name} repo={repo} persona={persona} />
+            <RepoCard key={repo.name} repo={repo} />
           ))}
         </div>
       </section>

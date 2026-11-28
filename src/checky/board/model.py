@@ -164,6 +164,7 @@ class Frame:
     label_from: str | None = None
     label_to: str | None = None
     key_frame: bool = True  # False: a light frame, only for metrics and drift over time
+    relative: bool = False  # snapshot only: counted back from the head commit, so it moves with the head
     extra: dict[str, Any] = field(default_factory=dict)
 
     def to_json(self) -> dict[str, Any]:
@@ -178,6 +179,7 @@ class Frame:
             "label_from": self.label_from,
             "label_to": self.label_to,
             "key_frame": self.key_frame,
+            "relative": self.relative,
         }
 
     @classmethod
@@ -186,4 +188,5 @@ class Frame:
         return cls(type=data["type"], key=data["key"], label=data.get("label") or data["key"],
                    commit=data.get("commit"), date=data.get("date"), commit_from=data.get("commit_from"),
                    date_from=data.get("date_from"), label_from=data.get("label_from"),
-                   label_to=data.get("label_to"), key_frame=data.get("key_frame", True))
+                   label_to=data.get("label_to"), key_frame=data.get("key_frame", True),
+                   relative=data.get("relative", False))

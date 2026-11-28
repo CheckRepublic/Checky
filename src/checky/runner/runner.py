@@ -12,7 +12,7 @@ import pkgutil
 import time
 import traceback
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from checky import kinds as kind_registry
@@ -106,18 +106,26 @@ def check_catalog(thinkers: list[Thinker], strict: bool = True,
 
 
 def resolve_frames(repo: RepoConfig, git: GitRepo) -> list[Frame]:
-    """The repo frame, one frame per configured snapshot (by date), and the pairs between them."""
+    """The repo frame, one frame per configured snapshot (by date), and the pairs between them.
+
+    Three sorts of snapshot: named ones, light ones at every quarter start, and relative ones that are counted
+    back from the head commit (docs/adr/0251)."""
     frames = [Frame("repo", "repo", "repo")]
     snaps: list[Frame] = []
+    head: Frame | None = None  # the first snapshot that names a ref or nothing: relative ones count back from it
     for snap in repo.snapshots:
         if snap.commit:
             sha = git.rev_parse(snap.commit)
         elif snap.before:
             sha = git.commit_before(snap.before, repo.default_ref)
+        elif snap.days_before_head is not None:
+            continue  # resolved below, after the head and the quarter starts
         else:
             sha = git.rev_parse(snap.ref or repo.default_ref)
         snaps.append(Frame("snapshot", f"snap:{sha[:12]}", snap.label, commit=sha, date=git.commit_date(sha),
                            key_frame=snap.key))
+        if head is None and not snap.commit and not snap.before:
+            head = snaps[-1]
     if repo.quarterly_since and snaps:
         # light snapshots at every quarter start: enough for metrics and drift over time
         taken = {f.commit for f in snaps}
@@ -137,6 +145,26 @@ def resolve_frames(repo: RepoConfig, git: GitRepo) -> list[Frame]:
             month += 3
             if month > 12:
                 year, month = year + 1, 1
+    # Relative snapshots: the last commit before 00:00 UTC of a day counted back from the UTC day of the head
+    # commit. They are resolved on the head commit, not on default_ref, and they move when the head moves.
+    relative = [(s.days_before_head, s.label, s.key) for s in repo.snapshots
+                if s.days_before_head is not None and not s.commit and not s.before]
+    if head is not None and head.date and (relative or repo.daily_light):
+        head_day = date.fromisoformat(head.date[:10])
+        taken = {f.commit for f in snaps}
+        # then one light snapshot per day before "0 days before the head", oldest first: its label is the day
+        # whose end it shows, and for a commit that stays the last one over several days the first of them
+        daily = [(n, (head_day - timedelta(days=n + 1)).isoformat(), False) for n in range(repo.daily_light, 0, -1)]
+        for position, (days, label, key) in enumerate(relative + daily):
+            try:
+                sha = git.commit_before((head_day - timedelta(days=days)).isoformat(), head.commit)
+            except ValueError:
+                continue  # the history does not reach that far back
+            if position >= len(relative) and sha in taken:
+                continue  # a day without a commit of its own: that commit is a snapshot already
+            taken.add(sha)
+            snaps.append(Frame("snapshot", f"snap:{sha[:12]}", label, commit=sha, date=git.commit_date(sha),
+                               key_frame=key, relative=True))
     # by date. Two snapshots of the same moment keep the order of the repo file, so "before" stays before
     # "after" whatever their labels are (the sort is stable, quarterly snapshots come after the named ones).
     snaps.sort(key=lambda f: f.date or "")
@@ -146,8 +174,11 @@ def resolve_frames(repo: RepoConfig, git: GitRepo) -> list[Frame]:
     for names in repo.compare:  # the comparisons a reader asks for, for example before and after the cutoff
         if len(names) == 2 and names[0] in by_label and names[1] in by_label:
             pairs.append((by_label[names[0]], by_label[names[1]], True))
-    for a, b in zip(snaps, snaps[1:], strict=False):  # and every step in between, for drift over time
-        pairs.append((a, b, a.key_frame and b.key_frame and len(snaps) == 2))
+    # and every step in between, for drift over time. A relative snapshot is no step: daily steps would change
+    # what counts as a usual step. It has pairs only through "compare".
+    steps = [f for f in snaps if not f.relative]
+    for a, b in zip(steps, steps[1:], strict=False):
+        pairs.append((a, b, a.key_frame and b.key_frame and len(steps) == 2))
     seen: set[str] = set()
     for a, b, key in pairs:
         frame_key = f"pair:{a.commit[:12]}..{b.commit[:12]}"

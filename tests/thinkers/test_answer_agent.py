@@ -10,7 +10,7 @@ from checky.thinkers.answer_agent import ANSWER_SCHEMA, INTENT_KINDS, NO_ANSWER,
 from checky.views import COMPONENTS, bounds_errors, named_notes, run_query, validate_view
 from reading_stubs import StubFeed, StubSnapshot, run_stubs
 
-CYCLE = ("Which modules depend on each other in a cycle?", "2026-11-01T09:00:00Z", "architect")
+CYCLE = ("Which modules depend on each other in a cycle?", "2026-11-01T09:00:00Z", "engineer")
 HOTSPOT = ("Where is the hotspot in orders?", "2026-11-02T09:00:00Z", "")
 
 
@@ -76,7 +76,7 @@ def test_writes_an_answer_with_relations(shop_config, board):
     payload = answer.payload
     assert (answer.level, answer.thinker, answer.frame) == (4, "answer.agent", "repo")
     assert answer.subject == question.subject and answer.valid_from == question.valid_from
-    assert payload["question"] == question.id and payload["persona"] == "architect" and payload["intent"] == "findings"
+    assert payload["question"] == question.id and payload["persona"] == "engineer" and payload["intent"] == "findings"
     assert payload["model"] == "fake-claude" and payload["title"] == "Which modules depend on each other in a cycle?"
     assert "Which modules depend" in answer.summary
     spec = {"title": payload["title"], "blocks": payload["blocks"]}
@@ -157,7 +157,7 @@ def test_does_not_keep_or_reuse_an_answer_of_other_models(shop_config, board):
 
     ask(shop_config, board, [CYCLE])
     [fake] = board.notes("answer")
-    again = (CYCLE[0], "2026-11-04T09:00:00Z", "architect")  # the same words: an answer of the same models is reused
+    again = (CYCLE[0], "2026-11-04T09:00:00Z", "engineer")  # the same words: an answer of the same models is reused
     _, gateway, _ = ask(shop_config, board, [CYCLE, again], gateway=Other())
     assert (gateway.claude_calls, gateway.jev_calls) == (2, 2)  # both questions are answered by the other models
     assert not any(name.startswith("reuse_") for asked in gateway.jev_questions for name in asked)
@@ -175,7 +175,7 @@ def test_does_not_keep_or_reuse_an_answer_of_other_models(shop_config, board):
 def test_reuses_an_existing_answer_when_jev_says_so(shop_config, board):
     ask(shop_config, board, [CYCLE])
     [first] = board.notes("answer")
-    again = ("Which modules are in a cycle with each other?", "2026-11-03T09:00:00Z", "architect")
+    again = ("Which modules are in a cycle with each other?", "2026-11-03T09:00:00Z", "engineer")
 
     lines, gateway, _ = ask(shop_config, board, [CYCLE, again], gateway=Counting(reuse=0.9))
     assert (gateway.jev_calls, gateway.claude_calls) == (1, 0) and "reuse_0" in gateway.jev_questions[0]
@@ -190,11 +190,11 @@ def test_reuses_an_existing_answer_when_jev_says_so(shop_config, board):
 
 def test_does_not_reuse_below_the_threshold_but_the_fake_reuses_the_same_text(shop_config, board):
     ask(shop_config, board, [CYCLE])
-    other = ("Which modules are in a cycle with each other?", "2026-11-03T09:00:00Z", "architect")
+    other = ("Which modules are in a cycle with each other?", "2026-11-03T09:00:00Z", "engineer")
     _, gateway, _ = ask(shop_config, board, [CYCLE, other], gateway=Counting(reuse=0.8))
     assert gateway.claude_calls == 1 and answers_by_question(board)[other[0]].payload["model"] == "fake-claude"
 
-    same = (CYCLE[0], "2026-11-04T09:00:00Z", "architect")  # the same words, asked later
+    same = (CYCLE[0], "2026-11-04T09:00:00Z", "engineer")  # the same words, asked later
     _, gateway, _ = ask(shop_config, board, [CYCLE, other, same])
     assert gateway.claude_calls == 0
     reused = [a for a in board.notes("answer") if a.payload["model"] == "reused"]
@@ -223,7 +223,7 @@ def test_answers_again_when_a_shown_note_is_replaced(shop_config, board):
 
 
 def test_answers_again_when_a_note_of_a_kind_that_is_no_input_is_replaced(shop_config, board):
-    billing = ("How is billing doing?", "2026-11-02T10:00:00Z", "developer")
+    billing = ("How is billing doing?", "2026-11-02T10:00:00Z", "engineer")
     ask(shop_config, board, [billing])
     [before] = board.notes("answer")
     shown = board.get_many(named_notes(before.payload))
@@ -306,10 +306,10 @@ def test_a_refusal_costs_only_its_own_question(shop_config, board):
 
 
 def test_a_question_without_text_is_the_question_of_its_persona(shop_config, board):
-    _, gateway, _ = ask(shop_config, board, [(None, "2026-11-06T09:00:00Z", "newcomer")])
+    _, gateway, _ = ask(shop_config, board, [(None, "2026-11-06T09:00:00Z", "engineer")])
     [answer] = board.notes("answer")
     assert json.loads(gateway.prompts[0])["question"] == "How does the system hang together?"
-    assert answer.payload["persona"] == "newcomer" and "How does the system hang together?" in answer.summary
+    assert answer.payload["persona"] == "engineer" and "How does the system hang together?" in answer.summary
 
 
 def test_scope_and_cutoff_bind_the_final_view(shop_config, board):
@@ -320,7 +320,7 @@ def test_scope_and_cutoff_bind_the_final_view(shop_config, board):
     table = json.dumps({"title": "Orders", "blocks": [
         {"component": "Table", "query": {"kind": "metric.value", "where": {"metric": "module.instability"}},
          "columns": ["subject.ref", "value"]}]})
-    scoped = ("How unstable was orders?", "2026-11-03T09:00:00Z", "developer",
+    scoped = ("How unstable was orders?", "2026-11-03T09:00:00Z", "engineer",
               {"scope": "module:orders", "as_of": t0.date})
     gateway = Counting(view=[late, table])
     ask(shop_config, board, [CYCLE, scoped], gateway=gateway)
@@ -335,7 +335,7 @@ def test_scope_and_cutoff_bind_the_final_view(shop_config, board):
 def test_a_reused_view_is_bound_to_the_new_question(shop_config, board):
     _, _, runner = ask(shop_config, board, [CYCLE])
     t0 = next(f for f in runner.frames if f.label == "t0")
-    same_text = (CYCLE[0], "2026-11-04T09:00:00Z", "architect", {"scope": "module:orders", "as_of": t0.date})
+    same_text = (CYCLE[0], "2026-11-04T09:00:00Z", "engineer", {"scope": "module:orders", "as_of": t0.date})
     gateway = Counting(reuse=1.0)
     ask(shop_config, board, [CYCLE, same_text], gateway=gateway)
     answers = [a for a in board.notes("answer") if board.get(a.payload["question"]).payload.get("scope")]
@@ -366,7 +366,7 @@ def test_a_query_filter_on_id_must_name_a_candidate_and_is_shown(shop_config, bo
             self.shown = first["id"]
             return super().claude(**kwargs)
 
-    asked = ("What is the instability of billing?", "2026-11-05T09:00:00Z", "developer")
+    asked = ("What is the instability of billing?", "2026-11-05T09:00:00Z", "engineer")
     gateway = ByCandidate()
     ask(shop_config, board, [CYCLE, HOTSPOT, asked], gateway=gateway)
     answer = answers_by_question(board)[asked[0]]
@@ -375,7 +375,7 @@ def test_a_query_filter_on_id_must_name_a_candidate_and_is_shown(shop_config, bo
 
 
 def test_a_module_question_sees_the_ranked_findings(shop_config, board):
-    asked = ("Which module uses which?", "2026-11-06T09:00:00Z", "architect")
+    asked = ("Which module uses which?", "2026-11-06T09:00:00Z", "engineer")
     _, gateway, _ = ask(shop_config, board, [asked])
     message = json.loads(gateway.prompts[0])
     assert message["intent"] == "module"
@@ -384,7 +384,7 @@ def test_a_module_question_sees_the_ranked_findings(shop_config, board):
 
 
 def test_historical_graph_is_rebuilt_when_its_label_moves(shop_config, board):
-    asked = ("How did the modules fit together?", "2026-11-03T09:00:00Z", "newcomer", {"as_of": "2025-03-01"})
+    asked = ("How did the modules fit together?", "2026-11-03T09:00:00Z", "engineer", {"as_of": "2025-03-01"})
     graph = json.dumps({"title": "Module map", "blocks": [{"component": "ModuleMap", "snapshot": "head"}]})
     fallback = json.dumps({"title": "Earlier modules", "blocks": [{"component": "Text", "text": "No matching map."}]})
 

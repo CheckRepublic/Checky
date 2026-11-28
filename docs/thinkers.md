@@ -47,6 +47,23 @@ at it. `pair`: once per pair of snapshots (`t0..head`), sees both snapshots, the
 A pair run starts when one of the two snapshots has the required kind. The thinker writes nothing for a part
 that only one snapshot has, and names that snapshot with `ctx.log`.
 
+`news.facts` is a pair thinker without a model (`docs/adr/0252`). It writes one note for every key pair that
+ends at the newest snapshot, and nothing for any other pair: its fingerprint is `False` there, as in
+`import_scan.py`. The note holds what happened between the two snapshots, measured: five key figures, the
+candidates for the briefing with their tier, and the lines of the last 14 days. It uses two clocks. Facts
+about the code (rule breaks, structure, findings, endpoints) compare the two commits. Issues, pull requests
+and merged changes carry their own time, and the span of these events ends at the newest event on the board,
+never at a clock of the machine. "Usual" is the same count before the span, and the limits for "unusual" are
+constants at the top of the module, each with its reason. The points of the lines come from the daily
+snapshots, which a pair does not see: the thinker reads them with `ctx.board.notes(kind, frames=[...])` and
+puts their ids into its fingerprint. Its sources are the rule checks and the notes its entries name, fewer
+than 50, so the export keeps every link. Two more payload fields are data for two charts of the page:
+`landed` has one entry per module at the newer snapshot (lines of code, merged changes of the span, and the
+candidate types `rule-break` and `structure` that name the module and did not get better), and `files` has
+the 300 files with the highest hotspot value plus every file of a ranked hotspot finding (commits of twelve
+months, complexity, hotspot rank, touched by a change of the span). No sentence is built from them.
+`briefing.today` does not send them to its model, and their numbers are not numbers its text may state.
+
 ## Run context
 
 | Call | Meaning |
@@ -111,7 +128,7 @@ A new source of events needs no change to the runner (`docs/adr/0242`):
 | `commit` | full sha |
 | `pr` / `issue` | the number as text |
 | `person` | author name for commits, GitHub login for pull requests and issues. `feed.git` writes no `person` subject: the name is in `payload.author_name` |
-| `persona` | persona id |
+| `persona` | persona id: `cto` or `engineer` (`docs/roles.md`) |
 | `rule` / `adr` | rule id / adr id |
 
 ## Models
@@ -171,6 +188,17 @@ models this thinker gets) and the ids of the input notes. Pass `sent=` when the 
 for example data from relations: the key then covers what was sent. `earlier(ctx, anchor, key)` finds a note the thinker already derived
 from `anchor` with that key, also in a replaced run. Keep such a note with `ctx.keep` instead of calling the model.
 A thinker that writes relations only reads its earlier answers with `models=ctx.models.identity` (`relate.adr`).
+
+`briefing.today` reads the `news.facts` note of a comparison and writes the briefing of one role (`cto`,
+`engineer`), one call per role and comparison (`docs/adr/0253`). The model chooses and orders up to three tiles
+from the candidates of the facts and writes the headline and the detail. The findings and their ranking stay as
+they are. The program checks more than the gate does, and asks
+once more with the reason before it refuses the answer of that role: every number with two or more digits must be
+a number of the pack (by value), a text states no cause unless one change note links the pull request and the
+issue it names, a candidate type is in one tile at most, and a candidate of tier 1 with the direction `worse` is
+in the first tile. Only that last point is repaired by the program after the second answer: the tile moves to the
+front, or a tile built from the candidate alone is added (`measured: true`). The mood and the list `usual` are
+set by rule, never by the model.
 
 ## Tests
 

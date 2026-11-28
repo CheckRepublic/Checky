@@ -4,6 +4,68 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:7231165a8201",
+   "has_attachment": false,
+   "id": "n_009448c6e79936d7",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.file_cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 3
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-11: file cycle count 3 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-11T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:1b03f7e07a76",
+   "has_attachment": false,
+   "id": "n_0491e6e12d534136",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.module_edges",
+    "scope": "repo",
+    "unit": "edges",
+    "value": 32
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-10: module edges 32 edges",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-10T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:4f2a9c1e7b3d",
    "has_attachment": false,
    "id": "n_058d8bd1c0c30fc1",
@@ -61,6 +123,37 @@
    "thinker": "metric.change",
    "time_model": "state",
    "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e95f0197bf4f",
+   "has_attachment": false,
+   "id": "n_0658189d0a03be25",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-16: cycle count 0 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-16T18:00:00Z",
    "valid_to": null
   },
   {
@@ -159,6 +252,37 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:3046c2e8f8d3",
+   "has_attachment": false,
+   "id": "n_08436566afb58aa8",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.modules",
+    "scope": "repo",
+    "unit": "modules",
+    "value": 14
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-15: modules 14 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-15T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:4f2a9c1e7b3d",
    "has_attachment": false,
    "id": "n_088e4b8abd32d53a",
@@ -193,6 +317,68 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:97e2702992a2",
+   "has_attachment": false,
+   "id": "n_08ef0e04e9a73634",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.files",
+    "scope": "repo",
+    "unit": "files",
+    "value": 216
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2025-04: files 216 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-31T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:bb06467f267f",
+   "has_attachment": false,
+   "id": "n_0b6c5eeb54658708",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-18: cycle count 0 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-18T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:9b8c7d6e5f4a",
    "has_attachment": false,
    "id": "n_0ec6cd6d414c508a",
@@ -219,6 +405,68 @@
    "thinker": "metric.structure",
    "time_model": "state",
    "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4c304557bde0",
+   "has_attachment": false,
+   "id": "n_0f072407a16798a3",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.modules",
+    "scope": "repo",
+    "unit": "modules",
+    "value": 14
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at prev: modules 14 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-19T17:05:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:b757744059db",
+   "has_attachment": false,
+   "id": "n_0f3c915c4524ecf9",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.module_edges",
+    "scope": "repo",
+    "unit": "edges",
+    "value": 32
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-13: module edges 32 edges",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-13T18:00:00Z",
    "valid_to": null
   },
   {
@@ -289,6 +537,130 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:d364d9291fc6",
+   "has_attachment": false,
+   "id": "n_10cdd4fd1d90c6c0",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-10: cycle count 0 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-09-30T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:1ef5a9b5a3dd",
+   "has_attachment": false,
+   "id": "n_1125e973ab97299a",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.modules",
+    "scope": "repo",
+    "unit": "modules",
+    "value": 14
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-17: modules 14 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-17T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:8982857ba8c4",
+   "has_attachment": false,
+   "id": "n_1128657234b7d1d4",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.module_edges",
+    "scope": "repo",
+    "unit": "edges",
+    "value": 31
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-08: module edges 31 edges",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-08T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:dd2aa92ef48c",
+   "has_attachment": false,
+   "id": "n_1154109ffe43efb2",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.module_edges",
+    "scope": "repo",
+    "unit": "edges",
+    "value": 32
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-09: module edges 32 edges",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-09T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:4f2a9c1e7b3d",
    "has_attachment": false,
    "id": "n_11598ec3dfd0a526",
@@ -320,6 +692,37 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:d364d9291fc6",
+   "has_attachment": false,
+   "id": "n_1182e958d0e91cac",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.modules",
+    "scope": "repo",
+    "unit": "modules",
+    "value": 14
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-10: modules 14 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-09-30T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:9b8c7d6e5f4a",
    "has_attachment": false,
    "id": "n_11f1db7890f3665f",
@@ -346,6 +749,37 @@
    "thinker": "metric.structure",
    "time_model": "state",
    "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:d364d9291fc6",
+   "has_attachment": false,
+   "id": "n_121d4dbf51e52350",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.file_cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 3
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-10: file cycle count 3 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-09-30T18:00:00Z",
    "valid_to": null
   },
   {
@@ -506,6 +940,37 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:1b03f7e07a76",
+   "has_attachment": false,
+   "id": "n_15be821af36fa9f2",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-10: cycle count 0 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-10T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:9b8c7d6e5f4a",
    "has_attachment": false,
    "id": "n_1769ddfb63680f80",
@@ -594,6 +1059,37 @@
    "thinker": "metric.change",
    "time_model": "state",
    "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:8982857ba8c4",
+   "has_attachment": false,
+   "id": "n_187526d52acf35bc",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.files",
+    "scope": "repo",
+    "unit": "files",
+    "value": 283
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-08: files 283 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-08T18:00:00Z",
    "valid_to": null
   },
   {
@@ -692,6 +1188,37 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:4c304557bde0",
+   "has_attachment": false,
+   "id": "n_1c52e591fcfe2b8b",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at prev: cycle count 0 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-19T17:05:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:4f2a9c1e7b3d",
    "has_attachment": false,
    "id": "n_1c7c6e6ec071d0d7",
@@ -752,6 +1279,37 @@
    "thinker": "metric.structure",
    "time_model": "state",
    "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:8982857ba8c4",
+   "has_attachment": false,
+   "id": "n_1cf3d2fe8055567b",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.modules",
+    "scope": "repo",
+    "unit": "modules",
+    "value": 14
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-08: modules 14 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-08T18:00:00Z",
    "valid_to": null
   },
   {
@@ -850,6 +1408,37 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:97e2702992a2",
+   "has_attachment": false,
+   "id": "n_1f6be3370d05fc26",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.file_cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 3
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2025-04: file cycle count 3 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-31T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:4f2a9c1e7b3d",
    "has_attachment": false,
    "id": "n_20777005859f2944",
@@ -907,6 +1496,99 @@
    "thinker": "metric.structure",
    "time_model": "state",
    "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:bb06467f267f",
+   "has_attachment": false,
+   "id": "n_2128e551c367e4e9",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.files",
+    "scope": "repo",
+    "unit": "files",
+    "value": 290
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-18: files 290 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-18T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:c5cf52ecfb9b",
+   "has_attachment": false,
+   "id": "n_215ec9446dbae87c",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.modules",
+    "scope": "repo",
+    "unit": "modules",
+    "value": 13
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-01: modules 13 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-12-31T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:b66311f18781",
+   "has_attachment": false,
+   "id": "n_2170972372138e19",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at d30: cycle count 0 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-10-20T15:20:00Z",
    "valid_to": null
   },
   {
@@ -1005,6 +1687,37 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:1b03f7e07a76",
+   "has_attachment": false,
+   "id": "n_235e42fbf9111713",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.files",
+    "scope": "repo",
+    "unit": "files",
+    "value": 286
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-10: files 286 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-10T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:4f2a9c1e7b3d",
    "has_attachment": false,
    "id": "n_237376986717be1b",
@@ -1036,6 +1749,37 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:0d4eb0100e3c",
+   "has_attachment": false,
+   "id": "n_23cebb11293522ef",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.modules",
+    "scope": "repo",
+    "unit": "modules",
+    "value": 14
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-12: modules 14 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-12T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:9b8c7d6e5f4a",
    "has_attachment": false,
    "id": "n_24321a32f261d17a",
@@ -1062,6 +1806,37 @@
    "thinker": "metric.structure",
    "time_model": "state",
    "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4c304557bde0",
+   "has_attachment": false,
+   "id": "n_24c46d9c5dbd5208",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.files",
+    "scope": "repo",
+    "unit": "files",
+    "value": 290
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at prev: files 290 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-19T17:05:00Z",
    "valid_to": null
   },
   {
@@ -1253,6 +2028,68 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:0386ea74d468",
+   "has_attachment": false,
+   "id": "n_296704545bc374c7",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-07: cycle count 0 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-06-30T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:7231165a8201",
+   "has_attachment": false,
+   "id": "n_29b669723442d171",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.files",
+    "scope": "repo",
+    "unit": "files",
+    "value": 287
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-11: files 287 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-11T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:4f2a9c1e7b3d",
    "has_attachment": false,
    "id": "n_2f172901439568fc",
@@ -1279,6 +2116,37 @@
    "thinker": "metric.structure",
    "time_model": "state",
    "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:7231165a8201",
+   "has_attachment": false,
+   "id": "n_2f2a9bd429fdbc68",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.modules",
+    "scope": "repo",
+    "unit": "modules",
+    "value": 14
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-11: modules 14 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-11T18:00:00Z",
    "valid_to": null
   },
   {
@@ -1372,6 +2240,37 @@
    "thinker": "metric.structure",
    "time_model": "state",
    "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e3524c040c85",
+   "has_attachment": false,
+   "id": "n_31bbf14a045b38b4",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.files",
+    "scope": "repo",
+    "unit": "files",
+    "value": 283
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-06: files 283 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-06T18:00:00Z",
    "valid_to": null
   },
   {
@@ -1628,6 +2527,130 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:b757744059db",
+   "has_attachment": false,
+   "id": "n_3a2a40b07369d379",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.files",
+    "scope": "repo",
+    "unit": "files",
+    "value": 288
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-13: files 288 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-13T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:0d4eb0100e3c",
+   "has_attachment": false,
+   "id": "n_3b38ebcf68b7ebec",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.file_cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 3
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-12: file cycle count 3 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-12T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:b66311f18781",
+   "has_attachment": false,
+   "id": "n_3bb843ce1c2c511b",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.files",
+    "scope": "repo",
+    "unit": "files",
+    "value": 281
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at d30: files 281 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-10-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:dd2aa92ef48c",
+   "has_attachment": false,
+   "id": "n_3cd53a015bc1d0e7",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.file_cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 3
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-09: file cycle count 3 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-09T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:9b8c7d6e5f4a",
    "has_attachment": false,
    "id": "n_3d49fe531ba5830e",
@@ -1654,6 +2677,68 @@
    "thinker": "metric.structure",
    "time_model": "state",
    "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:c5cf52ecfb9b",
+   "has_attachment": false,
+   "id": "n_3d5477f436920e41",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.file_cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 2
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-01: file cycle count 2 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-12-31T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:3046c2e8f8d3",
+   "has_attachment": false,
+   "id": "n_3fab85da26c7e8fe",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.file_cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 3
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-15: file cycle count 3 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-15T18:00:00Z",
    "valid_to": null
   },
   {
@@ -1716,6 +2801,37 @@
    "thinker": "metric.structure",
    "time_model": "state",
    "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:60a542c8013c",
+   "has_attachment": false,
+   "id": "n_4184cd8d4d33996d",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.module_edges",
+    "scope": "repo",
+    "unit": "edges",
+    "value": 29
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-04: module edges 29 edges",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-03-31T18:00:00Z",
    "valid_to": null
   },
   {
@@ -1910,6 +3026,37 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:e74e902f4efd",
+   "has_attachment": false,
+   "id": "n_44bd20b7ced33b6f",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.modules",
+    "scope": "repo",
+    "unit": "modules",
+    "value": 14
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-14: modules 14 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-14T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:9b8c7d6e5f4a",
    "has_attachment": false,
    "id": "n_45744bccae1cba75",
@@ -1936,6 +3083,37 @@
    "thinker": "metric.structure",
    "time_model": "state",
    "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:c5cf52ecfb9b",
+   "has_attachment": false,
+   "id": "n_4685ac985bb58c34",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.module_edges",
+    "scope": "repo",
+    "unit": "edges",
+    "value": 29
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-01: module edges 29 edges",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-12-31T18:00:00Z",
    "valid_to": null
   },
   {
@@ -2029,6 +3207,37 @@
    "thinker": "metric.structure",
    "time_model": "state",
    "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:c5cf52ecfb9b",
+   "has_attachment": false,
+   "id": "n_490c5f333ae555da",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.files",
+    "scope": "repo",
+    "unit": "files",
+    "value": 248
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-01: files 248 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-12-31T18:00:00Z",
    "valid_to": null
   },
   {
@@ -2223,6 +3432,37 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:dd2aa92ef48c",
+   "has_attachment": false,
+   "id": "n_4bf3431df33dfaf3",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.modules",
+    "scope": "repo",
+    "unit": "modules",
+    "value": 14
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-09: modules 14 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-09T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:9b8c7d6e5f4a",
    "has_attachment": false,
    "id": "n_4c2986e57e3b774e",
@@ -2285,6 +3525,37 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:3046c2e8f8d3",
+   "has_attachment": false,
+   "id": "n_4cf628e6e83c43b0",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-15: cycle count 0 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-15T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:9b8c7d6e5f4a",
    "has_attachment": true,
    "id": "n_4d7ecbe49b0bce20",
@@ -2311,6 +3582,68 @@
    "thinker": "metric.structure",
    "time_model": "state",
    "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:97e2702992a2",
+   "has_attachment": false,
+   "id": "n_4dda7b1fd8752833",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2025-04: cycle count 0 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-31T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4c304557bde0",
+   "has_attachment": false,
+   "id": "n_4e40593c930624b0",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.file_cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 3
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at prev: file cycle count 3 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-19T17:05:00Z",
    "valid_to": null
   },
   {
@@ -2347,6 +3680,37 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:e3524c040c85",
+   "has_attachment": false,
+   "id": "n_4e999e9d8696dc67",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.modules",
+    "scope": "repo",
+    "unit": "modules",
+    "value": 14
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-06: modules 14 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-06T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:4f2a9c1e7b3d",
    "has_attachment": false,
    "id": "n_4f71614e5dcb228a",
@@ -2378,6 +3742,68 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:bb06467f267f",
+   "has_attachment": false,
+   "id": "n_4fb9c35cbd5101d5",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.module_edges",
+    "scope": "repo",
+    "unit": "edges",
+    "value": 33
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-18: module edges 33 edges",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-18T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:2247f884a44a",
+   "has_attachment": false,
+   "id": "n_4fd2cc745c6a3a5d",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.modules",
+    "scope": "repo",
+    "unit": "modules",
+    "value": 14
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-07: modules 14 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-07T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:4f2a9c1e7b3d",
    "has_attachment": false,
    "id": "n_4fe3f7831ecc9c01",
@@ -2404,6 +3830,37 @@
    "thinker": "metric.structure",
    "time_model": "state",
    "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:0386ea74d468",
+   "has_attachment": false,
+   "id": "n_4fe7330092957732",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.file_cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 3
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-07: file cycle count 3 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-06-30T18:00:00Z",
    "valid_to": null
   },
   {
@@ -2466,6 +3923,37 @@
    "thinker": "metric.structure",
    "time_model": "state",
    "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:0d4eb0100e3c",
+   "has_attachment": false,
+   "id": "n_52ecaf2daed5ce17",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.module_edges",
+    "scope": "repo",
+    "unit": "edges",
+    "value": 32
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-12: module edges 32 edges",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-12T18:00:00Z",
    "valid_to": null
   },
   {
@@ -2559,6 +4047,37 @@
    "thinker": "metric.structure",
    "time_model": "state",
    "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e3524c040c85",
+   "has_attachment": false,
+   "id": "n_54ee24b0c3af6aad",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.module_edges",
+    "scope": "repo",
+    "unit": "edges",
+    "value": 31
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-06: module edges 31 edges",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-06T18:00:00Z",
    "valid_to": null
   },
   {
@@ -2660,6 +4179,68 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:8982857ba8c4",
+   "has_attachment": false,
+   "id": "n_5733df72d2a13fbe",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.file_cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 3
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-08: file cycle count 3 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-08T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:97e2702992a2",
+   "has_attachment": false,
+   "id": "n_57de23a038325eaa",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.module_edges",
+    "scope": "repo",
+    "unit": "edges",
+    "value": 23
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2025-04: module edges 23 edges",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-31T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:9b8c7d6e5f4a",
    "has_attachment": false,
    "id": "n_58ca805b72c76e4e",
@@ -2717,6 +4298,68 @@
    "thinker": "metric.structure",
    "time_model": "state",
    "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:0386ea74d468",
+   "has_attachment": false,
+   "id": "n_5ac64651d8b128bb",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.files",
+    "scope": "repo",
+    "unit": "files",
+    "value": 270
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-07: files 270 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-06-30T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e95f0197bf4f",
+   "has_attachment": false,
+   "id": "n_5adc8d6c1f10d79e",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.files",
+    "scope": "repo",
+    "unit": "files",
+    "value": 289
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-16: files 289 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-16T18:00:00Z",
    "valid_to": null
   },
   {
@@ -2877,6 +4520,37 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:e95f0197bf4f",
+   "has_attachment": false,
+   "id": "n_5d7ff16f5d96d4d4",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.modules",
+    "scope": "repo",
+    "unit": "modules",
+    "value": 14
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-16: modules 14 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-16T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:9b8c7d6e5f4a",
    "has_attachment": false,
    "id": "n_5f7ed562efe7c176",
@@ -2908,6 +4582,99 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:97e2702992a2",
+   "has_attachment": false,
+   "id": "n_5fb55023d0c5188e",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.modules",
+    "scope": "repo",
+    "unit": "modules",
+    "value": 12
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2025-04: modules 12 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-31T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:1ef5a9b5a3dd",
+   "has_attachment": false,
+   "id": "n_60ff62e033aae610",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.module_edges",
+    "scope": "repo",
+    "unit": "edges",
+    "value": 33
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-17: module edges 33 edges",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-17T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:b66311f18781",
+   "has_attachment": false,
+   "id": "n_613f9a820ef56c68",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.modules",
+    "scope": "repo",
+    "unit": "modules",
+    "value": 14
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at d30: modules 14 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-10-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:9b8c7d6e5f4a",
    "has_attachment": false,
    "id": "n_61fb00210a2add4d",
@@ -2934,6 +4701,68 @@
    "thinker": "metric.structure",
    "time_model": "state",
    "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:1ef5a9b5a3dd",
+   "has_attachment": false,
+   "id": "n_62ee106b22192dba",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.file_cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 3
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-17: file cycle count 3 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-17T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:b757744059db",
+   "has_attachment": false,
+   "id": "n_65823b5024254eec",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.modules",
+    "scope": "repo",
+    "unit": "modules",
+    "value": 14
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-13: modules 14 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-13T18:00:00Z",
    "valid_to": null
   },
   {
@@ -3027,6 +4856,68 @@
    "thinker": "metric.structure",
    "time_model": "state",
    "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:dd2aa92ef48c",
+   "has_attachment": false,
+   "id": "n_66ee895e368d42da",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.files",
+    "scope": "repo",
+    "unit": "files",
+    "value": 286
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-09: files 286 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-09T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4c304557bde0",
+   "has_attachment": false,
+   "id": "n_6768ad4c0557c906",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.module_edges",
+    "scope": "repo",
+    "unit": "edges",
+    "value": 33
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at prev: module edges 33 edges",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-19T17:05:00Z",
    "valid_to": null
   },
   {
@@ -3190,6 +5081,37 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:e74e902f4efd",
+   "has_attachment": false,
+   "id": "n_6b8593ca033b4dcf",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.file_cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 3
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-14: file cycle count 3 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-14T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:4f2a9c1e7b3d",
    "has_attachment": false,
    "id": "n_6c3374b1dcb06498",
@@ -3314,6 +5236,37 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:60a542c8013c",
+   "has_attachment": false,
+   "id": "n_70d2b9aa8709f932",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.files",
+    "scope": "repo",
+    "unit": "files",
+    "value": 255
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-04: files 255 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-03-31T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:9b8c7d6e5f4a",
    "has_attachment": false,
    "id": "n_729f1b1707585b47",
@@ -3340,6 +5293,37 @@
    "thinker": "metric.structure",
    "time_model": "state",
    "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:d364d9291fc6",
+   "has_attachment": false,
+   "id": "n_72edb0042861db1b",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.module_edges",
+    "scope": "repo",
+    "unit": "edges",
+    "value": 32
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-10: module edges 32 edges",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-09-30T18:00:00Z",
    "valid_to": null
   },
   {
@@ -3376,6 +5360,37 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:7132c2827be2",
+   "has_attachment": false,
+   "id": "n_7559a6c11aca54e8",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.file_cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 3
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2025-07: file cycle count 3 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-06-30T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:9b8c7d6e5f4a",
    "has_attachment": false,
    "id": "n_761dab426c2f846f",
@@ -3405,6 +5420,37 @@
    "thinker": "metric.structure",
    "time_model": "state",
    "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:7231165a8201",
+   "has_attachment": false,
+   "id": "n_77d8ad929756c554",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.module_edges",
+    "scope": "repo",
+    "unit": "edges",
+    "value": 32
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-11: module edges 32 edges",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-11T18:00:00Z",
    "valid_to": null
   },
   {
@@ -3506,6 +5552,37 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:b66311f18781",
+   "has_attachment": false,
+   "id": "n_7d20257b993c15dc",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.file_cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 3
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at d30: file cycle count 3 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-10-20T15:20:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:9b8c7d6e5f4a",
    "has_attachment": true,
    "id": "n_7d376817d3528559",
@@ -3594,6 +5671,37 @@
    "thinker": "metric.structure",
    "time_model": "state",
    "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:aa9916571430",
+   "has_attachment": false,
+   "id": "n_805bab1a24df7516",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.files",
+    "scope": "repo",
+    "unit": "files",
+    "value": 241
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2025-10: files 241 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-09-30T18:00:00Z",
    "valid_to": null
   },
   {
@@ -3718,6 +5826,37 @@
    "thinker": "metric.change",
    "time_model": "state",
    "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:aa9916571430",
+   "has_attachment": false,
+   "id": "n_850c6c63f35d4883",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.modules",
+    "scope": "repo",
+    "unit": "modules",
+    "value": 13
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2025-10: modules 13 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-09-30T18:00:00Z",
    "valid_to": null
   },
   {
@@ -3873,6 +6012,68 @@
    "thinker": "metric.change",
    "time_model": "state",
    "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:8982857ba8c4",
+   "has_attachment": false,
+   "id": "n_887af73b67ab52f9",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-08: cycle count 0 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-08T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:aa9916571430",
+   "has_attachment": false,
+   "id": "n_88a95889caa5cfd1",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.module_edges",
+    "scope": "repo",
+    "unit": "edges",
+    "value": 28
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2025-10: module edges 28 edges",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-09-30T18:00:00Z",
    "valid_to": null
   },
   {
@@ -4352,6 +6553,68 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:60a542c8013c",
+   "has_attachment": false,
+   "id": "n_91a4135532078347",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.file_cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 3
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-04: file cycle count 3 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-03-31T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:1b03f7e07a76",
+   "has_attachment": false,
+   "id": "n_91c5b3fd4ffdb24f",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.modules",
+    "scope": "repo",
+    "unit": "modules",
+    "value": 14
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-10: modules 14 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-10T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:9b8c7d6e5f4a",
    "has_attachment": false,
    "id": "n_9302b18c85f51e85",
@@ -4505,6 +6768,68 @@
    "thinker": "metric.structure",
    "time_model": "state",
    "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:b757744059db",
+   "has_attachment": false,
+   "id": "n_97f22ac74864a8c9",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.file_cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 3
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-13: file cycle count 3 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-13T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:2247f884a44a",
+   "has_attachment": false,
+   "id": "n_98483a015f330966",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.file_cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 3
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-07: file cycle count 3 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-07T18:00:00Z",
    "valid_to": null
   },
   {
@@ -4727,6 +7052,37 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:e74e902f4efd",
+   "has_attachment": false,
+   "id": "n_9ffa79d9b70248e0",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-14: cycle count 0 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-14T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:4f2a9c1e7b3d",
    "has_attachment": false,
    "id": "n_a0653e4156a20417",
@@ -4787,6 +7143,37 @@
    "thinker": "metric.structure",
    "time_model": "state",
    "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:0386ea74d468",
+   "has_attachment": false,
+   "id": "n_a4266d4588c8f798",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.module_edges",
+    "scope": "repo",
+    "unit": "edges",
+    "value": 32
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-07: module edges 32 edges",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-06-30T18:00:00Z",
    "valid_to": null
   },
   {
@@ -4857,6 +7244,37 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:e74e902f4efd",
+   "has_attachment": false,
+   "id": "n_a5f04cf53dd0125b",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.files",
+    "scope": "repo",
+    "unit": "files",
+    "value": 288
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-14: files 288 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-14T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:4f2a9c1e7b3d",
    "has_attachment": false,
    "id": "n_a75d6accd6031c2f",
@@ -4914,6 +7332,37 @@
    "thinker": "metric.structure",
    "time_model": "state",
    "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:7132c2827be2",
+   "has_attachment": false,
+   "id": "n_a90d339f7e6f16fe",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2025-07: cycle count 0 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-06-30T18:00:00Z",
    "valid_to": null
   },
   {
@@ -4981,6 +7430,68 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:1b03f7e07a76",
+   "has_attachment": false,
+   "id": "n_ab8aff8783408386",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.file_cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 3
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-10: file cycle count 3 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-10T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e3524c040c85",
+   "has_attachment": false,
+   "id": "n_ac029e28631e59d7",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.file_cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 3
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-06: file cycle count 3 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-06T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:4f2a9c1e7b3d",
    "has_attachment": false,
    "id": "n_ac74d81838443892",
@@ -5041,6 +7552,37 @@
    "thinker": "metric.structure",
    "time_model": "state",
    "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:b757744059db",
+   "has_attachment": false,
+   "id": "n_adefa26ac77e7e68",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-13: cycle count 0 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-13T18:00:00Z",
    "valid_to": null
   },
   {
@@ -5139,6 +7681,99 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:bb06467f267f",
+   "has_attachment": false,
+   "id": "n_b173db3a0c409ccc",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.file_cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 3
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-18: file cycle count 3 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-18T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:60a542c8013c",
+   "has_attachment": false,
+   "id": "n_b1e3480a475d98d8",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.modules",
+    "scope": "repo",
+    "unit": "modules",
+    "value": 13
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-04: modules 13 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-03-31T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:2247f884a44a",
+   "has_attachment": false,
+   "id": "n_b27da2b0af73edd3",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.files",
+    "scope": "repo",
+    "unit": "files",
+    "value": 283
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-07: files 283 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-07T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:9b8c7d6e5f4a",
    "has_attachment": false,
    "id": "n_b32860f93ebb9c57",
@@ -5201,6 +7836,37 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:bb06467f267f",
+   "has_attachment": false,
+   "id": "n_b492f04473dd9cd5",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.modules",
+    "scope": "repo",
+    "unit": "modules",
+    "value": 14
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-18: modules 14 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-18T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:9b8c7d6e5f4a",
    "has_attachment": false,
    "id": "n_b4d74e2ecd213385",
@@ -5227,6 +7893,37 @@
    "thinker": "metric.structure",
    "time_model": "state",
    "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:2247f884a44a",
+   "has_attachment": false,
+   "id": "n_b653697c00b2e17d",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-07: cycle count 0 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-07T18:00:00Z",
    "valid_to": null
   },
   {
@@ -5359,6 +8056,99 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:3046c2e8f8d3",
+   "has_attachment": false,
+   "id": "n_bfe40eb35c2ee7e7",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.files",
+    "scope": "repo",
+    "unit": "files",
+    "value": 289
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-15: files 289 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-15T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:7132c2827be2",
+   "has_attachment": false,
+   "id": "n_c07058a99bf8982f",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.modules",
+    "scope": "repo",
+    "unit": "modules",
+    "value": 12
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2025-07: modules 12 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-06-30T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:7231165a8201",
+   "has_attachment": false,
+   "id": "n_c1f1a2ed87c43d9b",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-11: cycle count 0 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-11T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:4f2a9c1e7b3d",
    "has_attachment": true,
    "id": "n_c31a371249f29bf5",
@@ -5385,6 +8175,37 @@
    "thinker": "metric.change",
    "time_model": "state",
    "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e95f0197bf4f",
+   "has_attachment": false,
+   "id": "n_c45c879b2bc9e14a",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.module_edges",
+    "scope": "repo",
+    "unit": "edges",
+    "value": 32
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-16: module edges 32 edges",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-16T18:00:00Z",
    "valid_to": null
   },
   {
@@ -5483,6 +8304,37 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:3046c2e8f8d3",
+   "has_attachment": false,
+   "id": "n_c7e0cd48f7cc034a",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.module_edges",
+    "scope": "repo",
+    "unit": "edges",
+    "value": 32
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-15: module edges 32 edges",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-15T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:4f2a9c1e7b3d",
    "has_attachment": false,
    "id": "n_c82bd9134ca8c5c9",
@@ -5509,6 +8361,37 @@
    "thinker": "metric.structure",
    "time_model": "state",
    "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:aa9916571430",
+   "has_attachment": false,
+   "id": "n_c92d4ad293482a42",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.file_cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 2
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2025-10: file cycle count 2 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-09-30T18:00:00Z",
    "valid_to": null
   },
   {
@@ -5923,6 +8806,130 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:d364d9291fc6",
+   "has_attachment": false,
+   "id": "n_d4d3c60b07d889c3",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.files",
+    "scope": "repo",
+    "unit": "files",
+    "value": 279
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-10: files 279 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-09-30T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:1ef5a9b5a3dd",
+   "has_attachment": false,
+   "id": "n_d58d87092e8cb0c6",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.files",
+    "scope": "repo",
+    "unit": "files",
+    "value": 290
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-17: files 290 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-17T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e74e902f4efd",
+   "has_attachment": false,
+   "id": "n_d7fc1db286bca927",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.module_edges",
+    "scope": "repo",
+    "unit": "edges",
+    "value": 32
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-14: module edges 32 edges",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-14T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:0d4eb0100e3c",
+   "has_attachment": false,
+   "id": "n_d822bcf73e74e95d",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.files",
+    "scope": "repo",
+    "unit": "files",
+    "value": 287
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-12: files 287 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-12T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:4f2a9c1e7b3d",
    "has_attachment": false,
    "id": "n_d82b600cf635ad3c",
@@ -6076,6 +9083,99 @@
    "thinker": "metric.structure",
    "time_model": "state",
    "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e95f0197bf4f",
+   "has_attachment": false,
+   "id": "n_dbcd38e1b41f8065",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.file_cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 3
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-16: file cycle count 3 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-16T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:e3524c040c85",
+   "has_attachment": false,
+   "id": "n_dcfdad88c8260c39",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-06: cycle count 0 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-06T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:c5cf52ecfb9b",
+   "has_attachment": false,
+   "id": "n_de224cb42a151fdb",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-01: cycle count 0 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-12-31T18:00:00Z",
    "valid_to": null
   },
   {
@@ -6236,6 +9336,37 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:7132c2827be2",
+   "has_attachment": false,
+   "id": "n_e1a5b4b5b2dfb6e8",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.files",
+    "scope": "repo",
+    "unit": "files",
+    "value": 224
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2025-07: files 224 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-06-30T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:9b8c7d6e5f4a",
    "has_attachment": false,
    "id": "n_e1fb360010aff74c",
@@ -6329,6 +9460,37 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:1ef5a9b5a3dd",
+   "has_attachment": false,
+   "id": "n_e624178ab32e8569",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-17: cycle count 0 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-17T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:9b8c7d6e5f4a",
    "has_attachment": false,
    "id": "n_e72110c51113d79c",
@@ -6386,6 +9548,37 @@
    "thinker": "metric.structure",
    "time_model": "state",
    "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:b66311f18781",
+   "has_attachment": false,
+   "id": "n_e7d23bd34c467245",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.module_edges",
+    "scope": "repo",
+    "unit": "edges",
+    "value": 32
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at d30: module edges 32 edges",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-10-20T15:20:00Z",
    "valid_to": null
   },
   {
@@ -6676,6 +9869,37 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:2247f884a44a",
+   "has_attachment": false,
+   "id": "n_ee37efae2a3a78f5",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.module_edges",
+    "scope": "repo",
+    "unit": "edges",
+    "value": 31
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-07: module edges 31 edges",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-07T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:4f2a9c1e7b3d",
    "has_attachment": false,
    "id": "n_ee58faef24ca71ec",
@@ -6798,6 +10022,68 @@
    "thinker": "metric.structure",
    "time_model": "state",
    "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:7132c2827be2",
+   "has_attachment": false,
+   "id": "n_f03270a7b5d9e379",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.module_edges",
+    "scope": "repo",
+    "unit": "edges",
+    "value": 24
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2025-07: module edges 24 edges",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-06-30T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:dd2aa92ef48c",
+   "has_attachment": false,
+   "id": "n_f07c85fdc51c9923",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-09: cycle count 0 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-09T18:00:00Z",
    "valid_to": null
   },
   {
@@ -6956,6 +10242,68 @@
    "thinker": "metric.structure",
    "time_model": "state",
    "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:0d4eb0100e3c",
+   "has_attachment": false,
+   "id": "n_f23e30452acec213",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-11-12: cycle count 0 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-12T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:60a542c8013c",
+   "has_attachment": false,
+   "id": "n_f43cc47e7636ee07",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-04: cycle count 0 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-03-31T18:00:00Z",
    "valid_to": null
   },
   {
@@ -7274,6 +10622,37 @@
   {
    "confidence": 1,
    "finding_key": null,
+   "frame": "snap:aa9916571430",
+   "has_attachment": false,
+   "id": "n_fc0cd7893ab0ba5d",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2025-10: cycle count 0 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-09-30T18:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
    "frame": "snap:4f2a9c1e7b3d",
    "has_attachment": false,
    "id": "n_fcf18fad570a72fe",
@@ -7393,6 +10772,37 @@
    "thinker": "metric.change",
    "time_model": "state",
    "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:0386ea74d468",
+   "has_attachment": false,
+   "id": "n_fe70f92b4f8c028f",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.modules",
+    "scope": "repo",
+    "unit": "modules",
+    "value": 14
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at 2026-07: modules 14 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-06-30T18:00:00Z",
    "valid_to": null
   }
  ]

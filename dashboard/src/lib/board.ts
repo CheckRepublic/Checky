@@ -214,9 +214,10 @@ async function loadManifest(repo: string): Promise<Manifest | null> {
     detector_cap: isRecord(data.limits) && typeof data.limits.max_candidates_per_detector === "number" ? data.limits.max_candidates_per_detector : null,
     generated_at: asString(data.generated_at),
     // Views switch between key snapshots and pairs. Light ones (key false) carry only metrics and
-    // drift, so they are listed apart for charts over time.
+    // drift, so they are listed apart for charts over time. Relative ones (counted back from the head
+    // commit) are left out too: they change with every new head, and the briefing of the day reads them.
     snapshots: (asArray(data.snapshots).filter(isRecord) as unknown as Manifest["snapshots"]).filter(
-      (snapshot) => snapshot.key !== false,
+      (snapshot) => snapshot.key !== false && snapshot.relative !== true,
     ),
     pairs: (asArray(data.pairs).filter(isRecord) as unknown as Manifest["pairs"]).filter((pair) => pair.key !== false),
     all_snapshots: asArray(data.snapshots).filter(isRecord) as unknown as Manifest["snapshots"],
