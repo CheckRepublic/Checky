@@ -1,11 +1,18 @@
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).parent))
+
+# Command output must read the same on a terminal, in a pipe and in CI: no colours, no line wrapping.
+os.environ.pop("FORCE_COLOR", None)
+os.environ["NO_COLOR"] = "1"
+os.environ["TERM"] = "dumb"
+os.environ["COLUMNS"] = "200"
 
 from checky.board.store import Board  # noqa: E402
 from checky.config import RepoConfig  # noqa: E402
