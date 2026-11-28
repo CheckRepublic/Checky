@@ -931,3 +931,14 @@ def test_a_reservation_is_counted_once_also_after_a_stop_or_a_late_answer(tmp_pa
                       "status": "end_turn"})
     assert [e["status"] for e in read_entries(log_path)] == ["end_turn"]
     assert log.spent("anthropic") == pytest.approx(0.15)
+
+
+def test_jev_waits_no_longer_than_the_cap_whatever_the_service_asks(tmp_path):
+    from checky.llm.live import MAX_WAIT_SECONDS
+    slept: list[float] = []
+    calls = iter([httpx.Response(429, headers={"retry-after": "3601"}), httpx.Response(429, headers={"retry-after": "3601"})])
+    settings = LiveSettings(typesafe_key="k", usage_log=tmp_path / "usage.jsonl", budgets_usd={"anthropic": 1.0, "typesafe": 1.0})
+    gateway = LiveGateway(settings, jev_transport=httpx.MockTransport(lambda request: next(calls, httpx.Response(500))),
+                          sleep=slept.append)
+    gateway._jev_send(b"{}")
+    assert slept and max(slept) <= MAX_WAIT_SECONDS
