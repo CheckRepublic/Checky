@@ -84,6 +84,7 @@ CREATE TABLE IF NOT EXISTS run_relations (
     dst TEXT NOT NULL,
     type TEXT NOT NULL,
     selector TEXT NOT NULL DEFAULT '',
+    confidence REAL,
     PRIMARY KEY (run_id, src, dst, type, selector)
 );
 CREATE INDEX IF NOT EXISTS run_relations_src ON run_relations(src);
@@ -91,6 +92,13 @@ CREATE INDEX IF NOT EXISTS run_relations_dst ON run_relations(dst);
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE VIRTUAL TABLE IF NOT EXISTS notes_fts USING fts5(id UNINDEXED, kind UNINDEXED, summary);
 """
+
+SCHEMA_VERSION = 3  # raise it when the layout or the meaning of ids changes
+
+
+class BoardOutdated(RuntimeError):
+    """The board file was written by an older version. Boards are rebuilt, not migrated."""
+
 
 _NOTE_COLUMNS = (
     "id, kind, schema_version, level, summary, subject, time_model, valid_from, valid_to, "
@@ -134,10 +142,28 @@ class Board:
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("PRAGMA synchronous=NORMAL")
         self.db.execute("PRAGMA busy_timeout=60000")
+        self._check_schema()
         self.db.executescript(SCHEMA)
+        self.db.execute("INSERT OR IGNORE INTO meta (key, value) VALUES ('schema', ?)", (str(SCHEMA_VERSION),))
+        self.db.commit()
         self._attachment_cache: dict[str, Any] = {}
         self._current_ids: set[str] | None = None
         self._current_runs: set[str] | None = None
+
+    def _check_schema(self) -> None:
+        tables = {r["name"] for r in self.db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if "notes" not in tables:
+            return  # a new board
+        version = None
+        if "meta" in tables:
+            row = self.db.execute("SELECT value FROM meta WHERE key='schema'").fetchone()
+            version = int(row["value"]) if row else None
+        if version != SCHEMA_VERSION:
+            self.db.close()
+            raise BoardOutdated(
+                f"{self.path} was written by an older version of Checky. Delete the file and its .att folder "
+                "and run the analysis again."
+            )
 
     def close(self) -> None:
         self.db.commit()
@@ -192,8 +218,8 @@ class Board:
             (rel.src, rel.dst, rel.type, rel.selector, rel.confidence, run_id),
         )
         self.db.execute(
-            "INSERT OR IGNORE INTO run_relations (run_id, src, dst, type, selector) VALUES (?, ?, ?, ?, ?)",
-            (run_id, rel.src, rel.dst, rel.type, rel.selector),
+            "INSERT OR REPLACE INTO run_relations (run_id, src, dst, type, selector, confidence) VALUES (?, ?, ?, ?, ?, ?)",
+            (run_id, rel.src, rel.dst, rel.type, rel.selector, rel.confidence),
         )
 
     def put_attachment(self, content_hash: str, obj: Any) -> None:
@@ -269,8 +295,8 @@ class Board:
             chunk = note_ids[start : start + 400]
             marks = ",".join("?" * len(chunk))
             self.db.execute(
-                "INSERT OR IGNORE INTO run_relations (run_id, src, dst, type, selector) "
-                f"SELECT ?, src, dst, type, selector FROM run_relations WHERE run_id=? "
+                "INSERT OR IGNORE INTO run_relations (run_id, src, dst, type, selector, confidence) "
+                f"SELECT ?, src, dst, type, selector, confidence FROM run_relations WHERE run_id=? "
                 f"AND (src IN ({marks}) OR dst IN ({marks}))",
                 (to_run, from_run, *chunk, *chunk),
             )
@@ -400,7 +426,8 @@ class Board:
         return self._attachment_cache[note.attachment_hash]
 
     _REL_SQL = (
-        "SELECT r.src, r.dst, r.type, r.selector, r.confidence, m.run_id AS member FROM relations r "
+        # the confidence is the one the stating run gave, not the one of the last writer
+        "SELECT r.src, r.dst, r.type, r.selector, m.confidence, m.run_id AS member FROM relations r "
         "JOIN run_relations m ON m.src=r.src AND m.dst=r.dst AND m.type=r.type AND m.selector=r.selector"
     )
 
@@ -418,6 +445,16 @@ class Board:
 
     def relations(self, current_only: bool = True) -> list[Relation]:
         return self._rels("", [], None, current_only, None)
+
+    def outgoing_of_revision(self, note: Note) -> list[Relation]:
+        """The relations of a replaced note: those its own run stated, and those other thinkers stated
+        from it (for example the evidence a later thinker attached to a finding)."""
+        rows = self.db.execute(
+            self._REL_SQL + " JOIN runs ON runs.id=m.run_id WHERE r.src=? AND (m.run_id=? OR runs.thinker<>?)",
+            (note.id, note.run_id, note.thinker),
+        )
+        found = {(r["src"], r["dst"], r["type"], r["selector"]): self._rel(r) for r in rows}
+        return [found[key] for key in sorted(found)]
 
     def _rels(self, where: str, args: list[Any], type_: str | None, current_only: bool,
               run_id: str | None) -> list[Relation]:

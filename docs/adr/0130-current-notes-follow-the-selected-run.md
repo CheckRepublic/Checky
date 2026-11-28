@@ -33,7 +33,12 @@ current; a switch of the model mode reused output of the other mode.
   follow only relations that a current run stated. When an earlier run is selected again, all its
   relations are back. Notes a thinker keeps take along the relations the earlier run stated to or
   from them. The trace of a replaced note follows the relations of the run that wrote it.
-- A thinker that writes only relations is retired like one that writes notes.
+  Each membership keeps the confidence its run gave. The trace of a replaced note also follows
+  what other thinkers stated from it, for example the evidence attached to a finding.
+- A thinker that writes only relations is retired like one that writes notes. A thinker that is
+  left out because an input kind lost its writer is not live, so its old output leaves the view.
+- A board file carries a schema version. A board of an older version is refused with the advice
+  to rebuild it. Boards are rebuilt, not migrated.
 - The runner stores the resolved frames of an analysis on the board (table `meta`).
 - When an input set returns, its earlier run is selected again instead of running the thinker.
 - When a required input of a thinker is gone, the runner records a completed run without output for

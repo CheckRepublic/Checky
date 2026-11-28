@@ -196,7 +196,8 @@ class Runner:
         # The board remembers the frames and thinkers of this analysis. Only their runs are current, and the
         # export describes these frames. "--only" and "--max-stage" do not hide the other thinkers.
         self.board.set_meta("frames", [f.to_json() for f in self.frames])
-        self.board.set_meta("thinkers", sorted({t.id for t in self.order} | set(self.dropped) | EXTERNAL_WRITERS))
+        # A thinker that was left out because an input kind lost its writer is not live: its old output must go.
+        self.board.set_meta("thinkers", sorted({t.id for t in self.order} | EXTERNAL_WRITERS))
         for _ in range(10):
             executed = 0
             for thinker in self.active:

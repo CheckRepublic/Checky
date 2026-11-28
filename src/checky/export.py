@@ -74,7 +74,7 @@ def select_notes(board: Board, light_frames: set[str] | None = None,
         note_id = queue.pop()
         note = selected[note_id]
         # a replaced note is traced through the relations of the run that wrote it
-        outgoing = board.outgoing(note_id) if note_id in current else board.outgoing(note_id, run_id=note.run_id)
+        outgoing = board.outgoing(note_id) if note_id in current else board.outgoing_of_revision(note)
         derived = [r for r in outgoing if r.type == "derived_from"]
         skip_mass = len(derived) > DERIVED_EXPORT_LIMIT
         for rel in outgoing:

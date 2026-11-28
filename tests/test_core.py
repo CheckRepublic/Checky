@@ -610,3 +610,121 @@ def test_omitted_sources_count_only_what_is_not_exported(shop_config, board, tmp
     metric = json.loads((out / "notes" / "metric.value.json").read_text())["notes"][0]
     assert metric["omitted_sources"] == {"git.commit": 59}
     assert len(json.loads((out / "notes" / "git.commit.json").read_text())["notes"]) == 1
+
+
+def test_a_consumer_whose_producer_is_gone_loses_its_old_output(shop_config, board):
+    play(shop_config, board, ("a",))
+    assert len(board.notes("metric.value")) == 1
+    runner = Runner(shop_config, board, gateway=FakeGateway(), thinkers=[RuleCount()], log=lambda _m: None)
+    runner.run()
+    assert runner.dropped == ["t.rulecount"]
+    assert board.notes("rule") == [] and board.notes("metric.value") == []
+
+
+def test_a_relation_keeps_the_confidence_of_the_run_that_stated_it(shop_config, board):
+    class Linker(Thinker):
+        id, level, stage, frame = "t.conf", 2, 1, "repo"
+        consumes, produces = needs("rule"), ()
+        confidence = 0.8
+
+        def fingerprint(self, ctx):
+            return Linker.confidence
+
+        def run(self, ctx):
+            rules = ctx.inputs("rule")
+            ctx.relate(rules[1], rules[0], "relates_to", confidence=Linker.confidence)
+
+    def go(confidence):
+        RuleFeed.rules, Linker.confidence = ("a", "b"), confidence
+        Runner(shop_config, board, gateway=FakeGateway(), thinkers=[RuleFeed(), Linker()], log=lambda _m: None).run()
+        return board.relations()[0].confidence
+
+    assert go(0.8) == 0.8
+    assert go(0.2) == 0.2
+    assert go(0.8) == 0.8  # the earlier run is selected again, with its own value
+
+
+def test_gate_refuses_a_rank_whose_finding_was_refused_and_model_evidence_without_a_pack(board):
+    rule = Note(kind="rule", summary="Rule a", subject=[subject("rule", "a")], valid_from=ALWAYS,
+                payload={"rule_id": "a", "title": "a", "type": "forbidden_dependency"})
+    submit(board, [rule])
+    gate = WriteGate(board)
+    candidate = Note(kind="finding.candidate", summary="No key", subject=[subject("repo", "r")], valid_from=ALWAYS,
+                     payload={"detector": "hub", "category": "architecture", "title": "t"}, finding_key="hub:r")
+    candidate.frame = "repo"
+    gate.check_note(candidate, "deterministic", 2)
+    ranked = Note(kind="finding.ranked", summary="Rank 1", subject=[subject("repo", "r")], valid_from=ALWAYS,
+                  payload={"finding": candidate.id, "finding_key": "hub:r", "detector": "hub", "title": "t", "rank": 1,
+                           "score": 0.5, "factors": {}})
+    ranked.frame = "repo"
+    gate.check_note(ranked, "deterministic", 2)
+    # the candidate has no source and is refused, so the rank that is about it must go too
+    result = submit(board, [candidate, ranked], [Relation(ranked.id, rule.id, "derived_from")], level=2)
+    assert result.accepted == [] and any("finding" in r.reason for r in result.rejected)
+    # a model may not attach evidence to a note that is already on the board without a pack
+    result = submit(board, [], [Relation(rule.id, rule.id.replace("n_", "n_x"), "evidence")], thinker_type="llm", level=3)
+    assert result.relations == 0
+    other = persona_note()
+    submit(board, [other])
+    result = submit(board, [], [Relation(rule.id, other.id, "evidence")], thinker_type="llm", level=3)
+    assert result.relations == 0 and "without an evidence pack" in result.rejected[0].reason
+
+
+def test_the_trace_of_a_replaced_note_keeps_evidence_another_thinker_attached(shop_config, board, tmp_path):
+    class Finder(Thinker):
+        id, level, stage, frame = "t.finder", 2, 1, "repo"
+        consumes, produces = needs("rule"), ("finding.candidate",)
+        title = "first wording"
+
+        def fingerprint(self, ctx):
+            return Finder.title
+
+        def run(self, ctx):
+            new = ctx.emit(Note(kind="finding.candidate", summary=Finder.title, subject=[subject("repo", "shop")],
+                                valid_from=ALWAYS, finding_key="hub:shop",
+                                payload={"detector": "hub", "category": "architecture", "title": Finder.title}))
+            for old in ctx.board.notes("finding.candidate", current_only=False):
+                if old.id != new.id:
+                    ctx.relate(new, old, "supersedes")
+
+    class Spans(Thinker):
+        id, level, stage, frame = "t.evidence", 0, 1, "repo"
+        consumes, produces = needs("finding.candidate"), ("code.span",)
+
+        def run(self, ctx):
+            for finding in ctx.inputs("finding.candidate"):
+                name = finding.payload["title"]
+                span = ctx.emit(Note(kind="code.span", summary=f"Line for {name}", subject=[subject("file", name)],
+                                     valid_from=ALWAYS, locator={"commit": "abc1234", "path": name, "start": 1, "end": 1},
+                                     payload={"path": name, "start": 1, "end": 1, "text": name, "commit": "abc1234"}))
+                ctx.relate(finding, span, "evidence")
+
+    def go(title):
+        RuleFeed.rules, Finder.title = ("a",), title
+        Runner(shop_config, board, gateway=FakeGateway(), thinkers=[RuleFeed(), Finder(), Spans()], log=lambda _m: None).run()
+
+    go("first wording")
+    go("second wording")
+    out = export_board(shop_config, board, None, tmp_path / "results")
+    spans = json.loads((out / "notes" / "code.span.json").read_text())["notes"]
+    assert {s["summary"]: s["current"] for s in spans} == {"Line for first wording": False, "Line for second wording": True}
+    old = next(n for n in json.loads((out / "notes" / "finding.candidate.json").read_text())["notes"] if not n["current"])
+    relations = json.loads((out / "relations.json").read_text())
+    assert sorted(r["type"] for r in relations if r["from"] == old["id"]) == ["derived_from", "evidence"]
+
+
+def test_a_board_of_an_older_version_is_refused(tmp_path):
+    import sqlite3
+
+    from checky.board.store import Board, BoardOutdated
+
+    path = tmp_path / "old.sqlite"
+    db = sqlite3.connect(path)
+    db.execute("CREATE TABLE notes (id TEXT PRIMARY KEY)")
+    db.commit()
+    db.close()
+    with pytest.raises(BoardOutdated, match="older version"):
+        Board(path)
+    fresh = Board(tmp_path / "new.sqlite")
+    fresh.close()
+    Board(tmp_path / "new.sqlite").close()  # opening it again is fine

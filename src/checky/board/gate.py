@@ -104,7 +104,7 @@ class WriteGate:
         good_relations: list[Relation] = []
         for rel in relations:
             reason = self._check_relation(rel, batch)
-            if reason is None and thinker_type in MODEL_TYPES and rel.type == "evidence" and rel.src in batch:
+            if reason is None and thinker_type in MODEL_TYPES and rel.type == "evidence":
                 pack = packs.get(rel.src)
                 if pack is None:
                     reason = "a model states evidence without an evidence pack"
@@ -124,12 +124,17 @@ class WriteGate:
                 if (rel.src in batch or self.board.has(rel.src)) and (rel.dst in batch or self.board.has(rel.dst))
             ]
             derived = {rel.src for rel in good_relations if rel.type == "derived_from"}
-            orphans = [i for i in batch if batch[i].level >= 1 and i not in derived]
+            orphans = {i: "no derived_from relation" for i in batch if batch[i].level >= 1 and i not in derived}
+            for note_id, note in batch.items():  # the note this one is about may have been refused in this batch
+                if note_id not in orphans:
+                    reason = self._check_references(note, batch)
+                    if reason:
+                        orphans[note_id] = reason
             if not orphans:
                 break
-            for note_id in orphans:
+            for note_id, reason in orphans.items():
                 note = batch.pop(note_id)
-                result.rejected.append(Rejection("note", "no derived_from relation", note.kind, note.summary[:200]))
+                result.rejected.append(Rejection("note", reason, note.kind, note.summary[:200]))
 
         for note in batch.values():
             if note.attachment is not None:
