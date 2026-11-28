@@ -2,7 +2,7 @@ import "server-only";
 
 import { getManifest, getNoteIndex } from "./board";
 import { pickSnapshot } from "./snapshots";
-import type { Note, Snapshot } from "./types";
+import type { Manifest, Note, Snapshot } from "./types";
 
 // A finding as the views show it: the ranked note joined with its candidate (the measurement),
 // its triage (decision model) and its judgment (LLM). The join runs once per export.
@@ -26,6 +26,11 @@ export interface Finding {
   frame: string;
   ranked: Note | null;
   candidate: Note | null;
+  /**
+   * The candidate when the export holds it without payload (a finding of an earlier snapshot below the
+   * exported ranks). Measures, places and code are then on the board only, and `candidate` is null.
+   */
+  detailOmitted: Note | null;
   /** finding.triage: the pre-sorting of the decision model. */
   triage: Note | null;
   /** The judgment of the LLM that passed the write gate. */
@@ -83,6 +88,7 @@ function toFinding(ranked: Note | null, candidate: Note | null): Finding {
     frame: anchor.frame,
     ranked,
     candidate,
+    detailOmitted: null,
     triage: null,
     judgment: null,
     rejectedJudgment: null,
@@ -138,10 +144,14 @@ export async function getFindingIndex(repo: string): Promise<FindingIndex> {
     if (note.kind === "finding.ranked" && live(note)) {
       const candidateId = text(note.payload.finding);
       const candidate = notes.get(candidateId);
-      const finding = toFinding(note, candidate && candidate.kind === "finding.candidate" && usable(candidate) ? candidate : null);
+      const isCandidate = candidate !== undefined && candidate.kind === "finding.candidate";
+      const finding = toFinding(note, isCandidate && usable(candidate) ? candidate : null);
+      if (isCandidate && candidate.payload_omitted) finding.detailOmitted = candidate;
       all.push(finding);
       byId.set(note.id, finding);
-      if (finding.candidate) byId.set(finding.candidate.id, finding);
+      // a link, a triage or a judgment may name the candidate, also when the export holds it without detail
+      const named = finding.candidate ?? finding.detailOmitted;
+      if (named) byId.set(named.id, finding);
     } else if (note.kind === "finding.candidate" && live(note)) {
       candidates.push(note);
     } else if (note.kind === "judgment" || note.kind === "finding.triage") {
@@ -197,10 +207,44 @@ export async function getFindings(repo: string, snapshotLabel?: string | null): 
   };
 }
 
+export function findingsAnalysed(manifest: Manifest | null, snapshot: Snapshot | null): boolean {
+  if (!manifest || !snapshot) return false;
+  return manifest.runs.some((run) => run.current && run.status === "done" && !run.error && !run.rejected
+    && run.thinker.startsWith("detector.")
+    && (run.frame_key ? run.frame_key === snapshot.frame : run.frame === snapshot.label));
+}
+
+/** True when the thinker has a finished run at the snapshot that refused none of its notes. */
+function thinkerRan(manifest: Manifest, snapshot: Snapshot, thinker: string): boolean {
+  return thinker !== "" && manifest.runs.some((run) => run.current && run.status === "done" && !run.error && !run.rejected
+    && run.thinker === thinker && (run.frame_key ? run.frame_key === snapshot.frame : run.frame === snapshot.label));
+}
+
+/** The thinker that wrote the candidate of a finding. Empty when the export does not say. */
+const writerOf = (finding: Finding): string => (finding.candidate ?? finding.detailOmitted)?.thinker ?? "";
+
+/**
+ * Every key a snapshot has, also of findings without a rank, and the detectors that cannot say that a finding
+ * is absent: they only say "not analysed", or they wrote as many findings as the cap allows, so a weaker one
+ * may have been dropped. Without a stated cap no detector counts as complete.
+ */
+function keysOf(findings: SnapshotFindings, cap: number | null): { keys: Set<string>; unchecked: Set<string> } {
+  const all = [...findings.ranked, ...findings.unranked, ...findings.notAnalysed];
+  const unchecked = new Set(findings.notAnalysed.map((finding) => finding.detector));
+  const written = new Map<string, number>();
+  for (const finding of all) written.set(finding.detector, (written.get(finding.detector) ?? 0) + 1);
+  for (const [detector, count] of written) if (cap === null || count >= cap) unchecked.add(detector);
+  return { keys: new Set(all.map((finding) => finding.key).filter((key) => key.length > 0)), unchecked };
+}
+
+function hasAnalysis(manifest: Manifest, findings: SnapshotFindings): boolean {
+  return findings.ranked.length > 0 || findings.unranked.length > 0 || findingsAnalysed(manifest, findings.snapshot);
+}
+
 export interface SnapshotComparison {
   /** The earlier snapshot of the key pair that ends at this snapshot. */
   earlier: Snapshot;
-  /** Ranked findings of this snapshot whose key the earlier snapshot did not have. */
+  /** Ranked findings marked new since the earlier snapshot. */
   fresh: Finding[];
   /** Ranked findings of the earlier snapshot whose key this snapshot no longer has, in their order there. */
   gone: Finding[];
@@ -214,17 +258,22 @@ export interface SnapshotComparison {
 export async function compareFindings(repo: string, snapshotLabel?: string | null): Promise<SnapshotComparison | null> {
   const [manifest, here] = await Promise.all([getManifest(repo), getFindings(repo, snapshotLabel)]);
   const snapshot = here.snapshot;
-  if (!manifest || !snapshot) return null;
+  if (!manifest || !snapshot || !hasAnalysis(manifest, here)) return null;
   const pair = manifest.pairs.find((entry) => entry.to === snapshot.commit);
   const earlier = pair ? manifest.snapshots.find((entry) => entry.commit === pair.from) : undefined;
   if (!earlier) return null;
   const before = await getFindings(repo, earlier.label);
-  const keysBefore = new Set(before.ranked.map((finding) => finding.key).filter((key) => key.length > 0));
-  const keysHere = new Set(here.ranked.map((finding) => finding.key).filter((key) => key.length > 0));
+  if (!hasAnalysis(manifest, before)) return null;
+  const now = keysOf(here, manifest.detector_cap);
   return {
     earlier,
-    fresh: here.ranked.filter((finding) => finding.key.length > 0 && !keysBefore.has(finding.key)),
-    gone: before.ranked.filter((finding) => finding.key.length > 0 && !keysHere.has(finding.key)),
+    // the mark of the ranking: it is set only when the earlier snapshot was checked for the finding
+    fresh: here.ranked.filter((finding) => finding.newSince === earlier.label),
+    // gone only when this snapshot was checked for it in full: the thinker that wrote the finding has a finished
+    // run here without a refused note, and its detector neither says "not analysed" here nor is at its cap.
+    // A key also counts as present without a rank.
+    gone: before.ranked.filter((finding) => finding.key.length > 0 && !now.keys.has(finding.key)
+      && thinkerRan(manifest, snapshot, writerOf(finding)) && !now.unchecked.has(finding.detector)),
   };
 }
 

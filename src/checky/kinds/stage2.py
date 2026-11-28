@@ -48,7 +48,9 @@ register(KindSpec("history.cochange", (1,), "state", HistoryCochange, 2, "Files 
 class HistoryOwnership(Payload):
     """Attachment: {"files": {path: {"authors": int, "top_author": name, "top_share": float}}}.
 
-    An author is one e-mail hash. Each row also has top_author_key, top_commits and commits.
+    Author keys with the same most-used name are grouped. Each row also has top_author_key
+    (an e-mail hash), top_commits and commits.
+    first_change is the first counted change at the current path. Renames are not followed.
     More payload fields: commit, authors (in the window), files_with_one_author.
     """
 
@@ -104,8 +106,9 @@ class FindingCandidate(Payload):
     graph_selectors point into the dependency graph note, for example "moduleA->moduleB".
     status "not_analysed" marks a finding that only says a source is missing (scanner without a run).
 
-    The first subject says what the finding is about: a module or a file. rank.score reads reach and
-    activity from the tables of that type. measures.file_edges and measures.heuristic_file_edges, when
+    rank.score uses the tables of the first subject's type, or the module tables for rule violations.
+    A file cycle can add a full members list when files only holds the display paths.
+    measures.file_edges and measures.heuristic_file_edges, when
     given, are the file edges involved and how many of them came from a heuristic: rank.score reads its
     confidence from them. The detectors of stage 2 also write the payload field commit.
     """
@@ -147,15 +150,17 @@ register(
 class FindingRanked(Payload):
     """The place of a finding in the order of its snapshot. Fixed before any model runs.
 
-    More payload fields: category, analysis_status, of (number of ranked findings), commit,
+    More payload fields: commit,
     basis {"reach": table, "activity": table} (the metric tables the two factors were read from),
-    new_since (label of the earlier snapshot, only when the finding key did not exist there).
+    new_since (label of the earlier snapshot, when the key was absent and the detector had coverage).
     """
 
     finding: str  # note id of the finding.candidate
     finding_key: str
     detector: str
     title: str
+    category: str = ""
+    analysis_status: str = "analysed"
     rank: int  # 1 = fix first
     score: float
     factors: dict[str, float]  # severity, reach, activity, confidence
@@ -171,10 +176,12 @@ register(
 
 
 class FindingTriage(Payload):
+    """The values are checked: a note with a probability above 1 or a severity above 5 is refused."""
+
     finding: str
-    plausible: float  # probability from the decision model, 0..1
-    severity_score: float | None = None
-    severity_confidence: float | None = None
+    plausible: float = Field(ge=0, le=1)  # probability from the decision model
+    severity_score: float | None = Field(default=None, ge=1, le=5)  # level 1 (cosmetic) to 5 (critical)
+    severity_confidence: float | None = Field(default=None, ge=0, le=1)
     model: str = ""
 
 
@@ -198,7 +205,7 @@ class Judgment(Payload):
     impact: str  # what happens on change
     action: str  # next step (proposal)
     confidence: str  # high | medium | low
-    evidence: list[EvidenceRef] = Field(default_factory=list)
+    evidence: list[EvidenceRef] = Field(min_length=1)  # a judgment without evidence is refused
     model: str = ""
 
 

@@ -107,8 +107,10 @@ class FeedGit(Thinker):
         if pr:
             subjects.append(subject("pr", pr.group(1)))
         summary = f"Commit {entry.sha[:10]} by {entry.author_name} on {date[:10]}: {entry.subject[:200]}"
+        overflow = files[MAX_FILES_PER_COMMIT:]
         return ctx.note("git.commit", summary, subjects, payload, valid_from=date,
-                        locator=_locator(ctx, entry.sha, "commit"))
+                        locator=_locator(ctx, entry.sha, "commit"),
+                        attachment={"remaining_files": overflow} if overflow else None)
 
     def _snapshot_note(self, ctx: RunContext, frame: Any) -> Note:
         cfg = ctx.repo

@@ -1,0 +1,193 @@
+"""Prices, the usage log and the spending limits of the live model gateway.
+
+The usage log is the only memory of what was spent. It has one JSON line per call and
+nothing from a prompt. Several processes share it through a file lock.
+
+A request first reserves its worst-case cost, then writes its line with the real cost. Open
+reservations live in a small file next to the log (``<log>.open``) and count as spent, so
+requests that run at the same time cannot cross the limit together. One reservation covers one
+request that is sent once: a retry is a new request with a new reservation and a new line.
+"""
+
+from __future__ import annotations
+
+import fcntl
+import json
+import os
+import uuid
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any, TextIO
+
+from checky.config import config_dir, data_dir, load_yaml
+from checky.llm.gateway import BudgetExceeded, ModelUnavailable
+
+PROVIDERS = ("anthropic", "typesafe")
+DEFAULT_CLAUDE_MODEL = "claude-haiku-5-5"
+DEFAULT_BUDGET_USD = {"anthropic": 50.0, "typesafe": 10.0}
+LIMIT_SHARE = 0.9  # calls stop when this share of the budget is spent or reserved
+
+
+def usage_log_path(env: Mapping[str, str] = os.environ) -> Path:
+    return Path(env.get("CHECKY_USAGE_LOG") or data_dir() / "llm-usage.jsonl").expanduser()
+
+
+def budgets(env: Mapping[str, str] = os.environ) -> dict[str, float]:
+    """The budget per provider in USD, from CHECKY_BUDGET_ANTHROPIC_USD and CHECKY_BUDGET_TYPESAFE_USD."""
+    return {p: float(env.get(f"CHECKY_BUDGET_{p.upper()}_USD") or DEFAULT_BUDGET_USD[p]) for p in PROVIDERS}
+
+
+def now_iso() -> str:
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+@dataclass(frozen=True)
+class Price:
+    """USD per 1M tokens. ``long_*`` apply when the prompt has more than ``long_from`` tokens."""
+
+    input: float
+    output: float
+    long_from: int = 0
+    long_input: float = 0.0
+    long_output: float = 0.0
+    cache_read_factor: float = 0.1
+    cache_write_factor: float = 1.25
+
+    def cost(self, input_tokens: int, output_tokens: int, cache_read: int = 0, cache_write: int = 0) -> float:
+        """Cost of one call. ``input_tokens`` are the tokens that were neither read from nor written to the cache."""
+        prompt = input_tokens + cache_read + cache_write
+        long = bool(self.long_from) and prompt > self.long_from
+        per_in, per_out = (self.long_input, self.long_output) if long else (self.input, self.output)
+        weighted_in = input_tokens + cache_read * self.cache_read_factor + cache_write * self.cache_write_factor
+        return round((weighted_in * per_in + output_tokens * per_out) / 1_000_000, 8)
+
+
+def load_prices(env: Mapping[str, str] = os.environ) -> dict[str, dict[str, Price]]:
+    """The price set named by CHECKY_PRICES (default ``direct``) from config/models.yaml."""
+    data = load_yaml(config_dir() / "models.yaml")
+    name = env.get("CHECKY_PRICES") or "direct"
+    if name not in data.get("price_sets", {}):
+        raise ModelUnavailable(f"config/models.yaml has no price set {name!r}")
+    factors = {"cache_read_factor": float(data.get("cache_read_factor", 0.1)),
+               "cache_write_factor": float(data.get("cache_write_factor", 1.25))}
+    return {provider: {model: Price(**row, **factors) for model, row in models.items()}
+            for provider, models in data["price_sets"][name].items()}
+
+
+def claude_models(env: Mapping[str, str] = os.environ) -> tuple[str, dict[str, str]]:
+    """The Claude model for thinkers without a line of their own, and the model per thinker id.
+
+    Both come from the section ``claude_models`` of config/models.yaml ("default" and one line per
+    thinker). CHECKY_CLAUDE_MODEL overrides the whole section: one model for every thinker.
+    """
+    forced = env.get("CHECKY_CLAUDE_MODEL", "")
+    if forced:
+        return forced, {}
+    section = load_yaml(config_dir() / "models.yaml").get("claude_models") or {}
+    models = {str(thinker): str(model) for thinker, model in section.items() if model}
+    default = models.pop("default", DEFAULT_CLAUDE_MODEL)
+    return default, {thinker: model for thinker, model in models.items() if model != default}
+
+
+def price_for(prices: Mapping[str, Mapping[str, Price]], provider: str, model: str) -> Price:
+    """The price of the longest key the model id starts with. A model without a price must not be called."""
+    keys = [key for key in prices.get(provider, {}) if model.startswith(key)]
+    if not keys:
+        raise ModelUnavailable(f"no price for {provider} model {model!r} in config/models.yaml, so it is not called")
+    return prices[provider][max(keys, key=len)]
+
+
+def read_entries(path: Path) -> list[dict[str, Any]]:
+    """The JSON lines of a log file. A line that is not a JSON object is skipped."""
+    if not path.exists():
+        return []
+    return _parse_lines(path.read_text(encoding="utf-8"))
+
+
+def _parse_lines(text: str) -> list[dict[str, Any]]:
+    entries = []
+    for line in text.splitlines():
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(entry, dict):
+            entries.append(entry)
+    return entries
+
+
+def _cost(entries: list[dict[str, Any]], provider: str) -> float:
+    return sum(float(e.get("cost_usd") or 0.0) for e in entries if e.get("provider") == provider)
+
+
+class UsageLog:
+    """The log file, the open reservations next to it, and the limit per provider."""
+
+    def __init__(self, path: Path, budgets_usd: Mapping[str, float]):
+        self.path = path
+        self.open_path = path.with_name(path.name + ".open")
+        self.budgets = dict(budgets_usd)
+
+    def limit(self, provider: str) -> float:
+        return self.budgets[provider] * LIMIT_SHARE
+
+    def entries(self) -> list[dict[str, Any]]:
+        return read_entries(self.path)
+
+    def open_reservations(self) -> list[dict[str, Any]]:
+        return read_entries(self.open_path)
+
+    def spent(self, provider: str) -> float:
+        """Logged cost plus open reservations."""
+        return _cost(self.entries(), provider) + _cost(self.open_reservations(), provider)
+
+    def reserve(self, provider: str, model: str, purpose: str, worst_case_usd: float) -> str:
+        """Check the limit and reserve the worst case of one call. Returns the reservation id.
+
+        Raises BudgetExceeded when the limit is reached, or when this call could cross it.
+        """
+        with self._locked() as fh:
+            fh.seek(0)
+            reservations = self.open_reservations()
+            spent = _cost(_parse_lines(fh.read()), provider) + _cost(reservations, provider)
+            limit, budget = self.limit(provider), self.budgets[provider]
+            if spent >= limit:
+                raise BudgetExceeded(f"{provider}: {spent:.4f} USD are spent or reserved, the limit is "
+                                     f"{limit:.2f} USD ({LIMIT_SHARE:.0%} of {budget:.2f} USD)")
+            if spent + worst_case_usd > limit:
+                raise BudgetExceeded(f"{provider}: this request could cost up to {worst_case_usd:.4f} USD, with "
+                                     f"{spent:.4f} USD spent or reserved it would cross the limit of {limit:.2f} USD")
+            reservation = {"id": uuid.uuid4().hex, "timestamp": now_iso(), "provider": provider, "model": model,
+                           "purpose": purpose, "cost_usd": worst_case_usd}
+            self._write_open(reservations + [reservation])
+            return reservation["id"]
+
+    def settle(self, reservation_id: str, entry: dict[str, Any]) -> None:
+        """Append the line of a finished call and drop its reservation."""
+        with self._locked() as fh:
+            fh.write(json.dumps(entry) + "\n")
+            fh.flush()
+            os.fsync(fh.fileno())
+            self._write_open([r for r in self.open_reservations() if r.get("id") != reservation_id])
+
+    @contextmanager
+    def _locked(self) -> Iterator[TextIO]:
+        """The log file, opened for reading and appending, under an exclusive lock."""
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with open(self.path, "a+", encoding="utf-8") as fh:
+            fcntl.flock(fh, fcntl.LOCK_EX)
+            try:
+                yield fh
+            finally:
+                fcntl.flock(fh, fcntl.LOCK_UN)
+
+    def _write_open(self, reservations: list[dict[str, Any]]) -> None:
+        if not reservations:
+            self.open_path.unlink(missing_ok=True)
+            return
+        tmp = self.open_path.with_name(self.open_path.name + ".tmp")
+        tmp.write_text("".join(json.dumps(r) + "\n" for r in reservations), encoding="utf-8")
+        os.replace(tmp, self.open_path)
