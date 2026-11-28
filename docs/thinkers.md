@@ -145,6 +145,10 @@ A new source of events needs no change to the runner (`docs/adr/0242`):
 5. It names what it reads in `sources`, for example `("deploy log",)`: the pipeline of the page "Runs and cost"
    starts there.
 
+`feed.pull_review` (`reviews.jsonl`, kind `github.review`) is one such feeder next to `feed.github`. It has a file of
+its own because the notes of `feed.github` feed model thinkers: a new field there would run them again
+(`docs/adr/0280`).
+
 ## Subjects
 
 | type | ref |

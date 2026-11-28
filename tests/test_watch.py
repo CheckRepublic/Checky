@@ -25,6 +25,9 @@ class Offline:
     def get(self, path, params=None):
         raise fetch.ApiError(0, "no connection")
 
+    def graphql(self, query, variables):
+        raise fetch.ApiError(0, "no connection")
+
 
 def commit(repo, message="Touch the order service"):
     file = next(repo.rglob("OrderService.java"))
@@ -114,6 +117,16 @@ def test_a_source_that_is_away_stops_nothing(own_shop, tmp_path):
     assert lines[0].startswith("git fetch failed") and "cannot read the repository" in lines[1]
     watch.fetch_github(own_shop["cfg"].model_copy(update={"github": ""}), lines.append, Offline())
     assert len(lines) == 2  # a repo without a GitHub name has nothing to fetch
+    watch.fetch_reviews(own_shop["cfg"], lines.append, Offline())
+    assert len(lines) == 3 and "cannot read the repository" in lines[2]
+
+
+def test_the_hourly_fetch_leaves_the_reviews_to_their_own_interval(own_shop, monkeypatch):
+    asked = []
+    monkeypatch.setattr(watch, "run_fetch", lambda cfg, what, since, transport, say: asked.append(what))
+    watch.fetch_github(own_shop["cfg"], print, Offline())
+    watch.fetch_reviews(own_shop["cfg"], print, Offline())
+    assert asked == [["pulls", "issues", "runs", "releases", "deployments"], ["reviews"]]
 
 
 def test_the_command_runs_rounds_until_it_is_stopped(own_shop, tmp_path, monkeypatch):
@@ -124,6 +137,7 @@ def test_the_command_runs_rounds_until_it_is_stopped(own_shop, tmp_path, monkeyp
     fetched, sleeps = [], []
     monkeypatch.setattr(watch, "fetch_clone", lambda cfg, say: fetched.append("clone"))
     monkeypatch.setattr(watch, "fetch_github", lambda cfg, say: fetched.append("github"))
+    monkeypatch.setattr(watch, "fetch_reviews", lambda cfg, say: fetched.append("reviews"))
     now = [0.0, 10.0, 99.0]  # the time of each round
 
     def sleep(seconds):
@@ -134,11 +148,12 @@ def test_the_command_runs_rounds_until_it_is_stopped(own_shop, tmp_path, monkeyp
     # only the clock of the command: the board and the locks keep the real one
     monkeypatch.setattr(watch, "time", SimpleNamespace(monotonic=lambda: now[len(sleeps)], sleep=sleep))
     result = CliRunner().invoke(app, ["watch", str(repo_file), "--llm", "fake", "--interval", "5", "--fetch-interval",
-                                      "10", "--github-interval", "50", "--results", str(own_shop["results"])])
+                                      "10", "--github-interval", "50", "--review-interval", "90",
+                                      "--results", str(own_shop["results"])])
     assert result.exit_code != 0  # stopped from outside
     assert sleeps == [5, 5, 5]
-    # at 0 s both, at 10 s the clone only, at 99 s both again
-    assert fetched == ["clone", "github", "clone", "clone", "github"]
+    # at 0 s all three, at 10 s the clone only, at 99 s all three again
+    assert fetched == ["clone", "github", "reviews", "clone", "clone", "github", "reviews"]
     assert result.output.count("exported to") == 1
     assert (own_shop["results"] / "shop" / "manifest.json").exists()
 

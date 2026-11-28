@@ -6,13 +6,17 @@ import { AppLink } from "@/components/AppLink";
 import { PageHeader } from "@/components/PageHeader";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
-import { getManifest, getNoteIndex, getRelations, traceChain, traceDependents } from "@/lib/board";
+import { ThinkerTypeChip } from "@/components/ThinkerChip";
+import { getManifest, getNoteIndex, getNotes, getRelations, traceChain, traceDependents } from "@/lib/board";
 import { capitalize, detectorNoun } from "@/lib/detectors";
 import { getFinding, getFindings, type Finding } from "@/lib/findings";
 import { thinkerTypes } from "@/lib/format";
 import { getModuleGraph } from "@/lib/graph";
 import { findingsHref } from "@/lib/links";
+import { rec } from "@/lib/payload";
+import { readReview } from "@/lib/reviewDepth";
 import { pickSnapshot } from "@/lib/snapshots";
+import type { Note } from "@/lib/types";
 
 import { graphParts } from "./graphParts";
 import type { HotspotPoint } from "./HotspotChart";
@@ -20,12 +24,13 @@ import { HowCheckyKnows, topicsOf } from "./HowCheckyKnows";
 import { codeEvidence, hasPlaces, relatedNotes } from "./evidence";
 import { InCode } from "./InCode";
 import { hasModelContent, ModelSays, NoReview } from "./ModelSays";
+import { PullRequests, reviewEvidence } from "./PullRequests";
 import { Related } from "./Related";
 import { Saw, splitMeasures, statementOf } from "./Saw";
 import { ScoreEquation } from "./ScoreEquation";
 import { Absent, Section } from "./Section";
 import { Triage } from "./Triage";
-import { fileLabel, ordinal, plural } from "./words";
+import { fileLabel, ordinal, plural, text } from "./words";
 
 type Props = PageProps<"/[repo]/findings/[id]">;
 
@@ -82,11 +87,12 @@ export default async function FindingPage(props: Props) {
   const anchor = (finding.ranked ?? finding.candidate)!;
   const [manifest, index, relations] = await Promise.all([getManifest(repo), getNoteIndex(repo), getRelations(repo)]);
   const snapshot = manifest?.snapshots.find((entry) => entry.frame === finding.frame) ?? null;
-  const [graph, inSnapshot, sources, dependents] = await Promise.all([
+  const [graph, inSnapshot, sources, dependents, reports] = await Promise.all([
     snapshot ? getModuleGraph(repo, snapshot.label) : Promise.resolve(null),
     snapshot ? getFindings(repo, snapshot.label) : Promise.resolve(null),
     traceChain(repo, anchor.id),
     traceDependents(repo, anchor.id),
+    getNotes(repo, "cohort.report"),
   ]);
   const types = thinkerTypes(manifest);
   const github = manifest?.github;
@@ -115,6 +121,23 @@ export default async function FindingPage(props: Props) {
       commits: entry.measures.commits_12m as number,
       complexity: entry.measures.complexity as number,
     }));
+
+  // The risk and the next step a detector states itself, without a model (detector.review writes them).
+  const stated = [
+    { label: "Why it matters", value: text(finding.candidate?.payload.impact) },
+    { label: "What to do", value: text(finding.candidate?.payload.action) },
+  ].filter((part) => part.value.length > 0);
+  // The review notes the candidate cites, in the order the detector weighed them.
+  const reviewNotes: Note[] = [];
+  if (finding.candidate) {
+    for (const relation of relations.outgoing(finding.candidate.id)) {
+      const target = index.get(relation.to);
+      if (relation.type === "evidence" && target?.kind === "change.review" && !reviewNotes.some((note) => note.id === target.id)) reviewNotes.push(target);
+    }
+  }
+  const thinReview = finding.detector === "thin_review";
+  const orderedReviews = reviewEvidence(reviewNotes, rec(finding.candidate?.payload.details).pull_requests, thinReview ? finding.modules[0] : undefined);
+  const trendHref = reports.some((note) => readReview(note.payload) !== null) ? `/${repo}/bonus#review` : null;
 
   const listHref = findingsHref(repo, { snapshot: snapshot?.label === pickSnapshot(manifest)?.label ? undefined : snapshot?.label });
   const crumb = finding.notAnalysed ? "Not analysed" : ranked ? `Rank ${finding.rank}${rankedTotal > 0 ? ` of ${rankedTotal}` : ""}` : "Not ranked";
@@ -191,7 +214,34 @@ export default async function FindingPage(props: Props) {
                 </Absent>
               ) : null}
             </Saw>
+            {stated.length > 0 ? (
+              <div className="flex max-w-[72ch] min-w-0 flex-col gap-2 rounded-lg bg-muted px-3.5 py-2.5">
+                <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <ThinkerTypeChip type="deterministic" />
+                  <span className="text-xs text-muted-foreground">stated by the detector from its measures, no model</span>
+                </span>
+                {stated.map((part) => (
+                  <div key={part.label} className="flex flex-col gap-0.5">
+                    <span className="text-sm font-semibold">{part.label}</span>
+                    <p className="text-[14px] leading-relaxed [overflow-wrap:anywhere]">{part.value}</p>
+                  </div>
+                ))}
+              </div>
+            ) : null}
           </Section>
+
+          {orderedReviews.length > 0 ? (
+            <Section id="pull-requests" number={next()} title="Pull requests behind it">
+              <PullRequests
+                repo={repo}
+                github={github}
+                reviews={orderedReviews}
+                total={thinReview && typeof finding.measures.thin_pull_requests === "number" ? finding.measures.thin_pull_requests : null}
+                module={thinReview ? finding.modules[0] : undefined}
+                trendHref={trendHref}
+              />
+            </Section>
+          ) : null}
 
           <Section id="score" number={next()} title={whyTitle}>
             <ScoreEquation finding={finding} snapshotLabel={snapshot?.label} />

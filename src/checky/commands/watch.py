@@ -1,8 +1,8 @@
 """``checky watch <repo>``: ``checky run`` in a loop, so the board and the export follow their sources.
 
 One round per repo: update the sources when it is time (``git fetch`` on the clone, ``checky fetch`` for the
-GitHub cache), run every thinker that has new input, and write the export when a run changed something. The
-command is one process without a server. Stop it with Ctrl+C: the boards are as valid as after ``checky run``.
+GitHub cache, and less often the reviews, see docs/adr/0280), run every thinker that has new input, and write
+the export when a run changed something. The command is one process without a server. Stop it with Ctrl+C: the boards are as valid as after ``checky run``.
 """
 
 from __future__ import annotations
@@ -48,10 +48,21 @@ def fetch_clone(cfg: RepoConfig, say: Callable[[str], None] = print) -> None:
         say(f"git fetch failed, the clone of {cfg.name} stays as it is: {err}")
 
 
+# The reviews cost few points of the GraphQL budget, but a walk takes about a quarter of an hour on Kafka. They
+# have an interval of their own, so the hourly round stays as short as before (docs/adr/0280).
+SLOW = ("reviews",)
+
+
 def fetch_github(cfg: RepoConfig, say: Callable[[str], None] = print, transport: Transport | None = None) -> None:
-    """``checky fetch`` for every endpoint. A file that cannot be fetched stays as it is."""
+    """``checky fetch`` for every endpoint but the reviews. A file that cannot be fetched stays as it is."""
     if cfg.github:
-        run_fetch(cfg, list(WHAT), cfg.history_since, transport or make_transport(), say)
+        run_fetch(cfg, [w for w in WHAT if w not in SLOW], cfg.history_since, transport or make_transport(), say)
+
+
+def fetch_reviews(cfg: RepoConfig, say: Callable[[str], None] = print, transport: Transport | None = None) -> None:
+    """``checky fetch --what reviews``. Without a login the file stays as it is."""
+    if cfg.github:
+        run_fetch(cfg, list(SLOW), cfg.history_since, transport or make_transport(), say)
 
 
 def held_for_reviews(cfg: RepoConfig, store: Board, runner: Runner) -> set[str]:
@@ -101,6 +112,9 @@ def register(app: typer.Typer) -> None:
                                            "head runs every model thinker again."),
         github_interval: int = typer.Option(3600, min=0, help="Seconds between two fetches of the GitHub cache. "
                                             "Each one reads everything since history_since again."),
+        review_interval: int = typer.Option(86400, min=0, help="Seconds between two fetches of the reviews of "
+                                            "pull requests. A fetch reads every merged pull request since "
+                                            "history_since again, about 15 minutes on Kafka."),
         llm: str | None = typer.Option(None, help="off | fake | live. Default: live when a key is set, else off."),
         results: Path | None = typer.Option(None, help="Folder for the export. Default: ./results"),
         once: bool = typer.Option(False, help="One round with a fetch of every source, then end."),
@@ -113,9 +127,10 @@ def register(app: typer.Typer) -> None:
             typer.echo(f"{err}. Run with --llm off or --llm fake.")
             raise typer.Exit(2) from err
         typer.echo(f"models: {gateway.mode}, a round every {interval}s, git fetch every {fetch_interval}s, "
-                   f"GitHub cache every {github_interval}s")
+                   f"GitHub cache every {github_interval}s, reviews every {review_interval}s")
         # per source: the seconds between two fetches, how to fetch, and when each repo was fetched last
-        sources = [(fetch_interval, fetch_clone, {}), (github_interval, fetch_github, {})]
+        sources = [(fetch_interval, fetch_clone, {}), (github_interval, fetch_github, {}),
+                   (review_interval, fetch_reviews, {})]
         while True:
             for cfg in configs:
                 try:

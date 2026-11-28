@@ -16,24 +16,23 @@ from conftest import run_pipeline
 from fixtures.build_fixture import complete_config_dict
 
 THINKERS = (
-    "adr.retro", "answer.agent", "api.surface", "briefing.persona", "briefing.today", "classify.drift", "cohort.ai",
-    "detector.change", "detector.duplicates", "detector.rules", "detector.structure", "detector.untested",
-    "drift.changepoint", "drift.diff", "evidence.spans", "feed.ci", "feed.config", "feed.docs", "feed.git",
-    "feed.github", "feed.reviews", "feed.scan", "history.churn", "import.scan", "judge.finding", "link.change",
-    "metric.change", "metric.structure", "news.facts", "parse.treesitter", "rank.score", "relate.adr",
-    "resolve.imports", "signal.ai_marker", "test.map", "topic.cluster", "triage.change", "triage.finding",
-    "verdict.balance",
+    "adr.retro", "answer.agent", "api.surface", "briefing.persona", "briefing.today", "classify.drift",
+    "cohort.ai", "detector.change", "detector.duplicates", "detector.review", "detector.rules",
+    "detector.structure", "detector.untested", "drift.changepoint", "drift.diff", "evidence.spans", "feed.ci",
+    "feed.config", "feed.docs", "feed.git", "feed.github", "feed.pull_review", "feed.reviews", "feed.scan",
+    "history.churn", "import.scan", "judge.finding", "link.change", "metric.change", "metric.structure",
+    "news.facts", "parse.treesitter", "rank.score", "relate.adr", "resolve.imports", "review.depth",
+    "signal.ai_marker", "test.map", "topic.cluster", "triage.change", "triage.finding", "verdict.balance",
 )
 # every kind a thinker of the catalogue produces
 KINDS = (
     "adr", "adr.coverage", "adr.occasion", "adr.review", "answer", "api.spec", "api.surface", "briefing",
-    "briefing.today", "change", "change.ai_signal", "change.triage", "ci.run",
+    "briefing.today", "change", "change.ai_signal", "change.review", "change.triage", "ci.run",
     "code.dependency_graph", "code.span", "code.symbols", "code.test_map", "cohort.report", "deploy.event",
     "drift.changepoint", "drift.item", "drift.verdict", "finding.candidate", "finding.ranked", "finding.triage",
-    "git.commit", "github.issue", "github.pull_request", "history.churn", "history.cochange", "history.ownership",
-    "judgment", "metric.value", "module.map", "news.facts", "persona", "question", "repo.snapshot", "rule", "rule.check",
-    "scan.finding",
-    "topic", "verdict.balance",
+    "git.commit", "github.issue", "github.pull_request", "github.review", "history.churn", "history.cochange",
+    "history.ownership", "judgment", "metric.value", "module.map", "news.facts", "persona", "question",
+    "repo.snapshot", "rule", "rule.check", "scan.finding", "topic", "verdict.balance",
 )
 RELATIONS_BETWEEN_DECISIONS = ("supersedes", "patches", "relates_to")
 
@@ -49,7 +48,7 @@ def full(shop, tmp_path_factory):
 def test_the_catalogue_is_complete_and_has_no_cycle():
     found = discover()
     order = check_catalog(found, strict=True)  # strict: every kind a thinker needs has a writer
-    assert tuple(sorted(t.id for t in order)) == THINKERS and len(THINKERS) == 39
+    assert tuple(sorted(t.id for t in order)) == THINKERS and len(THINKERS) == 42
     assert tuple(sorted({kind for t in found for kind in t.produces})) == KINDS
     # question is the one kind a command writes too (checky ask). Every registered kind has a writer
     assert set(KINDS) == set(kinds.all_kinds())
