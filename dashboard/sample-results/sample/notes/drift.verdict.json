@@ -1,0 +1,43 @@
+{
+ "kind": "drift.verdict",
+ "notes": [
+  {
+   "confidence": 0.74,
+   "finding_key": null,
+   "frame": "pair:9b8c7d6e5f4a..4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_7fa0c4a9e5b4663b",
+   "kind": "drift.verdict",
+   "level": 3,
+   "locator": null,
+   "payload": {
+    "against_derived_adr": false,
+    "basis": [
+     "n_9330bedc967a425c"
+    ],
+    "confidence": 0.74,
+    "drift_item": "n_320e5d6960d5ddf7",
+    "model": "llm-large",
+    "verdict": "against_goal"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    },
+    {
+     "ref": "lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "The new use of lecture in exam goes against ADR 0004",
+   "thinker": "classify.drift",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  }
+ ]
+}

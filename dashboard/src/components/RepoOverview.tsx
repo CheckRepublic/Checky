@@ -25,8 +25,9 @@ function rankOf(note: Note): number {
 /**
  * Start page of a repo until the briefing exists: the facts of the manifest
  * and the highest notes on the board as entry points into the trace.
+ * With "embedded" it is a section below the briefing, without its own title, question and top notes.
  */
-export async function RepoOverview({ repo, persona }: { repo: string; persona: Persona }) {
+export async function RepoOverview({ repo, persona, embedded = false }: { repo: string; persona: Persona; embedded?: boolean }) {
   const manifest = await getManifest(repo);
   if (!manifest) {
     const known = (await listRepos()).find((entry) => entry.name === repo);
@@ -136,33 +137,37 @@ export async function RepoOverview({ repo, persona }: { repo: string; persona: P
 
   return (
     <div className="stack">
-      <PageHeader
-        eyebrow="Overview"
-        title={manifest.display_name}
-        meta={
-          <>
-            {manifest.github ? (
-              <a href={`https://github.com/${manifest.github}`} target="_blank" rel="noreferrer">
-                {manifest.github}
-              </a>
-            ) : null}
-            {manifest.default_ref ? <span>ref {manifest.default_ref}</span> : null}
-            {manifest.generated_at ? <span>exported {formatDateTime(manifest.generated_at)}</span> : null}
-          </>
-        }
-      />
+      {embedded ? null : (
+        <>
+          <PageHeader
+            eyebrow="Overview"
+            title={manifest.display_name}
+            meta={
+              <>
+                {manifest.github ? (
+                  <a href={`https://github.com/${manifest.github}`} target="_blank" rel="noreferrer">
+                    {manifest.github}
+                  </a>
+                ) : null}
+                {manifest.default_ref ? <span>ref {manifest.default_ref}</span> : null}
+                {manifest.generated_at ? <span>exported {formatDateTime(manifest.generated_at)}</span> : null}
+              </>
+            }
+          />
 
-      <section className={styles.ask} aria-label="Question of the persona">
-        <p className={styles.question}>
-          <span className="eyebrow">{role.label} asks</span>
-          {role.question}
-        </p>
-        {pointed ? (
-          <MascotCallout repo={repo} note={pointed} mood={firstFinding ? "attentive" : "calm"} />
-        ) : (
-          <MascotCallout mood="calm" text="The board holds no finding or insight yet. The facts of the export are below." />
-        )}
-      </section>
+          <section className={styles.ask} aria-label="Question of the persona">
+            <p className={styles.question}>
+              <span className="eyebrow">{role.label} asks</span>
+              {role.question}
+            </p>
+            {pointed ? (
+              <MascotCallout repo={repo} note={pointed} mood={firstFinding ? "attentive" : "calm"} />
+            ) : (
+              <MascotCallout mood="calm" text="The board holds no finding or insight yet. The facts of the export are below." />
+            )}
+          </section>
+        </>
+      )}
 
       <Tiles
         items={[
@@ -196,17 +201,19 @@ export async function RepoOverview({ repo, persona }: { repo: string; persona: P
           ) : null}
         </Panel>
 
-        <Panel title="Top of the board" tag="highest levels first, each note opens its trace">
-          {top.length === 0 ? (
-            <p className="muted">No note on E2 or above yet.</p>
-          ) : (
-            <div className={styles.cards}>
-              {top.map((note) => (
-                <NoteCard key={note.id} repo={repo} note={note} thinkerType={types[note.thinker]} />
-              ))}
-            </div>
-          )}
-        </Panel>
+        {embedded ? null : (
+          <Panel title="Top of the board" tag="highest levels first, each note opens its trace">
+            {top.length === 0 ? (
+              <p className="muted">No note on E2 or above yet.</p>
+            ) : (
+              <div className={styles.cards}>
+                {top.map((note) => (
+                  <NoteCard key={note.id} repo={repo} note={note} thinkerType={types[note.thinker]} />
+                ))}
+              </div>
+            )}
+          </Panel>
+        )}
 
         {Object.keys(manifest.resolution).length > 0 ? (
           <Panel title="Resolution" tag="as written in the manifest">

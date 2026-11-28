@@ -1,0 +1,121 @@
+.figure {
+  margin: 0;
+  min-width: 0;
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  max-width: 760px;
+  height: auto;
+  margin: 0 auto;
+}
+
+.line {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.plain .line {
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+
+.plain .head {
+  fill: var(--line);
+}
+
+.hot .line {
+  stroke: var(--det);
+  stroke-width: 2.5;
+}
+
+.hot .head,
+.hot .weight {
+  fill: var(--det);
+}
+
+.hotCycle .line {
+  stroke: var(--out);
+  stroke-width: 2.5;
+}
+
+.hotCycle .head,
+.hotCycle .weight {
+  fill: var(--out);
+}
+
+.weight {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--panel);
+  stroke-width: 4px;
+}
+
+.node rect {
+  fill: var(--panel-2);
+  stroke: var(--faint);
+  stroke-width: 1.5;
+}
+
+.node text {
+  fill: var(--fg);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.cycle rect {
+  fill: var(--out-bg);
+  stroke: var(--out);
+  stroke-width: 2.5;
+}
+
+.unknown rect {
+  stroke-dasharray: 4 3;
+}
+
+.svg a:hover rect,
+.svg a:focus-visible rect {
+  stroke: var(--det);
+}
+
+.svg a:focus-visible {
+  outline: none;
+}
+
+.caption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 18px;
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.caption span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.caption i {
+  display: inline-block;
+  width: 20px;
+  height: 0;
+}
+
+.keyHot {
+  border-top: 2.5px solid var(--det);
+}
+
+.keyCycle {
+  border-top: 2.5px solid var(--out);
+}
+
+.keyPlain {
+  border-top: 1.5px solid var(--line);
+}

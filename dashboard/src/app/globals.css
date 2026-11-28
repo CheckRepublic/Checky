@@ -4,6 +4,8 @@
     --det  blue          deterministic thinker
     --llm  amber         LLM thinker
     --dm   grey, dashed  decision model
+  A second scale says how urgent a place is: --out red, --warn orange, --core green.
+  Orange is not amber, so a warning is never read as "written by an LLM".
   Pages and components use these variables and add no colours of their own.
 */
 :root {
@@ -27,6 +29,8 @@
   --bonus-bg: #ede9fe;
   --out: #be123c;
   --out-bg: #ffe4e6;
+  --warn: #c2410c;
+  --warn-bg: #ffedd5;
   --code-bg: #0f172a;
   --code-fg: #e2e8f0;
   --code-faint: #64748b;
@@ -59,6 +63,8 @@
     --bonus-bg: #261c4a;
     --out: #fb7185;
     --out-bg: #3f1420;
+    --warn: #fb923c;
+    --warn-bg: #3b1d0b;
     --code-bg: #060b16;
     --code-fg: #e2e8f0;
     --code-faint: #5b6b85;

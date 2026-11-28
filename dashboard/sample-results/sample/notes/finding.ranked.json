@@ -1,48 +1,663 @@
 {
-  "kind": "finding.ranked",
-  "notes": [
+ "kind": "finding.ranked",
+ "notes": [
+  {
+   "confidence": 0.97,
+   "finding_key": "hub:course",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_0ab1a2228bbfbd56",
+   "kind": "finding.ranked",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "detector": "hub",
+    "factors": {
+     "activity": 0.77,
+     "confidence": 0.97,
+     "reach": 0.86,
+     "severity": 0.5
+    },
+    "finding": "n_190100dbc21474a0",
+    "finding_key": "hub:course",
+    "missing": [],
+    "rank": 8,
+    "score": 0.3212,
+    "title": "course is a hub"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
     {
-      "id": "n_60718293a4b5c6d7",
-      "kind": "finding.ranked",
-      "schema_version": 1,
-      "level": 2,
-      "summary": "Rank 1 of 12: cycle between lecture and exam, score 0.71",
-      "subject": [
-        {
-          "type": "module",
-          "ref": "lecture"
-        },
-        {
-          "type": "module",
-          "ref": "exam"
-        }
-      ],
-      "time_model": "state",
-      "valid_from": "2026-11-20T16:42:10Z",
-      "valid_to": null,
-      "recorded_at": "2026-11-28T01:10:00Z",
-      "status": "active",
-      "confidence": 0.96,
-      "payload": {
-        "finding": "n_5f60718293a4b5c6",
-        "finding_key": "cycle.module:exam+lecture",
-        "detector": "cycle.module",
-        "title": "Cycle between lecture and exam",
-        "rank": 1,
-        "score": 0.71,
-        "factors": {
-          "severity": 0.9,
-          "reach": 0.93,
-          "activity": 0.88,
-          "confidence": 0.96
-        },
-        "missing": []
-      },
-      "locator": null,
-      "frame": "snap:4f2a9c1e7b3d",
-      "finding_key": "cycle.module:exam+lecture",
-      "thinker": "rank.findings",
-      "has_attachment": false
+     "ref": "course",
+     "type": "module"
     }
-  ]
+   ],
+   "summary": "Rank 8 of 12: course is a hub, score 0.32",
+   "thinker": "rank.findings",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.97,
+   "finding_key": "unstable_dependency:exam|lecture",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_0b41531ff6fe8f04",
+   "kind": "finding.ranked",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "detector": "unstable_dependency",
+    "factors": {
+     "activity": 0.6,
+     "confidence": 0.97,
+     "reach": 0.86,
+     "severity": 0.5
+    },
+    "finding": "n_0f98b68fd6bebe1b",
+    "finding_key": "unstable_dependency:exam|lecture",
+    "missing": [],
+    "rank": 9,
+    "score": 0.2503,
+    "title": "exam depends on lecture, which is less stable"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    },
+    {
+     "ref": "lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "Rank 9 of 12: exam depends on lecture, which is less stable, score 0.25",
+   "thinker": "rank.findings",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.5,
+   "finding_key": "scanner:sample",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_0d064df9beefaff9",
+   "kind": "finding.ranked",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "detector": "scanner",
+    "factors": {
+     "activity": 0.5,
+     "confidence": 0.5,
+     "reach": 0.5,
+     "severity": 0.5
+    },
+    "finding": "n_7716ef327ec27b92",
+    "finding_key": "scanner:sample",
+    "missing": [
+     "reach",
+     "activity",
+     "confidence"
+    ],
+    "rank": 12,
+    "score": 0.0625,
+    "title": "No scanner result for this snapshot"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Rank 12 of 12: No scanner result for this snapshot, score 0.06",
+   "thinker": "rank.findings",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": "oversized_component:exam",
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_299c5174ebe6e458",
+   "kind": "finding.ranked",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "detector": "oversized_component",
+    "factors": {
+     "activity": 0.72,
+     "confidence": 1,
+     "reach": 0.9,
+     "severity": 0.4
+    },
+    "finding": "n_1ce28aa090353024",
+    "finding_key": "oversized_component:exam",
+    "missing": [],
+    "rank": 3,
+    "score": 0.2592,
+    "title": "exam is much larger than the other modules"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Rank 3 of 4: exam is much larger than the other modules, score 0.26",
+   "thinker": "rank.findings",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": "hotspot:src/main/java/demo/exam/ExamService.java",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_609db02d44d97371",
+   "kind": "finding.ranked",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "detector": "hotspot",
+    "factors": {
+     "activity": 0.99,
+     "confidence": 1,
+     "reach": 0.97,
+     "severity": 0.7
+    },
+    "finding": "n_b72131f4e91e935e",
+    "finding_key": "hotspot:src/main/java/demo/exam/ExamService.java",
+    "missing": [],
+    "rank": 2,
+    "score": 0.6722,
+    "title": "Hotspot ExamService.java"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Rank 2 of 12: Hotspot ExamService.java, score 0.67",
+   "thinker": "rank.findings",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": "knowledge_island:src/main/java/demo/exam/ExamService.java",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_7ac902d10dfe8020",
+   "kind": "finding.ranked",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "detector": "knowledge_island",
+    "factors": {
+     "activity": 0.99,
+     "confidence": 1,
+     "reach": 0.97,
+     "severity": 0.4
+    },
+    "finding": "n_e2c9175831853d00",
+    "finding_key": "knowledge_island:src/main/java/demo/exam/ExamService.java",
+    "missing": [],
+    "rank": 6,
+    "score": 0.3841,
+    "title": "ExamService.java is changed by one person"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Rank 6 of 12: ExamService.java is changed by one person, score 0.38",
+   "thinker": "rank.findings",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.93,
+   "finding_key": "cycle.module:exam|lecture",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_8b2d7df8ba3f538e",
+   "kind": "finding.ranked",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "detector": "cycle.module",
+    "factors": {
+     "activity": 0.88,
+     "confidence": 0.93,
+     "reach": 0.93,
+     "severity": 0.9
+    },
+    "finding": "n_2568af8ac139d25d",
+    "finding_key": "cycle.module:exam|lecture",
+    "missing": [],
+    "rank": 1,
+    "score": 0.685,
+    "title": "Cycle between lecture and exam"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "lecture",
+     "type": "module"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Rank 1 of 12: Cycle between lecture and exam, score 0.69",
+   "thinker": "rank.findings",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": "rule_violation:admin|exam",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_a50e9087f9fa47ee",
+   "kind": "finding.ranked",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "detector": "rule_violation",
+    "factors": {
+     "activity": 0.83,
+     "confidence": 1,
+     "reach": 0.71,
+     "severity": 1
+    },
+    "finding": "n_144bf795aa373a9a",
+    "finding_key": "rule_violation:admin|exam",
+    "missing": [],
+    "rank": 3,
+    "score": 0.5893,
+    "title": "admin depends on exam against the rule admin-not-on-exam"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "admin",
+     "type": "module"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Rank 3 of 12: admin depends on exam against the rule admin-not-on-exam, score 0.59",
+   "thinker": "rank.findings",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.5,
+   "finding_key": "scanner:sample",
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_ad25ecdfe780a9b2",
+   "kind": "finding.ranked",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "detector": "scanner",
+    "factors": {
+     "activity": 0.5,
+     "confidence": 0.5,
+     "reach": 0.5,
+     "severity": 0.5
+    },
+    "finding": "n_08841c953ec164b7",
+    "finding_key": "scanner:sample",
+    "missing": [
+     "reach",
+     "activity",
+     "confidence"
+    ],
+    "rank": 4,
+    "score": 0.0625,
+    "title": "No scanner result for this snapshot"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Rank 4 of 4: No scanner result for this snapshot, score 0.06",
+   "thinker": "rank.findings",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": "hotspot:src/main/java/demo/course/CourseResource.java",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_b032afb357d993dc",
+   "kind": "finding.ranked",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "detector": "hotspot",
+    "factors": {
+     "activity": 0.98,
+     "confidence": 1,
+     "reach": 0.64,
+     "severity": 0.7
+    },
+    "finding": "n_1577f9b54b22ce6f",
+    "finding_key": "hotspot:src/main/java/demo/course/CourseResource.java",
+    "missing": [],
+    "rank": 5,
+    "score": 0.439,
+    "title": "Hotspot CourseResource.java"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "course",
+     "type": "module"
+    }
+   ],
+   "summary": "Rank 5 of 12: Hotspot CourseResource.java, score 0.44",
+   "thinker": "rank.findings",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": "new_usage:client-exam|client-lecture",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_c4a3aa03203b3a65",
+   "kind": "finding.ranked",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "detector": "new_usage",
+    "factors": {
+     "activity": 0.5,
+     "confidence": 1,
+     "reach": 0.48,
+     "severity": 0.5
+    },
+    "finding": "n_6e1c23190f1684b7",
+    "finding_key": "new_usage:client-exam|client-lecture",
+    "missing": [
+     "activity"
+    ],
+    "rank": 10,
+    "score": 0.12,
+    "title": "client-exam uses client-lecture for the first time"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-exam",
+     "type": "module"
+    },
+    {
+     "ref": "client-lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "Rank 10 of 12: client-exam uses client-lecture for the first time, score 0.12",
+   "thinker": "rank.findings",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.98,
+   "finding_key": "hub:course",
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_dde10cea2332ea61",
+   "kind": "finding.ranked",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "detector": "hub",
+    "factors": {
+     "activity": 0.8,
+     "confidence": 0.98,
+     "reach": 0.84,
+     "severity": 0.5
+    },
+    "finding": "n_e770e0d1cdfdee41",
+    "finding_key": "hub:course",
+    "missing": [],
+    "rank": 2,
+    "score": 0.3293,
+    "title": "course is a hub"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "course",
+     "type": "module"
+    }
+   ],
+   "summary": "Rank 2 of 4: course is a hub, score 0.33",
+   "thinker": "rank.findings",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": "duplicates:src/main/java/demo/exam/ExamExportService.java|src/main/java/demo/lecture/LectureExportService.java",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_e1f8210e7400e43a",
+   "kind": "finding.ranked",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "detector": "duplicates",
+    "factors": {
+     "activity": 0.52,
+     "confidence": 1,
+     "reach": 0.41,
+     "severity": 0.4
+    },
+    "finding": "n_0de60346907caf08",
+    "finding_key": "duplicates:src/main/java/demo/exam/ExamExportService.java|src/main/java/demo/lecture/LectureExportService.java",
+    "missing": [],
+    "rank": 11,
+    "score": 0.0853,
+    "title": "Same block in LectureExportService.java and ExamExportService.java"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "lecture",
+     "type": "module"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Rank 11 of 12: Same block in LectureExportService.java and ExamExportService.java, score 0.09",
+   "thinker": "rank.findings",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": "hotspot:src/main/java/demo/course/CourseResource.java",
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_e289f01f1b09e0a4",
+   "kind": "finding.ranked",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "detector": "hotspot",
+    "factors": {
+     "activity": 0.99,
+     "confidence": 1,
+     "reach": 0.66,
+     "severity": 0.7
+    },
+    "finding": "n_80f37119651751f1",
+    "finding_key": "hotspot:src/main/java/demo/course/CourseResource.java",
+    "missing": [],
+    "rank": 1,
+    "score": 0.4574,
+    "title": "Hotspot CourseResource.java"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "course",
+     "type": "module"
+    }
+   ],
+   "summary": "Rank 1 of 4: Hotspot CourseResource.java, score 0.46",
+   "thinker": "rank.findings",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": "oversized_component:exam",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_e4e217d50d67cd47",
+   "kind": "finding.ranked",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "detector": "oversized_component",
+    "factors": {
+     "activity": 0.91,
+     "confidence": 1,
+     "reach": 0.93,
+     "severity": 0.4
+    },
+    "finding": "n_d9893dc592270232",
+    "finding_key": "oversized_component:exam",
+    "missing": [],
+    "rank": 7,
+    "score": 0.3385,
+    "title": "exam is much larger than the other modules"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Rank 7 of 12: exam is much larger than the other modules, score 0.34",
+   "thinker": "rank.findings",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 0.86,
+   "finding_key": "hidden_coupling:src/main/java/demo/exam/ExamService.java|src/main/webapp/app/exam/exam.service.ts",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_f933abaee2868f71",
+   "kind": "finding.ranked",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "detector": "hidden_coupling",
+    "factors": {
+     "activity": 0.95,
+     "confidence": 0.86,
+     "reach": 0.9,
+     "severity": 0.6
+    },
+    "finding": "n_cea478849ed61548",
+    "finding_key": "hidden_coupling:src/main/java/demo/exam/ExamService.java|src/main/webapp/app/exam/exam.service.ts",
+    "missing": [],
+    "rank": 4,
+    "score": 0.4412,
+    "title": "ExamService.java and exam.service.ts change together"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    },
+    {
+     "ref": "client-exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Rank 4 of 12: ExamService.java and exam.service.ts change together, score 0.44",
+   "thinker": "rank.findings",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  }
+ ]
 }

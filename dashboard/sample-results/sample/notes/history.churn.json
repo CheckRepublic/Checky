@@ -1,38 +1,71 @@
 {
-  "kind": "history.churn",
-  "notes": [
+ "kind": "history.churn",
+ "notes": [
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": true,
+   "id": "n_c8118060f8355613",
+   "kind": "history.churn",
+   "level": 1,
+   "locator": null,
+   "omitted_sources": {
+    "git.commit": 4811
+   },
+   "payload": {
+    "commits": 4812,
+    "files": 278,
+    "window_from": "2025-03-01",
+    "window_to": "2026-11-20"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
     {
-      "id": "n_4e5f60718293a4b5",
-      "kind": "history.churn",
-      "schema_version": 1,
-      "level": 1,
-      "summary": "Churn from 2025-03-01 to 2026-11-20: 4,812 commits changed 198 files",
-      "subject": [
-        {
-          "type": "repo",
-          "ref": "sample"
-        }
-      ],
-      "time_model": "state",
-      "valid_from": "2026-11-20T16:42:10Z",
-      "valid_to": null,
-      "recorded_at": "2026-11-28T01:10:00Z",
-      "status": "active",
-      "confidence": 1.0,
-      "payload": {
-        "window_from": "2025-03-01",
-        "window_to": "2026-11-20",
-        "commits": 4812,
-        "files": 198
-      },
-      "locator": null,
-      "frame": "snap:4f2a9c1e7b3d",
-      "finding_key": null,
-      "thinker": "model.history",
-      "has_attachment": true,
-      "omitted_sources": {
-        "git.commit": 4811
-      }
+     "ref": "sample",
+     "type": "repo"
     }
-  ]
+   ],
+   "summary": "Churn from 2025-03-01 to 2026-11-20: 4,812 commits changed 278 files",
+   "thinker": "model.history",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": true,
+   "id": "n_d498da0535f4fb01",
+   "kind": "history.churn",
+   "level": 1,
+   "locator": null,
+   "omitted_sources": {
+    "git.commit": 3105
+   },
+   "payload": {
+    "commits": 3105,
+    "files": 199,
+    "window_from": "2023-09-01",
+    "window_to": "2025-03-01"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Churn from 2023-09-01 to 2025-03-01: 3,105 commits changed 199 files",
+   "thinker": "model.history",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  }
+ ]
 }

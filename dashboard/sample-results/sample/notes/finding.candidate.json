@@ -1,66 +1,882 @@
 {
-  "kind": "finding.candidate",
-  "notes": [
+ "kind": "finding.candidate",
+ "notes": [
+  {
+   "confidence": 1,
+   "finding_key": "scanner:sample",
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_08841c953ec164b7",
+   "kind": "finding.candidate",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "analysis_status": "not_analysed",
+    "category": "security",
+    "details": {
+     "reason": "no SARIF file in the configuration"
+    },
+    "detector": "scanner",
+    "files": [],
+    "graph_selectors": [],
+    "locations": [],
+    "measures": {},
+    "modules": [],
+    "title": "No scanner result for this snapshot"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
     {
-      "id": "n_5f60718293a4b5c6",
-      "kind": "finding.candidate",
-      "schema_version": 1,
-      "level": 2,
-      "summary": "Cycle between the modules lecture and exam over 14 references",
-      "subject": [
-        {
-          "type": "module",
-          "ref": "lecture"
-        },
-        {
-          "type": "module",
-          "ref": "exam"
-        }
-      ],
-      "time_model": "state",
-      "valid_from": "2026-11-20T16:42:10Z",
-      "valid_to": null,
-      "recorded_at": "2026-11-28T01:10:00Z",
-      "status": "active",
-      "confidence": 1.0,
-      "payload": {
-        "detector": "cycle.module",
-        "category": "architecture",
-        "title": "Cycle between lecture and exam",
-        "measures": {
-          "references": 14,
-          "modules": 2,
-          "weakest_edge": "exam->lecture",
-          "weakest_edge_references": 3
-        },
-        "locations": [
-          {
-            "path": "src/main/java/demo/lecture/LectureService.java",
-            "start": 1,
-            "end": 14,
-            "role": "import that closes the cycle"
-          }
-        ],
-        "graph_selectors": [
-          "lecture->exam",
-          "exam->lecture"
-        ],
-        "modules": [
-          "lecture",
-          "exam"
-        ],
-        "files": [
-          "src/main/java/demo/lecture/LectureService.java",
-          "src/main/java/demo/exam/ExamService.java"
-        ],
-        "analysis_status": "analysed",
-        "details": {}
-      },
-      "locator": null,
-      "frame": "snap:4f2a9c1e7b3d",
-      "finding_key": "cycle.module:exam+lecture",
-      "thinker": "detector.structure",
-      "has_attachment": false
+     "ref": "sample",
+     "type": "repo"
     }
-  ]
+   ],
+   "summary": "Security was not analysed: no scanner result (SARIF) was given for this snapshot",
+   "thinker": "detector.scanner",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": "duplicates:src/main/java/demo/exam/ExamExportService.java|src/main/java/demo/lecture/LectureExportService.java",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_0de60346907caf08",
+   "kind": "finding.candidate",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "analysis_status": "analysed",
+    "category": "change_risk",
+    "details": {},
+    "detector": "duplicates",
+    "files": [
+     "src/main/java/demo/lecture/LectureExportService.java",
+     "src/main/java/demo/exam/ExamExportService.java"
+    ],
+    "graph_selectors": [],
+    "locations": [
+     {
+      "end": 49,
+      "path": "src/main/java/demo/lecture/LectureExportService.java",
+      "role": "first copy",
+      "start": 40
+     },
+     {
+      "end": 70,
+      "path": "src/main/java/demo/exam/ExamExportService.java",
+      "role": "second copy",
+      "start": 61
+     }
+    ],
+    "measures": {
+     "copies": 2,
+     "lines": 10,
+     "tokens": 184
+    },
+    "modules": [
+     "lecture",
+     "exam"
+    ],
+    "title": "Same block in LectureExportService.java and ExamExportService.java"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "lecture",
+     "type": "module"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "10 lines with 184 tokens appear in LectureExportService.java and in ExamExportService.java",
+   "thinker": "detector.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": "unstable_dependency:exam|lecture",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_0f98b68fd6bebe1b",
+   "kind": "finding.candidate",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "analysis_status": "analysed",
+    "category": "architecture",
+    "details": {},
+    "detector": "unstable_dependency",
+    "files": [
+     "src/main/java/demo/exam/ExamService.java"
+    ],
+    "graph_selectors": [
+     "exam->lecture"
+    ],
+    "locations": [
+     {
+      "end": 12,
+      "path": "src/main/java/demo/exam/ExamService.java",
+      "role": "import on the weakest edge of the cycle",
+      "start": 1
+     }
+    ],
+    "measures": {
+     "instability": 0.71,
+     "instability_of_dependency": 0.8,
+     "references": 3,
+     "unstable_share": 0.2
+    },
+    "modules": [
+     "exam",
+     "lecture"
+    ],
+    "title": "exam depends on lecture, which is less stable"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    },
+    {
+     "ref": "lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "The module exam (instability 0.71) depends on lecture (instability 0.8)",
+   "thinker": "detector.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": "rule_violation:admin|exam",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_144bf795aa373a9a",
+   "kind": "finding.candidate",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "analysis_status": "analysed",
+    "category": "architecture",
+    "details": {},
+    "detector": "rule_violation",
+    "files": [
+     "src/main/java/demo/admin/AdminExamResource.java"
+    ],
+    "graph_selectors": [
+     "admin->exam"
+    ],
+    "locations": [
+     {
+      "end": 12,
+      "path": "src/main/java/demo/admin/AdminExamResource.java",
+      "role": "import that breaks the rule",
+      "start": 1
+     }
+    ],
+    "measures": {
+     "files": 1,
+     "references": 4,
+     "rule": "admin-not-on-exam"
+    },
+    "modules": [
+     "admin",
+     "exam"
+    ],
+    "title": "admin depends on exam against the rule admin-not-on-exam"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "admin",
+     "type": "module"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "The module admin uses exam at 4 places although the rule admin-not-on-exam forbids it",
+   "thinker": "detector.rules",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": "hotspot:src/main/java/demo/course/CourseResource.java",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_1577f9b54b22ce6f",
+   "kind": "finding.candidate",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "analysis_status": "analysed",
+    "category": "change_risk",
+    "details": {
+     "top_functions": [
+      {
+       "complexity": 24,
+       "end": 103,
+       "name": "update",
+       "start": 88
+      }
+     ]
+    },
+    "detector": "hotspot",
+    "files": [
+     "src/main/java/demo/course/CourseResource.java"
+    ],
+    "graph_selectors": [],
+    "locations": [
+     {
+      "end": 103,
+      "path": "src/main/java/demo/course/CourseResource.java",
+      "role": "most complex function, complexity 24",
+      "start": 88
+     }
+    ],
+    "measures": {
+     "churn_percentile": 0.98,
+     "commits_12m": 58,
+     "complexity": 139,
+     "complexity_percentile": 0.98,
+     "hotspot": 0.96,
+     "loc": 902
+    },
+    "modules": [
+     "course"
+    ],
+    "title": "Hotspot CourseResource.java"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "course",
+     "type": "module"
+    }
+   ],
+   "summary": "CourseResource.java changed in 58 commits in twelve months and has a complexity of 139",
+   "thinker": "detector.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": "hub:course",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_190100dbc21474a0",
+   "kind": "finding.candidate",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "analysis_status": "analysed",
+    "category": "architecture",
+    "details": {},
+    "detector": "hub",
+    "files": [],
+    "graph_selectors": [
+     "lecture->course",
+     "exam->course",
+     "assessment->course",
+     "admin->course",
+     "course->core",
+     "course->account"
+    ],
+    "locations": [],
+    "measures": {
+     "fan_in": 4,
+     "fan_out": 2,
+     "neighbours": [
+      "account",
+      "admin",
+      "assessment",
+      "core",
+      "exam",
+      "lecture"
+     ]
+    },
+    "modules": [
+     "course"
+    ],
+    "title": "course is a hub"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "course",
+     "type": "module"
+    }
+   ],
+   "summary": "The module course is used by 4 modules and uses 2 modules itself",
+   "thinker": "detector.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": "oversized_component:exam",
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_1ce28aa090353024",
+   "kind": "finding.candidate",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "analysis_status": "analysed",
+    "category": "architecture",
+    "details": {},
+    "detector": "oversized_component",
+    "files": [],
+    "graph_selectors": [],
+    "locations": [],
+    "measures": {
+     "files": 32,
+     "percentile": 1
+    },
+    "modules": [
+     "exam"
+    ],
+    "title": "exam is much larger than the other modules"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "The module exam has more lines than any other module",
+   "thinker": "detector.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": "cycle.module:exam|lecture",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_2568af8ac139d25d",
+   "kind": "finding.candidate",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "analysis_status": "analysed",
+    "category": "architecture",
+    "details": {},
+    "detector": "cycle.module",
+    "files": [
+     "src/main/java/demo/lecture/LectureService.java",
+     "src/main/java/demo/exam/ExamService.java",
+     "src/main/java/demo/exam/ExamScheduler.java",
+     "src/main/java/demo/exam/ExamExportService.java"
+    ],
+    "graph_selectors": [
+     "lecture->exam",
+     "exam->lecture"
+    ],
+    "locations": [
+     {
+      "end": 14,
+      "path": "src/main/java/demo/lecture/LectureService.java",
+      "role": "import that closes the cycle",
+      "start": 1
+     },
+     {
+      "end": 12,
+      "path": "src/main/java/demo/exam/ExamService.java",
+      "role": "import on the weakest edge of the cycle",
+      "start": 1
+     },
+     {
+      "end": 55,
+      "path": "src/main/java/demo/exam/ExamService.java",
+      "role": "call that reads the lecture title",
+      "start": 52
+     }
+    ],
+    "measures": {
+     "modules": 2,
+     "references": 14,
+     "weakest_edge": "exam->lecture",
+     "weakest_edge_references": 3
+    },
+    "modules": [
+     "lecture",
+     "exam"
+    ],
+    "title": "Cycle between lecture and exam"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "lecture",
+     "type": "module"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Cycle between the modules lecture and exam over 14 references",
+   "thinker": "detector.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": "new_usage:client-exam|client-lecture",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_6e1c23190f1684b7",
+   "kind": "finding.candidate",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "analysis_status": "analysed",
+    "category": "architecture",
+    "details": {},
+    "detector": "new_usage",
+    "files": [
+     "src/main/webapp/app/exam/exam-detail.component.ts"
+    ],
+    "graph_selectors": [
+     "client-exam->client-lecture"
+    ],
+    "locations": [
+     {
+      "end": 9,
+      "path": "src/main/webapp/app/exam/exam-detail.component.ts",
+      "role": "first import of client-lecture",
+      "start": 1
+     }
+    ],
+    "measures": {
+     "weight_after": 7,
+     "weight_before": 0
+    },
+    "modules": [
+     "client-exam",
+     "client-lecture"
+    ],
+    "title": "client-exam uses client-lecture for the first time"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-exam",
+     "type": "module"
+    },
+    {
+     "ref": "client-lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "The module client-exam uses client-lecture at 7 places. At t0 there was no such reference",
+   "thinker": "detector.usage",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": "scanner:sample",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_7716ef327ec27b92",
+   "kind": "finding.candidate",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "analysis_status": "not_analysed",
+    "category": "security",
+    "details": {
+     "reason": "no SARIF file in the configuration"
+    },
+    "detector": "scanner",
+    "files": [],
+    "graph_selectors": [],
+    "locations": [],
+    "measures": {},
+    "modules": [],
+    "title": "No scanner result for this snapshot"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Security was not analysed: no scanner result (SARIF) was given for this snapshot",
+   "thinker": "detector.scanner",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": "hotspot:src/main/java/demo/course/CourseResource.java",
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_80f37119651751f1",
+   "kind": "finding.candidate",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "analysis_status": "analysed",
+    "category": "change_risk",
+    "details": {},
+    "detector": "hotspot",
+    "files": [
+     "src/main/java/demo/course/CourseResource.java"
+    ],
+    "graph_selectors": [],
+    "locations": [
+     {
+      "end": 96,
+      "path": "src/main/java/demo/course/CourseResource.java",
+      "role": "most complex function, complexity 22",
+      "start": 81
+     }
+    ],
+    "measures": {
+     "churn_percentile": 0.99,
+     "commits_12m": 63,
+     "complexity": 128,
+     "complexity_percentile": 0.99,
+     "hotspot": 0.98,
+     "loc": 811
+    },
+    "modules": [
+     "course"
+    ],
+    "title": "Hotspot CourseResource.java"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "course",
+     "type": "module"
+    }
+   ],
+   "summary": "CourseResource.java changed in 63 commits in twelve months and has a complexity of 128",
+   "thinker": "detector.change",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": "hotspot:src/main/java/demo/exam/ExamService.java",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_b72131f4e91e935e",
+   "kind": "finding.candidate",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "analysis_status": "analysed",
+    "category": "change_risk",
+    "details": {
+     "top_functions": [
+      {
+       "complexity": 31,
+       "end": 137,
+       "name": "gradeSubmission",
+       "start": 118
+      },
+      {
+       "complexity": 22,
+       "end": 251,
+       "name": "schedule",
+       "start": 204
+      }
+     ]
+    },
+    "detector": "hotspot",
+    "files": [
+     "src/main/java/demo/exam/ExamService.java"
+    ],
+    "graph_selectors": [],
+    "locations": [
+     {
+      "end": 137,
+      "path": "src/main/java/demo/exam/ExamService.java",
+      "role": "most complex function, complexity 31",
+      "start": 118
+     }
+    ],
+    "measures": {
+     "churn_percentile": 0.99,
+     "commits_12m": 86,
+     "complexity": 214,
+     "complexity_percentile": 1,
+     "hotspot": 0.99,
+     "loc": 1284
+    },
+    "modules": [
+     "exam"
+    ],
+    "title": "Hotspot ExamService.java"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "ExamService.java changed in 86 commits in twelve months and has a complexity of 214",
+   "thinker": "detector.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": "hidden_coupling:src/main/java/demo/exam/ExamService.java|src/main/webapp/app/exam/exam.service.ts",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_cea478849ed61548",
+   "kind": "finding.candidate",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "analysis_status": "analysed",
+    "category": "change_risk",
+    "details": {},
+    "detector": "hidden_coupling",
+    "files": [
+     "src/main/java/demo/exam/ExamService.java",
+     "src/main/webapp/app/exam/exam.service.ts"
+    ],
+    "graph_selectors": [],
+    "locations": [
+     {
+      "end": 67,
+      "path": "src/main/java/demo/exam/ExamService.java",
+      "role": "server side of the shared changes",
+      "start": 64
+     },
+     {
+      "end": 13,
+      "path": "src/main/webapp/app/exam/exam.service.ts",
+      "role": "client side of the shared changes",
+      "start": 1
+     }
+    ],
+    "measures": {
+     "share": 0.62,
+     "shared_commits": 23,
+     "static_edge": false
+    },
+    "modules": [
+     "exam",
+     "client-exam"
+    ],
+    "title": "ExamService.java and exam.service.ts change together"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    },
+    {
+     "ref": "client-exam",
+     "type": "module"
+    }
+   ],
+   "summary": "ExamService.java and exam.service.ts changed together in 23 commits and have no static reference",
+   "thinker": "detector.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": "oversized_component:exam",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_d9893dc592270232",
+   "kind": "finding.candidate",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "analysis_status": "analysed",
+    "category": "architecture",
+    "details": {},
+    "detector": "oversized_component",
+    "files": [],
+    "graph_selectors": [],
+    "locations": [],
+    "measures": {
+     "files": 41,
+     "loc": 11039,
+     "median_loc": 4630,
+     "percentile": 1
+    },
+    "modules": [
+     "exam"
+    ],
+    "title": "exam is much larger than the other modules"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "The module exam has 11,039 lines, more than any other module",
+   "thinker": "detector.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": "knowledge_island:src/main/java/demo/exam/ExamService.java",
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_e2c9175831853d00",
+   "kind": "finding.candidate",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "analysis_status": "analysed",
+    "category": "change_risk",
+    "details": {},
+    "detector": "knowledge_island",
+    "files": [
+     "src/main/java/demo/exam/ExamService.java"
+    ],
+    "graph_selectors": [],
+    "locations": [],
+    "measures": {
+     "authors": 3,
+     "commits_12m": 86,
+     "top_share": 0.91
+    },
+    "modules": [
+     "exam"
+    ],
+    "title": "ExamService.java is changed by one person"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "91% of the changes to ExamService.java in twelve months come from one author",
+   "thinker": "detector.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": "hub:course",
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_e770e0d1cdfdee41",
+   "kind": "finding.candidate",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "analysis_status": "analysed",
+    "category": "architecture",
+    "details": {},
+    "detector": "hub",
+    "files": [],
+    "graph_selectors": [
+     "lecture->course",
+     "exam->course",
+     "assessment->course",
+     "admin->course",
+     "course->core",
+     "course->account"
+    ],
+    "locations": [],
+    "measures": {
+     "fan_in": 4,
+     "fan_out": 2,
+     "neighbours": [
+      "account",
+      "admin",
+      "assessment",
+      "core",
+      "exam",
+      "lecture"
+     ]
+    },
+    "modules": [
+     "course"
+    ],
+    "title": "course is a hub"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "course",
+     "type": "module"
+    }
+   ],
+   "summary": "The module course is used by 4 modules and uses 2 modules itself",
+   "thinker": "detector.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  }
+ ]
 }

@@ -1,0 +1,228 @@
+{
+ "kind": "drift.item",
+ "notes": [
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:9b8c7d6e5f4a..4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_320e5d6960d5ddf7",
+   "kind": "drift.item",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "changes": [],
+    "direction": "neutral",
+    "from_commit": "9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c",
+    "graph_selectors": [
+     "exam->lecture"
+    ],
+    "locations": [
+     {
+      "end": 5,
+      "path": "src/main/java/demo/exam/ExamService.java",
+      "role": "new import",
+      "start": 5
+     }
+    ],
+    "magnitude": 0.21,
+    "measures": {
+     "dst": "lecture",
+     "src": "exam",
+     "weight_after": 3
+    },
+    "modules": [
+     "exam",
+     "lecture"
+    ],
+    "title": "New usage: exam now uses lecture (3 references)",
+    "to_commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+    "type": "new_usage"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    },
+    {
+     "ref": "lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "New usage: exam now uses lecture (3 references)",
+   "thinker": "drift.diff",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:9b8c7d6e5f4a..4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_3971c655df05fc84",
+   "kind": "drift.item",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "changes": [],
+    "direction": "neutral",
+    "from_commit": "9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c",
+    "graph_selectors": [
+     "admin->exam"
+    ],
+    "locations": [
+     {
+      "end": 5,
+      "path": "src/main/java/demo/admin/AdminExamResource.java",
+      "role": "new import",
+      "start": 4
+     }
+    ],
+    "magnitude": 0.24,
+    "measures": {
+     "dst": "exam",
+     "src": "admin",
+     "weight_after": 4
+    },
+    "modules": [
+     "admin",
+     "exam"
+    ],
+    "title": "New usage: admin now uses exam (4 references)",
+    "to_commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+    "type": "new_usage"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "admin",
+     "type": "module"
+    },
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "New usage: admin now uses exam (4 references)",
+   "thinker": "drift.diff",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:9b8c7d6e5f4a..4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_45c0c709b20d2919",
+   "kind": "drift.item",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "changes": [],
+    "direction": "worse",
+    "from_commit": "9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c",
+    "graph_selectors": [
+     "exam->lecture",
+     "lecture->exam"
+    ],
+    "locations": [],
+    "magnitude": 0.82,
+    "measures": {
+     "modules": [
+      "exam",
+      "lecture"
+     ]
+    },
+    "modules": [
+     "exam",
+     "lecture"
+    ],
+    "title": "New cycle between exam and lecture",
+    "to_commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+    "type": "cycle_added"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    },
+    {
+     "ref": "lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "New cycle between exam and lecture",
+   "thinker": "drift.diff",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "pair:9b8c7d6e5f4a..4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_52ff09030601a768",
+   "kind": "drift.item",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "changes": [],
+    "direction": "neutral",
+    "from_commit": "9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c",
+    "graph_selectors": [
+     "client-exam->client-lecture"
+    ],
+    "locations": [
+     {
+      "end": 4,
+      "path": "src/main/webapp/app/exam/exam-detail.component.ts",
+      "role": "new import",
+      "start": 4
+     }
+    ],
+    "magnitude": 0.3,
+    "measures": {
+     "dst": "client-lecture",
+     "src": "client-exam",
+     "weight_after": 7
+    },
+    "modules": [
+     "client-exam",
+     "client-lecture"
+    ],
+    "title": "New usage: client-exam now uses client-lecture (7 references)",
+    "to_commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+    "type": "new_usage"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-exam",
+     "type": "module"
+    },
+    {
+     "ref": "client-lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "New usage: client-exam now uses client-lecture (7 references)",
+   "thinker": "drift.diff",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  }
+ ]
+}

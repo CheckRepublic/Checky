@@ -1,0 +1,48 @@
+{
+ "kind": "rule",
+ "notes": [
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_7073311cc725fcb0",
+   "kind": "rule",
+   "level": 0,
+   "locator": {
+    "commit": "4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1",
+    "end": 24,
+    "path": "docs/architecture/module-rules.md",
+    "start": 21,
+    "url": "https://github.com/example/sample/blob/4f2a9c1e7b3d5a6088c1d2e3f4a5b6c7d8e9f0a1/docs/architecture/module-rules.md#L21-L24"
+   },
+   "payload": {
+    "approximation": "Checked on imports. The original text speaks of any use.",
+    "description": "Administration screens read exam data through the course module only.",
+    "origin": "documented",
+    "params": {
+     "from": "admin",
+     "to": "exam"
+    },
+    "rule_id": "admin-not-on-exam",
+    "source_path": "docs/architecture/module-rules.md",
+    "title": "Admin does not depend on exam",
+    "type": "forbidden_dependency"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "admin-not-on-exam",
+     "type": "rule"
+    }
+   ],
+   "summary": "Rule admin-not-on-exam: the admin module must not depend on the exam module",
+   "thinker": "feeder.rules",
+   "time_model": "decision",
+   "valid_from": "2024-06-12T00:00:00Z",
+   "valid_to": null
+  }
+ ]
+}

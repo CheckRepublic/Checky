@@ -1,0 +1,7399 @@
+{
+ "kind": "metric.value",
+ "notes": [
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_058d8bd1c0c30fc1",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.in_cycle",
+    "scope": "module",
+    "unit": "",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "core",
+     "type": "module"
+    }
+   ],
+   "summary": "Module core at head: in cycle 0",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_064000a9027cfc3c",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.churn_12m",
+    "scope": "module",
+    "unit": "commits",
+    "value": 244
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "course",
+     "type": "module"
+    }
+   ],
+   "summary": "Module course at t0: churn 12m 244 commits",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_066f7afef7856de3",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_out",
+    "scope": "module",
+    "unit": "modules",
+    "value": 3
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "assessment",
+     "type": "module"
+    }
+   ],
+   "summary": "Module assessment at head: fan out 3 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_06c6ab607c60c994",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.churn_12m",
+    "scope": "module",
+    "unit": "commits",
+    "value": 127
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "account",
+     "type": "module"
+    }
+   ],
+   "summary": "Module account at head: churn 12m 127 commits",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_06f4887bf2bbb1ff",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.churn_12m",
+    "scope": "module",
+    "unit": "commits",
+    "value": 264
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "core",
+     "type": "module"
+    }
+   ],
+   "summary": "Module core at t0: churn 12m 264 commits",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_088e4b8abd32d53a",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {
+     "ca": 3,
+     "ce": 1
+    },
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 0.25
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "account",
+     "type": "module"
+    }
+   ],
+   "summary": "Module account at head: instability 0.25",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_0ec6cd6d414c508a",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.in_cycle",
+    "scope": "module",
+    "unit": "",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "admin",
+     "type": "module"
+    }
+   ],
+   "summary": "Module admin at t0: in cycle 0",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_101350ab27d5b7d2",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {
+     "ca": 0,
+     "ce": 3
+    },
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 1
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-exam at t0: instability 1",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_1074974b4c424e85",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.complexity",
+    "scope": "module",
+    "unit": "",
+    "value": 257
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "admin",
+     "type": "module"
+    }
+   ],
+   "summary": "Module admin at t0: complexity 257",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_11598ec3dfd0a526",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.churn_12m",
+    "scope": "module",
+    "unit": "commits",
+    "value": 212
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "core",
+     "type": "module"
+    }
+   ],
+   "summary": "Module core at head: churn 12m 212 commits",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_11f1db7890f3665f",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "modules",
+    "value": 1
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "assessment",
+     "type": "module"
+    }
+   ],
+   "summary": "Module assessment at t0: fan in 1 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_1264611aec542b70",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_out",
+    "scope": "module",
+    "unit": "modules",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-core",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-core at head: fan out 0 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_129af3c4a96cf996",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.in_cycle",
+    "scope": "module",
+    "unit": "",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "account",
+     "type": "module"
+    }
+   ],
+   "summary": "Module account at t0: in cycle 0",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_130c91ec4fddfd08",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.in_cycle",
+    "scope": "module",
+    "unit": "",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-core",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-core at head: in cycle 0",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_1322eb8df1fedb78",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.churn_12m",
+    "scope": "module",
+    "unit": "commits",
+    "value": 151
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "assessment",
+     "type": "module"
+    }
+   ],
+   "summary": "Module assessment at head: churn 12m 151 commits",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_1387b56bc2b4832d",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.loc",
+    "scope": "module",
+    "unit": "lines",
+    "value": 11039
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Module exam at head: loc 11039 lines",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_1769ddfb63680f80",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.in_cycle",
+    "scope": "module",
+    "unit": "",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "course",
+     "type": "module"
+    }
+   ],
+   "summary": "Module course at t0: in cycle 0",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_1779d5e590a0f946",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.in_cycle",
+    "scope": "module",
+    "unit": "",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-exam at head: in cycle 0",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_1857edfa8b27f2dd",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.complexity",
+    "scope": "module",
+    "unit": "",
+    "value": 617
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "course",
+     "type": "module"
+    }
+   ],
+   "summary": "Module course at t0: complexity 617",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_190c53baf6d24552",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "modules",
+    "value": 1
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-lecture at head: fan in 1 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_1b7d5c7b040ae043",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.complexity",
+    "scope": "module",
+    "unit": "",
+    "value": 528
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-core",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-core at head: complexity 528",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": true,
+   "id": "n_1c1e6c2ea1cb4ade",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "file.reach",
+    "scope": "file_table",
+    "unit": "",
+    "value": 292
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Table file.reach at head: one value for each of 292 production files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_1c7c6e6ec071d0d7",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.loc",
+    "scope": "module",
+    "unit": "lines",
+    "value": 7030
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "course",
+     "type": "module"
+    }
+   ],
+   "summary": "Module course at head: loc 7030 lines",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_1c8c0641d4ecb503",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {
+     "ca": 2,
+     "ce": 1
+    },
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 0.33
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "account",
+     "type": "module"
+    }
+   ],
+   "summary": "Module account at t0: instability 0.33",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_1d11e22b135f2e22",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.in_cycle",
+    "scope": "module",
+    "unit": "",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-shared",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-shared at head: in cycle 0",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_1e21a5e7648c2e1d",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.files",
+    "scope": "module",
+    "unit": "files",
+    "value": 32
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Module exam at t0: files 32 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_1f1ccb0a31912709",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.files",
+    "scope": "module",
+    "unit": "files",
+    "value": 11
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-lecture at t0: files 11 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_20777005859f2944",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.complexity",
+    "scope": "module",
+    "unit": "",
+    "value": 313
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "assessment",
+     "type": "module"
+    }
+   ],
+   "summary": "Module assessment at head: complexity 313",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_20a7639ee7d18e8a",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "modules",
+    "value": 3
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-course",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-course at head: fan in 3 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_21ec6decf387db2b",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_out",
+    "scope": "module",
+    "unit": "modules",
+    "value": 2
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "course",
+     "type": "module"
+    }
+   ],
+   "summary": "Module course at head: fan out 2 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_22c5c6b67ead79e2",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.files",
+    "scope": "module",
+    "unit": "files",
+    "value": 23
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-exam at head: files 23 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_22c7707784b2f78f",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.in_cycle",
+    "scope": "module",
+    "unit": "",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-lecture at t0: in cycle 0",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_237376986717be1b",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.churn_12m",
+    "scope": "module",
+    "unit": "commits",
+    "value": 374
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Module exam at head: churn 12m 374 commits",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_24321a32f261d17a",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_out",
+    "scope": "module",
+    "unit": "modules",
+    "value": 2
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "assessment",
+     "type": "module"
+    }
+   ],
+   "summary": "Module assessment at t0: fan out 2 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_25b627fccad79e51",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "modules",
+    "value": 2
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-course",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-course at t0: fan in 2 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_26a2efed68c8c4d4",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.loc",
+    "scope": "module",
+    "unit": "lines",
+    "value": 3970
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-shared",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-shared at head: loc 3970 lines",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_26c3632067f59bd6",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.churn_12m",
+    "scope": "module",
+    "unit": "commits",
+    "value": 78
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-lecture at t0: churn 12m 78 commits",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_26dfb2ef2378324c",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.cross_module_refs",
+    "scope": "repo",
+    "unit": "references",
+    "value": 1647
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at head: cross module refs 1647 references",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_2773d76e564ff000",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "modules",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "admin",
+     "type": "module"
+    }
+   ],
+   "summary": "Module admin at head: fan in 0 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_28e4deb66f29d69f",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_out",
+    "scope": "module",
+    "unit": "modules",
+    "value": 3
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Module exam at t0: fan out 3 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_2f172901439568fc",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.module_edges",
+    "scope": "repo",
+    "unit": "edges",
+    "value": 34
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at head: module edges 34 edges",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_305a374c9e3421b0",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "modules",
+    "value": 4
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "course",
+     "type": "module"
+    }
+   ],
+   "summary": "Module course at head: fan in 4 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_318c7fc3143c3e78",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_out",
+    "scope": "module",
+    "unit": "modules",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "core",
+     "type": "module"
+    }
+   ],
+   "summary": "Module core at t0: fan out 0 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_31a8dee4de9b68bc",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.resolution_rate",
+    "scope": "repo",
+    "unit": "",
+    "value": 0.9824
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at head: resolution rate 0.9824",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_328a4df88b2fd23f",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.complexity",
+    "scope": "module",
+    "unit": "",
+    "value": 270
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "assessment",
+     "type": "module"
+    }
+   ],
+   "summary": "Module assessment at t0: complexity 270",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_32a7542fe06cffe5",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.complexity",
+    "scope": "module",
+    "unit": "",
+    "value": 217
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "notification",
+     "type": "module"
+    }
+   ],
+   "summary": "Module notification at head: complexity 217",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_33f4acec118a56af",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "modules",
+    "value": 3
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "notification",
+     "type": "module"
+    }
+   ],
+   "summary": "Module notification at head: fan in 3 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_35c0a1a8e840475b",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "modules",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "admin",
+     "type": "module"
+    }
+   ],
+   "summary": "Module admin at t0: fan in 0 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_37c9210375f497d6",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.loc",
+    "scope": "module",
+    "unit": "lines",
+    "value": 8458
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Module exam at t0: loc 8458 lines",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_3887949f154a6852",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.churn_12m",
+    "scope": "module",
+    "unit": "commits",
+    "value": 117
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-shared",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-shared at t0: churn 12m 117 commits",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_38e8bee9ba4e73d4",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.loc",
+    "scope": "module",
+    "unit": "lines",
+    "value": 5811
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "course",
+     "type": "module"
+    }
+   ],
+   "summary": "Module course at t0: loc 5811 lines",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_3925b4bde6650f29",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {
+     "ca": 3,
+     "ce": 2
+    },
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 0.4
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "notification",
+     "type": "module"
+    }
+   ],
+   "summary": "Module notification at head: instability 0.4",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_3d49fe531ba5830e",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_out",
+    "scope": "module",
+    "unit": "modules",
+    "value": 1
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "account",
+     "type": "module"
+    }
+   ],
+   "summary": "Module account at t0: fan out 1 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_410d9afe055544ca",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_out",
+    "scope": "module",
+    "unit": "modules",
+    "value": 2
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "notification",
+     "type": "module"
+    }
+   ],
+   "summary": "Module notification at head: fan out 2 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_4173cea272f774d1",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_out",
+    "scope": "module",
+    "unit": "modules",
+    "value": 4
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-exam at head: fan out 4 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_41d15b261f3ff5ff",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.complexity",
+    "scope": "module",
+    "unit": "",
+    "value": 418
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "account",
+     "type": "module"
+    }
+   ],
+   "summary": "Module account at head: complexity 418",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_421d025e4e291053",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.in_cycle",
+    "scope": "module",
+    "unit": "",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "course",
+     "type": "module"
+    }
+   ],
+   "summary": "Module course at head: in cycle 0",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_4240d307f60d9158",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.files",
+    "scope": "module",
+    "unit": "files",
+    "value": 13
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "admin",
+     "type": "module"
+    }
+   ],
+   "summary": "Module admin at head: files 13 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_425a67ece0b0f231",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {
+     "ca": 0,
+     "ce": 3
+    },
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 1
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-admin",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-admin at head: instability 1",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_43143fd475d0488a",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.files",
+    "scope": "module",
+    "unit": "files",
+    "value": 8
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-admin",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-admin at head: files 8 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_44b0bc6b725e83f1",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.complexity",
+    "scope": "module",
+    "unit": "",
+    "value": 320
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "admin",
+     "type": "module"
+    }
+   ],
+   "summary": "Module admin at head: complexity 320",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_45744bccae1cba75",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.in_cycle",
+    "scope": "module",
+    "unit": "",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-shared",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-shared at t0: in cycle 0",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_46927bb33bc73102",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.churn_12m",
+    "scope": "module",
+    "unit": "commits",
+    "value": 208
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-course",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-course at head: churn 12m 208 commits",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_47eb519f0649d43a",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.files",
+    "scope": "module",
+    "unit": "files",
+    "value": 21
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "course",
+     "type": "module"
+    }
+   ],
+   "summary": "Module course at t0: files 21 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_47efa2720f955243",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_out",
+    "scope": "module",
+    "unit": "modules",
+    "value": 5
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Module exam at head: fan out 5 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_495be39cd8b6c09a",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.churn_12m",
+    "scope": "module",
+    "unit": "commits",
+    "value": 83
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "notification",
+     "type": "module"
+    }
+   ],
+   "summary": "Module notification at head: churn 12m 83 commits",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_4a89c0c13ec60f3d",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_out",
+    "scope": "module",
+    "unit": "modules",
+    "value": 1
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "account",
+     "type": "module"
+    }
+   ],
+   "summary": "Module account at head: fan out 1 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_4ab6aa54da28a103",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.churn_12m",
+    "scope": "module",
+    "unit": "commits",
+    "value": 233
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "course",
+     "type": "module"
+    }
+   ],
+   "summary": "Module course at head: churn 12m 233 commits",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_4b53a2a957d3dbb0",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "modules",
+    "value": 2
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Module exam at head: fan in 2 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_4b98dd353b69c9b8",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "modules",
+    "value": 3
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "account",
+     "type": "module"
+    }
+   ],
+   "summary": "Module account at head: fan in 3 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_4be6546d8d524337",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {
+     "ca": 0,
+     "ce": 3
+    },
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 1
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-lecture at t0: instability 1",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_4c2986e57e3b774e",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "modules",
+    "value": 3
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-shared",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-shared at t0: fan in 3 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_4cca940a3e582870",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.resolution_rate",
+    "scope": "repo",
+    "unit": "",
+    "value": 0.9856
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at t0: resolution rate 0.9856",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": true,
+   "id": "n_4d7ecbe49b0bce20",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "file.reach",
+    "scope": "file_table",
+    "unit": "",
+    "value": 213
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Table file.reach at t0: one value for each of 213 production files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_4e62449041057c60",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "modules",
+    "value": 1
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Module exam at t0: fan in 1 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_4f71614e5dcb228a",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.files",
+    "scope": "module",
+    "unit": "files",
+    "value": 22
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "Module lecture at head: files 22 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_4fe3f7831ecc9c01",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "modules",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-exam at head: fan in 0 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_5017cf36d8eea5e1",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_out",
+    "scope": "module",
+    "unit": "modules",
+    "value": 3
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-lecture at head: fan out 3 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_5172956c7c833cf5",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.modules",
+    "scope": "repo",
+    "unit": "modules",
+    "value": 14
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at head: modules 14 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_53817be13a753f93",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.complexity",
+    "scope": "module",
+    "unit": "",
+    "value": 249
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-course",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-course at t0: complexity 249",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_53a95f843cbfd156",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.loc",
+    "scope": "module",
+    "unit": "lines",
+    "value": 2284
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-lecture at head: loc 2284 lines",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_54dd856dad3d7544",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "modules",
+    "value": 6
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "core",
+     "type": "module"
+    }
+   ],
+   "summary": "Module core at t0: fan in 6 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_560a8076ed6f4788",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.in_cycle",
+    "scope": "module",
+    "unit": "",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-admin",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-admin at head: in cycle 0",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_56d6ff6cca497320",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.modules",
+    "scope": "repo",
+    "unit": "modules",
+    "value": 12
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at t0: modules 12 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_572441869c84eae0",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {
+     "ca": 3,
+     "ce": 1
+    },
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 0.25
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-shared",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-shared at t0: instability 0.25",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_58ca805b72c76e4e",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_out",
+    "scope": "module",
+    "unit": "modules",
+    "value": 1
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-shared",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-shared at t0: fan out 1 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_5925a1f0e2dca629",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.loc",
+    "scope": "module",
+    "unit": "lines",
+    "value": 2611
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "account",
+     "type": "module"
+    }
+   ],
+   "summary": "Module account at t0: loc 2611 lines",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_5b01f8a1d4cb548c",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "modules",
+    "value": 5
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-core",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-core at head: fan in 5 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_5beb17c190a73f37",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "modules",
+    "value": 4
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-core",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-core at t0: fan in 4 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_5c193d651ba72c04",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.churn_12m",
+    "scope": "module",
+    "unit": "commits",
+    "value": 199
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-shared",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-shared at head: churn 12m 199 commits",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_5cd17a7e7ad76046",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.churn_12m",
+    "scope": "module",
+    "unit": "commits",
+    "value": 98
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-exam at t0: churn 12m 98 commits",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_5d5826b1eb962e29",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.files",
+    "scope": "module",
+    "unit": "files",
+    "value": 13
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-course",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-course at t0: files 13 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_5f7ed562efe7c176",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_out",
+    "scope": "module",
+    "unit": "modules",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-core",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-core at t0: fan out 0 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_61fb00210a2add4d",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.files",
+    "scope": "module",
+    "unit": "files",
+    "value": 16
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-shared",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-shared at t0: files 16 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_65981d5d5dbebf05",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_out",
+    "scope": "module",
+    "unit": "modules",
+    "value": 3
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-lecture at t0: fan out 3 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_661e27c76de43273",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.loc",
+    "scope": "module",
+    "unit": "lines",
+    "value": 6334
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "core",
+     "type": "module"
+    }
+   ],
+   "summary": "Module core at t0: loc 6334 lines",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_6699eb5a85e82ee1",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.loc",
+    "scope": "module",
+    "unit": "lines",
+    "value": 5294
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "Module lecture at t0: loc 5294 lines",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_67d59a620117f8ca",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {
+     "ca": 6,
+     "ce": 0
+    },
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "core",
+     "type": "module"
+    }
+   ],
+   "summary": "Module core at t0: instability 0",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_698e836b01df5ad7",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.in_cycle",
+    "scope": "module",
+    "unit": "",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "assessment",
+     "type": "module"
+    }
+   ],
+   "summary": "Module assessment at t0: in cycle 0",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_69f8eb2392c0f16a",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_out",
+    "scope": "module",
+    "unit": "modules",
+    "value": 4
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "Module lecture at head: fan out 4 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_6b074825be7a4f9a",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.files",
+    "scope": "module",
+    "unit": "files",
+    "value": 17
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-course",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-course at head: files 17 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": true,
+   "id": "n_6b3aaf023b862518",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "file.loc",
+    "scope": "file_table",
+    "unit": "",
+    "value": 213
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Table file.loc at t0: one value for each of 213 production files",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_6c3374b1dcb06498",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.in_cycle",
+    "scope": "module",
+    "unit": "",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "notification",
+     "type": "module"
+    }
+   ],
+   "summary": "Module notification at head: in cycle 0",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_6e2be2f3fb9dba9e",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.loc",
+    "scope": "module",
+    "unit": "lines",
+    "value": 2966
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-core",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-core at t0: loc 2966 lines",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_6f532339f31a1e2a",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.churn_12m",
+    "scope": "module",
+    "unit": "commits",
+    "value": 156
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "Module lecture at head: churn 12m 156 commits",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_706e567c4c5043cf",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.complexity",
+    "scope": "module",
+    "unit": "",
+    "value": 274
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-lecture at t0: complexity 274",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_729f1b1707585b47",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_out",
+    "scope": "module",
+    "unit": "modules",
+    "value": 3
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "Module lecture at t0: fan out 3 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_748c9923afd7af5e",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.loc",
+    "scope": "module",
+    "unit": "lines",
+    "value": 4070
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "account",
+     "type": "module"
+    }
+   ],
+   "summary": "Module account at head: loc 4070 lines",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_761dab426c2f846f",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {
+     "ca": 4,
+     "ce": 2
+    },
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 0.33
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "course",
+     "type": "module"
+    }
+   ],
+   "summary": "Module course at t0: instability 0.33",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_79ac5ac507e5021f",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {
+     "ca": 1,
+     "ce": 3
+    },
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 0.75
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Module exam at t0: instability 0.75",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_7b5022a02446d089",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.in_cycle",
+    "scope": "module",
+    "unit": "",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-core",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-core at t0: in cycle 0",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_7cd9d4416df15a29",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.churn_12m",
+    "scope": "module",
+    "unit": "commits",
+    "value": 158
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "assessment",
+     "type": "module"
+    }
+   ],
+   "summary": "Module assessment at t0: churn 12m 158 commits",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": true,
+   "id": "n_7d376817d3528559",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "file.hotspot",
+    "scope": "file_table",
+    "unit": "",
+    "value": 213
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Table file.hotspot at t0: one value for each of 213 production files",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_7e019cabb2bfa77e",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.file_cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 4
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at head: file cycle count 4 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_7fef11af8aa598f0",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.in_cycle",
+    "scope": "module",
+    "unit": "",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-course",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-course at head: in cycle 0",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_8070f0ea01c9a1d3",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.complexity",
+    "scope": "module",
+    "unit": "",
+    "value": 373
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-course",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-course at head: complexity 373",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": true,
+   "id": "n_816bc5905e2541b1",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "file.churn_12m",
+    "scope": "file_table",
+    "unit": "",
+    "value": 292
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Table file.churn_12m at head: one value for each of 292 production files",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_822fdcc2b4af4f4a",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "modules",
+    "value": 1
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "assessment",
+     "type": "module"
+    }
+   ],
+   "summary": "Module assessment at head: fan in 1 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_8502b35084179098",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.complexity",
+    "scope": "module",
+    "unit": "",
+    "value": 1164
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Module exam at head: complexity 1164",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_8598559fae114f45",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.loc",
+    "scope": "module",
+    "unit": "lines",
+    "value": 3312
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "admin",
+     "type": "module"
+    }
+   ],
+   "summary": "Module admin at head: loc 3312 lines",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_867f7d971cebeb6d",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.in_cycle",
+    "scope": "module",
+    "unit": "",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "assessment",
+     "type": "module"
+    }
+   ],
+   "summary": "Module assessment at head: in cycle 0",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_875eb7277367b575",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.loc",
+    "scope": "module",
+    "unit": "lines",
+    "value": 2561
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "admin",
+     "type": "module"
+    }
+   ],
+   "summary": "Module admin at t0: loc 2561 lines",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_87705a16598be67b",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.files",
+    "scope": "module",
+    "unit": "files",
+    "value": 15
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "assessment",
+     "type": "module"
+    }
+   ],
+   "summary": "Module assessment at t0: files 15 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_879f25b66eab2882",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.complexity",
+    "scope": "module",
+    "unit": "",
+    "value": 247
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-lecture at head: complexity 247",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_8917032bb37aca3a",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {
+     "ca": 0,
+     "ce": 3
+    },
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 1
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "admin",
+     "type": "module"
+    }
+   ],
+   "summary": "Module admin at t0: instability 1",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_8a6d1f2e1d3b5273",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.complexity",
+    "scope": "module",
+    "unit": "",
+    "value": 819
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "core",
+     "type": "module"
+    }
+   ],
+   "summary": "Module core at head: complexity 819",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_8ade734dc1765cfe",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_out",
+    "scope": "module",
+    "unit": "modules",
+    "value": 4
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "admin",
+     "type": "module"
+    }
+   ],
+   "summary": "Module admin at head: fan out 4 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_8b686f99b1a04ea0",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.files",
+    "scope": "module",
+    "unit": "files",
+    "value": 14
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-lecture at head: files 14 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_8b6b5b74f8c6442e",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.in_cycle",
+    "scope": "module",
+    "unit": "",
+    "value": 1
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "Module lecture at head: in cycle 1",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_8bbfbca093ef5630",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.loc",
+    "scope": "module",
+    "unit": "lines",
+    "value": 1796
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-admin",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-admin at head: loc 1796 lines",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_8c1c7260a49f802a",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.churn_12m",
+    "scope": "module",
+    "unit": "commits",
+    "value": 103
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-lecture at head: churn 12m 103 commits",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_8c6cefaf4fe7ab42",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.complexity",
+    "scope": "module",
+    "unit": "",
+    "value": 494
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "Module lecture at t0: complexity 494",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_8ca0a3d1b36f5126",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.files",
+    "scope": "repo",
+    "unit": "files",
+    "value": 213
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at t0: files 213 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_8cd23835b913e52e",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.loc",
+    "scope": "repo",
+    "unit": "lines",
+    "value": 50304
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at t0: loc 50304 lines",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_8cfe6e6dc68e8f03",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {
+     "ca": 4,
+     "ce": 0
+    },
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-core",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-core at t0: instability 0",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_8dcb73d11a0efc4f",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {
+     "ca": 0,
+     "ce": 3
+    },
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 1
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "Module lecture at t0: instability 1",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_8e1c55a6a7d9e0a4",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "modules",
+    "value": 1
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "Module lecture at head: fan in 1 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_8ed63bc7dbc34dc0",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.churn_12m",
+    "scope": "module",
+    "unit": "commits",
+    "value": 261
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Module exam at t0: churn 12m 261 commits",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_90b01eb49abcb559",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.churn_12m",
+    "scope": "module",
+    "unit": "commits",
+    "value": 124
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-core",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-core at head: churn 12m 124 commits",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_9302b18c85f51e85",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.files",
+    "scope": "module",
+    "unit": "files",
+    "value": 27
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "core",
+     "type": "module"
+    }
+   ],
+   "summary": "Module core at t0: files 27 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_93c80155360ddde7",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.files",
+    "scope": "module",
+    "unit": "files",
+    "value": 27
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "course",
+     "type": "module"
+    }
+   ],
+   "summary": "Module course at head: files 27 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_941a4d10dcf48590",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.churn_12m",
+    "scope": "module",
+    "unit": "commits",
+    "value": 94
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-course",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-course at t0: churn 12m 94 commits",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_94c0473e40b0c3c9",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.loc",
+    "scope": "module",
+    "unit": "lines",
+    "value": 2963
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-lecture at t0: loc 2963 lines",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_96044ee87cf6573e",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {
+     "ca": 4,
+     "ce": 2
+    },
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 0.33
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "course",
+     "type": "module"
+    }
+   ],
+   "summary": "Module course at head: instability 0.33",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_988bae44f96083a9",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.cross_module_refs",
+    "scope": "repo",
+    "unit": "references",
+    "value": 1197
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at t0: cross module refs 1197 references",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_98abb858eb572f2d",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.loc",
+    "scope": "module",
+    "unit": "lines",
+    "value": 3660
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-course",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-course at head: loc 3660 lines",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_996669f4bb42495a",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.complexity",
+    "scope": "module",
+    "unit": "",
+    "value": 431
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-exam at t0: complexity 431",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_99b3a7fac0c27ae9",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.churn_12m",
+    "scope": "module",
+    "unit": "commits",
+    "value": 61
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "admin",
+     "type": "module"
+    }
+   ],
+   "summary": "Module admin at head: churn 12m 61 commits",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_9ae30bca6e34d724",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.files",
+    "scope": "module",
+    "unit": "files",
+    "value": 10
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "admin",
+     "type": "module"
+    }
+   ],
+   "summary": "Module admin at t0: files 10 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": true,
+   "id": "n_9bcc6b3c8dbc7781",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "file.loc",
+    "scope": "file_table",
+    "unit": "",
+    "value": 292
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Table file.loc at head: one value for each of 292 production files",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_9ca6d44f98329562",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.in_cycle",
+    "scope": "module",
+    "unit": "",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "Module lecture at t0: in cycle 0",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_a0653e4156a20417",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.churn_12m",
+    "scope": "module",
+    "unit": "commits",
+    "value": 214
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-exam at head: churn 12m 214 commits",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_a15272fa092a0357",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {
+     "ca": 2,
+     "ce": 2
+    },
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 0.5
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-course",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-course at t0: instability 0.5",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_a4ddf5dbb2853179",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {
+     "ca": 1,
+     "ce": 3
+    },
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 0.75
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "assessment",
+     "type": "module"
+    }
+   ],
+   "summary": "Module assessment at head: instability 0.75",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_a5091975b3638b3a",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.in_cycle",
+    "scope": "module",
+    "unit": "",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "admin",
+     "type": "module"
+    }
+   ],
+   "summary": "Module admin at head: in cycle 0",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_a75d6accd6031c2f",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.files",
+    "scope": "module",
+    "unit": "files",
+    "value": 19
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "assessment",
+     "type": "module"
+    }
+   ],
+   "summary": "Module assessment at head: files 19 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_a810f8c936941314",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.files",
+    "scope": "module",
+    "unit": "files",
+    "value": 24
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-core",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-core at head: files 24 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_aa1d6a47db4b5d66",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.loc",
+    "scope": "module",
+    "unit": "lines",
+    "value": 3721
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-shared",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-shared at t0: loc 3721 lines",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": true,
+   "id": "n_ab61029ee927999b",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "file.hotspot",
+    "scope": "file_table",
+    "unit": "",
+    "value": 292
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Table file.hotspot at head: one value for each of 292 production files",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_ac74d81838443892",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {
+     "ca": 2,
+     "ce": 5
+    },
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 0.71
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Module exam at head: instability 0.71",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_add7414f12446f5e",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.in_cycle",
+    "scope": "module",
+    "unit": "",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-course",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-course at t0: in cycle 0",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_ae1dd44323e1c151",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "modules",
+    "value": 4
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "course",
+     "type": "module"
+    }
+   ],
+   "summary": "Module course at t0: fan in 4 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_aed43d33f29601b8",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_out",
+    "scope": "module",
+    "unit": "modules",
+    "value": 2
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-course",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-course at t0: fan out 2 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_af5866ff2b336a4e",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.in_cycle",
+    "scope": "module",
+    "unit": "",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Module exam at t0: in cycle 0",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_b32860f93ebb9c57",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.complexity",
+    "scope": "module",
+    "unit": "",
+    "value": 312
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-core",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-core at t0: complexity 312",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": true,
+   "id": "n_b328c3d0e2c12b31",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "file.churn_12m",
+    "scope": "file_table",
+    "unit": "",
+    "value": 213
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Table file.churn_12m at t0: one value for each of 213 production files",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_b4d74e2ecd213385",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.in_cycle",
+    "scope": "module",
+    "unit": "",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "core",
+     "type": "module"
+    }
+   ],
+   "summary": "Module core at t0: in cycle 0",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_ba4d2a70cf4d710e",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.loc",
+    "scope": "module",
+    "unit": "lines",
+    "value": 5351
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-exam at head: loc 5351 lines",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_be44850eb9eb39a4",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_out",
+    "scope": "module",
+    "unit": "modules",
+    "value": 3
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-exam at t0: fan out 3 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_bed69a7dc0bfcb81",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {
+     "ca": 0,
+     "ce": 4
+    },
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 1
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "admin",
+     "type": "module"
+    }
+   ],
+   "summary": "Module admin at head: instability 1",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_bfa4da5a87d4b7ac",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.files",
+    "scope": "module",
+    "unit": "files",
+    "value": 21
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-shared",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-shared at head: files 21 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": true,
+   "id": "n_c31a371249f29bf5",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "file.complexity",
+    "scope": "file_table",
+    "unit": "",
+    "value": 292
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Table file.complexity at head: one value for each of 292 production files",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_c5b6accbc7fb25dd",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_out",
+    "scope": "module",
+    "unit": "modules",
+    "value": 1
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-shared",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-shared at head: fan out 1 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_c5bb8e2e38901723",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.loc",
+    "scope": "module",
+    "unit": "lines",
+    "value": 8747
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "core",
+     "type": "module"
+    }
+   ],
+   "summary": "Module core at head: loc 8747 lines",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_c7625e538d62b0ea",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.files",
+    "scope": "repo",
+    "unit": "files",
+    "value": 292
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at head: files 292 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_c82bd9134ca8c5c9",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "modules",
+    "value": 7
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "core",
+     "type": "module"
+    }
+   ],
+   "summary": "Module core at head: fan in 7 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_c9a18bbda03347e5",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {
+     "ca": 7,
+     "ce": 0
+    },
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "core",
+     "type": "module"
+    }
+   ],
+   "summary": "Module core at head: instability 0",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_ca507208ec6b9203",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.files",
+    "scope": "module",
+    "unit": "files",
+    "value": 34
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "core",
+     "type": "module"
+    }
+   ],
+   "summary": "Module core at head: files 34 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_cc0b932faf3b1d4a",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.in_cycle",
+    "scope": "module",
+    "unit": "",
+    "value": 1
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Module exam at head: in cycle 1",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_ccc87eb44365d77a",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.files",
+    "scope": "module",
+    "unit": "files",
+    "value": 19
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-core",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-core at t0: files 19 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_ccd410425093c1bc",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_out",
+    "scope": "module",
+    "unit": "modules",
+    "value": 2
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-course",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-course at head: fan out 2 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_ccf93f09567347e8",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {
+     "ca": 1,
+     "ce": 4
+    },
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 0.8
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "Module lecture at head: instability 0.8",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_cd2a8ef0e41be83a",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.loc",
+    "scope": "module",
+    "unit": "lines",
+    "value": 2683
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "assessment",
+     "type": "module"
+    }
+   ],
+   "summary": "Module assessment at head: loc 2683 lines",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_ce440489c006436c",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.loc",
+    "scope": "module",
+    "unit": "lines",
+    "value": 2590
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-course",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-course at t0: loc 2590 lines",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_cf567b280597a920",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.complexity",
+    "scope": "module",
+    "unit": "",
+    "value": 167
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-admin",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-admin at head: complexity 167",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_d0b6b53b9bcadf08",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "modules",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-admin",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-admin at head: fan in 0 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_d3150d1080940d05",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "modules",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-lecture at t0: fan in 0 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_d47a3a2b2984a950",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.loc",
+    "scope": "module",
+    "unit": "lines",
+    "value": 5335
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-core",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-core at head: loc 5335 lines",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_d4b49d67a82a8401",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.churn_12m",
+    "scope": "module",
+    "unit": "commits",
+    "value": 131
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "Module lecture at t0: churn 12m 131 commits",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_d82b600cf635ad3c",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_out",
+    "scope": "module",
+    "unit": "modules",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "core",
+     "type": "module"
+    }
+   ],
+   "summary": "Module core at head: fan out 0 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_d958bbcb3690b397",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.files",
+    "scope": "module",
+    "unit": "files",
+    "value": 11
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "notification",
+     "type": "module"
+    }
+   ],
+   "summary": "Module notification at head: files 11 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_db4ddcf20b789024",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.files",
+    "scope": "module",
+    "unit": "files",
+    "value": 17
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "Module lecture at t0: files 17 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_db8fcee93a42fecf",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {
+     "ca": 4,
+     "ce": 1
+    },
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 0.2
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-shared",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-shared at head: instability 0.2",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_dbc0bda2de14d2e7",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.in_cycle",
+    "scope": "module",
+    "unit": "",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "account",
+     "type": "module"
+    }
+   ],
+   "summary": "Module account at head: in cycle 0",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_de25f0b4f712cb44",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at t0: cycle count 0 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_de457f8beffb2463",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 1
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at head: cycle count 1 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": true,
+   "id": "n_de53e0ab9b0fe80f",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "file.fan_in",
+    "scope": "file_table",
+    "unit": "",
+    "value": 292
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Table file.fan_in at head: one value for each of 292 production files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_dea5922018bf577d",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_out",
+    "scope": "module",
+    "unit": "modules",
+    "value": 3
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-admin",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-admin at head: fan out 3 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_df77fcb2702d03af",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.files",
+    "scope": "module",
+    "unit": "files",
+    "value": 18
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-exam at t0: files 18 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_e1fb360010aff74c",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.loc",
+    "scope": "module",
+    "unit": "lines",
+    "value": 2455
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "assessment",
+     "type": "module"
+    }
+   ],
+   "summary": "Module assessment at t0: loc 2455 lines",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_e29ce4b703113289",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.loc",
+    "scope": "module",
+    "unit": "lines",
+    "value": 2058
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "notification",
+     "type": "module"
+    }
+   ],
+   "summary": "Module notification at head: loc 2058 lines",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_e567c495e469f5cb",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.complexity",
+    "scope": "module",
+    "unit": "",
+    "value": 624
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "core",
+     "type": "module"
+    }
+   ],
+   "summary": "Module core at t0: complexity 624",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_e72110c51113d79c",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.complexity",
+    "scope": "module",
+    "unit": "",
+    "value": 278
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "account",
+     "type": "module"
+    }
+   ],
+   "summary": "Module account at t0: complexity 278",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_e7266f108bb5c6e7",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "modules",
+    "value": 2
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "account",
+     "type": "module"
+    }
+   ],
+   "summary": "Module account at t0: fan in 2 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_e85de3c919163a8d",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.churn_12m",
+    "scope": "module",
+    "unit": "commits",
+    "value": 39
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-admin",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-admin at head: churn 12m 39 commits",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_e99cfc988a111b46",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.loc",
+    "scope": "repo",
+    "unit": "lines",
+    "value": 66522
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at head: loc 66522 lines",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_ea4ee8c2d46a1eba",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.churn_12m",
+    "scope": "module",
+    "unit": "commits",
+    "value": 115
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "account",
+     "type": "module"
+    }
+   ],
+   "summary": "Module account at t0: churn 12m 115 commits",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_ea552b188198ab4f",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {
+     "ca": 5,
+     "ce": 0
+    },
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-core",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-core at head: instability 0",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_ec118297498edaab",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.churn_12m",
+    "scope": "module",
+    "unit": "commits",
+    "value": 188
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-core",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-core at t0: churn 12m 188 commits",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_ec1f373d3bc77957",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.files",
+    "scope": "module",
+    "unit": "files",
+    "value": 14
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "account",
+     "type": "module"
+    }
+   ],
+   "summary": "Module account at t0: files 14 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": true,
+   "id": "n_ed3dbbfbb6ef43da",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "file.fan_in",
+    "scope": "file_table",
+    "unit": "",
+    "value": 213
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Table file.fan_in at t0: one value for each of 213 production files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_edd872de6c68fc92",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {
+     "ca": 0,
+     "ce": 4
+    },
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 1
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-exam at head: instability 1",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_ee029c0b787b56c3",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.in_cycle",
+    "scope": "module",
+    "unit": "",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-lecture at head: in cycle 0",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_ee58faef24ca71ec",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {
+     "ca": 1,
+     "ce": 3
+    },
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 0.75
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-lecture at head: instability 0.75",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_ef965554283dfec8",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.file_cycle_count",
+    "scope": "repo",
+    "unit": "cycles",
+    "value": 3
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at t0: file cycle count 3 cycles",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_efc0a446ac5be9a2",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "modules",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-exam at t0: fan in 0 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_f02ec25c3b77685d",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "modules",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "Module lecture at t0: fan in 0 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_f0acccc1bf12db32",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {
+     "ca": 1,
+     "ce": 2
+    },
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 0.67
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "assessment",
+     "type": "module"
+    }
+   ],
+   "summary": "Module assessment at t0: instability 0.67",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_f0ccebcf46e5bdb3",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.complexity",
+    "scope": "module",
+    "unit": "",
+    "value": 852
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Module exam at t0: complexity 852",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_f0d2502fabf6933c",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.complexity",
+    "scope": "module",
+    "unit": "",
+    "value": 370
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-shared",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-shared at t0: complexity 370",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_f10ee55019b6c55c",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.files",
+    "scope": "module",
+    "unit": "files",
+    "value": 18
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "account",
+     "type": "module"
+    }
+   ],
+   "summary": "Module account at head: files 18 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_f1f09827255d817a",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "repo.module_edges",
+    "scope": "repo",
+    "unit": "edges",
+    "value": 23
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Repository at t0: module edges 23 edges",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_f647aff8c27a2c05",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_out",
+    "scope": "module",
+    "unit": "modules",
+    "value": 2
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "course",
+     "type": "module"
+    }
+   ],
+   "summary": "Module course at t0: fan out 2 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_f6531c8b6ffea295",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.loc",
+    "scope": "module",
+    "unit": "lines",
+    "value": 4540
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-exam at t0: loc 4540 lines",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_f7378207bfdd8633",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_in",
+    "scope": "module",
+    "unit": "modules",
+    "value": 4
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-shared",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-shared at head: fan in 4 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_f8b5c3d1a1589a76",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.complexity",
+    "scope": "module",
+    "unit": "",
+    "value": 426
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-shared",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-shared at head: complexity 426",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_f9447ff8e973e687",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.complexity",
+    "scope": "module",
+    "unit": "",
+    "value": 533
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "Module lecture at head: complexity 533",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_f9bb17c2b6eaa96f",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.fan_out",
+    "scope": "module",
+    "unit": "modules",
+    "value": 3
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "admin",
+     "type": "module"
+    }
+   ],
+   "summary": "Module admin at t0: fan out 3 modules",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_f9f045fa57130f68",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.complexity",
+    "scope": "module",
+    "unit": "",
+    "value": 538
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-exam at head: complexity 538",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_fa59f73cb2921b16",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {
+     "ca": 3,
+     "ce": 2
+    },
+    "metric": "module.instability",
+    "scope": "module",
+    "unit": "",
+    "value": 0.4
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-course",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-course at head: instability 0.4",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_fab69ac80c2823bf",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.complexity",
+    "scope": "module",
+    "unit": "",
+    "value": 725
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "course",
+     "type": "module"
+    }
+   ],
+   "summary": "Module course at head: complexity 725",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_fbe938d11fe363c9",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.churn_12m",
+    "scope": "module",
+    "unit": "commits",
+    "value": 34
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "admin",
+     "type": "module"
+    }
+   ],
+   "summary": "Module admin at t0: churn 12m 34 commits",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_fcf18fad570a72fe",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.loc",
+    "scope": "module",
+    "unit": "lines",
+    "value": 5187
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "lecture",
+     "type": "module"
+    }
+   ],
+   "summary": "Module lecture at head: loc 5187 lines",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:4f2a9c1e7b3d",
+   "has_attachment": false,
+   "id": "n_fd0c8071c4241854",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.files",
+    "scope": "module",
+    "unit": "files",
+    "value": 41
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Module exam at head: files 41 files",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": false,
+   "id": "n_fd3d5c4c9b1a79f1",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "module.in_cycle",
+    "scope": "module",
+    "unit": "",
+    "value": 0
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "client-exam",
+     "type": "module"
+    }
+   ],
+   "summary": "Module client-exam at t0: in cycle 0",
+   "thinker": "metric.structure",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  },
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "snap:9b8c7d6e5f4a",
+   "has_attachment": true,
+   "id": "n_fe1c650896680b13",
+   "kind": "metric.value",
+   "level": 2,
+   "locator": null,
+   "payload": {
+    "details": {},
+    "metric": "file.complexity",
+    "scope": "file_table",
+    "unit": "",
+    "value": 213
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Table file.complexity at t0: one value for each of 213 production files",
+   "thinker": "metric.change",
+   "time_model": "state",
+   "valid_from": "2025-03-01T09:00:00Z",
+   "valid_to": null
+  }
+ ]
+}
