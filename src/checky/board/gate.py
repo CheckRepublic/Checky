@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import unquote
 
 from pydantic import ValidationError
 
@@ -79,8 +80,10 @@ def note_text(note: Note, skip: tuple[str, ...] = ()) -> str:
 
 @dataclass(frozen=True)
 class Place:
-    """Lines of a file that one evidence note shows. ``commit`` and ``repository`` ("owner/name", lower case)
-    are set when the note states them, in its locator or next to the lines. A whole link address needs both."""
+    """Lines of a file that one evidence note shows, or the file as a whole when the note names no lines
+    (``start`` and ``end`` are then 0, and the place vouches for no line). ``commit`` and ``repository``
+    ("owner/name", lower case) are set when the note states them, in its locator or next to the path. A whole
+    link address needs both."""
 
     path: str
     start: int
@@ -161,12 +164,14 @@ def _repository(url: Any) -> str:
 
 
 def _collect_places(value: Any, commit: str, repository: str, places: list[Place]) -> None:
-    """Every {path, start[, end]} or {path, line} inside a locator or a payload."""
+    """Every {path, start[, end]} or {path, line} inside a locator or a payload, and every {path} without
+    lines: the locator of a file as a whole, such as an API description."""
     if isinstance(value, dict):
         path, start = value.get("path"), value.get("start", value.get("line"))
-        if isinstance(path, str) and isinstance(start, int) and not isinstance(start, bool):
-            end = value.get("end") if isinstance(value.get("end"), int) else start
-            place = Place(path, start, end, _text(value.get("commit")) or commit,
+        if isinstance(path, str) and path:
+            lines = isinstance(start, int) and not isinstance(start, bool)
+            end = value.get("end") if lines and isinstance(value.get("end"), int) else start
+            place = Place(path, start if lines else 0, end if lines else 0, _text(value.get("commit")) or commit,
                           _repository(value.get("url")) or repository)
             if place not in places:
                 places.append(place)
@@ -204,7 +209,8 @@ def _named_pull_requests(text: str) -> list[tuple[int, int]]:
     for label in _PR_LABEL.finditer(text):
         plural, position = label.group(1).lower().endswith("s"), label.end()
         while item := _LIST_ITEM.match(text, position):
-            if position != label.end() and not item.group(1) and (not plural or _counts(text[item.end():])):
+            if position != label.end() and not item.group(1) and (
+                    not plural or _counts(int(item.group(2)), text[item.end():])):
                 break
             found.append((item.start(2), int(item.group(2))))
             position = item.end()
@@ -218,20 +224,24 @@ def _named_pull_requests(text: str) -> list[tuple[int, int]]:
 # Words that end in "s" and name nothing that is counted
 _NO_NOUN = frozenset(("is", "was", "has", "does", "this", "its", "as", "thus", "across", "perhaps", "always",
                       "sometimes", "towards", "besides", "unless", "plus", "minus", "versus", "less"))
-# Words that say that the number before them is a count, also for the count 1
-_COUNTED = frozenset(("of", "more", "other", "further", "commit", "file", "module", "change", "line", "test", "issue",
-                      "class", "package", "edge", "finding", "import"))
+# Words that say that the number before them is a count
+_COUNTED = frozenset(("of", "more", "other", "further"))
+# What is counted, in the singular. It reads as a count only behind the number 1: "change" and "test" are verbs too.
+_ONE_OF = frozenset(("commit", "file", "module", "change", "line", "test", "issue", "class", "package", "edge",
+                     "finding", "import"))
 
 
-def _counts(rest: str) -> bool:
+def _counts(number: int, rest: str) -> bool:
     """True when the text after a bare number says that the number is a count: a plural noun ("2 commits",
-    "3 regressions") or one of a few fixed words ("2 of them", "1 file"). A verb after a plural subject has
-    no "s" ("PRs 12 and 14 change the build"), so the ending tells the two apart."""
+    "3 regressions"), a singular noun behind the number 1 ("1 file") or one of a few fixed words ("2 of
+    them"). A verb after a plural subject has no "s" ("PRs 12 and 14 change the build"), so the ending tells
+    a verb from a plural noun."""
     word = re.match(r"\s+([A-Za-z]+)", rest)
     if not word:
         return False
     lower = word.group(1).lower()
-    return lower in _COUNTED or (lower.endswith("s") and lower not in _NO_NOUN)
+    return (lower in _COUNTED or (number == 1 and lower in _ONE_OF)
+            or (lower.endswith("s") and lower not in _NO_NOUN))
 
 
 def check_references(texts: list[str], pack: Any) -> str | None:
@@ -263,7 +273,10 @@ def check_references(texts: list[str], pack: Any) -> str | None:
 
 _REPOSITORY = re.compile(r"github\.com/([\w.-]+/[\w.-]+)/")
 # A whole address of a file on GitHub, with or without lines: ".../blob/<revision>/<path>#L10-L12"
-_BLOB = re.compile(r"github\.com/([\w.-]+/[\w.-]+)/blob/([\w.-]+)/([\w.@~+/-]+)(?:#L(\d+)(?:\s*[-–—]\s*L?(\d+))?)?")
+# The path may hold any sign but a blank, "?" and "#", also in the escaped form of an address ("%5Brepo%5D" for
+# "[repo]"). A query may stand between the path and the lines: ".../Scheduler.java?plain=1#L90".
+_BLOB = re.compile(r"github\.com/([\w.-]+/[\w.-]+)/blob/([\w.-]+)/([^\s?#]+)(?:\?[^\s#]*)?"
+                   r"(?:#L(\d+)(?:\s*[-–—]\s*L?(\d+))?)?")
 
 
 def _same_file(known: str, cited: str) -> bool:
@@ -272,11 +285,21 @@ def _same_file(known: str, cited: str) -> bool:
     return known == cited or known.endswith("/" + cited)
 
 
+def _cited_path(path: str) -> str:
+    """The path of an address as the repository spells it: without the signs that end a sentence or close a
+    Markdown link behind it, and with escapes such as "%5B" read as the sign they stand for."""
+    path = path.rstrip(".,;:!\"'>")
+    for opening, closing in (("(", ")"), ("[", "]")):
+        while path.endswith(closing) and path.count(opening) < path.count(closing):
+            path = path[:-1].rstrip(".,;:!\"'>")
+    return unquote(path)
+
+
 def _address_problem(text: str, refs: PackRefs) -> str | None:
     """A whole address states a repository, a revision, a path and maybe lines. One place of the pack must
     show all of them together: the lines of another commit, or the file of another repository, do not count."""
     for repository, revision, path, line, last in _BLOB.findall(text):
-        path, revision = path.rstrip("."), revision.lower()
+        path, revision = _cited_path(path), revision.lower()
         first, final = (int(line), int(last or line)) if line else (None, None)
 
         def shows(place: Place, revision=revision, path=path, repository=repository, first=first, final=final) -> bool:
