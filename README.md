@@ -80,7 +80,14 @@ uv run checky watch kafka                        # a round every 60 s, the sourc
 uv run checky watch kafka hadoop                 # several repositories, one after the other
 uv run checky watch kafka --fetch-interval 120   # `git fetch` every two minutes, for a demonstration
 uv run checky watch kafka --once                 # one round with a fetch of every source, then end
+uv run checky rebuild kafka                      # set the board aside and compute everything again
+uv run checky restore kafka                      # list the boards that were set aside
+uv run checky restore kafka 20261128T201500Z     # switch back to one of them
 ```
+
+A rebuild keeps the clone, the GitHub cache, the verdicts of reviewers and the usage log, and it deletes
+nothing: the board goes to `<data dir>/backup/<repo>/`
+([ADR 0293](docs/adr/0293-a-rebuild-sets-the-board-aside-and-a-restore-switches-back.md)).
 
 `checky watch` is `checky run` in a loop: one process, no server and nothing else to install
 ([ADR 0238](docs/adr/0238-checky-watch-is-checky-run-in-a-loop.md)). A round runs every thinker that has new

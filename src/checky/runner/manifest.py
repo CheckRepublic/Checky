@@ -57,7 +57,7 @@ class Thinker:
     consumes: ClassVar[tuple[Consumes, ...]] = ()
     produces: ClassVar[tuple[str, ...]] = ()
     # A thinker that reads no note names what it reads instead: "git clone", "GitHub cache". A view draws
-    # these as the first inputs of the pipeline (docs/adr/0291).
+    # these as the first inputs of the pipeline (docs/adr/0294).
     sources: ClassVar[tuple[str, ...]] = ()
     trigger: ClassVar[str] = "on_new_input"  # on_new_input | schedule | on_question
     budget_tokens: ClassVar[int] = 0  # model thinkers: tokens one run may use

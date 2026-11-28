@@ -390,7 +390,7 @@
   animation: briefing-pulse 1.4s ease-out both;
 }
 
-/* The pipeline of the runs page (docs/adr/0291): dashes that travel along an edge of the thinker in focus. */
+/* The pipeline of the runs page (docs/adr/0294): dashes that travel along an edge of the thinker in focus. */
 @keyframes pipe-flow {
   to {
     stroke-dashoffset: -14;

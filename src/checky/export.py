@@ -75,6 +75,12 @@ def results_dir() -> Path:
     return Path(os.environ.get("CHECKY_RESULTS_DIR", project_root() / "results"))
 
 
+def board_backups(repo_name: str) -> list[dict[str, Any]]:
+    from checky.commands.rebuild import backups  # the command module imports this one
+
+    return backups(repo_name)
+
+
 def status_path(repo_name: str, results: Path | None = None) -> Path:
     """The status file of a repo. It is beside the folder of the export, because an export swaps that folder."""
     return (results or results_dir()) / f"{repo_name}.status.json"
@@ -325,7 +331,7 @@ def catalogue(order: list[Thinker]) -> dict[str, Any]:
     """Every thinker of the catalogue in run order, whether it ran or not: its type, what it reads and writes and,
     for a model thinker, what the model does there. Then the names of the levels, and the first inputs of the
     pipeline: what a thinker without input kinds reads, and what a command writes (a question). A view draws the
-    pipeline from this alone, so a new thinker needs no change of the view (docs/adr/0291)."""
+    pipeline from this alone, so a new thinker needs no change of the view (docs/adr/0294)."""
     sources: dict[str, list[str]] = {}
     for thinker in order:
         for name in thinker.sources:
@@ -437,6 +443,8 @@ def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: d
         **catalogue(check_catalog(discover(), strict=False)),
         # the limits of the paid models and what is spent, as of this export. One log for every board of the machine.
         "budget": budget_state(),
+        # boards of this repo that a rebuild or a restore set aside: `checky restore <repo> <id>` switches back
+        "backups": board_backups(repo.name),
         # usage: everything ever spent on this board. usage_analysis: only the runs whose output is shown.
         "usage": {**total, "by_thinker": dict(sorted(by_thinker.items())), "by_model": dict(sorted(by_model.items()))},
         "usage_analysis": analysis,

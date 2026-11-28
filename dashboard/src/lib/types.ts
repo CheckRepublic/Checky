@@ -238,6 +238,8 @@ export interface Manifest {
   levels: { level: number; name: string }[];
   sources: PipelineSource[];
   budget: Record<string, ProviderBudget>;
+  /** Boards of this repo that a rebuild or a switch back set aside, oldest first. */
+  backups: { id: string; set_aside_at: string }[];
   /** Everything ever spent on the board, with replaced runs and failed attempts. */
   usage: Usage;
   /** What the runs cost whose output is shown. null when the export does not state it. */

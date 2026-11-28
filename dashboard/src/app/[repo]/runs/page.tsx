@@ -10,6 +10,7 @@ import { ThinkerChip } from "@/components/ThinkerChip";
 import { Tiles } from "@/components/Tiles";
 import { Alert } from "@/components/ui/alert";
 import { StatusDot, statusText } from "@/components/views/PipelineCanvas";
+import { RebuildPanel } from "@/components/views/RebuildPanel";
 import { SystemState } from "@/components/views/SystemState";
 import { getManifest, listRepos } from "@/lib/board";
 import { formatCost, formatDateTime, formatInt, headSnapshot, shortCommit } from "@/lib/format";
@@ -50,6 +51,7 @@ export default async function RunsPage(props: PageProps<"/[repo]/runs">) {
   const perDay = Object.values(manifest.budget).reduce<number | null>((sum, provider) => (provider.per_day_usd === null ? sum : (sum ?? 0) + provider.per_day_usd), null);
   const last = roundSums(manifest).find((round) => round.round !== null);
   const waiting = manifest.reviews_waiting.pending;
+  const admin = canReview((await currentViewer())?.role);
   // for the panel on what was sent to a model: the notes of current runs, and those no model wrote
   const currentRuns = manifest.runs.filter((run) => run.current);
   const notes = currentRuns.reduce((sum, run) => sum + run.notes, 0);
@@ -117,7 +119,7 @@ export default async function RunsPage(props: PageProps<"/[repo]/runs">) {
           replay={replayRuns(manifest)}
           lastRound={last?.round ? { source: last.round.source, finished_at: last.round.finished_at, runs: last.runs.length, cost_usd: last.cost_usd } : null}
           budget={manifest.budget}
-          canRun={canReview((await currentViewer())?.role)}
+          canRun={admin}
           started={roundRunning(repo)}
         />
       )}
@@ -156,6 +158,8 @@ export default async function RunsPage(props: PageProps<"/[repo]/runs">) {
           </ul>
         </Panel>
       ) : null}
+
+      {admin ? <RebuildPanel repo={repo} name={manifest.display_name} spent={usage.cost_usd} backups={manifest.backups} /> : null}
     </PageGrid>
   );
 }

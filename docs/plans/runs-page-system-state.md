@@ -1,6 +1,6 @@
 # Plan: the Runs page shows the state of the system
 
-Status: agreed on 2026-11-28 and built. The decision record is `docs/adr/0291`.
+Status: agreed on 2026-11-28 and built. The decision record is `docs/adr/0294`.
 
 Changed while building:
 - The cost page is at `/<repo>/runs/cost`, below the runs page, so the navigation needs no new entry.

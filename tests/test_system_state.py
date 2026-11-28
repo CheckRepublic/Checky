@@ -120,3 +120,40 @@ def test_watch_once_runs_one_round_and_writes_the_status_beside_the_export(shop,
     assert status["state"] == "idle" and status["source"] == "once" and status["ran"] > 0
     manifest = json.loads((tmp_path / "results" / "shop" / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["rounds"][0]["source"] == "once"
+
+
+def test_a_rebuild_sets_the_board_aside_and_a_restore_switches_back(shop, tmp_path, monkeypatch):
+    repo_file = tmp_path / "shop.yaml"
+    repo_file.write_text(yaml.safe_dump(fixture_config_dict(shop["repo"], shop["cache"])), encoding="utf-8")
+    monkeypatch.setenv("CHECKY_ENV_FILE", str(tmp_path / "no.env"))  # never read a real key file
+    monkeypatch.setenv("CHECKY_DATA", str(tmp_path / "data"))
+    results = tmp_path / "results"
+    board_file = tmp_path / "data" / "boards" / "shop.sqlite"
+    run = ["--llm", "fake", "--results", str(results)]
+
+    def manifest():
+        return json.loads((results / "shop" / "manifest.json").read_text(encoding="utf-8"))
+
+    assert CliRunner().invoke(app, ["run", str(repo_file), *run]).exit_code == 0
+    first_round = manifest()["rounds"][0]["id"]
+    assert manifest()["backups"] == []
+
+    # everything is computed again on a new board, and the old one waits in a backup
+    result = CliRunner().invoke(app, ["rebuild", str(repo_file), "--no-fetch", *run])
+    assert result.exit_code == 0, result.output
+    rebuilt = manifest()
+    assert [r["source"] for r in rebuilt["rounds"]] == ["rebuild"]
+    assert len(rebuilt["runs"]) == len([r for r in rebuilt["runs"] if r["round"]])  # no run of the old board is left
+    (backup,) = rebuilt["backups"]
+    kept = tmp_path / "data" / "backup" / "shop" / backup["id"]
+    assert (kept / "board.sqlite").is_file() and (kept / "board.att").is_dir() and board_file.is_file()
+
+    # the switch back puts the first board in place and sets the rebuilt one aside
+    result = CliRunner().invoke(app, ["restore", str(repo_file), backup["id"], "--results", str(results)])
+    assert result.exit_code == 0, result.output
+    restored = manifest()
+    assert restored["rounds"][0]["id"] == first_round and len(restored["backups"]) == 1
+    assert restored["backups"][0]["id"] != backup["id"] and not kept.exists()
+
+    assert CliRunner().invoke(app, ["restore", str(repo_file), "20200101T000000Z"]).exit_code == 1
+    assert CliRunner().invoke(app, ["restore", str(repo_file), "../../boards"]).exit_code == 1

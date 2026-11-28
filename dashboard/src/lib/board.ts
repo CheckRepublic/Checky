@@ -285,6 +285,9 @@ async function loadManifest(repo: string): Promise<Manifest | null> {
     sources: asArray(data.sources)
       .filter(isRecord)
       .map((source) => ({ name: asString(source.name), thinkers: asArray(source.thinkers).filter((id): id is string => typeof id === "string") })),
+    backups: asArray(data.backups)
+      .filter(isRecord)
+      .map((item) => ({ id: asString(item.id), set_aside_at: asString(item.set_aside_at) })),
     budget: Object.fromEntries(
       Object.entries(isRecord(data.budget) ? data.budget : {})
         .filter((entry): entry is [string, Record<string, unknown>] => isRecord(entry[1]))

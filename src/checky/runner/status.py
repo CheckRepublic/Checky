@@ -2,7 +2,7 @@
 
 The export is written when a round ends, so it never shows a run that is under way. The runner writes this
 small file beside the export while it works, and the dashboard sends it on to an open page. It is for a
-reader who waits: a round never fails because the file could not be written (docs/adr/0291).
+reader who waits: a round never fails because the file could not be written (docs/adr/0294).
 """
 
 from __future__ import annotations
