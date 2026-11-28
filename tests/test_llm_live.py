@@ -867,7 +867,7 @@ def test_the_effort_per_thinker_comes_from_the_config(tmp_path, monkeypatch):
     from checky.config import config_dir, load_yaml
 
     models = load_yaml(config_dir() / "models.yaml")
-    assert models["claude_efforts"] == {}  # the file in the repository
+    assert models["claude_efforts"] == {"box.explain": "low"}  # the file in the repository: the box line waits for no one (docs/adr/0305)
     models["claude_efforts"] = {"judge.finding": "xhigh", "adr.retro": None}
     (tmp_path / "models.yaml").write_text(json.dumps(models))
     monkeypatch.setenv("CHECKY_CONFIG", str(tmp_path))
