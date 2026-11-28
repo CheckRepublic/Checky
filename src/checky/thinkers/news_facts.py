@@ -8,14 +8,20 @@ Two clocks:
 
 - Facts about the code (rule breaks, structure, findings, endpoints) compare the two commits.
 - Events (issues, pull requests, merged changes) carry their own time. An event is inside the window
-  when ``events_from < t <= events_to``. ``events_from`` is the date of the earlier commit. ``events_to``
-  is the newest event the board holds, so a bug report of this morning counts although no commit
-  followed it. No clock of the machine is read. The change that is the earlier commit lies before the
-  window, although GitHub stamps its merge a second after the date of the commit.
+  when ``events_from < t <= events_to``. ``events_from`` is the date of the earlier commit, ``events_to``
+  the date of the later commit. This holds for every figure, candidate, series and "usual": an event
+  after the later commit is not read at all. A bug report that comes after the commit shows with the
+  next commit. Reason: the watcher fetches the GitHub cache every hour. A window up to the newest event
+  would change this note with every new issue or pull request, and ``briefing.today`` would ask its
+  model six times an hour without a new commit. No clock of the machine is read.
+- GitHub stamps the merge of a pull request a second after the date of its commit. So the change that is
+  the earlier commit counts at that commit, before the window, and the change that is the later commit
+  counts at that commit, inside the window.
 
 A sentence names the two ends as a reader does: the day of the earlier commit ("26 Nov 2026") and "now".
-The labels of the repo file (``prev``, ``d30``, ``t0``, ``head``) are internal names. They stay in the
-fields ``compare``, ``window.from_label`` and ``window.to_label``.
+The window names both days with their weekday ("Thursday 26 Nov 2026"). The labels of the repo file
+(``prev``, ``d30``, ``t0``, ``head``) are internal names. They stay in the fields ``compare``,
+``window.from_label`` and ``window.to_label``.
 
 "Usual" is the same count before the window. A window of two days or less is compared with single
 days: the median per day of the 30 UTC days before it. A longer window is compared with the span of the
@@ -26,7 +32,9 @@ What is left out on purpose:
 
 - The number of references between modules. It counts file pairs and jumps when a file is split.
 - Counts of findings as a state or a trend. They are capped per detector. Only single findings that are
-  new or gone are named, and only for detectors below the cap at both snapshots.
+  new or gone are named, and only for detectors below the cap at both snapshots. The cap is the one the
+  detector ran with at that snapshot (``ctx.finding_caps``). detector.rules writes up to the cap per rule,
+  so each rule counts on its own; its rule is read from the finding key.
 
 Two more fields are data for two charts, the map of changes and the file chart: ``landed`` (per module its
 lines of code, the merged changes of the window and the news that names it) and ``files`` (the most active
@@ -73,6 +81,7 @@ CHART_NEWS = ("rule-break", "structure")  # candidate types that mark a module o
 LEFT_OUT_DETECTORS = ("cycle.file", "cycle.module")
 
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")  # no locale is read
+WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 ROLES = ("cto", "engineer")
 ORDER = ("rule-break", "structure", "large-change", "ai-marker", "bug-reports", "review", "decision", "findings",
          "endpoints", "hotspot-change")
@@ -98,6 +107,19 @@ def _iso(time: datetime) -> str:
 def _day(time: datetime) -> str:
     """ "26 Nov 2026": a day as a sentence names it."""
     return f"{time.day} {MONTHS[time.month - 1]} {time.year}"
+
+
+def _weekday(time: datetime) -> str:
+    """ "Thursday 26 Nov 2026": an end of the window, so the briefing can write "since Thursday 26 Nov"."""
+    return f"{WEEKDAYS[time.weekday()]} {_day(time)}"
+
+
+def _cap_group(detector: str, key: str | None) -> tuple[str, str]:
+    """What one cap covers: (detector, ""), and for detector.rules (detector, rule), since it writes up to the cap
+    per rule. The rule is read from the finding key "rule_violation:<rule>|<source>|<target>"."""
+    if detector == "rule_violation" and key and key.startswith("rule_violation:"):
+        return detector, key[len("rule_violation:"):].split("|")[0]
+    return detector, ""
 
 
 def _num(number: float) -> str:
@@ -218,10 +240,17 @@ def _state(value: Any, usual: Any, unusual: bool) -> str:
     return "watch" if unusual else "same"
 
 
+def _unit(plural: str, value: float | None, of: int | None) -> str:
+    """The unit as it agrees with its number: the base of a share ("1 of 17 changes"), else the value
+    ("1 change"). Every unit is a plural that ends in "s"."""
+    number = of if of is not None else value
+    return plural[:-1] if plural and number == 1 else plural
+
+
 def _figure(id_: str, label: str, unit: str, hint: str, value: float | None = None, of: int | None = None,
             usual: dict[str, Any] | None = None, state: str = "none", points: Any = ()) -> dict[str, Any]:
-    return {"id": id_, "label": label, "value": value, "of": of, "unit": unit, "usual": usual, "state": state,
-            "series": list(points), "hint": hint}
+    return {"id": id_, "label": label, "value": value, "of": of, "unit": _unit(unit, value, of), "usual": usual,
+            "state": state, "series": list(points), "hint": hint}
 
 
 def _entry(ref: str, note: Note | None = None, title: str = "", date: str = "", labels: Any = (),
@@ -234,7 +263,8 @@ def _candidate(type_: str, tier: int, roles: Any, title: str, entries: list[dict
                direction: str = "neutral", value: float | None = None, of: int | None = None, unit: str = "",
                usual: dict[str, Any] | None = None, facts: Any = (), shown: int = MAX_ENTRIES) -> dict[str, Any]:
     return {"type": type_, "tier": tier, "unusual": unusual, "direction": direction, "roles": list(roles),
-            "title": title, "value": value, "of": of, "unit": unit, "usual": usual, "facts": list(facts),
+            "title": title, "value": value, "of": of, "unit": _unit(unit, value, of), "usual": usual,
+            "facts": list(facts),
             "modules": sorted({m for e in entries for m in e["modules"]}), "entries": entries[:shown],
             "more": max(0, len(entries) - shown)}
 
@@ -273,7 +303,7 @@ def _in_cycle(note: Note | None) -> int | None:
 
 class NewsFacts(Thinker):
     id = "news.facts"
-    version = "1.2.0"
+    version = "1.3.0"
     type = "deterministic"
     level = 3
     stage = 5
@@ -288,8 +318,9 @@ class NewsFacts(Thinker):
             return False
         frames = _line_frames(ctx)
         notes = _line_notes(ctx, frames)
-        return {"labels": [ctx.frame.label_from, ctx.frame.label_to],
-                "cap": ctx.repo.limit("max_candidates_per_detector", 40),
+        # the caps the detectors ran with: the same findings under another cap can be at the cap or below it
+        sides = [f"snap:{ctx.frame.commit_from[:12]}", f"snap:{ctx.frame.commit[:12]}"]
+        return {"labels": [ctx.frame.label_from, ctx.frame.label_to], "caps": ctx.finding_caps(sides),
                 "lines": [[f.label, f.date, sorted(n.id for n in notes.get(f.key, {}).values())] for f in frames]}
 
     def run(self, ctx: RunContext) -> None:
@@ -304,24 +335,25 @@ class _Facts:
         self.ctx = ctx
         frame = ctx.frame
         self.before, self.after = frame.label_from, frame.label_to
-        start = _time(frame.date_from)
+        start, end = _time(frame.date_from), _time(frame.date)
         self.then = _day(start)  # the earlier end as a sentence names it. The later end is "now"
         self.snap_from, self.snap_to = f"snap:{frame.commit_from[:12]}", f"snap:{frame.commit[:12]}"
         changes, pulls = ctx.inputs("change"), ctx.inputs("github.pull_request")
-        # The change that is the earlier commit is not news. GitHub stamps the merge of a pull request a second
-        # after the date of its commit, so by its own time it would count as merged since that commit. It is the
-        # change that holds the commit, or the change of the pull request whose merge commit it is.
-        merged_as = {n.payload["number"] for n in pulls if n.payload.get("merge_commit_sha") == frame.commit_from}
-        old = [n for n in changes
-               if frame.commit_from in n.payload["commits"] or n.payload["pr_number"] in merged_as]
-        old_pulls = merged_as | {n.payload["pr_number"] for n in old}
-        self.changes = self._dated(changes, "merged_at", start, {n.id for n in old})
-        self.pulls = self._dated(pulls, "created_at")
-        self.merged_pulls = self._dated(pulls, "merged_at", start,
-                                        {n.id for n in pulls if n.payload["number"] in old_pulls})
-        self.issues = self._dated(ctx.inputs("github.issue"), "created_at")
-        events = [t for dated in (self.changes, self.pulls, self.merged_pulls, self.issues) for t, _n in dated]
-        self.window = Window(start, max([_time(frame.date), *events]))
+        # GitHub stamps the merge of a pull request a second after the date of its commit, so by its own time the
+        # change that is a commit of the pair lies a second after that commit. It counts at the commit: the change
+        # of the earlier commit before the window, the change of the later commit inside it. It is the change that
+        # holds the commit, or the change of the pull request whose merge commit it is.
+        at: dict[str, datetime] = {}  # note id -> the time it counts at
+        for commit, time in ((frame.commit_from, start), (frame.commit, end)):
+            merged_as = {n.payload["number"] for n in pulls if n.payload.get("merge_commit_sha") == commit}
+            held = [n for n in changes if commit in n.payload["commits"] or n.payload["pr_number"] in merged_as]
+            numbers = merged_as | {n.payload["pr_number"] for n in held}
+            at |= {n.id: time for n in [*held, *(n for n in pulls if n.payload["number"] in numbers)]}
+        self.changes = self._dated(changes, "merged_at", end, at)
+        self.pulls = self._dated(pulls, "created_at", end)
+        self.merged_pulls = self._dated(pulls, "merged_at", end, at)
+        self.issues = self._dated(ctx.inputs("github.issue"), "created_at", end)
+        self.window = Window(start, end)
         self.merged = [(t, n) for t, n in self.changes if self.window.holds(t)]
         self.change_of_pull = {n.payload["pr_number"]: n for _t, n in self.changes if n.payload["pr_number"]}
         self.pull_by_number = {n.payload["number"]: n for _t, n in self.pulls}
@@ -337,13 +369,15 @@ class _Facts:
         self._commit_notes: dict[str, Note] | None = None
 
     @staticmethod
-    def _dated(notes: list[Note], field: str, start: datetime | None = None,
-               old: Any = ()) -> list[tuple[datetime, Note]]:
-        """The notes that carry a time in ``field``, oldest first. A note named in ``old`` is no later than
-        ``start``: it lies before the window."""
-        dated = [(min(time, start) if n.id in old else time, n)
+    def _dated(notes: list[Note], field: str, end: datetime,
+               at: dict[str, datetime] | None = None) -> list[tuple[datetime, Note]]:
+        """The notes with a time in ``field`` up to ``end``, oldest first. A note in ``at`` is a commit of the pair
+        and counts at the time of that commit, if its own time is later. A note after ``end`` is left out: it
+        counts with the next commit."""
+        at = at or {}
+        dated = [(min(time, at[n.id]) if n.id in at else time, n)
                  for n in notes if (time := _time(n.payload.get(field))) is not None]
-        return sorted(dated, key=lambda item: (item[0], item[1].id))
+        return sorted(((t, n) for t, n in dated if t <= end), key=lambda item: (item[0], item[1].id))
 
     def _paths(self, change: Note) -> set[str]:
         """The files of a change, from its commits."""
@@ -391,8 +425,8 @@ class _Facts:
         breaks = figures[0]["value"]
         payload = {
             "compare": self.before,
-            "window": {"from_label": self.before, "to_label": self.after, "from_day": self.then,
-                       "to_day": _day(_time(frame.date)), "from_commit": frame.commit_from,
+            "window": {"from_label": self.before, "to_label": self.after, "from_day": _weekday(window.start),
+                       "to_day": _weekday(window.end), "from_commit": frame.commit_from,
                        "to_commit": frame.commit, "from_date": frame.date_from, "to_date": frame.date,
                        "events_from": _iso(window.start), "events_to": _iso(window.end),
                        "days": whole(round(window.length.total_seconds() / 86400, 1)), "changes": len(self.merged)},
@@ -482,11 +516,10 @@ class _Facts:
         times = [t for t, _n in self.changes]
         usual, _unusual = usual_count(times, self.window, times[0] if times else None)
         value = len(self.merged)
-        # Many merged changes are no warning by themselves, so this figure is never marked. The clone holds no
-        # change after the later commit, so the line ends on its day and not on the day of the newest event.
+        # Many merged changes are no warning by themselves, so this figure is never marked
         return _figure("merged_changes", "Merged changes", "changes",
                        f"{count(value, 'change')} merged since {self.then}", value, usual=usual,
-                       state=_state(value, usual, False), points=series(times, _time(self.ctx.frame.date))), []
+                       state=_state(value, usual, False), points=series(times, self.window.end)), []
 
     def _bugs(self) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         label = "New bug reports"
@@ -532,14 +565,16 @@ class _Facts:
         authors = {n.payload["author"] for n in inside if n.payload["author"]}
         unusual = unusual and len(authors) >= AI_MIN_AUTHORS
         share = (f"{_num(value)} of {count(of, 'pull request')} opened since {self.then} "
-                 f"{'carries' if value == 1 else 'carry'} an AI marker")
+                 f"{'carries' if 1 in (value, of) else 'carry'} an AI marker")
         figure = _figure("ai_marker_prs", label, "pull requests", share, value, of, usual,
                          _state(value, usual, unusual), series(times, self.window.end))
         if not inside:
             return figure, []
-        merged = sum(1 for n in inside if n.payload["merged_at"])
-        facts = [share, f"{count(len(authors), 'author')} opened the marked pull requests",
-                 f"{_num(merged)} of the {count(value, 'marked pull request')} {'is' if merged == 1 else 'are'} merged"]
+        merged_ids = {n.id for _t, n in self.merged_pulls}  # merged up to the later commit
+        merged = sum(n.id in merged_ids for n in inside)
+        facts = [share, f"{count(len(authors), 'author')} opened the marked pull request{'' if value == 1 else 's'}",
+                 f"{_num(merged)} of the {count(value, 'marked pull request')} {'is' if 1 in (merged, value) else 'are'} "
+                 "merged"]
         if usual:
             facts.append(f"In {usual['basis']}, {_num(usual['value'])} of {count(usual['of'], 'pull request')} "
                          "carried a marker")
@@ -715,19 +750,35 @@ class _Facts:
         A key that is missing at one snapshot says something only when the thinker that wrote the finding also
         wrote findings at that snapshot (docs/adr/0189). The scanner import, for example, looks at the newest
         snapshot only, so none of its findings is new.
+
+        A detector at its cap at one snapshot may have dropped there what looks new or gone, so it is left out. The
+        cap is the one it ran with at that snapshot, and no recorded cap counts as the cap, as in rank.score.
+        detector.rules writes up to the cap per rule, so a rule is left out on its own.
         """
         ctx = self.ctx
-        cap = ctx.repo.limit("max_candidates_per_detector", 40)
+        names = (self.snap_from, self.snap_to)
+        caps = ctx.finding_caps(list(names))
         sides = [[n for n in ctx.inputs("finding.ranked", frame=side) if n.payload["analysis_status"] == "analysed"]
-                 for side in (self.snap_from, self.snap_to)]
+                 for side in names]
         writer = {n.id: n.thinker for n in ctx.inputs("finding.candidate")}
         both = set.intersection(*({writer.get(n.payload["finding"]) for n in side} for side in sides))
         sides = [[n for n in side if writer.get(n.payload["finding"]) in both] for side in sides]
-        totals = [Counter(n.payload["detector"] for n in side) for side in sides]
-        full = sorted(d for d in set(totals[0]) | set(totals[1]) if max(totals[0][d], totals[1][d]) >= cap)
-        compared = sorted((set(totals[0]) | set(totals[1])) - set(full) - set(LEFT_OUT_DETECTORS))
-        was, now = ({n.payload["finding_key"]: n for n in side if n.payload["detector"] in compared}
-                    for side in sides)
+        # what each detector wrote, per cap: the candidates, as the cap counts them
+        written = [Counter(_cap_group(n.payload["detector"], n.finding_key) for n in ctx.inputs("finding.candidate",
+                                                                                                frame=side))
+                   for side in names]
+
+        def group(note: Note) -> tuple[str, str]:
+            return _cap_group(note.payload["detector"], note.payload["finding_key"])
+
+        def at_cap(found: tuple[str, str], side: int) -> bool:
+            cap = caps.get(names[side], {}).get(found[0])
+            return written[side][found] > 0 and (cap is None or written[side][found] >= cap)
+
+        groups = {group(n) for side in sides for n in side}
+        full = sorted(g for g in groups if at_cap(g, 0) or at_cap(g, 1))
+        compared = sorted(g for g in groups - set(full) if g[0] not in LEFT_OUT_DETECTORS)
+        was, now = ({n.payload["finding_key"]: n for n in side if group(n) in compared} for side in sides)
 
         def entries(keys: set[str], notes: dict[str, Note], detail: str) -> list[dict[str, Any]]:
             out = []
@@ -743,9 +794,14 @@ class _Facts:
         gone = entries(set(was) - set(now), was, "Gone; it was rank {rank} on " + self.then)
         if not new and not gone:
             return []
-        facts = [f"{count(len(compared), 'detector')} compared: {', '.join(compared)}"]
+        detectors = sorted({detector for detector, _rule in compared})
+        facts = [f"{count(len(detectors), 'detector')} compared: {', '.join(detectors)}"]
         if full:
-            facts.append(f"Not compared, at the limit of {cap} findings per detector: {', '.join(full)}")
+            limits = {caps.get(side, {}).get(detector) for detector, _rule in full for side in names} - {None}
+            limit = f" of {count(next(iter(limits)), 'finding')}" if len(limits) == 1 else ""
+            per = "per detector and rule" if any(rule for _d, rule in full) else "per detector"
+            facts.append(f"Not compared, at the limit{limit} {per}: "
+                         + ", ".join(f"{detector} for the rule {rule}" if rule else detector for detector, rule in full))
         title = (f"{count(len(new), 'finding is', 'findings are')} new since {self.then}, "
                  f"{len(gone)} {'is' if len(gone) == 1 else 'are'} gone")
         return [_candidate("findings", 3, ("engineer",), title, new + gone, unusual=True, value=len(new),
@@ -824,8 +880,8 @@ class _Facts:
             return []
         (inside, modules), earlier = sides[0], sides[1]
         then = f" ({_num(earlier[0])} of {_num(earlier[1])} on {self.then})" if earlier else ""
-        return [f"{_num(inside)} of {count(modules, 'module')} {'sits' if inside == 1 else 'sit'} in a dependency "
-                f"cycle{then}"]
+        return [f"{_num(inside)} of {count(modules, 'module')} {'sits' if 1 in (inside, modules) else 'sit'} in a "
+                f"dependency cycle{then}"]
 
     # ---- data for two charts: never sent to a model, and no sentence is built from it ----
 

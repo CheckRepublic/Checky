@@ -79,11 +79,13 @@ export interface LinePoint {
 
 export interface Facts {
   note: Note;
-  /** Label of the comparison snapshot: "prev", "d30", "t0". */
+  /** Label of the comparison snapshot: "prev", "d30", "t0". An internal name for the address: the page never prints it. */
   compare: string;
   window: {
-    fromLabel: string;
-    toLabel: string;
+    /** The day of the earlier commit as a reader names it: "Thursday 26 Nov 2026". */
+    fromDay: string;
+    /** The day of the newer commit: "Friday 27 Nov 2026". */
+    toDay: string;
     fromDate: string;
     toDate: string;
     eventsFrom: string;
@@ -123,8 +125,6 @@ export interface TodayBriefing {
   headline: string;
   detail: string;
   tiles: Tile[];
-  /** Candidate types the model left out of the tiles. */
-  usual: string[];
 }
 
 export interface Today {
@@ -203,8 +203,9 @@ function facts(note: Note): Facts {
     note,
     compare: str(payload.compare),
     window: {
-      fromLabel: str(window.from_label),
-      toLabel: str(window.to_label),
+      // Facts written before the fields from_day and to_day existed get the same words from the dates.
+      fromDay: str(window.from_day) || longDay(str(window.from_date)),
+      toDay: str(window.to_day) || longDay(str(window.to_date)),
       fromDate: str(window.from_date),
       toDate: str(window.to_date),
       eventsFrom: str(window.events_from),
@@ -248,7 +249,6 @@ function briefing(note: Note): TodayBriefing {
       why: str(tile.why),
       measured: tile.measured === true,
     })),
-    usual: strList(payload.usual),
   };
 }
 
@@ -307,18 +307,18 @@ export interface BesideTiles {
 
 /**
  * The candidates the tiles do not show, for the strip under them, in the order of the facts: every candidate
- * of a type the briefing left out of the tiles (`usualTypes`), and each later candidate of a type that is in a
- * tile. The facts can hold two candidates of one type (structure worse and structure better, a new rule break
- * and one that is gone), and a tile shows the number of the first one only. The flag `unusual` of the facts
- * decides the list: the briefing names a type as left out whatever was measured for it.
+ * of a type that is in no tile, and each later candidate of a type that is in a tile. The facts can hold two
+ * candidates of one type (structure worse and structure better, a new rule break and one that is gone), and a
+ * tile shows the number of the first one only. The flag `unusual` of the facts decides the list. This is the
+ * one source of the strip: the page reads neither `usual` nor `left_out` of the briefing.
  */
-export function besideTiles(candidates: readonly Candidate[], tiles: readonly Tile[], usualTypes: readonly string[]): BesideTiles {
+export function besideTiles(candidates: readonly Candidate[], tiles: readonly Tile[]): BesideTiles {
   const inTile = new Set(tiles.flatMap((tile) => [tile.type, ...tile.candidates]));
   const seen = new Set<string>();
   const rest = candidates.filter((candidate) => {
     const later = seen.has(candidate.type);
     seen.add(candidate.type);
-    return inTile.has(candidate.type) ? later : usualTypes.includes(candidate.type);
+    return !inTile.has(candidate.type) || later;
   });
   return { news: rest.filter((candidate) => candidate.unusual), usual: rest.filter((candidate) => !candidate.unusual) };
 }
@@ -398,35 +398,71 @@ export function cutToModule(candidates: readonly Candidate[], tiles: readonly Ti
 // Words for a comparison
 // ---------------------------------------------------------------------------
 
-const WEEKDAY = new Intl.DateTimeFormat("en-GB", { weekday: "long", timeZone: "UTC" });
-const MONTH_YEAR = new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
-const DAY = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "short", timeZone: "UTC" });
+// The names of the months as news_facts.py writes them. Intl writes "Sept" for en-GB, so no locale is read here either.
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
 
-function dated(format: Intl.DateTimeFormat, value: string): string {
+/** The parts of a date in UTC, or null when the value is not a date. */
+function utcParts(value: string): { weekday: string; day: number; month: string; year: number } | null {
   const time = Date.parse(value);
-  return Number.isNaN(time) ? "" : format.format(time);
+  if (Number.isNaN(time)) return null;
+  const date = new Date(time);
+  return { weekday: WEEKDAYS[date.getUTCDay()]!, day: date.getUTCDate(), month: MONTHS[date.getUTCMonth()]!, year: date.getUTCFullYear() };
+}
+
+/** "26 Nov 2026": a day as the sentences of the facts write it. Empty when the value is not a date. */
+export function fullDay(value: string): string {
+  const parts = utcParts(value);
+  return parts ? `${parts.day} ${parts.month} ${parts.year}` : "";
+}
+
+/** "Thursday 26 Nov 2026": a day as the facts write it in `window.from_day` and `window.to_day`. */
+export function longDay(value: string): string {
+  const parts = utcParts(value);
+  return parts ? `${parts.weekday} ${fullDay(value)}` : "";
+}
+
+/** "13 Nov": a day of the last weeks, without the year. */
+export function shortDay(value: string): string {
+  const parts = utcParts(value);
+  return parts ? `${parts.day} ${parts.month}` : "";
+}
+
+/** "Feb 2025". */
+export function monthLabel(value: string): string {
+  const parts = utcParts(value);
+  return parts ? `${parts.month} ${parts.year}` : "";
 }
 
 /** "Friday 27 Nov": the day of the newest commit, in UTC. */
 export function dayLabel(value: string): string {
-  return dated(DAY, value).replace(",", "");
+  const parts = utcParts(value);
+  return parts ? `${parts.weekday} ${parts.day} ${parts.month}` : "";
 }
 
-/** The entry of the comparison switch: "Since Thursday", "30 days", "Feb 2025", else the label and the date. */
+/**
+ * The entry of the comparison switch: "Since Thursday", "30 days", "Feb 2025", else the day of the earlier
+ * commit ("Sunday 28 Jun 2026"). The label of the snapshot in the repo file is an internal name and never shown.
+ */
 export function comparisonLabel(entry: Facts): string {
-  const weekday = dated(WEEKDAY, entry.window.fromDate);
-  if (entry.compare === "prev") return weekday ? `Since ${weekday}` : "Since the day before";
+  const from = utcParts(entry.window.fromDate);
+  if (entry.compare === "prev") return from ? `Since ${from.weekday}` : "Since the day before";
   if (entry.compare === "d30") return "30 days";
-  if (entry.compare === "t0") return dated(MONTH_YEAR, entry.window.fromDate) || "t0";
-  return [entry.compare, entry.window.fromDate.slice(0, 10)].filter(Boolean).join(" · ");
+  if (entry.compare === "t0") return monthLabel(entry.window.fromDate) || entry.window.fromDay;
+  return entry.window.fromDay;
 }
 
-/** The comparison inside a sentence: "since Thursday", "the last 30 days", "since Feb 2025". */
+/** The comparison inside a sentence: "since Thursday", "the last 30 days", "since Feb 2025", "since Sunday 28 Jun 2026". */
 export function comparisonPhrase(entry: Facts): string {
   const label = comparisonLabel(entry);
   if (entry.compare === "prev") return label.charAt(0).toLowerCase() + label.slice(1);
   if (entry.compare === "d30") return "the last 30 days";
   return `since ${label}`;
+}
+
+/** The text a pointer or a screen reader gets for an entry of the switch: "Compared with the commit of Thursday 26 Nov 2026". */
+export function comparisonTitle(entry: Facts): string {
+  return `Compared with the commit of ${entry.window.fromDay}`;
 }
 
 /** The units the facts write for a count, and their form for a count of one. */

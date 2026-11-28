@@ -19,11 +19,14 @@ more with the reason. When the second answer fails too, no note is written for t
 3. A sentence states no cause, unless it names a pull request and an issue that one change note links.
 4. The answer fits the schema, and no candidate type is in two tiles.
 5. Every candidate of tier 1 with the direction "worse" is in a tile, and the first of them in the first tile.
+6. No text names a label of a snapshot ("prev", "d30", "t0", "pre-13013"): a label is an internal name, and
+   the reader knows the days. A label without a letter is a date. "head" is an English word: the prompt keeps
+   that one out.
 
 Checks 1 to 3 read the facts note as the request holds it: without the chart data and the lines, which the
 model does not get.
 
-Check 5 is repaired after the second answer, not refused: the program moves that tile to the front, and
+Check 5 alone is repaired after the second answer, not refused: the program moves that tile to the front, and
 builds a tile from each such candidate that has none (``measured: true``). The mood is set by rule from the
 first tile, never by the model. The program sorts every candidate type of the role that is in no tile: into
 ``usual`` when its candidates are inside the usual range, else into ``left_out``, so the page calls nothing
@@ -83,7 +86,7 @@ The request is a JSON object. It is all you know:
 Your answer:
 - "headline": one sentence, at most 140 characters: the one thing this reader should know first.
 - "detail": at most 320 characters. Say what was compared, by the two days of the window, for example "I compared
-  26 Nov 2026 with 27 Nov 2026." Then say what stands behind the headline.
+  Thursday 26 Nov 2026 with Friday 27 Nov 2026." Then say what stands behind the headline.
 - "tiles": 0 to 3 tiles, the most important first. Each tile has:
   "candidates": the candidate types the tile covers, the leading one first. A type is in one tile at most.
   "title": a short heading.
@@ -101,9 +104,12 @@ How to choose:
 - Put two candidates into one tile only when they are about the same thing, for example the same module.
 
 Rules. A program checks them, and an answer that breaks one is discarded:
-- Numbers: copy every number from the request as it stands. Do not add, subtract, round or estimate. Do not count
-  entries yourself.
-- Dates: name only a day the request names, written like "27 Nov 2026". Write no time of day.
+- Numbers: copy every number from the request. Do not add, subtract, round or estimate. Do not count entries
+  yourself. Write a number of four digits or more with a thousands comma, "1,092", but not a year, a date or a
+  number after "#".
+- Days: name only a day the request names, as it names it: "from_day" and "to_day" of the window, or a date of a
+  title or a fact, for example "since Thursday 26 Nov". Do not name the span by its length ("in 0.9 days"). Write
+  no time of day. Never write a label of a snapshot, such as "prev", "d30", "t0" or "head".
 - Findings are capped per detector. Never state a count of findings as a state or as a trend.
 - Connect two items only as things that both happened. Never write that one is the reason for the other. In no
   field use "because", "cause", "caused", "causes", "causing", "due to", "as a result", "led to", "leads to",
@@ -115,12 +121,14 @@ Rules. A program checks them, and an answer that breaks one is discarded:
   something: a marker shows that a tool was named, and nothing more. Name no author.
 - Cite a pull request or an issue only when it is in the request, as "#123". Name a module or a file only as the
   request spells it. Use no back-ticks.
-- Say only what the request says. Do not guess what the team intended."""
+- Say only what the request says. Do not guess what the team intended. Do not say who reported an issue (users,
+  students, the team) unless the text of the issue says so."""
 
-RETRY_ADVICE = ("Copy numbers, dates, pull requests, issues, modules and files from the request as they stand. State "
-                "no cause: say that both things happened. Put every candidate of tier 1 with the direction \"worse\" "
-                "into a tile, the first of them into the first tile, and each candidate type into one tile at most. "
-                "Change nothing else without need.")
+RETRY_ADVICE = ("Copy numbers, dates, pull requests, issues, modules and files from the request. State no cause: "
+                "say that both things happened. Name the days as the window names them, never a label of "
+                "a snapshot. Put every candidate of tier 1 with the direction \"worse\" into a tile, the first of "
+                "them into the first tile, and each candidate type into one tile at most. Change nothing else "
+                "without need.")
 
 # Words that state a cause. "after", "following", "since" and "once" count only before a pull request, an issue,
 # a change or a merge: "after #12", "since pull request 12 was merged", "following the merge". "since 26 Nov" is a date.
@@ -318,6 +326,26 @@ def cause_problem(texts: list[str], pack: list[Note]) -> str | None:
     return None
 
 
+def snapshot_labels(ctx: RunContext, facts: Note) -> list[str]:
+    """The labels check 6 looks for: of every snapshot and of the window, each with a letter, without "head"."""
+    window = facts.payload.get("window") or {}
+    labels = [f.label for f in ctx.snapshot_frames()] + [window.get("from_label") or "", window.get("to_label") or ""]
+    return sorted({label for label in labels if any(c.isalpha() for c in label) and label.lower() != "head"})
+
+
+def label_problem(texts: list[str], labels: list[str]) -> str | None:
+    """Check 6: no text names a label of a snapshot, as a whole word in any case. The reader knows the days."""
+    if not labels:
+        return None
+    pattern = re.compile(r"(?<!\w)(?:" + "|".join(re.escape(label) for label in sorted(labels, key=len, reverse=True))
+                         + r")(?!\w)", re.IGNORECASE)
+    for text in texts:
+        if found := pattern.search(text):
+            return (f"names the snapshot label {found.group(0)}, an internal name: name the day as \"from_day\" or "
+                    "\"to_day\" of the window names it")
+    return None
+
+
 def leading(candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The candidates that must have a tile: those of tier 1 with the direction "worse", in the order of the
     facts. The first of them must lead."""
@@ -335,21 +363,22 @@ def lead_problem(leads: list[dict[str, Any]], answer: dict[str, Any]) -> str | N
     return None
 
 
-def content_problem(pack: list[Note], schema: dict[str, Any], answer: dict[str, Any]) -> str | None:
-    """Checks 1 to 4. The shape comes first: the other checks read the answer as the schema states it.
-    ``pack`` is the pack as it was sent (``as_sent``): what is not in the request is not known."""
+def content_problem(pack: list[Note], schema: dict[str, Any], labels: list[str], answer: dict[str, Any]) -> str | None:
+    """Checks 1 to 4 and 6, the ones that refuse. The shape comes first: the other checks read the answer as the
+    schema states it. ``pack`` is the pack as it was sent (``as_sent``): what is not in the request is not known."""
     problem = shape_problem(schema, answer)
     if problem:
         return problem
     texts = answer_texts(answer)
     cited = [(row["note"], None) for tile in answer["tiles"] for row in tile["rows"] if row["note"]]
-    return gate_problem(pack, texts, cited) or number_problem(texts, *known(pack)) or cause_problem(texts, pack)
+    return (gate_problem(pack, texts, cited) or number_problem(texts, *known(pack)) or cause_problem(texts, pack)
+            or label_problem(texts, labels))
 
 
-def answer_problem(pack: list[Note], schema: dict[str, Any], leads: list[dict[str, Any]],
+def answer_problem(pack: list[Note], schema: dict[str, Any], labels: list[str], leads: list[dict[str, Any]],
                    answer: dict[str, Any]) -> str | None:
     """Why this answer cannot become the briefing as it stands, or None."""
-    return content_problem(pack, schema, answer) or lead_problem(leads, answer)
+    return content_problem(pack, schema, labels, answer) or lead_problem(leads, answer)
 
 
 def measured_tile(candidate: dict[str, Any]) -> dict[str, Any]:
@@ -416,7 +445,7 @@ def _fake(sent: dict[str, Any]) -> dict[str, Any]:
 
 class BriefingToday(Thinker):
     id = "briefing.today"
-    version = "1.1.0"
+    version = "1.2.0"
     type = "llm"
     level = 4
     stage = 5
@@ -467,15 +496,16 @@ class BriefingToday(Thinker):
         what = f"Briefing of the day for {title} against {compare}"
         types = candidate_types(candidates)
         schema, read, leads = answer_schema(types, pack), as_sent(pack), leading(candidates)
+        labels = snapshot_labels(ctx, facts)
         system = SYSTEM.format(title=title, questions=persona.payload["implicit_question"])
         ask = partial(self._ask, ctx, system, json.dumps(sent, ensure_ascii=False), schema, partial(_fake, sent))
         try:
-            result, problem = ask_checked(ask, partial(answer_problem, read, schema, leads), RETRY_ADVICE)
+            result, problem = ask_checked(ask, partial(answer_problem, read, schema, labels, leads), RETRY_ADVICE)
         except ModelRefused as err:  # one unusable answer must not cost the other role
             ctx.reject("answer", str(err), "briefing.today", what)
             return None
         answer = result.data
-        if problem and (problem := content_problem(read, schema, answer)):
+        if problem and (problem := content_problem(read, schema, labels, answer)):
             ctx.reject("answer", f"refused after one more request: {problem}", "briefing.today", what)
             return None
         # what is left can only be check 5: the program gives every candidate that must have a tile its tile

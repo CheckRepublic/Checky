@@ -62,6 +62,9 @@ class Repo(Thinker):
     def __init__(self, changes=(), pulls=(), issues=(), markers=(), drafts=()):
         self.changes, self.pulls, self.issues, self.markers, self.drafts = changes, pulls, issues, markers, drafts
 
+    def fingerprint(self, ctx):  # other rows are another input: the runner runs the stub again
+        return [list(rows) for rows in (self.changes, self.pulls, self.issues, self.markers, self.drafts)]
+
     def run(self, ctx):
         seed = self._commit(ctx, "f" * 40, [], T0)
         ends = {"from": ctx.snapshot_frames()[0].commit, "to": ctx.snapshot_frames()[-1].commit}
@@ -197,7 +200,7 @@ def test_the_example_gives_one_note_for_the_pair_with_figures_candidates_and_sou
     p = note.payload
     assert p["compare"] == "t0"
     assert p["window"] == {
-        "from_label": "t0", "to_label": "head", "from_day": "10 Feb 2025", "to_day": "5 Oct 2026",
+        "from_label": "t0", "to_label": "head", "from_day": "Monday 10 Feb 2025", "to_day": "Monday 5 Oct 2026",
         "from_commit": pair.commit_from, "to_commit": pair.commit,
         "from_date": T0, "to_date": HEAD, "events_from": T0, "events_to": HEAD, "days": 602, "changes": 13}
 
@@ -282,7 +285,7 @@ def test_a_new_rule_break_is_found_by_its_module_pair_while_the_total_stays_the_
              "head": {"api": rule(("inventory", "shared"), ("orders", "billing"))}}
     p = facts(shop_config, board, Repo(changes=[change(1, "2026-01-10T10:00:00Z")]), Snapshots(rules=rules))
     assert figure(p, "rule_breaks") == {
-        "id": "rule_breaks", "label": "New rule breaks", "value": 1, "of": None, "unit": "rule breaks", "usual": None,
+        "id": "rule_breaks", "label": "New rule breaks", "value": 1, "of": None, "unit": "rule break", "usual": None,
         "state": "watch", "series": [], "hint": "1 rule checked"}
     new, gone = candidates(p, "rule-break")
     assert (new["tier"], new["direction"], new["title"]) == (1, "worse", "1 new rule break since 10 Feb 2025")
@@ -339,8 +342,36 @@ def test_an_ai_marker_counts_on_the_day_the_pull_request_was_opened(shop_config,
     assert (candidate["tier"], candidate["roles"], candidate["unusual"]) == (3, ["cto"], False)
     assert [(e["ref"], e["detail"], e["date"]) for e in candidate["entries"]] == [
         ("pr:301", "AI marker: claude", "2026-10-05T12:00:00Z")]
-    assert candidate["facts"][:3] == [marked["hint"], "1 author opened the marked pull requests",
-                                      "0 of the 1 marked pull request are merged"]
+    assert candidate["facts"][:3] == [marked["hint"], "1 author opened the marked pull request",
+                                      "0 of the 1 marked pull request is merged"]
+
+
+def test_a_count_of_one_takes_the_singular_in_every_unit_and_sentence(shop_config, board, tmp_path):
+    rules = {"prev": {"api": rule(("inventory", "shared"))}, "head": {"api": rule(("inventory", "shared"),
+                                                                                  ("orders", "billing"))}}
+    pulls = [pull(301, "2026-10-05T12:00:00Z", merged="2026-10-05T13:00:00Z", approved=False)]
+    p = facts(one_day(shop_config, tmp_path), board,
+              Repo(changes=[change(301, "2026-10-05T13:00:00Z")], pulls=pulls, issues=[issue(9, "2026-10-05T14:00:00Z")],
+                   markers=[(301, "claude", "2026-10-05T13:00:00Z")], drafts=[("d-1", "Split billing", "2026-10-01", 0.5)]),
+              Snapshots(rules=rules))
+    assert {f["id"]: (f["value"], f["of"], f["unit"]) for f in p["figures"]} == {
+        "rule_breaks": (1, None, "rule break"), "merged_changes": (1, None, "change"), "bug_reports": (1, None, "issue"),
+        "ai_marker_prs": (1, 1, "pull request"), "unapproved_merges": (1, 1, "pull request")}
+    assert [f["hint"] for f in p["figures"]] == [
+        "1 rule checked", "1 change merged since 5 Oct 2026", "1 issue with the label bug opened since 5 Oct 2026",
+        "1 of 1 pull request opened since 5 Oct 2026 carries an AI marker",
+        "1 of 1 pull request merged since 5 Oct 2026 had no approval before the merge"]
+    assert {c["type"]: c["unit"] for c in p["candidates"]} == {
+        "rule-break": "rule break", "ai-marker": "pull request", "bug-reports": "issue", "review": "pull request",
+        "decision": "draft"}
+    broken, = candidates(p, "rule-break")
+    assert broken["title"] == "1 new rule break since 5 Oct 2026"
+    assert broken["entries"][0]["detail"] == "orders uses billing against the rule api with 1 import"
+    assert candidates(p, "ai-marker")[0]["facts"][1:3] == [
+        "1 author opened the marked pull request", "1 of the 1 marked pull request is merged"]
+    assert candidates(p, "decision")[0]["title"] == "1 decision was derived from the changes and is not confirmed"
+    assert p["known"] == ["1 import breaks the rule api; it is not new"]
+    assert p["coverage"]["compared"] == ["1 merged change", "1 rule"]
 
 
 def test_an_unusual_share_of_ai_markers_needs_three_authors(shop_config, board, tmp_path):
@@ -365,22 +396,33 @@ def test_an_unusual_share_of_ai_markers_needs_three_authors(shop_config, board, 
         other.close()
 
 
-def test_a_bug_report_after_the_code_snapshot_is_inside_the_event_window(shop_config, board):
-    issues = [issue(501, "2026-10-07T08:00:00Z", labels=("Bug", "quiz")),  # two days after the head commit
-              issue(502, "2026-10-06T08:00:00Z", labels=("debugging",)),  # no bug label
-              issue(503, "2025-02-01T08:00:00Z")]  # before the earlier commit
-    p = facts(shop_config, board, Repo(changes=[change(1, "2026-01-10T10:00:00Z")], issues=issues))
-    assert (p["window"]["to_date"], p["window"]["events_to"]) == (HEAD, "2026-10-07T08:00:00Z")
+def test_an_event_after_the_later_commit_counts_with_the_next_commit(shop_config, board):
+    issues = [issue(501, "2026-10-05T09:00:00Z", labels=("Bug", "quiz")),  # an hour before the head commit
+              issue(502, "2026-10-04T08:00:00Z", labels=("debugging",)),  # no bug label
+              issue(503, "2025-02-01T08:00:00Z"),  # before the earlier commit
+              issue(504, "2026-10-07T08:00:00Z")]  # two days after the head commit: not read
+    # GitHub stamps the merge of the head commit a second after the date of that commit: it counts at the commit
+    changes = [change(1, "2026-01-10T10:00:00Z"), change(2, "2026-10-05T10:00:01Z", commit="to"),
+               change(3, "2026-10-06T10:00:00Z")]  # merged after the head commit: not read
+    p = facts(shop_config, board, Repo(changes=changes, issues=issues))
+    assert (p["window"]["to_date"], p["window"]["events_to"], p["window"]["changes"]) == (HEAD, HEAD, 2)
     bugs = figure(p, "bug_reports")
-    assert (bugs["value"], bugs["unit"]) == (1, "issues")
-    assert bugs["series"][-1] == {"date": "2026-10-07", "value": 1} and len(bugs["series"]) == 14
+    assert (bugs["value"], bugs["unit"]) == (1, "issue")
+    assert bugs["series"][-1] == {"date": "2026-10-05", "value": 1} and len(bugs["series"]) == 14
     candidate, = candidates(p, "bug-reports")
     assert [(e["ref"], e["labels"], e["date"]) for e in candidate["entries"]] == [
-        ("issue:501", ["Bug", "quiz"], "2026-10-07T08:00:00Z")]
+        ("issue:501", ["Bug", "quiz"], "2026-10-05T09:00:00Z")]
     assert candidate["roles"] == ["cto", "engineer"] and candidate["title"] == "1 new bug report since 10 Feb 2025"
     assert candidate["facts"] == [bugs["hint"]] == ["1 issue with the label bug opened since 10 Feb 2025"]
-    # the clone holds no change after the newer commit: the line of the merged changes ends on its day
-    assert figure(p, "merged_changes")["series"][-1]["date"] == "2026-10-05"
+    assert figure(p, "merged_changes")["series"][-1] == {"date": "2026-10-05", "value": 1}
+
+    # the hourly fetch brings one more issue, and no commit follows: the same note, so no briefing asks again
+    first, = board.notes("news.facts")
+    runner = run(shop_config, board, Repo(changes=changes, issues=[*issues, issue(505, "2026-10-08T08:00:00Z")]),
+                 NewsFacts())
+    assert 505 in {n.payload["number"] for n in board.notes("github.issue")}
+    assert [r["status"] for r in runner.report if r["thinker"] == "news.facts"] == ["done"]  # it ran on the new input
+    assert [n.id for n in board.notes("news.facts")] == [first.id]
 
 
 def test_a_large_change_is_named_with_its_size_and_the_hotspot_files_it_touched(shop_config, board, tmp_path):
@@ -562,6 +604,26 @@ def test_findings_are_new_or_gone_by_key_without_capped_detectors_and_cycles(sho
         ("file:Old.java", ["duplicates"], "Gone; it was rank 2 on 10 Feb 2025", ["orders"])]
     assert candidate["facts"] == ["2 detectors compared: duplicates, hub",
                                   "Not compared, at the limit of 3 findings per detector: hotspot"]
+
+
+def test_findings_of_detector_rules_are_held_against_the_cap_per_rule(shop_config, board):
+    # detector.rules writes up to the cap per rule: three findings of two rules are below the cap of three
+    cfg = shop_config.model_copy(update={"limits": {**shop_config.limits, "max_candidates_per_detector": 3}})
+
+    def broken(rule_id, source, target, rank):
+        return "rule_violation", f"{rule_id}|{source}|{target}", f"{source}.java", rank
+
+    findings = {"t0": [broken("api", "a", "b", 1), broken("api", "c", "d", 2), broken("core", "e", "f", 3)],
+                "head": [broken("api", "a", "b", 1), broken("core", "e", "f", 2), broken("core", "g", "h", 3),
+                         *(broken("big", f"x{i}", "y", 4 + i) for i in range(3))]}  # big sits at its cap at head
+    p = facts(cfg, board, Repo(changes=[change(1, "2026-01-10T10:00:00Z")]), Snapshots(findings=findings))
+    candidate, = candidates(p, "findings")
+    assert candidate["title"] == "1 finding is new since 10 Feb 2025, 1 is gone"
+    assert [(e["ref"], e["detail"]) for e in candidate["entries"]] == [
+        ("file:g.java", "New; rank 3 now"), ("file:c.java", "Gone; it was rank 2 on 10 Feb 2025")]
+    assert candidate["facts"] == [
+        "1 detector compared: rule_violation",
+        "Not compared, at the limit of 3 findings per detector and rule: rule_violation for the rule big"]
 
 
 def test_structure_names_cycles_and_dependencies_and_never_the_number_of_references(shop_config, board):

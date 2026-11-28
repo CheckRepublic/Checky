@@ -8,7 +8,7 @@ import { Briefing, getBriefing } from "@/components/views/Briefing";
 import { getManifest } from "@/lib/board";
 import { parsePersona } from "@/lib/persona";
 import { firstParam, withParams } from "@/lib/snapshots";
-import { comparisonLabel, getToday } from "@/lib/today";
+import { comparisonLabel, comparisonTitle, getToday } from "@/lib/today";
 
 export async function generateMetadata(props: PageProps<"/[repo]">): Promise<Metadata> {
   const { repo } = await props.params;
@@ -52,7 +52,7 @@ export default async function RepoPage(props: PageProps<"/[repo]">) {
               label: comparisonLabel(entry),
               href: withParams(`/${repo}`, { since: entry.compare === today.byDefault ? undefined : entry.compare, module: firstParam(searchParams.module) }),
               active: entry.compare === today.facts.compare,
-              title: `Compared with ${entry.window.fromLabel || entry.compare}, ${entry.window.fromDate.slice(0, 10)}`,
+              title: comparisonTitle(entry),
             }))}
           />
           <p className="text-sm text-muted-foreground">No briefing of the day was written for this comparison. Below is the briefing of the newest snapshot.</p>
@@ -60,7 +60,7 @@ export default async function RepoPage(props: PageProps<"/[repo]">) {
       ) : null}
       <Briefing repo={repo} persona={persona} note={briefing.note} module={firstParam(searchParams.module)} />
       <RepoOverview repo={repo} embedded />
-      {/* Provenance of the briefing, kept out of the headline but one click away. */}
+      {/* The source of the briefing, kept out of the headline but one click away. */}
       <p className="text-xs text-faint">
         <NoteLink repo={repo} id={briefing.note.id} className="text-faint no-underline hover:text-primary hover:underline">
           Source note
