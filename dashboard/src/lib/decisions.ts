@@ -8,14 +8,6 @@ import type { Note, RelationType } from "./types";
 
 export type DecisionOrigin = "documented" | "derived" | "confirmed";
 
-/**
- * The most findings one detector writes per snapshot, and detector.rules per rule: the strongest first.
- * This is the default of the limit max_candidates_per_detector in src/checky/config.py. The export does
- * not state the limit. detector.rules states the true numbers of a rule (see ruleTotals). For the other
- * detectors a count at this number is a lower bound.
- */
-export const CANDIDATE_CAP = 40;
-
 export interface DecisionLink {
   from: string;
   to: string;
@@ -192,16 +184,18 @@ export interface RuleTotals {
  * findings per rule and snapshot, and one rule.check note with the totals: read them from there.
  * A legacy export falls back to the ranking, which holds every finding the detector wrote,
  * also where the export keeps the detail of only the first ones. Below the cap that count is exact, at
- * the cap a lower bound. The imports are then a lower bound when a finding of the ranking has no detail.
+ * the cap a lower bound. ``cap`` is the cap of detector.rules at that snapshot (detectorCap). The imports are then a lower bound when a finding of the ranking has no detail.
  */
-export function ruleTotals(rule: RuleInfo, frame: string): RuleTotals | null {
+export function ruleTotals(rule: RuleInfo, frame: string, cap: number | null): RuleTotals | null {
   const stated = rule.checks.get(frame);
   if (stated) return stated;
   if (!rule.legacyCounts) return null;
   const found = rule.violations.filter((violation) => violation.frame === frame);
   const pairs = Math.max(found.length, rule.ranked.get(frame) ?? 0);
   const imports = found.reduce((sum, violation) => sum + (num(rec(violation.finding.payload.measures).edges) ?? 0), 0);
-  return { pairs, imports, written: pairs, exact: pairs < CANDIDATE_CAP, importsExact: pairs < CANDIDATE_CAP && found.length === pairs };
+  // the cap detector.rules ran with at this snapshot (manifest limits.by_frame); unknown: a lower bound
+  const exact = cap !== null && pairs < cap;
+  return { pairs, imports, written: pairs, exact, importsExact: exact && found.length === pairs };
 }
 
 /**

@@ -1,3 +1,4 @@
+import { Square, SquareCheck } from "lucide-react";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
@@ -14,13 +15,14 @@ import { compareFindings, findingsAnalysed, getFindings, type Finding } from "@/
 import { findingHref, findingsHref } from "@/lib/links";
 import { parsePersona, personaInfo, withPersona, type Persona } from "@/lib/persona";
 import { SNAPSHOT_PARAM, firstParam } from "@/lib/snapshots";
+import { getDismissals, getOpenIssues, triageKey } from "@/lib/triage";
 import type { Snapshot } from "@/lib/types";
 
 import { BAND_PARAM, RANGE_PARAM, bandCounts, bandId, bandRangeLabel, distributionSentence, inRange, parseBand, parseRange, rangeLabel, rangeParam, reaches } from "./bands";
 import { FilterRow, type ActiveFilter, type FilterGroup } from "./FilterRow";
 import { GoneList, NotAnalysedList, UnrankedList } from "./OtherLists";
 import { Paging } from "./Paging";
-import { ResultList, type FindingLabel } from "./ResultList";
+import { ResultList, type FindingLabel, type Triage } from "./ResultList";
 import { ScoreChart } from "./ScoreChart";
 
 export const metadata: Metadata = { title: "Findings" };
@@ -84,11 +86,24 @@ async function fixFirstLabel(repo: string, persona: Persona, snapshot: Snapshot 
 
 export default async function FindingsPage(props: PageProps<"/[repo]/findings">) {
   const [{ repo }, search] = await Promise.all([props.params, props.searchParams]);
-  const [manifest, findings, comparison] = await Promise.all([
+  const [manifest, all, compared] = await Promise.all([
     getManifest(repo),
     getFindings(repo, firstParam(search[SNAPSHOT_PARAM])),
     compareFindings(repo, firstParam(search[SNAPSHOT_PARAM])),
   ]);
+  const issues = await getOpenIssues(manifest?.github);
+  // Dismissed findings leave every list, every count and the chart unless the toggle brings them back. Everything
+  // below reads the filtered snapshot, so no count can forget them.
+  const showDismissed = firstParam(search.dismissed) === "1";
+  const dismissals = getDismissals(repo);
+  const isDismissed = (finding: Finding) => triageKey(finding) in dismissals;
+  const keep = (finding: Finding) => showDismissed || !isDismissed(finding);
+  const findings = { ...all, ranked: all.ranked.filter(keep), unranked: all.unranked.filter(keep), notAnalysed: all.notAnalysed.filter(keep) };
+  const comparison = compared ? { ...compared, fresh: compared.fresh.filter(keep), gone: compared.gone.filter(keep) } : null;
+  const allTotal = all.ranked.length + all.unranked.length + all.notAnalysed.length;
+  const dismissedCount = (allTotal > 0 ? [...all.ranked, ...all.unranked, ...all.notAnalysed] : (compared?.gone ?? [])).filter(isDismissed).length;
+  const triage: Triage = { dismissals, issues: issues.byKey };
+
   const snapshot = findings.snapshot;
   const persona = parsePersona(search.persona);
   const label = await fixFirstLabel(repo, persona, snapshot);
@@ -118,11 +133,12 @@ export default async function FindingsPage(props: PageProps<"/[repo]/findings">)
     band: band ? bandId(band) : undefined,
     score: range ? rangeParam(range) : undefined,
     new: onlyNew ? NEW_ONLY : undefined,
+    dismissed: showDismissed ? "1" : undefined,
   };
   /** The page with some params changed. Any change starts again at page 1. */
   const href = (change: Partial<typeof current> = {}) => findingsHref(repo, { ...current, ...change });
   const hrefFor = (snapshotLabel: string) => href({ snapshot: snapshotLabel });
-  const clearHref = findingsHref(repo, { snapshot: current.snapshot });
+  const clearHref = findingsHref(repo, { snapshot: current.snapshot, dismissed: current.dismissed });
 
   const matchesExcept = (finding: Finding, skip?: FilterParam) =>
     (Object.keys(VALUES) as FilterParam[]).every((param) => param === skip || chosen[param] === "" || VALUES[param](finding).includes(chosen[param]));
@@ -194,6 +210,20 @@ export default async function FindingsPage(props: PageProps<"/[repo]/findings">)
     ...(onlyNew && comparison ? [{ label: `New since ${comparison.earlier.label}`, removeHref: href({ new: undefined }) }] : []),
   ];
 
+  const dismissedToggle =
+    dismissedCount > 0 || showDismissed ? (
+      <AppLink
+        href={href({ dismissed: showDismissed ? undefined : "1" })}
+        scroll={false}
+        role="checkbox"
+        aria-checked={showDismissed}
+        className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs whitespace-nowrap text-foreground no-underline hover:border-primary"
+      >
+        {showDismissed ? <SquareCheck className="size-4 text-primary" aria-hidden="true" /> : <Square className="size-4 text-muted-foreground" aria-hidden="true" />}
+        Show dismissed ({dismissedCount})
+      </AppLink>
+    ) : null;
+
   const sortNote = (
     <span className="inline-flex items-center gap-1 text-[13px] whitespace-nowrap text-muted-foreground">
       Sorted by score
@@ -221,31 +251,31 @@ export default async function FindingsPage(props: PageProps<"/[repo]/findings">)
       </EmptyState>
     ) : (
       <div className="flex flex-col gap-4">
-        <ResultList repo={repo} findings={shown} persona={persona} snapshotOf={snapshotOf} label={label} primaryFirst />
+        <ResultList repo={repo} findings={shown} persona={persona} snapshotOf={snapshotOf} label={label} triage={triage} primaryFirst />
         <Paging page={page} pages={pages} from={(page - 1) * PAGE + 1} to={(page - 1) * PAGE + shown.length} total={ranked.length} hrefFor={(number) => findingsHref(repo, { ...current, page: number > 1 ? String(number) : undefined })} />
       </div>
     );
 
   const tabs: HashTab[] = [
-    ...(total > 0 ? [{ value: "ranked", label: "Ranked", count: ranked.length, content: rankedContent }] : []),
+    ...(allTotal > 0 ? [{ value: "ranked", label: "Ranked", count: ranked.length, content: rankedContent }] : []),
     ...(comparison && gone.length > 0
       ? [
           {
             value: "gone",
             label: "Gone",
             count: gone.length,
-            content: <GoneList repo={repo} findings={gone} persona={persona} snapshotOf={snapshotOf} earlier={comparison.earlier.label} current={snapshot?.label ?? "this snapshot"} />,
+            content: <GoneList repo={repo} findings={gone} persona={persona} snapshotOf={snapshotOf} triage={triage} earlier={comparison.earlier.label} current={snapshot?.label ?? "this snapshot"} />,
           },
         ]
       : []),
-    ...(unranked.length > 0 ? [{ value: "unranked", label: "Without rank", count: unranked.length, content: <UnrankedList repo={repo} findings={unranked} persona={persona} snapshotOf={snapshotOf} /> }] : []),
+    ...(unranked.length > 0 ? [{ value: "unranked", label: "Without rank", count: unranked.length, content: <UnrankedList repo={repo} findings={unranked} persona={persona} snapshotOf={snapshotOf} triage={triage} /> }] : []),
     ...(notAnalysed.length > 0
-      ? [{ value: "not-analysed", label: "Not analysed", count: notAnalysed.length, content: <NotAnalysedList repo={repo} findings={notAnalysed} persona={persona} snapshotOf={snapshotOf} /> }]
+      ? [{ value: "not-analysed", label: "Not analysed", count: notAnalysed.length, content: <NotAnalysedList repo={repo} findings={notAnalysed} persona={persona} snapshotOf={snapshotOf} triage={triage} /> }]
       : []),
   ];
 
   const emptyState =
-    total === 0 ? (
+    allTotal === 0 ? (
       findingsAnalysed(manifest, snapshot) ? (
         <EmptyState title="No findings for this snapshot" mood="calm">
           <p>Completed detector runs reported no findings.</p>
@@ -276,7 +306,7 @@ export default async function FindingsPage(props: PageProps<"/[repo]/findings">)
         <SnapshotSwitch snapshots={manifest?.snapshots ?? []} current={snapshot?.label} hrefFor={hrefFor} />
       </PageHeader>
 
-      {findings.ranked.length > 0 || groups.length > 0 ? (
+      {findings.ranked.length > 0 || groups.length > 0 || dismissedToggle ? (
         <div className="flex flex-col gap-4">
           {findings.ranked.length > 0 ? (
             <ScoreChart
@@ -292,9 +322,22 @@ export default async function FindingsPage(props: PageProps<"/[repo]/findings">)
               bandHref={(next) => href({ band: next ? bandId(next) : undefined, score: undefined })}
               categoryHref={(value) => href({ category: value === chosen.category ? undefined : value })}
               activeCategory={chosen.category}
+              dismissalOf={(finding) => dismissals[triageKey(finding)]?.reason ?? (isDismissed(finding) ? "" : null)}
             />
           ) : null}
-          {groups.length > 0 ? <FilterRow active={active} groups={groups} clearHref={clearHref} end={total > 0 ? sortNote : undefined} /> : null}
+          {groups.length > 0 || dismissedToggle ? (
+            <FilterRow
+              active={active}
+              groups={groups}
+              clearHref={clearHref}
+              end={
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                  {dismissedToggle}
+                  {allTotal > 0 ? sortNote : null}
+                </div>
+              }
+            />
+          ) : null}
         </div>
       ) : null}
 

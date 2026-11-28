@@ -1,9 +1,10 @@
 import { Fragment } from "react";
 
+import { ScoreCard } from "@/components/ScoreBadge";
 import { FACTOR_MEANING, Fill } from "@/components/views/ScoreFactors";
 import { capitalize, detectorNoun } from "@/lib/detectors";
 import { FACTORS, type Factor, type Finding } from "@/lib/findings";
-import { formatScore, scoreBand } from "@/lib/scoreBand";
+import { formatScore } from "@/lib/scoreBand";
 import { cn } from "@/lib/utils";
 
 import { joinWords, text } from "./words";
@@ -49,7 +50,6 @@ export function ScoreEquation({ finding, snapshotLabel }: { finding: Finding; sn
   }
   const present = FACTORS.filter((factor) => typeof finding.factors[factor] === "number");
   const score = finding.score;
-  const band = score === null ? null : scoreBand(score);
   const absent = FACTORS.filter((factor) => !present.includes(factor));
 
   return (
@@ -90,14 +90,21 @@ export function ScoreEquation({ finding, snapshotLabel }: { finding: Finding; sn
               );
             })}
             <Operator>=</Operator>
-            <div className="col-span-2 flex min-w-0 flex-col gap-1.5 rounded-lg p-3.5 ring-1 ring-border-strong @3xl:col-span-1">
-              <span className="text-[13px] text-muted-foreground">
+            {score === null ? (
+              <div className="col-span-2 flex min-w-0 flex-col gap-1.5 rounded-lg p-3.5 ring-1 ring-border-strong @3xl:col-span-1">
+                <span className="text-[13px] text-muted-foreground">
+                  <LeadSign>=</LeadSign>
+                  Score
+                </span>
+                <span className="text-[28px] leading-tight text-faint tabular-nums">not set</span>
+              </div>
+            ) : (
+              // The rating card is the result of the product, so it closes the row instead of sitting in the page head.
+              <div className="col-span-2 flex min-w-0 items-center gap-3 @3xl:col-span-1 @3xl:justify-center">
                 <LeadSign>=</LeadSign>
-                Score
-              </span>
-              <span className="text-[28px] leading-tight text-foreground tabular-nums">{score === null ? "not set" : formatScore(score)}</span>
-              {band ? <span className="text-sm font-semibold text-chart-1">{band.label}</span> : null}
-            </div>
+                <ScoreCard score={score} />
+              </div>
+            )}
           </div>
         </div>
       )}

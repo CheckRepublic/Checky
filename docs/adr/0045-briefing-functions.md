@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Refined by 0246. Accepted
 
 ## Date
 

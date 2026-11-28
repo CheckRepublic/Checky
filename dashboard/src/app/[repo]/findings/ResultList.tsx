@@ -5,11 +5,13 @@ import { Chip } from "@/components/Chip";
 import { MODEL_FRAME } from "@/components/ModelText";
 import { NoteLink } from "@/components/NoteLink";
 import { LabelChip, ResultAction } from "@/components/ResultCard";
-import { RankNumeral, ScoreBadge } from "@/components/ScoreBadge";
+import { RankNumeral, ScoreCard } from "@/components/ScoreBadge";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { detectorName } from "@/lib/detectors";
 import { FACTORS, type Finding } from "@/lib/findings";
 import { findingHref, moduleHref } from "@/lib/links";
 import type { Persona } from "@/lib/persona";
+import { triageKey, type Dismissal, type IssueRef } from "@/lib/triage";
 import { cn } from "@/lib/utils";
 
 /** A label for some findings of the list, for example the ones the briefing names as fix first. */
@@ -18,6 +20,12 @@ export interface FindingLabel {
   ids: ReadonlySet<string>;
   label: string;
   tip?: ReactNode;
+}
+
+/** What the team decided about findings: dismissals by finding key, and the open GitHub issues that name a key. */
+export interface Triage {
+  dismissals: Readonly<Record<string, Dismissal>>;
+  issues: ReadonlyMap<string, IssueRef[]>;
 }
 
 const MAX_MODULES = 4;
@@ -49,10 +57,10 @@ function softBreaks(text: string): ReactNode {
 
 // Fixed widths for the score and the action, so rank, title and score line up from card to card.
 // Below lg the score and the action share a row under the text.
-const CARD = "grid grid-cols-[2.25rem_minmax(0,1fr)] items-start gap-x-4 gap-y-3 rounded-lg bg-card p-4 shadow-card sm:px-5 lg:grid-cols-[2.5rem_minmax(0,1fr)_8rem_12.5rem] lg:gap-x-6 lg:py-5 outline-chart-1 outline-offset-2 transition-[outline-color] data-[linked=true]:outline-2 data-[linked=true]:outline-solid";
+const CARD = "grid grid-cols-[3rem_minmax(0,1fr)] items-start gap-x-4 gap-y-3 rounded-lg bg-card p-4 shadow-card sm:px-5 lg:grid-cols-[3.5rem_minmax(0,1fr)_5rem_9.5rem] lg:gap-x-6 lg:py-5 outline-chart-1 outline-offset-2 transition-[outline-color] data-[linked=true]:outline-2 data-[linked=true]:outline-solid";
 const TITLE = "text-base leading-snug font-semibold text-foreground break-words no-underline hover:text-primary hover:underline underline-offset-2";
 const MODULE_LINK = "text-muted-foreground underline decoration-border-strong underline-offset-2 hover:text-primary hover:decoration-current";
-const ACTION_LINK = "inline-flex h-10 items-center px-5 text-base text-primary no-underline hover:underline underline-offset-2";
+const ACTION_LINK = "inline-flex h-8 items-center px-3 text-sm text-primary no-underline hover:underline underline-offset-2";
 
 function scoreTitle(finding: Finding): string {
   const factors = FACTORS.map((factor) => {
@@ -114,7 +122,7 @@ function MetaLine({ repo, finding, snapshot, showFiles }: { repo: string; findin
   );
 }
 
-function Card({ repo, finding, snapshot, showFiles, label, primary }: { repo: string; finding: Finding; snapshot?: string; showFiles: boolean; label?: FindingLabel; primary: boolean }) {
+function Card({ repo, finding, snapshot, showFiles, label, primary, triage }: { repo: string; finding: Finding; snapshot?: string; showFiles: boolean; label?: FindingLabel; primary: boolean; triage?: Triage }) {
   const claim = finding.judgment ? (typeof finding.judgment.payload.claim === "string" ? finding.judgment.payload.claim : finding.judgment.summary) : "";
   const noteId = (finding.ranked ?? finding.candidate)?.id ?? finding.id;
   const href = findingHref(repo, finding.id);
@@ -128,26 +136,53 @@ function Card({ repo, finding, snapshot, showFiles, label, primary }: { repo: st
       new since {finding.newSince}
     </LabelChip>
   ) : null;
+  // Issues and a dismissal are decisions of the team, not labels, so they come on top of the one label chip.
+  const key = triageKey(finding);
+  const dismissal = triage?.dismissals[key];
+  const issues = triage?.issues.get(key) ?? [];
+  const facts = [
+    ...issues.map((issue) => (
+      <a key={`issue-${issue.number}`} href={issue.url} target="_blank" rel="noreferrer" title={`Open issue: ${issue.title}`} className="no-underline">
+        <Chip tone="info">issue #{issue.number}</Chip>
+      </a>
+    )),
+    dismissal ? (
+      <Chip key="dismissed" tone="neutral" title={dismissal.reason || "Dismissed"}>
+        dismissed
+      </Chip>
+    ) : null,
+  ].filter(Boolean);
 
   return (
     // The chart marks the card of the dot under the pointer through this attribute, and reads it back to mark the dot.
-    <li className={CARD} data-finding-card={finding.id}>
+    <li className={cn(CARD, dismissal && "opacity-60")} data-finding-card={finding.id}>
       {finding.notAnalysed || finding.rank === null ? (
-        <span className="w-9 pt-1 text-right font-mono text-xs text-faint" title={finding.notAnalysed ? "Not analysed, so it has no rank" : "This finding has no rank"}>
+        <span className="pt-1 text-right font-mono text-xs text-faint" title={finding.notAnalysed ? "Not analysed, so it has no rank" : "This finding has no rank"}>
           n/a
         </span>
       ) : (
-        <RankNumeral rank={finding.rank} />
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span tabIndex={0} className="cursor-help justify-self-end rounded-sm text-right">
+              <RankNumeral rank={finding.rank} />
+            </span>
+          </TooltipTrigger>
+          <TooltipContent side="right" className="block max-w-72 text-left text-[13px] leading-snug font-normal whitespace-normal">
+            Rank {finding.rank}: the place of this finding when all findings of the snapshot are sorted by Checky Score, highest first. The score says how serious a
+            finding is on its own; the rank compares it with the others.
+          </TooltipContent>
+        </Tooltip>
       )}
 
       <div className="flex min-w-0 flex-col gap-1.5 lg:self-center">
         <AppLink href={href} className={TITLE} title={noteId}>
           {softBreaks(finding.title)}
         </AppLink>
-        {chip ? (
+        {chip || facts.length > 0 ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <MetaLine repo={repo} finding={finding} snapshot={snapshot} showFiles={showFiles} />
             {chip}
+            {facts}
           </div>
         ) : (
           <MetaLine repo={repo} finding={finding} snapshot={snapshot} showFiles={showFiles} />
@@ -176,13 +211,13 @@ function Card({ repo, finding, snapshot, showFiles, label, primary }: { repo: st
           ) : (
             // The factors are in the hover text only; the finding page shows them in full.
             <span title={scoreTitle(finding)}>
-              <ScoreBadge score={finding.score} className="max-lg:items-start max-lg:text-left" />
+              <ScoreCard score={finding.score} size="sm" />
             </span>
           )}
         </div>
         <div className="flex shrink-0 justify-end lg:self-center">
           {primary ? (
-            <ResultAction href={href} className="w-auto md:min-w-0 lg:min-w-[200px]">
+            <ResultAction href={href} className="w-auto md:min-w-[140px]">
               Show evidence
             </ResultAction>
           ) : (
@@ -203,18 +238,20 @@ interface ResultListProps {
   /** Label of the snapshot each finding belongs to, for the links into the map. */
   snapshotOf: (finding: Finding) => string | undefined;
   label?: FindingLabel;
+  /** Dismissals and open issues, for their chips and the dimmed card of a dismissed finding. */
+  triage?: Triage;
   /** Give the first card the page's one primary button. Every other card has the same action as a link. */
   primaryFirst?: boolean;
 }
 
 /** The calm result cards of the findings page. Everything else about a finding is on its own page. */
-export function ResultList({ repo, findings, persona, snapshotOf, label, primaryFirst = false }: ResultListProps) {
+export function ResultList({ repo, findings, persona, snapshotOf, label, triage, primaryFirst = false }: ResultListProps) {
   // Developers and architects work in files, so their cards name them.
   const showFiles = persona === "developer" || persona === "architect";
   return (
     <ol className="m-0 flex list-none flex-col gap-3 p-0">
       {findings.map((finding, index) => (
-        <Card key={finding.id} repo={repo} finding={finding} snapshot={snapshotOf(finding)} showFiles={showFiles} label={label} primary={primaryFirst && index === 0} />
+        <Card key={finding.id} repo={repo} finding={finding} snapshot={snapshotOf(finding)} showFiles={showFiles} label={label} triage={triage} primary={primaryFirst && index === 0} />
       ))}
     </ol>
   );

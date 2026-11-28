@@ -24,6 +24,7 @@ import { Related } from "./Related";
 import { Saw, splitMeasures, statementOf } from "./Saw";
 import { ScoreEquation } from "./ScoreEquation";
 import { Absent, Section } from "./Section";
+import { Triage } from "./Triage";
 import { fileLabel, ordinal, plural } from "./words";
 
 type Props = PageProps<"/[repo]/findings/[id]">;
@@ -144,8 +145,10 @@ export default async function FindingPage(props: Props) {
             </BreadcrumbList>
           </Breadcrumb>
         }
+        className="md:flex-nowrap md:items-center"
         title={finding.title}
         description={where(finding)}
+        actions={<Triage repo={repo} finding={finding} github={github} />}
       />
 
       {finding.notAnalysed ? (

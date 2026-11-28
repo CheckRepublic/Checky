@@ -344,7 +344,7 @@ export function DotPlot({ geom, selection, label }: DotPlotProps) {
           const { cx, cy, info: entry } = dot(index);
           const on = highlighted.includes(index);
           const faded = entry.status !== 0;
-          const name = `Rank ${entry.rank ?? "n/a"}: ${entry.title}, score ${entry.score} ${entry.band.toLowerCase()}${faded ? ", not in the current selection" : ""}`;
+          const name = `Rank ${entry.rank ?? "n/a"}: ${entry.title}, score ${entry.score} ${entry.band.toLowerCase()}${faded ? ", not in the current selection" : ""}${entry.dismissed !== null ? ", dismissed" : ""}`;
           return (
             <a
               key={entry.id}
@@ -467,6 +467,9 @@ export function DotPlot({ geom, selection, label }: DotPlotProps) {
             <span className="text-base leading-none text-foreground tabular-nums">{current.score}</span>
             <span className="font-semibold text-chart-1">{current.band}</span>
           </div>
+          {current.dismissed !== null ? (
+            <p className="mt-1.5 pl-10 text-xs text-muted-foreground">Dismissed{current.dismissed ? `: ${current.dismissed}` : "."}</p>
+          ) : null}
           {current.status !== 0 ? (
             <p className="mt-1.5 pl-10 text-xs text-muted-foreground">{REASON[current.status]}</p>
           ) : current.page !== null && current.page !== currentPage ? (

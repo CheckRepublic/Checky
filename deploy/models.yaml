@@ -23,7 +23,7 @@ claude_efforts:
   judge.finding: xhigh
   adr.retro: xhigh
   topic.cluster: xhigh
-  answer.agent: xhigh
+  answer.agent: low   # a person waits for this answer: 7 s instead of 17 to 25 s on Artemis (docs/adr/0260)
 
 cache_read_factor: 0.1    # cached input tokens cost this share of the input price
 cache_write_factor: 1.25   # tokens written to the cache cost this multiple of the input price

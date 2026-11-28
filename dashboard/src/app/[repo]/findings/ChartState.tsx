@@ -29,6 +29,8 @@ export interface DotInfo {
   status: 0 | 1 | 2;
   /** Page of the list that shows it, null when it is not in the list. */
   page: number | null;
+  /** Only present while dismissed findings are shown: the reason, "" when none was given. */
+  dismissed: string | null;
 }
 
 interface ChartContextValue {

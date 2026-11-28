@@ -18,12 +18,13 @@ export function findingHref(repo: string, id: string, anchor?: string): string {
 
 /**
  * The list of findings. page is the page of the ranked findings, from 2 on. band is the lowest score band
- * shown ("medium", "high", "very-high"), score a free range such as "0.20..0.45" that wins over band, and
- * new set to "1" keeps only findings new since the earlier snapshot.
+ * shown ("medium", "high", "very-high"), score a free range such as "0.20..0.45" that wins over band,
+ * new set to "1" keeps only findings new since the earlier snapshot, and dismissed "1" also lists
+ * dismissed findings.
  */
 export function findingsHref(
   repo: string,
-  params: { snapshot?: string; detector?: string; category?: string; module?: string; band?: string; score?: string; new?: string; page?: string } = {},
+  params: { snapshot?: string; detector?: string; category?: string; module?: string; band?: string; score?: string; new?: string; page?: string; dismissed?: string } = {},
 ): string {
   return `/${segment(repo)}/findings${query(params)}`;
 }

@@ -22,7 +22,9 @@ const page = (message: string, status = 200, state: LoginState = "") =>
   });
 
 export async function GET(request: Request) {
-  if (!authEnabled()) return Response.redirect(new URL("/", request.url), 303);
+  // Without CHECKY_AUTH=on nothing needs a login, but the page is still shown so it can be worked on
+  // locally. Its form post just goes to the dashboard then.
+  if (!authEnabled()) return page("");
   // Already logged in: go to the dashboard.
   const cookie = request.headers.get("cookie") ?? "";
   const token = cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith(`${SESSION_COOKIE}=`))?.slice(SESSION_COOKIE.length + 1);

@@ -12,7 +12,7 @@ import type { Finding } from "@/lib/findings";
 import { findingHref } from "@/lib/links";
 import type { Persona } from "@/lib/persona";
 
-import { ResultList } from "./ResultList";
+import { ResultList, type Triage } from "./ResultList";
 
 // The lists next to the ranked one. None of them is an all-clear: a gone finding may be fixed or only moved,
 // an entry without rank was not placed, a not analysed one had no source to read.
@@ -25,13 +25,14 @@ interface ListProps {
   findings: readonly Finding[];
   persona: Persona;
   snapshotOf: (finding: Finding) => string | undefined;
+  triage?: Triage;
 }
 
 function Caption({ children }: { children: ReactNode }) {
   return <p className="flex items-center gap-1 text-sm text-muted-foreground">{children}</p>;
 }
 
-export function GoneList({ repo, findings, persona, snapshotOf, earlier, current }: ListProps & { earlier: string; current: string }) {
+export function GoneList({ repo, findings, persona, snapshotOf, triage, earlier, current }: ListProps & { earlier: string; current: string }) {
   return (
     <div className="flex flex-col gap-4">
       <Caption>
@@ -41,7 +42,7 @@ export function GoneList({ repo, findings, persona, snapshotOf, earlier, current
           not listed here.
         </InfoTip>
       </Caption>
-      <ResultList repo={repo} findings={findings.slice(0, GONE_OPEN)} persona={persona} snapshotOf={snapshotOf} />
+      <ResultList repo={repo} findings={findings.slice(0, GONE_OPEN)} persona={persona} snapshotOf={snapshotOf} triage={triage} />
       {findings.length > GONE_OPEN ? (
         <Card className="gap-0 py-0">
           <Collapsible>

@@ -43,6 +43,8 @@ interface ScoreChartProps {
   /** The page filtered to this category. The active one leads back to all. */
   categoryHref: (category: string) => string;
   activeCategory: string;
+  /** The reason a finding was dismissed ("" when none was given), null when it is not dismissed. */
+  dismissalOf: (finding: Finding) => string | null;
 }
 
 /**
@@ -50,7 +52,7 @@ interface ScoreChartProps {
  * so it works without script. The DotPlot island adds the card, the range drag and the keys.
  */
 export function ScoreChart(props: ScoreChartProps) {
-  const { findings, band, range, listed, pageSize, currentPage, filtered, inScores, hrefOf, bandHref, categoryHref, activeCategory } = props;
+  const { findings, band, range, listed, pageSize, currentPage, filtered, inScores, hrefOf, bandHref, categoryHref, activeCategory, dismissalOf } = props;
   const { entries, glyphOf } = categories(findings);
   const counts = bandCounts(findings.map((finding) => finding.score));
   const position = new Map(listed.map((id, index) => [id, index]));
@@ -73,6 +75,7 @@ export function ScoreChart(props: ScoreChartProps) {
       glyph: glyphOf(finding),
       status: at !== undefined ? 0 : inScores(finding) ? 2 : 1,
       page: at !== undefined ? Math.floor(at / pageSize) + 1 : null,
+      dismissed: dismissalOf(finding),
     };
   });
   const index = new Map(findings.map((finding, at) => [finding.id, at]));
