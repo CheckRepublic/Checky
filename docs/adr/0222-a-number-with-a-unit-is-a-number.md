@@ -51,7 +51,8 @@ final code.
 
 ## Consequences
 
-- An ordinal such as "10th" counts as the number 10 with the unit "th" and needs a note that writes it so.
+- An ordinal is its number: "22nd" and "99.4th" need 22 and 99.4 in a note. "x" behind a number and "times"
+  after a blank are the same unit: "44.9x" needs "44.9 times" in a note.
 - A text that adds a unit of measure to a number that a note holds without one ("42 seconds" for a payload
   value 42) is refused. The reason names the number, and the model is asked once more.
 - The version of `answer.agent` rises, so answers kept under the weaker rule are asked again.

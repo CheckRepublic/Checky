@@ -24,8 +24,9 @@ showed three ways in which that number was wrong for the findings on the board:
 ## Decision
 
 - The runner records the cap when a run of a thinker that can write findings ends as done or partial, under
-  the id of the run (board meta `limits.runs`). No other invocation changes it. A run that is skipped
-  because its input is unchanged keeps its entry.
+  the id of the run (board meta `limits.runs`). A run that is skipped because its input is unchanged gets
+  the configured cap under its id: every thinker that writes findings has the cap in its input, so the same
+  input is the same cap. An invocation that leaves the thinker out changes nothing.
 - The manifest states one cap: the smallest among the runs that are selected for the thinkers and frames of
   the current findings. When an earlier input comes back, for example the earlier cap, the runner selects
   the earlier run again, and the manifest states the cap of that run. When one of the selected runs has no
@@ -38,7 +39,8 @@ showed three ways in which that number was wrong for the findings on the board:
   input, and the manifest follows them.
 - When an invocation ran only some detectors with a new cap, the manifest states the smaller cap, so a count
   between the two caps shows as a lower bound although it is exact. This errs to the careful side.
-- A board of an older version states no cap until its detectors have run again.
+- A board of an older version states no cap until an invocation reaches its detectors: they run again when
+  their input changed, and get their entry without a run when it did not.
 
 ## Alternatives rejected
 

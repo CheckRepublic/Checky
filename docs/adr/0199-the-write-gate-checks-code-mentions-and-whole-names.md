@@ -25,7 +25,9 @@ The typed check of 0180 still let unsupported claims pass:
 
 - A pull request label covers every number of its list, in any spelling and case, also with a colon or the
   marks of Markdown emphasis behind the label ("**Merged PRs:** #12 and #14") and with a short note in
-  brackets behind an item ("#12 (implementation) and #14 (tests)"). A number without "#" goes
+  brackets behind an item ("#12 (implementation) and #14 (tests)"). A bare number behind a colon states how
+  many there are ("Merged PRs: 37", "Open pull requests: 5"), unless a list of numbers follows ("PRs: 12 and
+  14"). Pull requests are counted things too: "and 3 other PRs". A number without "#" goes
   on the list only after a plural label. It is a count, and ends the list, when the word after it is one of
   the listed words for what is counted ("2 commits", "3 regressions"), the singular of one behind the
   number 1 ("1 file"), or "of them", "of these", "of those", "of which" ("2 of them"). "of" alone is no
@@ -53,7 +55,8 @@ The typed check of 0180 still let unsupported claims pass:
   commit do not vouch for another commit of the pack, and a repository that some text of the pack mentions
   does not vouch for a link. A revision that is no commit of the place, such as a branch name, is refused.
   A query between the path and the lines ("?plain=1#L90") hides no line, and the path is read as the
-  repository spells it, also from its escaped form ("%5Brepo%5D"). A note that shows a file as a whole, such
+  repository spells it, also from its escaped form ("%5Brepo%5D"). The marks that close back-ticks, bold or
+  italics around an address are no part of its path. A note that shows a file as a whole, such
   as an API description with a locator without lines, vouches for an address without lines and for no line.
   Only a locator does that. A path inside a payload without lines does not: the file list of a commit names
   also the files the commit deleted.
