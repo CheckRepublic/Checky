@@ -25,12 +25,12 @@ export function StatCard({ label, value, hint, info, className, ...rest }: StatC
   return (
     <dl className={cn("flex min-w-0 flex-col gap-1 rounded-lg bg-card px-5 py-4 shadow-card", className)} {...rest}>
       {/* A long label wraps to a second line rather than losing its end; the number below stays on one. */}
-      <dt className="flex min-w-0 items-start gap-1 text-[13px] leading-snug text-muted-foreground">
+      <dt className="flex min-w-0 items-start gap-1 text-sm leading-snug text-muted-foreground">
         <span className="line-clamp-2 [overflow-wrap:anywhere]">{label}</span>
         {info ? <InfoTip label={typeof label === "string" ? `About ${label}` : undefined}>{info}</InfoTip> : null}
       </dt>
-      <dd className="truncate text-[28px] leading-tight font-bold text-chart-1 tabular-nums">{value}</dd>
-      {hint ? <dd className="text-xs text-muted-foreground">{hint}</dd> : null}
+      <dd className="truncate text-[28px] leading-tight font-semibold text-chart-1 tabular-nums">{value}</dd>
+      {hint ? <dd className="text-sm text-muted-foreground">{hint}</dd> : null}
     </dl>
   );
 }

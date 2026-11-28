@@ -68,7 +68,7 @@ function Share({ value, total, type }: { value: number; total: number; type?: Th
       <span className="h-1.5 min-w-14 flex-1 overflow-hidden rounded-full bg-muted">
         <i className={cn("block h-full min-w-0.5 rounded-full bg-chart-1", type === "decision_model" && "bg-chart-1/40")} style={{ width: `${Math.round(share * 100)}%` }} />
       </span>
-      <span className="w-[4ch] text-right font-mono text-xs text-muted-foreground">{formatPercent(share)}</span>
+      <span className="w-[4ch] text-right text-xs text-muted-foreground tabular-nums">{formatPercent(share)}</span>
     </span>
   );
 }
@@ -77,7 +77,7 @@ const faint = (text: string) => <span className="text-faint">{text}</span>;
 
 /** Column layout of the thinker table. Header, rows and total share it so the figures line up. */
 const THINKER_GRID = "grid min-w-[980px] grid-cols-[minmax(190px,1.6fr)_56px_72px_72px_104px_104px_88px_minmax(140px,1fr)_20px] items-center gap-x-3 px-5";
-const NUM = "text-right font-mono tabular-nums whitespace-nowrap";
+const NUM = "text-right tabular-nums whitespace-nowrap";
 
 function RunStatus({ run }: { run: Run }) {
   const tone = run.error !== null ? "red" : run.status !== "done" ? "warn" : "muted";
@@ -190,7 +190,7 @@ export default async function RunsPage(props: PageProps<"/[repo]/runs">) {
       header: "Status",
       cell: (run) => <RunStatus run={run} />,
     },
-    { id: "version", header: "Version", nowrap: true, cell: (run) => <span className="font-mono text-muted-foreground">{run.version}</span> },
+    { id: "version", header: "Version", nowrap: true, cell: (run) => <span className="text-muted-foreground tabular-nums">{run.version}</span> },
     { id: "model", header: "Model", nowrap: true, cell: (run) => (run.model ? <span className="font-mono">{run.model}</span> : faint("none")) },
     { id: "input", header: "Input tokens", numeric: true, cell: (run) => formatInt(run.input_tokens) },
     { id: "output", header: "Output tokens", numeric: true, cell: (run) => formatInt(run.output_tokens) },

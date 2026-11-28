@@ -81,7 +81,7 @@ export async function Table({ repo, query, columns, thinkerTypes = {} }: TablePr
       );
     }
     if (typeof value === "number") return formatNumber(value);
-    if (isIsoDate(value)) return <span className="font-mono whitespace-nowrap tabular-nums">{formatDate(value)}</span>;
+    if (isIsoDate(value)) return <span className="whitespace-nowrap tabular-nums">{formatDate(value)}</span>;
     if (isNoteId(value)) {
       const other = index.get(value);
       return <NoteLink repo={repo} id={value}>{other ? other.summary || value : undefined}</NoteLink>;

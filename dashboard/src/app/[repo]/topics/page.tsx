@@ -96,7 +96,7 @@ export default async function TopicsPage(props: PageProps<"/[repo]/topics">) {
                       llm
                     </Chip>
                   ) : null}
-                  <span className="ml-auto font-mono text-xs text-faint">{formatDate(topic.valid_from)}</span>
+                  <span className="ml-auto text-xs text-faint tabular-nums">{formatDate(topic.valid_from)}</span>
                 </div>
                 <h2 className="text-base leading-snug font-semibold">
                   <NoteLink repo={repo} id={topic.id}>

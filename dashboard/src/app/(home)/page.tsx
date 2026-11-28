@@ -12,6 +12,8 @@ import type { RepoRef } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 import { HeroSearch, type HeroRepo } from "./HeroSearch";
+import { HowItWorks } from "./HowItWorks";
+import { ViewTiles } from "./ViewTiles";
 
 interface RepoSummary extends HeroRepo {
   hasData: boolean;
@@ -72,20 +74,20 @@ function RepoCard({ repo, persona }: { repo: RepoSummary; persona: Persona }) {
       <div className="flex items-start justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-1 pt-1">
           <h3 className="truncate text-xl leading-tight font-bold">{repo.displayName}</h3>
-          {repo.slug ? <span className="truncate font-mono text-[13px] text-muted-foreground">{repo.slug}</span> : null}
+          {repo.slug ? <span className="truncate font-mono text-base text-muted-foreground">{repo.slug}</span> : null}
         </div>
         {repo.hasData ? (
           <div className="flex shrink-0 flex-col items-end">
-            <span className="text-[40px] leading-none font-bold tabular-nums">{formatInt(repo.ranked)}</span>
-            <span className="mt-1 text-[13px] text-muted-foreground">{repo.ranked === 1 ? "finding" : "findings"}</span>
+            <span className="font-sans text-[40px] leading-none font-bold tabular-nums">{formatInt(repo.ranked)}</span>
+            <span className="mt-1 text-base text-muted-foreground">{repo.ranked === 1 ? "finding" : "findings"}</span>
           </div>
         ) : null}
       </div>
 
-      <p className="mt-auto flex min-w-0 items-center gap-2.5 text-sm">
+      <p className="mt-auto flex min-w-0 items-center gap-2.5 text-base">
         {repo.fromBriefing ? (
           <>
-            <span className="shrink-0 rounded-full bg-secondary px-2.5 py-1 text-xs font-bold text-secondary-foreground">
+            <span className="shrink-0 rounded-full bg-secondary px-2.5 py-1 text-sm font-bold text-secondary-foreground">
               {persona === "newcomer" ? "Know first" : "Fix first"}
             </span>
             <span className="truncate">{repo.first}</span>
@@ -124,6 +126,9 @@ export default async function HomePage(props: PageProps<"/">) {
   const summaries = await Promise.all(repos.map((repo) => summarise(repo, persona)));
   const heroRepos: HeroRepo[] = summaries.map(({ name, displayName, slug, dates }) => ({ name, displayName, slug, dates }));
   const count = summaries.length;
+  // The hero select starts on the first repository, so the tiles below start there too.
+  const start = summaries.find((repo) => repo.hasData);
+  const startManifest = start ? await getManifest(start.name) : null;
 
   return (
     <main className="min-w-0 pb-16">
@@ -137,8 +142,9 @@ export default async function HomePage(props: PageProps<"/">) {
               <br className="max-sm:hidden" /> Every statement it makes leads back to the lines of code behind it.
             </p>
           </div>
-          <div className="grid size-36 shrink-0 place-items-center rounded-full bg-brand-foreground max-sm:hidden lg:size-40">
-            <Mascot mood="waving" size={124} label="Checky" />
+          {/* The artwork has a transparent background, so it sits straight on the hero colour like Check24's product art. */}
+          <div className="shrink-0 max-sm:hidden">
+            <Mascot mood="waving" size={190} label="Checky" />
           </div>
         </div>
       </section>
@@ -157,6 +163,9 @@ export default async function HomePage(props: PageProps<"/">) {
           ))}
         </div>
       </section>
+
+      {start ? <ViewTiles repo={start.name} displayName={start.displayName} kinds={startManifest?.kinds ?? {}} /> : null}
+      <HowItWorks />
     </main>
   );
 }

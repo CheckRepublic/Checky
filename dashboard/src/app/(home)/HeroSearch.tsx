@@ -42,7 +42,7 @@ export function HeroSearch({ repos, action }: { repos: readonly HeroRepo[]; acti
     <div
       className={cn(
         "flex flex-col overflow-hidden rounded-3xl border-[3px] border-cta bg-card text-foreground shadow-lg",
-        "md:h-[72px] md:flex-row md:items-center md:rounded-full md:p-1.5",
+        "md:h-[66px] md:flex-row md:items-center md:rounded-full md:p-1",
       )}
     >
       <DropdownMenu>
@@ -56,8 +56,8 @@ export function HeroSearch({ repos, action }: { repos: readonly HeroRepo[]; acti
         >
           <GitBranchIcon className={segmentIcon} aria-hidden="true" />
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="truncate font-mono text-xs text-muted-foreground">{repo.slug || repo.name}</span>
-            <span className="truncate text-[17px] leading-tight">{repo.displayName}</span>
+            <span className="truncate font-mono text-base text-muted-foreground">{repo.slug || repo.name}</span>
+            <span className="truncate text-base leading-tight">{repo.displayName}</span>
           </span>
           <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         </DropdownMenuTrigger>
@@ -81,13 +81,13 @@ export function HeroSearch({ repos, action }: { repos: readonly HeroRepo[]; acti
       <div className={cn(segment, "h-[68px] md:h-full md:flex-none lg:flex-1")}>
         <ClockIcon className={segmentIcon} aria-hidden="true" />
         <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="truncate text-xs text-muted-foreground">{last ? "Compare two snapshots" : "Snapshot"}</span>
-          <span className="truncate text-[17px] leading-tight">{first ? (last ? `${first} and ${last}` : first) : "No snapshot yet"}</span>
+          <span className="truncate text-base text-muted-foreground">{last ? "Compare two snapshots" : "Snapshot"}</span>
+          <span className="truncate text-base leading-tight">{first ? (last ? `${first} and ${last}` : first) : "No snapshot yet"}</span>
         </span>
       </div>
 
       <div className="p-3 pt-1 md:p-0">
-        <Button asChild size="lg" className="h-[54px] w-full px-7 text-base font-semibold md:w-auto">
+        <Button asChild size="lg" className="h-[50px] w-full px-7 text-lg font-normal md:w-auto md:min-w-[180px]">
           <AppLink href={`/${repo.name}`}>{action}</AppLink>
         </Button>
       </div>

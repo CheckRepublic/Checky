@@ -10,7 +10,7 @@ import { brandFocus } from "./shell";
 
 /**
  * Looks like a search field but is a link: the question is typed on the Ask
- * page, which keeps its own form state. The yellow outline follows Check24.
+ * page, which keeps its own form state. Borderless white field like the one on check24.de; the gold outline is kept for the hero bar and the Ask page.
  */
 export function AskPill({ href, repoName }: { href: string; repoName: string }) {
   const active = usePathname() === href;
@@ -23,9 +23,9 @@ export function AskPill({ href, repoName }: { href: string; repoName: string }) 
       aria-current={active ? "page" : undefined}
       title={label}
       className={cn(
-        "group flex h-11 max-w-[560px] min-w-0 flex-1 items-center gap-3 rounded-full border-[3px] border-cta bg-card pr-4 pl-5 text-[15px] text-muted-foreground no-underline shadow-sm transition-shadow hover:text-muted-foreground hover:shadow-md",
+        "group flex h-11 max-w-[730px] min-w-0 flex-1 items-center gap-3 rounded-full bg-card pr-5 pl-5 text-base text-muted-foreground no-underline transition-shadow hover:text-muted-foreground hover:shadow-md",
         // Below 900px the field folds into a round icon button.
-        "max-[900px]:size-10 max-[900px]:flex-none max-[900px]:justify-center max-[900px]:border-2 max-[900px]:p-0",
+        "max-[900px]:size-10 max-[900px]:flex-none max-[900px]:justify-center max-[900px]:p-0",
         brandFocus,
       )}
     >
