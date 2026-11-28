@@ -8,7 +8,7 @@ import { Panel } from "@/components/Panel";
 import { ThinkerChip, ThinkerTypeChip } from "@/components/ThinkerChip";
 import { Tiles } from "@/components/Tiles";
 import { getManifest } from "@/lib/board";
-import { formatCost, formatDateTime, formatInt, formatPercent } from "@/lib/format";
+import { formatCost, formatDateTime, formatInt, formatPercent, shortFrameKey } from "@/lib/format";
 import { THINKER_TYPE_LABEL } from "@/lib/levels";
 import type { Run, ThinkerType } from "@/lib/types";
 
@@ -36,13 +36,20 @@ interface ModelRow extends Sum {
 
 const emptySum = (): Sum => ({ runs: 0, notes: 0, rejected: 0, input: 0, output: 0, cost: 0 });
 
+/**
+ * Runs, tokens and cost count every run: they are work that was done and money that was spent.
+ * Notes count current runs only. A replaced run wrote notes that are no longer current, or that
+ * the later run carried over and counts again.
+ */
 function add(sum: Sum, run: Run): void {
   sum.runs += 1;
-  sum.notes += run.notes;
-  sum.rejected += run.rejected;
   sum.input += run.input_tokens;
   sum.output += run.output_tokens;
   sum.cost += run.cost_usd;
+  if (run.current) {
+    sum.notes += run.notes;
+    sum.rejected += run.rejected;
+  }
 }
 
 function Share({ value, total, type }: { value: number; total: number; type?: ThinkerType }) {
@@ -93,13 +100,14 @@ export default async function RunsPage(props: PageProps<"/[repo]/runs">) {
       }
       add(model, run);
     }
-    if (run.type in notesByType) notesByType[run.type] += run.notes;
+    if (run.current && run.type in notesByType) notesByType[run.type] += run.notes;
   }
 
   const thinkers = [...byThinker.values()].sort((a, b) => b.cost - a.cost || b.input + b.output - (a.input + a.output) || a.thinker.localeCompare(b.thinker));
   const models = [...byModel.values()].sort((a, b) => b.cost - a.cost);
   const withoutModel = notesByType.deterministic + notesByType.feeder;
   const failed = manifest.runs.filter((run) => run.error !== null).length;
+  const replaced = manifest.runs.filter((run) => !run.current).length;
   const usage = manifest.usage;
   const differs =
     Math.abs(usage.cost_usd - total.cost) > 0.00005 || usage.input_tokens !== total.input || usage.output_tokens !== total.output;
@@ -136,11 +144,16 @@ export default async function RunsPage(props: PageProps<"/[repo]/runs">) {
       id: "frame",
       header: "Frame",
       nowrap: true,
-      cell: (run) => (
-        <span className="mono muted" title={run.frame_key || undefined}>
-          {run.frame}
-        </span>
-      ),
+      cell: (run) => {
+        // two rows can share a label, for example "head" before and after a new commit
+        const key = shortFrameKey(run.frame_key);
+        return (
+          <span className="mono muted" title={run.frame_key || undefined}>
+            {run.frame}
+            {key ? <span className="faint"> {key}</span> : null}
+          </span>
+        );
+      },
     },
     {
       id: "status",
@@ -177,11 +190,19 @@ export default async function RunsPage(props: PageProps<"/[repo]/runs">) {
 
       <Tiles
         items={[
-          { label: "Cost", value: formatCost(usage.cost_usd), hint: "all runs of this export" },
-          { label: "Input tokens", value: formatInt(usage.input_tokens) },
-          { label: "Output tokens", value: formatInt(usage.output_tokens) },
-          { label: "Runs", value: formatInt(total.runs), hint: `${byThinker.size} thinkers${failed > 0 ? `, ${failed} with an error` : ""}` },
-          { label: "Notes written", value: formatInt(total.notes), hint: `${formatInt(total.rejected)} rejected` },
+          { label: "Cost", value: formatCost(usage.cost_usd), hint: "spent on this board, all runs" },
+          { label: "Input tokens", value: formatInt(usage.input_tokens), hint: "all runs" },
+          { label: "Output tokens", value: formatInt(usage.output_tokens), hint: "all runs" },
+          {
+            label: "Runs",
+            value: formatInt(total.runs),
+            hint: `${byThinker.size} thinkers${replaced > 0 ? `, ${formatInt(replaced)} replaced` : ""}${failed > 0 ? `, ${failed} with an error` : ""}`,
+          },
+          {
+            label: "Notes written",
+            value: formatInt(total.notes),
+            hint: `${formatInt(total.rejected)} rejected${replaced > 0 ? ", current runs only" : ""}`,
+          },
           {
             label: "Without a model",
             value: formatPercent(total.notes > 0 ? withoutModel / total.notes : 0),
@@ -199,7 +220,7 @@ export default async function RunsPage(props: PageProps<"/[repo]/runs">) {
       ) : null}
 
       <div className="grid">
-        <Panel title="Usage per thinker" tag="sorted by cost" flush>
+        <Panel title="Usage per thinker" tag={replaced > 0 ? "sorted by cost, notes of current runs only" : "sorted by cost"} flush>
           <DataTable columns={thinkerColumns} rows={thinkers} rowKey={(row) => row.thinker} />
         </Panel>
 
@@ -209,7 +230,11 @@ export default async function RunsPage(props: PageProps<"/[repo]/runs">) {
           </Panel>
         ) : null}
 
-        <Panel title="Runs" tag={`${manifest.runs.length} runs in the order of the export`} flush>
+        <Panel
+          title="Runs"
+          tag={`${manifest.runs.length} runs in the order of the export${replaced > 0 ? ", note totals of current runs only" : ""}`}
+          flush
+        >
           <DataTable columns={runColumns} rows={manifest.runs} rowKey={(run, index) => `${run.thinker}:${run.frame_key || run.frame}:${index}`} />
         </Panel>
       </div>
