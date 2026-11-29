@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { askChecky, openAnswer, type BoardReply, type CheckyReply } from "@/app/[repo]/ask/checkyActions";
 import { LINES, MARK_MODEL, MARK_QUICK, THINK_STEP_MS } from "@/lib/checkyLines";
+import type { AnswerTarget } from "@/lib/answerTargets";
 import type { AnswerSource } from "@/lib/checkyExplainClient";
 import { boxText, pageContext } from "@/lib/checkyPage";
 import type { Persona } from "@/lib/persona";
@@ -27,6 +28,8 @@ export interface ChatMessage {
   retry?: string;
   /** With `retry`: no answer came at all, so the chip asks again rather than for the full answer. */
   sorry?: boolean;
+  /** Pages the answer names: "Take me to" chips under the reply. */
+  targets?: AnswerTarget[];
 }
 
 /** The box the next question is about: Checky was dropped on it. */
@@ -68,7 +71,7 @@ function thrown(error: unknown): string {
 
 const storageKey = (repo: string) => `checky:chat:${repo}`;
 
-/** Turns of the chat the quick answer reads, and their length on the server (lib/quickAnswer.ts). */
+/** Turns of the chat the full and the quick answer read (docs/adr/0335), and their length on the server (lib/quickAnswer.ts). */
 const HISTORY_TURNS = 6;
 const HISTORY_LENGTH = 2000;
 
@@ -177,7 +180,7 @@ export function useCheckyChat(repo: string | null, persona: Persona, held: () =>
       append(to, [{ from: "checky", text: reply.reply, mark: reply.sorry ? undefined : MARK_QUICK, retry: question, sorry: reply.sorry || undefined }]);
     } else {
       keep(reply);
-      append(to, [{ from: "checky", text: reply.reply, answerId: reply.answerId, title: reply.title, mark: MARK_MODEL }]);
+      append(to, [{ from: "checky", text: reply.reply, answerId: reply.answerId, title: reply.title, mark: MARK_MODEL, targets: reply.targets.length > 0 ? reply.targets : undefined }]);
       // The board belongs to the repository on screen. A late answer of another one waits in its chat, and
       // so does one that comes during the tour: the desk would take him from the stop and cover its box.
       if (current.current === to && !held()) showOnBoard(reply, to);
