@@ -261,7 +261,7 @@ export default async function FindingsPage(props: PageProps<"/[repo]/findings">)
       </EmptyState>
     ) : (
       <PageStack>
-        <ResultList repo={repo} findings={shown} persona={persona} snapshotOf={snapshotOf} label={label} triage={triage} primaryFirst />
+        <ResultList repo={repo} findings={shown} persona={persona} snapshotOf={snapshotOf} label={label} triage={triage} />
         <Paging page={page} pages={pages} from={(page - 1) * PAGE + 1} to={(page - 1) * PAGE + shown.length} total={ranked.length} hrefFor={(number) => findingsHref(repo, { ...current, page: number > 1 ? String(number) : undefined })} />
       </PageStack>
     );

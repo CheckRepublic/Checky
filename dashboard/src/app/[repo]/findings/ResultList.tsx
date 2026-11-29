@@ -121,7 +121,7 @@ function MetaLine({ repo, finding, snapshot, showFiles }: { repo: string; findin
   );
 }
 
-function Card({ repo, finding, snapshot, showFiles, label, primary, triage }: { repo: string; finding: Finding; snapshot?: string; showFiles: boolean; label?: FindingLabel; primary: boolean; triage?: Triage }) {
+function Card({ repo, finding, snapshot, showFiles, label, triage }: { repo: string; finding: Finding; snapshot?: string; showFiles: boolean; label?: FindingLabel; triage?: Triage }) {
   const claim = finding.judgment ? (typeof finding.judgment.payload.claim === "string" ? finding.judgment.payload.claim : finding.judgment.summary) : "";
   const noteId = (finding.ranked ?? finding.candidate)?.id ?? finding.id;
   const href = findingHref(repo, finding.id);
@@ -217,7 +217,7 @@ function Card({ repo, finding, snapshot, showFiles, label, primary, triage }: { 
           )}
         </div>
         <div className="flex shrink-0 justify-end lg:self-center">
-          <ResultAction href={href} variant={primary ? "default" : "outline"} className="w-auto md:min-w-[140px]">
+          <ResultAction href={href} variant="outline" className="w-auto md:min-w-[140px]">
             Show evidence
           </ResultAction>
         </div>
@@ -235,18 +235,16 @@ interface ResultListProps {
   label?: FindingLabel;
   /** Dismissals and open issues, for their chips and the dimmed card of a dismissed finding. */
   triage?: Triage;
-  /** Give the first card the page's one primary button. Every other card has the same action as an outline button. */
-  primaryFirst?: boolean;
 }
 
 /** The calm result cards of the findings page. Everything else about a finding is on its own page. */
-export function ResultList({ repo, findings, persona, snapshotOf, label, triage, primaryFirst = false }: ResultListProps) {
+export function ResultList({ repo, findings, persona, snapshotOf, label, triage }: ResultListProps) {
   // Engineers work in files, so their cards name them. The earlier roles developer and architect are engineer now (lib/persona.ts).
   const showFiles = persona === "engineer";
   return (
     <ol className="m-0 flex list-none flex-col gap-3 p-0">
-      {findings.map((finding, index) => (
-        <Card key={finding.id} repo={repo} finding={finding} snapshot={snapshotOf(finding)} showFiles={showFiles} label={label} triage={triage} primary={primaryFirst && index === 0} />
+      {findings.map((finding) => (
+        <Card key={finding.id} repo={repo} finding={finding} snapshot={snapshotOf(finding)} showFiles={showFiles} label={label} triage={triage} />
       ))}
     </ol>
   );
