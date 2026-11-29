@@ -22,6 +22,31 @@ export function Stack({ children }: { children: ReactNode }) {
   return <div className="flex min-w-0 flex-col gap-5">{children}</div>;
 }
 
+/** Two or three small blocks side by side; below each other where the board is narrow. The Columns of a view spec. */
+export function Columns({ children }: { children: ReactNode }) {
+  return <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] items-start gap-x-6 gap-y-5">{children}</div>;
+}
+
+/** A heading above the blocks that belong together. The Section of a view spec. */
+export function Section({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <section className="flex min-w-0 flex-col gap-4 border-t border-border pt-4">
+      <h3 className="text-base leading-snug font-semibold text-foreground">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+/** Several measures over the same axis: a small chart each, side by side, under one heading. */
+export function ChartGroup({ title, children }: { title?: string; children?: ReactNode }) {
+  return (
+    <div className={blockFrame}>
+      {title ? <p className="text-sm leading-snug font-semibold text-foreground">{title}</p> : null}
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,230px),1fr))] gap-x-6 gap-y-5">{children}</div>
+    </div>
+  );
+}
+
 /** The lines of a code.span note, with a link to the note and to GitHub. */
 export function CodeSpanBlock({ repo, note, github }: { repo: string; note: Note; github: string }) {
   const payload = note.payload;

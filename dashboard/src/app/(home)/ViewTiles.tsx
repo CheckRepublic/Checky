@@ -1,4 +1,5 @@
-import { ActivityIcon, CalendarClockIcon, ChartColumnIcon, ClipboardListIcon, GitCompareIcon, ListChecksIcon, MessageCircleQuestionIcon, NetworkIcon, ScaleIcon, UsersIcon, type LucideIcon } from "lucide-react";
+import type { CSSProperties } from "react";
+import { ActivityIcon, CalendarClockIcon, ChartColumnIcon, ClipboardListIcon, GitCompareIcon, ListChecksIcon, NetworkIcon, ScaleIcon, UsersIcon, type LucideIcon } from "lucide-react";
 
 import { AppLink } from "@/components/AppLink";
 import { shellContainer } from "@/components/shell";
@@ -14,7 +15,6 @@ const ICONS: Record<string, LucideIcon> = {
   drift: GitCompareIcon,
   map: NetworkIcon,
   adrs: ScaleIcon,
-  ask: MessageCircleQuestionIcon,
   insights: ChartColumnIcon,
   bonus: CalendarClockIcon,
   team: UsersIcon,
@@ -23,7 +23,8 @@ const ICONS: Record<string, LucideIcon> = {
 
 /** Square tiles in the style of Check24's "Beliebteste Vergleiche": one per view of the repository that has data. */
 export function ViewTiles({ repo, displayName, kinds, persona }: { repo: string; displayName: string; kinds: Record<string, number>; persona: Persona }) {
-  const links = navFor(repo, kinds, persona);
+  // Like the chips of the header, without the link marked `search` (Questions): one asks Checky himself.
+  const links = navFor(repo, kinds, persona).filter((link) => !link.search);
   if (links.length === 0) return null;
 
   return (
@@ -31,7 +32,11 @@ export function ViewTiles({ repo, displayName, kinds, persona }: { repo: string;
       <h2 id="views-heading" className={sectionTitle}>
         Start with a view of {displayName}
       </h2>
-      <ul className="grid grid-cols-3 gap-3 sm:gap-4 md:grid-cols-9">
+      {/* From md on, one row: as many columns as tiles, at least eight so that a few tiles do not grow large. */}
+      <ul
+        className="grid grid-cols-3 gap-3 sm:gap-4 md:grid-cols-[repeat(var(--tiles),minmax(0,1fr))]"
+        style={{ "--tiles": Math.max(links.length, 8) } as CSSProperties}
+      >
         {links.map((link) => {
           const Icon = ICONS[link.id] ?? ListChecksIcon;
           return (

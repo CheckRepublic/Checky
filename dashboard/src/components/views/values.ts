@@ -70,6 +70,21 @@ export function nestedText(value: unknown): string {
 const SHARE = /(^|_)(share|ratio)(_|$)/;
 const MINUTES = /(^|_)minutes(_|$)/;
 
+/** A change as a signed percentage: "+12%", "−60%", "0%". */
+export function formatChange(value: number): string {
+  const percent = value * 100;
+  const text = Math.abs(percent) < 9.95 && percent !== 0 ? Math.abs(percent).toFixed(1) : Math.round(Math.abs(percent)).toLocaleString("en-US");
+  return `${percent > 0 ? "+" : percent < 0 ? "−" : ""}${text}%`;
+}
+
+/** A number of a row: as its prepare step says (a share, a change), else by the name of its field. */
+export function formatRowNumber(row: { entry: Record<string, unknown> | null; formats?: Record<string, string> }, field: string, value: number): string {
+  const format = row.formats?.[field];
+  if (format === "change") return formatChange(value);
+  if (format === "share") return formatFineShare(value);
+  return formatFieldNumber(value, field, row.entry);
+}
+
 /**
  * A number of a field as the reader expects it: a share from 0 to 1 as a percentage, minutes as a time.
  * The field name says which ("thin_share", "median_minutes"), or the "unit" or "id" of the same entry does.

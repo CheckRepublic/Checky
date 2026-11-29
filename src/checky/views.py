@@ -527,6 +527,9 @@ PROP_TYPES = {
     "field": "field",
     "fields": "[field]",
     "rows": "field that holds a list or an object",
+    "field_or_fields": "field | [field]",
+    "prepare": "{filter?, derive?, group?, sort?, limit?}",
+    "show": '{field: "bar" | "badge" | "delta"}',
     "mark": " | ".join(f'"{m}"' for m in MARKS),
     "snapshot": "snapshot label",
     "pair": "pair label",
@@ -567,23 +570,37 @@ COMPONENTS: dict[str, Component] = {
     "Table": Component(
         "One row per note of the query. With rows (a list or object inside the payload, for example "
         '"signals" or "mix.rows"): one row per entry of it, and columns name fields of an entry. '
+        "show: how a column is drawn: \"bar\" a bar beside the number, sized against the largest of the "
+        "column; \"badge\" a pill for a word of few values; \"delta\" a number with its sign and an arrow. "
         "title: a short heading in plain words.",
         {"query": Prop("query"), "columns": Prop("fields"), "rows": Prop("rows", required=False),
+         "prepare": Prop("prepare", required=False), "show": Prop("show", required=False),
          "title": Prop("text", required=False)},
     ),
     "Chart": Component(
         "A line or bar chart over the notes of the query. With rows: one mark per entry of that list, and x, y "
-        "and color name fields of an entry. title: a short heading in plain words.",
-        {"query": Prop("query"), "mark": Prop("mark"), "x": Prop("field"), "y": Prop("field"),
+        "and color name fields of an entry. y may be a list of fields: then every field gets a small chart of "
+        "its own, side by side. title: a short heading in plain words.",
+        {"query": Prop("query"), "mark": Prop("mark"), "x": Prop("field"), "y": Prop("field_or_fields"),
          "color": Prop("field", required=False), "rows": Prop("rows", required=False),
-         "title": Prop("text", required=False)},
+         "prepare": Prop("prepare", required=False), "title": Prop("text", required=False)},
     ),
     "Cards": Component(
         "A row of tiles, one per note of the query or, with rows, one per entry of that list: label (a short name of a few words, never a summary), "
-        "value? (the number or the word that stands large) and text? (one sentence below). For a handful of "
+        "value? (the number or the word that stands large), compare? (the number the value is set against, "
+        "a baseline or a before: the tile shows the change) and text? (one sentence below). For a handful of "
         "things, from two to eight; one number alone belongs in the Text. title: a short heading in plain words.",
         {"query": Prop("query"), "label": Prop("field"), "value": Prop("field", required=False),
-         "text": Prop("field", required=False), "rows": Prop("rows", required=False),
+         "compare": Prop("field", required=False), "text": Prop("field", required=False),
+         "rows": Prop("rows", required=False), "prepare": Prop("prepare", required=False),
+         "title": Prop("text", required=False)},
+    ),
+    "Compare": Component(
+        "Before and after, one line per note or per entry: label, then a track with the two numbers \"from\" and "
+        "\"to\" as points and the change between them. For a baseline against the latest value, or one snapshot "
+        "against another. At most twenty lines. title: a short heading in plain words.",
+        {"query": Prop("query"), "label": Prop("field"), "from": Prop("field"), "to": Prop("field"),
+         "rows": Prop("rows", required=False), "prepare": Prop("prepare", required=False),
          "title": Prop("text", required=False)},
     ),
     "Graph": Component(
@@ -599,6 +616,10 @@ COMPONENTS: dict[str, Component] = {
         {"text": Prop("text"), "notes": Prop("notes", required=False)},
     ),
     "Stack": Component("Blocks below each other.", {"blocks": Prop("blocks")}),
+    "Columns": Component("Two or three small blocks side by side, for example Cards beside a Chart.",
+                         {"blocks": Prop("blocks")}),
+    "Section": Component("A heading in plain words above blocks that belong together.",
+                         {"title": Prop("text"), "blocks": Prop("blocks")}),
     "Tabs": Component("Blocks behind tabs.", {"tabs": Prop("tabs")}),
 }
 
@@ -616,6 +637,26 @@ field = "summary" | "valid_from" | "status" | "level" | "confidence" | "id"
       | "subject" (a list of "type:ref", for example "module:exam") | "subject.ref"
       | a payload field of the kind, dotted for nested values ("factors.severity").
         "payload.<name>" reaches a payload field that has the name of a base field."""
+
+
+PREPARE_GRAMMAR = """\
+prepare = {"filter"?: {field: value}, "derive"?: [{"name": new field, "op": op, "of": [field, field]}],
+           "group"?: {"by": field, "agg": [{"name": new field, "op": agg, "field"?: field}]},
+           "sort"?: {"by": field, "dir"?: "asc" | "desc"}, "limit"?: n}
+The dashboard runs these steps on the rows of the block, in this order: filter, derive, group, sort, limit.
+So you prepare the data and every number is still computed from the board.
+- filter: keep the rows where every entry matches. The value is text, a number, true or false (equal), a list
+  (one of them) or {"gt" | "gte" | "lt" | "lte" | "ne": number}.
+- derive: a new field per row from two fields a and b: "diff" a - b, "ratio" a / b, "pct_change" (a - b) / b
+  (the change of a against b, shown as a signed percentage), "sum" a + b.
+- group: one row per value of "by". agg: "count" (no field), "sum", "mean", "median", "min", "max" of a field.
+  After a group the rows have only "by" and the new fields.
+- sort, limit: order the rows and keep the first n. Use them: the most important row comes first.
+A new field can be used like any field of the row: as a column, as y, as value."""
+DERIVE_OPS = ("diff", "ratio", "pct_change", "sum")
+AGG_OPS = ("count", "sum", "mean", "median", "min", "max")
+SHOW_AS = ("bar", "badge", "delta")
+_FILTER_OPS = ("gt", "gte", "lt", "lte", "ne")
 
 
 def catalogue_text() -> str:
@@ -1084,24 +1125,45 @@ class _Check:
             self.error(path, f"{block['component']} has no prop {name}")
         kind = self.query(block["query"], f"{path}.query") if "query" in block and "query" in component.props else None
         rows = block.get("rows") if "rows" in component.props else None
+        rows = rows if isinstance(rows, str) and rows else None
+
+        def source(field: Any, where: str) -> None:
+            """A field of the rows before the steps of prepare: of an entry of the list, or of the note."""
+            if rows:
+                self.row_field(field, kind, rows, where)  # type: ignore[arg-type]
+            else:
+                self.field(field, kind, where)
+                self.single(field, kind, where)  # type: ignore[arg-type]
+
+        made, grouped = (self.prepare(block["prepare"], f"{path}.prepare", source) if kind is not None
+                         and "prepare" in component.props and "prepare" in block else (set(), None))
         for name, prop in component.props.items():
             if name not in block:
                 if prop.required:
                     self.error(path, f"{block['component']} needs the prop {name}")
             elif prop.type == "rows":
                 self.rows(block[name], kind, f"{path}.{name}")
-            elif prop.type in ("field", "fields") and "rows" in component.props and kind is not None:
+            elif prop.type == "prepare":
+                continue  # checked above, before the fields that may name what it makes
+            elif prop.type == "show":
+                self.show(block[name], block.get("columns"), f"{path}.{name}")
+            elif prop.type in ("field", "fields", "field_or_fields") and "rows" in component.props and kind is not None:
                 value = block[name]
                 for field in value if isinstance(value, list) else [value]:
-                    if isinstance(rows, str) and rows:
-                        self.row_field(field, kind, rows, f"{path}.{name}")
-                    else:
-                        self.field(field, kind, f"{path}.{name}")
-                        self.single(field, kind, f"{path}.{name}")
+                    if not isinstance(field, str) or not field:
+                        self.error(f"{path}.{name}", "a field is a text")
+                    elif grouped is not None:
+                        if field not in grouped:
+                            self.error(f"{path}.{name}", f"after the group the rows have only: {', '.join(sorted(grouped))}")
+                    elif field not in made:
+                        source(field, f"{path}.{name}")
             elif prop.type != "query":
                 self.prop(block[name], prop, f"{path}.{name}", depth, kind)
-        if isinstance(block.get("title"), str) and "title" in component.props and "query" in component.props:
-            self.heading(block["title"], [block], f"{path}.title")
+        if isinstance(block.get("title"), str) and "title" in component.props:
+            if "query" in component.props:
+                self.heading(block["title"], [block], f"{path}.title")
+            elif "blocks" in component.props:  # a Section: its heading rests on the notes below it
+                self.heading(block["title"], block.get("blocks"), f"{path}.title")
         if isinstance(block.get("text"), str) and "text" in component.props and component.props["text"].type == "text":
             listed = block.get("notes") if "notes" in component.props else [block.get("note")]
             ids = [i for i in listed if isinstance(i, str)] if isinstance(listed, list) else []
@@ -1222,6 +1284,78 @@ class _Check:
         if not isinstance(limit, int) or isinstance(limit, bool) or limit < 1:
             self.error(f"{path}.limit", "must be a whole number from 1")
         return kind
+
+    def prepare(self, value: Any, path: str, source: Any) -> tuple[set[str], set[str] | None]:
+        """Check the steps of a prepare. Returns the fields it makes, and the fields of the rows after a group
+        (None without one)."""
+        made: set[str] = set()
+        if not isinstance(value, dict):
+            self.error(path, "prepare is an object with filter, derive, group, sort and limit")
+            return made, None
+        for key in sorted(set(value) - {"filter", "derive", "group", "sort", "limit"}):
+            self.error(path, f"prepare has no step {key}")
+        flt = value.get("filter", {})
+        if not isinstance(flt, dict):
+            self.error(f"{path}.filter", "must be an object {field: value}")
+            flt = {}
+        for field, wanted in flt.items():
+            source(field, f"{path}.filter")
+            if isinstance(wanted, dict) and (not wanted or set(wanted) - set(_FILTER_OPS)):
+                self.error(f"{path}.filter", f"a comparison of {field} uses one of: {', '.join(_FILTER_OPS)}")
+        derive = value.get("derive", [])
+        for index, step in enumerate(derive if isinstance(derive, list) else [None]):
+            where = f"{path}.derive[{index}]"
+            fields = step.get("of") if isinstance(step, dict) else None
+            if (not isinstance(step, dict) or not isinstance(step.get("name"), str) or not step["name"]
+                    or step.get("op") not in DERIVE_OPS or not isinstance(fields, list) or len(fields) != 2):
+                self.error(where, f"a derived field is {{name, op, of: [field, field]}} with op one of: {', '.join(DERIVE_OPS)}")
+                continue
+            for field in fields:
+                if not isinstance(field, str) or field not in made:
+                    source(field, where)
+            made.add(step["name"])
+        grouped: set[str] | None = None
+        group = value.get("group")
+        if group is not None:
+            aggs = group.get("agg", []) if isinstance(group, dict) else None
+            if not isinstance(group, dict) or not isinstance(group.get("by"), str) or not isinstance(aggs, list):
+                self.error(f"{path}.group", "a group is {by: field, agg: [{name, op, field?}]}")
+            else:
+                if group["by"] not in made:
+                    source(group["by"], f"{path}.group.by")
+                grouped = {group["by"]}
+                for index, agg in enumerate(aggs):
+                    where = f"{path}.group.agg[{index}]"
+                    if (not isinstance(agg, dict) or not isinstance(agg.get("name"), str) or not agg["name"]
+                            or agg.get("op") not in AGG_OPS or (agg["op"] != "count" and not isinstance(agg.get("field"), str))):
+                        self.error(where, f"an aggregate is {{name, op, field}} with op one of: {', '.join(AGG_OPS)}")
+                        continue
+                    if agg["op"] != "count" and agg["field"] not in made:
+                        source(agg["field"], where)
+                    grouped.add(agg["name"])
+        sort = value.get("sort")
+        if sort is not None:
+            if not isinstance(sort, dict) or not isinstance(sort.get("by"), str) or sort.get("dir", "asc") not in ("asc", "desc"):
+                self.error(f"{path}.sort", 'a sort is {by: field, dir?: "asc" | "desc"}')
+            elif grouped is not None:
+                if sort["by"] not in grouped:
+                    self.error(f"{path}.sort", f"after the group the rows have only: {', '.join(sorted(grouped))}")
+            elif sort["by"] not in made:
+                source(sort["by"], f"{path}.sort")
+        limit = value.get("limit", 1)
+        if not isinstance(limit, int) or isinstance(limit, bool) or limit < 1:
+            self.error(f"{path}.limit", "must be a whole number from 1")
+        return made, grouped
+
+    def show(self, value: Any, columns: Any, path: str) -> None:
+        if not isinstance(value, dict):
+            self.error(path, f"show is an object {{field: one of {', '.join(SHOW_AS)}}}")
+            return
+        for field, how in value.items():
+            if not isinstance(how, str) or how not in SHOW_AS:
+                self.error(path, f"{field} is shown as one of: {', '.join(SHOW_AS)}")
+            elif isinstance(columns, list) and field not in columns:
+                self.error(path, f"{field} is not one of the columns")
 
     def _sample(self, kind: str) -> list[Note]:
         return self.current.of_kind(kind)[-40:]

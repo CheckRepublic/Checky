@@ -7,10 +7,10 @@ import { getManifest, getNoteIndex } from "@/lib/board";
 import { formatDate } from "@/lib/format";
 import type { ThinkerType } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { expandRows, rowValue, runQuery, type ViewQuery, type ViewRow } from "@/lib/viewQuery";
+import { expandRows, firstValue, prepareRows, rowValue, runQuery, type Prepare, type ViewQuery, type ViewRow } from "@/lib/viewQuery";
 
 import { BlockCaption } from "./BlockCaption";
-import { fieldLabel, formatFieldNumber, isIsoDate, isNested, isNoteId, nestedText, plainValue } from "./values";
+import { fieldLabel, formatRowNumber, isIsoDate, isNested, isNoteId, nestedText, plainValue } from "./values";
 import { blockFrame } from "./blocks";
 
 interface TableProps {
@@ -24,6 +24,10 @@ interface TableProps {
   rows?: string;
   /** The heading of the block. */
   title?: string;
+  /** The steps that shape the rows: filter, derive, group, sort, limit. */
+  prepare?: Prepare;
+  /** How a column is drawn: a bar beside the number, a pill for a word, a change with its arrow. */
+  show?: Record<string, string>;
 }
 
 const MAX_COLUMNS = 12;
@@ -56,16 +60,23 @@ const ARROW: Record<string, string> = { up: "↑", down: "↓", level: "→", ri
 const clip = (text: string, length = 72) => (text.length > length ? `${text.slice(0, length - 3)}...` : text);
 
 /** Notes of a query as rows. Every row links to its note. */
-export async function Table({ repo, query, columns, thinkerTypes = {}, rows: list, title }: TableProps) {
+export async function Table({ repo, query, columns, thinkerTypes = {}, rows: list, title, prepare, show = {} }: TableProps) {
   const [result, index, manifest] = await Promise.all([runQuery(repo, query), getNoteIndex(repo), getManifest(repo)]);
-  const fields = columns.slice(0, MAX_COLUMNS);
-  const all = expandRows(result.notes, list);
+  const named = columns.slice(0, MAX_COLUMNS);
+  const all = prepareRows(expandRows(result.notes, list), prepare);
   const rows = all.slice(0, MAX_ROWS);
   // A query without a frame returns a kind that exists per snapshot once per snapshot.
   // The rows then say which snapshot they belong to, or equal rows could not be told apart.
   const frames = new Map<string, string>([["repo", "repo"]]);
   for (const frame of [...(manifest?.all_snapshots ?? []), ...(manifest?.all_pairs ?? [])]) frames.set(frame.frame, frame.label);
+  // a column that is empty in every row says nothing: it is left out, unless it is the only one
+  const filled = named.filter((field) => rows.some((row) => { const value = rowValue(row, field); return !(value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0)); }));
+  const fields = filled.length > 0 ? filled : named;
   const severalFrames = !query.frame && new Set(rows.map((row) => row.note.frame)).size > 1;
+
+  const largest = new Map<string, number>(
+    Object.keys(show).map((field) => [field, Math.max(0, ...rows.map((row) => { const value = firstValue(rowValue(row, field)); return typeof value === "number" ? Math.abs(value) : 0; }))]),
+  );
 
   const cell = (row: ViewRow, field: string): ReactNode => {
     const note = row.note;
@@ -90,7 +101,38 @@ export async function Table({ repo, query, columns, thinkerTypes = {}, rows: lis
         </span>
       );
     }
-    if (typeof value === "number") return formatFieldNumber(value, field, row.entry);
+    if (typeof value === "number") {
+      const text = formatRowNumber(row, field, value);
+      if (show[field] === "bar") {
+        // the bar is sized against the largest number of the column, so the rows compare at a glance
+        const share = Math.min(1, Math.abs(value) / (largest.get(field) || 1));
+        return (
+          <span className="inline-flex items-center justify-end gap-2">
+            <span>{text}</span>
+            <span aria-hidden="true" className="block h-2 w-16 flex-none overflow-hidden rounded-sm bg-muted">
+              <i className="block h-full rounded-sm bg-chart-1" style={{ width: `${(share * 100).toFixed(1)}%` }} />
+            </span>
+          </span>
+        );
+      }
+      if (show[field] === "delta" || row.formats?.[field] === "change") {
+        return (
+          <span className="whitespace-nowrap font-medium">
+            <span aria-hidden="true" className="mr-1 text-faint">{value > 0 ? "↑" : value < 0 ? "↓" : "→"}</span>
+            {row.formats?.[field] === "change" || value <= 0 ? text : `+${text}`}
+          </span>
+        );
+      }
+      return text;
+    }
+    if (typeof value === "string" && show[field] === "badge") {
+      return (
+        <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-xs font-medium whitespace-nowrap text-foreground">
+          {Object.hasOwn(ARROW, value) ? <span aria-hidden="true" className="text-faint">{ARROW[value]}</span> : null}
+          {value}
+        </span>
+      );
+    }
     // a direction reads faster with its arrow
     if (typeof value === "string" && Object.hasOwn(ARROW, value)) return <span className="whitespace-nowrap"><span aria-hidden="true" className="mr-1 text-faint">{ARROW[value]}</span>{value}</span>;
     if (isIsoDate(value)) return <span className="whitespace-nowrap tabular-nums">{formatDate(value)}</span>;
@@ -122,6 +164,8 @@ export async function Table({ repo, query, columns, thinkerTypes = {}, rows: lis
   };
 
   const sources = [...new Map(rows.map((row) => [row.note.id, row.note])).values()];
+  // "selected" is said only when rows were left out or merged; a new column or an order selects nothing
+  const prepared = Boolean(prepare && ((prepare.filter && Object.keys(prepare.filter).length > 0) || prepare.group || prepare.limit));
 
   const tableColumns: Column<ViewRow>[] = [
     ...(severalFrames
@@ -145,14 +189,14 @@ export async function Table({ repo, query, columns, thinkerTypes = {}, rows: lis
       };
     }),
     // entries of a list all come from the same few notes: those are named once, below the table
-    ...(fields.includes("id") || list
+    ...(fields.includes("id") || list || prepare?.group
       ? []
       : [{ id: "__note", header: "Note", nowrap: true, cell: (row: ViewRow) => <NoteLink repo={repo} id={row.note.id} className="text-[11px] text-faint no-underline hover:text-primary" /> } satisfies Column<ViewRow>]),
   ];
 
   return (
     <figure className={blockFrame}>
-      <BlockCaption name="Table" query={query} result={result} title={title} entries={list ? { count: all.length, of: fieldLabel(list) } : undefined} />
+      <BlockCaption name="Table" query={query} result={result} title={title} entries={list ? { count: all.length, of: fieldLabel(list) } : undefined} prepared={prepared} />
       <div className="min-w-0">
         <DataTable
           className={cn(FLUSH, EDGE)}

@@ -45,6 +45,7 @@ from checky.retrieve import find, in_scope, parse_scope
 from checky.runner.manifest import RunContext, Thinker, after, needs
 from checky.thinkers.model_support import input_key
 from checky.views import (
+    PREPARE_GRAMMAR,
     QUERY_GRAMMAR,
     CurrentNotes,
     bind_view,
@@ -110,6 +111,11 @@ HISTORY_MARK = "Earlier in this chat"
 # context of its own. Same text as SOURCES_MARK in dashboard/src/lib/askRun.ts.
 SOURCES_MARK = "Notes behind the box"
 PINNED_LIMIT = 14  # of the candidates, how many the question may name itself: box sources and pull requests
+# The notes that hold the measured facts of the repository as lists: one per repository, snapshot or pair. A search
+# by words rarely finds them ("Facts of 60 modules ..."), and most questions about numbers are answered from them.
+# The newest of each kind is always a candidate, with its lists and their fields (docs/adr/0352).
+FACT_KINDS = ("team.harmony", "work.facts", "flow.facts", "module.facts", "insights.facts", "news.facts",
+              "cohort.report", "verdict.balance")
 # what is known about one pull request, in the order a reader needs it
 PR_KINDS = {"change.hotspots": 0, "change": 1, "change.review": 2, "github.pull_request": 3}
 _NOTE_ID = re.compile(r"\bn_[0-9a-f]{8,40}\b")
@@ -146,6 +152,10 @@ Stack and Tabs, at most three levels deep.
 
 {QUERY_GRAMMAR}
 
+## Preparing the rows of a Table, Chart, Cards or Compare
+
+{PREPARE_GRAMMAR}
+
 ## Kinds a query can read, with their payload fields
 
 {queryable_kinds_text()}
@@ -178,7 +188,9 @@ Stack and Tabs, at most three levels deep.
 - At most {MAX_BLOCKS} blocks on the top level. Fewer are better when they answer the question.
 - Prefer FindingList, GraphFocus, AdrTimeline and CodeExcerpt when they fit the question. Use the
   generic components for everything else.
-- Put one MascotCallout on the single most important note of the view.
+- Put one MascotCallout on the single most important note of the view. Leave it out when the Text
+  already lists that note: the same sentence twice is noise. It never points at a note that no other
+  block of the view shows.
 - For a question about how the system hangs together, start with the ModuleMap.
 - A candidate may carry "data": what its payload holds. "values" are its single values by field name (a dot
   goes into an object). "lists" are the lists inside it: how many entries, and the fields of an entry with the
@@ -186,7 +198,18 @@ Stack and Tabs, at most three levels deep.
   of the list (for example "signals" or "mix.rows") and name fields of an entry in columns, x, y and color
   ("label", "latest.value"). Pick the few fields a reader needs, in a good order, names first.
 - A column, x, y or color is always one value. Never name a field that holds a list or an object there.
-- Give every Table, Chart and Cards a "title": a few plain words that say what it shows, without a number.
+- Build the view like a good slide, from the top: one Text that answers in two or three sentences. Then
+  the few numbers that carry the answer as Cards, with "compare" when there is a baseline or a before. Then
+  one picture: Compare for before and after, a Chart for a course over time or a ranking. Then a Table for
+  the detail. Leave out a step the data does not have. Do not show the same data twice.
+- Shape the data with "prepare". A table of everything is no answer: sort by what the question asks for,
+  keep the top rows with "limit", filter to the group asked about, and derive the change ("pct_change") when
+  two numbers are set against each other. In a Table, "show" draws the main number as a "bar", a word of few
+  values as a "badge" and a derived change as a "delta".
+- Several measures over the same time are one Chart with a list in "y": small charts side by side.
+- Put two or three small blocks side by side with Columns, and group a long view with Section. Blocks
+  inside Columns, Section, Stack and Tabs do not count toward the limit of top-level blocks.
+- Give every Table, Chart, Cards and Compare a "title": a few plain words that say what it shows, without a number.
 - A value over time (months, quarters) is a line Chart over that list. A ranking is a bar Chart. Many entries
   with several values are a Table. A handful of things that each have a name and one statement or one number
   (themes, areas, totals) are Cards. Cards also take "rows".
@@ -203,7 +226,7 @@ Stack and Tabs, at most three levels deep.
 
 class AnswerAgent(Thinker):
     id = "answer.agent"
-    version = "1.5.0"  # raised with every change of the text rules, so kept answers are checked again
+    version = "1.6.1"  # raised with every change of the text rules, so kept answers are checked again
     type = "llm"
     level = 4
     stage = 4
@@ -528,8 +551,21 @@ def _candidates(ctx: RunContext, text: str, asked: dict[str, Any], intent: str) 
               if in_scope(n, wanted) and not (as_of and n.valid_from[: len(as_of)] > as_of)]
     found = find(ctx.board, f"{text} {box}" if box else text, scope=scope, as_of=as_of,
                  limit=CANDIDATE_LIMIT - len(seeds))
-    out: dict[str, Note] = {n.id: n for n in [*pinned, *found, *seeds]}
+    facts = [n for n in _facts(ctx) if in_scope(n, wanted) and not (as_of and n.valid_from[: len(as_of)] > as_of)]
+    out: dict[str, Note] = {n.id: n for n in [*pinned, *found, *seeds, *facts]}
     return list(out.values())
+
+
+def _facts(ctx: RunContext) -> list[Note]:
+    """The newest note of each facts kind. A kind with a note per pair gives the one of the longest pair too."""
+    notes: list[Note] = []
+    for kind in FACT_KINDS:
+        current = sorted(ctx.board.notes(kind), key=lambda n: (n.valid_from, n.id))
+        if not current:
+            continue
+        newest = [n for n in current if n.valid_from == current[-1].valid_from]
+        notes += newest[:3]
+    return notes
 
 
 def _pinned(ctx: RunContext, text: str, asked: dict[str, Any]) -> list[Note]:
@@ -552,6 +588,8 @@ def _pinned(ctx: RunContext, text: str, asked: dict[str, Any]) -> list[Note]:
     return [n for n in notes if n.kind not in private][:PINNED_LIMIT]
 
 
+STANDING_FROM = 16  # a facts note behind this place among the candidates gets the short form of its data
+STANDING_CHARS = 2600
 DATA_CHARS = 7000  # of one candidate, the most its data may take in the prompt
 DATA_TOTAL = 60000  # of all candidates together
 
@@ -605,14 +643,14 @@ def _collect(value: dict[str, Any], prefix: str, values: dict[str, Any], lists: 
             values[path] = _short(inner)
 
 
-def _data(note: Note) -> dict[str, Any] | None:
+def _data(note: Note, room: int = DATA_CHARS) -> dict[str, Any] | None:
     """What the payload of a candidate holds, short enough for the prompt: the model sees what it can show."""
     for texts in (14, 6, 3):
         values: dict[str, Any] = {}
         lists: dict[str, Any] = {}
         _collect(note.payload, "", values, lists, texts)
         out = {k: v for k, v in (("values", values), ("lists", lists)) if v}
-        if len(json.dumps(out, ensure_ascii=False)) <= DATA_CHARS:
+        if len(json.dumps(out, ensure_ascii=False)) <= room:
             return out or None
     return {"lists": {k: {"entries": v["entries"], "fields": sorted(v["fields"])[:40]} for k, v in lists.items()}} if lists else None
 
@@ -626,7 +664,9 @@ def _user_message(ctx: RunContext, text: str, persona: str, asked: dict[str, Any
     for note in sorted(candidates, key=lambda n: not any(isinstance(v, list | dict) for v in n.payload.values())):
         if note.kind == "code.span" or left <= 0:
             continue
-        found = _data(note)
+        # a facts note the search did not rank high is there to be known, not read: its lists and their fields
+        standing = note.kind in FACT_KINDS and candidates.index(note) >= STANDING_FROM
+        found = _data(note, STANDING_CHARS if standing else DATA_CHARS)
         if found:
             data[note.id] = found
             left -= len(json.dumps(found, ensure_ascii=False))

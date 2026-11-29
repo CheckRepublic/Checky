@@ -6,13 +6,14 @@ import { FindingList } from "@/components/views/FindingList";
 import { GraphFocus } from "@/components/views/GraphFocus";
 import { ModuleMap } from "@/components/views/ModuleMap";
 import { getNote } from "@/lib/board";
-import { recList, str, strList, type Dict } from "@/lib/payload";
+import { rec, recList, str, strList, type Dict } from "@/lib/payload";
 import type { Note } from "@/lib/types";
-import { parseQuery, type ViewQuery } from "@/lib/viewQuery";
+import { parsePrepare, parseQuery, type ViewQuery } from "@/lib/viewQuery";
 
-import { CalloutBlock, CodeSpanBlock, Stack } from "./blocks";
+import { CalloutBlock, ChartGroup, CodeSpanBlock, Columns, Section, Stack } from "./blocks";
 import { Cards } from "./Cards";
 import { Chart } from "./Chart";
+import { Compare } from "./Compare";
 import { BlockError, type BlockRenderer, type ViewContext } from "./context";
 import { Graph } from "./Graph";
 import { Table } from "./Table";
@@ -103,22 +104,37 @@ export const REGISTRY: Record<string, BlockRenderer> = {
   Table: (block, ctx) => {
     const columns = strList(block.columns);
     need(columns.length > 0, 'It needs field names in "columns".');
-    return Table({ repo: ctx.repo, query: queryOf(block), columns, thinkerTypes: ctx.thinkerTypes, rows: optional(block.rows), title: optional(block.title) });
+    const show: Record<string, string> = {};
+    for (const [field, how] of Object.entries(rec(block.show))) if (typeof how === "string") show[field] = how;
+    return Table({
+      repo: ctx.repo, query: queryOf(block), columns, thinkerTypes: ctx.thinkerTypes, rows: optional(block.rows), title: optional(block.title),
+      prepare: parsePrepare(block.prepare), show,
+    });
   },
   Chart: (block, ctx) => {
     const mark = str(block.mark);
     need(mark === "line" || mark === "bar", 'Its "mark" must be "line" or "bar".');
     const x = str(block.x);
-    const y = str(block.y);
-    need(x && y, 'It needs field names in "x" and "y".');
-    return Chart({ repo: ctx.repo, query: queryOf(block), mark, x, y, color: optional(block.color), rows: optional(block.rows), title: optional(block.title) });
+    // several measures: a small chart for each, side by side under one heading
+    const measures = (Array.isArray(block.y) ? strList(block.y) : [str(block.y)]).filter(Boolean).slice(0, 6);
+    need(x && measures.length > 0, 'It needs field names in "x" and "y".');
+    const common = { repo: ctx.repo, query: queryOf(block), mark, x, color: optional(block.color), rows: optional(block.rows), prepare: parsePrepare(block.prepare) } as const;
+    if (measures.length === 1) return Chart({ ...common, y: measures[0]!, title: optional(block.title) });
+    return createElement(ChartGroup, { title: optional(block.title) }, ...measures.map((y) => createElement(Chart, { key: y, ...common, y, color: undefined, compact: true })));
+  },
+  Compare: (block, ctx) => {
+    const label = str(block.label);
+    const from = str(block.from);
+    const to = str(block.to);
+    need(label && from && to, 'It needs field names in "label", "from" and "to".');
+    return Compare({ repo: ctx.repo, query: queryOf(block), label, from, to, rows: optional(block.rows), prepare: parsePrepare(block.prepare), title: optional(block.title) });
   },
   Cards: (block, ctx) => {
     const label = str(block.label);
     need(label, 'It needs a field name in "label".');
     return Cards({
       repo: ctx.repo, query: queryOf(block), label, value: optional(block.value), text: optional(block.text),
-      rows: optional(block.rows), title: optional(block.title),
+      rows: optional(block.rows), title: optional(block.title), compare: optional(block.compare), prepare: parsePrepare(block.prepare),
     });
   },
   Graph: (block, ctx) => Graph({ repo: ctx.repo, query: queryOf(block), thinkerTypes: ctx.thinkerTypes }),
@@ -141,6 +157,14 @@ export const REGISTRY: Record<string, BlockRenderer> = {
   Stack: (block, ctx) => {
     need(Array.isArray(block.blocks), 'It needs a list in "blocks".');
     return createElement(Stack, null, ctx.render(block.blocks, ctx));
+  },
+  Columns: (block, ctx) => {
+    need(Array.isArray(block.blocks), 'It needs a list in "blocks".');
+    return createElement(Columns, null, ctx.render(block.blocks, ctx));
+  },
+  Section: (block, ctx) => {
+    need(Array.isArray(block.blocks), 'It needs a list in "blocks".');
+    return createElement(Section, { title: str(block.title) }, ctx.render(block.blocks, ctx));
   },
   Tabs: (block, ctx) => {
     const tabs = recList(block.tabs).slice(0, 12);

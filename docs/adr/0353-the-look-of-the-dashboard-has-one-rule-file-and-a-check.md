@@ -1,4 +1,4 @@
-# 0352. The look of the dashboard has one rule file, and a check for what a search can find
+# 0353. The look of the dashboard has one rule file, and a check for what a search can find
 
 ## Status
 Accepted
