@@ -10,6 +10,7 @@ import inspect
 import sys
 import time
 from collections.abc import Callable, Iterable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from functools import cache
 from typing import Any, ClassVar
@@ -160,6 +161,9 @@ class ReadOnlyBoard:
         return finding_caps(self._board, frames)
 
 
+JEV_PARALLEL = 8  # requests to the decision model that are open at the same time
+
+
 class BoundModels:
     """The model gateway of one run. Adds usage to the run and enforces the thinker's token budget.
 
@@ -176,8 +180,9 @@ class BoundModels:
         # Live answers are kept by their request, so the same request is not paid for twice (docs/adr/0316).
         self._answers = Answers.from_env() if gateway.mode == "live" else None
         self._asked: list[str] = []  # the keys of the answers this run used
+        self._ahead: dict[str, tuple[ModelResult | ModelError, float]] = {}  # answers of jev_ahead, by request
 
-    def _account(self, call: Callable[[], ModelResult], kind: str = "llm") -> ModelResult:
+    def _account(self, call: Callable[[], ModelResult], kind: str = "llm", seconds: float | None = None) -> ModelResult:
         started = time.monotonic()
         try:
             result = call()
@@ -187,7 +192,7 @@ class BoundModels:
             raise
         self._ctx.add_usage(result)
         if self._ctx.on_call is not None:  # a reader who waits sees every answer come in
-            self._ctx.on_call(kind, result, time.monotonic() - started)
+            self._ctx.on_call(kind, result, time.monotonic() - started if seconds is None else seconds)
         return result
 
     def _check_budget(self) -> None:
@@ -230,11 +235,64 @@ class BoundModels:
 
     def jev(self, *, state: Any, questions: dict[str, dict[str, Any]],
             fake: Callable[[], dict[str, dict[str, Any]]]) -> ModelResult:
+        request = {"jev": {"state": state, "questions": questions}}
+        ahead = self._ahead.pop(Answers.key(request), None)
+        if ahead is not None:  # jev_ahead asked already: the answer, or the reason there is none, comes in here
+            outcome, seconds = ahead
+            self._check_budget()
+
+            def answered() -> ModelResult:
+                if isinstance(outcome, ModelError):
+                    raise outcome
+                return outcome
+
+            return self._account(answered, "decision_model", seconds)
         return self._ask(
-            {"jev": {"state": state, "questions": questions}},
+            request,
             lambda: self._gateway.jev(purpose=self._ctx.thinker.id, state=state, questions=questions, fake=fake),
             "decision_model",
         )
+
+    def jev_ahead(self, requests: list[tuple[Any, dict[str, dict[str, Any]]]]) -> None:
+        """Send the (state, questions) requests of a run to the decision model at the same time, up to
+        JEV_PARALLEL at once. Nothing else changes for the thinker: its later ``jev`` call with the same
+        request gets the answer, or raises what the request raised, and usage is counted there, in the
+        order of the calls. Only live requests are sent ahead. A kept answer is not asked again.
+
+        An answer is kept as soon as it is in, so a run that stops early pays no answer twice. Its tokens
+        then count in the usage log and not in the run. The token budget of the thinker is checked before
+        the requests go out and again at each ``jev`` call, so it can be passed by the requests in flight.
+        """
+        if self.mode != "live" or len(requests) < 2:
+            return
+        open_requests = {}
+        for state, questions in requests:
+            key = Answers.key({"jev": {"state": state, "questions": questions}})
+            kept = self._answers is not None and self._answers.get(Answers.key(
+                {"identity": self.identity, "jev": {"state": state, "questions": questions}})) is not None
+            if not kept and key not in self._ahead:
+                open_requests[key] = (state, questions)
+        if len(open_requests) < 2:
+            return
+        self._check_budget()
+
+        def ask(request: tuple[Any, dict[str, dict[str, Any]]]) -> tuple[ModelResult | ModelError, float]:
+            started = time.monotonic()
+            try:
+                outcome: ModelResult | ModelError = self._gateway.jev(
+                    purpose=self._ctx.thinker.id, state=request[0], questions=request[1], fake=dict)
+            except ModelError as err:
+                outcome = err
+            return outcome, time.monotonic() - started
+
+        with ThreadPoolExecutor(max_workers=JEV_PARALLEL) as pool:
+            outcomes = list(pool.map(ask, open_requests.values()))
+        for (key, (state, questions)), (outcome, seconds) in zip(open_requests.items(), outcomes, strict=True):
+            self._ahead[key] = (outcome, seconds)
+            if self._answers is not None and isinstance(outcome, ModelResult):
+                kept_key = self._answers.key({"identity": self.identity, "jev": {"state": state, "questions": questions}})
+                self._answers.put(kept_key, outcome)
+                self._asked.append(kept_key)
 
 
 class RunContext:

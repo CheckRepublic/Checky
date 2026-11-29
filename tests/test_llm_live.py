@@ -8,6 +8,7 @@ import signal
 import subprocess
 import sys
 import threading
+import time
 from datetime import UTC, datetime, timedelta
 
 import anthropic
@@ -18,11 +19,18 @@ from typer.testing import CliRunner
 
 from checky.board.store import Board
 from checky.commands.usage import usage_report
-from checky.llm.gateway import BudgetExceeded, ModelRefused, ModelUnavailable, build_gateway, check_answers
+from checky.llm.gateway import (
+    BudgetExceeded,
+    FakeGateway,
+    ModelRefused,
+    ModelUnavailable,
+    build_gateway,
+    check_answers,
+)
 from checky.llm.live import LiveGateway, LiveSettings
 from checky.llm.schema import validate
 from checky.llm.usage import Price, UsageLog, budgets_per_day, load_prices, price_for, read_entries
-from checky.runner.manifest import Thinker
+from checky.runner.manifest import JEV_PARALLEL, BoundModels, Thinker
 from checky.runner.runner import Runner
 
 CLAUDE_KEY = "sk-ant-test-0123456789"
@@ -946,3 +954,91 @@ def test_jev_waits_no_longer_than_the_cap_whatever_the_service_asks(tmp_path):
                           sleep=slept.append)
     gateway._jev_send(b"{}")
     assert slept and max(slept) <= MAX_WAIT_SECONDS
+
+
+# ---- requests to the decision model sent ahead ----
+
+class _Run:
+    """What BoundModels needs of a run: the thinker, the counters and the hook for an answer that came in."""
+
+    def __init__(self, budget: int = 0):
+        self.thinker = type("T", (), {"id": "triage.finding", "token_budget": lambda self, ctx: budget})()
+        self.input_tokens = self.output_tokens = 0
+        self.cost_usd = 0.0
+        self.calls: list[tuple[str, float]] = []
+        self.on_call = lambda kind, result, seconds: self.calls.append((kind, seconds))
+
+    def add_usage(self, result):
+        self.input_tokens += result.input_tokens
+        self.output_tokens += result.output_tokens
+        self.cost_usd += result.cost_usd
+
+
+class _SlowServer:
+    """Answers every request after a pause and counts how many are open at the same time."""
+
+    def __init__(self, refuse: str = ""):
+        self.lock, self.open, self.most, self.requests, self.refuse = threading.Lock(), 0, 0, 0, refuse
+
+    def __call__(self, request):
+        with self.lock:
+            self.requests += 1
+            self.open += 1
+            self.most = max(self.most, self.open)
+        time.sleep(0.05)
+        with self.lock:
+            self.open -= 1
+        if self.refuse and self.refuse in request.content.decode():
+            return httpx.Response(422, text="no")
+        return jev_ok()
+
+
+def _bound(tmp_path, server, budget: int = 0):
+    settings = LiveSettings(anthropic_key=CLAUDE_KEY, typesafe_key=JEV_KEY, usage_log=tmp_path / "usage.jsonl",
+                            budgets_usd={"anthropic": 50.0, "typesafe": 10.0}, prices=load_prices({}))
+    run = _Run(budget)
+    return BoundModels(LiveGateway(settings, jev_transport=httpx.MockTransport(server)), run), run
+
+
+def test_requests_sent_ahead_are_open_at_the_same_time_and_answered_in_the_order_of_the_calls(tmp_path):
+    server = _SlowServer()
+    models, run = _bound(tmp_path, server)
+    states = [{"finding": f"finding {i}"} for i in range(12)]
+    models.jev_ahead([(state, QUESTIONS) for state in states])
+    assert server.requests == 12 and 1 < server.most <= JEV_PARALLEL
+    assert run.input_tokens == 0  # nothing counts before the thinker asks
+    for i, state in enumerate(states, start=1):
+        assert models.jev(state=state, questions=QUESTIONS, fake=fail_fake).data == ANSWERS
+        assert run.input_tokens == 150 * i
+    assert server.requests == 12  # no request went out twice
+    assert len(run.calls) == 12 and all(kind == "decision_model" and seconds >= 0.05 for kind, seconds in run.calls)
+    lines = [json.loads(line) for line in (tmp_path / "usage.jsonl").read_text().splitlines()]
+    assert len(lines) == 12 and not (tmp_path / "usage.jsonl.open").exists()  # every reservation is settled
+
+
+def test_a_request_sent_ahead_fails_where_the_thinker_asks_for_it(tmp_path):
+    models, _ = _bound(tmp_path, _SlowServer(refuse="finding 1"))
+    states = [{"finding": f"finding {i}"} for i in range(3)]
+    models.jev_ahead([(state, QUESTIONS) for state in states])
+    assert models.jev(state=states[0], questions=QUESTIONS, fake=fail_fake).data == ANSWERS
+    with pytest.raises(ModelRefused):
+        models.jev(state=states[1], questions=QUESTIONS, fake=fail_fake)
+    assert models.jev(state=states[2], questions=QUESTIONS, fake=fail_fake).data == ANSWERS  # the others are not lost
+
+
+def test_the_token_budget_still_stops_the_run_at_the_same_call(tmp_path):
+    server = _SlowServer()
+    models, _ = _bound(tmp_path, server, budget=300)
+    states = [{"finding": f"finding {i}"} for i in range(4)]
+    models.jev_ahead([(state, QUESTIONS) for state in states])
+    models.jev(state=states[0], questions=QUESTIONS, fake=fail_fake)
+    models.jev(state=states[1], questions=QUESTIONS, fake=fail_fake)
+    with pytest.raises(BudgetExceeded):  # 300 tokens are used, as when the requests go out one by one
+        models.jev(state=states[2], questions=QUESTIONS, fake=fail_fake)
+
+
+def test_nothing_is_sent_ahead_without_live_models():
+    run = _Run()
+    models = BoundModels(FakeGateway(), run)
+    models.jev_ahead([({"finding": "a"}, QUESTIONS), ({"finding": "b"}, QUESTIONS)])
+    assert models._ahead == {}

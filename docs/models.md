@@ -28,6 +28,8 @@ Before each request the gateway adds up the log. It stops with `BudgetExceeded` 
 
 A budget per day is a second limit (`docs/adr/0240`): the cost of the log lines of the current UTC day plus every open reservation. A request whose worst case would cross it is refused. It has no 90% margin. A run it stops is partial or skipped, and the first round of the next day runs it again.
 
+Requests to Jev at the same time: a decision thinker asks one item after the other, and each request waits for its answer. `ctx.models.jev_ahead` sends the open requests of a run at once, at most 8 at the same time (`JEV_PARALLEL` in `checky/runner/manifest.py`), in mode `live` only. The answers come in where the thinker calls `jev`, in the order of the calls, and usage is counted there, so notes, rejections and the stop at a budget are the same as before. Each request reserves and settles its own line in the usage log. An answer is kept as soon as it is in: a run that stops early has paid for the requests in flight, and the next run gets their answers without a request (docs/adr/0327).
+
 Requests, retries and reservations: one reservation covers one request that is sent once. The Anthropic SDK client is built with `max_retries=0`, so it never sends a request again by itself. The gateway does that itself, at most three tries per request, each with a new reservation and a line of its own in the log:
 
 | What happened | Cost in the log | Then |
