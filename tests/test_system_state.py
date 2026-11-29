@@ -151,6 +151,30 @@ def test_watch_once_runs_one_round_and_writes_the_status_beside_the_export(shop,
     assert manifest["rounds"][0]["source"] == "once"
 
 
+def test_the_watcher_says_in_the_status_file_that_it_fetches(shop, tmp_path, monkeypatch):
+    repo_file = tmp_path / "shop.yaml"
+    repo_file.write_text(yaml.safe_dump(fixture_config_dict(shop["repo"], shop["cache"])), encoding="utf-8")
+    monkeypatch.setenv("CHECKY_ENV_FILE", str(tmp_path / "no.env"))  # never read a real key file
+    monkeypatch.setenv("CHECKY_BOARDS", str(tmp_path / "boards"))
+    results = tmp_path / "results"
+    seen = []
+
+    def fetch_github(cfg, say):
+        say("pulls: 12 rows, 0.1s")
+        status = json.loads((results / "shop.status.json").read_text(encoding="utf-8"))
+        seen.append((status["state"], status["source"], status["phase"], status["detail"]))
+
+    monkeypatch.setattr(watch, "fetch_clone", lambda cfg, say: None)
+    monkeypatch.setattr(watch, "fetch_github", fetch_github)
+    monkeypatch.setattr(watch, "fetch_reviews", lambda cfg, say: None)
+    fetch_github.__name__ = "fetch_github"
+    result = CliRunner().invoke(app, ["watch", str(repo_file), "--llm", "fake", "--once", "--results", str(results)])
+    assert result.exit_code == 0, result.output
+    # the line of the fetch goes out with the next write: at most half a second later, or with the heartbeat
+    assert seen == [("running", "once", "fetching pull requests, issues and CI runs from GitHub", None)]
+    assert json.loads((results / "shop.status.json").read_text(encoding="utf-8"))["state"] == "idle"
+
+
 def test_a_rebuild_sets_the_board_aside_and_a_restore_switches_back(shop, tmp_path, monkeypatch):
     repo_file = tmp_path / "shop.yaml"
     repo_file.write_text(yaml.safe_dump(fixture_config_dict(shop["repo"], shop["cache"])), encoding="utf-8")
@@ -248,10 +272,12 @@ def test_a_rebuild_says_what_it_does_before_the_first_thinker_runs(shop, tmp_pat
 
     monkeypatch.setattr("checky.commands.rebuild.fetch_clone", fetch("clone"))
     monkeypatch.setattr("checky.commands.rebuild.fetch_github", fetch("github"))
+    monkeypatch.setattr("checky.commands.rebuild.fetch_reviews", fetch("reviews"))
     result = CliRunner().invoke(app, ["rebuild", str(repo_file), "--llm", "fake", "--results", str(results)])
     assert result.exit_code == 0, result.output
     assert seen == [("clone", "running", "rebuild", "fetching the repository"),
-                    ("github", "running", "rebuild", "fetching pull requests, issues and CI runs from GitHub")]
+                    ("github", "running", "rebuild", "fetching pull requests, issues and CI runs from GitHub"),
+                    ("reviews", "running", "rebuild", "fetching reviews and discussions from GitHub")]
     status = json.loads((results / "shop.status.json").read_text(encoding="utf-8"))
     assert status["state"] == "idle" and status["phase"] is None and status["source"] == "rebuild"
 

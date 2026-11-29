@@ -526,6 +526,7 @@ PROP_TYPES = {
     "query": "query",
     "field": "field",
     "fields": "[field]",
+    "rows": "field that holds a list or an object",
     "mark": " | ".join(f'"{m}"' for m in MARKS),
     "snapshot": "snapshot label",
     "pair": "pair label",
@@ -563,11 +564,27 @@ COMPONENTS: dict[str, Component] = {
         {"note": Prop("note"), "text": Prop("text", required=False)},
     ),
     # generic components: a board query plus a mapping of fields
-    "Table": Component("One row per note of the query.", {"query": Prop("query"), "columns": Prop("fields")}),
+    "Table": Component(
+        "One row per note of the query. With rows (a list or object inside the payload, for example "
+        '"signals" or "mix.rows"): one row per entry of it, and columns name fields of an entry. '
+        "title: a short heading in plain words.",
+        {"query": Prop("query"), "columns": Prop("fields"), "rows": Prop("rows", required=False),
+         "title": Prop("text", required=False)},
+    ),
     "Chart": Component(
-        "A line or bar chart over the notes of the query.",
+        "A line or bar chart over the notes of the query. With rows: one mark per entry of that list, and x, y "
+        "and color name fields of an entry. title: a short heading in plain words.",
         {"query": Prop("query"), "mark": Prop("mark"), "x": Prop("field"), "y": Prop("field"),
-         "color": Prop("field", required=False)},
+         "color": Prop("field", required=False), "rows": Prop("rows", required=False),
+         "title": Prop("text", required=False)},
+    ),
+    "Cards": Component(
+        "A row of tiles, one per note of the query or, with rows, one per entry of that list: label (a short name of a few words, never a summary), "
+        "value? (the number or the word that stands large) and text? (one sentence below). For a handful of "
+        "things, from two to eight; one number alone belongs in the Text. title: a short heading in plain words.",
+        {"query": Prop("query"), "label": Prop("field"), "value": Prop("field", required=False),
+         "text": Prop("field", required=False), "rows": Prop("rows", required=False),
+         "title": Prop("text", required=False)},
     ),
     "Graph": Component(
         "The notes of the query as nodes and the relations between them as edges.", {"query": Prop("query")}
@@ -577,7 +594,8 @@ COMPONENTS: dict[str, Component] = {
         {"query": Prop("query"), "at": Prop("field")},
     ),
     "Text": Component(
-        "A short text. It may only name numbers that occur in the notes it lists.",
+        "A short text. It may only name numbers that occur in the notes it lists. A blank line starts a new "
+        "paragraph, lines that start with \"- \" are a list, and **two stars** mark the few words that matter.",
         {"text": Prop("text"), "notes": Prop("notes", required=False)},
     ),
     "Stack": Component("Blocks below each other.", {"blocks": Prop("blocks")}),
@@ -662,6 +680,24 @@ def _payload_value(payload: dict[str, Any], field: str) -> tuple[bool, Any]:
             return False, None
         value = value[part]
     return True, value
+
+
+def rows_of(payload: dict[str, Any], path: str) -> list[dict[str, Any]]:
+    """The entries of a list or an object inside a payload, as rows (docs/adr/0345).
+
+    An entry of a list is a row; a plain value becomes {"value": v}. An object gives one row per key:
+    {"key": k, ...} with the fields of its value, or {"key": k, "value": v} for a plain value.
+    """
+    _, value = _payload_value(payload, path)
+    if isinstance(value, list):
+        return [v if isinstance(v, dict) else {"value": v} for v in value]
+    if isinstance(value, dict):
+        return [{"key": k, **v} if isinstance(v, dict) else {"key": k, "value": v} for k, v in value.items()]
+    return []
+
+
+def _nested(value: Any) -> bool:
+    return isinstance(value, dict) or (isinstance(value, list) and any(isinstance(v, dict) for v in value))
 
 
 @functools.cache
@@ -1047,13 +1083,26 @@ class _Check:
         for name in sorted(set(block) - {"component"} - set(component.props)):
             self.error(path, f"{block['component']} has no prop {name}")
         kind = self.query(block["query"], f"{path}.query") if "query" in block and "query" in component.props else None
+        rows = block.get("rows") if "rows" in component.props else None
         for name, prop in component.props.items():
             if name not in block:
                 if prop.required:
                     self.error(path, f"{block['component']} needs the prop {name}")
+            elif prop.type == "rows":
+                self.rows(block[name], kind, f"{path}.{name}")
+            elif prop.type in ("field", "fields") and "rows" in component.props and kind is not None:
+                value = block[name]
+                for field in value if isinstance(value, list) else [value]:
+                    if isinstance(rows, str) and rows:
+                        self.row_field(field, kind, rows, f"{path}.{name}")
+                    else:
+                        self.field(field, kind, f"{path}.{name}")
+                        self.single(field, kind, f"{path}.{name}")
             elif prop.type != "query":
                 self.prop(block[name], prop, f"{path}.{name}", depth, kind)
-        if isinstance(block.get("text"), str) and "text" in component.props:
+        if isinstance(block.get("title"), str) and "title" in component.props and "query" in component.props:
+            self.heading(block["title"], [block], f"{path}.title")
+        if isinstance(block.get("text"), str) and "text" in component.props and component.props["text"].type == "text":
             listed = block.get("notes") if "notes" in component.props else [block.get("note")]
             ids = [i for i in listed if isinstance(i, str)] if isinstance(listed, list) else []
             reason = check_text(block["text"], self.board.get_many(ids))
@@ -1173,6 +1222,50 @@ class _Check:
         if not isinstance(limit, int) or isinstance(limit, bool) or limit < 1:
             self.error(f"{path}.limit", "must be a whole number from 1")
         return kind
+
+    def _sample(self, kind: str) -> list[Note]:
+        return self.current.of_kind(kind)[-40:]
+
+    def rows(self, value: Any, kind: str | None, path: str) -> None:
+        """The prop rows names a list or an object that a current note of the kind holds."""
+        if not isinstance(value, str) or not value:
+            self.error(path, "rows is the name of a payload field that holds a list")
+        elif kind is not None and not any(rows_of(n.payload, value) for n in self._sample(kind)):
+            self.error(path, f"{value} is not a list or an object in a current {kind} note")
+
+    def row_field(self, field: Any, kind: str, rows: str, path: str) -> None:
+        """With rows, a field is a field of an entry, and it holds one value."""
+        if not isinstance(field, str) or not field:
+            self.error(path, "a field is a text")
+            return
+        entries = [row for n in self._sample(kind) for row in rows_of(n.payload, rows)[:60]]
+        if not entries:
+            return  # the prop rows was refused already
+        values = [_payload_value(row, field) for row in entries]
+        if not any(found for found, _ in values):
+            names = sorted({k for row in entries[:20] for k in row})
+            self.error(path, f"{field} is not a field of an entry of {rows}; an entry has: {', '.join(names)}")
+        elif any(_nested(v) for _, v in values):
+            inner = next(v for _, v in values if _nested(v))
+            keys = sorted(inner) if isinstance(inner, dict) else sorted({k for v in inner if isinstance(v, dict) for k in v})
+            self.error(path, f"{field} of an entry of {rows} is not one value; name one with a dot, for example "
+                             f"{field}.{keys[0] if keys else 'name'} (it has: {', '.join(keys[:12])})"
+                       if isinstance(inner, dict) else
+                       f"{field} of an entry of {rows} is a list again; use \"rows\": \"{rows}\" only for single values")
+
+    def single(self, field: Any, kind: str, path: str) -> None:
+        """A column, an axis or a colour shows one value per note: a list of entries or an object needs rows."""
+        if not isinstance(field, str) or field in BASE_FIELDS:
+            return
+        for note in self._sample(kind):
+            value = _payload_value(note.payload, field)[1]
+            if not _nested(value):
+                continue
+            entries = rows_of(note.payload, field)
+            names = sorted({k for row in entries[:20] for k in row})
+            self.error(path, f"{field} of {kind} holds {len(entries)} entries, not one value. Show them with "
+                             f"\"rows\": \"{field}\" and name fields of an entry: {', '.join(names[:14])}")
+            return
 
     def field(self, field: Any, kind: str | None, path: str) -> None:
         if not isinstance(field, str) or not field:

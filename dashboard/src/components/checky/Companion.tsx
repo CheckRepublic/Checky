@@ -7,7 +7,7 @@ import type { CheckyReply } from "@/app/[repo]/ask/checkyActions";
 import type { AnswerTarget } from "@/lib/answerTargets";
 import { describeBox, mainBox, matchBox } from "@/lib/checkyBoxes";
 import { PAGE_LINES, matchView, viewOf } from "@/lib/checkyGuide";
-import { DEEP_WAIT_MS, THINKING_LINE, type BoxAnswer } from "@/lib/checkyExplainClient";
+import { DEEP_WAIT_MS, THINKING_LINE, questionsOf, type BoxAnswer } from "@/lib/checkyExplainClient";
 import { ABOUT_ASK, ABOUT_QUESTIONS, MARK_BOARD, MARK_WRITTEN } from "@/lib/checkyLines";
 import type { CheckyInfo } from "@/lib/checkyTypes";
 import { PERSONA_PARAM, parsePersona, withPersona } from "@/lib/persona";
@@ -690,8 +690,9 @@ function CheckyOnStage({ repos }: CompanionProps) {
     const described = describeBox(box);
     // A click on him while he showed what he noticed (useCheckyNotice): that sentence comes first.
     const noticed = box.dataset.checkyNoticed;
-    // Dragged onto a box: a new subject, so the chat starts fresh (product owner).
-    if (noticed === undefined) chat.clear();
+    // A new subject, so the chat starts fresh (product owner): dragged onto a box, and also at a box he
+    // walked to by himself. The earlier chat above what he noticed read as if it belonged to it.
+    chat.clear();
     const ask = askDeep(box, noticed === undefined ? "drop" : "notice", noticed);
     const at = route.visit;
     // A read login is refused every question: he does not invite one.
@@ -700,8 +701,16 @@ function CheckyOnStage({ repos }: CompanionProps) {
     const sayAnswer = (answer: BoxAnswer | null, without: string | null): string => {
       const line = answer?.line ?? without;
       // A line of the box can quote model text of the box (a headline), so only a model answer gets the mark.
-      if (line) chat.say(line, { about: described.title, mark: answer?.written ? MARK_WRITTEN : undefined, sources: answer && answer.sources.length > 0 ? answer.sources : undefined });
-      if (asks) chat.say(ABOUT_ASK);
+      // The questions he offers next were written with the answer (docs/adr/0344); "Questions about this?"
+      // stands above them, so it is no message of its own.
+      if (line) {
+        chat.say(line, {
+          about: described.title,
+          mark: answer?.written ? MARK_WRITTEN : undefined,
+          sources: answer && answer.sources.length > 0 ? answer.sources : undefined,
+          questions: answer && answer.questions.length > 0 ? answer.questions : undefined,
+        });
+      }
       return [line, asks ? ABOUT_ASK : ""].filter(Boolean).join(" ");
     };
     const openAbout = () => {
@@ -853,11 +862,16 @@ function CheckyOnStage({ repos }: CompanionProps) {
     return chips;
   };
 
-  // The questions about the box he explained, under his last message while the chat is about it.
+  // The questions about the box he explained, under his last message while the chat is about it: the ones
+  // written with his answer (docs/adr/0344), the fixed ones only when no model wrote it. A question asked
+  // already in this chat is not offered again.
   const lastMessage = chat.messages.at(-1);
+  const written = chat.messages.findLast((message) => message.from === "checky" && message.questions !== undefined)?.questions;
+  const asked = new Set(chat.messages.filter((message) => message.from === "you").map((message) => message.text.trim().toLowerCase()));
+  const offered = (written ? questionsOf(written) : [...ABOUT_QUESTIONS]).filter((question) => !asked.has(question.toLowerCase()));
   const suggestions: BubbleChip[] =
     about && info?.canAsk === true && lastMessage?.from === "checky" && !chat.busy && !explaining
-      ? ABOUT_QUESTIONS.map((question) => ({ id: `about-${question}`, label: question, run: () => sendQuestion(question) }))
+      ? offered.map((question) => ({ id: `about-${question}`, label: question, run: () => sendQuestion(question) }))
       : [];
 
   const withField = full !== null && full.scene?.field !== false && repo !== null && info?.canAsk === true;
@@ -867,7 +881,8 @@ function CheckyOnStage({ repos }: CompanionProps) {
     repo !== null && info?.canAsk === true
       ? {
           value: text,
-          placeholder: elsewhere ? `Still answering about ${elsewhere}` : about ? `Ask about ${about.title}` : placeholder,
+          // The box is named in the About chip already.
+          placeholder: elsewhere ? `Still answering about ${elsewhere}` : about ? "Ask a follow-up question" : placeholder,
           label: `Ask Checky about ${about?.title ?? name}`,
           onChange: setText,
           onSubmit: submit,
@@ -958,11 +973,13 @@ function CheckyOnStage({ repos }: CompanionProps) {
               thinkingLine={chat.thinkingLine ?? (explaining ? THINKING_LINE : null)}
               seconds={running ? seconds : null}
               suggestions={suggestions}
+              suggestionsLabel={ABOUT_ASK}
               chips={usualChips()}
               onShowBoard={showBoard}
               onRetry={retry}
               onGo={go}
               onClear={repo !== null ? chat.clear : null}
+              onExpand={repo !== null ? () => chat.openDesk() : null}
               field={withField ? field(full.placeholder) : null}
               focus={full.focus}
             />
@@ -999,6 +1016,7 @@ function CheckyOnStage({ repos }: CompanionProps) {
               thinkingLine={chat.thinkingLine}
               seconds={running ? seconds : null}
               suggestions={suggestions}
+              suggestionsLabel={ABOUT_ASK}
               chips={usualChips()}
               onShowBoard={showBoard}
               onRetry={retry}

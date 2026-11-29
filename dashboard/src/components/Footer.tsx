@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 
 import { AppLink } from "./AppLink";
 import { shellContainer } from "./shell";
+import { ShownTo } from "./ShownTo";
 import { cardTitle } from "./type";
 
 const link = "text-foreground no-underline hover:underline";
@@ -36,11 +37,13 @@ export async function Footer({ repo }: { repo?: string }) {
             <ul className="m-0 grid max-w-xl list-none grid-cols-2 gap-x-6 gap-y-2 p-0 min-[420px]:grid-cols-3">
               {repo
                 ? links.map((item) => (
-                    <li key={item.id}>
-                      <AppLink href={item.href} className={link}>
-                        {item.label}
-                      </AppLink>
-                    </li>
+                    <ShownTo key={item.id} link={item}>
+                      <li>
+                        <AppLink href={item.href} className={link}>
+                          {item.label}
+                        </AppLink>
+                      </li>
+                    </ShownTo>
                   ))
                 : repos.map((entry) => (
                     <li key={entry.name}>

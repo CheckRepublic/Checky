@@ -102,6 +102,37 @@ export function fieldValue(note: Note, field: string): unknown {
   }
 }
 
+/** One row of a generic block: a note, or one entry of a list inside a note (docs/adr/0345). */
+export interface ViewRow {
+  note: Note;
+  /** Unique among the rows of a block. */
+  key: string;
+  /** The entry of the list. null: the row is the note itself. */
+  entry: Record<string, unknown> | null;
+}
+
+/**
+ * The entries of a list or an object inside a payload, as rows (rows_of in views.py). An entry of a list is a
+ * row, a plain value becomes {value}. An object gives one row per key: {key, ...fields} or {key, value}.
+ */
+export function entriesOf(note: Note, path: string): Record<string, unknown>[] {
+  const value = payloadValue(note.payload, path);
+  if (Array.isArray(value)) return value.map((entry) => (isRecord(entry) ? entry : { value: entry }));
+  if (isRecord(value)) return Object.entries(value).map(([key, entry]) => (isRecord(entry) ? { key, ...entry } : { key, value: entry }));
+  return [];
+}
+
+/** The rows of a block: the notes, or with `rows` the entries of that list in each note. */
+export function expandRows(notes: readonly Note[], rows?: string): ViewRow[] {
+  if (!rows) return notes.map((note) => ({ note, key: note.id, entry: null }));
+  return notes.flatMap((note) => entriesOf(note, rows).map((entry, index) => ({ note, key: `${note.id}:${index}`, entry })));
+}
+
+/** The value of a field of a row: a field of the entry, or of the note when the row is a note. */
+export function rowValue(row: ViewRow, field: string): unknown {
+  return row.entry ? payloadValue(row.entry, field) : fieldValue(row.note, field);
+}
+
 /** The first element of a list, or the value itself. Chart and Timeline show one value per note. */
 export function firstValue(value: unknown): unknown {
   return Array.isArray(value) ? (value[0] ?? null) : value;
@@ -149,7 +180,8 @@ export async function runQuery(repo: string, query: ViewQuery): Promise<QueryRes
 /** A query as one readable line, for the caption of a block. */
 export function describeQuery(query: ViewQuery): string {
   const parts = [query.kind];
-  for (const [field, value] of Object.entries(query.where ?? {})) parts.push(`${field} = ${String(value)}`);
+  // the id of one note is no reading: the count beside the query says it is one note
+  for (const [field, value] of Object.entries(query.where ?? {})) if (field !== "id") parts.push(`${field} = ${String(value)}`);
   if (query.frame) parts.push(`frame ${query.frame}`);
   if (query.from || query.to) parts.push(`${query.from ?? "start"} to ${query.to ?? "now"}`);
   if (query.limit) parts.push(`limit ${query.limit}`);

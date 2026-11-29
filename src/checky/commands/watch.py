@@ -25,7 +25,7 @@ from checky.config import RepoConfig, board_path, load_repo
 from checky.export import export_board, exported_with_other_code, results_dir, status_path
 from checky.gitrepo import GitRepo
 from checky.llm.gateway import ModelGateway, ModelUnavailable, build_gateway
-from checky.llm.usage import now_iso
+from checky.llm.usage import budget_state, now_iso
 from checky.reviews import affected, waiting
 from checky.runner.runner import Runner
 from checky.runner.status import StatusFile
@@ -70,6 +70,34 @@ def fetch_reviews(cfg: RepoConfig, say: Callable[[str], None] = print, transport
     """``checky fetch --what reviews,discussions``. Without a login the files stay as they are."""
     if cfg.github:
         run_fetch(cfg, list(SLOW), cfg.history_since, transport or make_transport(), say)
+
+
+# What the status file says while a source is fetched: a fetch of the GitHub cache takes minutes, and the page
+# must show it instead of the last round (docs/adr/0342).
+PHASES = {"fetch_clone": "fetching the repository",
+          "fetch_github": "fetching pull requests, issues and CI runs from GitHub",
+          "fetch_reviews": "fetching reviews and discussions from GitHub"}
+
+
+def fetch_sources(cfg: RepoConfig, due: list[Callable[..., None]], say: Callable[[str], None], *,
+                  results: Path | None = None, source: str = "watch") -> None:
+    """Fetch the sources that are due, and say so in the status file of the repo, with the last line of each
+    fetch and a heartbeat. The round that follows writes its own status over it."""
+    if not due:
+        return
+    status = StatusFile(status_path(cfg.name, results))
+    status.write(state="running", source=source, round_started_at=now_iso(), finished_at=None, round=1, step=0,
+                 steps=0, ran=0, failed=0, cost_usd=0.0, current=None, events=[], error=None,
+                 budget=budget_state(), phase=PHASES.get(due[0].__name__, "fetching the sources"), detail=None)
+
+    def told(text: str) -> None:
+        say(text)
+        status.write(often=True, detail=text[:200])
+
+    with status.alive():
+        for fetch in due:
+            status.write(phase=PHASES.get(fetch.__name__, "fetching the sources"), detail=None)
+            fetch(cfg, told)
 
 
 def held_for_reviews(cfg: RepoConfig, store: Board, runner: Runner) -> set[str]:
@@ -150,10 +178,12 @@ def register(app: typer.Typer) -> None:
         while True:
             for cfg in configs:
                 try:
+                    due = []
                     for every, fetch, last in sources:
                         if cfg.name not in last or time.monotonic() - last[cfg.name] >= every:
                             last[cfg.name] = time.monotonic()
-                            fetch(cfg, typer.echo)
+                            due.append(fetch)
+                    fetch_sources(cfg, due, typer.echo, results=results, source="once" if once else "watch")
                     cycle(cfg, board_path(cfg.name), gateway, results=results, say=typer.echo,
                           source="once" if once else "watch", interval=None if once else interval,
                           retry_after=retry_after)

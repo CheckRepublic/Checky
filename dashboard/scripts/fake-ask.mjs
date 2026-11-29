@@ -37,7 +37,9 @@ if (process.argv[2] === "explain") {
   const line = deep
     ? `This is about ${title.toLowerCase()}, and it matters for ${role}. I read ${sources.length} ${sources.length === 1 ? "source" : "sources"} behind it. Open the first one to see more.`
     : `Here you see what ${title.toLowerCase()} means for ${role}. Look at the first lines before you go on.`;
-  console.log(JSON.stringify({ line, model: "fake-explain", seconds: 0.3, cost_usd: 0 }));
+  // "--questions": three questions the reader may ask next (docs/adr/0344).
+  const questions = process.argv.includes("--questions") ? [`What stands behind ${title.toLowerCase()}?`, "Which items count here?", "Where should I start?"] : undefined;
+  console.log(JSON.stringify({ line, ...(questions ? { questions } : {}), model: "fake-explain", seconds: 0.3, cost_usd: 0 }));
   process.exit(0);
 }
 

@@ -31,6 +31,8 @@ MAX_SAID = 300
 MAX_DEEP = 700  # characters; the prompt asks for at most 75 words
 MAX_PAGE_ANSWER = 1400  # characters; the prompt asks for at most 150 words
 MODES = ("line", "drop", "notice", "page")
+MAX_QUESTION = 80  # characters; the prompt asks for at most 9 words
+MAX_QUESTIONS = 3
 
 SYSTEM = """You are Checky, a friendly colleague. Someone sees one box of a code analysis dashboard for the \
 first time. Say what its content means, in two short sentences:
@@ -108,11 +110,26 @@ JSON_ONLY = """
 
 Answer with JSON only: {"line": "..."}."""
 
+QUESTIONS = """
+
+Then write three questions the reader may ask you next about this box, in the reader's own voice. Each \
+question asks for something your answer did not say yet, and the sources you got answer it in full: more \
+about an item, a module or a number the sources name, what a source says lies behind it, or where to start. \
+Never ask for items the sources do not list, such as the rest of a count ("the other two merges") or the \
+values of a chart. Make them specific to this box: name its topic, an item number or a module. At most 9 \
+words each, each ends with "?". No question your answer answers already, no question about a person, no yes \
+or no question.
+
+Answer with JSON only: {"line": "...", "questions": ["...", "...", "..."]}."""
+
 SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
     "required": ["line"],
-    "properties": {"line": {"type": "string", "minLength": 1}},
+    "properties": {
+        "line": {"type": "string", "minLength": 1},
+        "questions": {"type": "array", "items": {"type": "string"}},
+    },
 }
 
 _DASHES = re.compile("\\s*[\u2014\u2013]\\s*")  # em and en dash
@@ -157,28 +174,51 @@ def user_message(repo: str, title: str, text: str, page: str, persona: dict[str,
     return "\n".join(lines)
 
 
-def system_prompt(mode: str) -> str:
-    """The short line for a stop of the tour, or the deeper answer for a drop and a notice (docs/adr/0324)."""
+def system_prompt(mode: str, questions: bool = False) -> str:
+    """The short line for a stop of the tour, or the deeper answer for a drop and a notice (docs/adr/0324).
+    With ``questions`` the model also writes the three questions the reader may ask next (docs/adr/0344)."""
+    end = QUESTIONS if questions else JSON_ONLY
     if mode == "line":
-        return SYSTEM
-    return DEEP + (NOTICED if mode == "notice" else "") + (PAGE if mode == "page" else "") + JSON_ONLY
+        return (SYSTEM.removesuffix(JSON_ONLY.strip()).rstrip() + end) if questions else SYSTEM
+    return DEEP + (NOTICED if mode == "notice" else "") + (PAGE if mode == "page" else "") + end
 
 
-def _fake_line(title: str) -> dict[str, Any]:
-    return {"line": f"This is where you check {title} before you go on."}
+def clean_questions(raw: Any) -> list[str]:
+    """At most three questions as he offers them: one line each, ending with "?", no repeats, none too long."""
+    out: list[str] = []
+    for item in raw if isinstance(raw, list) else []:
+        if not isinstance(item, str):
+            continue
+        question = clean_line(item, MAX_QUESTION)
+        if not question.endswith("?") or question.endswith("\u2026") or len(question) < 8:
+            continue
+        if question.lower() in (known.lower() for known in out):
+            continue
+        out.append(question)
+        if len(out) == MAX_QUESTIONS:
+            break
+    return out
+
+
+def _fake_line(title: str, questions: bool = False) -> dict[str, Any]:
+    out: dict[str, Any] = {"line": f"This is where you check {title} before you go on."}
+    if questions:
+        out["questions"] = [f"What stands behind {title}?", "Which items count here?", "Where should I start?"]
+    return out
 
 
 def explain(repo: str, title: str, text: str, *, page: str = "", persona: str = "", mode: str = "line",
-            context: str = "", said: str = "", llm: str | None = None) -> dict[str, Any]:
-    """What he says about a box: {"line", "model", "seconds", "cost_usd"}, with "error" and line None when there is none."""
+            context: str = "", said: str = "", questions: bool = False, llm: str | None = None) -> dict[str, Any]:
+    """What he says about a box: {"line", "model", "seconds", "cost_usd"}, with "error" and line None when there is none.
+    With ``questions`` also "questions": up to three questions the reader may ask next."""
     out: dict[str, Any] = {"line": None, "model": "", "seconds": 0.0, "cost_usd": 0.0}
     started = time.monotonic()
     try:
         gateway = build_gateway(llm)
         user = user_message(_repo_name(repo), title, text, page, _personas().get(persona),
                             context=context if mode != "line" else "", said=said if mode == "notice" else "")
-        result = gateway.claude(purpose=PURPOSE, system=system_prompt(mode), user=user,
-                                schema=SCHEMA, fake=lambda: _fake_line(title),
+        result = gateway.claude(purpose=PURPOSE, system=system_prompt(mode, questions), user=user,
+                                schema=SCHEMA, fake=lambda: _fake_line(title, questions),
                                 # thinking counts as output, and the deeper answer reads more before it writes
                                 max_tokens={"line": 1000, "page": 3500}.get(mode, 2500), effort="low")
     except ModelError as err:
@@ -190,6 +230,8 @@ def explain(repo: str, title: str, text: str, *, page: str = "", persona: str = 
     out.update(model=result.model, cost_usd=round(result.cost_usd, 8), seconds=round(time.monotonic() - started, 3))
     if line:
         out["line"] = line
+        if questions:
+            out["questions"] = clean_questions(result.data.get("questions"))
     else:
         out["error"] = "the model gave an empty line"
     return out
@@ -208,6 +250,7 @@ def register(app: typer.Typer) -> None:
         context: str = typer.Option("", help=f"The sources behind the box, at most {MAX_CONTEXT} characters. "
                                              "Read with --mode drop and notice only."),
         said: str = typer.Option("", help="With --mode notice: the sentence he said already, so he does not repeat it."),
+        questions: bool = typer.Option(False, "--questions", help="Also write three questions the reader may ask next."),
         as_json: bool = typer.Option(False, "--json", help="Print one JSON object and nothing else."),
         llm: str | None = typer.Option(None, help="off | fake | live. Default: live when a key is set, else off."),
     ) -> None:
@@ -228,11 +271,13 @@ def register(app: typer.Typer) -> None:
         if persona and persona not in known:
             raise typer.BadParameter(f"unknown persona {persona}, known: {', '.join(known)}", param_hint="--persona")
         out = explain(repo, title, text.strip(), page=" ".join(page.split())[:MAX_PAGE], persona=persona, mode=mode,
-                      context=context.strip(), said=" ".join(said.split())[:MAX_SAID], llm=llm)
+                      context=context.strip(), said=" ".join(said.split())[:MAX_SAID], questions=questions, llm=llm)
         if as_json:
             typer.echo(json.dumps(out, ensure_ascii=False))
         elif out["line"]:
             typer.echo(out["line"])
+            for question in out.get("questions") or []:
+                typer.echo(f"  {question}")
             typer.echo(f"{out['model']}, {out['seconds']:.2f} s, {out['cost_usd']:.6f} USD")
         else:
             typer.echo(f"No line: {out['error']}")

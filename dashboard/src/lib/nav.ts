@@ -1,5 +1,7 @@
 // The one place that defines the navigation of a repo.
-// A link is shown only when the export holds data for its view.
+// A link is shown only when the export holds data for its view, and only to the roles it is for.
+
+import type { Persona } from "./persona";
 
 export interface NavItem {
   id: string;
@@ -11,6 +13,8 @@ export interface NavItem {
   requires: readonly string[] | null;
   /** Label used while the required kinds are missing. Without it the link is hidden. */
   labelWithoutData?: string;
+  /** Roles that get the link. Without it every role does. */
+  personas?: readonly Persona[];
   /** No chip: one asks Checky himself, and his chip "History" opens his desk with the questions (docs/adr/0291, 0320). */
   search?: true;
 }
@@ -32,7 +36,7 @@ export const NAV: readonly NavItem[] = [
   // The questions and their answers are in Checky's desk: the link opens it with the history (docs/adr/0320).
   { id: "ask", icon: "ask", label: "Questions", path: "?desk=history", requires: ["answer", "finding.ranked"], search: true },
   { id: "bonus", icon: "bonus", label: "Before/after March 2025", path: "/bonus", requires: ["cohort.report"] },
-  { id: "team", icon: "team", label: "Team", path: "/team", requires: ["team.harmony"] },
+  { id: "team", icon: "team", label: "Team", path: "/team", requires: ["team.harmony"], personas: ["cto"] },
   { id: "runs", icon: "runs", label: "Runs and cost", path: "/runs", requires: null },
 ];
 
@@ -42,14 +46,25 @@ export interface NavLink {
   icon: NavIconId;
   href: string;
   search: boolean;
+  /** Roles that get the link; null: every role. */
+  personas: readonly Persona[] | null;
 }
 
-/** Links for one repo, filtered by the kinds in its manifest. */
-export function navFor(repo: string, kinds: Record<string, number>): NavLink[] {
+export function shownTo(link: NavLink, persona: Persona): boolean {
+  return link.personas === null || link.personas.includes(persona);
+}
+
+/**
+ * Links for one repo, filtered by the kinds in its manifest and, when a role is given, by the role.
+ * A server component in the layout does not see the search param of the role: it passes none and
+ * filters on the client with shownTo.
+ */
+export function navFor(repo: string, kinds: Record<string, number>, persona?: Persona): NavLink[] {
   const links: NavLink[] = [];
   for (const item of NAV) {
     const href = `/${repo}${item.path}`;
-    const base = { id: item.id, icon: item.icon, href, search: item.search === true };
+    const base = { id: item.id, icon: item.icon, href, search: item.search === true, personas: item.personas ?? null };
+    if (persona && item.personas && !item.personas.includes(persona)) continue;
     if (item.requires === null || item.requires.some((kind) => (kinds[kind] ?? 0) > 0)) {
       links.push({ ...base, label: item.label });
     } else if (item.labelWithoutData) {

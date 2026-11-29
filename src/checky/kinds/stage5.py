@@ -75,7 +75,10 @@ class NewsFacts(Payload):
     carry their own time; the span runs from the date of the earlier commit to the date of the later commit,
     and an event after the later commit counts with the next commit); "days": length of the event span;
     "changes": merged changes in the span, without the change that is the earlier commit}.
-    figures: the fixed key figures, in display order. Each is {"id": rule_breaks | merged_changes |
+    figures: the fixed key figures, in display order. The first one is rule_breaks while a rule break is new,
+    else modules_in_cycle (the modules in a dependency cycle, of all modules, with the count at the earlier
+    snapshot as its hint and one point per snapshot of the last days as its series). Each is {"id":
+    rule_breaks | modules_in_cycle | merged_changes |
     bug_reports | ai_marker_prs | unapproved_merges, "label", "value": number or null when not measured,
     "of": the base of a share or null, "unit": it agrees with "of" when that is set, else with "value" ("1
     issue", "3 issues", "1 of 17 changes"), "usual": {"value", "of", "basis"} or null (null with fewer than
