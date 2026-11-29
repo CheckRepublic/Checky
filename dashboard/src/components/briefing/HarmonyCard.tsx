@@ -1,4 +1,5 @@
 import { AppLink } from "@/components/AppLink";
+import { ModelTag } from "@/components/ModelText";
 import { NoteLink } from "@/components/NoteLink";
 import { RESULT_LINK } from "@/components/ResultCard";
 import { Badge } from "@/components/ui/badge";
@@ -37,7 +38,7 @@ function Theme({ theme }: { theme: HarmonyTheme }) {
 }
 
 /**
- * "How does the team work together?" in one card: the headline and the four themes of the team.harmony note,
+ * "Teamwork" in one card: the headline and the four themes of the team.harmony note,
  * each a reading the thinker drew from several signals by fixed rules. The numbers sit behind the link. The card
  * words the note and computes nothing; a note without themes (an older export) shows the movement count instead.
  * Team-level only. Without the note it renders nothing. The top right corner stays free of links for Checky.
@@ -60,7 +61,7 @@ export async function HarmonyCard({ repo, className }: { repo: string; className
     >
       <header className="flex min-w-0 flex-col gap-1.5 pr-[70px] lg:col-span-4 lg:pr-0">
         <h2 id="harmony-title" className="flex flex-col gap-1">
-          <span className="text-base leading-snug font-semibold">How does the team work together?</span>
+          <span className="text-base leading-snug font-semibold">Teamwork</span>
           {themed && harmony.headline ? <span className="text-[22px] leading-tight font-semibold">{harmony.headline}</span> : null}
         </h2>
         <p className="text-sm text-muted-foreground">{[since, themed ? "" : countSentence(harmony.signals)].filter(Boolean).join(" ")}</p>
@@ -76,9 +77,11 @@ export async function HarmonyCard({ repo, className }: { repo: string; className
             deterministic
           </Badge>
           {harmony.toneModel && toneMeasured(harmony) ? (
-            <Badge variant="dm" title="The tone of each sampled comment is the decision model's reading of it alone, without context. Reactions and emoji are counted.">
-              tone by the decision model
-            </Badge>
+            <ModelTag
+              type="decision_model"
+              note="tone of comments"
+              title="The tone of each sampled comment is the decision model's reading of it alone, without context. Reactions and emoji are counted"
+            />
           ) : null}
         </div>
       </header>

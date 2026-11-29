@@ -69,7 +69,7 @@ export default async function DecisionPage(props: PageProps<"/[repo]/adrs/[id]">
 
       <div className="grid grid-cols-12 items-start gap-5">
         <div className="col-span-12 flex min-w-0 flex-col gap-5 lg:col-span-8">
-          <Panel title="What was decided">
+          <Panel title="Decision">
             <p className="m-0 max-w-[80ch] text-[15px] leading-relaxed [overflow-wrap:anywhere]">{d.decision || "The record states no decision."}</p>
             {broken.length > 0 ? (
               <div className="flex flex-col gap-1 text-[13px]">
@@ -94,10 +94,10 @@ export default async function DecisionPage(props: PageProps<"/[repo]/adrs/[id]">
             </Panel>
           ) : null}
 
-          <Panel title={fromHistory ? "Why and what follows" : "Context and consequences"}>
+          <Panel title={fromHistory ? "Reason and consequences" : "Context and consequences"}>
             <dl className="m-0 flex max-w-[80ch] flex-col gap-4">
               {fromHistory ? (
-                <DecisionField label="Why">{d.reason || <span className="text-muted-foreground">No pull request or issue states a reason. If you know it, add it with your review.</span>}</DecisionField>
+                <DecisionField label="Reason">{d.reason || <span className="text-muted-foreground">No pull request or issue states a reason. If you know it, add it with your review.</span>}</DecisionField>
               ) : null}
               {d.kind ? (
                 <DecisionField label="Kind of decision">
@@ -114,7 +114,7 @@ export default async function DecisionPage(props: PageProps<"/[repo]/adrs/[id]">
             </dl>
             {fromHistory && d.context ? (
               <details className="text-[13px]">
-                <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">What the module graph did at the time</summary>
+                <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">Module graph at the time</summary>
                 <p className="m-0 mt-2 max-w-[80ch] leading-normal text-muted-foreground [overflow-wrap:anywhere]">{d.context}</p>
               </details>
             ) : null}

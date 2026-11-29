@@ -1,4 +1,5 @@
 import { AppLink } from "@/components/AppLink";
+import { ModelTag } from "@/components/ModelText";
 import { LabelChip } from "@/components/ResultCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,8 +27,8 @@ export function RaiseCard({ repo, decision, className }: RaiseCardProps) {
       {draft ? (
         <>
           <p className="text-[17px] leading-snug font-semibold [overflow-wrap:anywhere]">{draft.title}</p>
-          <p className="flex flex-wrap gap-1.5">
-            <Badge variant="llm">Derived by a model from the changes</Badge>
+          <p className="flex flex-wrap items-center gap-1.5">
+            <ModelTag note="draft from the changes" title="Checky wrote this draft with a model, from the changes. No human has confirmed it" />
             <Badge variant="neutral">not confirmed</Badge>
           </p>
           <Button asChild size="lg" className="mt-1 max-sm:w-full">

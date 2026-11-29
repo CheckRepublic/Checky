@@ -2,7 +2,8 @@ import { AppLink } from "@/components/AppLink";
 import { Chip, type ChipTone } from "@/components/Chip";
 import { CodeSpans } from "@/components/CodeSpans";
 import { Fold } from "@/components/Fold";
-import { MODEL_FRAME, ModelTag } from "@/components/ModelText";
+import { Mascot } from "@/components/Mascot";
+import { MODEL_FRAME, ModelTag, modelTitle } from "@/components/ModelText";
 import { NoteLink } from "@/components/NoteLink";
 import { capitalize } from "@/lib/detectors";
 import type { Finding } from "@/lib/findings";
@@ -13,8 +14,8 @@ import { plural, text } from "./words";
 
 const VERDICT: Record<string, { label: string; tone: ChipTone; note?: string }> = {
   confirmed: { label: "Confirmed", tone: "neutral" },
-  disputed: { label: "Disputed", tone: "danger", note: "The model disputes the finding. The rank stays: no model takes part in the order." },
-  needs_context: { label: "Needs context", tone: "warning", note: "The model could not decide from the evidence it was given." },
+  disputed: { label: "Disputed", tone: "danger", note: "Checky disputes the finding. The rank stays: no model takes part in the order." },
+  needs_context: { label: "Needs context", tone: "warning", note: "Checky could not decide from the evidence he was given." },
 };
 
 /** The verdict of a review in words, for example "Needs context". Empty when there is none. */
@@ -78,8 +79,8 @@ function Evidence({ repo, judgment, notes }: { repo: string; judgment: Note; not
 }
 
 /**
- * The rail part "What the model says": the review of the LLM, or why there is none, and the pre-sorting
- * of the decision model. Everything here is written by a model, so it carries the model frame and tag.
+ * The rail part "Checky's review", or "No review" with the reason, and the pre-sorting of the decision
+ * model. Checky says everything here and a model wrote it, so it carries the model frame and Checky's mark.
  */
 export function ModelSays({ repo, finding, notes, refused }: { repo: string; finding: Finding; notes: ReadonlyMap<string, Note>; refused: number }) {
   const { judgment, rejectedJudgment, triage } = finding;
@@ -100,11 +101,13 @@ export function ModelSays({ repo, finding, notes, refused }: { repo: string; fin
       aria-labelledby="interpretation-heading"
       className={cn("flex min-w-0 scroll-mt-24 flex-col gap-4 rounded-r-lg p-5", MODEL_FRAME[llm ? "llm" : "decision_model"])}
     >
-      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+      {/* A review names Checky in its heading, so his face stands in for the mark; without one the mark stays. */}
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5" title={judgment ? modelTitle("llm", text(payload.model) || undefined) : undefined}>
+        {judgment ? <Mascot still size={22} /> : null}
         <h2 id="interpretation-heading" className="text-base font-semibold text-foreground">
-          What the model says
+          {judgment ? "Checky's review" : "No review"}
         </h2>
-        <ModelTag type={llm ? "llm" : "decision_model"} />
+        {judgment ? null : <ModelTag type={llm ? "llm" : "decision_model"} />}
       </div>
 
       {judgment ? (
@@ -130,7 +133,7 @@ export function ModelSays({ repo, finding, notes, refused }: { repo: string; fin
         </>
       ) : rejectedJudgment ? (
         <div className="flex flex-col gap-1.5 text-[13px]">
-          <p className="text-foreground">The model wrote a review, and the write gate refused it. The finding stays with its measurements.</p>
+          <p className="text-foreground">Checky wrote a review, and the write gate refused it. The finding stays with its measurements.</p>
           <NoteLink repo={repo} id={rejectedJudgment.id}>
             Open the refused review
           </NoteLink>
@@ -171,10 +174,10 @@ export function ModelSays({ repo, finding, notes, refused }: { repo: string; fin
 
 /** Why there is no review: nothing analysed, or no model ran, and what the export knows about refused reviews. */
 export function NoReview({ repo, finding, refused }: { repo: string; finding: Finding; refused: number }) {
-  if (finding.notAnalysed) return <>Nothing was analysed here, so there is nothing a model could review.</>;
+  if (finding.notAnalysed) return <>Nothing was analysed here, so there is nothing for Checky to review.</>;
   return (
     <>
-      No language model reviewed this finding. The measurements stand on their own.
+      Checky did not review this finding. The measurements stand on their own.
       {refused > 0 ? (
         <>
           {" "}

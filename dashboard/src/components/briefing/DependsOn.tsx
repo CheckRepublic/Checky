@@ -78,7 +78,7 @@ export async function DependsOn({ repo, facts, module, span = 12 }: DependsOnPro
       )}
 
       <section className="flex flex-col gap-2 border-t border-border pt-3">
-        <h3 className="text-sm font-semibold text-foreground">What changed around you {since}</h3>
+        <h3 className="text-sm font-semibold text-foreground">Changes around you {since}</h3>
         {changes.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {notHeld > 0 ? `None of the changes the export holds is around ${module}.` : `No new or removed dependency around ${module}.`}

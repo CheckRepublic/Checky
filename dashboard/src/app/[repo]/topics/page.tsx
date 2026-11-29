@@ -4,6 +4,7 @@ import { Chip } from "@/components/Chip";
 import { ModuleList } from "@/components/DriftMarks";
 import { EmptyState } from "@/components/EmptyState";
 import { Fold } from "@/components/Fold";
+import { ModelTag } from "@/components/ModelText";
 import { NoteLink } from "@/components/NoteLink";
 import { NoteRef } from "@/components/NoteRef";
 import { PageGrid } from "@/components/PageGrid";
@@ -95,9 +96,7 @@ export default async function TopicsPage(props: PageProps<"/[repo]/topics">) {
                 <div className="flex flex-wrap items-center gap-2">
                   {dimension ? <Chip>{dimension}</Chip> : null}
                   {isModel ? (
-                    <Chip tone="llm" title={`Title and description written by a model${model ? `: ${model}` : ""}, not measured`}>
-                      llm
-                    </Chip>
+                    <ModelTag model={model || undefined} title="Checky wrote the title and description with a model, from measured facts" />
                   ) : null}
                   <span className="ml-auto text-xs text-faint tabular-nums">{formatDate(topic.valid_from)}</span>
                 </div>

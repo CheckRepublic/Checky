@@ -3,7 +3,7 @@ import { findingsHref } from "./links";
 import { isRecord, num, rec, recList, str } from "./payload";
 import type { Note } from "./types";
 
-// The verdict ledger: "Is the project better than before?" answered from one verdict.balance note per
+// The verdict ledger: the project now against before, read from one verdict.balance note per
 // repository. Every number comes from the note; this module only reads and words it. It imports nothing
 // server-only, so the wording can be tested with plain node.
 
@@ -144,16 +144,16 @@ export function ledgerLinks(repo: string, row: LedgerRow, kinds: Record<string, 
 // ---------------------------------------------------------------------------
 
 const ANSWER: Record<BalanceVerdict, string> = {
-  better: "Yes",
-  worse: "No",
+  better: "Better",
+  worse: "Worse",
   mixed: "Mixed",
   unchanged: "Unchanged",
   not_measured: "Not measured",
 };
 
 /**
- * The answer to the question: a loud word and, when some rows were left open, the qualifier that keeps a plain
- * "Yes." or "No." from claiming more than was measured. "Mixed." needs none.
+ * The verdict under the title: a loud word and, when some rows were left open, the qualifier that keeps a plain
+ * "Better." or "Worse." from claiming more than was measured. "Mixed." needs none.
  */
 export function answer(verdict: BalanceVerdict, counts: Record<RowStatus, number>): { word: string; rest: string } {
   const open = counts.not_comparable + counts.not_measured > 0;
@@ -181,10 +181,10 @@ export function columnHead(endpoint: LedgerEnd): string {
   return month(MONTH_SHORT, endpoint.date) || endpoint.label || "?";
 }
 
-/** "Is Artemis better than in February 2025?" */
+/** "Artemis since February 2025": the title, with the verdict word below it as the finding. */
 export function question(name: string, from: LedgerEnd): string {
   const when = month(MONTH_LONG, from.date);
-  return when ? `Is ${name} better than in ${when}?` : `Is ${name} better than at ${from.label || "the start"}?`;
+  return when ? `${name} since ${when}` : `${name} since ${from.label || "the start"}`;
 }
 
 const WORDS = ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];

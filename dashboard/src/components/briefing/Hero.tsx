@@ -28,7 +28,7 @@ interface HeroProps {
 
 /**
  * The mark of the Engineer's module filter, for the hero. The cross clears the filter. The line next to it
- * says what the filter does not touch: the model wrote its text for the repository.
+ * says what the filter does not touch: Checky's text, which a model wrote for the repository.
  */
 export function ModuleChip({ module, clearHref }: { module: string; clearHref: string }) {
   return (
@@ -116,7 +116,10 @@ export function Hero({ repo, facts, briefing, comparisons, hrefFor, firstTile, c
 
           {coverage.length > 0 ? <p className="max-w-[90ch] text-xs text-brand-foreground/70">{coverage.join(" · ")}</p> : null}
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-brand-foreground/70">
-            <Badge variant="llm">Written by a model from measured facts</Badge>
+            <Badge variant="llm" className="gap-1 pl-0.5" title="Checky wrote this with a model, from measured facts">
+              <Mascot still size={18} />
+              Checky wrote this from measured facts
+            </Badge>
             <NoteLink
               repo={repo}
               id={briefing.note.id}

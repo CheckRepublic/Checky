@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 import { MAP_ANCHOR } from "./EngineerMap";
 import { UsesMatrixGrid, type MatrixCell } from "./UsesMatrixGrid";
 
-// "Who uses whom": the references between the largest modules of the newest snapshot as a square matrix.
+// "Dependency matrix": the references between the largest modules of the newest snapshot as a square matrix.
 // A row module uses a column module. The modules are sorted from stable to unstable (module.instability),
 // so a dependency below the diagonal points at more stable code and one above it at less stable code.
 
@@ -27,7 +27,7 @@ import { UsesMatrixGrid, type MatrixCell } from "./UsesMatrixGrid";
 const LARGEST = 14;
 /** Steps of the tint of a cell. */
 const STEPS = 5;
-/** Rows of one group of "What stands out". The rest is one line with a link. */
+/** Rows of one group of "Notable dependencies". The rest is one line with a link. */
 const SHOWN = 5;
 
 /**
@@ -96,7 +96,7 @@ export async function UsesMatrix({ repo, facts, module = "", actions, span = 12 
   ]);
   if (!graph || graph.modules.length === 0) {
     return (
-      <Panel id={MAP_ANCHOR} data-checky-target="map" title="Who uses whom" className="scroll-mt-4" actions={actions} span={span}>
+      <Panel id={MAP_ANCHOR} data-checky-target="map" title="Dependency matrix" className="scroll-mt-4" actions={actions} span={span}>
         <p className="text-sm text-muted-foreground">The export holds no dependency graph of the newest snapshot, so there is no matrix.</p>
       </Panel>
     );
@@ -219,7 +219,7 @@ export async function UsesMatrix({ repo, facts, module = "", actions, span = 12 
       : `The ${largest.length} largest modules by lines of code${added ? ` and ${chosen}` : ""}`;
 
   return (
-    <Panel id={MAP_ANCHOR} data-checky-target="map" title="Who uses whom" description="Row uses column" className="scroll-mt-4" actions={actions} span={span}>
+    <Panel id={MAP_ANCHOR} data-checky-target="map" title="Dependency matrix" description="Row uses column" className="scroll-mt-4" actions={actions} span={span}>
       <div className="grid gap-x-8 gap-y-5 xl:grid-cols-[minmax(0,1fr)_minmax(240px,300px)]">
         <div className="flex min-w-0 flex-col gap-3" data-checky-data={data}>
           <p className="text-[13px] text-muted-foreground">
@@ -228,7 +228,7 @@ export async function UsesMatrix({ repo, facts, module = "", actions, span = 12 
 
           <UsesMatrixGrid names={names} cells={cells} chosen={chosen} />
 
-          <ul className="flex list-none flex-wrap items-center gap-x-5 gap-y-2 p-0 text-xs text-muted-foreground" aria-label="How to read the matrix">
+          <ul className="flex list-none flex-wrap items-center gap-x-5 gap-y-2 p-0 text-xs text-muted-foreground" aria-label="Legend">
             <li className="flex items-center gap-1.5">
               fewer
               <span className="flex gap-px" aria-hidden="true">
@@ -253,8 +253,8 @@ export async function UsesMatrix({ repo, facts, module = "", actions, span = 12 
           </p>
         </div>
 
-        <section aria-label="What stands out" className="flex min-w-0 flex-col gap-3 text-[13px] max-xl:border-t max-xl:border-border max-xl:pt-4 xl:border-l xl:border-border xl:pl-6">
-          <h3 className="text-base leading-snug font-semibold">What stands out</h3>
+        <section aria-label="Notable dependencies" className="flex min-w-0 flex-col gap-3 text-[13px] max-xl:border-t max-xl:border-border max-xl:pt-4 xl:border-l xl:border-border xl:pl-6">
+          <h3 className="text-base leading-snug font-semibold">Notable dependencies</h3>
 
           <Group mark={MARK_NEW} title={`New ${since}`}>
             {freshShown.length > 0 ? (

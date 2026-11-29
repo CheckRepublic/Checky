@@ -1,4 +1,5 @@
 import { AppLink } from "@/components/AppLink";
+import { ModelTag } from "@/components/ModelText";
 import { NoteLink } from "@/components/NoteLink";
 import { LabelChip, RESULT_LINK } from "@/components/ResultCard";
 import { Badge } from "@/components/ui/badge";
@@ -103,7 +104,7 @@ export function NewsTile({ repo, tile, lead, index, pair, known, inModule, class
         </ul>
       ) : null}
 
-      {/* The rows above are the model's text for the repository. These are the measured entries of the module. */}
+      {/* The rows above are Checky's text for the repository, written by a model. These are the measured entries of the module. */}
       {inModule && inModule.entries.length > 0 ? (
         <div data-briefing-module={inModule.module} className="mt-3 flex min-w-0 flex-col gap-1.5 rounded-md bg-muted px-3 py-2.5">
           <h3 className="text-xs font-semibold text-muted-foreground">
@@ -147,14 +148,12 @@ export function NewsTile({ repo, tile, lead, index, pair, known, inModule, class
               measured
             </Badge>
           ) : (
-            <Badge variant="llm" title="A model chose and wrote this tile. The numbers are measured.">
-              written by a model
-            </Badge>
+            <ModelTag title="Checky chose and wrote this tile with a model. The numbers are measured" />
           )}
         </div>
         {tile.why ? (
           <p className="border-t border-dashed border-border pt-2.5 text-xs text-faint">
-            <span className="font-semibold text-muted-foreground">Why it is here:</span> {tile.why}
+            <span className="font-semibold text-muted-foreground">Reason:</span> {tile.why}
           </p>
         ) : null}
       </footer>

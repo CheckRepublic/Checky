@@ -45,10 +45,10 @@ interface EngineerMapProps extends ModulePickerProps {
  */
 export function EngineerMap({ repo, modules, module, marked, actions }: EngineerMapProps) {
   const description = module
-    ? `How the modules connect, ${module} marked`
+    ? `Module dependencies, ${module} marked`
     : marked.length > 0
-      ? "How the modules connect, the modules of the first tile marked"
-      : "How the modules connect";
+      ? "Module dependencies, the modules of the first tile marked"
+      : "Module dependencies";
   return (
     <Panel
       id={MAP_ANCHOR}

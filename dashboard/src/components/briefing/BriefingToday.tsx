@@ -42,7 +42,7 @@ interface BriefingTodayProps {
   trend?: string;
   /** Search param "module": the module the Engineer cut the page to. */
   module?: string;
-  /** Search param "view": "matrix" shows the matrix "Who uses whom" in the place of the module map. */
+  /** Search param "view": "matrix" shows the "Dependency matrix" in the place of the module map. */
   view?: string;
 }
 
@@ -94,7 +94,7 @@ export async function BriefingToday({ repo, role, today, trend, module, view }: 
       showLabel={false}
       options={[
         { label: "Map", href: address({ view: undefined }), active: !matrix, title: "The modules as a graph" },
-        { label: "Matrix", href: address({ view: "matrix" }), active: matrix, title: "Who uses whom, as a table of the largest modules" },
+        { label: "Matrix", href: address({ view: "matrix" }), active: matrix, title: "Dependencies between the largest modules, as a table" },
       ]}
     />
   );

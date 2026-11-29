@@ -5,7 +5,8 @@ import { Slot } from "radix-ui"
 
 /*
   Tone variants carry the app's colour meanings: det, llm and dm say who wrote
-  a note (dm is dashed so it reads apart even without colour), success, warning
+  a note (det: measured; llm: Checky, a model wrote it; dm: Checky's verdict from
+  the decision model, dashed so it reads apart even without colour), success, warning
   and danger say how urgent something is, counter is the red Check24 count dot.
 */
 const badgeVariants = cva(

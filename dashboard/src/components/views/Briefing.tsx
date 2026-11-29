@@ -6,6 +6,7 @@ import { DataTable, type Column } from "@/components/DataTable";
 import { EmptyState } from "@/components/EmptyState";
 import { InfoTip } from "@/components/InfoTip";
 import { MascotCallout } from "@/components/MascotCallout";
+import { ModelTag } from "@/components/ModelText";
 import { NoteLink } from "@/components/NoteLink";
 import { PageGrid } from "@/components/PageGrid";
 import { PageHeader } from "@/components/PageHeader";
@@ -13,7 +14,6 @@ import { Panel } from "@/components/Panel";
 import { PayloadView } from "@/components/PayloadView";
 import { RESULT_LINK, ResultAction } from "@/components/ResultCard";
 import { RankNumeral, ScoreBadge } from "@/components/ScoreBadge";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -141,7 +141,7 @@ function FixFirstCard({
           <div className="grid gap-6 border-t border-border px-5 py-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
             <div className="flex min-w-0 flex-col gap-6">
               <section className="flex min-w-0 flex-col gap-2">
-                <h4 className="text-[13px] font-semibold">Why it ranks here</h4>
+                <h4 className="text-[13px] font-semibold">Rank factors</h4>
                 <ScoreFactors factors={finding.factors} missing={finding.missing} score={finding.score} layout="rows" />
               </section>
               <section className="flex min-w-0 flex-col gap-2">
@@ -155,7 +155,7 @@ function FixFirstCard({
               </section>
             </div>
             <section className="flex min-w-0 flex-col gap-2">
-              <h4 className="text-[13px] font-semibold">What the model says</h4>
+              <h4 className="text-[13px] font-semibold">Checky&apos;s review</h4>
               <JudgmentView repo={repo} finding={finding} notes={notes} />
             </section>
           </div>
@@ -646,11 +646,7 @@ export async function Briefing({ repo, persona, note, module }: BriefingProps) {
       <PageHeader
         title={text(payload.headline) || note.summary}
         meta={
-          isLlm ? (
-            <Badge variant="llm" title="The headline was written by an LLM">
-              LLM
-            </Badge>
-          ) : undefined
+          isLlm ? <ModelTag model={text(payload.model) || undefined} title="Checky wrote this headline with a model, from measured facts" /> : undefined
         }
         actions={
           pointed && first ? (
@@ -712,7 +708,7 @@ export async function Briefing({ repo, persona, note, module }: BriefingProps) {
           <Panel
             title="Module map"
             description={
-              chosen ? `How the modules connect, ${chosen} marked` : highlight.length > 0 ? "How the modules connect, the modules of the first findings marked" : "How the modules connect"
+              chosen ? `Module dependencies, ${chosen} marked` : highlight.length > 0 ? "Module dependencies, the modules of the first findings marked" : "Module dependencies"
             }
           >
             <ModuleMap repo={repo} snapshot={label} highlight={chosen ? [chosen] : highlight} hideTable />

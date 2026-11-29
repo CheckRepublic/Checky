@@ -34,7 +34,7 @@ import { formatMinutes, formatQuarter } from "@/lib/reviewDepth";
 
 export const metadata: Metadata = { title: "Team" };
 
-const TITLE = "How the team works together";
+const TITLE = "Teamwork";
 
 // Grid lines of a small share fall between whole percents (2.5%), which the rounded value format would misstate.
 const percentTick = (value: number) => `${Number((value * 100).toFixed(1)).toLocaleString("en-US")}%`;
@@ -239,7 +239,7 @@ export default async function TeamPage(props: PageProps<"/[repo]/team">) {
         </>
       )}
 
-      <Panel title="What these signals can and cannot say" description={coverage || "team-level aggregates only"} id="caveats">
+      <Panel title="Limits of these signals" description={coverage || "team-level aggregates only"} id="caveats">
         <div className="flex flex-col gap-2 pb-4 text-sm">
           {harmony.caveats.length > 0 ? (
             <ul className="m-0 flex list-disc flex-col gap-1 pl-5">

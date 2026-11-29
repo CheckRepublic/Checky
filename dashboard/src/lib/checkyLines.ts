@@ -100,11 +100,11 @@ export const NOTICE_LEADS: Record<"worse" | "alert" | "new" | "warning", string>
 
 /** The marks under a reply. They say how Checky knows what he says. */
 export const MARK_BOARD = "from the board, no model";
-export const MARK_MODEL = "a model chose the blocks, facts from the board";
-/** Under a line a model wrote about a box (docs/adr/0305), the words of the dashboard for model text (0109). */
-export const MARK_WRITTEN = "written by a model";
+export const MARK_MODEL = "blocks chosen with a model, facts from the board";
+/** Under a line a model wrote about a box (docs/adr/0305). Checky says it, so he wrote it with a model (0109). */
+export const MARK_WRITTEN = "written with a model";
 /** A quick answer (docs/adr/0310): a model wrote it from the page and the export, without the board. */
-export const MARK_QUICK = "quick answer from this page, a model wrote it";
+export const MARK_QUICK = "quick answer from this page, written with a model";
 
 /** The chip under a quick answer: the same question once more, the full way. */
 export const TRY_FULL = "Try the full answer";

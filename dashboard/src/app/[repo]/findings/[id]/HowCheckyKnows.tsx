@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { AppLink } from "@/components/AppLink";
 import { DataTable, type Column } from "@/components/DataTable";
 import { Fold } from "@/components/Fold";
+import { ModelTag } from "@/components/ModelText";
 import { NoteLink } from "@/components/NoteLink";
 import { PayloadView } from "@/components/PayloadView";
 import { TraceChain } from "@/components/TraceChain";
@@ -78,10 +79,10 @@ function ladder(repo: string, finding: Finding, anchor: Note, sources: Chain, de
     const verdict = finding.judgment ? verdictLabel(text(finding.judgment.payload.verdict)) : "";
     rungs.push({
       key: "review",
-      title: finding.judgment ? `Model review${verdict ? `: ${verdict.toLowerCase()}` : ""}` : "Model review, refused",
+      title: finding.judgment ? `Review${verdict ? `: ${verdict.toLowerCase()}` : ""}` : "Review, refused",
       line: (
         <a href="#interpretation" className="no-underline hover:underline">
-          {finding.judgment ? "What the model says" : "Why there is no review"}
+          {finding.judgment ? "Checky's review" : "No review"}
         </a>
       ),
       author: "llm",
@@ -102,7 +103,7 @@ function ladder(repo: string, finding: Finding, anchor: Note, sources: Chain, de
     const candidate = measured.find((group) => group.kind === "finding.candidate");
     const values = measured.find((group) => group.kind === "metric.value");
     const parts = [
-      candidate ? `What the ${detectorNoun(finding.detector, 1)} check found` : null,
+      candidate ? `The ${detectorNoun(finding.detector, 1)} check result` : null,
       values ? `${plural(values.notes.length, "measured value", "measured values")} it rests on` : null,
       ...measured.filter((group) => group !== candidate && group !== values).map((group) => plural(group.notes.length, kindName(group.kind, 1), kindName(group.kind, 2))),
     ].filter((part): part is string => part !== null);
@@ -127,7 +128,7 @@ function Ladder({ rungs }: { rungs: Rung[] }) {
     // The rail runs behind the dots. The last dot is filled, where the trace reaches the source.
     <ol className="relative m-0 flex list-none flex-col gap-1 p-0 before:absolute before:top-4 before:bottom-4 before:left-[11px] before:w-0.5 before:bg-border">
       {rungs.map((rung, index) => {
-        const model = rung.author === "llm" || rung.author === "decision_model";
+        const model = rung.author === "llm" || rung.author === "decision_model" ? rung.author : null;
         return (
           <li key={rung.key} className="relative grid grid-cols-[24px_minmax(0,1fr)] gap-3.5">
             <span
@@ -148,7 +149,7 @@ function Ladder({ rungs }: { rungs: Rung[] }) {
               <span className="flex flex-wrap items-center gap-2 font-semibold text-foreground">
                 {rung.title}
                 {rung.here ? <span className="text-xs font-normal text-muted-foreground">this page</span> : null}
-                {model ? <span className="text-xs font-normal text-muted-foreground">written by a model</span> : null}
+                {model ? <ModelTag type={model} /> : null}
               </span>
               <span className="text-[13px] leading-snug text-muted-foreground">{rung.line}</span>
             </div>
@@ -317,7 +318,7 @@ export function HowCheckyKnows({ repo, finding, anchor, sources, dependents, typ
 
         {Object.keys(details).length > 0 ? (
           <div className="flex flex-col gap-2">
-            <h3 className="text-sm font-semibold text-foreground">What the detector also recorded</h3>
+            <h3 className="text-sm font-semibold text-foreground">Other detector values</h3>
             <PayloadView repo={repo} value={details} notes={index} />
           </div>
         ) : null}
