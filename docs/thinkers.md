@@ -94,7 +94,7 @@ that ends at the newest snapshot, with the chart data of the page "Insights" tha
 the export. The export holds a change only when another note points to it, so merges are counted here, where
 `ctx.inputs("change")` gives all of them. Its window is the one of `news.facts`, and a test holds the two
 counts of merged changes against each other. The field `by_module` lists for every module its newest 30
-merged changes of the window, for the panel of the module a reader chose on the page (`docs/adr/0333`). The field `widest` has the six merged changes of the window that
+merged changes of the window, for the panel of the module a reader chose on the page (`docs/adr/0334`). The field `widest` has the six merged changes of the window that
 reach the most modules of the newest snapshot. A merge changed a module when the change names it. A module
 imports a changed file when one of its production files imports a file the merge changed, by the file edges
 of the dependency graph of the newest snapshot. Each row carries the warning signs the briefing measures

@@ -11,7 +11,7 @@ import { changeName, changesOf, type ByModule, type ModuleChange } from "@/lib/i
 import { moduleHref } from "@/lib/links";
 import { shortDay, type Candidate, type Facts } from "@/lib/today";
 
-// The module a reader chose on the map "Changes by module" (docs/adr/0333): its numbers, the topics of the
+// The module a reader chose on the map "Changes by module" (docs/adr/0334): its numbers, the topics of the
 // briefing that name it, and its merged changes of the comparison. The list of changes is the field
 // "by_module" of the insights.facts note (src/checky/kinds/stage5.py): the export holds a part of the changes
 // only, so the page cannot list them itself.

@@ -7,7 +7,7 @@ import { sinceWord } from "@/components/briefing/BriefingToday";
 import { CheckyExplains } from "@/components/briefing/CheckyExplains";
 import { LookFirstFacts, TopicExhibit } from "@/components/briefing/TopicExhibit";
 import { topicHref } from "@/components/briefing/TopicRows";
-import { formatCount, forRole, typeName, usualText } from "@/components/briefing/words";
+import { formatCount, forRole, standingFor, typeName, usualText } from "@/components/briefing/words";
 import { decisionHref } from "@/components/DecisionRow";
 import { noteHref, NoteLink } from "@/components/NoteLink";
 import { PageGrid } from "@/components/PageGrid";
@@ -258,7 +258,7 @@ export default async function BriefingTopicPage(props: PageProps<"/[repo]/briefi
     );
   }
 
-  const topics = topicsOf(forRole(facts.candidates, role), (briefing?.tiles ?? []).filter((tile) => tile.type).slice(0, 3), facts.candidates);
+  const topics = topicsOf(forRole(facts.candidates, role), (briefing?.tiles ?? []).filter((tile) => tile.type).slice(0, 3), facts.candidates, standingFor(role));
   const candidate = facts.candidates.find((entry) => topicKey(entry) === key);
   const topic: Topic | undefined = [...topics.wrong, ...topics.watch, ...topics.happened].find((entry) => entry.key === key) ?? (candidate ? measuredTopic(candidate) : undefined);
   if (!topic) notFound();

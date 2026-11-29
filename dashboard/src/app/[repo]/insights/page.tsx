@@ -24,7 +24,7 @@ export const metadata: Metadata = { title: "Insights" };
  * there: the module map on Map, the structure over time on Drift, the team on Team.
  *
  * A tile of the map "Changes by module" filters the page to its module (search param "module",
- * docs/adr/0333): the map stands first, the panel of the module under it, and the charts below show the
+ * docs/adr/0334): the map stands first, the panel of the module under it, and the charts below show the
  * module in their data.
  */
 export default async function InsightsPage(props: PageProps<"/[repo]/insights">) {

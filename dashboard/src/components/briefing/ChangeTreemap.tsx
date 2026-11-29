@@ -223,7 +223,7 @@ interface ChangeTreemapProps {
 /**
  * "Changes by module": every module as a tile. The size is its lines of code, the tint is the number
  * of merged changes of the chosen comparison that touched it, and a red frame marks a module that a new
- * rule break or a change of structure names. A tile filters the page to its module (docs/adr/0333), and the
+ * rule break or a change of structure names. A tile filters the page to its module (docs/adr/0334), and the
  * tile of the chosen module clears the filter. The tile of the smaller modules lists them, each to choose.
  */
 export function ChangeTreemap({ facts, selected = "", hrefFor, className }: ChangeTreemapProps) {

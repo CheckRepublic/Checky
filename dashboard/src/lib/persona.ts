@@ -1,5 +1,6 @@
 // The persona is a reading role: a set of questions, not a set of permissions (docs/roles.md).
-// It lives in the search param "persona". The questions are the ones of config/personas.yaml.
+// It lives in the search param "persona". The questions are the ones of config/personas.yaml, which also holds
+// the rest of the profile of a role. The role menu shows the names only (docs/adr/0333).
 
 export const PERSONAS = [
   {
@@ -10,7 +11,7 @@ export const PERSONAS = [
   {
     id: "engineer",
     label: "Engineer",
-    question: "What changed in my area? Who uses my module in a new way? Where does the code deviate from the rules and decisions? How does the system hang together?",
+    question: "What changed in the code I work in? Which change do I read before I touch that code? Who uses my module in a new way? Where does the code break a rule or a decision?",
   },
 ] as const;
 

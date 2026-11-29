@@ -431,7 +431,8 @@ def test_a_large_change_is_named_with_its_size_and_the_hotspot_files_it_touched(
     hot = Snapshots(findings={"head": [("hotspot", "OrderService", HOT, 1)]})
     p = facts(shop_config, board, Repo(changes=[*small, large]), hot)
     candidate, = candidates(p, "large-change")
-    assert (candidate["tier"], candidate["unusual"], candidate["roles"]) == (2, True, ["cto", "engineer"])
+    # one change is the unit of the Engineer: the CTO meets it through the merges without an approval (docs/adr/0333)
+    assert (candidate["tier"], candidate["unusual"], candidate["roles"]) == (2, True, ["engineer"])
     # the 99th percentile of 30 changes with 3 files and one with 400 lies between them
     assert candidate["title"] == ("1 merged change touched 281 file paths or more; 99 of 100 changes of the last 90 "
                                   "days touched fewer")

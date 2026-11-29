@@ -14,7 +14,7 @@ import { BriefingMotion } from "./Motion";
 import { DecidedRow, decidedSince, LookFirstPanel, TopicGroup, TopicRow } from "./TopicRows";
 import { UsualStrip } from "./UsualStrip";
 import { VerdictLedger } from "./VerdictLedger";
-import { forRole } from "./words";
+import { forRole, standingFor } from "./words";
 
 const MAX_TILES = 3;
 
@@ -53,7 +53,7 @@ export async function BriefingToday({ repo, role, today, module }: BriefingToday
   const shown = chosen ? cutToModule(withAllStructure(mine, drift, facts.note.frame), briefing.tiles, chosen) : { candidates: mine, tiles: briefing.tiles };
 
   const tiles = shown.tiles.filter((tile) => tile.type).slice(0, MAX_TILES);
-  const topics = topicsOf(shown.candidates, tiles, chosen ? shown.candidates : facts.candidates);
+  const topics = topicsOf(shown.candidates, tiles, chosen ? shown.candidates : facts.candidates, standingFor(role));
   const rows = [...topics.wrong, ...topics.watch, ...topics.happened];
   // The change to look at first and the decisions are about the whole repository.
   const look = chosen ? null : lookFirst(facts);
