@@ -118,3 +118,42 @@ repairs it. Compare with the old code at the same places.
 - If this is not met, the result is written down with its numbers and the step that failed is not merged. A
   result that says "not better" is a valid end of this plan.
 - The numbers of both sides go into the decision record of this change.
+
+## How to run the comparison
+Both scripts take `--tree`, the checkout whose `src/` and `tests/` they use, so the same script runs the old and
+the new code. The old code is commit `b882b0e`, the last one before step 1. All of it runs on the example
+repository with the fake models, without network. One pass takes about two minutes per side.
+
+```sh
+OLD=$(mktemp -d) && git archive b882b0e | tar -x -C "$OLD"    # the old code, beside this checkout
+OUT=$(mktemp -d)
+
+# a. the same result: seven scenarios per side, then the differences. Code 1 when a scenario differs.
+uv run python scripts/board_scenarios.py --tree "$OLD" --out "$OUT/old"
+uv run python scripts/board_scenarios.py --tree .      --out "$OUT/new"
+uv run python scripts/board_scenarios.py --compare "$OUT/old" "$OUT/new"
+
+# b. the measures: build the large board on each side, then read it
+uv run python scripts/board_scenarios.py --tree "$OLD" --scale --board-out "$OUT/old-scale/board.sqlite" --out "$OUT/old-scale.json"
+uv run python scripts/board_scenarios.py --tree .      --scale --board-out "$OUT/new-scale/board.sqlite" --out "$OUT/new-scale.json"
+uv run python scripts/board_measure.py --tree "$OLD" --board "$OUT/old-scale/board.sqlite" > "$OUT/old-measure.json"
+uv run python scripts/board_measure.py --tree .      --board "$OUT/new-scale/board.sqlite" > "$OUT/new-measure.json"
+
+# c. a process that stops
+uv run python scripts/board_scenarios.py --tree "$OLD" --stop --out "$OUT/old-stop.json"
+uv run python scripts/board_scenarios.py --tree .      --stop --out "$OUT/new-stop.json"
+```
+
+What to read:
+- (a) prints `equal` or the paths that differ per scenario. Expected: only the order of the run list in
+  `input_returns` and `retire`. `--only first_run,retry` runs a part.
+- (b) `*-scale.json` has the time of the first run, the head moves and the questions. `*-measure.json` has the
+  rows per table, the size of the file, the time of each read and the counts from the source. The times depend on
+  the machine: run both sides one after the other on the same machine.
+- (c) has per stop point what the board check says after the stop and after the next run, and whether the content
+  equals a run that was not stopped.
+- `docs/plans/board-baseline.json` holds the numbers of the old code as recorded on 2026-11-29, for a machine
+  that has no copy of the old code at hand.
+
+For a real board, run `scripts/board_measure.py --board <file>` on a board of each layout, with `--tree` set to
+the code that wrote it. A board of the old layout is refused by the new code and the other way round.
