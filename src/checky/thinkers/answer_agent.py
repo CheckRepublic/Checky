@@ -55,6 +55,7 @@ from checky.views import (
     named_graph_frames,
     named_notes,
     queryable_kinds_text,
+    rows_of,
     validate_view,
 )
 
@@ -171,6 +172,18 @@ Stack and Tabs, at most three levels deep.
   generic components for everything else.
 - Put one MascotCallout on the single most important note of the view.
 - For a question about how the system hangs together, start with the ModuleMap.
+- A candidate may carry "data": what its payload holds. "values" are its single values by field name (a dot
+  goes into an object). "lists" are the lists inside it: how many entries, and the fields of an entry with the
+  texts they take or one example number. To show a list, give a Table or a Chart the prop "rows" with the name
+  of the list (for example "signals" or "mix.rows") and name fields of an entry in columns, x, y and color
+  ("label", "latest.value"). Pick the few fields a reader needs, in a good order, names first.
+- A column, x, y or color is always one value. Never name a field that holds a list or an object there.
+- Give every Table, Chart and Cards a "title": a few plain words that say what it shows, without a number.
+- A value over time (months, quarters) is a line Chart over that list. A ranking is a bar Chart. Many entries
+  with several values are a Table. A handful of things that each have a name and one statement or one number
+  (themes, areas, totals) are Cards. Cards also take "rows".
+- For "why", "explain" or "what does this mean": start with a Text in plain words that answers, list the
+  notes it rests on, then show the data behind it. Never show the same data twice.
 - When the candidates do not answer the question, say so in one Text block. Do not fill the view
   with notes that are beside the point.
 """
@@ -178,7 +191,7 @@ Stack and Tabs, at most three levels deep.
 
 class AnswerAgent(Thinker):
     id = "answer.agent"
-    version = "1.3.12"  # raised with every change of the text rules, so kept answers are checked again
+    version = "1.4.0"  # raised with every change of the text rules, so kept answers are checked again
     type = "llm"
     level = 4
     stage = 4
@@ -503,9 +516,84 @@ def _candidates(ctx: RunContext, text: str, asked: dict[str, Any], intent: str) 
     return found + [n for n in seeds if n.id not in known]
 
 
+DATA_CHARS = 7000  # of one candidate, the most its data may take in the prompt
+DATA_TOTAL = 60000  # of all candidates together
+
+
+def _short(value: Any, length: int = 80) -> Any:
+    return value if not isinstance(value, str) or len(value) <= length else value[: length - 3] + "..."
+
+
+def _flat_row(row: dict[str, Any], prefix: str = "") -> dict[str, Any]:
+    """The single values of an entry by dotted name. A list inside an entry is left out."""
+    out: dict[str, Any] = {}
+    for key, value in row.items():
+        if isinstance(value, dict):
+            out.update(_flat_row(value, f"{prefix}{key}."))
+        elif not isinstance(value, list):
+            out[f"{prefix}{key}"] = value
+    return out
+
+
+def _list_outline(rows: list[dict[str, Any]], texts: int) -> dict[str, Any]:
+    seen: dict[str, list[Any]] = {}
+    for row in rows[:300]:
+        for key, value in _flat_row(row).items():
+            values = seen.setdefault(key, [])
+            if value not in values and len(values) <= texts:
+                values.append(value)
+    fields: dict[str, Any] = {}
+    for key, values in seen.items():
+        if values and all(isinstance(v, str) for v in values):
+            fields[key] = [_short(v, 60) for v in values[:texts]] + (["..."] if len(values) > texts else [])
+        else:
+            fields[key] = values[0] if values else None
+    return {"entries": len(rows), "fields": fields}
+
+
+def _collect(value: dict[str, Any], prefix: str, values: dict[str, Any], lists: dict[str, Any], texts: int) -> None:
+    for key, inner in value.items():
+        path = f"{prefix}{key}"
+        if isinstance(inner, list):
+            if any(isinstance(v, dict) for v in inner):
+                lists[path] = _list_outline([v for v in inner if isinstance(v, dict)], texts)
+            else:
+                values[path] = [_short(v) for v in inner[:4]] + ([f"... {len(inner)} in all"] if len(inner) > 4 else [])
+        elif isinstance(inner, dict):
+            plain = all(not isinstance(v, dict | list) for v in inner.values())
+            if inner and all(isinstance(v, dict) for v in inner.values()) or (plain and len(inner) > 8):
+                lists[path] = _list_outline(rows_of({"x": inner}, "x"), texts)
+            else:
+                _collect(inner, f"{path}.", values, lists, texts)
+        else:
+            values[path] = _short(inner)
+
+
+def _data(note: Note) -> dict[str, Any] | None:
+    """What the payload of a candidate holds, short enough for the prompt: the model sees what it can show."""
+    for texts in (14, 6, 3):
+        values: dict[str, Any] = {}
+        lists: dict[str, Any] = {}
+        _collect(note.payload, "", values, lists, texts)
+        out = {k: v for k, v in (("values", values), ("lists", lists)) if v}
+        if len(json.dumps(out, ensure_ascii=False)) <= DATA_CHARS:
+            return out or None
+    return {"lists": {k: {"entries": v["entries"], "fields": sorted(v["fields"])[:40]} for k, v in lists.items()}} if lists else None
+
+
 def _user_message(ctx: RunContext, text: str, persona: str, asked: dict[str, Any], intent: str,
                   candidates: list[Note]) -> str:
     labels = {f.key: f.label for f in ctx.frames}
+    data: dict[str, Any] = {}
+    left = DATA_TOTAL
+    # the notes that hold lists first: they are the ones a view cannot show without seeing inside
+    for note in sorted(candidates, key=lambda n: not any(isinstance(v, list | dict) for v in n.payload.values())):
+        if note.kind == "code.span" or left <= 0:
+            continue
+        found = _data(note)
+        if found:
+            data[note.id] = found
+            left -= len(json.dumps(found, ensure_ascii=False))
     return json.dumps({
         "question": text,
         "persona": persona,
@@ -518,7 +606,8 @@ def _user_message(ctx: RunContext, text: str, persona: str, asked: dict[str, Any
         "graph_snapshots": [f.label for f in ctx.frames if f.type == "snapshot" and f.key_frame],
         "graph_pairs": [f.label for f in ctx.frames if f.type == "pair" and f.key_frame],
         "candidates": [{"id": c.id, "kind": c.kind, "level": c.level, "frame": labels.get(c.frame, c.frame),
-                        "summary": c.summary, "subject": [f"{s['type']}:{s['ref']}" for s in c.subject]}
+                        "summary": c.summary, "subject": [f"{s['type']}:{s['ref']}" for s in c.subject],
+                        **({"data": data[c.id]} if c.id in data else {})}
                        for c in candidates],
     }, ensure_ascii=False, indent=1) + _page_section(asked)
 

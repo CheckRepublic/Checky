@@ -51,8 +51,9 @@ Generic components take a query and a mapping of fields.
 
 | Component | Props | Shows |
 |---|---|---|
-| `Table` | `query`. `columns`: fields, at least one | One row per note. |
-| `Chart` | `query`. `mark`: `"line"` or `"bar"`. `x`, `y`: field. `color`?: field | One mark per note. `color` splits the notes into series. |
+| `Table` | `query`. `columns`: fields, at least one. `rows`?: a list. `title`?: text | One row per note, or with `rows` one row per entry of that list. |
+| `Chart` | `query`. `mark`: `"line"` or `"bar"`. `x`, `y`: field. `color`?: field. `rows`?: a list. `title`?: text | One mark per note, or with `rows` one per entry. `color` splits them into series. |
+| `Cards` | `query`. `label`: field. `value`?, `text`?: field. `rows`?: a list. `title`?: text | One tile per note or per entry, at most eight: a name, a large value and a sentence. |
 | `Graph` | `query` | The notes as nodes. The edges are the relations in `relations.json` whose two ends are both among these notes. |
 | `Timeline` | `query`. `at`: field that holds a time | The notes on a time axis. |
 | `Text` | `text`. `notes`?: note ids | A short text. See "Text" below. |
@@ -118,6 +119,26 @@ Other keys are refused.
 
 A component that shows a field whose value is a list joins the elements with `, ` in a `Table`.
 `Chart` and `Timeline` take the first element.
+
+### Rows from a list
+
+Many notes hold their data as a list inside one payload, for example the `signals` of `team.harmony` or
+`mix.rows` of `work.facts` (docs/adr/0345). `rows` names such a list by its payload path. The block then
+draws one row per entry, over all notes of the query, and `columns`, `x`, `y`, `color`, `label`, `value` and
+`text` name fields of an entry, dotted for nested values (`latest.value`). An entry that is a plain value is
+the row `{ "value": v }`. `rows` may also name an object: one row per key, `{ "key": k, ...fields }` when
+the value is an object and `{ "key": k, "value": v }` otherwise.
+
+A column, an axis or a colour is one value. The check refuses a field that holds a list of entries or an
+object and names the fields of an entry in the error. A view written before this rule still draws: such a
+cell says how many entries it holds and never prints JSON.
+
+A number reads as the reader expects it: a field whose name has `share` or `ratio` and a value from 0 to 1
+is a percentage, one with `minutes` a time. The `unit` or `id` of the same entry says so too for the fields
+`value`, `latest` and `baseline`.
+
+`title` is the heading of a block, checked like a tab title. Without it the block shows the name of the list
+or of the component.
 
 ## What the check refuses
 

@@ -11,6 +11,7 @@ import type { Note } from "@/lib/types";
 import { parseQuery, type ViewQuery } from "@/lib/viewQuery";
 
 import { CalloutBlock, CodeSpanBlock, Stack } from "./blocks";
+import { Cards } from "./Cards";
 import { Chart } from "./Chart";
 import { BlockError, type BlockRenderer, type ViewContext } from "./context";
 import { Graph } from "./Graph";
@@ -102,7 +103,7 @@ export const REGISTRY: Record<string, BlockRenderer> = {
   Table: (block, ctx) => {
     const columns = strList(block.columns);
     need(columns.length > 0, 'It needs field names in "columns".');
-    return Table({ repo: ctx.repo, query: queryOf(block), columns, thinkerTypes: ctx.thinkerTypes });
+    return Table({ repo: ctx.repo, query: queryOf(block), columns, thinkerTypes: ctx.thinkerTypes, rows: optional(block.rows), title: optional(block.title) });
   },
   Chart: (block, ctx) => {
     const mark = str(block.mark);
@@ -110,7 +111,15 @@ export const REGISTRY: Record<string, BlockRenderer> = {
     const x = str(block.x);
     const y = str(block.y);
     need(x && y, 'It needs field names in "x" and "y".');
-    return Chart({ repo: ctx.repo, query: queryOf(block), mark, x, y, color: optional(block.color) });
+    return Chart({ repo: ctx.repo, query: queryOf(block), mark, x, y, color: optional(block.color), rows: optional(block.rows), title: optional(block.title) });
+  },
+  Cards: (block, ctx) => {
+    const label = str(block.label);
+    need(label, 'It needs a field name in "label".');
+    return Cards({
+      repo: ctx.repo, query: queryOf(block), label, value: optional(block.value), text: optional(block.text),
+      rows: optional(block.rows), title: optional(block.title),
+    });
   },
   Graph: (block, ctx) => Graph({ repo: ctx.repo, query: queryOf(block), thinkerTypes: ctx.thinkerTypes }),
   Timeline: (block, ctx) => {
