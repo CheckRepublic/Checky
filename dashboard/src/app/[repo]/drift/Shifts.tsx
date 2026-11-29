@@ -6,6 +6,7 @@ import { compact } from "@/components/OverTime";
 import { formatNumber } from "@/components/views/values";
 import { joinClauses } from "@/lib/chartSummary";
 import type { CodeLine, DriftItem, PairInfo, Verdict } from "@/lib/drift";
+import type { DriftCauses } from "@/lib/driftCause";
 import { num } from "@/lib/payload";
 import type { Note } from "@/lib/types";
 
@@ -24,6 +25,8 @@ interface ShiftsProps {
   notes: ReadonlyMap<string, Note>;
   /** In a range of summed steps: the step of each item, by note frame. */
   stepNames?: ReadonlyMap<string, string>;
+  /** The changes behind the differences, from the drift.cause note of the pair. */
+  causes?: DriftCauses | null;
 }
 
 /** Item types whose measures hold a value at both snapshots, and what that value counts. */
@@ -90,7 +93,7 @@ function Mark({ item }: { item: DriftItem }) {
 }
 
 /** The largest changes of the pair, one row each. */
-export function Shifts({ repo, items, verdicts, pair, github, code, notes, stepNames }: ShiftsProps) {
+export function Shifts({ repo, items, verdicts, pair, github, code, notes, stepNames, causes }: ShiftsProps) {
   // What Checky reads of the slopes: the largest step against its own value first, then how the rows read.
   const steps = items.flatMap((item) => {
     const slope = SLOPE[item.type];
@@ -141,7 +144,7 @@ export function Shifts({ repo, items, verdicts, pair, github, code, notes, stepN
                 </NoteLink>
               </span>
             </div>
-            <ShiftDetails repo={repo} item={item} pair={pair} github={github} lines={code.get(item.note.id) ?? []} verdict={verdict} notes={notes} />
+            <ShiftDetails repo={repo} item={item} pair={pair} github={github} lines={code.get(item.note.id) ?? []} verdict={verdict} notes={notes} causes={causes?.items.get(item.note.id)} />
           </li>
         );
       })}

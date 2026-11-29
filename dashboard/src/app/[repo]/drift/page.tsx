@@ -20,6 +20,7 @@ import { ChangeGroups } from "./ChangeGroups";
 import { Changepoints } from "./Changepoints";
 import { DirectionList } from "./DirectionList";
 import { FollowHash } from "./FollowHash";
+import { loadCauses } from "./IntroducedBy";
 import { OpenOnHash } from "./OpenOnHash";
 import { Planned } from "./Planned";
 import { resolvePeriod } from "./period";
@@ -87,6 +88,7 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
   const better = direction("better");
   const reviewed = items.map((item) => verdicts.get(item.note.id)).filter((verdict): verdict is Verdict => verdict !== undefined);
   const lead = items.slice(0, LEAD);
+  const causes = await loadCauses(repo, pair);
   const code = new Map(await Promise.all(lead.map(async (item) => [item.note.id, await codeLines(repo, item.note.id)] as const)));
 
   // A step is reached through its bar, so the row of links offers the other pairs and the key ones.
@@ -101,7 +103,7 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
   );
   const hasRibbon = snapshots.length >= 2;
 
-  const groups = changeGroups({ state, pair, github, items, count, verdicts, notes: index, stepNames });
+  const groups = changeGroups({ state, pair, github, items, count, verdicts, notes: index, stepNames, causes });
   const apiItems = items.filter((item) => API_TYPES.includes(item.type));
   const apiTotal = count(...API_TYPES);
   const surfaceAt = (commit: string, frame: string | undefined) =>
@@ -199,7 +201,7 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
         <PageGrid id="largest" className="scroll-mt-24 items-stretch">
           {showShifts ? (
             <Panel data-checky-target="shifts" title="The biggest shifts, before and after" description={shownCount(lead.length, total) || undefined} info="Ordered by the share of the later system each difference touches." span={showPlanned ? 7 : 12}>
-              <Shifts repo={repo} items={lead} verdicts={verdicts} pair={pair} github={github} code={code} notes={index} stepNames={stepNames} />
+              <Shifts repo={repo} items={lead} verdicts={verdicts} pair={pair} github={github} code={code} notes={index} stepNames={stepNames} causes={causes} />
               {groups.length > 0 && items.length > lead.length ? (
                 <p className="border-t border-border pt-3">
                   <a href="#all" className={linkSmall}>
