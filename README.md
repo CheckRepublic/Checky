@@ -33,7 +33,7 @@ Built at hackaTUM 2026 for the CHECK24 challenge "Visualise and judge a codebase
 ## What it does
 
 - Every finding leads down to the lines of code behind it, because each note records what it was derived from.
-- Most of the 51 thinkers use no model. A model is used only where a deterministic approach cannot do the job,
+- Most of the 52 thinkers use no model. A model is used only where a deterministic approach cannot do the job,
   and it never decides the order of the findings.
 - An analysis of Kafka, Hadoop or Artemis costs 1 to 1.60 USD with the models used here, about 0.02 USD with
   Haiku for every thinker, and nothing with `--llm off`.
@@ -114,7 +114,7 @@ The GitHub command line tool `gh` is optional: `checky fetch` uses its login whe
 
 ```sh
 uv sync
-uv run checky catalog    # the 51 thinkers in run order, and a check that the note kinds form no cycle
+uv run checky catalog    # the 52 thinkers in run order, and a check that the note kinds form no cycle
 uv run pytest            # builds a small example repository and runs every thinker on it, no network, no model
 ```
 
