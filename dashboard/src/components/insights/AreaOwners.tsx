@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 
 import { Panel } from "@/components/Panel";
 import { statValue } from "@/components/Tiles";
-import { areaSentence, CARRIED_BY_ONE, carried, cellWords, monthName, SHARE_STEPS, shareStep, type AreaCell, type Areas } from "@/lib/insightsFacts";
+import { areaSentence, CARRIED_BY_ONE, carried, cellWords, monthName, SHARE_STEPS, shareStep, type AreaCell, type Areas, type Carried } from "@/lib/insightsFacts";
 import { cn } from "@/lib/utils";
 
 // "Who carries the busiest areas": one row per area, one cell per month. The colour of a cell is the share of
@@ -18,7 +18,7 @@ const EMPTY_TINT = "bg-muted";
 // The same columns for every row and for the month axis: the area, one cell per month, who carries it. The name of
 // an area gets the room it needs up to --area-width, which is narrow on a phone: many names of one repository
 // share their start ("hadoop-yarn-server-..."), and cut short they read the same.
-const columns = (months: number, owner: boolean) => `var(--area-width) repeat(${months}, minmax(14px, 26px)) ${owner ? "10.5rem" : ""}`.trim();
+const columns = (months: number, owner: boolean) => `var(--area-width) repeat(${months}, minmax(14px, 26px)) ${owner ? "8.5rem" : ""}`.trim();
 // The width of the name column in rem: the longest name, between 10 and 34 characters, at 0.44rem a character
 // of the small bold type. In rem, because a width in ch would differ between the rows and the smaller axis.
 const nameWidth = (names: readonly string[]) => ((Math.min(34, Math.max(10, ...names.map((name) => name.length))) + 1) * 0.44).toFixed(2);
@@ -27,6 +27,20 @@ function Cell({ cell, areas }: { cell: AreaCell; areas: Areas }) {
   return (
     <span title={cellWords(cell, areas)} className={cn("flex h-[18px] items-center justify-center rounded-[3px]", cell.share === null ? EMPTY_TINT : STEP_TINT[shareStep(cell.share)])}>
       {cell.same ? <span className="size-[5px] rounded-full bg-foreground ring-1 ring-card" /> : null}
+    </span>
+  );
+}
+
+/** The share of the area's top author among its merges of the recent months: a bar and the number. */
+function Share({ by }: { by: Carried | null }) {
+  if (!by) return <span />;
+  const percent = Math.round(by.share * 100);
+  return (
+    <span aria-hidden title={`${by.label}: ${percent}% of the merges`} className="flex items-center gap-2 pl-3">
+      <span className="relative block h-[6px] flex-1 rounded-full bg-muted">
+        <span className={cn("absolute inset-y-0 left-0 rounded-full", by.label === "several people" ? "bg-chart-1" : by.label === "one person" ? "bg-warning-strong" : "bg-warning-strong/60")} style={{ width: `${percent}%` }} />
+      </span>
+      <span className="w-8 text-right text-[11px] font-semibold tabular-nums">{percent}%</span>
     </span>
   );
 }
@@ -107,11 +121,7 @@ export function AreaOwners({ areas, module = "", area = "" }: AreaOwnersProps) {
                 {row.cells.map((cell) => (
                   <Cell key={cell.month} cell={cell} areas={areas} />
                 ))}
-                {owner ? (
-                  <span aria-hidden className={cn("pl-2 text-right text-[11px] font-semibold whitespace-nowrap tabular-nums", by.get(row.area)?.label === "several people" ? "text-primary" : "text-warning")}>
-                    {by.get(row.area) ? `${by.get(row.area)!.label} · ${Math.round(by.get(row.area)!.share * 100)}%` : ""}
-                  </span>
-                ) : null}
+                {owner ? <Share by={by.get(row.area) ?? null} /> : null}
               </li>
             ))}
           </ol>
@@ -122,6 +132,7 @@ export function AreaOwners({ areas, module = "", area = "" }: AreaOwnersProps) {
                 {axis(month, index)}
               </span>
             ))}
+            {owner ? <span className="pl-3 whitespace-nowrap">top author since {since}</span> : null}
           </div>
         </div>
       </div>
@@ -134,7 +145,7 @@ export function AreaOwners({ areas, module = "", area = "" }: AreaOwnersProps) {
       </div>
       {owner ? (
         <p className="text-xs text-muted-foreground">
-          The label at the right: the share of the area&apos;s top author among its merges since {sinceLong}. From {Math.round(CARRIED_BY_ONE * 100)}% on one person carries the area, below 40% several people do.
+          The bar at the right: the share of the area&apos;s top author among its merges since {sinceLong}. A merge counts for every area it changed, so a person whose merges reach many areas leads in many of them.
         </p>
       ) : null}
     </Panel>
