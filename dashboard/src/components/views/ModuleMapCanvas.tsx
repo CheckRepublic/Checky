@@ -602,7 +602,7 @@ export function ModuleMapCanvas({ data, highlight, initial, syncUrl = false }: M
                 </p>
               </SideBlock>
             ) : (
-              <SideBlock title="How to read">
+              <SideBlock title="Legend">
                 <p className={DIM_TEXT}>
                   The modules stand on the ring from the most used, at the top, clockwise to the least used. A chord is a reference: wide at the module that uses, a point
                   at the module that is used, and stronger with more references.

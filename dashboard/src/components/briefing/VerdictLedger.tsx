@@ -1,5 +1,6 @@
 import { AppLink } from "@/components/AppLink";
 import { VerdictChip } from "@/components/DriftMarks";
+import { ModelTag } from "@/components/ModelText";
 import { NoteLink } from "@/components/NoteLink";
 import { RESULT_LINK } from "@/components/ResultCard";
 import { Badge } from "@/components/ui/badge";
@@ -146,7 +147,7 @@ function Row({ repo, row, ledger, links, known, reasonShown, heads }: RowProps) 
 }
 
 /**
- * "Is the project better than before?" in one card: the answer, the counts behind it, and one row per measure
+ * The project now against before, in one card: the answer, the counts behind it, and one row per measure
  * from the verdict.balance note. The card words the note and computes nothing. Without the note it renders
  * nothing, so an older export shows the page as before. The top right corner stays free of links for Checky.
  */
@@ -206,9 +207,11 @@ export async function VerdictLedger({ repo, className }: { repo: string; classNa
             deterministic
           </Badge>
           {modelSays ? (
-            <Badge variant="dm" title="The verdicts under the worse rows are the decision model's reading of the changes and decisions. The counts are not.">
-              verdicts by the decision model
-            </Badge>
+            <ModelTag
+              type="decision_model"
+              note="verdicts on the worse rows"
+              title="The verdicts under the worse rows are the decision model's reading of the changes and decisions. The counts are not"
+            />
           ) : null}
         </div>
       </header>

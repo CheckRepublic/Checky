@@ -1,5 +1,6 @@
 import { AppLink } from "@/components/AppLink";
 import { Chip } from "@/components/Chip";
+import { Mascot } from "@/components/Mascot";
 import { NoteLink } from "@/components/NoteLink";
 import { LabelChip } from "@/components/ResultCard";
 import { RankNumeral, ScoreBadge } from "@/components/ScoreBadge";
@@ -159,12 +160,15 @@ function Row({ repo, finding, showFiles, snapshot, triaged }: { repo: string; fi
           ) : null}
         </div>
         {finding.judgment && claim ? (
-          // The gold bar marks model text, so it never reads as a measurement.
+          // The gold bar and Checky's face mark model text, so it never reads as a measurement.
           <p
             className="flex max-w-full min-w-0 items-baseline gap-2 self-start border-l-[3px] border-llm-strong py-0.5 pl-2.5 text-sm text-muted-foreground"
-            title="Written by a model: an interpretation, not a measurement"
+            title="Checky wrote this with a model, from measured facts. It is an interpretation, not a measurement"
           >
-            <span className="sr-only">Model-written claim:</span>
+            <span className="self-center" aria-hidden="true">
+              <Mascot still size={16} />
+            </span>
+            <span className="sr-only">Checky says:</span>
             <NoteLink
               repo={repo}
               id={finding.judgment.id}
