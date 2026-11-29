@@ -203,6 +203,40 @@
   color: var(--muted-foreground);
 }
 
+/* The sources of what he said about a box: up to three links under the answer. */
+.checky-chat-sources {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.checky-chat-sources a {
+  color: var(--foreground);
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+
+.checky-chat-sources a:hover,
+.checky-chat-sources a:focus-visible {
+  text-decoration-color: currentColor;
+}
+
+.checky-chat-sources svg {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin-left: 3px;
+  vertical-align: -1px;
+  color: var(--muted-foreground);
+}
+
 /* The reply whose answer is on the board of the desk now. */
 .checky-chat-onboard {
   color: var(--primary);

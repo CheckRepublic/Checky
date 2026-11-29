@@ -96,3 +96,8 @@ line kept on the server and fetched ahead of the stop removes most of that wait.
 The product owner found Haiku's lines shallow ("Haiku is very dumb"). `box.explain` runs on Claude Opus 5.5 at effort
 low in both model files, the model of the answers. A line takes longer (about 3 to 4 s), which the prefetch and the
 server cache hide for the next stops and every later visitor.
+
+## Changed (2026-11-29)
+
+For a drop and a notice the answer may use the sources of the box, which the dashboard reads from the export:
+docs/adr/0324. The short line of a tour stop still follows from the box text alone.

@@ -480,13 +480,27 @@ test("pickNotable walks to the heaviest mark, the box higher up on a tie", () =>
   const figures = { title: "Key figures", top: 509, marks: [AI_FIGURE] };
   const ledger = { title: "Is Sample better than in March 2025?", top: 686, marks: [{ tone: "same", word: "same", row: [], whole: false }, RULES_ROW, CYCLE_ROW] };
   // worse beats a value marked against its usual one, though the figures stand higher
-  assert.deepEqual(pickNotable([figures, ledger]), { index: 1, line: 'Heads up: "Rule violations" got worse, 0 to 0.02 per 1,000 lines.' });
-  assert.deepEqual(pickNotable([{ ...ledger, marks: [CYCLE_ROW] }]), { index: 0, line: 'Heads up: "Modules inside a cycle" got worse, 0% to 14%.' });
+  assert.deepEqual(pickNotable([figures, ledger]), { index: 1, line: 'Heads up: "Rule violations" got worse, 0 to 0.02 per 1,000 lines.', mark: RULES_ROW });
+  assert.deepEqual(pickNotable([{ ...ledger, marks: [CYCLE_ROW] }]), { index: 0, line: 'Heads up: "Modules inside a cycle" got worse, 0% to 14%.', mark: CYCLE_ROW });
   // the same weight twice: the box higher on the page, wherever it stands in the list
   const low = { title: "Low", top: 900, marks: [CYCLE_ROW] };
   const high = { title: "High", top: 100, marks: [RULES_ROW] };
   assert.equal(pickNotable([low, high])?.index, 1);
   assert.equal(pickNotable([high, low])?.index, 0);
+});
+
+test("a mark in a card of a row of cards belongs to that card: he stands there and names it", () => {
+  // The row "Key figures" is the outer box; its card "New bug reports" carries the mark (docs/adr/0324).
+  const quiet = { tone: "same", word: "usual 313 in the 31 days before", row: ["Merged changes", "294", "usual 313 in the 31 days before"], whole: true, inner: "Merged changes" };
+  const marked = { tone: "alert", word: "usual 48 in the 31 days before", row: ["New bug reports", "77", "usual 48 in the 31 days before"], whole: true, inner: "New bug reports" };
+  const picked = pickNotable([{ title: "Key figures", top: 100, marks: [quiet, marked] }]);
+  assert.equal(picked.index, 0);
+  assert.equal(picked.mark, marked);
+  assert.equal(picked.mark.inner, "New bug reports");
+  assert.equal(picked.line, 'Heads up: "New bug reports" is at 77, usual 48 in the 31 days before.');
+  // A mark of the box itself keeps the title of the box.
+  const own = { tone: "alert", word: "against the goal", row: ["2 breaks", "against the goal"], whole: true };
+  assert.equal(pickNotable([{ title: "Rules", top: 0, marks: [own] }]).line, 'Heads up: "Rules", against the goal.');
 });
 
 test("pickNotable stays quiet when nothing calls for attention", () => {

@@ -63,7 +63,7 @@ export function UsualStrip({ facts, news, usual, className }: UsualStripProps) {
   });
 
   return (
-    <section data-checky-target="usual" className={cn("flex min-w-0 flex-col gap-4 rounded-lg bg-card px-5 py-4 shadow-card", className)}>
+    <section data-checky-target="usual" data-checky-sources={facts.note.id} className={cn("flex min-w-0 flex-col gap-4 rounded-lg bg-card px-5 py-4 shadow-card", className)}>
       {news.length > 0 ? (
         <div className="flex min-w-0 flex-col gap-3">
           <h2 className={HEADING}>More news, not in a tile</h2>

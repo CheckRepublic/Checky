@@ -6,7 +6,7 @@ import { Suspense, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, 
 import type { CheckyReply } from "@/app/[repo]/ask/checkyActions";
 import { describeBox } from "@/lib/checkyBoxes";
 import { PAGE_LINES, matchView, viewOf } from "@/lib/checkyGuide";
-import { WAIT_MS } from "@/lib/checkyExplainClient";
+import { DEEP_WAIT_MS, THINKING_LINE, type BoxAnswer } from "@/lib/checkyExplainClient";
 import { ABOUT_ASK, ABOUT_QUESTIONS, MARK_BOARD, MARK_WRITTEN } from "@/lib/checkyLines";
 import type { CheckyInfo } from "@/lib/checkyTypes";
 import { PERSONA_PARAM, parsePersona } from "@/lib/persona";
@@ -15,7 +15,7 @@ import { ChatPanel } from "./ChatPanel";
 import { BUBBLE_ID, CheckyBubble } from "./CheckyBubble";
 import { CheckyDesk } from "./CheckyDesk";
 import "./companion.css";
-import { askLine } from "./explainBox";
+import { askDeep } from "./explainBox";
 import type { BubbleChip, BubbleScene, CheckyApi, CheckyPage } from "./types";
 import { useCheckyChat, type ChatAbout, type ChatMessage } from "./useCheckyChat";
 import { useCheckyDrag } from "./useCheckyDrag";
@@ -182,6 +182,8 @@ function CheckyOnStage({ repos }: CompanionProps) {
   const drops = useRef(0);
   /** A drop waits for its line. */
   const checking = useRef(false);
+  /** His bubble shows what he noticed, and why it stands out is still on its way. */
+  const [explaining, setExplaining] = useState(false);
   // The small and the full bubble are never shown together, so one ref holds the open one.
   const bubbleRef = useRef<HTMLDivElement>(null);
   // The field of the top bar when it opened the bubble: Escape gives the focus back to it, not to Checky.
@@ -559,11 +561,13 @@ function CheckyOnStage({ repos }: CompanionProps) {
     return true;
   };
 
-  // Dropped on a box: he checks it for a moment, says what it means (a model line, docs/adr/0305), and the
-  // next question is about it. During the tour the bubble belongs to its stop, so a drop there changes nothing.
+  // Dropped on a box: he checks it for a moment and says what it is about, why it matters here and what
+  // stands behind it, from the sources of the box (a model answer, docs/adr/0324). The next question is
+  // about it. During the tour the bubble belongs to its stop, so a drop there changes nothing.
   const onDrop = useEffectEvent((box: HTMLElement | null) => {
     drops.current += 1;
     const mine = drops.current;
+    setExplaining(false);
     if (!box || tour.active || repo === null) {
       // Dragged away while he still looked at the last box: that one is over.
       if (checking.current) {
@@ -573,21 +577,53 @@ function CheckyOnStage({ repos }: CompanionProps) {
       }
       return;
     }
-    checking.current = true;
     const described = describeBox(box);
-    // A click on him while he showed what he noticed (useCheckyNotice): that sentence stays in front.
+    // A click on him while he showed what he noticed (useCheckyNotice): that sentence comes first.
     const noticed = box.dataset.checkyNoticed;
-    const ask = askLine(box);
+    const ask = askDeep(box, noticed === undefined ? "drop" : "notice", noticed);
     const at = route.visit;
+    // A read login is refused every question: he does not invite one.
+    const asks = info?.canAsk === true;
+    /** The answer in the chat with its sources, or the line he says without one. Returns what he said. */
+    const sayAnswer = (answer: BoxAnswer | null, without: string | null): string => {
+      const line = answer?.line ?? without;
+      // A line of the box can quote model text of the box (a headline), so only a model answer gets the mark.
+      if (line) chat.say(line, { about: described.title, mark: answer?.written ? MARK_WRITTEN : undefined, sources: answer && answer.sources.length > 0 ? answer.sources : undefined });
+      if (asks) chat.say(ABOUT_ASK);
+      return [line, asks ? ABOUT_ASK : ""].filter(Boolean).join(" ");
+    };
+    const openAbout = () => {
+      api.openBubble(undefined, { focus: true });
+      // After the bubble opened: its closing of the last one clears the box.
+      setAbout({ title: described.title, context: described.context, page: pathname, element: box });
+      spot.show("about", box, true);
+    };
     spot.show("about", box, true);
+
+    // What he noticed shows at once; why it stands out follows as soon as it is there.
+    if (noticed !== undefined && ask && !ask.ready) {
+      checking.current = false;
+      chat.say(noticed, { about: described.title });
+      setLive(noticed);
+      setExplaining(true);
+      openAbout();
+      void ask.answer.then((answer) => {
+        if (drops.current !== mine) return;
+        setExplaining(false);
+        if (api.page().visit === at) setLive(sayAnswer(answer, null));
+      });
+      return;
+    }
+
+    checking.current = true;
     api.setMood("thinking");
-    // After the line of the drop ("Good spot."), so his small bubble says he looks, until the line comes.
+    // After the line of the drop ("Good spot."), so his small bubble says he looks, until the answer comes.
     window.setTimeout(() => {
-      if (api.page().visit === at && !api.bubbleOpen()) api.sayMoment("checking", { ms: CHECK_MS + WAIT_MS });
+      if (api.page().visit === at && !api.bubbleOpen()) api.sayMoment("checking", { ms: CHECK_MS + DEEP_WAIT_MS });
     }, 0);
-    // What he noticed he has looked at already: its line comes as soon as it is there.
+    // What he noticed he has looked at already: its answer comes as soon as it is there.
     const looked = noticed === undefined ? new Promise((resolve) => window.setTimeout(resolve, CHECK_MS)) : null;
-    void Promise.all([ask ? ask.line : null, looked]).then(([model]) => {
+    void Promise.all([ask ? ask.answer : null, looked]).then(([answer]) => {
       if (drops.current !== mine) return;
       checking.current = false;
       api.setMood(null);
@@ -595,19 +631,11 @@ function CheckyOnStage({ repos }: CompanionProps) {
         spot.clear("about");
         return;
       }
-      // Without a model line (none within WAIT_MS, or it failed): the line of the box, without a mark, as it
-      // can quote model text of the box (a headline).
-      const fallback = noticed ?? described.line;
-      const line = model ? (noticed ? `${noticed} ${model}` : model) : fallback;
-      chat.say(line, { about: described.title, mark: model ? MARK_WRITTEN : undefined });
-      // A read login is refused every question: he does not invite one.
-      const asks = info?.canAsk === true;
-      if (asks) chat.say(ABOUT_ASK);
-      setLive(asks ? `${line} ${ABOUT_ASK}` : line);
-      api.openBubble(undefined, { focus: true });
-      // After the bubble opened: its closing of the last one clears the box.
-      setAbout({ title: described.title, context: described.context, page: pathname, element: box });
-      spot.show("about", box, true);
+      if (noticed !== undefined) chat.say(noticed, { about: described.title });
+      // Without an answer (none within DEEP_WAIT_MS, or the request failed): the line of the box.
+      const said = sayAnswer(answer, noticed === undefined ? described.line : null);
+      setLive(noticed === undefined ? said : `${noticed} ${said}`);
+      openAbout();
     });
   });
   useEffect(() => api.onDrop((box) => onDrop(box)), [api]);
@@ -716,7 +744,7 @@ function CheckyOnStage({ repos }: CompanionProps) {
   // The questions about the box he explained, under his last message while the chat is about it.
   const lastMessage = chat.messages.at(-1);
   const suggestions: BubbleChip[] =
-    about && info?.canAsk === true && lastMessage?.from === "checky" && !chat.busy
+    about && info?.canAsk === true && lastMessage?.from === "checky" && !chat.busy && !explaining
       ? ABOUT_QUESTIONS.map((question) => ({ id: `about-${question}`, label: question, run: () => sendQuestion(question) }))
       : [];
 
@@ -816,7 +844,7 @@ function CheckyOnStage({ repos }: CompanionProps) {
               intro={full.line}
               introMark={full.mark}
               messages={chat.messages}
-              thinkingLine={chat.thinkingLine}
+              thinkingLine={chat.thinkingLine ?? (explaining ? THINKING_LINE : null)}
               seconds={running ? seconds : null}
               suggestions={suggestions}
               chips={usualChips()}
