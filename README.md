@@ -202,6 +202,7 @@ https://checky.rocks runs the dashboard for the presentation ([ADR 0227](docs/ad
   or `gh workflow run ci.yml --ref main` ([ADR 0304](docs/adr/0304-a-deploy-is-a-manual-run-of-ci-on-main.md)).
   In that run ([ADR 0271](docs/adr/0271-ci-builds-the-image-once-and-deploys-it.md)) `.github/workflows/ci.yml` builds `deploy/Dockerfile` once, tests it, pushes it to
   `ghcr.io/checkrepublic/checky` and starts it on the server through the restricted user `checky-deploy`.
+  The deploy fails when `/` answers without a login, so a wrong `CHECKY_AUTH` in `app.env` turns the job red.
 - On the server, `/opt/checky` holds `compose.yaml` and `nginx.conf` from `deploy/`, the root-only `app.env`
   (keys, `CHECKY_JWT_SECRET`, `CHECKY_PASSWORD_HASHES` from `dashboard/scripts/hash-password.mjs`) and `data/`
   (boards, export, usage log). Copy boards with `sqlite3 <board> ".backup <file>"`, not while a run writes.
