@@ -4,6 +4,7 @@ import { ChangeTreemap, landedModules } from "@/components/briefing/ChangeTreema
 import { FileScatter } from "@/components/briefing/FileScatter";
 import { EmptyState } from "@/components/EmptyState";
 import { AreaOwners } from "@/components/insights/AreaOwners";
+import { BugReports } from "@/components/insights/BugReports";
 import { ModuleFilter, ModulePanel } from "@/components/insights/ModulePanel";
 import { ModuleScatter } from "@/components/insights/ModuleScatter";
 import { WidestMerges } from "@/components/insights/WidestMerges";
@@ -79,6 +80,7 @@ export default async function InsightsPage(props: PageProps<"/[repo]/insights">)
       </PageGrid>
       {insights?.widest ? <WidestMerges facts={facts} widest={insights.widest} module={picked} /> : null}
       {insights?.areas ? <AreaOwners areas={insights.areas} module={picked} area={picked ? areaOf(picked, insights.groups) : ""} /> : null}
+      <BugReports repo={repo} />
     </PageStack>
   );
 }
