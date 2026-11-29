@@ -13,10 +13,10 @@ from typing import Any
 from checky import kinds as kind_registry
 from checky.board.model import Note
 from checky.board.relevance import relevance, upper_bound
-from checky.views import CurrentNotes
+from checky.views import PRIVATE_KINDS, CurrentNotes
 
-# who asks and what was answered is not evidence; comment text and who wrote what stay off every answer (ADR 0308)
-EXCLUDED_KINDS = frozenset({"question", "answer", "persona", "github.comment", "github.discussion", "comment.tone"})
+# who asks and what was answered is not evidence; comment text and who wrote what stay off every answer (ADR 0313)
+EXCLUDED_KINDS = PRIVATE_KINDS | {"github.comment", "github.discussion", "comment.tone"}
 # a team figure: its sources are the review records of single pull requests, with logins, so no step goes down
 NO_SOURCE_STEPS = frozenset({"team.harmony"})
 SUBJECT_TYPES = ("module", "file", "persona", "adr", "rule")

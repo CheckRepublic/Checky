@@ -14,7 +14,7 @@ old file.
 
 The discussions (comments, review texts, inline comments and their reactions) are read for the merged pull
 requests of ``reviews.jsonl``, also with GraphQL. A row of the old file is kept unless its pull request merged in
-the last REVIEW_DAYS days, when new comments and reactions still come in (docs/adr/0308).
+the last REVIEW_DAYS days, when new comments and reactions still come in (docs/adr/0313).
 """
 
 from __future__ import annotations
@@ -52,7 +52,7 @@ MAX_RUNS = 1000
 MAX_DEPLOYMENTS = 300
 MAX_TAG_PAGES = 30
 REVIEW_DAYS = 60  # approvals are read for the pull requests merged in this many days before the newest merge
-# Measured on Artemis and Kafka (docs/adr/0308): 10, 20 and 25 pull requests by number cost 5, 11 and 13 points and
+# Measured on Artemis and Kafka (docs/adr/0313): 10, 20 and 25 pull requests by number cost 5, 11 and 13 points and
 # took 1.2 to 3.1 s. 25 gave an answer of 1 MB on Artemis; 20 keeps it below 0.8 MB.
 DISCUSSION_PAGE = 20
 DISCUSSION_MIN_PAGE = 5

@@ -267,7 +267,7 @@ class HarmonyQuarter(_Aliased):
 
 
 class HarmonyTheme(Payload):
-    """Several signals of team.harmony read together by a fixed rule (docs/adr/0309). The only part that judges."""
+    """Several signals of team.harmony read together by a fixed rule (docs/adr/0314). The only part that judges."""
 
     id: str  # spread | depth | flow | tone, in that order
     label: str
@@ -280,7 +280,7 @@ class HarmonyTheme(Payload):
 
 class TeamHarmony(_Aliased):
     """How the team works together, from the review and comment activity GitHub recorded (team.harmony,
-    docs/adr/0309). A ledger of signals, no score: none of them alone has an agreed good direction.
+    docs/adr/0314). A ledger of signals, no score: none of them alone has an agreed good direction.
 
     Team level only: no login, no name and no row per person. Every count and value is deterministic; the share
     of warm, tense and thankful comments counts the answers the decision model gave per comment (tone.comment).

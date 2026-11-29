@@ -1,7 +1,7 @@
 """feed.discussion: the discussion of merged pull requests, from ``discussions.jsonl`` that ``checky fetch`` fills.
 
 A feeder of its own, like feed.pull_review (docs/adr/0242, 0280): the file changes on every fetch of the last 60
-days, and no other kind should run again for that. Two kinds come out of it (docs/adr/0308):
+days, and no other kind should run again for that. Two kinds come out of it (docs/adr/0313):
 
 - ``github.discussion``, one per pull request: counts of comments, reactions and emoji. Reactions live here and
   not on the comment, so a new reaction never changes a comment note and never asks the model again.

@@ -1,8 +1,8 @@
-# 0309. Team harmony is a ledger of team-level signals, and tone comes from the decision model on a sample
+# 0314. Team harmony is a ledger of team-level signals, and tone comes from the decision model on a sample
 
 ## Status
 
-Accepted. Builds on 0281, 0282 and 0308.
+Accepted. Builds on 0281, 0282 and 0313.
 
 ## Date
 
@@ -11,7 +11,7 @@ Accepted. Builds on 0281, 0282 and 0308.
 ## Context
 
 The CTO asks "What do I have to raise with my team?", and Checky said nothing about how the team works together.
-Review records (0280, 0281) and, since 0308, the discussions of pull requests are on the board. The word "mood" is
+Review records (0280, 0281) and, since 0313, the discussions of pull requests are on the board. The word "mood" is
 taken: it is the face of the mascot. Checky names no author anywhere (0038, the briefing prompt).
 
 No measure of how a team works together has an agreed good direction. A fast merge can be a rubber stamp, a change
@@ -107,7 +107,7 @@ of Kafka (about 8,500 merged pull requests since 2023) with one call each would 
   (`thresholds`).
 - Team level only: logins are read to count people and pairs, and never written. The note holds no login, no name
   and no row per person. Its sources are up to 50 review records of the latest full quarter, the first by note id,
-  and neither the export (0308) nor `checky ask` follows them: retrieval takes no step down from a `team.harmony`
+  and neither the export (0313) nor `checky ask` follows them: retrieval takes no step down from a `team.harmony`
   note.
 - Caveats in the payload: the measures describe recorded activity, not how the team feels; a tone is one model's
   reading of one comment without context; talks, chat and pair work leave no trace; how many comments were judged,

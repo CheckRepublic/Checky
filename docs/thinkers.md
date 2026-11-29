@@ -149,13 +149,13 @@ A new source of events needs no change to the runner (`docs/adr/0242`):
 its own because the notes of `feed.github` feed model thinkers: a new field there would run them again
 (`docs/adr/0280`).
 
-`feed.discussion` (`discussions.jsonl`) is another (`docs/adr/0308`). It writes `github.discussion`, one per merged
+`feed.discussion` (`discussions.jsonl`) is another (`docs/adr/0313`). It writes `github.discussion`, one per merged
 pull request with counts of comments, reactions and emoji, and `github.comment` for a sample of the comments of
 people: the cleaned text, without author and without reactions, so a new reaction asks no model again. The sample of
 a quarter is the comments with the smallest hash of their id, so a new comment leaves past quarters as they were.
 `tone.comment` asks the decision model the tone of each sampled comment, and `team.harmony` counts both with the
 review records into one note per repository: signals per quarter at team level, no login, no row per person
-(`docs/adr/0309`). On top of the neutral signals it writes four themes (review spread, review depth, flow, tone),
+(`docs/adr/0314`). On top of the neutral signals it writes four themes (review spread, review depth, flow, tone),
 each a reading by fixed rules with a flag `look | good | none`, a sentence with the figures and, for `look`, a
 question about the practice, and a `headline` that counts the flags. The comment kinds and `comment.tone` are in `NEVER_EXPORTED` of `export.py` and in
 `EXCLUDED_KINDS` of `retrieve.py`: no relation leads the export or `checky ask` to their text. A new kind that holds
@@ -199,7 +199,9 @@ One rule for every model thinker, when a call does not give an answer:
   (anything in the `rejected` list of the run), with the status `partial`. The output of a partial run is current
   like that of a `done` run, but its input set does not count as processed. The next `checky run` runs the
   thinker again with the same input. So a model thinker that works item by item needs the keep rule below: it then
-  keeps what it has and asks only for what is missing. One invocation tries a run once.
+  keeps what it has and asks only for what is missing. One invocation tries a run once. In `checky watch` such a
+  run is tried again when its input changes, after 10 minutes when a stop or an error ended it, and only with new
+  input when it misses refused answers only. A skipped or failed run writes no export (docs/adr/0297).
 - Keep first, then ask. A run that stops early shows only what it emitted and kept up to that point. So a model
   thinker keeps every earlier output that is still valid before its first model call, for all its items, and
   only then asks for the missing ones. A loop that keeps and asks item by item loses the answer of item three
@@ -207,6 +209,9 @@ One rule for every model thinker, when a call does not give an answer:
   earlier notes still hold for the inputs of this run.
 - A run that was stopped before it emitted or kept anything is `skipped`. What an earlier run wrote stays current.
   It is tried again at the next invocation too.
+- A stop by a signal (SIGTERM, Ctrl+C) ends the run like `ModelUnavailable`: what a model thinker emitted and kept
+  is submitted and the run is `partial`. A deterministic thinker's run is `skipped`. Then the process stops
+  (docs/adr/0308).
 
 A thinker that can write a part of its output without a model writes that part first. In mode `off` the first
 model call then ends the run, and the part without a model is on the board (status `partial`, with the reason

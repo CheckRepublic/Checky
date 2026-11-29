@@ -1,4 +1,4 @@
-# 0308. Discussions get their own file and feeder, and their text never leaves the board
+# 0313. Discussions get their own file and feeder, and their text never leaves the board
 
 ## Status
 
@@ -10,7 +10,7 @@ Accepted. Builds on 0242 and 0280. Refines 0137.
 
 ## Context
 
-Team harmony (0309) needs the tone of pull request discussions: comments, review texts, inline comments and the
+Team harmony (0314) needs the tone of pull request discussions: comments, review texts, inline comments and the
 reactions on them. Checky fetched none of this text so far, only logins and counts (0280). The text names people
 and can be personal. The board may hold it, because it stays on the machine like the commit bodies (0038), but the
 export goes into a Git repository and `checky ask` puts what it finds in front of a model and a reader.
@@ -78,7 +78,7 @@ about 5,400, needs about 272 calls and 3,000 points.
   fetches ask the pull requests of the last 60 days only: a few calls.
 - A reaction added more than 60 days after the merge is never seen. A comment beyond the first 50 of a pull
   request, or beyond the first 20 of a thread, is not read; the row says so.
-- The text of the sampled comments goes to the decision model (0309), without the author's login and without pull
+- The text of the sampled comments goes to the decision model (0314), without the author's login and without pull
   request number. Only `@login` mentions are replaced: a name, an e-mail address or a login written without `@`
   inside a comment goes to the model as written.
 - No view can show a comment. A reader who wants one opens the pull request on GitHub.

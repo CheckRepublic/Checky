@@ -15,12 +15,13 @@ from pathlib import Path
 
 import typer
 
+from checky.board.doctor import check_board
 from checky.board.lock import board_lock
 from checky.board.store import Board
 from checky.commands.fetch import WHAT, Transport, make_transport, run_fetch
 from checky.commands.review import FIRST_STEP, apply_mode
 from checky.config import RepoConfig, board_path, load_repo
-from checky.export import export_board, results_dir, status_path
+from checky.export import export_board, exported_with_other_code, results_dir, status_path
 from checky.gitrepo import GitRepo
 from checky.llm.gateway import ModelGateway, ModelUnavailable, build_gateway
 from checky.reviews import affected, waiting
@@ -50,7 +51,7 @@ def fetch_clone(cfg: RepoConfig, say: Callable[[str], None] = print) -> None:
 
 # The reviews cost few points of the GraphQL budget, but a walk takes about a quarter of an hour on Kafka. They
 # have an interval of their own, so the hourly round stays as short as before (docs/adr/0280). The discussions
-# read the pull requests of reviews.jsonl, so they come right after them (docs/adr/0308).
+# read the pull requests of reviews.jsonl, so they come right after them (docs/adr/0313).
 SLOW = ("reviews", "discussions")
 
 
@@ -77,27 +78,32 @@ def held_for_reviews(cfg: RepoConfig, store: Board, runner: Runner) -> set[str]:
 
 
 def cycle(cfg: RepoConfig, board_file: Path, gateway: ModelGateway, *, results: Path | None = None,
-          say: Callable[[str], None] = print, source: str = "watch", interval: int | None = None) -> bool:
+          say: Callable[[str], None] = print, source: str = "watch", interval: int | None = None,
+          retry_after: dict[str, float] | None = None) -> bool:
     """Run every thinker that has new input. Returns True when the export was written.
 
-    ``interval``: seconds until the next round, for the status file. None for a round that stands alone."""
+    ``interval``: seconds until the next round, for the status file. None for a round that stands alone.
+    ``retry_after``: when each unfinished run may be tried again, kept from round to round by the watcher."""
     told = {"source": source, "status": StatusFile(status_path(cfg.name, results), interval=interval)}
     with board_lock(board_file, lambda: say(f"Waiting for another command on {cfg.name}.")), \
             closing(Board(board_file)) as store:
-        runner = Runner(cfg, store, gateway=gateway, log=say, **told)
+        runner = Runner(cfg, store, gateway=gateway, log=say, retry_after=retry_after, **told)
         held = held_for_reviews(cfg, store, runner)
         if held:
             # verdicts wait and the repository has not moved: what stands behind the decisions stays as it is
             # until someone asks for it or a new commit comes (docs/adr/0270)
             runner.git.close()
-            runner = Runner(cfg, store, gateway=gateway, log=say, only={t.id for t in runner.order} - held, **told)
+            runner = Runner(cfg, store, gateway=gateway, log=say, only={t.id for t in runner.order} - held,
+                            retry_after=retry_after, **told)
             say(f"{waiting(store)['pending']} reviewed decisions wait: the thinkers behind them run with the next "
                 "commit, or with checky apply-reviews")
         store.set_meta("repo", cfg.name)
         report = runner.run()
         manifest = (results or results_dir()) / cfg.name / "manifest.json"
-        if not runner.changed and manifest.exists():
+        if not runner.changed and not exported_with_other_code(manifest):
             return False
+        for line in check_board(store) if runner.changed else []:
+            say(f"board check: {line}")
         failed = sum(r["status"] == "failed" for r in report)
         say(f"{len(report)} runs, {failed} failed, cost {sum(r['cost_usd'] for r in report):.4f} USD, "
             f"exported to {export_board(cfg, store, runner.frames, results)}")
@@ -132,6 +138,8 @@ def register(app: typer.Typer) -> None:
         # per source: the seconds between two fetches, how to fetch, and when each repo was fetched last
         sources = [(fetch_interval, fetch_clone, {}), (github_interval, fetch_github, {}),
                    (review_interval, fetch_reviews, {})]
+        # an unfinished run is not tried again in every round. A restart starts empty and tries each one once.
+        retry_after: dict[str, float] = {}
         while True:
             for cfg in configs:
                 try:
@@ -140,7 +148,8 @@ def register(app: typer.Typer) -> None:
                             last[cfg.name] = time.monotonic()
                             fetch(cfg, typer.echo)
                     cycle(cfg, board_path(cfg.name), gateway, results=results, say=typer.echo,
-                          source="once" if once else "watch", interval=None if once else interval)
+                          source="once" if once else "watch", interval=None if once else interval,
+                          retry_after=retry_after)
                 except Exception as err:  # one bad round must not end the watch: the next one tries again
                     typer.echo(f"{cfg.name}: round failed: {type(err).__name__}: {err}", err=True)
             if once:

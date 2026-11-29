@@ -87,7 +87,7 @@ verdict:
   min_changes: 20
 
 # Team harmony (feed.discussion, tone.comment, team.harmony): a ledger of team-level signals per quarter, no score
-# (docs/adr/0309). Below a threshold a value is not stated, with a reason.
+# (docs/adr/0314). Below a threshold a value is not stated, with a reason.
 harmony:
   # A quarter in which fewer people opened or reviewed a pull request states nothing: in a team of two or three
   # a team figure points at a person.

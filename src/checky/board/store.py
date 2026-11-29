@@ -504,11 +504,11 @@ class Board:
         if where:
             sql += " WHERE " + " AND ".join(where)
         sql += " ORDER BY id"
-        notes = [_row_to_note(r) for r in self.db.execute(sql, args)]
+        rows = self.db.execute(sql, args)
         if current_only:
             current = self.current_note_ids()
-            notes = [n for n in notes if n.id in current]
-        return notes
+            return [_row_to_note(r) for r in rows if r["id"] in current]
+        return [_row_to_note(r) for r in rows]
 
     def note_ids(self, kind: str, frames: Iterable[str] | None = None) -> list[str]:
         """The ids of the current notes that ``notes(kind, frames)`` gives, without reading the notes."""

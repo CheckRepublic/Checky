@@ -1,6 +1,6 @@
 """team.harmony: how the team reviews and talks in pull requests, per calendar quarter, at team level.
 
-A ledger of signals, not a score (docs/adr/0309): a fast merge can be a rubber stamp and a change request can be
+A ledger of signals, not a score (docs/adr/0314): a fast merge can be a rubber stamp and a change request can be
 care, so no signal alone has an agreed good direction and any weighting would be made up. Each signal states its
 value in the latest full quarter and its movement against the median of up to four full quarters before it. On top
 of them four themes (review spread, review depth, flow, tone) read several signals together by fixed rules into a
@@ -291,7 +291,7 @@ def _missing(sid: str, basis: str, quarter: dict, settings: dict, has_logins: bo
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# Themes: a reading of several signals together, by fixed rules (docs/adr/0309)
+# Themes: a reading of several signals together, by fixed rules (docs/adr/0314)
 #
 # The signals stay neutral; only a theme carries a judgement, and only by the rules below. Each rule reads the
 # movements of its signals ({signal id: movement}) and, for its sentence, the baseline and latest value of each

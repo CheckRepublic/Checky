@@ -64,6 +64,8 @@ export interface CheckyApi {
   placeMood(): MascotMood | null;
   /** He walks, presses or is held. */
   busy(): boolean;
+  /** A drag holds him. */
+  held(): boolean;
   /** A question is running. */
   asking(): boolean;
   bubbleOpen(): boolean;
@@ -77,6 +79,11 @@ export interface CheckyApi {
   /** Opens the full bubble, with a scene or with its usual content. `focus` moves the focus into it. */
   openBubble(scene?: BubbleScene, options?: { focus?: boolean }): void;
   closeBubble(): void;
+  /**
+   * Changes the line of the scene that is open (a stop of the tour), in place: the focus stays where it is.
+   * Does nothing when no scene is open.
+   */
+  sceneLine(text: string, mark?: string): void;
 
   /**
    * Shows a drawing. null: back to the mood of his place. `once`: the drawing plays one cycle

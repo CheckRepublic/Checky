@@ -3,7 +3,7 @@
 Two questions per comment: is the tone warm, neutral, tense or unclear, and does the comment thank or praise a person
 or their work. Plain criticism of code is neutral: a review is there to find problems. The model sees the cleaned
 text (no code, no quote, no link, every login as ``@someone``) and the sort of comment, nothing else: no login and
-no pull request number go out (docs/adr/0309).
+no pull request number go out (docs/adr/0314).
 
 Same input, no new call: the comment note is unchanged, and the thinker has the same version and the same models.
 Reactions are not part of the comment note, so a new reaction asks nothing. Within one run the same text is asked

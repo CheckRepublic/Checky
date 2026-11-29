@@ -21,12 +21,27 @@ const auth = await import("../src/lib/auth.ts");
 const b64 = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
 const signWith = (secret, head, body) => createHmac("sha256", secret).update(`${head}.${body}`).digest("base64url");
 
-test("each password gives its role, a wrong one none", () => {
-  assert.equal(auth.roleForPassword("read-password-1"), "read");
-  assert.equal(auth.roleForPassword("ask-password-22"), "ask");
-  assert.equal(auth.roleForPassword("admin-password-333"), "admin");
-  assert.equal(auth.roleForPassword("admin-password-334"), null);
-  assert.equal(auth.roleForPassword(""), null);
+test("each password gives its role, a wrong one none", async () => {
+  assert.equal(await auth.checkPassword("read-password-1"), "read");
+  assert.equal(await auth.checkPassword("ask-password-22"), "ask");
+  assert.equal(await auth.checkPassword("admin-password-333"), "admin");
+  assert.equal(await auth.checkPassword("admin-password-334"), null);
+  assert.equal(await auth.checkPassword(""), null);
+});
+
+test("at most two password checks run at once, and a check does not block the thread", async () => {
+  const pending = [auth.checkPassword("read-password-1"), auth.checkPassword("ask-password-22"), auth.checkPassword("admin-password-333")];
+  assert.ok(pending[0] instanceof Promise);
+  assert.deepEqual(await Promise.all(pending), ["read", "ask", "busy"]);
+  assert.equal(await auth.checkPassword("admin-password-333"), "admin"); // free again
+});
+
+test("other work runs while a password is checked", async () => {
+  // A hash off the main thread lets the event loop turn, so the immediate runs before the check ends.
+  let ran = false;
+  setImmediate(() => { ran = true; });
+  assert.equal(await auth.checkPassword("admin-password-333"), "admin");
+  assert.equal(ran, true);
 });
 
 test("a token of the server is accepted with its role", () => {

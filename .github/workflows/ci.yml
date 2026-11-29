@@ -44,13 +44,10 @@ jobs:
           cache-dependency-path: dashboard/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
-      - run: pnpm test:auth
-      - run: pnpm test:decisions
-      - run: pnpm test:checky
-      - run: pnpm test:ask
-      - run: pnpm test:pipeline
-      - run: pnpm test:harmony
+      - run: pnpm typecheck
+      - run: pnpm test
       - run: pnpm build
+      - run: pnpm test:ask-regression
 
   # The image of deploy/Dockerfile is built once here. The smoke test runs this image, and on main the same
   # image goes to GHCR, and in a manual run also to the server (docs/adr/0271, 0304).

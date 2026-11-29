@@ -147,9 +147,10 @@ const failure = (error: string): AskResult => ({ error, question: null, answer: 
  * The command prints its answer as one JSON line and then writes the export. The answer resolves as soon as
  * that line is complete, so the asker does not wait for the export. The command keeps running until its
  * export is written: the time limit stops only a command that has not answered yet (docs/adr/0299).
- * `context` is what the user sees on the page (docs/adr/0300).
+ * `context` is what the user sees on the page (docs/adr/0300). `timeoutSeconds`: the Ask page waits
+ * ASK_TIMEOUT_SECONDS, Checky's chat less (docs/adr/0310).
  */
-export function runAsk(repo: string, text: string, persona: Persona, save = false, owner = "", context = ""): Promise<AskResult> {
+export function runAsk(repo: string, text: string, persona: Persona, save = false, owner = "", context = "", timeoutSeconds = ASK_TIMEOUT_SECONDS): Promise<AskResult> {
   const command = askCommand(repo, text, persona, save, owner, context);
   return new Promise((resolve) => {
     let answered = false;
@@ -158,7 +159,7 @@ export function runAsk(repo: string, text: string, persona: Persona, save = fals
     const limit = setTimeout(() => {
       timedOut = true;
       stop.abort();
-    }, ASK_TIMEOUT_SECONDS * 1000);
+    }, timeoutSeconds * 1000);
     // The program is named by the environment, so the bundler must not try to trace it.
     const child = execFile(
       /* turbopackIgnore: true */ command.program,
@@ -180,7 +181,7 @@ export function runAsk(repo: string, text: string, persona: Persona, save = fals
         if (code === "ENOENT") {
           resolve(failure(`The command "${command.program}" was not found, or its folder ${command.cwd} does not exist. Asking needs the Checky command line on this machine.`));
         } else if (timedOut) {
-          resolve(failure(`The command gave no answer within ${ASK_TIMEOUT_SECONDS} seconds and was stopped.`));
+          resolve(failure(`The command gave no answer within ${timeoutSeconds} seconds and was stopped.`));
         } else if (data && typeof data.error === "string" && data.error.length > 0) {
           resolve({ ...toResult(data), answer: null });
         } else {

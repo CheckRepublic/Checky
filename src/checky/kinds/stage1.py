@@ -134,7 +134,7 @@ register(
 
 
 class PullDiscussion(Payload):
-    """The discussion of one merged pull request, counted (``discussions.jsonl``, docs/adr/0308). No login and no
+    """The discussion of one merged pull request, counted (``discussions.jsonl``, docs/adr/0313). No login and no
     text: who wrote what stays in the cache file.
 
     comments_people / comments_bots: conversation comments, review texts and inline comments, by people and by
@@ -170,7 +170,7 @@ register(
 
 
 class PullComment(Payload):
-    """One comment of a person on a merged pull request, sampled for the tone question (docs/adr/0308).
+    """One comment of a person on a merged pull request, sampled for the tone question (docs/adr/0313).
 
     text is cleaned: code, quoted lines and links are removed, and every ``@login`` reads ``@someone``. There is no
     author field, and no reaction: a new reaction must not change the note and ask the model again.
