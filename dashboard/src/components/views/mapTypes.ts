@@ -33,14 +33,10 @@ export interface MapData {
   edges: MapEdge[];
   /** Non-empty group names, sorted. */
   groups: string[];
-  /** Draw a box around each group. False when many edges cross the groups: boxes would then stretch the picture. */
-  boxed: boolean;
   /** Members of each cycle. */
   cycles: string[][];
   /** The distinct edge weights, ascending. The slider steps through them. */
   weights: number[];
-  /** Minimum weight the map starts with. Above 1 only for large graphs. */
-  startWeight: number;
 }
 
 /** State of the controls, as read from the search params of the page. */
