@@ -7,7 +7,7 @@ Proposed. Refines 0012, 0135, 0224 and 0311.
 2026-11-29
 
 ## Context
-The board is a graph of typed notes, and that part held. The bookkeeping around it was fragile (`PLAN.md`, `docs/plans/board-check.md`):
+The board is a graph of typed notes, and that part held. The bookkeeping around it was fragile (`docs/plans/board-check.md`):
 
 - Which notes are current was computed on every read from `runs.seq`, the JSON in `runs.output_ids`, two meta values and a cache in the process that seven places had to reset.
 - A board that is append only changed its history: `select_run` raised `seq`, and a retry renamed the earlier attempt in three tables.

@@ -16,7 +16,7 @@ fingerprint that are kept by hand. The runner guessed in places and looked fine 
    so, and from 50 inputs on the sources of a note change without a word (`AUTO_SOURCE_LIMIT`).
 3. Built in part. What is current is in tables: `run_outputs` holds the output of every run, `current` the run
    that is shown per thinker and frame. Open: switch `current` at the end of a round, so a reader always sees the
-   last complete state.
+   last complete state, and a gate that refuses a `derived_from` to a note the run did not read.
 4. The version of a thinker from the hash of its source, and its fingerprint from the settings it read.
 5. A cache of model answers by the hash of the request, so a rebuilt board costs nothing.
 6. Built. The table `relations` is gone: `run_relations` holds what each run stated, once, and a kept note names in

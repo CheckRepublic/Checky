@@ -1,4 +1,4 @@
-"""The measures of PLAN.md step 5b for one board, as JSON.
+"""The measures of one board for the comparison of docs/adr/0312, as JSON.
 
 Run from the repository root with the venv:
 

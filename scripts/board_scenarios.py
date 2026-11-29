@@ -1,4 +1,4 @@
-"""The scenarios of PLAN.md step 5: the same situations on an old and a new board, as normalized JSON.
+"""The scenarios behind docs/adr/0312: the same situations on an old and a new board, as normalized JSON.
 
 Run from the repository root with the venv, against the tree whose code is compared:
 
@@ -635,7 +635,7 @@ def compare(dir_a: Path, dir_b: Path, limit: int = 40) -> int:
     return 1 if differ else 0
 
 
-# ---- a process that stops (PLAN step 5c) ----
+# ---- a process that stops ----
 
 STOPS = [
     # (scenario, step at which the stop is armed, stop point, thinker or None for any, nth matching call)
@@ -838,7 +838,7 @@ def main() -> int:
     parser.add_argument("--only", help="comma separated scenario names")
     parser.add_argument("--work", help="folder for boards and clones (default: <out>.work)")
     parser.add_argument("--compare", nargs=2, metavar=("DIR_A", "DIR_B"))
-    parser.add_argument("--stop", action="store_true", help="PLAN step 5c: stop the process at each write of a run")
+    parser.add_argument("--stop", action="store_true", help="stop the process at each write of a run")
     parser.add_argument("--scale", action="store_true", help="build a large board for board_measure.py")
     parser.add_argument("--board-out", help="--scale: where the board goes")
     parser.add_argument("--moves", type=int, default=30)
