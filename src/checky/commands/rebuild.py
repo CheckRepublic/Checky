@@ -25,7 +25,7 @@ import typer
 
 from checky.board.lock import board_files_lock, board_lock
 from checky.board.store import Board, BoardOutdated
-from checky.commands.watch import cycle, fetch_clone, fetch_github
+from checky.commands.watch import PHASES, cycle, fetch_clone, fetch_github, fetch_reviews
 from checky.config import board_path, data_dir, load_repo
 from checky.export import export_board, status_path
 from checky.llm.gateway import ModelUnavailable, build_gateway
@@ -128,8 +128,10 @@ def register(app: typer.Typer) -> None:
                 # Fetch first: it takes minutes for a long history, and the board stays in place meanwhile. A watcher
                 # that finds no board would start the analysis from zero itself, with its own budget.
                 if fetch:
-                    for source, phase in ((fetch_clone, "fetching the repository"),
-                                          (fetch_github, "fetching pull requests, issues and CI runs from GitHub")):
+                    # the reviews and discussions too: a rebuild is the whole data, and the watcher fetches
+                    # them only once a day (docs/adr/0342)
+                    for source, phase in ((fetch_clone, PHASES["fetch_clone"]), (fetch_github, PHASES["fetch_github"]),
+                                          (fetch_reviews, PHASES["fetch_reviews"])):
                         status.write(phase=phase, detail=None)
                         log.info("%s: rebuild: %s", cfg.name, phase)
                         try:
