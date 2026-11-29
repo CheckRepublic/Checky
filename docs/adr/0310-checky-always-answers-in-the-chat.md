@@ -86,3 +86,9 @@ timed out after 90 s while the analysis held a lock. The product owner: "It is a
 - Waiting 90 s in the chat before the fallback: with the quick answer the user would wait over 90 s,
   close to the 100 s of Cloudflare.
 - Reading the board read-only for the quick answer: the board is exactly what is missing during a rebuild.
+
+## Refined (2026-11-29)
+
+The product owner found Haiku's lines shallow ("Haiku is very dumb"). `chat.quick` runs on Claude Opus 5.5 at effort
+low in both model files, the model of the answers. A line takes longer (about 3 to 4 s), which the prefetch and the
+server cache hide for the next stops and every later visitor.
