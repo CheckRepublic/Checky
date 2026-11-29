@@ -108,7 +108,7 @@ class FindingCandidate(Payload):
 
     detector: cycle.module | cycle.file | hub | unstable_dependency | oversized_component | hotspot |
               hidden_coupling | knowledge_island | duplicates | rule_violation | new_usage |
-              untested_hotspot | scanner | thin_review
+              untested_hotspot | scanner | thin_review | disabled_tests
     locations are the code places behind the finding. evidence.spans turns them into code.span notes.
     graph_selectors point into the dependency graph note, for example "moduleA->moduleB".
     status "not_analysed" marks a finding that only says a source is missing (scanner without a run).

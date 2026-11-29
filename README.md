@@ -17,7 +17,7 @@ The GitHub command line tool `gh` is optional: `checky fetch` uses its login whe
 
 ```sh
 uv sync
-uv run checky catalog    # the 42 thinkers in run order, and a check that the note kinds form no cycle
+uv run checky catalog    # the 43 thinkers in run order, and a check that the note kinds form no cycle
 uv run pytest            # builds a small example repository and runs every thinker on it, no network, no model
 ```
 
@@ -163,6 +163,21 @@ uv run checky apply-reviews artemis                                    # let rul
 
 Measured on Artemis (6,292 changes since 2023): the first sort costs 0.18 USD, the drafts 5.65 USD, and they gave
 290 drafts, 285 with a reason that a pull request or issue states. A run after that asks nothing.
+
+## Tests that are switched off
+
+`detector.disabled` reads the test files of every key snapshot and writes one finding `disabled_tests` per module:
+how many tests are switched off there, since when, and the text next to each marker. A marker is `@Disabled` or
+`@Ignore` in Java and `it.skip`, `test.skip`, `xit`, `xtest`, `describe.skip`, `xdescribe` or `test.describe.skip`
+in TypeScript. A test that runs under a condition does not count, and neither does one that is off by design: an
+override that takes an inherited test out for one subclass, a test without a statement, a base class whose tests
+run in its subclasses. The date is that of the commit before which the test was not switched off, with its short
+hash. A commit that only rewrote the marker, as a move from JUnit 4 to JUnit 5 does, is passed over, and where the
+history of the clone ends first the finding says "at least since". The text is the one in the annotation, or else
+the comments right above the test and between its annotations and its name. The finding counts the tests without
+such a text and does not call a text a reason. Measured at the newest snapshots, without models: Artemis 100 tests
+in 5 findings (98 of them since one commit of March 2025), Kafka 5 in 3, Hadoop 65 in 14
+([ADR 0321](docs/adr/0321-switched-off-tests-are-one-finding-per-module-dated-by-the-commit-that-switched-them-off.md)).
 
 ## Dashboard
 

@@ -319,6 +319,7 @@ def test_the_detector_table_names_what_the_detectors_write():
     from checky.thinkers.cohort_ai import DETECTORS
 
     files = {"detector.structure": "detector_structure.py", "detector.change": "detector_change.py",
+             "detector.disabled": "detector_disabled.py",
              "detector.duplicates": "detector_duplicates.py", "detector.rules": "detector_rules.py",
              "detector.review": "detector_review.py",
              "detector.untested": "detector_untested.py", "import.scan": "import_scan.py"}

@@ -2,15 +2,25 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 
 def iso_utc(timestamp: int | str) -> str:
     return datetime.fromtimestamp(int(timestamp), UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _unquoted(path: str) -> str:
+    """A path as Git prints it. One with a double quote, a backslash or a control character stands between
+    double quotes with these characters escaped, also when ``core.quotePath`` is off."""
+    if not path.startswith('"'):
+        return path
+    return path[1:-1].encode().decode("unicode_escape").encode("latin-1").decode("utf-8", "replace")
 
 
 @dataclass
@@ -45,10 +55,11 @@ class GitRepo:
         if not (self.path / ".git").exists() and not (self.path / "HEAD").exists():
             raise FileNotFoundError(f"not a Git repository: {self.path}")
 
-    def _git(self, *args: str) -> str:
+    def _git(self, *args: str, env: dict[str, str] | None = None) -> str:
         self._require()
         out = subprocess.run(
-            ["git", "-C", str(self.path), *args], check=True, capture_output=True, timeout=1800
+            ["git", "-C", str(self.path), *args], check=True, capture_output=True, timeout=1800,
+            env={**os.environ, **env} if env else None,
         )
         return out.stdout.decode("utf-8", errors="replace")
 
@@ -206,6 +217,49 @@ class GitRepo:
                 path = next(fields)
                 changes.append((code, path, next(fields) if code[0] == "R" else path))
             yield sha, changes
+
+    def roots(self, commit: str) -> list[str]:
+        """The commits without a parent in the history of ``commit``: where the history of the clone starts."""
+        return sorted(self._git("rev-list", "--max-parents=0", commit).split())
+
+    def blame(self, commit: str, path: str, lines: list[int]) -> dict[int, dict[str, Any]]:
+        """The commit that last changed each of ``lines`` (1-based) of a file at ``commit``, as ``git blame``
+        names it. Renames of the file are followed.
+
+        Per line: ``sha``, ``author_ts``, ``path`` and ``line`` (the file and the line in that commit),
+        ``previous`` (the parent commit and the path of the file there, None when the commit has no earlier
+        version of the file) and ``boundary``: the history of the clone is cut at that commit, so the line
+        may be older than the commit.
+        """
+        ranges = [f"-L{line},{line}" for line in lines]
+        # Without the Git configuration of the user: a blame.ignoreRevsFile there would give other answers on
+        # other machines, and it makes blame fail in a clone that has no such file. No option of git takes
+        # a configured file back, so the call does not read that configuration at all.
+        out = self._git("-c", "core.quotePath=false", "blame", "--line-porcelain", *ranges, commit, "--", path,
+                        env={"GIT_CONFIG_GLOBAL": os.devnull})
+        found: dict[int, dict[str, Any]] = {}
+        entry: dict[str, Any] = {}
+        for row in out.split("\n"):  # not splitlines: a subject may hold other line separators
+            if row.startswith("\t"):  # the line itself ends its header
+                found[entry.pop("final")] = entry
+                entry = {}
+            elif not row:
+                continue
+            elif not entry:
+                sha, original, final = row.split()[:3]
+                entry = {"sha": sha, "line": int(original), "final": int(final), "previous": None, "boundary": False}
+            elif row.startswith("author-time "):
+                entry["author_ts"] = int(row.split()[1])
+            elif row.startswith("filename "):
+                entry["path"] = _unquoted(row.split(" ", 1)[1])
+            elif row.startswith("previous "):
+                parent, file = row.split(" ", 2)[1:]
+                entry["previous"] = (parent, _unquoted(file))
+            elif row == "boundary":
+                # Git says this of the first commit it sees. The history is cut there only when the commit
+                # names a parent the clone does not hold, as in a shallow clone.
+                entry["boundary"] = b"\nparent " in self.read_blob(entry["sha"]).split(b"\n\n", 1)[0]
+        return found
 
     def close(self) -> None:
         if self._cat and self._cat.poll() is None:
