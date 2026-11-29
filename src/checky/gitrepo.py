@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -54,10 +55,11 @@ class GitRepo:
         if not (self.path / ".git").exists() and not (self.path / "HEAD").exists():
             raise FileNotFoundError(f"not a Git repository: {self.path}")
 
-    def _git(self, *args: str) -> str:
+    def _git(self, *args: str, env: dict[str, str] | None = None) -> str:
         self._require()
         out = subprocess.run(
-            ["git", "-C", str(self.path), *args], check=True, capture_output=True, timeout=1800
+            ["git", "-C", str(self.path), *args], check=True, capture_output=True, timeout=1800,
+            env={**os.environ, **env} if env else None,
         )
         return out.stdout.decode("utf-8", errors="replace")
 
@@ -230,7 +232,11 @@ class GitRepo:
         may be older than the commit.
         """
         ranges = [f"-L{line},{line}" for line in lines]
-        out = self._git("-c", "core.quotePath=false", "blame", "--line-porcelain", *ranges, commit, "--", path)
+        # Without the Git configuration of the user: a blame.ignoreRevsFile there would give other answers on
+        # other machines, and it makes blame fail in a clone that has no such file. No option of git takes
+        # a configured file back, so the call does not read that configuration at all.
+        out = self._git("-c", "core.quotePath=false", "blame", "--line-porcelain", *ranges, commit, "--", path,
+                        env={"GIT_CONFIG_GLOBAL": os.devnull})
         found: dict[int, dict[str, Any]] = {}
         entry: dict[str, Any] = {}
         for row in out.split("\n"):  # not splitlines: a subject may hold other line separators

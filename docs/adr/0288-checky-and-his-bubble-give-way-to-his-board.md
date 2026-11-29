@@ -39,6 +39,13 @@ The parts built for it met in the browser and got in each other's way:
   can quote model text of the box.
 - The answer redirect of the stage (`answerComes`, `arriveWith`, `redirectTarget`, `ANSWER_WAIT_MS`,
   `NO_ANSWER`) is removed. Nothing used it after 0284.
+- Later, after a review: a box all under the board (a right-hand panel) left him standing on the answer.
+  Now he never stands right of the board's edge; at such a box he waits at that edge. A reply does not
+  walk him to a box the board covers (`coveredByBoard`, from the board's width, as the board opens one
+  render after the reply). The tour and "Show me" close the board when they start, and the light they
+  set is no owner's, so closing the board later does not end it. A reply during a stop leaves him and
+  the light at the stop. A drop counts only boxes of the page (`main`), not the panels of an answer on
+  the board, whose ring would lie under it.
 
 ## Consequences
 

@@ -53,7 +53,7 @@ lines shown as code start at a comment above the marker. Whether a text is a rea
 One finding per module, with the key ``disabled_tests:<module>``, so one more disabled test changes the
 finding and not its key. The module is the first subject, so rank.score reads reach and activity from the
 module tables of the module the tests belong to. Test files outside every module share one finding about
-these files, which has no reach and no activity. See docs/adr/0313.
+these files, which has no reach and no activity. See docs/adr/0321.
 """
 
 from __future__ import annotations
@@ -111,7 +111,8 @@ def switched_off(grammar: str, data: bytes) -> list[dict[str, Any]]:
     or a describe block), ``tests`` (how many tests it switches off) and ``text`` (what stands next to the
     marker, "" when nothing does).
     """
-    if not WORDS.search(data):
+    # the markers are those of Java and of TypeScript: a Go or PHP file has other ways to skip a test
+    if grammar not in ("java", "typescript", "tsx") or not WORDS.search(data):
         return []
     parser, cursor = _engine(grammar)
     captures = cursor.captures(parser.parse(data).root_node)

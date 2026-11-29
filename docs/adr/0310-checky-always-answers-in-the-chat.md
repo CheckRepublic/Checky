@@ -61,6 +61,8 @@ timed out after 90 s while the analysis held a lock. The product owner: "It is a
 - In the chat a quick answer is a normal Checky message with the mark "quick answer from this page, a model
   wrote it". It has no board and no "Show the board". A chip "Try the full answer" ("Ask again" under the
   sorry line) asks the same question again. On a phone the quick answer stays in the bubble.
+- A quick answer does not walk him to a box it names and lights none. Only the board closing ends the
+  light of a named box (0285), and a quick answer opens no board: the page stayed dimmed after Escape.
 - `scripts/fake-ask.mjs` has a `chat` mode (a reply after 400 ms). A question with "rebuild" exits 3 with
   the production text. "outage" also fails the chat mode. "slow" answers after 60 s.
 

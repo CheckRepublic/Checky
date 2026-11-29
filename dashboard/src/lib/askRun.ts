@@ -17,8 +17,8 @@ import { clientIp, hit, over, wait } from "./rateLimit";
 import type { Note } from "./types";
 import { canAsk, currentViewer, questionVisible } from "./viewer";
 
-// What a question needs before and after the ask command, shared by the Ask page (actions.ts) and by
-// Checky's chat (checkyActions.ts, docs/adr/0284), so the role check and the limits exist once.
+// What a question needs before and after the ask command, for Checky's chat (checkyActions.ts,
+// docs/adr/0284) and his desk (docs/adr/0320), so the role check and the limits exist once.
 
 export type QuestionRun =
   | { ok: true; answer: Note; result: AskResult }

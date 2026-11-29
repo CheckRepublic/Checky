@@ -439,3 +439,25 @@ def test_the_search_follows_a_file_whose_earlier_path_holds_a_quote(tmp_path):
             ("a", "2026-01-01", first, False)]
     finally:
         git.close()
+
+
+
+def test_blame_does_not_follow_the_git_configuration_of_the_user(tmp_path, monkeypatch):
+    repo = tmp_path / "repo"
+    subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
+    path = "src/test/java/ATest.java"
+    first = commit(repo, "2026-01-01", {path: f"class ATest {{\n{a_test('a', '  @Disabled\n')}}}\n"}, "Add the test")
+    # a file the clone does not have: with it git blame ends with "could not open object name list"
+    (tmp_path / "gitconfig").write_text("[blame]\n\tignoreRevsFile = .git-blame-ignore-revs\n", encoding="utf-8")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "gitconfig"))
+    git = GitRepo(repo)
+    try:
+        assert git.blame(git.rev_parse("HEAD"), path, [2])[2]["sha"] == first
+    finally:
+        git.close()
+
+
+def test_a_go_or_php_test_file_has_no_markers():
+    assert switched_off("go", b'it.skip("legacy", func() {})\n') == []
+    assert switched_off("php", b"<?php xit('a', function() {});\n") == []
+    assert len(switched_off("typescript", b"it.skip('legacy', () => {});\n")) == 1

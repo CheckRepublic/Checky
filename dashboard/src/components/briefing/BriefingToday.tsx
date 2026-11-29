@@ -14,6 +14,7 @@ import { DependsOn } from "./DependsOn";
 import { EngineerMap, ModulePicker } from "./EngineerMap";
 import { Figures } from "./Figures";
 import { FileScatter } from "./FileScatter";
+import { HarmonyCard } from "./HarmonyCard";
 import { Hero, ModuleChip } from "./Hero";
 import { BriefingMotion } from "./Motion";
 import { NewsTile } from "./NewsTile";
@@ -169,6 +170,7 @@ export async function BriefingToday({ repo, role, today, trend, module, view }: 
             <RaiseCard repo={repo} decision={mine.find((candidate) => candidate.type === "decision")} className="lg:col-span-4" />
             {/* The map of changes sits next to the card, so the trend tile below takes the full row. */}
             <ChangeTreemap repo={repo} facts={facts} className="lg:col-span-8" />
+            <HarmonyCard repo={repo} className="lg:col-span-12" />
             <TrendTile
               repo={repo}
               series={series}

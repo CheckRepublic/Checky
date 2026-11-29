@@ -8,10 +8,16 @@ in ``runs`` which input set a thinker has already processed.
 from __future__ import annotations
 
 import importlib
+import logging
+import math
+import os
 import pkgutil
+import signal
+import threading
 import time
 import traceback
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
@@ -24,9 +30,62 @@ from checky.gitrepo import GitRepo
 from checky.llm.gateway import BudgetExceeded, ModelGateway, ModelUnavailable, build_gateway
 from checky.llm.usage import budget_state
 from checky.reviews import FOLLOWED, affected, read_lines
-from checky.runner.manifest import FRAME_TYPES, THINKER_TYPES, RunContext, Thinker
+from checky.runner.manifest import FRAME_TYPES, THINKER_TYPES, RunContext, Thinker, source_hash
 from checky.runner.status import StatusFile
 
+log = logging.getLogger("checky.runner")
+
+
+DEFAULT_TIMEOUT_SECONDS = 1800
+
+
+class ThinkerTimeout(BaseException):
+    """A run took longer than its thinker may take. Not an Exception, so a thinker that catches every error of a
+    model call does not swallow it."""
+
+
+def timeout_of(thinker: Thinker) -> int:
+    """Seconds one run of the thinker may take: its own limit, else CHECKY_THINKER_TIMEOUT_SECONDS, else 30 min."""
+    return thinker.timeout_seconds or int(os.environ.get("CHECKY_THINKER_TIMEOUT_SECONDS") or DEFAULT_TIMEOUT_SECONDS)
+
+
+@contextmanager
+def time_limit(seconds: int, what: str) -> Iterator[None]:
+    """Raise ThinkerTimeout in the block after ``seconds``. A signal needs the main thread and a Unix system:
+    elsewhere, for example in a test that runs the runner in a thread, the block runs without a limit."""
+    if seconds <= 0 or threading.current_thread() is not threading.main_thread() or not hasattr(signal, "SIGALRM"):
+        yield
+        return
+
+    def expired(_signum: int, _frame: Any) -> None:
+        minutes = f"{seconds // 60} min" if seconds >= 60 else f"{seconds} s"
+        raise ThinkerTimeout(f"timed out after {minutes}, the time limit of {what}")
+
+    before = signal.signal(signal.SIGALRM, expired)
+    signal.setitimer(signal.ITIMER_REAL, seconds)
+    try:
+        yield
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, before)
+
+
+def answer_line(data: Any) -> str | None:
+    """The answers of a decision model in a few words: "sort = feature (0.92)", "plausible = 0.90". At most two
+    questions. An answer is a choice with a confidence, a score with a confidence, or a probability (noul)."""
+    if not isinstance(data, dict):
+        return None
+    parts = []
+    for question, answer in list(data.items())[:2]:
+        if not isinstance(answer, dict):
+            continue
+        value = answer.get("choice", answer.get("score", answer.get("noul")))
+        if value is None:
+            continue
+        shown = f"{value:.2f}" if isinstance(value, float) else str(value)
+        confidence = answer.get("confidence")
+        parts.append(f"{question} = {shown}" + (f" ({confidence:.2f})" if isinstance(confidence, int | float) else ""))
+    return ", ".join(parts)[:120] or None
 MAX_ROUNDS = 10  # a new note can give a thinker of an earlier place new input, so the order runs again
 
 
@@ -39,6 +98,9 @@ class CatalogError(ValueError):
 EXTERNAL_SOURCES = {"ask.cli": ("question of a user", ("question",))}
 EXTERNAL_WRITERS = set(EXTERNAL_SOURCES)
 ROUNDS_KEPT = 200  # rounds the board remembers, for the cost of each one
+# checky watch tries a run that a stop or an error ended again after this time, not in every round of 60 s.
+# A run that only misses refused answers waits for new input (docs/adr/0297).
+RETRY_SECONDS = 600
 
 
 def discover() -> list[Thinker]:
@@ -217,10 +279,15 @@ class Runner:
     def __init__(self, repo: RepoConfig, board: Board, *, gateway: ModelGateway | None = None,
                  thinkers: list[Thinker] | None = None, max_stage: int = 5, only: set[str] | None = None,
                  log: Callable[[str], None] = print, use_recorded_frames: bool = False,
-                 settings: dict[str, Any] | None = None, source: str = "run", status: StatusFile | None = None):
+                 settings: dict[str, Any] | None = None, source: str = "run", status: StatusFile | None = None,
+                 retry_after: dict[str, float] | None = None):
         # source: the command that started this round (run, watch, ask, review). status: where a reader
         # follows the round while it runs, None for no such file.
         self.source, self.status = source, status
+        # run id -> the time.monotonic() value before which an unfinished run is not tried again. None: every
+        # invocation tries it once, as checky run does.
+        self.retry_after = retry_after
+        self.held_back: set[str] = set()  # thinkers with a run that waits for its retry time in this round
         self._where: dict[str, int] = {}  # which step of the round is under way
         self.repo, self.board, self.log = repo, board, log
         self.git = GitRepo(repo.repo_path(), check=not use_recorded_frames)
@@ -237,24 +304,43 @@ class Runner:
                        if use_recorded_frames else resolve_frames(repo, self.git))
         self.settings: dict[str, Any] = {"ranking": load_ranking(repo), **(settings or {})}
         self.report: list[dict[str, Any]] = []
-        self.changed = False  # a run was executed, selected again or retired: the export is out of date
+        self.run_ids: list[str] = []  # the runs this round started, for a round of a question
+        self.changed = False  # a shown run was executed, selected again or retired: the export is out of date
         self.settled = True  # False: the rounds ran out while thinkers still had new input
 
     def run(self) -> list[dict[str, Any]]:
         """Run until no thinker has a new input set. Returns one report line per executed run."""
         started = now_iso()
-        self._say(state="running", source=self.source, round_started_at=started, finished_at=None, round=1,
-                  step=0, steps=0, ran=0, cost_usd=0.0, current=None, budget=budget_state())
+        log.info("%s: round started by %s, %d thinkers, %d frames, models %s", self.repo.name, self.source,
+                 len(self.active), len(self.frames), self.gateway.mode)
+        self._say(state="running", phase=None, detail=None, error=None, events=[], failed=0, source=self.source,
+                  round_started_at=started, finished_at=None, round=1, step=0, steps=0, ran=0, cost_usd=0.0,
+                  current=None, budget=budget_state())
         try:
-            return self._round()
+            if self.status is not None:
+                with self.status.alive():
+                    report = self._round()
+            else:
+                report = self._round()
+        except BaseException as err:  # the reader must see that the round broke, and why
+            log.exception("%s: round by %s broke", self.repo.name, self.source)
+            if self.status is not None:
+                self.status.fail(f"{type(err).__name__}: {err}".splitlines()[0][:400] if str(err) else type(err).__name__)
+            raise
         finally:  # also after an interrupt: a reader must not take a dead round for a running one
             if self.report:
                 # the board remembers the rounds that ran something, so a view can say what each one cost
                 rounds = self.board.get_meta("rounds") or []
-                self.board.set_meta("rounds", [*rounds[-(ROUNDS_KEPT - 1):],
-                                               {"id": started, "source": self.source, "started_at": started,
-                                                "finished_at": now_iso()}])
-            self._say(state="idle", current=None, finished_at=now_iso(), budget=budget_state())
+                entry = {"id": started, "source": self.source, "started_at": started, "finished_at": now_iso()}
+                if self.source == "ask":  # it takes no lock and overlaps other rounds: it names its runs (0290)
+                    entry["runs"] = self.run_ids
+                self.board.set_meta("rounds", [*rounds[-(ROUNDS_KEPT - 1):], entry])
+            log.info("%s: round by %s ended, %d runs, %d not done, %.4f USD", self.repo.name, self.source,
+                     len(self.report), sum(r["status"] != "done" for r in self.report),
+                     sum(r["cost_usd"] for r in self.report))
+            if self.status is None or self.status.state.get("state") != "failed":
+                self._say(state="idle", current=None, finished_at=now_iso(), budget=budget_state())
+        return report
 
     def _say(self, **fields: Any) -> None:
         if self.status is not None:
@@ -262,12 +348,14 @@ class Runner:
 
     def _round(self) -> list[dict[str, Any]]:
         attempted: set[str] = set()
+        thinkers = sorted({t.id for t in self.order} | EXTERNAL_WRITERS)
         if not self.use_recorded_frames:
-            # The board remembers the frames and thinkers of this analysis. Only their runs are current, and the
-            # export describes these frames. "--only" and "--max-stage" do not hide the other thinkers.
-            self.board.set_meta("frames", [f.to_json() for f in self.frames])
+            # Only the runs of the frames and thinkers of this analysis are current. The runner reads the board
+            # that way from now on. Every other reader keeps the state of the last complete round until this
+            # one has ended: a round that moves the head would show a head without findings for its whole length,
+            # and one that is stopped would leave the board like that (docs/adr/0316).
             # A thinker that was left out because an input kind lost its writer is not live: its old output must go.
-            self.board.set_meta("thinkers", sorted({t.id for t in self.order} | EXTERNAL_WRITERS))
+            self.board.look_ahead([f.key for f in self.frames], thinkers)
         else:
             # A command runs a thinker the last analysis did not have (answer.agent, or feed.reviews on a board
             # that is older than it): its output is current from now on.
@@ -284,23 +372,28 @@ class Runner:
                 executed += self._maybe_run(thinker, frame, attempted)
             if executed == 0:
                 break
-            self.changed = True
         else:
             # the last round still ran something: later thinkers may not have seen that output yet
             self.settled = False
             last = sorted({line["thinker"] for line in self.report[before:]})
             self.log(f"not settled after {MAX_ROUNDS} rounds, the last one still ran: {', '.join(last) or 'reused runs'}."
                      " Run again.")
+        if not self.use_recorded_frames:
+            # The board remembers the frames and thinkers of this analysis, and the export describes these frames.
+            # "--only" and "--max-stage" do not hide the other thinkers.
+            with self.board.transaction():
+                self.board.set_meta("frames", [f.to_json() for f in self.frames])
+                self.board.set_meta("thinkers", thinkers)
         self._follow_reviews()
         self.git.close()
         return self.report
 
     def _follow_reviews(self) -> None:
         """Remember that this run took every verdict on the board into account: all thinkers behind the
-        reviews were part of it and none of them stopped early. ``checky review`` shows a verdict at once
-        and leaves the rest to such a run (docs/adr/0270)."""
+        reviews were part of it and none of them stopped early or waited for their retry time. ``checky review``
+        shows a verdict at once and leaves the rest to such a run (docs/adr/0270, 0297)."""
         behind = affected(self.order)
-        if not behind or not behind <= {t.id for t in self.active}:
+        if not behind or not behind <= {t.id for t in self.active} or behind & self.held_back:
             return
         if any(line["thinker"] in behind and line["status"] not in ("done", "retired") for line in self.report):
             return
@@ -311,8 +404,11 @@ class Runner:
         reads it for the runs behind the findings it shows. A run that is selected again because its input
         came back has its own entry. A run that is skipped for an unchanged input gets the configured cap:
         the cap is part of that input (docs/adr/0224)."""
+        cap = self.repo.limit("max_candidates_per_detector", 40)
         runs = dict((self.board.get_meta("limits") or {}).get("runs") or {})
-        runs[run_id] = self.repo.limit("max_candidates_per_detector", 40)
+        if runs.get(run_id) == cap:
+            return  # nothing to record: an idle round writes no meta and keeps the cache of current ids
+        runs[run_id] = cap
         self.board.set_meta("limits", {"runs": runs})
 
     def _gather(self, thinker: Thinker, frame: Frame) -> tuple[dict[str, list[Note]], list[str]] | None:
@@ -349,8 +445,10 @@ class Runner:
             self.board.start_run({"id": run_id, "thinker": thinker.id, "version": thinker.version,
                                   "type": thinker.type, "frame": frame.to_json(), "frame_key": frame.key,
                                   "input_hash": input_hash, "input_count": 0, "started_at": started})
+            self.run_ids.append(run_id)
             self.board.finish_run(run_id, status="done", finished_at=started, error="a required input is gone")
         self.log(f"{thinker.id:22} {frame.label:14} retired: a required input is gone")
+        self.changed = True
         return 1
 
     def _maybe_run(self, thinker: Thinker, frame: Frame, attempted: set[str]) -> int:
@@ -365,7 +463,8 @@ class Runner:
         models = self.gateway.identity_for(thinker.id) if thinker.type in MODEL_TYPES else None
         input_hash = content_hash(
             {"thinker": thinker.id, "version": thinker.version, "frame": frame.key, "inputs": input_ids,
-             "fingerprint": thinker.fingerprint(ctx), "models": models}, 32)
+             "fingerprint": thinker.fingerprint(ctx), "models": models,
+             "code": source_hash(type(thinker).__module__)}, 32)
         run_id = "r_" + content_hash([thinker.id, thinker.version, frame.key, input_hash])
         if run_id in attempted:
             return 0
@@ -380,21 +479,51 @@ class Runner:
             if current and current["id"] != run_id:
                 self.board.select_run(run_id)
                 self.log(f"{thinker.id:22} {frame.label:14} reused an earlier run for the same input")
+                self.changed = True
                 return 1
+            return 0
+        if self.retry_after is not None and time.monotonic() < self.retry_after.get(run_id, 0.0):
+            self.held_back.add(thinker.id)  # it has not followed its input: a verdict behind it still waits
             return 0
         started, t0 = now_iso(), time.monotonic()
         self.board.start_run({"id": run_id, "thinker": thinker.id, "version": thinker.version, "type": thinker.type,
                               "frame": frame.to_json(), "frame_key": frame.key, "input_hash": input_hash,
                               "input_count": len(input_ids), "started_at": started, "models": models})
+        self.run_ids.append(run_id)
         current = {"thinker": thinker.id, "frame": frame.label, "frame_key": frame.key, "started_at": started,
                    "done": None, "total": None, "cost_usd": 0.0}
         self._say(**self._where, current=current)
+        log.info("%s %s: run %s started, version %s, %d input notes, models %s", self.repo.name, thinker.id,
+                 frame.label, thinker.version, len(input_ids), models or "none")
         if self.status is not None:
-            ctx.on_progress = lambda done, total: self.status.write(
-                often=True, current={**current, "done": done, "total": total, "cost_usd": round(ctx.cost_usd, 6)})
+            def on_progress(done: int, total: int) -> None:
+                current.update(done=done, total=total, cost_usd=round(ctx.cost_usd, 6))
+                self.status.write(often=True, current=dict(current))
+
+            ctx.on_progress = on_progress
+            calls = {"count": 0}
+
+            def on_call(kind: str, result: Any, seconds: float) -> None:
+                # every model answer shows on the page: a decision model answers in a fraction of a second,
+                # thousands of times, and without this its card looked as if nothing happened
+                calls["count"] += 1
+                current.update(calls=calls["count"], cost_usd=round(ctx.cost_usd, 6),
+                               last_call={"kind": kind, "model": result.model, "seconds": round(seconds, 2),
+                                          "tokens": result.input_tokens + result.output_tokens,
+                                          "answer": answer_line(result.data) if kind == "decision_model" else None})
+                self.status.write(often=True, current=dict(current))
+
+            ctx.on_call = on_call
         status, error = "done", None
+        stop: BaseException | None = None
         try:
-            thinker.run(ctx)
+            with time_limit(timeout_of(thinker), thinker.id):
+                thinker.run(ctx)
+        except ThinkerTimeout as err:
+            # a run that hangs or works far too long must not hold every thinker after it: it ends as failed,
+            # what it emitted is dropped, and the next round tries again
+            status, error = "failed", f"stopped: {err}"
+            log.error("%s %s: run %s %s", self.repo.name, thinker.id, frame.label, err)
         except (ModelUnavailable, BudgetExceeded) as err:
             # The models stopped the run. What the thinker emitted and kept before that still counts:
             # the run is partial. A run that got nowhere is skipped, and the earlier output stays.
@@ -403,6 +532,16 @@ class Runner:
             error = f"stopped early: {err}" if produced or isinstance(err, BudgetExceeded) else str(err)
         except Exception as err:  # a failing thinker must not stop the others
             status, error = "failed", f"{type(err).__name__}: {err}\n{traceback.format_exc(limit=6)}"
+            log.exception("%s %s: run %s failed", self.repo.name, thinker.id, frame.label)
+        except (SystemExit, KeyboardInterrupt) as err:
+            # A stop by a signal (docker stop, the dashboard stopping a question) or Ctrl+C. A model thinker's
+            # output is complete at every model call (docs/thinkers.md) and was paid for: it is submitted like a
+            # stop by the models, and the next run asks only for the rest. A deterministic thinker gives no such
+            # promise and costs nothing to run again, so its run is skipped and its earlier output stays.
+            stop = err
+            produced = thinker.type in MODEL_TYPES and bool(ctx.notes or ctx.kept or ctx.relations)
+            status = "partial" if produced else "skipped"
+            error = f"stopped by a signal ({type(err).__name__})"
         accepted: list[Note] = []
         rejected = list(ctx.rejected)
         shown = status in ("done", "partial")
@@ -413,6 +552,8 @@ class Runner:
             accepted, rejected = result.accepted, rejected + result.rejected
         if shown and ctx.kept:
             self.board.carry_relations(sorted(ctx.kept), thinker.id, frame.key, run_id)
+        if status == "failed" or rejected:
+            ctx.models.forget()  # a kept answer must not bring the same failure or refusal back
         if status == "done" and rejected and thinker.type in MODEL_TYPES:
             # A refused answer or note is missing from the output. The input set is not processed:
             # the next invocation runs the thinker again, and it asks only for what is missing.
@@ -423,17 +564,43 @@ class Runner:
             model=",".join(sorted(ctx.models_used)) or None,
             output_ids=sorted({n.id for n in accepted} | (set(ctx.kept) if shown else set())),
             rejected=[r.to_json() for r in rejected], error=error)
+        if shown:
+            # a skipped or failed run changes nothing a view shows: the earlier output stays current
+            self.changed = True
         if shown and "finding.candidate" in thinker.produces:
             self._record_cap(run_id)
+        if self.retry_after is not None:
+            if status == "done":
+                self.retry_after.pop(run_id, None)
+            elif status == "partial" and error is None:
+                self.retry_after[run_id] = math.inf  # only refused answers: ask again when the input changes
+            else:
+                self.retry_after[run_id] = time.monotonic() + RETRY_SECONDS
         line = {"thinker": thinker.id, "frame": frame.label, "status": status, "notes": len(accepted) + len(ctx.kept),
                 "rejected": len(rejected), "seconds": round(time.monotonic() - t0, 2),
                 "input_tokens": ctx.input_tokens, "output_tokens": ctx.output_tokens,
                 "cost_usd": round(ctx.cost_usd, 6), "error": error}
         self.report.append(line)
-        self._say(current=None, ran=len(self.report), cost_usd=round(sum(r["cost_usd"] for r in self.report), 6),
-                  last={"thinker": thinker.id, "frame": frame.label, "frame_key": frame.key, "status": status},
-                  budget=budget_state())
+        if self.status is not None:
+            self.status.event(
+                {"thinker": thinker.id, "frame": frame.label, "frame_key": frame.key, "status": status,
+                 "seconds": line["seconds"], "cost_usd": line["cost_usd"], "notes": line["notes"],
+                 "rejected": line["rejected"], "error": error.splitlines()[0][:300] if error else None,
+                 "ended_at": now_iso()},
+                current=None, ran=len(self.report), cost_usd=round(sum(r["cost_usd"] for r in self.report), 6),
+                failed=sum(r["status"] != "done" for r in self.report),
+                last={"thinker": thinker.id, "frame": frame.label, "frame_key": frame.key, "status": status},
+                budget=budget_state())
         tail = f" ({error.splitlines()[0]})" if error else ""
+        log.log(logging.INFO if status == "done" else logging.WARNING,
+                "%s %s: run %s %s in %.2fs, %d notes, %d rejected, %d+%d tokens, %.4f USD%s", self.repo.name,
+                thinker.id, frame.label, status, line["seconds"], line["notes"], len(rejected), ctx.input_tokens,
+                ctx.output_tokens, ctx.cost_usd, tail)
+        for item in rejected[:20]:
+            log.info("%s %s: the gate refused %s %s: %s", self.repo.name, thinker.id, item.kind or item.what,
+                     item.summary[:80], item.reason)
         self.log(f"{thinker.id:22} {frame.label:14} {status:8} {len(accepted):6} notes "
                  f"{len(rejected):3} rejected {line['seconds']:8.2f}s{tail}")
+        if stop is not None:
+            raise stop
         return 1

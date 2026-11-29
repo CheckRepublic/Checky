@@ -341,7 +341,8 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
         >
           <HistoryLine decisions={decisions} snapshots={snapshots} />
           {decisions.length > MANY ? <DecisionListControls scope="decision-list" entries={decisions.map((decision) => decision.note.id).join(" ")} /> : null}
-          <ul id="decision-list" className="m-0 list-none p-0">
+          {/* flex, because the sort order above places the rows with the CSS order property */}
+          <ul id="decision-list" className="m-0 flex list-none flex-col p-0">
             {decisions.map((decision) => (
               <DecisionRow key={decision.note.id} repo={repo} decision={decision} github={github} reviewer={reviewer} />
             ))}
