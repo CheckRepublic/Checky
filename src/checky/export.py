@@ -208,6 +208,7 @@ def select_notes(board: Board, rules: Rules) -> Selection:
     left_out: dict[str, list[tuple[str, str, str]]] = {}  # note id -> (relation type, kind, id) not followed
     queue = sorted(selected)
     seen_rel: set[tuple[str, str, str, str]] = set()
+    fetched: dict[str, Note | None] = {}
     while queue:
         note_id = queue.pop()
         note = selected[note_id]
@@ -217,7 +218,9 @@ def select_notes(board: Board, rules: Rules) -> Selection:
         skip_mass = len(derived) > DERIVED_EXPORT_LIMIT
         for rel in outgoing:
             if rel.dst not in selected:
-                target = board.get(rel.dst)
+                if rel.dst not in fetched:
+                    fetched[rel.dst] = board.get(rel.dst)
+                target = fetched[rel.dst]
                 if target is None:
                     continue
                 mass = rel.type == "derived_from" and skip_mass and not specs[target.kind].export
