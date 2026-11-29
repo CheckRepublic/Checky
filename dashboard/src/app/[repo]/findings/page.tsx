@@ -6,12 +6,14 @@ import { AppLink } from "@/components/AppLink";
 import { EmptyState } from "@/components/EmptyState";
 import { HashTabs, type HashTab } from "@/components/HashTabs";
 import { InfoTip } from "@/components/InfoTip";
+import { PageStack } from "@/components/PageGrid";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { SnapshotSwitch } from "@/components/views/SnapshotSwitch";
-import { getManifest, getNotes } from "@/lib/board";
+import { detectorCap, getManifest, getNotes } from "@/lib/board";
 import { categoryName, detectorName } from "@/lib/detectors";
-import { compareFindings, findingsAnalysed, getFindings, type Finding } from "@/lib/findings";
+import { compareFindings, findingsAnalysed, getFindingIndex, getFindings, type Finding } from "@/lib/findings";
+import { findingsOverTime } from "@/lib/findingsOverTime";
 import { findingHref, findingsHref } from "@/lib/links";
 import { parsePersona, personaInfo, withPersona, type Persona } from "@/lib/persona";
 import { SNAPSHOT_PARAM, firstParam } from "@/lib/snapshots";
@@ -20,6 +22,7 @@ import type { Snapshot } from "@/lib/types";
 
 import { BAND_PARAM, RANGE_PARAM, bandCounts, bandId, bandRangeLabel, distributionSentence, inRange, parseBand, parseRange, rangeLabel, rangeParam, reaches } from "./bands";
 import { FilterRow, type ActiveFilter, type FilterGroup } from "./FilterRow";
+import { FindingsOverTime } from "./FindingsOverTime";
 import { GoneList, NotAnalysedList, UnrankedList } from "./OtherLists";
 import { Paging } from "./Paging";
 import { ResultList, type FindingLabel, type Triage } from "./ResultList";
@@ -102,6 +105,14 @@ export default async function FindingsPage(props: PageProps<"/[repo]/findings">)
   const allTotal = all.ranked.length + all.unranked.length + all.notAnalysed.length;
   const dismissedCount = (allTotal > 0 ? [...all.ranked, ...all.unranked, ...all.notAnalysed] : (compared?.gone ?? [])).filter(isDismissed).length;
   const triage: Triage = { dismissals, issues: issues.byKey };
+  // The ranked findings of every key snapshot, with the same dismissals left out as the lists below.
+  const overTime = findingsOverTime({
+    snapshots: manifest?.all_snapshots ?? [],
+    findings: (await getFindingIndex(repo)).all.filter((finding) => !finding.notAnalysed && finding.rank !== null && keep(finding)),
+    capOf: (frame, detector) => detectorCap(manifest, frame, detector),
+    canOpen: (snapshotLabel) => (manifest?.snapshots ?? []).some((entry) => entry.label === snapshotLabel),
+    current: all.snapshot?.frame,
+  });
 
   const snapshot = findings.snapshot;
   const persona = parsePersona(search.persona);
@@ -249,10 +260,10 @@ export default async function FindingsPage(props: PageProps<"/[repo]/findings">)
         <p>{findings.ranked.length} ranked findings exist for this snapshot.</p>
       </EmptyState>
     ) : (
-      <div className="flex flex-col gap-4">
+      <PageStack>
         <ResultList repo={repo} findings={shown} persona={persona} snapshotOf={snapshotOf} label={label} triage={triage} primaryFirst />
         <Paging page={page} pages={pages} from={(page - 1) * PAGE + 1} to={(page - 1) * PAGE + shown.length} total={ranked.length} hrefFor={(number) => findingsHref(repo, { ...current, page: number > 1 ? String(number) : undefined })} />
-      </div>
+      </PageStack>
     );
 
   const tabs: HashTab[] = [
@@ -300,7 +311,7 @@ export default async function FindingsPage(props: PageProps<"/[repo]/findings">)
           : null;
 
   return (
-    <div className="flex flex-col gap-6">
+    <PageStack>
       <PageHeader title={title} description={description}>
         <SnapshotSwitch snapshots={manifest?.snapshots ?? []} current={snapshot?.label} hrefFor={hrefFor} />
       </PageHeader>
@@ -324,6 +335,7 @@ export default async function FindingsPage(props: PageProps<"/[repo]/findings">)
               dismissalOf={(finding) => dismissals[triageKey(finding)]?.reason ?? (isDismissed(finding) ? "" : null)}
             />
           ) : null}
+          {overTime ? <FindingsOverTime chart={overTime} hrefFor={hrefFor} /> : null}
           {groups.length > 0 || dismissedToggle ? (
             <FilterRow
               active={active}
@@ -355,6 +367,6 @@ export default async function FindingsPage(props: PageProps<"/[repo]/findings">)
           {tabs[0].content}
         </section>
       ) : null}
-    </div>
+    </PageStack>
   );
 }

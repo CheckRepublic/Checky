@@ -111,7 +111,7 @@ export function UsesMatrixGrid({ names, cells, chosen }: UsesMatrixGridProps) {
                       onPointerEnter={(event) => enter(row, column, event.pointerType)}
                       className={cn(
                         CELL,
-                        "relative text-center align-middle text-[10px] leading-none font-semibold tabular-nums xl:text-[11px]",
+                        "relative text-center align-middle text-[11px] leading-none font-semibold tabular-nums",
                         cell.step === 0 ? "shadow-[inset_0_0_0_1px_var(--border)]" : TINT[cell.step],
                         cell.step >= 4 ? "text-card" : "text-chart-1",
                         cell.unstable ? FRAME_UNSTABLE : cell.isNew ? FRAME_NEW : null,

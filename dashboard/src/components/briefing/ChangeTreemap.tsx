@@ -1,10 +1,9 @@
 import { TriangleAlert } from "lucide-react";
 
+import { cardTitle } from "@/components/type";
 import { joinClauses, topList } from "@/lib/chartSummary";
 import { formatInt } from "@/lib/format";
 import { num, recList, str, strList } from "@/lib/payload";
-import { PERSONA_PARAM } from "@/lib/persona";
-import { withParams } from "@/lib/snapshots";
 import { comparisonPhrase, type Facts } from "@/lib/today";
 import { cn } from "@/lib/utils";
 
@@ -12,7 +11,7 @@ import { ChangeTreemapTiles, type LandedLayout, type LandedTile } from "./Change
 import { typeName } from "./words";
 
 /** One module of the field `landed` of the facts (src/checky/kinds/stage5.py). */
-interface Landed {
+export interface Landed {
   module: string;
   /** Lines of code at the newest snapshot. */
   loc: number;
@@ -64,8 +63,9 @@ const LAYOUTS = [
   { id: "wide", box: "h-[400px] @max-[45rem]:hidden", width: 800, height: 400 },
 ] as const;
 
-// White for no change, then four navy tints. The strongest tint takes the card colour as text colour.
-const TINT = ["bg-card text-foreground", "bg-chart-1/10 text-foreground", "bg-chart-1/25 text-foreground", "bg-chart-1/45 text-foreground", "bg-chart-1/85 text-card"] as const;
+// Grey for no change, then four navy tints. In the card colour a module without changes would read as a gap
+// in the map. The strongest tint takes the card colour as text colour.
+const TINT = ["bg-muted text-foreground", "bg-chart-1/10 text-foreground", "bg-chart-1/25 text-foreground", "bg-chart-1/45 text-foreground", "bg-chart-1/85 text-card"] as const;
 // The tile of the smaller modules has no tint: it stands for several counts.
 const REST_TINT = "bg-muted text-foreground";
 
@@ -189,31 +189,50 @@ function nameLines(name: string, box: Box, label: LandedTile["label"]): string[]
 }
 
 /** "since Thursday", "in the last 30 days", "since Feb 2025": the comparison at the end of a sentence. */
-function sinceWords(facts: Facts): string {
+export function sinceWords(facts: Facts): string {
   const phrase = comparisonPhrase(facts);
   return phrase.startsWith("since ") ? phrase : `in ${phrase}`;
 }
 
+/** The modules of the field `landed` of the facts, the largest first. */
+export function landedModules(facts: Facts): Landed[] {
+  return recList(facts.note.payload.landed)
+    .map((entry) => ({ module: str(entry.module), loc: num(entry.loc) ?? 0, changes: num(entry.changes) ?? 0, news: strList(entry.news) }))
+    .filter((entry) => entry.module.length > 0)
+    .sort((a, b) => b.loc - a.loc || a.module.localeCompare(b.module));
+}
+
+/**
+ * The news of a module in words: the measured titles of the candidates that name it. A rule break that
+ * is gone, or a dependency that was removed, is news but no warning.
+ */
+export function moduleNews(facts: Facts, entry: Landed): LandedTile["news"] {
+  const named = facts.candidates.filter((candidate) => entry.news.includes(candidate.type) && candidate.modules.includes(entry.module));
+  if (named.length === 0) return entry.news.map((type) => ({ text: typeName(type), warn: true }));
+  return named.map((candidate) => ({ text: candidate.title, warn: candidate.direction !== "better" }));
+}
+
 interface ChangeTreemapProps {
-  repo: string;
   /** The facts of the chosen comparison. The map reads their field `landed`. */
   facts: Facts;
+  /** The module the page is filtered to, or empty. */
+  selected?: string;
+  /** The address of the page filtered to a module, and without a module the address of the whole repository. */
+  hrefFor: (module?: string) => string;
   className?: string;
 }
 
 /**
  * "Changes by module": every module as a tile. The size is its lines of code, the tint is the number
  * of merged changes of the chosen comparison that touched it, and a red frame marks a module that a new
- * rule break or a change of structure names. A tile opens the Engineer page with that module chosen.
+ * rule break or a change of structure names. A tile filters the page to its module (docs/adr/0334), and the
+ * tile of the chosen module clears the filter. The tile of the smaller modules lists them, each to choose.
  */
-export function ChangeTreemap({ repo, facts, className }: ChangeTreemapProps) {
-  const modules: Landed[] = recList(facts.note.payload.landed)
-    .map((entry) => ({ module: str(entry.module), loc: num(entry.loc) ?? 0, changes: num(entry.changes) ?? 0, news: strList(entry.news) }))
-    .filter((entry) => entry.module.length > 0)
-    .sort((a, b) => b.loc - a.loc || a.module.localeCompare(b.module));
+export function ChangeTreemap({ facts, selected = "", hrefFor, className }: ChangeTreemapProps) {
+  const modules = landedModules(facts);
   const since = sinceWords(facts);
   const frame = cn("flex min-w-0 flex-col gap-3 rounded-lg bg-card px-5 py-4 shadow-card", className);
-  const title = <h2 className="text-base leading-snug font-semibold">Changes by module</h2>;
+  const title = <h2 className={cardTitle}>Changes by module</h2>;
 
   // Facts written before the field existed. The tile keeps its place, so the page does not shift.
   if (sum(modules.map((entry) => entry.loc)) <= 0) {
@@ -236,14 +255,7 @@ export function ChangeTreemap({ repo, facts, className }: ChangeTreemapProps) {
     return from > to ? [] : [{ step, text: from === to ? formatInt(from) : `${formatInt(from)} to ${formatInt(to)}` }];
   });
 
-  // The news of a module in words: the measured titles of the candidates that name it. A rule break that
-  // is gone, or a dependency that was removed, is news but no warning.
-  const newsOf = (entry: Landed): LandedTile["news"] => {
-    const named = facts.candidates.filter((candidate) => entry.news.includes(candidate.type) && candidate.modules.includes(entry.module));
-    if (named.length === 0) return entry.news.map((type) => ({ text: typeName(type), warn: true }));
-    return named.map((candidate) => ({ text: candidate.title, warn: candidate.direction !== "better" }));
-  };
-  const engineer = (module?: string) => withParams(`/${repo}`, { [PERSONA_PARAM]: "engineer", since: facts.compare, module });
+  const newsOf = (entry: Landed) => moduleNews(facts, entry);
 
   const tile = (cell: Cell, box: Box, width: number, height: number): LandedTile => {
     const place = { left: (box.x / width) * 100, top: (box.y / height) * 100, width: (box.w / width) * 100, height: (box.h / height) * 100 };
@@ -262,8 +274,10 @@ export function ChangeTreemap({ repo, facts, className }: ChangeTreemapProps) {
         mark: box.w >= MARK_WIDTH && newsOf(first).some((item) => item.warn),
         numbers: [`${formatInt(first.loc)} lines of code`, `${plural(first.changes, "merged change")} ${since}`],
         news: newsOf(first),
-        href: engineer(first.module),
-        open: `Open ${first.module} as Engineer`,
+        selected: first.module === selected,
+        members: [],
+        href: first.module === selected ? hrefFor() : hrefFor(first.module),
+        open: first.module === selected ? "Clear the filter" : `Filter the page to ${first.module}`,
       };
     }
     // The smaller modules together. One change can touch several of them, so their counts are not added:
@@ -290,8 +304,19 @@ export function ChangeTreemap({ repo, facts, className }: ChangeTreemapProps) {
         changed.length > 0 ? `${formatInt(changed.length)} of them with merged changes ${since}: ${namedChanged.join(", ")}` : `no merged changes ${since}`,
       ],
       news: [...news].map(([text, item]) => ({ text: `${item.names.join(", ")}: ${text}`, warn: item.warn })),
-      href: engineer(),
-      open: "Open the Engineer page",
+      selected: cell.some((entry) => entry.module === selected),
+      // The modules with the most changes first, so the ones a reader looks for stand in front.
+      members: [...cell]
+        .sort((a, b) => b.changes - a.changes || a.module.localeCompare(b.module))
+        .map((entry) => ({
+          name: entry.module,
+          changes: formatInt(entry.changes),
+          warn: newsOf(entry).some((item) => item.warn),
+          selected: entry.module === selected,
+          href: entry.module === selected ? hrefFor() : hrefFor(entry.module),
+        })),
+      href: "",
+      open: "",
     };
   };
 

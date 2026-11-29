@@ -115,7 +115,7 @@ export async function Timeline({ repo, query, at, thinkerTypes = {} }: TimelineP
         {ticks.map((tick) => (
           <g key={tick.time}>
             <line className="stroke-border-strong" x1={x(tick.time)} x2={x(tick.time)} y1={STRIP.axis - 4} y2={STRIP.axis + 4} />
-            <text className="fill-faint font-mono text-[10.5px] tabular-nums" x={x(tick.time)} y={STRIP.height - 4} textAnchor="middle">
+            <text className="fill-faint font-mono text-[11px] tabular-nums" x={x(tick.time)} y={STRIP.height - 4} textAnchor="middle">
               {tick.label}
             </text>
           </g>
@@ -133,7 +133,7 @@ export async function Timeline({ repo, query, at, thinkerTypes = {} }: TimelineP
               {entry.date}
             </time>
             <i className={cn(PIN, PIN_COLOR[thinkerTypes[entry.note.thinker] ?? "feeder"])} aria-hidden="true" />
-            <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[13.5px]">
+            <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[13px]">
               <NoteLink repo={repo} id={entry.note.id}>
                 {entry.note.summary || entry.note.id}
               </NoteLink>

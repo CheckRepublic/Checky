@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 
+import { statValue } from "@/components/Tiles";
 import { figureSources } from "@/lib/checkySources";
 import type { Figure } from "@/lib/today";
 import { cn } from "@/lib/utils";
@@ -14,7 +15,7 @@ function FigureCard({ figure, index, factsId }: { figure: Figure; index: number;
   // The hint of the rule breaks names the rules checked, not why the count is marked.
   const newBreaks = figure.id === "rule_breaks" && figure.value !== null && figure.value > 0;
   const delay = { animationDelay: `${index * 60}ms` };
-  const frame = "briefing-in flex min-w-0 flex-col gap-1 rounded-lg bg-card px-4 py-3 max-sm:last:odd:col-span-2";
+  const frame = "briefing-in flex min-w-0 flex-col gap-1 rounded-lg bg-card px-5 py-4 max-sm:last:odd:col-span-2";
 
   if (figure.value === null) {
     return (
@@ -31,7 +32,7 @@ function FigureCard({ figure, index, factsId }: { figure: Figure; index: number;
   return (
     <dl className={cn(frame, "shadow-card")} style={delay} data-checky-box="" data-checky-title={figure.label} data-checky-sources={factsId ? figureSources(factsId, figure.id) : undefined}>
       <dt className="text-sm leading-snug text-muted-foreground lg:min-h-[2lh]">{figure.label}</dt>
-      <dd className="flex flex-wrap items-baseline gap-x-2 text-[26px] leading-tight font-semibold text-chart-1 tabular-nums sm:text-[28px]">
+      <dd className={cn(statValue, "flex flex-wrap items-baseline gap-x-2")}>
         <span>
           <span data-briefing-count={figure.value} data-checky-tone={newBreaks ? "new" : undefined}>
             {formatCount(figure.value)}

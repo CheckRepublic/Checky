@@ -69,7 +69,7 @@ export function ScoreEquation({ finding, snapshotLabel }: { finding: Finding; sn
               return (
                 <Fragment key={factor}>
                   {index > 0 ? <Operator>×</Operator> : null}
-                  <div className="flex min-w-0 flex-col gap-1.5 rounded-lg p-3.5 shadow-card">
+                  <div className="flex min-w-0 flex-col gap-1.5 rounded-lg bg-card p-3.5 shadow-card">
                     <span className="text-[13px] text-muted-foreground">
                       {index > 0 ? <LeadSign>×</LeadSign> : null}
                       {capitalize(factor)}

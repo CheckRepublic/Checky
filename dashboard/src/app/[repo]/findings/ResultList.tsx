@@ -60,7 +60,6 @@ function softBreaks(text: string): ReactNode {
 const CARD = "grid grid-cols-[3rem_minmax(0,1fr)] items-start gap-x-4 gap-y-3 rounded-lg bg-card p-4 shadow-card sm:px-5 lg:grid-cols-[3.5rem_minmax(0,1fr)_5rem_9.5rem] lg:gap-x-6 lg:py-5 outline-chart-1 outline-offset-2 transition-[outline-color] data-[linked=true]:outline-2 data-[linked=true]:outline-solid";
 const TITLE = "text-base leading-snug font-semibold text-foreground break-words no-underline hover:text-primary hover:underline underline-offset-2";
 const MODULE_LINK = "text-muted-foreground underline decoration-border-strong underline-offset-2 hover:text-primary hover:decoration-current";
-const ACTION_LINK = "inline-flex h-8 items-center px-3 text-sm text-primary no-underline hover:underline underline-offset-2";
 
 function scoreTitle(finding: Finding): string {
   const factors = FACTORS.map((factor) => {
@@ -218,15 +217,9 @@ function Card({ repo, finding, snapshot, showFiles, label, primary, triage }: { 
           )}
         </div>
         <div className="flex shrink-0 justify-end lg:self-center">
-          {primary ? (
-            <ResultAction href={href} className="w-auto md:min-w-[140px]">
-              Show evidence
-            </ResultAction>
-          ) : (
-            <AppLink href={href} className={ACTION_LINK}>
-              Show evidence
-            </AppLink>
-          )}
+          <ResultAction href={href} variant={primary ? "default" : "outline"} className="w-auto md:min-w-[140px]">
+            Show evidence
+          </ResultAction>
         </div>
       </div>
     </li>
@@ -242,7 +235,7 @@ interface ResultListProps {
   label?: FindingLabel;
   /** Dismissals and open issues, for their chips and the dimmed card of a dismissed finding. */
   triage?: Triage;
-  /** Give the first card the page's one primary button. Every other card has the same action as a link. */
+  /** Give the first card the page's one primary button. Every other card has the same action as an outline button. */
   primaryFirst?: boolean;
 }
 

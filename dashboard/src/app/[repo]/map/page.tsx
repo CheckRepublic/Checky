@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { EmptyState } from "@/components/EmptyState";
+import { PageStack } from "@/components/PageGrid";
 import { PageHeader } from "@/components/PageHeader";
 import { shellWideAlign } from "@/components/shell";
 import { ModuleMap } from "@/components/views/ModuleMap";
@@ -26,7 +27,7 @@ export default async function MapPage(props: PageProps<"/[repo]/map">) {
   const hrefFor = (label: string) => withParams(`/${repo}/map`, { [SNAPSHOT_PARAM]: label, highlight: highlight.join(",") || undefined });
 
   return (
-    <div className="flex flex-col gap-4" data-shell-wide>
+    <PageStack data-shell-wide>
       <div className={shellWideAlign}>
         <PageHeader
           title="Map"
@@ -67,6 +68,8 @@ export default async function MapPage(props: PageProps<"/[repo]/map">) {
               min: Number.isFinite(min) && min > 0 ? min : undefined,
               group: firstParam(search.group),
               q: firstParam(search.q),
+              colour: firstParam(search.colour),
+              chords: firstParam(search.chords),
             }}
           />
         </div>
@@ -78,6 +81,6 @@ export default async function MapPage(props: PageProps<"/[repo]/map">) {
           </p>
         </EmptyState>
       )}
-    </div>
+    </PageStack>
   );
 }

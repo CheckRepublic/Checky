@@ -7,10 +7,10 @@ import { sinceWord } from "@/components/briefing/BriefingToday";
 import { CheckyExplains } from "@/components/briefing/CheckyExplains";
 import { LookFirstFacts, TopicExhibit } from "@/components/briefing/TopicExhibit";
 import { topicHref } from "@/components/briefing/TopicRows";
-import { formatCount, forRole, typeName, usualText } from "@/components/briefing/words";
+import { formatCount, forRole, standingFor, typeName, usualText } from "@/components/briefing/words";
 import { decisionHref } from "@/components/DecisionRow";
 import { noteHref, NoteLink } from "@/components/NoteLink";
-import { PageGrid } from "@/components/PageGrid";
+import { PageGrid, PageStack } from "@/components/PageGrid";
 import { PageHeader } from "@/components/PageHeader";
 import { Panel } from "@/components/Panel";
 import { RESULT_LINK } from "@/components/ResultCard";
@@ -160,7 +160,7 @@ export default async function BriefingTopicPage(props: PageProps<"/[repo]/briefi
     const explainText = [look.title, look.why, ...figures.map((figure) => `${figure.label}: ${String(figure.value)}${figure.hint ? ` (${String(figure.hint)})` : ""}`), ...signs.map(({ candidate, entry }) => `${candidate.title}: ${entry.detail}`)].join("\n");
     const explainSources = cleanRefs([`${facts.note.id}#${look.ref}`, detail?.notes.change, detail?.notes.review, detail?.notes.pull, ...(detail?.decisions.map((decision) => decision.id) ?? [])].filter(Boolean));
     return (
-      <div className="flex min-w-0 flex-col gap-5">
+      <PageStack>
         <PageHeader breadcrumb={back} title={`${look.number} · ${look.title}`} description={look.why} />
         <CheckyExplains repo={repo} title={`Pull request ${look.number}: ${look.title}`} text={explainText} sources={explainSources} initial={look.why} mood="alarmed" />
         {figures.length > 1 ? <Tiles items={figures} /> : null}
@@ -254,11 +254,11 @@ export default async function BriefingTopicPage(props: PageProps<"/[repo]/briefi
             </Panel>
           </div>
         </PageGrid>
-      </div>
+      </PageStack>
     );
   }
 
-  const topics = topicsOf(forRole(facts.candidates, role), (briefing?.tiles ?? []).filter((tile) => tile.type).slice(0, 3), facts.candidates);
+  const topics = topicsOf(forRole(facts.candidates, role), (briefing?.tiles ?? []).filter((tile) => tile.type).slice(0, 3), facts.candidates, standingFor(role));
   const candidate = facts.candidates.find((entry) => topicKey(entry) === key);
   const topic: Topic | undefined = [...topics.wrong, ...topics.watch, ...topics.happened].find((entry) => entry.key === key) ?? (candidate ? measuredTopic(candidate) : undefined);
   if (!topic) notFound();
@@ -283,7 +283,7 @@ export default async function BriefingTopicPage(props: PageProps<"/[repo]/briefi
   const explainSources = cleanRefs([`${facts.note.id}#${measured.type}`, briefing ? `${briefing.note.id}#${measured.type}` : "", ...items.map((entry) => entry.note ?? "").filter((id) => id && known.has(id)).slice(0, 6)].filter(Boolean));
 
   return (
-    <div className="flex min-w-0 flex-col gap-5">
+    <PageStack>
       <PageHeader breadcrumb={back} title={topic.statement} description={topic.why || undefined} />
       <CheckyExplains
         repo={repo}
@@ -376,6 +376,6 @@ export default async function BriefingTopicPage(props: PageProps<"/[repo]/briefi
           </Panel>
         </div>
       </PageGrid>
-    </div>
+    </PageStack>
   );
 }

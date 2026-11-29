@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ChevronDown, TriangleAlert } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
 
 import { VerdictLedger } from "@/components/briefing/VerdictLedger";
 import { EmptyState } from "@/components/EmptyState";
@@ -21,6 +21,7 @@ import { indexedLines, MIN_INDEX_LINES } from "@/lib/indexed";
 import { fullDay } from "@/lib/today";
 import { pickBalance, toLedger } from "@/lib/verdict";
 
+import { AiMonthsPanel } from "./AiMonths";
 import { CHANGES, CohortBars, Cohorts, CohortTable, MarkerFacts, PULL_REQUESTS, type CohortGroup } from "./Cohorts";
 import { Headline } from "./Headline";
 import { plural } from "./numbers";
@@ -30,6 +31,7 @@ import { capsText, periodRows, PeriodsTable } from "./PeriodsTable";
 import { coverageLine, coverageText, reworkHeadline, ReviewTrend, ruleText } from "./Review";
 import { DriftPanel, HotspotsPanel } from "./Structure";
 import { NoVerdict } from "./Verdict";
+import { WorkMixPanel } from "./WorkMix";
 
 export const metadata: Metadata = { title: "Before and after the cutoff" };
 
@@ -44,6 +46,8 @@ const GROWTH_METRICS = [
 const INDEX_METRICS = [...GROWTH_METRICS, { metric: "repo.module_edges", title: "Module edges" }, { metric: "repo.cycle_count", title: "Module cycles" }] as const;
 const GROWTH_IDS = new Set<string>(GROWTH_METRICS.map((entry) => entry.metric));
 
+const DESCRIPTION = "Compares the changes and the structure of the code before and after the cutoff date.";
+
 const MARKER_BOUND = "A visible AI marker is a lower bound: a marker is a tool credit or a recognised AI account in a commit or pull request, and many changes made with an AI tool carry none.";
 
 export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
@@ -55,7 +59,7 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
   if (!report) {
     return (
       <PageGrid>
-        <PageHeader title="Before and after the cutoff" description={name} />
+        <PageHeader title="Before and after the cutoff" description={DESCRIPTION} meta={name} />
         <EmptyState title="No comparison of the two periods yet" command="checky run">
           <p>This page compares the time before and after the cutoff date of the repository. The export holds no cohort.report note.</p>
         </EmptyState>
@@ -158,7 +162,7 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
     <PageGrid>
       <PageHeader
         title={`Before and after ${month}`}
-        description={`Compares the changes and the structure of the code before and after the cutoff date${review ? ", changes with a visible AI marker against those without, and how merged pull requests were reviewed." : ", and changes with a visible AI marker against those without."}`}
+        description={DESCRIPTION}
         meta={
           <>
             <span>
@@ -178,6 +182,11 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
           </>
         }
       />
+      <Fold summary="How to read this page">
+        <p className="m-0 max-w-[80ch] text-sm text-muted-foreground">
+          The page also sets changes with a visible AI marker against those without{review ? ", and shows how merged pull requests were reviewed." : "."}
+        </p>
+      </Fold>
 
       <Headline
         month={month}
@@ -209,6 +218,7 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
       <HotspotsPanel repo={repo} manifest={manifest} pair={pair} items={items} counts={counts} findings={hotspotFindings} labels={labels} />
 
       <SectionHead title="AI-generated risk" />
+      <AiMonthsPanel repo={repo} />
       <Panel
         title="With and without a visible AI marker"
         description="changes after the cutoff"
@@ -300,6 +310,8 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
         </div>
       </Panel>
 
+      <WorkMixPanel repo={repo} cutoff={cutoff} />
+
       <Panel
         id="growth"
         title="Growth across the cutoff"
@@ -316,30 +328,30 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
 
       <div id="caveats">
         <OpenOnHash prefix="caveats" />
-        <Alert variant="warning" role="note" className="p-0">
-          <details className="group/caveats">
-            <summary className="flex w-full cursor-pointer list-none items-center gap-2.5 rounded-lg px-4 py-3 text-left text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/40 [&::-webkit-details-marker]:hidden">
-              <TriangleAlert className="size-4 shrink-0 text-warning-strong" aria-hidden="true" />
-              <span className="min-w-0 flex-1">
-                <span className="font-semibold">Limits of this comparison</span>
-                <span className="text-muted-foreground">
+        <Alert variant="warning" role="note" className="px-4 py-3">
+          <TriangleAlert className="text-warning-strong" aria-hidden="true" />
+          <Fold
+            summary={
+              <span>
+                <span className="font-semibold text-foreground">Limits of this comparison</span>
+                <span className="font-normal text-muted-foreground">
                   {" "}
                   · {caveats.length === 0 ? "the report states no caveat" : `${plural(caveats.length, "point", "points")} to keep in mind. The groups differ in more than the ${review ? "marker or the review" : "marker"}.`}
                 </span>
               </span>
-              <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open/caveats:rotate-180" aria-hidden="true" />
-            </summary>
-            <div className="flex flex-col gap-3 px-4 pb-4 pl-[42px] text-[13px]">
-              {caveats.length > 0 ? (
-                <ul className="flex list-disc flex-col gap-1.5 pl-4 marker:text-warning-strong">
-                  {caveats.map((caveat) => (
-                    <li key={caveat}>{caveat}</li>
-                  ))}
-                </ul>
-              ) : null}
-              <p className="text-muted-foreground">The comparison describes observed differences between the groups.</p>
-            </div>
-          </details>
+            }
+            className="text-sm"
+            contentClassName="text-[13px]"
+          >
+            {caveats.length > 0 ? (
+              <ul className="flex list-disc flex-col gap-1.5 pl-4 marker:text-warning-strong">
+                {caveats.map((caveat) => (
+                  <li key={caveat}>{caveat}</li>
+                ))}
+              </ul>
+            ) : null}
+            <p className="text-muted-foreground">The comparison describes observed differences between the groups.</p>
+          </Fold>
         </Alert>
       </div>
     </PageGrid>

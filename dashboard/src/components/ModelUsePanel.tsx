@@ -4,8 +4,11 @@ import { Fold } from "@/components/Fold";
 import { Panel } from "@/components/Panel";
 import { ShareBar } from "@/components/ShareBar";
 import { ThinkerChip, ThinkerTypeChip } from "@/components/ThinkerChip";
+import { statValue } from "@/components/Tiles";
+import { subTitle } from "@/components/type";
 import { formatCompact, formatFineShare, formatInt, formatPercent, shortCommit } from "@/lib/format";
 import type { CatalogThinker, HeadSource } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 const LANGUAGE: Record<string, string> = { java: "Java", typescript: "TypeScript", tsx: "TSX", javascript: "JavaScript", python: "Python" };
 
@@ -32,7 +35,7 @@ function Group({ title, thinkers }: { title: ReactNode; thinkers: CatalogThinker
   if (thinkers.length === 0) return null;
   return (
     <section className="flex max-w-[52rem] flex-col gap-1">
-      <h3 className="m-0 text-[13px] leading-relaxed font-semibold text-foreground">{title}</h3>
+      <h3 className={cn("m-0", subTitle)}>{title}</h3>
       <ul className="m-0 flex list-none flex-col divide-y p-0 text-[13px]">
         {thinkers.map((thinker) => (
           <li key={thinker.id} className="flex flex-col items-start gap-1 py-2.5 sm:grid sm:grid-cols-[9.5rem_minmax(0,1fr)] sm:gap-3">
@@ -89,11 +92,11 @@ export function ModelUsePanel({ sent, source, thinkers, order, notes, withoutMod
         <div className="flex flex-col gap-3">
           {sent > 0 ? (
             <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span className="text-[32px] leading-none font-semibold text-chart-1 tabular-nums sm:text-[36px]">{formatFineShare(share)}</span>
-              <span className="text-[15px] leading-snug text-foreground">of the tokens it would take to send every source file once</span>
+              <span className={statValue}>{formatFineShare(share)}</span>
+              <span className="text-sm leading-snug text-foreground">of the tokens it would take to send every source file once</span>
             </p>
           ) : (
-            <p className="m-0 text-[15px] leading-snug font-medium text-foreground">No tokens were sent to a model in these runs.</p>
+            <p className="m-0 text-sm leading-snug font-medium text-foreground">No tokens were sent to a model in these runs.</p>
           )}
           <div className="flex flex-col gap-1.5">
             {/* The track is the baseline here, not empty space, so it takes the border tone to stay visible on a dark card.

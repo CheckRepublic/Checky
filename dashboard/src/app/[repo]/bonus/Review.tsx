@@ -3,6 +3,7 @@ import { Fold } from "@/components/Fold";
 import { Panel } from "@/components/Panel";
 import { QuarterChart, type QuarterFigure, type QuarterPoint } from "@/components/QuarterChart";
 import { ThinkerTypeChip } from "@/components/ThinkerChip";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatNumber } from "@/components/views/values";
 import type { Finding } from "@/lib/findings";
 import { num, type Dict } from "@/lib/payload";
@@ -223,35 +224,35 @@ export function ReviewTrend({ repo, review, cutoff, thin }: ReviewTrendProps) {
             ) : null}
           </p>
           <Fold summary="Show the data" count={quarters.length} className="text-[13px]" contentClassName="mt-2">
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse [&_td]:border-b [&_td]:border-border [&_td]:py-1.5 [&_td]:pr-4 [&_td]:whitespace-nowrap [&_th]:border-b [&_th]:border-border [&_th]:py-1.5 [&_th]:pr-4 [&_th]:text-left [&_th]:text-xs [&_th]:font-medium [&_th]:whitespace-nowrap [&_th]:text-muted-foreground">
-                <thead>
-                  <tr>
-                    <th>Quarter</th>
-                    {COLUMNS.map((column) => (
-                      <th key={column.header} className="text-right!">
-                        {column.header}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {quarters.map((quarter) => (
-                    <tr key={quarter.quarter}>
-                      <td className="tabular-nums">
-                        {formatQuarter(quarter.quarter)}
-                        {quarter.partial ? <span className="text-faint"> · partial</span> : null}
-                      </td>
-                      {COLUMNS.map((column) => (
-                        <td key={column.header} className="text-right tabular-nums">
-                          {cell(column.value(quarter), column.format)}
-                        </td>
-                      ))}
-                    </tr>
+            <Table className="text-[13px]">
+              <TableHeader>
+                <TableRow>
+                  <TableHead scope="col" className="pl-0">
+                    Quarter
+                  </TableHead>
+                  {COLUMNS.map((column) => (
+                    <TableHead key={column.header} scope="col" className="text-right last:pr-0">
+                      {column.header}
+                    </TableHead>
                   ))}
-                </tbody>
-              </table>
-            </div>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {quarters.map((quarter) => (
+                  <TableRow key={quarter.quarter}>
+                    <TableCell className="pl-0 tabular-nums">
+                      {formatQuarter(quarter.quarter)}
+                      {quarter.partial ? <span className="text-faint"> · partial</span> : null}
+                    </TableCell>
+                    {COLUMNS.map((column) => (
+                      <TableCell key={column.header} className="text-right tabular-nums last:pr-0">
+                        {cell(column.value(quarter), column.format)}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           </Fold>
         </>
       ) : (

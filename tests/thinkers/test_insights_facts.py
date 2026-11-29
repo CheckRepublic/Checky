@@ -11,7 +11,7 @@ from checky.runner.manifest import Thinker, needs
 from checky.thinkers import insights_facts
 from checky.thinkers.insights_facts import InsightsFacts, _owner_rules, _owners
 from checky.thinkers.news_facts import NewsFacts
-from tests.thinkers.test_news_facts import HEAD, HOT, T0, Repo, Snapshots, change, days_before, pull
+from tests.thinkers.test_news_facts import HEAD, HOT, T0, Charts, Repo, Snapshots, change, days_before, pull
 from tests.thinkers.test_test_map import run, shop_with_files
 
 JAVA = "server/src/main/java/com/example/shop"
@@ -146,6 +146,58 @@ def test_the_note_holds_no_name_and_no_login(shop_config, board):
     text = json.dumps(p).lower()
     assert rows(p)["pr:980"]["signs"] == ["unapproved"]
     assert all(word not in text for word in ("grace", "hopper", "ada", "author", "login"))
+
+
+# ---- the changes of one module ----
+
+
+def named(payload: dict, module: str) -> list[str]:
+    """The rows the page lists for a module: the first ``per_module`` rows that name it."""
+    by = payload["by_module"]
+    return [row["ref"] for row in by["rows"] if module in row["modules"]][:by["per_module"]]
+
+
+def test_a_module_lists_its_newest_changes_and_a_change_has_one_row(shop_config, board, monkeypatch):
+    monkeypatch.setattr(insights_facts, "MODULE_CHANGES", 2)
+    day = [days_before(HEAD, age) for age in range(6)]
+    p = insights(shop_config, board, Graph(), Repo(changes=[
+        change(701, day[1], modules=("orders",), paths=(ORDER,)),
+        change(702, day[2], modules=("billing", "orders"), paths=(ORDER, INVOICE)),
+        change(703, day[3], modules=("orders",), paths=(CART,)),
+        # the third newest of orders, and the second newest of billing: it has a row for billing
+        change(704, day[4], modules=("orders", "billing"), paths=(ORDER, INVOICE)),
+        change(705, day[5], modules=("orders",), paths=(ORDER,)),
+        change(706, day[1], modules=(), paths=("README.md",)),
+        change(707, days_before(T0, 5), modules=("shipping",), paths=(LABEL,)),
+    ], pulls=[pull(701, day[1], day[1])]))
+    by = p["by_module"]
+    assert by["per_module"] == 2
+    assert [row["ref"] for row in by["rows"]] == ["pr:701", "pr:702", "pr:704"]
+    assert by["rows"][0] == {"ref": "pr:701", "title": "Change 701", "day": "2026-10-04", "modules": ["orders"],
+                             "url": "https://github.com/example/shop/pull/701"}
+    assert by["rows"][2]["modules"] == ["billing", "orders"] and by["rows"][2]["url"] == ""
+    assert named(p, "orders") == ["pr:701", "pr:702"] and named(p, "billing") == ["pr:702", "pr:704"]
+    # merged before the window, and no module named
+    assert named(p, "shipping") == []
+
+
+def test_the_list_of_a_module_has_as_many_changes_as_news_facts_counts_for_it(shop_config, board):
+    inside = [days_before(HEAD, age) for age in (1, 2, 3)]
+    changes = [change(711, inside[0], modules=("orders", "billing"), paths=(ORDER, INVOICE)),
+               change(712, inside[1], modules=("orders",), paths=(CART,)),
+               change(713, inside[2], modules=("shipping",), paths=(LABEL,)),
+               change(714, HEAD, commit="to", modules=("orders",), paths=(ORDER,)),
+               change(715, T0, commit="from", modules=("orders",), paths=(ORDER,))]
+    loc = {"billing": 5, "orders": 7, "shipping": 3, "web-cart": 2}
+    run(shop_config, board, Graph(), Repo(changes=changes), Charts(loc=loc), NewsFacts(), InsightsFacts())
+    news, = board.notes("news.facts")
+    mine, = board.notes("insights.facts")
+    landed = {entry["module"]: entry["changes"] for entry in news.payload["landed"]}
+    assert landed == {"billing": 1, "orders": 3, "shipping": 1, "web-cart": 0}
+    assert {module: len(named(mine.payload, module)) for module in landed} == landed
+    # the rows are no sources: the export would hold every listed change
+    sources = {board.get(r.dst).payload.get("change_id") for r in board.outgoing(mine.id, "derived_from")}
+    assert "pr:713" in sources and len(sources - {None}) <= insights_facts.WIDEST_ROWS
 
 
 # ---- who carries the busiest areas ----

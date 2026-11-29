@@ -15,6 +15,7 @@ import { NODE_ADDED, NODE_CYCLE_ADDED, NODE_CYCLE_REMOVED, NODE_REMOVED, NODE_SE
 import { CARD_WRAPPER, CARD_Z, CardNode, type CardNodeType } from "@/components/flow/nodes";
 import { NoteLink } from "@/components/NoteLink";
 import { segmentItemClass, segmentTrackClass } from "@/components/Segmented";
+import { subTitle } from "@/components/type";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { DiffEdge, DiffGraphModel, DiffNode, EdgeStatus } from "@/lib/diffGraph";
@@ -469,7 +470,7 @@ function DiffGraphFlow({ repo, model, scopeParam }: Props) {
           ) : (
             <>
               <div className="flex items-baseline justify-between gap-2">
-                <h3 className="text-[15px] font-semibold">Changed edges</h3>
+                <h3 className={subTitle}>Changed edges</h3>
                 <span className="font-mono text-xs text-faint tabular-nums">{drawn.changedTotal}</span>
               </div>
               {changed.length === 0 ? (

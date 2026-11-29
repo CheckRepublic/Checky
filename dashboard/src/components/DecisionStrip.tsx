@@ -272,7 +272,7 @@ export function DecisionStrip({ decisions, windows, links }: DecisionStripProps)
           {layout.ticks.map((tick) => (
             <g key={tick.label}>
               <line className="stroke-border-strong" x1={tick.x} x2={tick.x} y1={layout.axisY} y2={layout.axisY + 5} />
-              <text className="fill-faint font-mono text-[10.5px] tabular-nums" x={tick.x} y={layout.axisY + 19} textAnchor="middle">
+              <text className="fill-faint font-mono text-[11px] tabular-nums" x={tick.x} y={layout.axisY + 19} textAnchor="middle">
                 {tick.label}
               </text>
             </g>

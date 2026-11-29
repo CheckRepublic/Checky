@@ -1,4 +1,4 @@
-import { ArrowRightIcon, ChevronDownIcon } from "lucide-react";
+import { ChevronRightIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { AppLink } from "@/components/AppLink";
@@ -128,10 +128,11 @@ export function DecisionRow({ repo, decision: d, github, reviewer }: DecisionRow
           <p className="m-0 line-clamp-2 max-w-[80ch] text-sm text-muted-foreground group-open/row:line-clamp-none group-open/row:text-foreground">
             {d.decision || "The record states no decision."}
           </p>
-          <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground group-hover/row:text-foreground group-open/row:text-primary">
+          {/* Drawn as a quiet Fold summary; the whole row stays the toggle, so a click on the title opens it too. */}
+          <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground group-hover/row:text-foreground">
+            <ChevronRightIcon className="size-3.5 shrink-0 transition-transform group-open/row:rotate-90" aria-hidden="true" />
             <span className="group-open/row:hidden">Show details{summary ? ` · ${summary}` : ""}</span>
             <span className="hidden group-open/row:inline">Hide details</span>
-            <ChevronDownIcon className="size-3.5 transition-transform group-open/row:rotate-180" aria-hidden="true" />
           </span>
         </summary>
         <div className="mt-3 flex max-w-[96ch] flex-col gap-3.5 rounded-lg bg-muted/50 px-4 py-3.5">
@@ -172,8 +173,8 @@ export function DecisionRow({ repo, decision: d, github, reviewer }: DecisionRow
           </div>
         </div>
       </details>
-      <AppLink href={decisionHref(repo, d.note.id)} className={cn(buttonVariants({ size: "sm", variant: draft && reviewer ? "secondary" : "ghost" }), "self-start no-underline")}>
-        {draft && reviewer ? "Review" : "Open"} <ArrowRightIcon aria-hidden="true" />
+      <AppLink href={decisionHref(repo, d.note.id)} className={cn(buttonVariants({ size: "sm", variant: "outline" }), "self-start no-underline")}>
+        {draft && reviewer ? "Review" : "Open"}
       </AppLink>
     </li>
   );

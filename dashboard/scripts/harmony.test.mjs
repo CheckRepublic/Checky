@@ -22,13 +22,16 @@ const {
   KNOWN_SIGNALS,
   KNOWN_THEMES,
   MOVEMENT_WORD,
+  baseLine,
   countSentence,
   coverageSentence,
   formatSignal,
   headQuarter,
   movementPhrase,
+  movementShort,
   pickHarmony,
   rowTitle,
+  themeReadable,
   themeSignals,
   themeSummary,
   toHarmony,
@@ -210,6 +213,18 @@ test("movement is worded neutrally, never as better or worse", () => {
   assert.equal(movementPhrase(toHarmony(harmony()).signals[0]), "up from a baseline of 1.60");
   assert.equal(movementPhrase({ ...signal(), movement: "level" }), "level with a baseline of 1.60");
   assert.equal(movementPhrase({ ...signal(), movement: "not_enough_data", baseline: null }), "not enough earlier quarters to compare");
+  assert.equal(themeReadable({ reading: "Mixed" }), true);
+  assert.equal(themeReadable({ reading: "Not enough data" }), false);
+  assert.equal(themeReadable({ reading: "First reading" }), false);
+  assert.equal(movementShort(signal()), "up from 1.60");
+  assert.equal(movementShort({ ...signal(), movement: "level" }), "level with 1.60");
+  assert.equal(movementShort({ ...signal(), movement: "up", baseline: null }), "not enough data");
+  assert.equal(baseLine(signal()), "58 pull requests");
+  assert.equal(baseLine(signal({ id: "share_people_reviewing", latest: { quarter: "2026-Q3", value: 0.5, n: 1 } })), "1 active person");
+  assert.equal(baseLine(signal({ id: "share_warm", latest: { quarter: "2026-Q3", value: 0.31, n: 166 } })), "166 judged comments");
+  // The base of a signal this module does not know could be anything, so it is not worded.
+  assert.equal(baseLine(signal({ id: "new_signal" })), "");
+  assert.equal(baseLine(signal({ latest: null })), "");
   assert.equal(rowTitle(signal()), "1.90 in Q3 2026, from 58 against a baseline of 1.60");
   assert.equal(rowTitle({ ...signal(), latest: null, reason: "Too few pull requests." }), "Too few pull requests.");
 });

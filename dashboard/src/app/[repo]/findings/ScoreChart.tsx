@@ -1,4 +1,6 @@
 import { AppLink } from "@/components/AppLink";
+import { cardCaption, cardTitle } from "@/components/type";
+import { Button } from "@/components/ui/button";
 import { joinClauses, topList } from "@/lib/chartSummary";
 import { detectorName } from "@/lib/detectors";
 import type { Finding } from "@/lib/findings";
@@ -117,13 +119,13 @@ export function ScoreChart(props: ScoreChartProps) {
 
   return (
     <ChartState info={info} currentPage={currentPage}>
-      <section data-checky-target="score-chart" data-checky-data={data} aria-labelledby="score-dots-title" className="flex min-w-0 flex-col gap-4 rounded-lg bg-card p-5 shadow-card sm:p-6">
+      <section data-checky-target="score-chart" data-checky-data={data} aria-labelledby="score-dots-title" className="flex min-w-0 flex-col gap-4 rounded-lg bg-card px-5 py-4 shadow-card">
         <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3">
           <div className="flex min-w-0 flex-col gap-0.5">
-            <h2 id="score-dots-title" className="text-lg leading-snug font-semibold text-foreground">
+            <h2 id="score-dots-title" className={cardTitle}>
               All findings by score
             </h2>
-            <p className="max-w-[62ch] text-[13px] text-muted-foreground">
+            <p className={cn(cardCaption, "max-w-[62ch]")}>
               Each dot is one ranked finding, placed by its score. Point at a dot to see it, drag across the chart or choose a band to narrow the list.
             </p>
           </div>
@@ -136,9 +138,11 @@ export function ScoreChart(props: ScoreChartProps) {
             {matching}
           </span>
           {chosen ? (
-            <AppLink href={bandHref(null)} scroll={false} className="text-sm font-normal text-primary no-underline hover:underline">
-              Show all
-            </AppLink>
+            <Button asChild variant="link" size="sm" className="font-normal">
+              <AppLink href={bandHref(null)} scroll={false}>
+                Show all
+              </AppLink>
+            </Button>
           ) : null}
         </p>
 

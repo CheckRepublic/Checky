@@ -17,3 +17,11 @@ export function PageGrid({ className, ...rest }: ComponentProps<"div">) {
     />
   );
 }
+
+/**
+ * The sections of a page below each other, with the same step as the rows of PageGrid, so a page that
+ * mixes both keeps one rhythm. Every page root uses one of the two.
+ */
+export function PageStack({ className, ...rest }: ComponentProps<"div">) {
+  return <div className={cn("flex min-w-0 flex-col gap-4 lg:gap-5", className)} {...rest} />;
+}

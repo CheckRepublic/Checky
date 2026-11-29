@@ -107,7 +107,7 @@ def test_asks_the_gateway_once_under_its_own_purpose_with_page_history_and_facts
     assert [c["purpose"] for c in calls] == [PURPOSE] and calls[0]["system"] == SYSTEM and calls[0]["effort"] == "low"
     user = calls[0]["user"]
     assert "The page  text" in user and "You: hi\nChecky: hello" in user and "Question: What first?" in user
-    assert "1. Module cycle" in user and "What changed in my area?" in user
+    assert "1. Module cycle" in user and "What changed in the code I work in?" in user
 
 
 def test_a_failed_call_keeps_what_was_paid_and_exits_1(run, monkeypatch):

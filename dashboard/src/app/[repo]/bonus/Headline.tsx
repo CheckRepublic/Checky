@@ -1,3 +1,5 @@
+import { statValue } from "@/components/Tiles";
+import { cardTitle } from "@/components/type";
 import { deltaText, isLevel, periodRibbon, valueText, type Shift } from "@/lib/cohort";
 import { formatDate, formatInt } from "@/lib/format";
 import { milestoneMarks } from "@/lib/milestones";
@@ -58,7 +60,7 @@ function statOf(shift: Shift): Stat | null {
 
 const FIGURE = "row-span-3 grid min-w-0 grid-rows-subgrid gap-y-0.5 border-l-2 border-chart-1/30 pl-3.5";
 /** The numbered marker of a launch: on top of its dashed line, and again in the legend. */
-const LAUNCH_BADGE = "flex size-4 shrink-0 items-center justify-center rounded-full border border-foreground/35 bg-card text-[10px] leading-none font-medium text-muted-foreground tabular-nums transition-colors";
+const LAUNCH_BADGE = "flex size-4 shrink-0 items-center justify-center rounded-full border border-foreground/35 bg-card text-[11px] leading-none font-medium text-muted-foreground tabular-nums transition-colors";
 /**
  * Pointing at a launch, on the strip or in the legend, highlights its line and both of its markers. The page renders
  * on the server, so this is one :has() rule per marker instead of hover state.
@@ -73,7 +75,7 @@ function launchHighlight(count: number): string {
   }).join("");
 }
 
-const FIGURE_VALUE = "m-0 text-[26px] leading-tight font-semibold whitespace-nowrap text-chart-1 tabular-nums sm:text-[28px]";
+const FIGURE_VALUE = cn("m-0 whitespace-nowrap", statValue);
 
 /** A label pinned to a point of the strip: it grows to the right of the point in the left half and to the left in the right half, so it never leaves the card. */
 function pin(fraction: number): { style: { left: string }; className: string } {
@@ -98,7 +100,7 @@ export function Headline({ month, shifts, sentence, marker, marked, changes, win
   return (
     <section aria-label={`What changed since ${month}`} data-checky-data={`${sentence} ${marker}`} className="flex min-w-0 flex-col gap-6 rounded-lg bg-card px-5 pt-4 pb-5 shadow-card">
       <div className="flex flex-col gap-4">
-        <h2 className="text-lg leading-snug font-semibold text-foreground">What changed since {month}</h2>
+        <h2 className={cardTitle}>What changed since {month}</h2>
         {stats.length > 0 ? null : <p className="max-w-[86ch] text-base leading-snug text-pretty text-muted-foreground">{sentence}</p>}
         {/* Each figure spans three rows of the list's grid, so a label that wraps to two lines does not push the
             detail of its figure below those of the figures beside it. */}

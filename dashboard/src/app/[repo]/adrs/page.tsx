@@ -6,15 +6,19 @@ import { sinceWord } from "@/components/briefing/BriefingToday";
 import { Chip } from "@/components/Chip";
 import { DataTable, type Column } from "@/components/DataTable";
 import { DecisionListControls } from "@/components/DecisionListControls";
+import { DecisionFunnel } from "@/components/decisions/DecisionFunnel";
+import { HistoryChart } from "@/components/decisions/HistoryChart";
 import { TeamAgenda } from "@/components/decisions/TeamAgenda";
 import { decisionHref, DecisionRow, monthOf } from "@/components/DecisionRow";
 import { DirectionMark, LocationList } from "@/components/DriftMarks";
 import { EmptyState } from "@/components/EmptyState";
+import { Fold } from "@/components/Fold";
 import { InfoTip } from "@/components/InfoTip";
 import { ModelTag } from "@/components/ModelText";
 import { noteHref, NoteLink } from "@/components/NoteLink";
 import { NoteRef } from "@/components/NoteRef";
 import { OpenOnHash } from "@/components/OpenOnHash";
+import { PageStack } from "@/components/PageGrid";
 import { PageHeader } from "@/components/PageHeader";
 import { Panel } from "@/components/Panel";
 import { ReviewForm } from "@/components/ReviewForm";
@@ -49,6 +53,9 @@ interface Against {
   verdict: Verdict;
   decisions: Note[];
 }
+
+// A figure that was not measured must not be the loudest thing in the row of tiles.
+const notAvailable = <span className="text-lg font-medium text-faint">n/a</span>;
 
 const plural = (count: number, one: string, many: string) => `${formatInt(count)} ${count === 1 ? one : many}`;
 
@@ -96,61 +103,21 @@ function RuleSpark({ row }: { row: RuleRow }) {
   );
 }
 
-/** When what was decided: one line from the oldest date to the newest, a mark per decision and per snapshot. */
-function HistoryLine({ decisions, snapshots }: { decisions: readonly Decision[]; snapshots: readonly Snapshot[] }) {
+/** What Checky reads of the history chart: how many decisions over which time, the busiest years, the drafts and the newest one. */
+function historyData(decisions: readonly Decision[]): string {
   const dated = decisions.filter((decision) => !Number.isNaN(Date.parse(decision.date)));
-  const times = [...dated.map((decision) => Date.parse(decision.date)), ...snapshots.map((snapshot) => Date.parse(snapshot.date))].filter((time) => !Number.isNaN(time));
-  if (dated.length === 0 || times.length < 2) return null;
-  const lo = Math.min(...times);
-  const hi = Math.max(...times);
-  const x = (date: string) => `${(((Date.parse(date) - lo) / Math.max(1, hi - lo)) * 92 + 4).toFixed(1)}%`;
-  const labelled = dated.length <= MANY;
-  // What Checky reads of the line: how many decisions over which time, the busiest years, the drafts and the newest one.
+  if (dated.length === 0) return "";
   const byDate = [...dated].sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
   const years = new Map<string, number>();
   for (const decision of dated) years.set(decision.date.slice(0, 4), (years.get(decision.date.slice(0, 4)) ?? 0) + 1);
   const drafts = dated.filter((decision) => decision.origin === "derived").length;
   const newest = byDate.at(-1)!;
-  const data = joinClauses([
+  return joinClauses([
     `${dated.length} ${dated.length === 1 ? "decision" : "decisions"} from ${monthOf(byDate[0]!.date)} to ${monthOf(newest.date)}`,
     Math.max(...years.values()) > 1 ? `most in a year: ${topList([...years].map(([year, count]) => ({ name: year, value: count })), 2)}` : "",
     `${drafts} of them drafts derived from the history`,
     `newest: ${newest.title}`,
   ]);
-  return (
-    <div className={cn("relative", labelled ? "h-24" : "h-14")} aria-hidden="true" data-checky-data={data}>
-      <div className={cn("absolute inset-x-0 border-t border-border-strong", labelled ? "top-12" : "top-4")} />
-      {snapshots.map((snapshot, index) => (
-        <span
-          key={snapshot.frame}
-          className={cn("absolute flex -translate-x-1/2 flex-col items-center gap-1 font-mono text-[11px] text-muted-foreground", labelled ? "top-11" : "top-3")}
-          style={{ left: x(snapshot.date) }}
-          title={`${snapshot.label} · ${formatDate(snapshot.date)}`}
-        >
-          <i className="block h-2 border-l border-border-strong" />
-          {/* only the ends are labelled: snapshots in between can share a date */}
-          {index === 0 || index === snapshots.length - 1 ? snapshot.label : null}
-        </span>
-      ))}
-      {dated.map((decision, index) => {
-        const draft = decision.origin === "derived";
-        const dot = <i className={cn("block size-2.5 rounded-full", draft ? "border border-dashed border-llm-strong bg-llm-bg" : "bg-chart-1")} />;
-        return (
-          <a
-            key={decision.note.id}
-            href={`#adr-${decision.note.id}`}
-            tabIndex={-1}
-            title={`${monthOf(decision.date)}: ${decision.title}`}
-            className="absolute flex -translate-x-1/2 flex-col items-center gap-1 no-underline"
-            style={{ left: x(decision.date), top: labelled ? (index % 2 ? 0 : 4) : 11 }}
-          >
-            {labelled ? <Chip tone={draft ? "llm" : "success"}>{monthOf(decision.date)}</Chip> : null}
-            {dot}
-          </a>
-        );
-      })}
-    </div>
-  );
 }
 
 export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
@@ -178,8 +145,8 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
 
   if (decisions.length === 0 && rules.length === 0 && rejected.length === 0) {
     return (
-      <div className="flex flex-col gap-5">
-        <PageHeader title="Decisions" />
+      <PageStack>
+        <PageHeader title="Decisions" description="The team's decisions, and whether the code keeps to them." />
         <EmptyState title={`${name} has no decision record and no rule`}>
           <p>
             The repository holds no file that records an architecture decision, and the configuration of this analysis names no architecture rule for it. So
@@ -194,7 +161,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
                 : "The export holds such steps, but no draft for them."}
           </p>
         </EmptyState>
-      </div>
+      </PageStack>
     );
   }
 
@@ -272,7 +239,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
       ? [
           {
             label: `Rule violations at ${head?.label ?? "head"}`,
-            value: atHead ? countText(atHead.count, atHead.exact) : "n/a",
+            value: atHead ? countText(atHead.count, atHead.exact) : notAvailable,
             hint: !atHead
               ? "not checked"
               : start && atFirst && snapshots.length > 1 && atFirst.count !== atHead.count
@@ -283,7 +250,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
             info: "One violation per rule, source module and target module, as the detector rule_violation counts them.",
           },
           checkedAtHead === 0
-            ? { label: "Rules kept", value: "n/a", hint: "not checked" }
+            ? { label: "Rules kept", value: notAvailable, hint: "not checked" }
             : { label: "Rules kept", value: `${formatInt(kept)} / ${formatInt(checkedAtHead)}`, hint: `at ${head?.label ?? "head"}` },
         ]
       : []),
@@ -305,7 +272,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
       header: "Drift item",
       cell: (row) => (
         <span className="flex min-w-56 flex-col items-start gap-0.5">
-          <NoteLink repo={repo} id={row.item.note.id} className="text-[13.5px] leading-snug font-medium" title={row.item.note.summary}>
+          <NoteLink repo={repo} id={row.item.note.id} className="text-sm leading-snug font-medium" title={row.item.note.summary}>
             {row.item.title}
           </NoteLink>
           <span className="font-mono text-xs text-faint">{row.pair.label}</span>
@@ -351,8 +318,17 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
     { id: "code", header: "Code", cell: (row) => <LocationList locations={row.item.locations} github={github} commit={row.pair.toCommit} max={1} /> },
   ];
 
+  const decisionList = (
+    // flex, because the sort order of the controls places the rows with the CSS order property
+    <ul id="decision-list" className="m-0 flex list-none flex-col p-0">
+      {decisions.map((decision) => (
+        <DecisionRow key={decision.note.id} repo={repo} decision={decision} github={github} reviewer={reviewer} />
+      ))}
+    </ul>
+  );
+
   return (
-    <div className="flex flex-col gap-5">
+    <PageStack>
       <OpenOnHash prefix="adr-" />
       <PageHeader title="Decisions" description="The team's decisions, and whether the code keeps to them." />
 
@@ -387,6 +363,8 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
 
       <Tiles items={tiles} />
 
+      <DecisionFunnel coverage={coverage} decisions={every} />
+
       {decisions.length > 0 || rejected.length > 0 ? (
         <Panel
           data-checky-target="timeline"
@@ -394,20 +372,22 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
           description={drafts.length > 0 ? `Decisions by date · ${plural(drafts.length, "draft waits", "drafts wait")} for a reviewer` : "Decisions by date"}
           info={coverageInfo}
         >
-          <HistoryLine decisions={decisions} snapshots={snapshots} />
-          {decisions.length > MANY ? <DecisionListControls scope="decision-list" entries={decisions.map((decision) => decision.note.id).join(" ")} levels={confidenceLevels(drafts.map((decision) => decision.confidence))} /> : null}
-          {/* flex, because the sort order above places the rows with the CSS order property */}
-          <ul id="decision-list" className="m-0 flex list-none flex-col p-0">
-            {decisions.map((decision) => (
-              <DecisionRow key={decision.note.id} repo={repo} decision={decision} github={github} reviewer={reviewer} />
-            ))}
-          </ul>
+          <HistoryChart
+            decisions={decisions.map((decision) => ({ id: decision.note.id, title: decision.title, date: decision.date, draft: decision.origin === "derived" }))}
+            snapshots={[snapshots[0], snapshots.at(-1)].flatMap((snapshot, index, ends) => (snapshot && (index === 0 || snapshot !== ends[0]) ? [{ label: snapshot.label, date: snapshot.date }] : []))}
+            filters={decisions.length > MANY}
+            data={historyData(decisions)}
+          />
+          {decisions.length > MANY ? (
+            <DecisionListControls scope="decision-list" entries={decisions.map((decision) => decision.note.id).join(" ")} levels={confidenceLevels(drafts.map((decision) => decision.confidence))}>
+              {decisionList}
+            </DecisionListControls>
+          ) : (
+            decisionList
+          )}
           {restated.length > 0 ? (
-            <details className="border-t border-border pt-3 text-[13px]" id="restated">
-              <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">
-                {plural(restated.length, "draft restates", "drafts restate")} a decision above
-              </summary>
-              <ul className="m-0 mt-2 flex list-none flex-col gap-1.5 p-0">
+            <Fold tone="quiet" id="restated" className="border-t border-border pt-3 text-[13px]" contentClassName="mt-2" summary={`${plural(restated.length, "draft restates", "drafts restate")} a decision above`}>
+              <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
                 {restated.map((decision) => (
                   <li key={decision.note.id} id={`adr-${decision.note.id}`} className="scroll-mt-24">
                     <AppLink href={decisionHref(repo, decision.note.id)}>{decision.title}</AppLink>
@@ -416,12 +396,11 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
                   </li>
                 ))}
               </ul>
-            </details>
+            </Fold>
           ) : null}
           {rejected.length > 0 ? (
-            <details className="border-t border-border pt-3 text-[13px]" id="rejected">
-              <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">{plural(rejected.length, "rejected draft", "rejected drafts")}</summary>
-              <ul className="m-0 mt-3 flex list-none flex-col gap-3.5 p-0">
+            <Fold tone="quiet" id="rejected" className="border-t border-border pt-3 text-[13px]" summary={plural(rejected.length, "rejected draft", "rejected drafts")}>
+              <ul className="m-0 flex list-none flex-col gap-3.5 p-0">
                 {rejected.map((entry) => (
                   <li key={entry.note.id} className="flex flex-col gap-1">
                     <div>
@@ -435,7 +414,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
                   </li>
                 ))}
               </ul>
-            </details>
+            </Fold>
           ) : null}
         </Panel>
       ) : null}
@@ -494,9 +473,9 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
           info="Verdicts of the decision model on drift items. Against a draft it is a signal only, not a violation."
           flush
         >
-          <DataTable columns={againstColumns} rows={against} rowKey={(row) => row.item.note.id} empty="No drift item runs against a decision." />
+          <DataTable className="min-w-[52rem]" columns={againstColumns} rows={against} rowKey={(row) => row.item.note.id} empty="No drift item runs against a decision." />
         </Panel>
       ) : null}
-    </div>
+    </PageStack>
   );
 }

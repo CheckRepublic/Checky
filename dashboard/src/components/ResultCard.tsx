@@ -36,10 +36,13 @@ export function LabelChip({ tone = "brand", tip, title, children }: LabelChipPro
   );
 }
 
-/** The one primary action of a result card: a 32px pill, full width on a phone. */
-export function ResultAction({ href, children, className }: { href: string; children: ReactNode; className?: string }) {
+/**
+ * The action of a result card: a 32px pill, full width on a phone. Filled for the one primary action, "outline"
+ * for the same action on the other cards of a list, so every row has the same shape.
+ */
+export function ResultAction({ href, children, className, variant = "default" }: { href: string; children: ReactNode; className?: string; variant?: "default" | "outline" }) {
   return (
-    <Button asChild size="sm" className={cn("w-full font-normal md:w-auto md:min-w-[140px]", className)}>
+    <Button asChild size="sm" variant={variant} className={cn("w-full font-normal md:w-auto md:min-w-[140px]", className)}>
       <AppLink href={href}>{children}</AppLink>
     </Button>
   );

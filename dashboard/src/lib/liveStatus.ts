@@ -97,6 +97,15 @@ export const SILENT_AFTER_MS = 10 * 60 * 1000;
 
 const STATES = new Set(["running", "idle", "failed"]);
 
+/**
+ * The source of the command that works on the board right now, as a status file says ("watch", "rebuild"), or
+ * null: no status, a round that ended, or one that wrote nothing for SILENT_AFTER_MS and so was stopped.
+ */
+export function busyWith(status: LiveStatus | null, now: number): string | null {
+  if (status?.state !== "running" || !(now - Date.parse(status.updated_at) < SILENT_AFTER_MS)) return null;
+  return status.source || "a command";
+}
+
 export function parseLiveStatus(data: unknown): LiveStatus | null {
   if (typeof data !== "object" || data === null) return null;
   const status = data as Partial<LiveStatus>;

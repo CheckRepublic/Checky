@@ -5,10 +5,12 @@ import { NoteLink } from "@/components/NoteLink";
 import { VerdictCell } from "@/components/VerdictCell";
 import { ToneBadge } from "@/components/views/ToneBadge";
 import { DRIFT_GROUPS, shownCount, type DriftItem, type PairInfo, type Verdict } from "@/lib/drift";
+import type { DriftCauses } from "@/lib/driftCause";
 import { formatInt } from "@/lib/format";
 import type { Note } from "@/lib/types";
 
 import type { ChangeGroup } from "./ChangeGroups";
+import { CauseCoverage, IntroducedBy } from "./IntroducedBy";
 import { commitOf, driftHref, placesOf, stepClass, stepName, linkSmall, measureClass, measureLine, titleLink, type DriftState } from "./shared";
 
 /** Rows of a group before the reader asks for all. */
@@ -25,10 +27,12 @@ interface GroupsInput {
   notes: ReadonlyMap<string, Note>;
   /** In a range of summed steps: the step of each item, by note frame. */
   stepNames?: ReadonlyMap<string, string>;
+  /** The changes behind the differences, from the drift.cause note of the pair. */
+  causes?: DriftCauses | null;
 }
 
 /** Every difference of the pair, one accordion group per kind with a table of its items. Kinds without a difference are left out. */
-export function changeGroups({ state, pair, github, items, count, verdicts, notes, stepNames }: GroupsInput): ChangeGroup[] {
+export function changeGroups({ state, pair, github, items, count, verdicts, notes, stepNames, causes }: GroupsInput): ChangeGroup[] {
   const columns: Column<DriftItem>[] = [
     {
       id: "title",
@@ -41,6 +45,7 @@ export function changeGroups({ state, pair, github, items, count, verdicts, note
           </NoteLink>
           {measureLine(item) ? <span className={measureClass}>{measureLine(item)}</span> : null}
           {stepName(item, stepNames) ? <span className={stepClass}>in {stepName(item, stepNames)}</span> : null}
+          <IntroducedBy entries={causes?.items.get(item.note.id)} github={github} />
         </span>
       ),
     },
@@ -79,6 +84,7 @@ export function changeGroups({ state, pair, github, items, count, verdicts, note
         ),
         content: (
           <>
+            <CauseCoverage causes={causes} items={all} />
             <DataTable columns={columns} rows={rows} rowKey={(item) => item.note.id} className="min-w-[940px] table-fixed" />
             {coverage || all.length > GROUP_ROWS ? (
               <p className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 pt-3 text-xs text-muted-foreground">

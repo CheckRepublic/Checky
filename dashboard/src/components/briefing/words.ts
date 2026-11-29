@@ -45,6 +45,18 @@ export function forRole(candidates: readonly Candidate[], role: string): Candida
   return candidates.filter((candidate) => candidate.roles.includes(role));
 }
 
+const CTO_STANDING: ReadonlySet<string> = new Set(["review", "ai-marker", "team"]);
+const NO_STANDING: ReadonlySet<string> = new Set();
+
+/**
+ * The candidate types that answer a standing question of a role, so they get a row inside the usual range too
+ * (docs/adr/0333). The CTO asks every day whether the code that ships is still seen (approvals, AI markers) and
+ * what to raise with the team. The candidates of the Engineer are single items, and those are always news.
+ */
+export function standingFor(role: string): ReadonlySet<string> {
+  return role === "cto" ? CTO_STANDING : NO_STANDING;
+}
+
 /** A short, stable mark of a text, so the page can tell that a tile changed after a new export. */
 export function signature(value: unknown): string {
   const text = JSON.stringify(value);
