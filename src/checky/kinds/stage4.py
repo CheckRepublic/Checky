@@ -126,3 +126,46 @@ register(
         text_fields=("title",), text_trees=("blocks",), reference_fields=("question",),
     )
 )
+
+
+class FlowFacts(Payload):
+    """How pull requests flow from review to release, measured (flow.facts, docs/adr/0338). One note per repository.
+
+    window_from / window_to: the first and the newest merge time of a change on the board. The current quarter is
+    the quarter of window_to: no clock of the machine.
+
+    reviews: None when the board has no change.review note, else {"months": 12, "from", "to", "prs", "thin",
+    "points", "merge_time"}. The twelve months end at the newest merge of a pull request of a person (no bot)
+    with a review record, and from is twelve calendar months before it. prs counts those pull requests, thin the
+    thinly reviewed among them (the rule of review.depth). points has one entry per pull request, sorted by lines
+    then comments: {"lines": changed lines, "comments": review comments (the inline comments of people),
+    "thin": bool, "minutes": from opening to merge, or None}. A point has no number, no title and no author.
+    merge_time: {"median_minutes", "p90_minutes", "buckets": [{"label", "prs"}]} over the points with minutes,
+    with the buckets "under 1 hour", "1 to 4 hours", "4 to 24 hours", "1 to 3 days", "3 to 7 days",
+    "over 7 days" in this order. A lower limit belongs to its bucket: 60 minutes is "1 to 4 hours".
+
+    release: None when the board has no deploy.event of type "release", else {"releases", "last": {"name",
+    "date"}, "unreleased", "rows"}. A release is a name; its date is the earliest created_at of a release event
+    with that name. unreleased counts the merged changes whose change.release is empty. rows has one entry per UTC
+    calendar quarter with a merged change, oldest first: {"quarter": "2026-Q3", "changes", "median_days",
+    "p90_days", "releases", "partial"}. changes counts the merged changes of the quarter that are in a release
+    with a known date; median_days and p90_days are the days from the merge to that date (None without such a
+    change); releases counts the releases published in the quarter; partial is true for the quarter of
+    window_to. A change whose release name has no release event, and a change merged before the first release
+    on the board, are left out of the lead time: what released it is not known.
+
+    Counts, times and booleans only: no login, name, e-mail hash or key of a person (docs/adr/0314).
+    """
+
+    window_from: str
+    window_to: str
+    reviews: dict[str, Any] | None = None
+    release: dict[str, Any] | None = None
+
+
+register(
+    KindSpec(
+        "flow.facts", (3,), "state", FlowFacts, 4,
+        "Each reviewed pull request as a point without identity, and the time from merge to release.",
+    )
+)
