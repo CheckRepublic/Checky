@@ -32,6 +32,9 @@ After a drop on a box, the product owner saw four problems in Checky's bubble:
   and they do not ask what the answer already said. The dashboard asks for them on a drop and on a notice,
   also when a box without sources falls back to the short line. A question asked in this chat is not
   offered again. The fixed questions stay only for an answer that no model wrote.
+  The questions ask only for what the sources of the box answer in full: never for items the sources do
+  not list, such as the rest of a count. In a first test the model asked "What were the other two merges
+  without an approval?", and the answer could not name them.
 - The placement weighs how far the bubble hangs from him: each pixel beyond the usual gap weighs twice a
   row of the bubble. Being at him now beats keeping the box he stands in clear, so the bubble opens right
   above or below him, with its tail at him.
