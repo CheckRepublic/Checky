@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto";
 import { createElement, type ReactNode } from "react";
 
 import { ViewRenderer } from "@/components/views/ViewRenderer";
+import { answerTargets, type AnswerTarget } from "@/lib/answerTargets";
 import { CHAT_TIMEOUT_SECONDS, cleanQuestion } from "@/lib/askLimits";
 import { answerReply, loadAnswer, questionContext, runQuestion, typedOfBox, type BoxContext } from "@/lib/askRun";
 import { listRepos } from "@/lib/board";
@@ -47,6 +48,8 @@ export type CheckyReply =
       reply: string;
       /** Names of modules, findings and decisions the view shows. */
       mentions: string[];
+      /** Pages of the dashboard the view names, for "Take me to" under the reply. */
+      targets: AnswerTarget[];
       view: ReactNode;
     }
   | { ok: false; error: string };
@@ -82,6 +85,7 @@ async function reply(repo: string, answerId: string, persona: Persona, question:
     title,
     reply: line,
     mentions,
+    targets: await answerTargets(repo, answer),
     // Rendered here: the client gets the finished view of the server components.
     view: createElement(ViewRenderer, {
       repo, spec: answer.payload, persona, extraNotes: recalled?.notes, replacedNotes: replaced, decisionBounds,
@@ -90,10 +94,10 @@ async function reply(repo: string, answerId: string, persona: Persona, question:
 }
 
 /** The full answer failed on the server: the quick answer from the page, else the friendly line. */
-async function quick(repo: string, question: string, persona: Persona, context: string, history: unknown, failed: { ref: string; detail: string }): Promise<QuickReply> {
+async function quick(repo: string, question: string, persona: Persona, context: string, history: string, failed: { ref: string; detail: string }): Promise<QuickReply> {
   const base: Omit<QuickReply, "sorry" | "reply"> = { ok: true, quick: true, question, title: question, mentions: [], view: null };
   try {
-    const answer = await quickAnswer(repo, { question, persona, context, history: cleanHistory(history) });
+    const answer = await quickAnswer(repo, { question, persona, context, history });
     if (answer) {
       console.error(`[chat ${failed.ref}] no full answer, Checky answered quickly from the page`);
       return { ...base, sorry: false, reply: answer };
@@ -108,7 +112,8 @@ async function quick(repo: string, question: string, persona: Persona, context: 
 /**
  * Asks one question for Checky's chat. `page` is what the user sees on the page (lib/checkyPage.ts); it
  * goes to the command beside the question, with the box the question is about first (docs/adr/0300).
- * `history` is the last turns of the chat, for the quick answer only. The full answer gets
+ * `history` is the last turns of the chat: the full answer gets them in its context, so a follow-up like
+ * "and why?" knows what it refers to, and the quick answer as its own --history. The full answer gets
  * CHAT_TIMEOUT_SECONDS; when it fails for a reason that is not the user's, the quick answer stands in.
  */
 export async function askChecky(
@@ -120,19 +125,21 @@ export async function askChecky(
   const box = boxOf(input?.box);
   // Cut before it is cleaned: a page of the browser is never longer than the limit, a forged one may be.
   const page = typeof input?.page === "string" ? input.page.slice(0, 8000) : "";
+  const history = cleanHistory(input?.history);
+  // The quick answer reads the chat from --history, so its context stays without it.
   const context = questionContext(page, box);
   try {
-    const run = await runQuestion(repo, question, persona, { context, timeoutSeconds: CHAT_TIMEOUT_SECONDS });
+    const run = await runQuestion(repo, question, persona, { context: questionContext(page, box, history), timeoutSeconds: CHAT_TIMEOUT_SECONDS });
     // A refusal the user should read (login, role, the text, a limit) keeps its own text.
     if (!run.ok) {
       if (!run.failed) return { ok: false, error: run.error };
-      return await quick(repo, question, persona, context, input?.history, run.failed);
+      return await quick(repo, question, persona, context, history, run.failed);
     }
     const full = await reply(repo, run.answer.id, persona, question);
     if (full.ok) return full;
     const ref = randomBytes(4).toString("hex");
     console.error(`[ask ${ref}] the answer ran but cannot be shown: ${full.error}`);
-    return await quick(repo, question, persona, context, input?.history, { ref, detail: full.error });
+    return await quick(repo, question, persona, context, history, { ref, detail: full.error });
   } catch (error) {
     const ref = randomBytes(4).toString("hex");
     console.error(`[ask ${ref}] ${String(error)}`);

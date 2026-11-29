@@ -1,15 +1,16 @@
 "use client";
 
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import type { CheckyReply } from "@/app/[repo]/ask/checkyActions";
-import { describeBox } from "@/lib/checkyBoxes";
+import type { AnswerTarget } from "@/lib/answerTargets";
+import { describeBox, mainBox, matchBox } from "@/lib/checkyBoxes";
 import { PAGE_LINES, matchView, viewOf } from "@/lib/checkyGuide";
 import { DEEP_WAIT_MS, THINKING_LINE, type BoxAnswer } from "@/lib/checkyExplainClient";
 import { ABOUT_ASK, ABOUT_QUESTIONS, MARK_BOARD, MARK_WRITTEN } from "@/lib/checkyLines";
 import type { CheckyInfo } from "@/lib/checkyTypes";
-import { PERSONA_PARAM, parsePersona } from "@/lib/persona";
+import { PERSONA_PARAM, parsePersona, withPersona } from "@/lib/persona";
 
 import { ChatPanel } from "./ChatPanel";
 import { BUBBLE_ID, CheckyBubble } from "./CheckyBubble";
@@ -20,7 +21,7 @@ import type { BubbleChip, BubbleScene, CheckyApi, CheckyPage } from "./types";
 import { useCheckyChat, type ChatAbout, type ChatMessage } from "./useCheckyChat";
 import { useCheckyDrag } from "./useCheckyDrag";
 import { useCheckyLife } from "./useCheckyLife";
-import { useCheckyNotice } from "./useCheckyNotice";
+import { remember as markNoticed, useCheckyNotice } from "./useCheckyNotice";
 import { useCheckyTour } from "./useCheckyTour";
 
 import { GREETED_KEY, shown, firstOfSession, createStage } from "./stage";
@@ -100,10 +101,40 @@ function dropDeskParams(): void {
   window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
 }
 
-type SpotOwner = "about";
+/** Room above and below a box he leads to on arrival: the top bar and his line, and his figure in its corner. */
+const GO_ROOM_ABOVE = 160;
+const GO_ROOM_BELOW = 80;
+/** A page can stream its boxes in after it arrived: he looks again this often, and this many times. */
+const GO_LOOK_MS = 150;
+const GO_LOOKS = 8;
+
+/** Whether two paths name the same page: a module name may come encoded (%2F) or not. */
+function samePath(a: string, b: string): boolean {
+  const plain = (path: string) => {
+    try {
+      return decodeURIComponent(path);
+    } catch {
+      return path;
+    }
+  };
+  return plain(a) === plain(b);
+}
 
 /**
- * Who put the spotlight where it is: a drop on a box ("about"), or nobody (the tour lights its own boxes).
+ * The box "Take me to" leads to on its page: the box the target names, else the main box of the page, else
+ * its first section (the finding page has sections, no boxes), else its headline. Only a box title is
+ * matched, not the label: a module "checky.metrics" would light the "Metrics" panel of its own page.
+ */
+function goBox(box: string | undefined): HTMLElement | null {
+  const main = document.querySelector("main");
+  if (!main) return null;
+  return (box ? matchBox(box) : null) ?? mainBox() ?? Array.from(main.querySelectorAll<HTMLElement>("section")).find(shown) ?? main.querySelector<HTMLElement>("h1");
+}
+
+type SpotOwner = "about" | "go";
+
+/**
+ * Who put the spotlight where it is: a drop on a box ("about"), "Take me to" ("go"), or nobody (the tour lights its own boxes).
  * An owner clears only its own light, so closing the desk leaves a light of the tour.
  */
 function createSpot(api: CheckyApi) {
@@ -157,6 +188,7 @@ export function Companion({ repos }: CompanionProps) {
 
 function CheckyOnStage({ repos }: CompanionProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const search = useSearchParams();
   const persona = parsePersona(search.get(PERSONA_PARAM));
   const answerParam = search.get(ANSWER_PARAM);
@@ -192,6 +224,10 @@ function CheckyOnStage({ repos }: CompanionProps) {
   const handoff = useRef(false);
   /** Counts the requests to show the answer of the desk, so a phone switches to it. */
   const [reveal, setReveal] = useState(0);
+  /** "Take me to" sent him to another page: what he lights there once it arrived. `visit` is the page he left. */
+  const pendingGo = useRef<{ path: string; box: string | undefined; visit: number } | null>(null);
+  /** Ends the light of "Take me to" and its listeners, or null when none is on. */
+  const goLight = useRef<(() => void) | null>(null);
 
   const { repo, view } = useMemo(() => viewOf(pathname), [pathname]);
   const chat = useCheckyChat(repo, persona, stage.toursNow);
@@ -305,6 +341,59 @@ function CheckyOnStage({ repos }: CompanionProps) {
   useLayoutEffect(() => {
     stage.routeChanged();
   }, [stage, page]);
+
+  const endGoLight = () => {
+    const end = goLight.current;
+    goLight.current = null;
+    end?.();
+  };
+
+  /**
+   * "Take me to" arrived: once he stands, he lights the box of the target, walks into its corner and says
+   * so. The light lasts until the reader clicks or types.
+   */
+  const arrive = async (find: string | undefined, visit: number) => {
+    await api.settled();
+    let box: HTMLElement | null = null;
+    for (let looks = 0; looks < GO_LOOKS && !box && api.page().visit === visit; looks += 1) {
+      box = goBox(find);
+      if (!box) await new Promise((resolve) => window.setTimeout(resolve, GO_LOOK_MS));
+    }
+    if (!box || api.page().visit !== visit) return;
+    const top = box.getBoundingClientRect().top;
+    if (top < 0 || top + GO_ROOM_BELOW > window.innerHeight) {
+      window.scrollTo({ top: Math.max(0, window.scrollY + top - GO_ROOM_ABOVE), behavior: api.still() ? "auto" : "smooth" });
+    }
+    endGoLight();
+    spot.show("go", box, true);
+    const off = () => endGoLight();
+    window.addEventListener("pointerdown", off, true);
+    window.addEventListener("keydown", off, true);
+    goLight.current = () => {
+      window.removeEventListener("pointerdown", off, true);
+      window.removeEventListener("keydown", off, true);
+      spot.clear("go");
+    };
+    await api.walkTo(box, { corner: true });
+    if (api.page().visit !== visit || api.busy() || !box.isConnected) return;
+    api.sayMoment("found");
+  };
+
+  // A new page: the light of "Take me to" was the last page's. When "Take me to" led here, he walks to its
+  // box; what he would notice here by himself waits, so he does not walk off from the box he was asked for.
+  // A layout effect, after the stage's: the notice reads that mark in its own effect of this commit.
+  const goArrived = useEffectEvent(() => {
+    endGoLight();
+    const pending = pendingGo.current;
+    if (!pending || page.visit === pending.visit) return;
+    pendingGo.current = null;
+    if (!samePath(page.pathname, pending.path)) return;
+    markNoticed(page.pathname);
+    void arrive(pending.box, page.visit);
+  });
+  useLayoutEffect(() => {
+    goArrived();
+  }, [page]);
 
   const life = useCheckyLife(api, page);
   const drag = useCheckyDrag(api);
@@ -546,6 +635,27 @@ function CheckyOnStage({ repos }: CompanionProps) {
       return;
     }
     void chat.reopen(message.answerId, message.title ?? "");
+  };
+
+  /**
+   * "Take me to" under a reply: the desk or the bubble closes, he leads the reader to the page, persona kept,
+   * and lights its box there. On the page it names already he only walks to the box.
+   */
+  const go = (target: AnswerTarget) => {
+    endGoLight();
+    api.closeBubble();
+    if (deskOpen) closeDesk();
+    const url = new URL(withPersona(target.href, persona), window.location.origin);
+    if (samePath(url.pathname, window.location.pathname)) {
+      pendingGo.current = null;
+      const visit = route.visit;
+      // After the render that closes the desk, so he is back on the page.
+      window.setTimeout(() => void arrive(target.box, visit), 0);
+      return;
+    }
+    pendingGo.current = { path: url.pathname, box: target.box, visit: route.visit };
+    setLedNext(true);
+    router.push(`${url.pathname}${url.search}${url.hash}`);
   };
 
   /** A click on Checky with an answer in the chat: his desk opens with the last one on its board. */
@@ -851,6 +961,7 @@ function CheckyOnStage({ repos }: CompanionProps) {
               chips={usualChips()}
               onShowBoard={showBoard}
               onRetry={retry}
+              onGo={go}
               onClear={repo !== null ? chat.clear : null}
               field={withField ? field(full.placeholder) : null}
               focus={full.focus}
@@ -891,6 +1002,7 @@ function CheckyOnStage({ repos }: CompanionProps) {
               chips={usualChips()}
               onShowBoard={showBoard}
               onRetry={retry}
+              onGo={go}
               onClear={null}
               field={field(chat.messages.length > 0 ? "Ask a follow-up question" : `Ask me about ${name || "this repository"}`)}
               focus={false}

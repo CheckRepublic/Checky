@@ -31,7 +31,8 @@ export type LineMoment =
   | "missing"
   | "empty"
   | "thinking"
-  | "checking";
+  | "checking"
+  | "found";
 
 /** `{repo}` is replaced by the display name of the repository. An empty string means: he says nothing. */
 export const LINES: Record<LineMoment, readonly string[]> = {
@@ -63,6 +64,8 @@ export const LINES: Record<LineMoment, readonly string[]> = {
   // While a question runs the bubble shows these one after the other (THINK_STEP_MS), not at random.
   thinking: ["Reading the board…", "Checking the notes…", "Putting your view together…", "Lining up the numbers…"],
   checking: ["Let me check this one.", "Hm, what's this?", "Checking…"],
+  // He led the reader from an answer to its place ("Take me to"), and lights it.
+  found: ["Here it is.", "Found it.", "There you go.", "Right here."],
 };
 
 /** How long each line of `thinking` stays while a question runs. */
@@ -73,6 +76,12 @@ export const ABOUT_ASK = "Questions about this?";
 
 /** The suggestion chips after a drop on a box. Each is sent as it is, with the box as context. */
 export const ABOUT_QUESTIONS = ["Why does this matter?", "What changed here?", "What should I do about it?"] as const;
+
+/** A chip under a reply: he leads the reader to a place the answer names. Long names are cut, the title keeps them. */
+export function takeMeLabel(label: string): string {
+  const name = label.length > 40 ? `${label.slice(0, 39).trimEnd()}…` : label;
+  return `Take me to ${name}`;
+}
 
 /** The chip that opens the board of an answer again. */
 export const SHOW_BOARD = "Show the board";
