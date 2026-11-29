@@ -68,6 +68,8 @@ export default async function MapPage(props: PageProps<"/[repo]/map">) {
               min: Number.isFinite(min) && min > 0 ? min : undefined,
               group: firstParam(search.group),
               q: firstParam(search.q),
+              colour: firstParam(search.colour),
+              chords: firstParam(search.chords),
             }}
           />
         </div>

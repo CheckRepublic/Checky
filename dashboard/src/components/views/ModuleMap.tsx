@@ -10,7 +10,9 @@ import { formatInt } from "@/lib/format";
 import { getModuleGraph } from "@/lib/graph";
 import { findingsHref, moduleHref } from "@/lib/links";
 
+import { MapLoosePairs } from "./MapLoosePairs";
 import { ModuleMapCanvas } from "./ModuleMapCanvas";
+import { getMapOverlay } from "./mapOverlay";
 import { ToneBadge } from "./ToneBadge";
 import { moduleFindings, toMapData } from "./mapData";
 import type { MapInitial, MapNode } from "./mapTypes";
@@ -64,6 +66,9 @@ export async function ModuleMap({ repo, snapshot, frame, highlight = [], initial
 
   const label = graph.snapshot?.label;
   const data = toMapData(repo, graph, await moduleFindings(repo, graph.snapshot));
+  // The switches live in the address, so only the page of one map gets them.
+  const overlay = syncUrl ? await getMapOverlay(repo, graph, initial?.colour, initial?.chords) : null;
+  const measure = overlay?.measure ?? null;
   const resolution = graph.note.payload.resolution;
   const rate = typeof resolution === "object" && resolution !== null ? (resolution as Record<string, unknown>).rate : undefined;
 
@@ -71,6 +76,9 @@ export async function ModuleMap({ repo, snapshot, frame, highlight = [], initial
   // stable, so inside each tier the group-and-name order of the graph stays. The canvas keeps data.nodes as is.
   const tier = (row: MapNode) => (row.cycle !== -1 ? 0 : row.findings > 0 ? 1 : 2);
   const tableRows = [...data.nodes].sort((a, b) => tier(a) - tier(b));
+  // With a measure chosen, the table follows it: highest first, modules without a value last.
+  const cellOf = new Map(measure ? data.nodes.map((node, index) => [node.id, measure.cells[index]!]) : []);
+  if (measure) tableRows.sort((a, b) => (cellOf.get(b.id)?.value ?? -1) - (cellOf.get(a.id)?.value ?? -1));
 
   const columns: Column<MapNode>[] = [
     {
@@ -101,6 +109,19 @@ export async function ModuleMap({ repo, snapshot, frame, highlight = [], initial
           </AppLink>
         ),
     },
+    ...(measure
+      ? [
+          {
+            id: "measure",
+            header: measure.label,
+            numeric: true,
+            cell: (row: MapNode) => {
+              const cell = cellOf.get(row.id);
+              return cell && cell.value !== null ? <span title={cell.counts}>{cell.shown}</span> : <span className="text-faint" title="not measured">none</span>;
+            },
+          },
+        ]
+      : []),
   ];
 
   // What Checky reads of the map: its cycles, its heaviest dependency, the most used modules and the ones with most findings.
@@ -122,13 +143,20 @@ export async function ModuleMap({ repo, snapshot, frame, highlight = [], initial
   return (
     <div className="flex min-w-0 flex-col gap-3" data-checky-data={summary}>
       <Suspense fallback={<p className={MISSING}>Loading the map</p>}>
-        <ModuleMapCanvas key={data.graphNote} data={data} highlight={highlight} initial={initial} syncUrl={syncUrl} />
+        <ModuleMapCanvas key={`${data.graphNote}:${overlay?.chords ?? "uses"}`} data={data} highlight={highlight} initial={initial} syncUrl={syncUrl} overlay={overlay} />
       </Suspense>
+
+      {overlay ? <MapLoosePairs repo={repo} snapshot={label} overlay={overlay} /> : null}
 
       <p className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-muted-foreground">
         <span>
           Source: <NoteLink repo={repo} id={graph.note.id}>{graph.note.summary || graph.note.id}</NoteLink>
         </span>
+        {overlay && (overlay.measure || overlay.chords === "cochange") ? (
+          <span>
+            Colours and lines: <NoteLink repo={repo} id={overlay.note} />
+          </span>
+        ) : null}
         {typeof rate === "number" ? <span>{(rate * 100).toFixed(1)}% of the references inside the repository were resolved</span> : null}
         {manifest?.github && graph.commit ? (
           <a href={`https://github.com/${manifest.github}/tree/${graph.commit}`} target="_blank" rel="noreferrer" className="font-mono text-primary hover:underline">
@@ -143,7 +171,11 @@ export async function ModuleMap({ repo, snapshot, frame, highlight = [], initial
             columns={columns}
             rows={tableRows}
             rowKey={(row) => row.id}
-            caption={`Modules of ${label ?? "this snapshot"}: in a cycle first, then with findings, then by group and name`}
+            caption={
+              measure
+                ? `Modules of ${label ?? "this snapshot"} by ${measure.label.toLowerCase()}, highest first`
+                : `Modules of ${label ?? "this snapshot"}: in a cycle first, then with findings, then by group and name`
+            }
           />
         </div>
       )}
