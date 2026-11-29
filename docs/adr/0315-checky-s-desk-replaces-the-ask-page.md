@@ -60,8 +60,9 @@ so it ended up in the top left corner, and Checky stood small at a box of the di
 - The board covers the page, so a reply that names a box no longer walks him there while the desk is open.
   A quick answer, which has no board, still does.
 - `scripts/test-ask.mjs` (not in CI) fetched the HTML of `/sample/ask?answer=<id>` for its view tests.
-  That address now redirects and the view comes from a server action, so those tests fail until they
-  read the view another way.
+  That address now redirects, and the view comes from a server action. On the base commit 6 of its 7
+  tests passed (the constrained timeline test failed already). Now 1 of 7 passes: the 5 other view tests
+  fail until they read the view another way.
 - Verified on the dev server with the fake command at 1440, 1024, 800 and 390 px, light and dark.
 
 ## Alternatives rejected
