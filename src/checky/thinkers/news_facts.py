@@ -304,7 +304,7 @@ def _in_cycle(note: Note | None) -> int | None:
 
 class NewsFacts(Thinker):
     id = "news.facts"
-    version = "1.5.0"  # 1.5.0: a large change is a candidate for the Engineer alone (docs/adr/0333)
+    version = "1.6.0"  # 1.6.0: without a new rule break the first figure is the modules in a cycle (docs/adr/0346)
     type = "deterministic"
     level = 3
     stage = 5
@@ -424,6 +424,9 @@ class _Facts:
                        + self._endpoints() + self._hotspots())
         candidates.sort(key=lambda c: (c["tier"], ORDER.index(c["type"])))
         breaks = figures[0]["value"]
+        lines = self._lines()
+        if not breaks:  # no new rule break: the first card shows the modules in a cycle (docs/adr/0346)
+            figures[0] = self._cycles(lines["modules_in_cycle"]) or figures[0]
         payload = {
             "compare": self.before,
             "window": {"from_label": self.before, "to_label": self.after, "from_day": _weekday(window.start),
@@ -431,7 +434,7 @@ class _Facts:
                        "to_commit": frame.commit, "from_date": frame.date_from, "to_date": frame.date,
                        "events_from": _iso(window.start), "events_to": _iso(window.end),
                        "days": whole(round(window.length.total_seconds() / 86400, 1)), "changes": len(self.merged)},
-            "figures": figures, "candidates": candidates, "lines": self._lines(),
+            "figures": figures, "candidates": candidates, "lines": lines,
             "coverage": self._coverage(), "known": self._standing() + self.known,
             "landed": self._landed(candidates), "files": self._files(),
         }
@@ -512,6 +515,27 @@ class _Facts:
                 facts=[*(e["detail"] for e in entries[:FACT_ENTRIES]), checked]))
         state = "watch" if value else "better" if gone else "same"
         return _figure("rule_breaks", "New rule breaks", "rule breaks", checked, value, state=state), candidates
+
+    def _cycles(self, line: list[dict[str, Any]]) -> dict[str, Any] | None:
+        """The modules in a dependency cycle at the newer snapshot, of all modules, against the earlier one.
+        ``line``: the same count at the snapshots of the last days. None when the newer snapshot has no count."""
+        sides = []
+        for side in (self.snap_to, self.snap_from):
+            metrics = self.metrics[side]
+            inside, modules = _in_cycle(metrics.get("repo.cycle_count")), metrics.get("repo.modules")
+            sides.append((inside, whole(modules.payload["value"])) if inside is not None and modules else None)
+        if sides[0] is None:
+            return None
+        (inside, modules), earlier = sides
+        if earlier is None:
+            hint, state = f"Not measured on {self.then}", "none"
+        else:
+            hint = f"{_num(earlier[0])} of {count(earlier[1], 'module')} on {self.then}"
+            state = "watch" if inside > earlier[0] else "better" if inside < earlier[0] else "same"
+        days = {point["date"]: point["value"] for point in line}  # two snapshots of one day: the later one
+        points = [{"date": day, "value": value} for day, value in days.items()]
+        return _figure("modules_in_cycle", "Modules in a dependency cycle", "modules", hint, inside, modules,
+                       state=state, points=points)
 
     def _merged(self) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         times = [t for t, _n in self.changes]
