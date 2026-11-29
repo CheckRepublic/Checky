@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Refines 0045, 0193, 0223 and 0224.
+Accepted. Refines 0045, 0193, 0223 and 0224. Refined by 0322 (the judge prompt names the size measures of a hotspot).
 
 ## Date
 

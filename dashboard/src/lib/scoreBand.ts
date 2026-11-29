@@ -1,7 +1,7 @@
 // The word shown next to a score, for example "High" under "Score 31".
 //
 // The stored score is a number from 0 to 1. Every view prints it times 100, as a whole number from 0 to 100:
-// "90" reads as very high at a glance, "0.90" does not (docs/adr/0322).
+// "90" reads as very high at a glance, "0.90" does not (docs/adr/0325).
 //
 // The cut-offs are fixed constants on purpose. The word is read off the score after the ranking has placed
 // the finding, so it can never move a finding up or down. Cut-offs taken from the data (percentiles, the top

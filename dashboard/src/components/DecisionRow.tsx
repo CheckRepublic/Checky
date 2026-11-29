@@ -116,6 +116,8 @@ export function DecisionRow({ repo, decision: d, github, reviewer }: DecisionRow
       data-decision={d.note.id}
       data-date={d.date}
       data-title={d.title}
+      // only a draft is a guess: a confirmed or documented decision passes the confidence filter
+      data-confidence={draft ? (d.confidence ?? undefined) : undefined}
       data-search={[d.title, d.adrId, d.decision, d.reason, d.alternatives, ...sources.pulls.map((row) => row.label), ...sources.issues.map((row) => row.label)].join(" ").toLowerCase()}
     >
       <details className="group/row min-w-0 flex-1">

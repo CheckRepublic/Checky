@@ -63,7 +63,7 @@ function Item({ repo, entry, known }: { repo: string; entry: FactEntry; known: {
 }
 
 /**
- * One topic of the briefing, one level deeper (docs/adr/0322): the sentence and why it matters, the chart, every
+ * One topic of the briefing, one level deeper (docs/adr/0325): the sentence and why it matters, the chart, every
  * measured item with the click that leads further, and how Checky knows.
  */
 export default async function BriefingTopicPage(props: PageProps<"/[repo]/briefing/[topic]">) {

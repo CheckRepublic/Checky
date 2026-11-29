@@ -1,6 +1,6 @@
 import type { Candidate, Facts, Tile, TileRow } from "./today";
 
-// The briefing as a list of topics under three questions (docs/adr/0322): what is wrong, what to keep an eye
+// The briefing as a list of topics under three questions (docs/adr/0325): what is wrong, what to keep an eye
 // on, and what happened since the reader last looked. A topic is one candidate of the facts. The model's tile
 // gives it its sentences when the model wrote one; every number and every chart comes from the facts.
 // The sentences read here ("New usage: a uses b", "3 endpoints added, 1 removed and 2 moved") are written by

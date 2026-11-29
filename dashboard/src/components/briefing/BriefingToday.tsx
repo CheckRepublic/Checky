@@ -34,7 +34,7 @@ interface BriefingTodayProps {
 }
 
 /**
- * The start page of a repository for one role and one comparison (docs/adr/0254, 0322): what Checky says, the
+ * The start page of a repository for one role and one comparison (docs/adr/0254, 0325): what Checky says, the
  * key figures, the one change to look at first, and the topics under three questions: what is wrong, what to
  * keep an eye on, what happened since the reader last looked. The model wrote the hero text and the sentences
  * of the topics it chose; every number and every chart comes from the facts note. The analysis charts are on

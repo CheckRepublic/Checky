@@ -13,7 +13,7 @@ import { comparisonLabel, comparisonPhrase, comparisonTitle, getToday } from "@/
 export const metadata: Metadata = { title: "Insights" };
 
 /**
- * The analysis charts behind the briefing (docs/adr/0322): which files to be careful with and where the changes
+ * The analysis charts behind the briefing (docs/adr/0325): which files to be careful with and where the changes
  * landed. The briefing names the topics; this page shows the whole picture, for both roles. What another tab
  * already shows stays there: the module map on Map, the structure over time on Drift, the team on Team.
  */
