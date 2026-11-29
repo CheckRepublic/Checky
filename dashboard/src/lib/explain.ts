@@ -19,7 +19,7 @@ import { hit, over } from "./rateLimit";
 // only on that input, so it is kept here for every later visitor.
 
 /** "line": the short line of a tour stop. "drop" and "notice": the deeper answer from the sources. */
-export type ExplainMode = "line" | "drop" | "notice";
+export type ExplainMode = "line" | "drop" | "notice" | "page";
 
 export interface ExplainInput {
   title: string;
@@ -117,7 +117,7 @@ function cleanInput(input: unknown): Clean | null {
   const raw = input as Record<string, unknown>;
   const title = cleanQuestion(raw.title).slice(0, MAX_TITLE);
   if (!title) return null;
-  const mode: ExplainMode = raw.mode === "drop" || raw.mode === "notice" ? raw.mode : "line";
+  const mode: ExplainMode = raw.mode === "drop" || raw.mode === "notice" || raw.mode === "page" ? raw.mode : "line";
   return {
     title,
     text: cleanText(raw.text),

@@ -97,14 +97,14 @@ SOURCES = "[news.facts] Measured: 77 new bug reports since 28 Oct 2026\n- #14840
 SAID = 'Heads up: "New bug reports" is at 77, usual 48 in the 31 days before.'
 
 
-@pytest.mark.parametrize("mode", ["drop", "notice"])
+@pytest.mark.parametrize("mode", ["drop", "notice", "page"])
 def test_a_drop_and_a_notice_get_the_sources_and_the_deeper_prompt(run, monkeypatch, mode):
     calls = []
 
     class Gateway:
         def claude(self, **kw):
             calls.append(kw)
-            return ModelResult({"line": "Bug reports are up. " + "Look at #14840 first. " * 40}, model="claude-haiku-5-5",
+            return ModelResult({"line": "Bug reports are up. " + "Look at #14840 first. " * 80}, model="claude-haiku-5-5",
                                input_tokens=1800, output_tokens=120, cost_usd=0.0004)
 
     monkeypatch.setattr("checky.commands.explain.build_gateway", lambda _mode: Gateway())
@@ -121,7 +121,7 @@ def test_a_drop_and_a_notice_get_the_sources_and_the_deeper_prompt(run, monkeypa
     assert (NOTICED in system) == (mode == "notice")
     assert (f"You said already: {SAID}" in user) == (mode == "notice")
     # the deeper answer may be longer than a tour line, and a runaway is still cut
-    assert 300 < len(out["line"]) <= 700 and out["line"].endswith("…")
+    assert 300 < len(out["line"]) <= (1400 if mode == "page" else 700) and out["line"].endswith("…")
     assert calls[0]["max_tokens"] > 1000 and calls[0]["effort"] == "low"
 
 
