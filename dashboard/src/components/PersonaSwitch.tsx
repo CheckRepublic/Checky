@@ -39,31 +39,25 @@ function Menu({ pathname, query, active }: { pathname: string; query: string; ac
         <UserRoundIcon aria-hidden="true" />
         <span className={headerItemLabel}>{personaInfo(active).label}</span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-80 p-1.5">
+      <DropdownMenuContent align="end" className="w-52 p-1.5">
         <DropdownMenuLabel className="px-2.5 pt-1.5 pb-1 text-xs font-normal">Read the dashboard as</DropdownMenuLabel>
         {PERSONAS.map((persona) => {
           const selected = persona.id === active;
           return (
-            <DropdownMenuItem key={persona.id} asChild className="items-start gap-2.5 px-2.5 py-2">
+            <DropdownMenuItem key={persona.id} asChild className="items-center gap-2.5 px-2.5 py-2">
               <Link href={href(persona.id)} scroll={false} aria-current={selected ? "true" : undefined} className="text-foreground no-underline">
-                <CheckIcon className={cn("mt-0.5 text-primary", !selected && "invisible")} aria-hidden="true" />
-                <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className={cn("font-medium", selected && "font-semibold")}>{persona.label}</span>
-                  <span className="text-[13px] leading-snug text-muted-foreground">{persona.question}</span>
-                </span>
+                <CheckIcon className={cn("text-primary", !selected && "invisible")} aria-hidden="true" />
+                <span className={cn("font-medium", selected && "font-semibold")}>{persona.label}</span>
               </Link>
             </DropdownMenuItem>
           );
         })}
         {/* Not built yet. It is named so the reader knows it comes: no link, and not a role in PERSONAS. */}
-        <DropdownMenuItem disabled className="items-start gap-2.5 px-2.5 py-2 data-disabled:opacity-100">
-          <CheckIcon className="invisible mt-0.5" aria-hidden="true" />
-          <span className="flex min-w-0 flex-col gap-0.5 text-muted-foreground">
-            <span className="flex items-center gap-2 font-medium">
-              Operator
-              <Badge variant="neutral">soon</Badge>
-            </span>
-            <span className="text-[13px] leading-snug">Checky watches the code, not the running platform yet.</span>
+        <DropdownMenuItem disabled className="items-center gap-2.5 px-2.5 py-2 data-disabled:opacity-100">
+          <CheckIcon className="invisible" aria-hidden="true" />
+          <span className="flex items-center gap-2 font-medium text-muted-foreground">
+            Operator
+            <Badge variant="neutral">soon</Badge>
           </span>
         </DropdownMenuItem>
       </DropdownMenuContent>

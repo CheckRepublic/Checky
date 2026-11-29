@@ -304,7 +304,7 @@ def _in_cycle(note: Note | None) -> int | None:
 
 class NewsFacts(Thinker):
     id = "news.facts"
-    version = "1.4.0"  # 1.4.0: the themes of team.harmony are a candidate for the CTO (docs/adr/0329)
+    version = "1.5.0"  # 1.5.0: a large change is a candidate for the Engineer alone (docs/adr/0333)
     type = "deterministic"
     level = 3
     stage = 5
@@ -725,7 +725,10 @@ class _Facts:
         title = (f"{count(len(large), 'merged change')} touched {count(cut, 'file path')} or more; "
                  f"{round(LARGE_PERCENTILE * 100)} of 100 changes of the last {LARGE_HISTORY.days} days touched fewer")
         # the size of a change counts paths without rename detection, so it can be above the number GitHub shows
-        return [_candidate("large-change", 2, ROLES, title, entries, unusual=True, value=len(large), unit="changes",
+        # One change is the unit of the Engineer. The CTO meets a large change when it went in without an approval:
+        # the candidate "review" lists such merges, the largest first (docs/adr/0333)
+        return [_candidate("large-change", 2, ("engineer",), title, entries, unusual=True, value=len(large),
+                           unit="changes",
                            facts=[*(f"{name(n)} changed {size(n)}" for n in large[:LARGE_ENTRIES]),
                                   "A renamed file counts as two file paths"],
                            shown=LARGE_ENTRIES)]

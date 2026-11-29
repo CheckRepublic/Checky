@@ -45,6 +45,29 @@ test("the sentence about a broken rule stays when a rule broke", () => {
   assert.equal(topics.wrong[0].why, "A written target is broken.");
 });
 
+test("the statement the model wrote for the role is the sentence of the topic", () => {
+  const worse = candidate("structure", { tier: 1, title: "Since 28 Oct 2026: 16 new dependencies between modules" });
+  const told = (statement) => ({ ...tile("structure", [["core uses atlas now.", "watch"]], "The structure got worse"), statement });
+  const topics = topicsOf([worse], [told("The module structure got worse: 16 new dependencies between modules")]);
+  assert.equal(topics.wrong[0].statement, "The module structure got worse: 16 new dependencies between modules.");
+  // every row stays evidence: none of them is the statement
+  assert.equal(topics.wrong[0].rows.length, 1);
+  // a statement that calls a rule broken when none broke gives way to what the program measured
+  assert.equal(topicsOf([worse], [told("A written rule is broken by 16 new dependencies")]).wrong[0].statement, "16 new dependencies between modules.");
+  // a tile the program built, or one of an earlier note, has no statement
+  assert.equal(topicsOf([worse], [told("")]).wrong[0].statement, "16 new dependencies between modules.");
+});
+
+test("a topic that answers a standing question of the role gets a row inside the usual range", () => {
+  const review = candidate("review", { unusual: false, direction: "neutral", title: "3 of 120 pull requests merged without an approval", facts: ["In the 30 days before, 2 of 110 had none"] });
+  const bugs = candidate("bug-reports", { unusual: false, direction: "neutral", title: "4 new bug reports" });
+  const usual = topicsOf([review, bugs], []);
+  assert.deepEqual([usual.watch.length, usual.usual], [0, [review, bugs]]);
+  const standing = topicsOf([review, bugs], [], [review, bugs], new Set(["review"]));
+  assert.deepEqual(standing.watch.map((topic) => [topic.key, topic.statement, topic.why]), [["review", "3 of 120 pull requests merged without an approval.", "In the 30 days before, 2 of 110 had none."]]);
+  assert.deepEqual(standing.usual, [bugs]);
+});
+
 test("the numbers of the charts are read from the measured sentences", () => {
   assert.deepEqual(cycleCounts(["64 of 68 modules sit in a dependency cycle (65 of 67 on 28 Oct 2026)"]), { now: [64, 68], before: [65, 67], when: "28 Oct 2026" });
   assert.equal(cycleCounts(["nothing"]), null);
