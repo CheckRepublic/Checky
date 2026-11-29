@@ -12,6 +12,8 @@ from reading_stubs import StubFeed, StubSnapshot, run_stubs
 
 CYCLE = ("Which modules depend on each other in a cycle?", "2026-11-01T09:00:00Z", "engineer")
 HOTSPOT = ("Where is the hotspot in orders?", "2026-11-02T09:00:00Z", "")
+SAVED_CYCLE = (*CYCLE, {"saved": True})
+SAVED_HOTSPOT = (*HOTSPOT, {"saved": True})
 
 
 class Counting(FakeGateway):
@@ -155,10 +157,11 @@ def test_does_not_keep_or_reuse_an_answer_of_other_models(shop_config, board):
         def identity(self):
             return "live:some-model:low:jev-latest"
 
-    ask(shop_config, board, [CYCLE])
+    ask(shop_config, board, [SAVED_CYCLE])
     [fake] = board.notes("answer")
-    again = (CYCLE[0], "2026-11-04T09:00:00Z", "engineer")  # the same words: an answer of the same models is reused
-    _, gateway, _ = ask(shop_config, board, [CYCLE, again], gateway=Other())
+    # the same words: an answer of the same models is reused
+    again = (CYCLE[0], "2026-11-04T09:00:00Z", "engineer", {"saved": True})
+    _, gateway, _ = ask(shop_config, board, [SAVED_CYCLE, again], gateway=Other())
     assert (gateway.claude_calls, gateway.jev_calls) == (2, 2)  # both questions are answered by the other models
     assert not any(name.startswith("reuse_") for asked in gateway.jev_questions for name in asked)
     current = board.notes("answer")
@@ -166,7 +169,7 @@ def test_does_not_keep_or_reuse_an_answer_of_other_models(shop_config, board):
     assert {n.payload["input_key"] for n in current}.isdisjoint({fake.payload["input_key"]})
 
     # back to the first models: their answer is found again and kept, with its relations
-    _, gateway, _ = ask(shop_config, board, [CYCLE, again])
+    _, gateway, _ = ask(shop_config, board, [SAVED_CYCLE, again])
     # both questions have the same text, so the answers are told apart by their ids
     assert gateway.claude_calls == 1 and fake.id in {n.id for n in board.notes("answer")}
     assert {r.type for r in board.outgoing(fake.id)} == {"answers", "relates_to", "derived_from"}
@@ -202,12 +205,12 @@ def test_does_not_reuse_below_the_threshold_but_the_fake_reuses_the_same_text(sh
 
 
 def test_answers_again_when_a_shown_note_is_replaced(shop_config, board):
-    ask(shop_config, board, [CYCLE, HOTSPOT])
+    ask(shop_config, board, [SAVED_CYCLE, SAVED_HOTSPOT])
     before = answers_by_question(board)
     replaced = next(n.id for n in board.notes("finding.ranked") if n.payload["score"] == 0.42 and n.valid_from > "2026")
     assert replaced in named_notes(before[CYCLE[0]].payload)
 
-    lines, gateway, _ = ask(shop_config, board, [CYCLE, HOTSPOT], score=0.43)
+    lines, gateway, _ = ask(shop_config, board, [SAVED_CYCLE, SAVED_HOTSPOT], score=0.43)
     assert [(line["status"], line["notes"]) for line in lines] == [("done", 2)]
     after = answers_by_question(board)
     assert gateway.claude_calls == 2  # both answers showed the replaced finding
@@ -218,12 +221,12 @@ def test_answers_again_when_a_shown_note_is_replaced(shop_config, board):
         assert validate_view({"title": after[text].payload["title"], "blocks": after[text].payload["blocks"]}, board) == []
     assert board.get(before[CYCLE[0]].id) is not None  # the old answer stays on the board, it is just not current
 
-    lines, gateway, _ = ask(shop_config, board, [CYCLE, HOTSPOT], score=0.43)
+    lines, gateway, _ = ask(shop_config, board, [SAVED_CYCLE, SAVED_HOTSPOT], score=0.43)
     assert lines == [] and gateway.claude_calls == 0
 
 
 def test_answers_again_when_a_note_of_a_kind_that_is_no_input_is_replaced(shop_config, board):
-    billing = ("How is billing doing?", "2026-11-02T10:00:00Z", "engineer")
+    billing = ("How is billing doing?", "2026-11-02T10:00:00Z", "engineer", {"saved": True})
     ask(shop_config, board, [billing])
     [before] = board.notes("answer")
     shown = board.get_many(named_notes(before.payload))
@@ -252,6 +255,24 @@ def test_answers_again_when_a_note_of_a_kind_that_is_no_input_is_replaced(shop_c
     [forth] = board.notes("answer")
     assert forth.id == after.id
     assert {r.dst for r in board.outgoing(forth.id, "relates_to")} == set(named_notes(after.payload))
+
+
+def test_the_analysis_rebuilds_a_saved_answer_and_keeps_a_stale_typed_one(shop_config, board):
+    ask(shop_config, board, [SAVED_CYCLE, HOTSPOT])
+    before = answers_by_question(board)
+
+    lines, gateway, _ = ask(shop_config, board, [SAVED_CYCLE, HOTSPOT], score=0.43)
+    after = answers_by_question(board)
+    assert after[CYCLE[0]].id != before[CYCLE[0]].id  # saved: answered again
+    assert after[HOTSPOT[0]].id == before[HOTSPOT[0]].id  # typed: the stale answer stays
+    assert gateway.claude_calls == 1
+
+
+def test_the_analysis_answers_a_typed_question_without_an_answer_once(shop_config, board):
+    lines, gateway, _ = ask(shop_config, board, [HOTSPOT])
+    assert gateway.claude_calls >= 1 and HOTSPOT[0] in answers_by_question(board)
+    lines, gateway, _ = ask(shop_config, board, [HOTSPOT], score=0.43)
+    assert gateway.claude_calls == 0
 
 
 def test_remembers_a_question_whose_view_fails_the_check_twice(shop_config, board):
@@ -288,20 +309,20 @@ def test_a_refusal_costs_only_its_own_question(shop_config, board):
                 raise ModelRefused("fake-claude stopped at max_tokens=4000 before the answer was complete")
             return super().claude(**kwargs)
 
-    lines, gateway, _ = ask(shop_config, board, [CYCLE, HOTSPOT], gateway=Refusing())
+    lines, gateway, _ = ask(shop_config, board, [CYCLE, SAVED_HOTSPOT], gateway=Refusing())
     by_text = answers_by_question(board)
     assert by_text[CYCLE[0]].payload["blocks"] != []  # the good answer stays
     assert by_text[HOTSPOT[0]].payload["blocks"] == [] and "max_tokens" in by_text[HOTSPOT[0]].payload["error"]
     assert [(line["status"], line["notes"], line["rejected"]) for line in lines] == [("partial", 2, 1)]
     # the unfinished run is run again. It keeps both notes: the refused question is not asked again
-    lines, again, _ = ask(shop_config, board, [CYCLE, HOTSPOT], gateway=Refusing())
+    lines, again, _ = ask(shop_config, board, [CYCLE, SAVED_HOTSPOT], gateway=Refusing())
     assert [(line["status"], line["notes"], line["rejected"]) for line in lines] == [("done", 2, 0)]
     assert (again.jev_calls, again.claude_calls) == (0, 0)
-    lines, again, _ = ask(shop_config, board, [CYCLE, HOTSPOT], gateway=Refusing())
+    lines, again, _ = ask(shop_config, board, [CYCLE, SAVED_HOTSPOT], gateway=Refusing())
     assert lines == [] and again.claude_calls == 0  # finished: nothing runs
 
     # one of the candidates of the refused question is replaced: it is asked again
-    lines, again, _ = ask(shop_config, board, [CYCLE, HOTSPOT], gateway=Counting(), bump=0.01)
+    lines, again, _ = ask(shop_config, board, [CYCLE, SAVED_HOTSPOT], gateway=Counting(), bump=0.01)
     assert again.claude_calls >= 1 and answers_by_question(board)[HOTSPOT[0]].payload["blocks"] != []
 
 
@@ -384,7 +405,7 @@ def test_a_module_question_sees_the_ranked_findings(shop_config, board):
 
 
 def test_historical_graph_is_rebuilt_when_its_label_moves(shop_config, board):
-    asked = ("How did the modules fit together?", "2026-11-03T09:00:00Z", "engineer", {"as_of": "2025-03-01"})
+    asked = ("How did the modules fit together?", "2026-11-03T09:00:00Z", "engineer", {"as_of": "2025-03-01", "saved": True})
     graph = json.dumps({"title": "Module map", "blocks": [{"component": "ModuleMap", "snapshot": "head"}]})
     fallback = json.dumps({"title": "Earlier modules", "blocks": [{"component": "Text", "text": "No matching map."}]})
 
@@ -417,10 +438,10 @@ def test_identical_refusal_after_candidate_replacement_costs_no_calls_on_retry(s
             self.prompts.append(kwargs["user"])
             raise ModelRefused("No usable view")
 
-    first, gateway, _ = ask(shop_config, board, [HOTSPOT], gateway=Refusing())
+    first, gateway, _ = ask(shop_config, board, [SAVED_HOTSPOT], gateway=Refusing())
     assert (gateway.jev_calls, gateway.claude_calls) == (1, 1)
     old, = board.notes("answer")
-    second, gateway, _ = ask(shop_config, board, [HOTSPOT], gateway=Refusing(), bump=0.01)
+    second, gateway, _ = ask(shop_config, board, [SAVED_HOTSPOT], gateway=Refusing(), bump=0.01)
     assert (gateway.jev_calls, gateway.claude_calls) == (1, 1)
     failed, = board.notes("answer")
     current = {n["id"] for n in json.loads(gateway.prompts[0])["candidates"]}
@@ -430,7 +451,7 @@ def test_identical_refusal_after_candidate_replacement_costs_no_calls_on_retry(s
     }
     assert [line["status"] for line in [*first, *second]] == ["partial", "partial"]
 
-    retry, gateway, _ = ask(shop_config, board, [HOTSPOT], gateway=Refusing(), bump=0.01)
+    retry, gateway, _ = ask(shop_config, board, [SAVED_HOTSPOT], gateway=Refusing(), bump=0.01)
     assert [line["status"] for line in retry] == ["done"]
     assert (gateway.jev_calls, gateway.claude_calls) == (0, 0)
     assert answers_by_question(board)[HOTSPOT[0]].id == failed.id

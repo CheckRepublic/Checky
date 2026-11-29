@@ -214,15 +214,16 @@ class RunContext:
         Notes of the snapshot's own frame come first. Feeders run in the repo frame and mark the
         snapshot in ``payload.commit``, so a note with the commit of this snapshot matches too.
         """
-        notes = self.inputs(kind)
-        if frame is None and self.frame.type != "snapshot":
-            return notes[-1] if notes else None
-        key = frame or self.frame.key
-        own = [n for n in notes if n.frame == key]
-        if not own:
-            commit = self.frame.commit if frame is None else None
-            own = [n for n in notes if commit and n.payload.get("commit") == commit]
-        return own[-1] if own else None
+        own = self.inputs(kind)
+        if frame is not None or self.frame.type == "snapshot":
+            key = frame or self.frame.key
+            notes, own = own, [n for n in own if n.frame == key]
+            if not own:
+                commit = self.frame.commit if frame is None else None
+                own = [n for n in notes if commit and n.payload.get("commit") == commit]
+        if len(own) > 1:  # picking one by its id would be a guess, and the run would look fine
+            raise LookupError(f"{self.thinker.id} asked for one {kind} note in {self.frame.key}, there are {len(own)}")
+        return own[0] if own else None
 
     def attachment(self, note: Note) -> Any:
         return self._board.attachment(note)

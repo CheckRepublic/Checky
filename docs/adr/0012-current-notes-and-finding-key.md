@@ -1,7 +1,7 @@
 # 0012. Current notes are the output of the last completed run per thinker and frame
 
 ## Status
-Accepted
+Accepted. Refined by 0311.
 
 ## Date
 2026-11-28
