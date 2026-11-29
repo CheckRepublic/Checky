@@ -90,7 +90,7 @@ def test_asks_the_gateway_once_under_its_own_purpose(run, monkeypatch):
     out = json.loads(result.stdout)
     assert out["line"] == "A normal day, nothing here needs you." and out["cost_usd"] == 0.00011
     assert [c["purpose"] for c in calls] == [PURPOSE] and calls[0]["system"] == SYSTEM
-    assert "Box title: Merged changes" in calls[0]["user"] and "What changed in my area?" in calls[0]["user"]
+    assert "Box title: Merged changes" in calls[0]["user"] and "What changed in the code I work in?" in calls[0]["user"]
 
 
 SOURCES = "[news.facts] Measured: 77 new bug reports since 28 Oct 2026\n- #14840 (issue): Wrong score preview"

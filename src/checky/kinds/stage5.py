@@ -93,6 +93,8 @@ class NewsFacts(Payload):
     "modules": [...], "files": number or null, "url", "detail": one measured sentence or ""}, "more": entries
     left out}. No body text of an issue or a pull request is stored here: the reader of the briefing
     fetches it from the notes named in "note".
+    The roles of a type are fixed (docs/adr/0333): rule-break, structure, bug-reports and decision are for both,
+    ai-marker, review and team for the cto, large-change, findings, endpoints and hotspot-change for the engineer.
     The candidate "team" is for the cto alone and has one entry per flagged theme of team.harmony: "ref":
     "team:<theme id>", "note": null, "title": label and reading, "detail": the sentence of the theme, and two
     more fields, "flag": look | good and "question": the question of a theme that needs a look, or "".
@@ -367,6 +369,7 @@ class BriefingTile(Payload):
     type: str  # the candidate type that leads the tile
     candidates: list[str] = Field(default_factory=list)  # candidate types the tile covers
     title: str
+    statement: str = ""  # one sentence: the whole topic at the level of the role. "" in a tile the program built
     rows: list[dict[str, Any]] = Field(default_factory=list)  # {"text", "note": id or null, "tag": better|same|watch}
     why: str = ""  # one sentence: why this is here for the role
 
@@ -374,7 +377,8 @@ class BriefingTile(Payload):
 class BriefingToday(Payload):
     """The briefing of one role for one comparison: a model read the facts, weighed them and wrote it.
 
-    The model chooses and orders the tiles and writes headline, detail, titles, rows and reasons. The
+    The model chooses and orders the tiles and writes headline, detail, titles, statements, rows and reasons,
+    from the profile of the role (config/personas.yaml, docs/adr/0333). The
     program checks every number, date, pull request, issue, file and module against the facts, refuses a
     stated cause the notes do not name and a text that names a snapshot label, puts a new rule break first
     and sets the mood by rule.
