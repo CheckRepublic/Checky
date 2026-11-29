@@ -148,10 +148,10 @@ export const TYPE_MARK: Record<ThinkerType, { icon: LucideIcon; label: string; s
   },
   llm: {
     icon: Sparkles,
-    label: "LLM",
+    label: "model",
     stripe: "bg-llm-strong",
     text: "text-llm",
-    tip: "LLM: a language model writes text. The write gate checks every claim against its evidence before a note is kept. This costs money.",
+    tip: "Model: a model writes text, and Checky says it. The write gate checks every claim against its evidence before a note is kept. This costs money.",
   },
   feeder: {
     icon: Download,

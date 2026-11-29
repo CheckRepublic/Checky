@@ -1,6 +1,6 @@
 "use client";
 
-import { ActivityIcon, BookOpenTextIcon, CalendarRangeIcon, GitCompareArrowsIcon, MapIcon, MessageCircleQuestionIcon, ScrollTextIcon, TagsIcon, TriangleAlertIcon, UsersIcon, type LucideIcon } from "lucide-react";
+import { ActivityIcon, BookOpenTextIcon, CalendarRangeIcon, ChartColumnIcon, GitCompareArrowsIcon, MapIcon, MessageCircleQuestionIcon, ScrollTextIcon, TriangleAlertIcon, UsersIcon, type LucideIcon } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 
@@ -20,12 +20,12 @@ interface MainNavProps {
 // Icons stay on this side of the boundary: NavLink carries only the id, a component function cannot be passed from the server TopBar.
 const ICONS: Record<NavIconId, LucideIcon> = {
   briefing: BookOpenTextIcon,
+  insights: ChartColumnIcon,
   findings: TriangleAlertIcon,
   drift: GitCompareArrowsIcon,
   map: MapIcon,
   adrs: ScrollTextIcon,
   ask: MessageCircleQuestionIcon,
-  topics: TagsIcon,
   bonus: CalendarRangeIcon,
   team: UsersIcon,
   runs: ActivityIcon,

@@ -6,7 +6,6 @@ import { Mascot } from "@/components/Mascot";
 import { NoteLink } from "@/components/NoteLink";
 import { Segmented } from "@/components/Segmented";
 import { brandFocus, shellContainer } from "@/components/shell";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { comparisonLabel, comparisonPhrase, comparisonTitle, dayLabel, type Facts, type TodayBriefing } from "@/lib/today";
 import { cn } from "@/lib/utils";
@@ -58,10 +57,16 @@ export function ModuleChip({ module, clearHref }: { module: string; clearHref: s
  */
 export function Hero({ repo, facts, briefing, comparisons, hrefFor, firstTile, children }: HeroProps) {
   const day = dayLabel(facts.window.toDate || facts.window.eventsTo);
-  const coverage = [
-    facts.compared.length > 0 ? `Compared: ${facts.compared.join(", ")}` : "",
-    facts.notCovered.length > 0 ? `Not covered: ${facts.notCovered.join(", ")}` : "",
-  ].filter(Boolean);
+  // The model opens its text with what it compared and closes with what it did not look at. Both are fixed
+  // facts of every briefing: the line under the text says the second one, so the text keeps only the news.
+  const detail = briefing.detail
+    .split(/(?<=[.!?])\s+/)
+    .filter((sentence) => !/^I compared\b/.test(sentence) && !/\bI did not look\b/.test(sentence))
+    .join(" ");
+  // The reader chose the period in the row above, so the headline does not open with it: "Since 28 Oct 2026, 16 new
+  // dependencies appeared" reads "16 new dependencies appeared".
+  const opened = briefing.headline.replace(/^Since [^,:]{1,40}[,:]\s+/, "");
+  const headline = opened.charAt(0).toUpperCase() + opened.slice(1);
   const action = "bg-cta px-6 text-base font-medium text-brand hover:bg-cta/90 hover:text-brand focus-visible:ring-brand-foreground/60";
 
   return (
@@ -69,35 +74,39 @@ export function Hero({ repo, facts, briefing, comparisons, hrefFor, firstTile, c
       data-checky-target="verdict"
       // What Checky says about this box (lib/checkyBoxes.ts): its first lines are the date and the switch, not the news.
       data-checky-say={`This is "Briefing of the day": ${briefing.headline}`}
+      // What stands behind the text (docs/adr/0324): the briefing a model wrote, and the facts it was written from.
+      data-checky-sources={`${briefing.note.id} ${facts.note.id}`}
       className="-mx-4 -mt-6 bg-brand text-brand-foreground sm:-mx-6"
       aria-label="Briefing of the day"
     >
-      <div className={cn(shellContainer, "flex items-center gap-6 pt-6 pb-[76px] max-sm:flex-col max-sm:items-start max-sm:gap-4 sm:pt-8 lg:gap-12")}>
-        <div className="flex min-w-0 flex-1 flex-col items-start gap-3">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <p className="text-[13px] text-brand-foreground/80">
-              {day ? <span className="font-semibold text-brand-foreground">{day}</span> : null}
-              {day ? " · " : null}
-              {comparisonPhrase(facts)}
-            </p>
-            {comparisons.length > 1 ? (
-              <Segmented
-                label="Compare with"
-                showLabel={false}
-                options={comparisons.map((entry) => ({
-                  label: comparisonLabel(entry),
-                  href: hrefFor(entry.compare),
-                  active: entry.compare === facts.compare,
-                  title: comparisonTitle(entry),
-                }))}
-              />
-            ) : null}
-          </div>
+      <div className={cn(shellContainer, "flex flex-col gap-3 pt-6 pb-[76px] sm:pt-8")}>
+        {/* The day on the left, the choice of the period at the right end of the row. */}
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <p className="text-[13px] text-brand-foreground/80">
+            {day ? <span className="font-semibold text-brand-foreground">{day}</span> : null}
+            {day ? " · " : null}
+            {comparisonPhrase(facts)}
+          </p>
+          {comparisons.length > 1 ? (
+            <Segmented
+              label="Compare with"
+              showLabel={false}
+              options={comparisons.map((entry) => ({
+                label: comparisonLabel(entry),
+                href: hrefFor(entry.compare),
+                active: entry.compare === facts.compare,
+                title: comparisonTitle(entry),
+              }))}
+            />
+          ) : null}
+        </div>
 
+        <div className="flex items-center gap-6 max-sm:flex-col max-sm:items-start max-sm:gap-4 lg:gap-12">
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-3">
           <h1 className="max-w-[34ch] text-[26px] leading-[1.18] font-normal tracking-[-0.01em] [overflow-wrap:anywhere] sm:text-[32px] lg:text-[38px]">
-            {briefing.headline}
+            {headline}
           </h1>
-          {briefing.detail ? <p className="max-w-[68ch] text-base text-brand-foreground/90 sm:text-lg">{briefing.detail}</p> : null}
+          {detail ? <p className="max-w-[68ch] text-base text-brand-foreground/90 sm:text-lg">{detail}</p> : null}
           {children}
 
           {/* With Checky on the page the button starts his walk through the boxes below (data-checky-show,
@@ -105,18 +114,17 @@ export function Hero({ repo, facts, briefing, comparisons, hrefFor, firstTile, c
           <Button asChild size="lg" className={cn("mt-1", action)}>
             {firstTile ? (
               <a href={`#${tileAnchor(firstTile)}`} data-checky-show="">
-                Show me
+                Walk me through this page
               </a>
             ) : (
               <AppLink href={`/${repo}/adrs`} data-checky-show="">
-                Show me
+                Walk me through this page
               </AppLink>
             )}
           </Button>
 
-          {coverage.length > 0 ? <p className="max-w-[90ch] text-xs text-brand-foreground/70">{coverage.join(" · ")}</p> : null}
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-brand-foreground/70">
-            <Badge variant="llm">Written by a model from measured facts</Badge>
+            {facts.notCovered.length > 0 ? <span>Not covered: {facts.notCovered.join(", ")}</span> : null}
             <NoteLink
               repo={repo}
               id={briefing.note.id}
@@ -136,6 +144,7 @@ export function Hero({ repo, facts, briefing, comparisons, hrefFor, firstTile, c
           className="shrink-0 max-sm:order-first [&>span]:size-[88px]! sm:[&>span]:size-[132px]! lg:[&>span]:size-[168px]!"
         >
           <Mascot mood={briefing.mood} size={168} label={`Checky, ${briefing.mood}`} />
+        </div>
         </div>
       </div>
     </section>

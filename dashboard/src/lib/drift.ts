@@ -276,14 +276,15 @@ export const TREND_METRICS: readonly { metric: string; title: string }[] = [
 ];
 
 /**
- * One series per repo metric with one point per snapshot, light snapshots included.
- * The date of a point is the date of its snapshot in the manifest.
+ * One series per repo metric with one point per snapshot, light snapshots included, in the order of
+ * `metrics`. The date of a point is the date of its snapshot in the manifest. A metric with no value
+ * at any snapshot is left out.
  */
-export async function repoTrend(repo: string): Promise<TrendSeries[]> {
+export async function repoTrend(repo: string, metrics: readonly { metric: string; title: string }[] = TREND_METRICS): Promise<TrendSeries[]> {
   const [manifest, notes] = await Promise.all([getManifest(repo), getNotes(repo, "metric.value")]);
   if (!manifest) return [];
   const snapshots = new Map(manifest.all_snapshots.map((snapshot) => [snapshot.frame, snapshot]));
-  const wanted = new Map(TREND_METRICS.map((entry) => [entry.metric, [] as TrendPoint[]]));
+  const wanted = new Map(metrics.map((entry) => [entry.metric, [] as TrendPoint[]]));
   for (const note of notes) {
     if (note.payload.scope !== "repo") continue;
     const points = wanted.get(str(note.payload.metric));
@@ -292,7 +293,7 @@ export async function repoTrend(repo: string): Promise<TrendSeries[]> {
     if (!points || !snapshot || value === null) continue;
     points.push({ label: snapshot.label, date: snapshot.date, key: snapshot.key !== false, value, noteId: note.id });
   }
-  return TREND_METRICS.map((entry) => ({
+  return metrics.map((entry) => ({
     ...entry,
     points: (wanted.get(entry.metric) ?? []).sort((a, b) => a.date.localeCompare(b.date) || a.label.localeCompare(b.label)),
   })).filter((series) => series.points.length > 0);

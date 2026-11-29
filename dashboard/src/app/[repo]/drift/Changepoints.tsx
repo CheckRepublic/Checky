@@ -1,6 +1,6 @@
 import { AppLink } from "@/components/AppLink";
-import { Chip } from "@/components/Chip";
 import { ModuleList } from "@/components/DriftMarks";
+import { ModelTag } from "@/components/ModelText";
 import { NoteLink } from "@/components/NoteLink";
 import { Panel } from "@/components/Panel";
 import { shownCount, toItem, type Changepoint, type PairInfo } from "@/lib/drift";
@@ -70,9 +70,7 @@ export function Changepoints({ repo, points, pair, notes, decisions }: Changepoi
                   </ul>
                   {drafts.map((draft) => (
                     <span key={draft.id} className="inline-flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[13px]">
-                      <Chip tone="llm" title="A reasoned guess written from the history, not confirmed by a human">
-                        draft decision
-                      </Chip>
+                      <ModelTag note="draft decision" title="Checky wrote this draft with a model, from the history. No human has confirmed it" />
                       <AppLink href={`/${repo}/adrs#adr-${draft.id}`}>{str(draft.payload.title, draft.summary)}</AppLink>
                     </span>
                   ))}

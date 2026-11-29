@@ -32,7 +32,7 @@ interface DecisionStripProps {
 
 const LANE_LABEL: Record<StripLane, string> = { reviewed: "Reviewed", reasoned: "Reason stated", guess: "Guesses" };
 
-// A documented or confirmed decision is a solid navy mark. A draft is hollow, dashed and amber: a model wrote it.
+// A documented or confirmed decision is a solid navy mark. A draft is hollow, dashed and amber: Checky wrote it with a model.
 const MARKER: Record<StripDecision["origin"], string> = {
   documented: "fill-chart-1 stroke-muted",
   confirmed: "fill-chart-1 stroke-muted",
@@ -360,9 +360,9 @@ export function DecisionStrip({ decisions, windows, links }: DecisionStripProps)
           <i className="size-2.5 rounded-full bg-chart-1" />
           documented or confirmed
         </span>
-        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap" title="Checky wrote this draft with a model, from the history. No human has confirmed it.">
           <i className="size-2.5 rounded-full border-[1.5px] border-dashed border-llm-strong bg-llm-bg" />
-          draft written by a model
+          draft by Checky
         </span>
         {layout.bands.length > 0 ? (
           <span className="inline-flex items-center gap-1.5 whitespace-nowrap">

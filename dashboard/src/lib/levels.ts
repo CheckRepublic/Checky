@@ -21,7 +21,7 @@ export const LEVEL_HINT: Record<Level, string> = {
 export const THINKER_TYPE_LABEL: Record<ThinkerType, string> = {
   deterministic: "deterministic",
   decision_model: "decision model",
-  llm: "LLM",
+  llm: "model",
   feeder: "feeder",
 };
 

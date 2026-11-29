@@ -83,7 +83,7 @@ export default async function CostPage(props: PageProps<"/[repo]/runs/cost">) {
       <PageHeader
         breadcrumb={back}
         title="Cost"
-        description={`What every round and every run of the ${manifest.display_name} analysis cost, and how many tokens it used.`}
+        description={`Cost and tokens of every round and every run of the ${manifest.display_name} analysis.`}
         meta={manifest.generated_at ? <span>exported {formatDateTime(manifest.generated_at)}</span> : null}
       />
 

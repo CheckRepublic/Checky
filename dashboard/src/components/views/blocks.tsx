@@ -51,7 +51,7 @@ interface CalloutBlockProps {
 
 /**
  * Checky pointing at a note. A sentence the model wrote is not tagged again here: the answer that holds
- * this block carries the model tag once at its head.
+ * this block carries Checky's mark once at its head.
  */
 export function CalloutBlock({ repo, note, id, text }: CalloutBlockProps) {
   return (

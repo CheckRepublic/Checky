@@ -2,14 +2,17 @@ import type { Metadata } from "next";
 
 import { AppLink } from "@/components/AppLink";
 import { ApplyReviews } from "@/components/ApplyReviews";
+import { sinceWord } from "@/components/briefing/BriefingToday";
 import { Chip } from "@/components/Chip";
 import { DataTable, type Column } from "@/components/DataTable";
 import { DecisionListControls } from "@/components/DecisionListControls";
+import { TeamAgenda } from "@/components/decisions/TeamAgenda";
 import { decisionHref, DecisionRow, monthOf } from "@/components/DecisionRow";
 import { DirectionMark, LocationList } from "@/components/DriftMarks";
 import { EmptyState } from "@/components/EmptyState";
 import { InfoTip } from "@/components/InfoTip";
-import { NoteLink } from "@/components/NoteLink";
+import { ModelTag } from "@/components/ModelText";
+import { noteHref, NoteLink } from "@/components/NoteLink";
 import { NoteRef } from "@/components/NoteRef";
 import { OpenOnHash } from "@/components/OpenOnHash";
 import { PageHeader } from "@/components/PageHeader";
@@ -18,6 +21,7 @@ import { ReviewForm } from "@/components/ReviewForm";
 import { Tiles } from "@/components/Tiles";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { VerdictCell } from "@/components/VerdictCell";
+import { AGENDA_AGAINST, AGENDA_NEW, lead, newDecisions, said, type AgendaPoint } from "@/lib/agenda";
 import { applyingReviews } from "@/lib/applyReviews";
 import { detectorCap, getManifest, getNoteIndex, getNotes } from "@/lib/board";
 import { joinClauses, topList } from "@/lib/chartSummary";
@@ -27,6 +31,9 @@ import { driftItems, driftVerdicts, listPairs, type DriftItem, type PairInfo, ty
 import { formatDate, formatInt, headSnapshot } from "@/lib/format";
 import { findingsHref } from "@/lib/links";
 import { str } from "@/lib/payload";
+import { parsePersona } from "@/lib/persona";
+import { firstParam, withParams } from "@/lib/snapshots";
+import { comparisonLabel, comparisonTitle, getToday, shortDay } from "@/lib/today";
 import type { Note, Snapshot } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { canReview, currentViewer } from "@/lib/viewer";
@@ -147,8 +154,10 @@ function HistoryLine({ decisions, snapshots }: { decisions: readonly Decision[];
 }
 
 export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
-  const { repo } = await props.params;
-  const [manifest, { decisions: every }, coverage, rejected, rules, pairs, verdicts, index, changepoints] = await Promise.all([
+  const [{ repo }, searchParams] = await Promise.all([props.params, props.searchParams]);
+  const [today, manifest, { decisions: every }, coverage, rejected, rules, pairs, verdicts, index, changepoints] = await Promise.all([
+    // The period of the agenda is the one of the briefing (search param "since").
+    getToday(repo, parsePersona(searchParams.persona), firstParam(searchParams.since)),
     getManifest(repo),
     loadDecisions(repo),
     loadCoverage(repo),
@@ -200,6 +209,40 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
   }
 
   const drafts = decisions.filter((decision) => decision.origin === "derived");
+
+  // The agenda for the team meeting: drift against a decision first (against a stated goal before a draft), then the
+  // decisions found in the code inside the period. Without a period the newest drafts stand there.
+  const period = today?.facts ?? null;
+  const fresh = period
+    ? newDecisions(decisions, period.window.eventsFrom || period.window.fromDate)
+    : newDecisions(decisions, null).sort((a, b) => b.date.localeCompare(a.date));
+  const ranked = [...against].sort((a, b) => Number(a.verdict.againstDerivedAdr) - Number(b.verdict.againstDerivedAdr));
+  const points: AgendaPoint[] = [
+    ...ranked.slice(0, AGENDA_AGAINST).map((row): AgendaPoint => {
+      const cited = row.decisions.map((note) => str(note.payload.title, note.summary)).filter(Boolean);
+      return {
+        id: row.item.note.id,
+        type: "against",
+        title: row.item.title,
+        what: `${cited.length > 0 ? `Runs against “${lead(cited[0]!, 120)}”.` : "Runs against a stated goal."}${row.verdict.againstDerivedAdr ? " That decision is a draft, so this is a signal and no violation." : ""}`,
+        reason: "",
+        meta: row.pair.label,
+        href: noteHref(repo, row.item.note.id),
+      };
+    }),
+    ...fresh.slice(0, AGENDA_NEW).map(
+      (decision): AgendaPoint => ({
+        id: decision.note.id,
+        type: "new",
+        title: decision.title,
+        what: lead(said(decision.decision || decision.context)),
+        reason: lead(decision.reason, 180),
+        meta: [decision.kind, shortDay(decision.date) || formatDate(decision.date)].filter(Boolean).join(" · "),
+        href: decisionHref(repo, decision.note.id),
+      }),
+    ),
+  ];
+  const sinceText = period ? sinceWord(period) : "";
   const onRecord = decisions.length - drafts.length;
   const titles = new Map(every.map((decision) => [decision.note.id, decision]));
   const github = manifest?.github;
@@ -285,9 +328,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
                 <li key={note.id} className="flex flex-col items-start gap-0.5">
                   <NoteRef repo={repo} note={note} id={note.id} label={`${str(note.payload.adr_id, str(note.payload.rule_id))}: ${str(note.payload.title, note.summary)}`} bare />
                   {isDerived ? (
-                    <Chip tone="llm" title="A reasoned guess written from the history">
-                      draft, not confirmed
-                    </Chip>
+                    <ModelTag note="draft, not confirmed" title="Checky wrote this draft with a model, from the history. No human has confirmed it" />
                   ) : (
                     <span className="text-xs text-muted-foreground">{note.kind === "rule" ? "rule" : str(note.payload.origin, "documented")}</span>
                   )}
@@ -313,7 +354,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
   return (
     <div className="flex flex-col gap-5">
       <OpenOnHash prefix="adr-" />
-      <PageHeader title="Decisions" description="What the team decided, and whether the code keeps to it." />
+      <PageHeader title="Decisions" description="The team's decisions, and whether the code keeps to them." />
 
       {waiting.pending > 0 ? (
         <Alert variant="warning" role="status" className="max-w-[96ch]" id="reviews-waiting">
@@ -331,13 +372,26 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
         </Alert>
       ) : null}
 
+      <TeamAgenda
+        since={sinceText}
+        points={points}
+        more={{ new: Math.max(0, fresh.length - AGENDA_NEW), against: Math.max(0, against.length - AGENDA_AGAINST) }}
+        periods={(today?.comparisons ?? []).map((entry) => ({
+          label: comparisonLabel(entry),
+          href: `${withParams(`/${repo}/adrs`, { since: entry.compare === today?.byDefault ? undefined : entry.compare })}#agenda`,
+          active: entry.compare === period?.compare,
+          title: comparisonTitle(entry),
+        }))}
+        heading={`Agenda: decisions in ${name}${sinceText ? ` since ${sinceText}` : ""}`}
+      />
+
       <Tiles items={tiles} />
 
       {decisions.length > 0 || rejected.length > 0 ? (
         <Panel
           data-checky-target="timeline"
           title="History"
-          description={drafts.length > 0 ? `When what was decided · ${plural(drafts.length, "draft waits", "drafts wait")} for a reviewer` : "When what was decided"}
+          description={drafts.length > 0 ? `Decisions by date · ${plural(drafts.length, "draft waits", "drafts wait")} for a reviewer` : "Decisions by date"}
           info={coverageInfo}
         >
           <HistoryLine decisions={decisions} snapshots={snapshots} />

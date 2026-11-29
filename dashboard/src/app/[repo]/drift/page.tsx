@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { EmptyState } from "@/components/EmptyState";
 import { HashTabs, type HashTab } from "@/components/HashTabs";
+import { OverTime } from "@/components/OverTime";
 import { PageGrid } from "@/components/PageGrid";
 import { PageHeader } from "@/components/PageHeader";
 import { Panel } from "@/components/Panel";
@@ -20,7 +21,6 @@ import { Changepoints } from "./Changepoints";
 import { DirectionList } from "./DirectionList";
 import { FollowHash } from "./FollowHash";
 import { OpenOnHash } from "./OpenOnHash";
-import { OverTime } from "./OverTime";
 import { Planned } from "./Planned";
 import { resolvePeriod } from "./period";
 import { Ribbon } from "./Ribbon";
@@ -40,10 +40,10 @@ const RIBBON_METRIC = "repo.module_edges";
 function periodTitle(pair: PairInfo, newest: string | undefined): string {
   const from = dayDate(pair.from?.date);
   const to = dayDate(pair.to?.date);
-  if (!from || !to) return `What changed from ${pair.fromLabel} to ${pair.toLabel}`;
-  if (from === to) return `What changed on ${from}, from ${pair.fromLabel} to ${pair.toLabel}`;
-  if (pair.toCommit === newest) return `What changed since ${from}`;
-  return `What changed between ${from} and ${to}`;
+  if (!from || !to) return `Changes from ${pair.fromLabel} to ${pair.toLabel}`;
+  if (from === to) return `Changes on ${from}, from ${pair.fromLabel} to ${pair.toLabel}`;
+  if (pair.toCommit === newest) return `Changes since ${from}`;
+  return `Changes between ${from} and ${to}`;
 }
 
 export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
@@ -210,7 +210,7 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
             </Panel>
           ) : null}
           {showPlanned ? (
-            <Panel title="Was it planned?" span={showShifts ? 5 : 12}>
+            <Panel title={reviewed.length > 0 ? "Direction and intent" : "Better or worse"} span={showShifts ? 5 : 12}>
               <Planned repo={repo} total={total} worse={worse} better={better} exact={exact} verdicts={reviewed} decisions={decisions}>
                 {total > 0 ? (
                   <div className="flex flex-col gap-2">

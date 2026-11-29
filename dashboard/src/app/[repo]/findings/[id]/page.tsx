@@ -124,8 +124,8 @@ export default async function FindingPage(props: Props) {
 
   // The risk and the next step a detector states itself, without a model (detector.review writes them).
   const stated = [
-    { label: "Why it matters", value: text(finding.candidate?.payload.impact) },
-    { label: "What to do", value: text(finding.candidate?.payload.action) },
+    { label: "Impact", value: text(finding.candidate?.payload.impact) },
+    { label: "Next step", value: text(finding.candidate?.payload.action) },
   ].filter((part) => part.value.length > 0);
   // The review notes the candidate cites, in the order the detector weighed them.
   const reviewNotes: Note[] = [];
@@ -141,11 +141,11 @@ export default async function FindingPage(props: Props) {
 
   const listHref = findingsHref(repo, { snapshot: snapshot?.label === pickSnapshot(manifest)?.label ? undefined : snapshot?.label });
   const crumb = finding.notAnalysed ? "Not analysed" : ranked ? `Rank ${finding.rank}${rankedTotal > 0 ? ` of ${rankedTotal}` : ""}` : "Not ranked";
-  const whyTitle = finding.notAnalysed
-    ? "Why it has no rank"
+  const rankTitle = finding.notAnalysed
+    ? "Not analysed"
     : ranked
-      ? `Why it ranks ${ordinal(finding.rank!)}${rankedTotal > 0 ? ` of ${rankedTotal}` : ""}`
-      : "Why it is not ranked";
+      ? `Ranked ${ordinal(finding.rank!)}${rankedTotal > 0 ? ` of ${rankedTotal}` : ""}`
+      : "Not ranked";
 
   let number = 0;
   const next = () => ++number;
@@ -194,7 +194,7 @@ export default async function FindingPage(props: Props) {
 
       <div className={model || related.length > 0 ? "grid items-start gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)]" : "max-w-[960px]"}>
         <article className="flex min-w-0 flex-col gap-10">
-          <Section id="overview" number={next()} title="What Checky saw">
+          <Section id="overview" number={next()} title="Overview">
             <Saw
               repo={repo}
               finding={finding}
@@ -243,7 +243,7 @@ export default async function FindingPage(props: Props) {
             </Section>
           ) : null}
 
-          <Section id="score" number={next()} title={whyTitle}>
+          <Section id="score" number={next()} title={rankTitle}>
             <ScoreEquation finding={finding} snapshotLabel={snapshot?.label} />
             {model ? null : (
               <Absent id="interpretation">
@@ -253,7 +253,7 @@ export default async function FindingPage(props: Props) {
           </Section>
 
           {showCode ? (
-            <Section id="code" number={next()} title="Where it is in the code">
+            <Section id="code" number={next()} title="Code">
               <InCode
                 repo={repo}
                 finding={finding}
@@ -266,7 +266,7 @@ export default async function FindingPage(props: Props) {
             </Section>
           ) : null}
 
-          <Section id="trace" number={next()} title="How Checky knows">
+          <Section id="trace" number={next()} title="Evidence">
             <HowCheckyKnows
               repo={repo}
               finding={finding}

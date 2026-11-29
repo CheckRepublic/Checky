@@ -95,6 +95,8 @@ class ToneComment(Thinker):
                 missing.append((comment, key))
         # an answer, or the reason it was refused: a refused "LGTM" is not paid again for the next LGTM of the run
         memo: dict[str, ModelResult | str] = {}
+        first = {_memo_key(comment): comment for comment, _ in reversed(missing)}  # one request per text
+        ctx.models.jev_ahead([(comment_state(comment), QUESTIONS) for comment in first.values()])
         for done, (comment, key) in enumerate(missing):
             ctx.progress(done, len(missing))
             what = f"Comment {comment.payload['comment_id']}"

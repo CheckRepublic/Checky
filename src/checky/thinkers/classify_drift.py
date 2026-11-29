@@ -300,6 +300,11 @@ class ClassifyDrift(Thinker):
             ctx.reject("model", f"models are switched off: {missing}", "drift.verdict")
             ctx.log(f"{unknown} verdicts without context written, models are switched off: {missing}")
             return
+        ctx.models.jev_ahead([
+            (drift_state(item, used_changes, used_decisions, ctx.frame.date_from or "", ctx.frame.date or "",
+                         series_by_item.get(item.id)),
+             questions_for(used_changes, used_decisions, series_by_item.get(item.id) is not None))
+            for item, used_changes, used_decisions, _ in with_context])
         for item, used_changes, used_decisions, key in with_context:
             context = [*used_changes, *used_decisions]
             title = item.payload["title"]

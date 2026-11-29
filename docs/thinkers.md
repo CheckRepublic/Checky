@@ -89,6 +89,25 @@ months, functions plus decision points under the key `complexity`, hotspot rank,
 span). No sentence is built from them.
 `briefing.today` does not send them to its model, and their numbers are not numbers its text may state.
 
+`insights.facts` is a pair thinker without a model beside it (`docs/adr/0326`): one note for every key pair
+that ends at the newest snapshot, with the chart data of the page "Insights" that a view cannot count from
+the export. The export holds a change only when another note points to it, so merges are counted here, where
+`ctx.inputs("change")` gives all of them. Its window is the one of `news.facts`, and a test holds the two
+counts of merged changes against each other. The field `widest` has the six merged changes of the window that
+reach the most modules of the newest snapshot. A merge changed a module when the change names it. A module
+imports a changed file when one of its production files imports a file the merge changed, by the file edges
+of the dependency graph of the newest snapshot. Each row carries the warning signs the briefing measures
+(large change, merged without an approval, changed a hotspot file, AI marker); a kind that is not measured
+for the window is not listed. The field `areas` is about the whole history up to the newest snapshot and is the
+same in the note of every comparison: per area (a module, with the server and the client part of a module
+folded into one) and per month from January 2025, the share of the person with the most merges of that month
+among the merges of the area. A month with fewer than three merges states no share. "Recent" is the last four
+months everywhere: the top author of an area is the one person with the most merges in them. The author of a
+merge is the login of the author of its pull request, else the first author of the change, and bots are left
+out. The labels "one person" and "team" come from the CODEOWNERS file of the newest snapshot. Logins and names
+are read to count and never written: the note holds shares, counts and booleans, as `team.harmony` does
+(`docs/adr/0314`), and with fewer than three people it holds no area chart.
+
 `verdict.balance` is a pair thinker without a model too (`docs/adr/0272`). It answers "is the project better
 than before?" for one pair only: the key pair that spans the cutoff and ends at the newest snapshot. Every
 other pair gets a fingerprint of `False`. The note is a ledger of five rows, each "lower is better": rule
@@ -122,6 +141,7 @@ repo metrics and then one note of each row in turn up to 50, so every measured r
 | `ctx.settings["ranking"]` | `config/ranking.yaml` merged with the repo override |
 | `ctx.board` | read-only lookups: `get`, `get_many`, `notes`, `note_ids`, `search`, `outgoing`, `incoming`. `outgoing` and `incoming` give the relations of current runs. `current_only=False` adds those of replaced runs, `models=ctx.models.identity` keeps only what runs with these models stated |
 | `ctx.models.claude(...)` / `ctx.models.jev(...)` | the only way to call a model, see below |
+| `ctx.models.jev_ahead([(state, questions), ...])` | send the requests of the run to the decision model at the same time, before the loop that asks them one by one with `jev`. The loop stays as it is: each `jev` call gets its answer, or raises what its request raised |
 | `ctx.log(text)` | a progress line |
 | `ctx.progress(done, total)` | how far a long run is, for the page that follows a run under way |
 

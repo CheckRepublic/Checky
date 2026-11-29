@@ -263,3 +263,25 @@ def test_verdicts_can_have_a_usage_log_and_a_budget_per_day_of_their_own():
     untouched = {"CHECKY_USAGE_LOG": "/data/llm-usage.jsonl"}
     own_budget(untouched)
     assert untouched == {"CHECKY_USAGE_LOG": "/data/llm-usage.jsonl"}
+
+
+def test_only_the_quick_step_of_a_verdict_forbids_new_questions_the_follow_up_may_ask(cli, monkeypatch):
+    from checky.commands import review
+
+    asked = []
+
+    class Recording(review.Runner):
+        def __init__(self, cfg, *args, **kwargs):
+            asked.append(cfg.limits.get("adr_ask", True))
+            super().__init__(cfg, *args, **kwargs)
+
+    monkeypatch.setattr(review, "Runner", Recording)
+    before, _ = decisions(cli.board_file)
+    (draft,) = (i for i, n in before.items() if n.payload["origin"] == "derived")
+    # mode "now": the verdict is applied without a model, then the follow-up may ask open occasions
+    assert cli(draft, "confirmed")[0].exit_code == 0
+    assert asked == [False, True]
+    # "Apply now" is the follow-up of mode "later": it may ask too, and new drafts can show new problems
+    asked.clear()
+    assert cli.follow()[0].exit_code == 0
+    assert asked == [True]

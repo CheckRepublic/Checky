@@ -69,7 +69,7 @@ export function ModelUsePanel({ sent, source, thinkers, order, notes, withoutMod
     <Panel
       data-checky-target="model-use"
       title="Model use"
-      description={whole ? "how much goes to a model" : "who uses a model, and why"}
+      description={whole ? "tokens sent to a model" : "thinkers that use a model"}
       info={
         <>
           Sent: the input tokens of the runs whose output is shown, the same number as the Input tokens tile.
@@ -122,7 +122,7 @@ export function ModelUsePanel({ sent, source, thinkers, order, notes, withoutMod
             {users === 1 ? "uses" : "use"} a model and <span className="tabular-nums">{formatInt(none)}</span> {none === 1 ? "uses" : "use"} none.
           </p>
           {users > 0 || notes > 0 ? (
-            <Fold summary="Who uses a model, and why" contentClassName="gap-4">
+            <Fold summary="Thinkers that use a model" contentClassName="gap-4">
               <Group
                 title={
                   <>
