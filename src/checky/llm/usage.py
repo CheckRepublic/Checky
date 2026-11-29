@@ -18,7 +18,7 @@ import fcntl
 import json
 import os
 import uuid
-from collections.abc import Iterator, Mapping
+from collections.abc import Collection, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -168,6 +168,62 @@ def _cost(entries: list[dict[str, Any]], provider: str) -> float:
     return sum(float(e.get("cost_usd") or 0.0) for e in entries if e.get("provider") == provider)
 
 
+class _Tally:
+    """The sums of a log, read up to ``offset``: per provider in all and per UTC day, and the line that counts
+    for each reservation (by the rule of ``_parse_lines``). Every request checks the limit with the log
+    locked: reading the whole log each time made the requests of all processes wait for each other, and the
+    wait grew with the log. A tally reads only the lines that came since (docs/adr/0336)."""
+
+    def __init__(self) -> None:
+        self.offset = 0
+        self.total: dict[str, float] = {}
+        self.by_day: dict[tuple[str, str], float] = {}
+        self.counted: dict[str, tuple[str, str, float]] = {}  # reservation -> provider, day, cost of its line
+
+    def _add(self, provider: str, day: str, cost: float) -> None:
+        self.total[provider] = self.total.get(provider, 0.0) + cost
+        self.by_day[(day, provider)] = self.by_day.get((day, provider), 0.0) + cost
+
+    def take(self, entry: dict[str, Any]) -> None:
+        provider, day = str(entry.get("provider")), str(entry.get("timestamp", ""))[:10]
+        cost = float(entry.get("cost_usd") or 0.0)
+        key = entry.get("reservation")
+        if isinstance(key, str) and key in self.counted:
+            if entry.get("status") == "abandoned":
+                return
+            old_provider, old_day, old_cost = self.counted[key]
+            self._add(old_provider, old_day, -old_cost)
+        if isinstance(key, str):
+            self.counted[key] = (provider, day, cost)
+        self._add(provider, day, cost)
+
+    def read(self, path: Path) -> _Tally:
+        """Take the complete lines written since the last read. A log that got shorter is read again from the start."""
+        try:
+            with open(path, "rb") as fh:
+                size = fh.seek(0, os.SEEK_END)
+                if size < self.offset:
+                    self.__init__()
+                fh.seek(self.offset)
+                data = fh.read()
+        except FileNotFoundError:
+            self.__init__()
+            return self
+        end = data.rfind(b"\n") + 1  # a line without its end is still being written: it is read next time
+        for line in data[:end].decode("utf-8", errors="replace").splitlines():
+            try:
+                entry = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(entry, dict):
+                self.take(entry)
+        self.offset += end
+        return self
+
+
+_TALLIES: dict[str, _Tally] = {}
+
+
 class UsageLog:
     """The log file, the open reservations next to it, and the limit per provider."""
 
@@ -209,10 +265,10 @@ class UsageLog:
         Raises BudgetExceeded when the limit is reached, or when this call could cross it.
         """
         with self._locked() as fh:
-            fh.seek(0)
-            entries = _parse_lines(fh.read())
-            reservations = self._close_abandoned(fh, entries)
-            spent = _cost(entries, provider) + _cost(reservations, provider)
+            tally = self._tally()
+            reservations = self._close_abandoned(fh, tally.counted.keys())
+            tally = self._tally()  # the abandoned lines it wrote
+            spent = tally.total.get(provider, 0.0) + _cost(reservations, provider)
             limit, budget = self.limit(provider), self.budgets[provider]
             if spent >= limit:
                 raise BudgetExceeded(f"{provider}: {spent:.4f} USD are spent or reserved, the limit is "
@@ -221,7 +277,7 @@ class UsageLog:
                 raise BudgetExceeded(f"{provider}: this request could cost up to {worst_case_usd:.4f} USD, with "
                                      f"{spent:.4f} USD spent or reserved it would cross the limit of {limit:.2f} USD")
             if provider in self.per_day:
-                today = self.spent_today(provider, entries)
+                today = tally.by_day.get((now_iso()[:10], provider), 0.0) + _cost(reservations, provider)
                 if today + worst_case_usd > self.per_day[provider]:
                     raise BudgetExceeded(f"{provider}: {today:.4f} USD are spent or reserved today, this request could "
                                          f"cost up to {worst_case_usd:.4f} USD, the limit per day is "
@@ -239,11 +295,15 @@ class UsageLog:
             os.fsync(fh.fileno())
             self._write_open([r for r in self.open_reservations() if r.get("id") != reservation_id])
 
-    def _close_abandoned(self, fh: TextIO, entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    def _tally(self) -> _Tally:
+        """The sums of the log, with the lines since the last call. Call it with the lock held."""
+        return _TALLIES.setdefault(str(self.path.resolve()), _Tally()).read(self.path)
+
+    def _close_abandoned(self, fh: TextIO, done: Collection[str]) -> list[dict[str, Any]]:
         """Write the reservations older than OPEN_FOR_SECONDS as lines with their worst case. Returns the rest.
-        Call it with the lock held; ``entries`` gets the new lines too."""
+        Call it with the lock held. ``done``: the reservations that have a line, also when a stop came before
+        the drop."""
         now, still_open, closed = datetime.now(UTC), [], []
-        done = {e.get("reservation") for e in entries}  # written already, also when a stop came before the drop
         for reservation in self.open_reservations():
             if reservation.get("id") in done:
                 continue
@@ -258,7 +318,6 @@ class UsageLog:
                 line = {k: v for k, v in reservation.items() if k != "id"} | {"status": "abandoned",
                                                                                  "reservation": reservation.get("id")}
                 fh.write(json.dumps(line) + "\n")
-                entries.append(line)
             fh.flush()
             os.fsync(fh.fileno())
             self._write_open(still_open)

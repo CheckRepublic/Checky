@@ -1,11 +1,14 @@
 import { AppLink } from "@/components/AppLink";
 import { Fold } from "@/components/Fold";
 import { compact } from "@/components/OverTime";
+import { ReleaseLegend, ReleaseTicks } from "@/components/ReleaseTicks";
 import { Segmented } from "@/components/Segmented";
+import { cardCaption, cardTitle } from "@/components/type";
 import { formatNumber } from "@/components/views/values";
 import { joinClauses } from "@/lib/chartSummary";
 import type { Changepoint, PairInfo, TrendSeries } from "@/lib/drift";
 import { shortCommit } from "@/lib/format";
+import { marksBetweenSnapshots, releaseClause, releasesWithin, releaseSentence, type Release } from "@/lib/releaseMarks";
 import type { Snapshot } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -29,6 +32,8 @@ interface RibbonProps {
   everything: string;
   /** True when the page shows the whole history: no period is picked, nothing is muted. */
   isEverything: boolean;
+  /** Releases of the repo, drawn as ticks on the axis; none are drawn without them. */
+  releases?: readonly Release[];
 }
 
 /** Plain names of the repo metrics, for the sentence under the heading. */
@@ -108,7 +113,8 @@ export function Ribbon(props: RibbonProps) {
   if (snapshots.length < 2) return null;
   const metric = series ? (METRIC_NAME[series.metric] ?? series.title.toLowerCase()) : "";
   const marked = changepoints.some((point) => stepOf(point, snapshots) >= 0);
-  // "Show everything" clears the handles; once everything is shown, the default period is the way back.
+  // "Show everything" clears the handles. It stays in the row while everything is shown, as the selected entry:
+  // the whole history is not one of the listed periods, so without it the row would show no selection at all.
   const options = [
     ...periods
       .filter((period) => period.label !== everything)
@@ -118,15 +124,15 @@ export function Ribbon(props: RibbonProps) {
         active: period.label === pair.label,
         title: `${period.fromLabel} (${dayDate(period.from?.date)}) to ${period.toLabel} (${dayDate(period.to?.date)})`,
       })),
-    ...(isEverything || !everything ? [] : [{ label: "Show everything", href: pairHref(repo, everything), active: false, title: "Clear the period and show the whole history" }]),
+    ...(!everything ? [] : [{ label: "Show everything", href: pairHref(repo, everything), active: isEverything, title: "Clear the period and show the whole history" }]),
   ];
   return (
     <section aria-labelledby="ribbon-title" className="flex min-w-0 flex-col gap-3 rounded-lg bg-card px-5 pt-4 pb-5 shadow-card">
       <div className="flex flex-col gap-0.5">
-        <h2 id="ribbon-title" className="text-base leading-snug font-semibold text-foreground">
+        <h2 id="ribbon-title" className={cardTitle}>
           Pick a period
         </h2>
-        <p className="text-sm text-muted-foreground">
+        <p className={cardCaption}>
           {series ? `Line: ${metric} at every snapshot. ` : ""}Bars: how much changed between two neighbouring snapshots. Pick a bar to see that step.
         </p>
       </div>
@@ -145,6 +151,7 @@ export function Ribbon(props: RibbonProps) {
           Unusual step: the module graph changed much more than in the other steps
         </p>
       ) : null}
+      <ReleaseLegend releases={releasesWithin(props.releases ?? [], Date.parse(snapshots[0]?.date ?? ""), Date.parse(snapshots.at(-1)?.date ?? ""))} note="each placed between its two snapshots by date" className="flex" />
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         {options.length > 0 ? (
           <Segmented label="Periods" options={options} />
@@ -170,9 +177,10 @@ export function Ribbon(props: RibbonProps) {
   );
 }
 
-function Chart({ repo, snapshots, steps, pair, series, changepoints, isEverything, everything, W }: RibbonProps & { W: number }) {
+function Chart({ repo, snapshots, steps, pair, series, changepoints, isEverything, everything, releases, W }: RibbonProps & { W: number }) {
   const n = snapshots.length;
   const x = (index: number) => PAD + (index / (n - 1)) * (W - 2 * PAD);
+  const releaseMarks = marksBetweenSnapshots(releases ?? [], snapshots.map((snapshot) => Date.parse(snapshot.date)), snapshots.map((_, index) => x(index)));
   const indexOf = (commit: string) => snapshots.findIndex((snapshot) => snapshot.commit === commit);
   const fromIndex = indexOf(pair.fromCommit);
   const toIndex = indexOf(pair.toCommit);
@@ -268,6 +276,7 @@ function Chart({ repo, snapshots, steps, pair, series, changepoints, isEverythin
     most > 0 ? `Most differences in one step: ${formatNumber(most)}, from ${snapshots[largest]?.label} to ${snapshots[largest + 1]?.label}.` : "",
     [...marked.keys()].map((index) => `Unusual step from ${snapshots[index]?.label} to ${snapshots[index + 1]?.label}.`).join(" "),
     from && to ? `Selected: ${from.label} to ${to.label}.` : "The whole history is shown.",
+    releaseSentence(releaseMarks),
   ]
     .filter(Boolean)
     .join(" ");
@@ -277,6 +286,7 @@ function Chart({ repo, snapshots, steps, pair, series, changepoints, isEverythin
     firstPoint && lastPoint && firstPoint !== lastPoint ? `${metric} ${formatNumber(firstPoint.value)} at ${firstPoint.snapshot.label} to ${formatNumber(lastPoint.value)} at ${lastPoint.snapshot.label}` : "",
     marked.size > 0 ? `unusual: ${[...marked.keys()].map((index) => `${snapshots[index]?.label} to ${snapshots[index + 1]?.label}`).join(", ")}` : "",
     from && to ? `selected: ${from.label} to ${to.label}` : "",
+    releaseClause(releaseMarks),
   ]);
 
   return (
@@ -284,6 +294,7 @@ function Chart({ repo, snapshots, steps, pair, series, changepoints, isEverythin
     <div className="relative mt-6" data-checky-data={data}>
         <svg className="relative z-10 block h-auto w-full overflow-visible" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
 
+          <ReleaseTicks marks={releaseMarks} base={BASE} />
           {points.length > 1 ? (
             <>
               <polygon className="fill-chart-1/5" points={area(points)} />

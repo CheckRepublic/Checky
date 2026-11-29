@@ -9,12 +9,13 @@ from __future__ import annotations
 import inspect
 import os
 import sys
+import threading
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from functools import cache
-from typing import Any, ClassVar
+from typing import Any, ClassVar, TypeVar
 
 from checky.board.caps import finding_caps
 from checky.board.gate import WriteGate
@@ -30,6 +31,10 @@ FRAME_TYPES = ("repo", "snapshot", "pair")
 # the name of a level, for a view that draws the thinkers by level
 LEVELS = {0: "observation", 1: "model", 2: "signal", 3: "insight", 4: "topic"}
 AUTO_SOURCE_LIMIT = 50  # inputs of a kind with more notes than this become sources only when named
+# Which of the visible notes of a kind are input (docs/adr/0330). "all": every one. "own": only those whose
+# payload.commit is a commit of the frame, the snapshot or one of the two of a pair. "history": in a snapshot
+# frame only the commit notes its history can reach: authored up to its commit date, or ancestors of its commit.
+SCOPES = ("all", "own", "history")
 
 
 @dataclass(frozen=True)
@@ -37,6 +42,9 @@ class Consumes:
     kind: str
     optional: bool = False
     read: bool = True  # False: the thinker never reads these notes, the runner loads only their ids
+    # Not "all": the runner leaves the other notes out of the input set and out of ctx.inputs alike, so a
+    # thinker that reads more than it declares misses notes in a test instead of going stale on a board.
+    scope: str = "all"
 
 
 def needs(*kinds: str) -> tuple[Consumes, ...]:
@@ -45,6 +53,11 @@ def needs(*kinds: str) -> tuple[Consumes, ...]:
 
 def optional(*kinds: str) -> tuple[Consumes, ...]:
     return tuple(Consumes(k, optional=True) for k in kinds)
+
+
+def own(*kinds: str) -> tuple[Consumes, ...]:
+    """Required kinds of which a run sees only the notes of its own commits, for example its ``repo.snapshot``."""
+    return tuple(Consumes(k, scope="own") for k in kinds)
 
 
 def after(*kinds: str) -> tuple[Consumes, ...]:
@@ -119,6 +132,10 @@ class Thinker:
     def run(self, ctx: RunContext) -> None:
         raise NotImplementedError
 
+    def after_round(self) -> None:
+        """Called once when a round has ended. For what a thinker holds across its runs and must give back,
+        such as worker processes: `checky watch` is one process that lives for days."""
+
 
 class ReadOnlyBoard:
     """What a thinker may do with the board besides its declared inputs: look things up."""
@@ -134,6 +151,10 @@ class ReadOnlyBoard:
 
     def notes(self, kind: str | None = None, **kw: Any) -> list[Note]:
         return self._board.notes(kind, **kw)
+
+    def note_ids(self, kind: str, frames: list[str] | None = None) -> list[str]:
+        """The ids that ``notes(kind, frames=frames)`` gives, without reading the notes: for a fingerprint."""
+        return self._board.note_ids(kind, frames)
 
     def is_current(self, note_id: str) -> bool:
         return self._board.is_current(note_id)
@@ -162,17 +183,54 @@ class ReadOnlyBoard:
         return finding_caps(self._board, frames)
 
 
+class LazyInputs(Mapping[str, list[Note]]):
+    """The input notes of a run by kind, read from the board when something first asks for a kind. The runner
+    needs only the ids to see that it has processed an input set before, and decoding every note of every
+    step for that was most of an idle round."""
+
+    def __init__(self, board: Board, ids: dict[str, list[str]]):
+        self._board, self._ids = board, ids
+        self._notes: dict[str, list[Note]] = {}
+
+    def __getitem__(self, kind: str) -> list[Note]:
+        if kind not in self._notes:
+            # the ids are those of current notes, sorted, and a note never changes under its id: the same
+            # list that reading them by kind and frame gave
+            self._notes[kind] = self._board.get_many(self._ids[kind])
+        return self._notes[kind]
+
+    def __contains__(self, kind: object) -> bool:
+        return kind in self._ids  # the default of Mapping would read the notes
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._ids)
+
+    def __len__(self) -> int:
+        return len(self._ids)
+
+
 JEV_PARALLEL = 8  # requests to the decision model that are open at the same time, unless CHECKY_JEV_PARALLEL says so
+CLAUDE_PARALLEL = 8  # requests to Claude of one run that are open at the same time, unless CHECKY_CLAUDE_PARALLEL says so
+T = TypeVar("T")
+
+
+def _parallel(name: str, default: int) -> int:
+    value = os.environ.get(name, "").strip()
+    if not value:
+        return default
+    if not value.isdigit() or int(value) < 1:
+        raise ValueError(f"{name} must be a whole number of 1 or more, not {value!r}")
+    return int(value)
 
 
 def jev_parallel() -> int:
     """How many requests to the decision model may be open at once. 1 sends them one after the other."""
-    value = os.environ.get("CHECKY_JEV_PARALLEL", "").strip()
-    if not value:
-        return JEV_PARALLEL
-    if not value.isdigit() or int(value) < 1:
-        raise ValueError(f"CHECKY_JEV_PARALLEL must be a whole number of 1 or more, not {value!r}")
-    return int(value)
+    return _parallel("CHECKY_JEV_PARALLEL", JEV_PARALLEL)
+
+
+def claude_parallel() -> int:
+    """How many requests to Claude of one run may be open at once. 1 sends them one after the other."""
+    return _parallel("CHECKY_CLAUDE_PARALLEL", CLAUDE_PARALLEL)
 
 
 class BoundModels:
@@ -192,6 +250,7 @@ class BoundModels:
         self._answers = Answers.from_env() if gateway.mode == "live" else None
         self._asked: list[str] = []  # the keys of the answers this run used
         self._ahead: dict[str, tuple[ModelResult | ModelError, float]] = {}  # answers of jev_ahead, by request
+        self._counting = threading.Lock()  # the requests of ``together`` count into the same run
 
     def _account(self, call: Callable[[], ModelResult], kind: str = "llm", seconds: float | None = None) -> ModelResult:
         started = time.monotonic()
@@ -199,12 +258,17 @@ class BoundModels:
             result = call()
         except ModelError as err:
             if err.result is not None:  # no answer came back, but an attempt was paid for
-                self._ctx.add_usage(err.result)
+                with self._counting:
+                    self._ctx.add_usage(err.result)
             raise
-        self._ctx.add_usage(result)
-        if self._ctx.on_call is not None:  # a reader who waits sees every answer come in
-            self._ctx.on_call(kind, result, time.monotonic() - started if seconds is None else seconds)
+        self._came_in(kind, result, time.monotonic() - started if seconds is None else seconds)
         return result
+
+    def _came_in(self, kind: str, result: ModelResult, seconds: float) -> None:
+        with self._counting:
+            self._ctx.add_usage(result)
+            if self._ctx.on_call is not None:  # a reader who waits sees every answer come in
+                self._ctx.on_call(kind, result, seconds)
 
     def _check_budget(self) -> None:
         budget = self._ctx.thinker.token_budget(self._ctx)
@@ -219,9 +283,7 @@ class BoundModels:
             key = self._answers.key({"identity": self.identity, **request})
             self._asked.append(key)
             if (kept := self._answers.get(key)) is not None:
-                self._ctx.add_usage(kept)
-                if self._ctx.on_call is not None:  # a kept answer comes in too, at once
-                    self._ctx.on_call(kind, kept, 0.0)
+                self._came_in(kind, kept, 0.0)  # a kept answer comes in too, at once
                 return kept
         self._check_budget()
         result = self._account(call, kind)
@@ -263,6 +325,23 @@ class BoundModels:
             lambda: self._gateway.jev(purpose=self._ctx.thinker.id, state=state, questions=questions, fake=fake),
             "decision_model",
         )
+
+    def together(self, asks: list[Callable[[], T]]) -> Iterator[Callable[[], T]]:
+        """Send the requests of a run at the same time, up to ``claude_parallel()`` at once, and give their
+        outcomes back in the order of ``asks``: each one returns what its ask returned, or raises what it
+        raised. The thinker reads them one after the other and writes to the board as before; only the
+        waiting for the models overlaps (docs/adr/0336). An ask may call the models, never the board.
+        Without live models the asks run one after the other, when their outcome is read."""
+        workers = min(claude_parallel(), len(asks))
+        if self.mode != "live" or workers < 2:
+            yield from asks
+            return
+        pool = ThreadPoolExecutor(max_workers=workers)
+        try:
+            for future in [pool.submit(ask) for ask in asks]:
+                yield future.result
+        finally:  # a run that stops early starts no request that is still waiting
+            pool.shutdown(wait=True, cancel_futures=True)
 
     def jev_ahead(self, requests: list[tuple[Any, dict[str, dict[str, Any]]]]) -> None:
         """Send the (state, questions) requests of a run to the decision model at the same time, up to
@@ -311,7 +390,7 @@ class RunContext:
     """Everything one run of one thinker may use."""
 
     def __init__(self, *, thinker: Thinker, repo: RepoConfig, frame: Frame, frames: list[Frame], git: GitRepo,
-                 board: Board, gate: WriteGate, gateway: ModelGateway, inputs: dict[str, list[Note]],
+                 board: Board, gate: WriteGate, gateway: ModelGateway, inputs: Mapping[str, list[Note]],
                  settings: dict[str, Any], log: Callable[[str], None]):
         self.thinker, self.repo, self.frame, self.frames, self.git = thinker, repo, frame, frames, git
         self.board = ReadOnlyBoard(board)

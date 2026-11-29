@@ -50,7 +50,7 @@ export function NodeSwatch({ tone }: { tone?: string }) {
 
 export function CounterSwatch({ tone, children = 3 }: { tone: keyof typeof COUNTER_TONE; children?: ReactNode }) {
   return (
-    <i className={cn(COUNTER, COUNTER_TONE[tone], "h-4 min-w-4 text-[10px] not-italic")} aria-hidden="true">
+    <i className={cn(COUNTER, COUNTER_TONE[tone], "h-4 min-w-4 text-[11px] not-italic")} aria-hidden="true">
       {children}
     </i>
   );

@@ -11,6 +11,7 @@ const TYPE_NAME: Record<string, string> = {
   "ai-marker": "AI marker",
   "bug-reports": "Bug reports",
   review: "Review",
+  team: "Team",
   decision: "Decision",
   findings: "Findings",
   endpoints: "Endpoints",
@@ -42,6 +43,18 @@ export function usualText(usual: Usual | null): string {
 /** The candidates a role sees, in the order of the facts. */
 export function forRole(candidates: readonly Candidate[], role: string): Candidate[] {
   return candidates.filter((candidate) => candidate.roles.includes(role));
+}
+
+const CTO_STANDING: ReadonlySet<string> = new Set(["review", "ai-marker", "team"]);
+const NO_STANDING: ReadonlySet<string> = new Set();
+
+/**
+ * The candidate types that answer a standing question of a role, so they get a row inside the usual range too
+ * (docs/adr/0333). The CTO asks every day whether the code that ships is still seen (approvals, AI markers) and
+ * what to raise with the team. The candidates of the Engineer are single items, and those are always news.
+ */
+export function standingFor(role: string): ReadonlySet<string> {
+  return role === "cto" ? CTO_STANDING : NO_STANDING;
 }
 
 /** A short, stable mark of a text, so the page can tell that a tile changed after a new export. */

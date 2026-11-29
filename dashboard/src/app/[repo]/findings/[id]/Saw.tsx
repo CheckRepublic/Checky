@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { AppLink } from "@/components/AppLink";
 import { Fold } from "@/components/Fold";
+import { statValue } from "@/components/Tiles";
 import { formatMeasure, isStructured, measureLabel, measureRows } from "@/components/views/Measures";
 import { MiniGraph } from "@/components/views/MiniGraph";
 import { capitalize } from "@/lib/detectors";
@@ -132,7 +133,7 @@ function Figure({ value, label, format }: { value: unknown; label: string; forma
     <div className="flex min-w-0 flex-col gap-1.5">
       <dt className="order-2 max-w-[26ch] text-[13px] leading-snug text-muted-foreground">{label}</dt>
       <dd className="order-1 m-0 flex flex-col gap-2">
-        <span className="text-[32px] leading-none font-normal text-foreground tabular-nums">{shown}</span>
+        <span className={statValue}>{shown}</span>
         {share !== null ? (
           <span aria-hidden="true" className="flex h-1 w-full max-w-40 overflow-hidden rounded-full bg-muted">
             <i className="block h-full rounded-full bg-chart-1" style={{ width: `${Math.round(Math.max(0, Math.min(1, share)) * 100)}%` }} />

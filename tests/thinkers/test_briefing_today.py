@@ -9,6 +9,7 @@ from checky.llm.gateway import ModelGateway
 from checky.runner.manifest import Thinker
 from checky.thinkers.briefing_today import (
     ENTRY_TEXT_MAX_CHARS,
+    TEAM_WHY,
     BriefingToday,
     _fake,
     as_sent,
@@ -20,7 +21,10 @@ from checky.thinkers.briefing_today import (
     lead_problem,
     mood_of,
     number_problem,
+    profile_text,
     snapshot_labels,
+    team_tile,
+    with_team_tile,
 )
 from checky.thinkers.model_support import gate_problem
 
@@ -164,7 +168,7 @@ def for_cto(change):
 
 def test_manifest():
     t = BriefingToday()
-    assert (t.id, t.version, t.type, t.level, t.stage, t.frame) == ("briefing.today", "1.2.0", "llm", 4, 5, "pair")
+    assert (t.id, t.version, t.type, t.level, t.stage, t.frame) == ("briefing.today", "1.4.0", "llm", 4, 5, "pair")
     assert {(c.kind, c.optional) for c in t.consumes} == {("news.facts", False), ("persona", False)}
     assert t.produces == ("briefing.today",) and t.budget_tokens > 0
 
@@ -293,6 +297,31 @@ def test_check_1_a_pull_request_outside_the_pack_is_refused(shop_config, board):
     assert rejections(board, runner) == [
         "refused after one more request: cites pull request #999, which is not a pull request of the evidence pack"]
     assert "Your previous answer was refused: cites pull request #999" in gateway.calls[1]["text"]
+
+
+def test_the_profile_of_a_role_is_in_the_prompt_as_sentences(shop_config, board):
+    persona = {"persona_id": "cto", "title": "CTO", "implicit_question": "Did we break anything?",
+               "reads_for": "Whether to step in.", "level": "The whole project.", "opens_with": "A verdict.",
+               "wants": ["Counts."], "skips": ["Files.", "Endpoints."]}
+    assert profile_text(persona) == (
+        "This reader reads to decide: Whether to step in.\nThis reader thinks at this level: The whole project.\n"
+        "This reader wants the headline to open with: A verdict.\n"
+        "This reader wants:\n- Counts.\nThis reader leaves out:\n- Files.\n- Endpoints.")
+    assert profile_text(PERSONAS[0]) == ""  # a note written before the profile
+    gateway = Gateway()
+    run_thinkers(shop_config, board, thinkers(), gateway)
+    # the model is told that the other role gets another briefing, and a tile states its topic for the role
+    assert "You write for this reader alone." in gateway.calls[0]["system"]
+    assert '"statement": one sentence that states the whole topic for this reader' in gateway.calls[0]["system"]
+
+
+def test_check_1_covers_the_statement_of_a_tile(shop_config, board):
+    def change(data):
+        data["tiles"][1]["statement"] = "The file src/ghost/Ghost.java changed."
+
+    runner = run_thinkers(shop_config, board, thinkers(), Gateway(answer=for_cto(change)))
+    assert rejections(board, runner) == [
+        "refused after one more request: names the file src/ghost/Ghost.java, which is not in the evidence pack"]
 
 
 def test_check_1_covers_the_reason_of_a_tile(shop_config, board):
@@ -518,6 +547,7 @@ def test_check_5_the_program_moves_the_rule_break_to_the_front_after_the_second_
 def test_check_5_the_program_adds_a_measured_tile_when_no_tile_holds_the_rule_break(shop_config, board):
     def change(data):
         data["tiles"] = [*data["tiles"][1:], {"candidates": ["bug-reports"], "title": "1 new bug report.",
+                                              "statement": "1 issue was opened.",
                                               "rows": [{"text": "1 issue was opened.", "note": None, "tag": "watch"}],
                                               "why": "A bug report is new."}]
         data["usual"] = ["decision", "rule-break"]
@@ -527,7 +557,7 @@ def test_check_5_the_program_adds_a_measured_tile_when_no_tile_holds_the_rule_br
     p = briefings(board)["cto"].payload
     assert [t["type"] for t in p["tiles"]] == ["rule-break", "large-change", "ai-marker"]  # the fourth tile is dropped
     assert p["tiles"][0] == {
-        "type": "rule-break", "candidates": ["rule-break"], "title": BREAK_TITLE, "measured": True,
+        "type": "rule-break", "candidates": ["rule-break"], "title": BREAK_TITLE, "measured": True, "statement": "",
         "why": "A written rule is broken.",
         "rows": [{"text": "The module billing uses the module orders outside its api package.", "note": None, "tag": "watch"},
                  {"text": "2 rules checked.", "note": None, "tag": "watch"}]}
@@ -548,6 +578,7 @@ def test_check_5_a_second_candidate_of_tier_1_gets_a_tile_too(shop_config, board
     assert [t["type"] for t in p["tiles"]] == ["rule-break", "structure", "large-change"]
     assert p["tiles"][1] == {
         "type": "structure", "candidates": ["structure"], "title": "Since 10 Feb 2025: 1 new dependency between modules.",
+        "statement": "",
         "rows": [{"text": "billing uses orders now; it did not on 10 Feb 2025.", "note": None, "tag": "watch"}],
         "why": "The structure of the modules got worse.", "measured": True}
     assert "structure" not in p["usual"] + p["left_out"]
@@ -663,3 +694,39 @@ def test_a_pair_that_does_not_end_at_a_model_snapshot_gets_no_briefing(shop_conf
     gateway = Gateway()
     run_thinkers(shop_config, board, thinkers(), gateway)
     assert gateway.calls == [] and board.notes("briefing.today") == []
+
+
+def team_candidate():
+    entries = [("team:depth", "look", "Merges without an approval rose from 12% to 31%.",
+                "Is a review still expected before a merge?"),
+               ("team:tone", "good", "The share of warm comments rose from 20% to 34%.", "")]
+    made = candidate("team", 4, ["cto"], "How the team worked together in 2026-Q3: One thing is going well, one to look at.",
+                     [sentence for _ref, _flag, sentence, _question in entries], unusual=False)
+    made["entries"] = [{"ref": ref, "note": None, "title": ref, "detail": sentence, "flag": flag, "question": question}
+                       for ref, flag, sentence, question in entries]
+    return made
+
+
+def test_the_program_writes_the_tile_about_the_team_in_the_words_of_the_facts():
+    team = team_candidate()
+    written = {"candidates": ["review", "team"], "title": "Your reviewers got lazy",
+               "rows": [{"text": "Someone merges without asking.", "note": None, "tag": "watch"}],
+               "why": "People skip reviews."}
+    other = {"candidates": ["decision"], "title": "Drafts", "rows": [{"text": "1 draft.", "note": None, "tag": "same"}],
+             "why": "It is open."}
+    tiles = with_team_tile([other, written], [team])
+    assert tiles[0] is other
+    assert tiles[1] == {
+        "candidates": ["team"], "title": team["title"], "measured": True, "statement": "",
+        "why": "Is a review still expected before a merge?",
+        "rows": [{"text": "Merges without an approval rose from 12% to 31%.", "note": None, "tag": "watch"},
+                 {"text": "The share of warm comments rose from 20% to 34%.", "note": None, "tag": "better"}]}
+    # without a theme that needs a look there is no question to ask
+    team["entries"] = team["entries"][1:]
+    assert team_tile(team)["why"] == TEAM_WHY and [r["tag"] for r in team_tile(team)["rows"]] == ["better"]
+    assert with_team_tile([other], []) == [other]
+
+
+def test_the_team_sets_no_mood():
+    team = team_candidate()
+    assert mood_of([team_tile(team)], [team]) == ("calm", team["title"])

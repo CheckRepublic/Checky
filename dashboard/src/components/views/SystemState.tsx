@@ -1,12 +1,15 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, ChevronDown, CircleX, Loader2, Play, RotateCcw, Square } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CircleX, Loader2, Play, RotateCcw, Square } from "lucide-react";
 import { useActionState, useEffect, useMemo, useState } from "react";
 
 import { AppLink } from "@/components/AppLink";
+import { Chip } from "@/components/Chip";
+import { Fold } from "@/components/Fold";
 import { KindChip } from "@/components/KindChip";
 import { Panel } from "@/components/Panel";
 import { ThinkerChip, ThinkerTypeChip } from "@/components/ThinkerChip";
+import { cardTitle, subTitle } from "@/components/type";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { formatCost, formatDateTime, formatInt, formatSeconds } from "@/lib/format";
@@ -159,9 +162,9 @@ function ThinkerDetail({ repo, state, sources }: { repo: string; state: ThinkerS
         <dt className="text-muted-foreground">Reads</dt>
         <dd className="flex flex-wrap items-center gap-1.5">
           {reads.map((name) => (
-            <span key={name} className="rounded-full border border-dashed border-border-strong bg-muted px-2 py-0.5 text-[12px]">
+            <Chip key={name} className="border-dashed border-border-strong">
               {name}
-            </span>
+            </Chip>
           ))}
           {thinker.consumes.map((need) => (
             <span key={need.kind} className="inline-flex items-center gap-1">
@@ -199,7 +202,7 @@ function ModelCall({ call, count }: { call: LiveCall; count: number }) {
         {formatInt(count)} {count === 1 ? "answer" : "answers"} from <span className="font-mono">{call.model}</span>, the last in {formatSeconds(call.seconds)}
       </span>
       {call.answer ? (
-        <span key={count} className="answer-in rounded-md bg-dm-bg px-1.5 font-mono text-[12px] text-dm">
+        <span key={count} className="answer-in rounded-md bg-dm-bg px-1.5 font-mono text-xs text-dm">
           {call.answer}
         </span>
       ) : (
@@ -248,10 +251,14 @@ function EventRow({ item }: { item: LiveEvent }) {
 /** What the command that the page started printed. Admins only, opened when it went wrong. */
 function CommandOutput({ command, now }: { command: LiveCommand; now: number }) {
   return (
-    <details className="group/out rounded-lg border border-border bg-muted/40 text-[13px]" open={command.problem !== null}>
-      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 [&::-webkit-details-marker]:hidden">
-        <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open/out:rotate-180" aria-hidden="true" />
-        <span className="font-mono">checky {command.command}</span>
+    <Fold
+      tone="quiet"
+      className="text-[13px]"
+      contentClassName="mt-2"
+      open={command.problem !== null}
+      summary={
+        <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-normal">
+        <span className="font-mono text-foreground">checky {command.command}</span>
         {command.ended_at === null ? (
           <span className="text-primary">running for {ago(now, command.started_at)}</span>
         ) : command.problem ? (
@@ -260,11 +267,13 @@ function CommandOutput({ command, now }: { command: LiveCommand; now: number }) 
           <span className="text-success">ended well</span>
         )}
         <span className="text-muted-foreground">output of the command</span>
-      </summary>
-      <pre className="m-0 max-h-72 overflow-auto border-t border-border px-3 py-2 font-mono text-[12px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
+        </span>
+      }
+    >
+      <pre className="m-0 max-h-72 overflow-auto rounded-lg bg-muted px-3 py-2 font-mono text-xs leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
         {command.tail || "nothing printed yet"}
       </pre>
-    </details>
+    </Fold>
   );
 }
 
@@ -276,16 +285,16 @@ function Activity({ status }: { status: LiveStatus }) {
   const shown = all ? events : events.slice(0, 6);
   return (
     <div className="flex flex-col">
-      <h3 className="m-0 text-[13px] font-semibold text-muted-foreground">Runs of this round, newest first</h3>
+      <h3 className={cn("m-0", subTitle)}>Runs of this round, newest first</h3>
       <ul className="m-0 flex list-none flex-col divide-y p-0 text-[13px]" aria-live="off">
         {shown.map((item) => (
           <EventRow key={`${item.thinker}|${item.frame_key}|${item.ended_at}`} item={item} />
         ))}
       </ul>
       {events.length > shown.length ? (
-        <button type="button" className="self-start pt-1 text-[13px] text-primary hover:underline" onClick={() => setAll(true)}>
+        <Button type="button" variant="link" size="sm" className="mt-1 self-start" onClick={() => setAll(true)}>
           Show the other {events.length - shown.length}
-        </button>
+        </Button>
       ) : null}
     </div>
   );
@@ -366,11 +375,11 @@ export function SystemState({ repo, states, sources, levels, replay, lastRound, 
           <>
             <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1">
               <div className="flex min-w-0 flex-col gap-1">
-                <span className="flex items-center gap-2 text-[15px] font-semibold">
+                <span className={cn("flex items-center gap-2", cardTitle)}>
                   <Loader2 className="size-4 shrink-0 animate-spin text-primary" aria-hidden="true" />
                   {sourceTitle(status.source)}
                 </span>
-                <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[14px]">
+                <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                   {current ? (
                     <>
                       <span className="text-muted-foreground">now</span>
@@ -418,7 +427,7 @@ export function SystemState({ repo, states, sources, levels, replay, lastRound, 
         ) : replaying ? (
           <>
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-              <span className="flex min-w-0 flex-wrap items-center gap-2 text-[15px] font-semibold">
+              <span className={cn("flex min-w-0 flex-wrap items-center gap-2", cardTitle)}>
                 <RotateCcw className="size-4 shrink-0 text-primary" aria-hidden="true" />
                 Replay{nowPlaying ? ":" : ""}
                 {nowPlaying ? (
@@ -446,7 +455,7 @@ export function SystemState({ repo, states, sources, levels, replay, lastRound, 
           <>
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
               <div className="flex min-w-0 flex-col gap-0.5">
-                <span className="flex items-center gap-2 text-[15px] font-semibold">
+                <span className={cn("flex items-center gap-2", cardTitle)}>
                   {live.failed ? (
                     <CircleX className="size-4 shrink-0 text-destructive" aria-hidden="true" />
                   ) : live.silent ? (
@@ -528,7 +537,7 @@ export function SystemState({ repo, states, sources, levels, replay, lastRound, 
         <div className="flex flex-col gap-4 md:hidden">
           {levels.map((level) => (
             <section key={level.level} className="flex flex-col gap-2">
-              <h3 className="text-[12px] font-semibold text-muted-foreground">
+              <h3 className={subTitle}>
                 E{level.level} {level.name}
               </h3>
               <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
@@ -539,7 +548,7 @@ export function SystemState({ repo, states, sources, levels, replay, lastRound, 
                       <button
                         type="button"
                         className={cn(
-                          "flex w-full items-center justify-between gap-3 rounded-lg border border-border bg-card px-2.5 py-2 text-left",
+                          "flex w-full items-center justify-between gap-3 rounded-lg border border-border bg-card px-3 py-2 text-left hover:bg-row-hover",
                           running?.thinker === state.thinker.id && "border-primary ring-2 ring-primary/40",
                         )}
                         onClick={() => setSelected(selected === state.thinker.id ? null : state.thinker.id)}

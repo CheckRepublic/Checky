@@ -40,7 +40,7 @@ export default async function CostPage(props: PageProps<"/[repo]/runs/cost">) {
   if (!manifest || manifest.runs.length === 0) {
     return (
       <PageGrid>
-        <PageHeader breadcrumb={back} title="Cost" description={manifest?.display_name ?? repo} />
+        <PageHeader breadcrumb={back} title="Cost" description={`Cost and tokens of every round and every run of the ${manifest?.display_name ?? repo} analysis.`} />
         <EmptyState title="No run recorded yet" command="checky run">
           <p>After a run, this page lists what every round and every run cost.</p>
         </EmptyState>
@@ -159,10 +159,10 @@ export default async function CostPage(props: PageProps<"/[repo]/runs/cost">) {
         </div>
       </Panel>
 
-      <Panel title="Per thinker" description="all runs, sorted by cost" span={7} flush>
+      <Panel title="Per thinker" description="all runs, sorted by cost" span={6} flush>
         <DataTable columns={sumColumns("Thinker", (row) => <ThinkerChip thinker={row.name} type={row.type} />)} rows={sums((run) => run.thinker)} rowKey={(row) => row.name} />
       </Panel>
-      <Panel title="Per model" description="runs that named a model" span={5} flush>
+      <Panel title="Per model" description="runs that named a model" span={6} flush>
         <DataTable columns={sumColumns("Model", (row) => <span className="font-mono">{row.name}</span>)} rows={sums((run) => run.model)} rowKey={(row) => row.name} empty="No run named a model." />
       </Panel>
     </PageGrid>

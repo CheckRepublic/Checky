@@ -227,6 +227,14 @@ register(KindSpec("rule", (0,), "decision", Rule, 1, "An architecture rule the r
 
 
 class Persona(Payload):
+    """A reader role with its profile (docs/roles.md, docs/adr/0333).
+
+    More payload fields, the rest of the profile, as config/personas.yaml states them. The briefing of the day is
+    written from them, and a note written before the profile has none: reads_for (what the reader decides after
+    reading), level (the unit the reader thinks in), opens_with (what the headline states), wants and skips
+    (lists of sentences).
+    """
+
     persona_id: str  # cto | engineer (docs/roles.md)
     title: str
     implicit_question: str

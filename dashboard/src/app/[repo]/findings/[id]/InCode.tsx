@@ -4,6 +4,7 @@ import { AppLink } from "@/components/AppLink";
 import { CodeExcerpt } from "@/components/CodeExcerpt";
 import { Fold } from "@/components/Fold";
 import { NoteLink } from "@/components/NoteLink";
+import { subTitle } from "@/components/type";
 import type { Finding } from "@/lib/findings";
 import { githubUrl, lineRange } from "@/lib/format";
 import { fileUrl } from "@/lib/graph";
@@ -56,7 +57,7 @@ function Excerpt({ note, github }: { note: Note; github?: string }) {
 function PlaceList({ title, items }: { title: string; items: { key: string; label: string; url: string | null; extra: ReactNode }[] }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+      <h3 className={subTitle}>{title}</h3>
       <ul className="m-0 flex list-none flex-col p-0">
         {items.map((item) => (
           <li key={item.key} className="flex flex-wrap items-baseline justify-between gap-x-3 border-b py-1.5 text-[13px] last:border-0">

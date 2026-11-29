@@ -36,6 +36,16 @@ class DetectorStructure(Thinker):
         ctx.relate(note, graph, "evidence", selector="billing->orders")
 ```
 
+A consumed kind sees every note of that kind the frame can see, unless its scope narrows it (`docs/adr/0330`).
+`own("repo.snapshot")` gives a snapshot run only the note whose `payload.commit` is its commit, and a pair run
+the notes of its two commits. `Consumes("git.commit", optional=True, scope="history")` gives a snapshot run
+only the commits authored up to its commit date and the ancestors of its commit. The runner leaves the other
+notes out of the input set and out of `ctx.inputs` alike, so a new head commit is no new input for an older
+snapshot. Narrow a kind only when the code shows that the notes left out cannot change what the thinker
+writes, and say why next to the manifest. The runner reads the notes of an input kind when the fingerprint or
+the run first asks for them: a run it skips for an input set it has seen reads only ids. A fingerprint that
+needs only ids takes them from `ctx.board.note_ids(kind, frames)`.
+
 A run may take `timeout_seconds` (default `CHECKY_THINKER_TIMEOUT_SECONDS`, else 30 minutes). A run past it ends
 as failed with the reason "timed out after ..., the time limit of <thinker>", what it emitted is dropped, and the
 round goes on with the other thinkers. A thinker that reads the whole history (`triage.change`, `adr.retro`) sets
@@ -83,7 +93,8 @@ span). No sentence is built from them.
 that ends at the newest snapshot, with the chart data of the page "Insights" that a view cannot count from
 the export. The export holds a change only when another note points to it, so merges are counted here, where
 `ctx.inputs("change")` gives all of them. Its window is the one of `news.facts`, and a test holds the two
-counts of merged changes against each other. The field `widest` has the six merged changes of the window that
+counts of merged changes against each other. The field `by_module` lists for every module its newest 30
+merged changes of the window, for the panel of the module a reader chose on the page (`docs/adr/0334`). The field `widest` has the six merged changes of the window that
 reach the most modules of the newest snapshot. A merge changed a module when the change names it. A module
 imports a changed file when one of its production files imports a file the merge changed, by the file edges
 of the dependency graph of the newest snapshot. Each row carries the warning signs the briefing measures
@@ -97,6 +108,16 @@ merge is the login of the author of its pull request, else the first author of t
 out. The labels "one person" and "team" come from the CODEOWNERS file of the newest snapshot. Logins and names
 are read to count and never written: the note holds shares, counts and booleans, as `team.harmony` does
 (`docs/adr/0314`), and with fewer than three people it holds no area chart.
+
+Four more thinkers without a model write facts for views that the export cannot count (`docs/adr/0340`).
+`module.facts` (snapshot frame, `docs/adr/0341`) writes per module the share of files with a test, the share
+of the top author, bug fixes and thin reviews in the 365 days before the snapshot, and the pairs of modules that
+change together. `work.facts` (repo frame, `docs/adr/0337`) writes the kinds of merged work per month, the
+changes with an AI marker per tool and the bug backlog per month. `flow.facts` (repo frame, `docs/adr/0338`)
+writes each reviewed pull request of the last twelve months as a point without identity and the time from merge
+to release per quarter. `drift.cause` (pair frame, `docs/adr/0339`) runs `git blame` on the import lines of
+new usages and changed edges and names the change that introduced them. All four hold counts, shares and change
+ids only, no name or login.
 
 `verdict.balance` is a pair thinker without a model too (`docs/adr/0272`). It answers "is the project better
 than before?" for one pair only: the key pair that spans the cutoff and ends at the newest snapshot. Every
@@ -129,7 +150,7 @@ repo metrics and then one note of each row in turn up to 50, so every measured r
 | `ctx.read_file(path, commit=None)` / `ctx.git` | file content and Git access without a checkout |
 | `ctx.repo` | the repo configuration (`module_of(path)`, `role_of(path)`, `limit(key, default)`) |
 | `ctx.settings["ranking"]` | `config/ranking.yaml` merged with the repo override |
-| `ctx.board` | read-only lookups: `get`, `get_many`, `notes`, `search`, `outgoing`, `incoming`. `outgoing` and `incoming` give the relations of current runs. `current_only=False` adds those of replaced runs, `models=ctx.models.identity` keeps only what runs with these models stated |
+| `ctx.board` | read-only lookups: `get`, `get_many`, `notes`, `note_ids`, `search`, `outgoing`, `incoming`. `outgoing` and `incoming` give the relations of current runs. `current_only=False` adds those of replaced runs, `models=ctx.models.identity` keeps only what runs with these models stated |
 | `ctx.models.claude(...)` / `ctx.models.jev(...)` | the only way to call a model, see below |
 | `ctx.models.jev_ahead([(state, questions), ...])` | send the requests of the run to the decision model at the same time, before the loop that asks them one by one with `jev`. The loop stays as it is: each `jev` call gets its answer, or raises what its request raised |
 | `ctx.log(text)` | a progress line |
@@ -283,6 +304,12 @@ writes a marker note per asked occasion (`adr.occasion`) with the `input_key`, a
 The tokens one run may use are `budget_tokens` of the thinker. A thinker whose budget is a setting overrides
 `token_budget(ctx)` (`adr.retro`: the limit `adr_budget_tokens`). When the budget ends the run is partial and the next
 run goes on, so a budget is no part of the fingerprint.
+
+`news.facts` also reads `team.harmony`: the themes that carry a flag are one standing candidate of the type `team`,
+for the `cto` alone, in the fixed words of that note (`docs/adr/0329`). No entry names the note, because it
+changes with every merged pull request and the facts must not. `briefing.today` lets the model choose whether
+the team gets a tile and builds that tile itself (`team_tile`): no model words a sentence about how people work
+together.
 
 `briefing.today` reads the `news.facts` note of a comparison and writes the briefing of one role (`cto`,
 `engineer`), one call per role and comparison (`docs/adr/0253`). The model chooses and orders up to three tiles

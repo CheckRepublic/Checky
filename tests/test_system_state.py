@@ -50,7 +50,7 @@ def test_the_manifest_holds_the_catalogue_a_view_draws_the_pipeline_from(shop_bo
     assert thinkers["feed.git"]["produces"] == ["git.commit", "repo.snapshot"]
     assert {"level": 0, "name": "observation"} in manifest["levels"]
     sources = {s["name"]: s["thinkers"] for s in manifest["sources"]}
-    assert sources["git clone"] == ["feed.docs", "feed.git"]
+    assert sources["git clone"] == ["feed.docs", "feed.git", "drift.cause"]
     assert sources["question of a user"] == ["answer.agent"]  # a command writes the question, no thinker
     assert set(manifest["budget"]) == {"anthropic", "typesafe"}
 

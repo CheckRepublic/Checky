@@ -1,4 +1,4 @@
-# 0333. adr.retro reads the whole pull request text and knows the decisions on record
+# 0342. adr.retro reads the whole pull request text and knows the decisions on record
 
 ## Status
 Accepted. Refines 0268 and 0269.
@@ -16,7 +16,7 @@ A look at what `adr.retro` sends to the model for Artemis showed four weak point
 ## Decision
 - The model reads `body` and `body_rest` together, without comments, check boxes and the sections whose heading says how to test or review (`test…`, `screenshot`, `review progress`, `coverage`, `checklist`). The text is cut to 3,000 characters after that.
 - A batch keeps the changes of one module together, and changes that link the same issue count as one module. A module with 20 changes or more fills batches of its own. What is left shares a batch with the next modules, and no module is split to fill one.
-- The oldest occasion is asked first. Each request carries `known`: up to 15 decisions already on record that are about a module of the occasion or share a title word with one of its changes. These are the records the team wrote, decisions a human confirmed and the drafts of earlier occasions.
+- The oldest quarter is asked first. The occasions of one quarter are asked at the same time (0336), so they do not know each other's drafts; a later quarter knows them. Each request carries `known`: up to 15 decisions already on record that are about a module of the occasion or share a title word with one of its changes. These are the records the team wrote, decisions a human confirmed and the drafts of earlier occasions.
 - A choice a known decision states gets no second draft. The model lists the changes that only carry out such a decision under `repeats`, and they count as architecture in the coverage. A draft that extends, changes or replaces a known decision names it in `continues`. The answer schema allows only the ids of `known` there.
 - `relate.adr` puts a pair that `continues` names before all others, so the limit on pairs cannot cut it.
 - The fixed opening sentence is gone. `adr.retro` has version 4.0.0, `relate.adr` 1.4.0.

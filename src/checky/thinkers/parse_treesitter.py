@@ -21,13 +21,14 @@ Numbers, as this thinker defines them:
 A file with syntax errors is still read (tree-sitter recovers) and counted in ``syntax_errors``.
 ``failed`` counts files that could not be read or parsed at all.
 
-Speed: blobs are parsed in a process pool, each worker with its own Git reader. A blob is
+Speed: blobs are parsed in a process pool that lives for a round, each worker with its own Git reader. A blob is
 parsed once per program run, also when two snapshots share it (``_CACHE``, keyed by the blob
 hash, so the result depends on the content only). See docs/adr/0031.
 """
 
 from __future__ import annotations
 
+import atexit
 import multiprocessing
 import os
 import re
@@ -41,7 +42,7 @@ from tree_sitter import Language, Parser, Query, QueryCursor
 
 from checky.board.model import subject
 from checky.gitrepo import GitRepo
-from checky.runner.manifest import RunContext, Thinker, needs
+from checky.runner.manifest import RunContext, Thinker, own
 
 POOL_MIN_BLOBS = 400  # below this the pool costs more than it saves
 CHUNK = 100
@@ -145,6 +146,7 @@ _WORD = re.compile(r"[A-Za-z_$][A-Za-z0-9_$]*")
 _ENGINES: dict[str, tuple[Parser, QueryCursor]] = {}
 _CACHE: dict[tuple[str, str], dict[str, Any] | None] = {}  # (grammar, blob) -> symbols, None when it failed
 _WORKER_GIT: GitRepo | None = None
+_POOL: tuple[str, Any] | None = None  # (path of the clone, pool)
 
 
 def grammar_of(path: str) -> str | None:
@@ -423,11 +425,40 @@ def parse_blobs(git: GitRepo, todo: list[tuple[str, str]]) -> None:
             _CACHE[(grammar, blob)] = _parse_blob(git, grammar, blob)
         return
     chunks = [todo[i:i + CHUNK] for i in range(0, len(todo), CHUNK)]
-    workers = max(1, min(os.cpu_count() or 2, 12, len(chunks)))
-    with multiprocessing.get_context("spawn").Pool(workers, initializer=_open_worker, initargs=(str(git.path),)) as pool:
-        for result in pool.imap_unordered(_parse_chunk, chunks):
+    try:
+        for result in _pool(str(git.path)).imap_unordered(_parse_chunk, chunks):
             for grammar, blob, symbols in result:
                 _CACHE[(grammar, blob)] = symbols
+    except BaseException:
+        # A time limit or an interrupt leaves the rest of the chunks queued in the workers. The next snapshot
+        # would wait behind work whose results nobody reads, so it starts with a new pool.
+        close_pool()
+        raise
+
+
+def _pool(repo_path: str) -> Any:
+    """The worker pool of this process for one clone. It is kept between snapshots: a cold run over Kafka
+    started a pool for 14 of its 29 snapshots, and starting and ending them took longer than the parsing."""
+    global _POOL
+    if _POOL is not None and _POOL[0] != repo_path:
+        close_pool()
+    if _POOL is None:
+        workers = max(1, min(os.cpu_count() or 2, 12))
+        pool = multiprocessing.get_context("spawn").Pool(workers, initializer=_open_worker, initargs=(repo_path,))
+        _POOL = (repo_path, pool)
+    return _POOL[1]
+
+
+def close_pool() -> None:
+    """End the workers. Called after a round, so `checky watch` holds no idle processes between rounds."""
+    global _POOL
+    if _POOL is not None:
+        _POOL[1].terminate()
+        _POOL[1].join()
+        _POOL = None
+
+
+atexit.register(close_pool)
 
 
 class ParseTreesitter(Thinker):
@@ -438,8 +469,11 @@ class ParseTreesitter(Thinker):
     stage = 1
     frame = "snapshot"
     detail = "all"
-    consumes = needs("repo.snapshot")
+    consumes = own("repo.snapshot")
     produces = ("code.symbols",)
+
+    def after_round(self) -> None:
+        close_pool()
 
     def run(self, ctx: RunContext) -> None:
         snapshot = next((n for n in ctx.inputs("repo.snapshot") if n.payload["commit"] == ctx.frame.commit), None)

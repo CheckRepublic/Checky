@@ -6,6 +6,7 @@ import { HashTabs } from "@/components/HashTabs";
 import { PageGrid } from "@/components/PageGrid";
 import { Panel } from "@/components/Panel";
 import { Tiles } from "@/components/Tiles";
+import { subTitle } from "@/components/type";
 import { getManifest, query } from "@/lib/board";
 import { getFindings } from "@/lib/findings";
 import { formatInt } from "@/lib/format";
@@ -16,6 +17,8 @@ import { cn } from "@/lib/utils";
 
 import { FindingList } from "./FindingList";
 import { formatMeasure } from "./Measures";
+import { ModuleEndpoints } from "./ModuleEndpoints";
+import { ModuleOverTime } from "./ModuleOverTime";
 
 interface GraphFocusProps {
   repo: string;
@@ -51,7 +54,7 @@ function Neighbours({
   const max = Math.max(1, ...edges.map((edge) => edge.weight));
   return (
     <div className="flex min-w-0 flex-col gap-1.5 self-start">
-      <h3 className="text-sm font-semibold text-foreground">
+      <h3 className={subTitle}>
         {title} <span className="ml-1 font-mono font-normal text-muted-foreground tabular-nums">{edges.length}</span>
       </h3>
       {edges.length === 0 ? (
@@ -306,6 +309,8 @@ export async function GraphFocus({ repo, module, snapshot, frame }: GraphFocusPr
           ) : null}
         </Panel>
 
+        <ModuleOverTime repo={repo} module={module} />
+
         <Panel title="Findings" description={`${own.length} at ${label ?? "this snapshot"}`} span={7} flush>
           {own.length === 0 ? (
             <p className={PADDED}>No finding names this module. That is a statement about the detectors that ran, not a proof that nothing is wrong.</p>
@@ -317,6 +322,8 @@ export async function GraphFocus({ repo, module, snapshot, frame }: GraphFocusPr
         <Panel title="Metrics" description="values recorded for this module" span={5} flush>
           <DataTable columns={metricColumns} rows={metrics} rowKey={(row) => row.id} empty="The export holds no metric for this module at this snapshot." />
         </Panel>
+
+        <ModuleEndpoints repo={repo} module={module} frame={graph.snapshot?.frame ?? graph.note.frame} commit={graph.commit} label={label} github={github} />
 
         <Panel
           title="File dependencies"

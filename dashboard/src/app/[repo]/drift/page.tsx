@@ -4,22 +4,26 @@ import { Suspense } from "react";
 import { EmptyState } from "@/components/EmptyState";
 import { HashTabs, type HashTab } from "@/components/HashTabs";
 import { OverTime } from "@/components/OverTime";
-import { PageGrid } from "@/components/PageGrid";
+import { PageGrid, PageStack } from "@/components/PageGrid";
 import { PageHeader } from "@/components/PageHeader";
 import { Panel } from "@/components/Panel";
 import { Segmented } from "@/components/Segmented";
 import { DiffGraph } from "@/components/views/DiffGraph";
+import { apiTrend } from "@/lib/apiModules";
 import { getManifest, getNoteIndex, getNotes } from "@/lib/board";
 import { API_TYPES, changepoints, codeLines, driftVerdicts, listAllPairs, listPairs, repoTrend, shownCount, type PairInfo, type Verdict } from "@/lib/drift";
 import { formatInt } from "@/lib/format";
 import { str } from "@/lib/payload";
+import { releasesOf } from "@/lib/releaseMarks";
 
 import { changeGroups } from "./AllChanges";
 import { ApiSurface } from "./ApiSurface";
 import { ChangeGroups } from "./ChangeGroups";
 import { Changepoints } from "./Changepoints";
 import { DirectionList } from "./DirectionList";
+import { FileMix } from "./FileMix";
 import { FollowHash } from "./FollowHash";
+import { loadCauses } from "./IntroducedBy";
 import { OpenOnHash } from "./OpenOnHash";
 import { Planned } from "./Planned";
 import { resolvePeriod } from "./period";
@@ -53,12 +57,12 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
 
   if (!period) {
     return (
-      <div className="flex flex-col gap-6">
-        <PageHeader title="Drift" />
+      <PageStack>
+        <PageHeader title="Drift" description="What differs between two snapshots of the code, and whether it was planned." />
         <EmptyState title="No pair of snapshots" command="checky run">
           <p>Drift compares two snapshots of the code. This export holds {manifest?.snapshots.length ?? 0} snapshots and no pair.</p>
         </EmptyState>
-      </div>
+      </PageStack>
     );
   }
 
@@ -73,6 +77,7 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
     getNotes(repo, "adr"),
   ]);
   const github = manifest?.github;
+  const releases = releasesOf(await getNotes(repo, "deploy.event"));
   const scopeParam = single(searchParams.graph);
   const state: DriftState = {
     repo,
@@ -87,6 +92,7 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
   const better = direction("better");
   const reviewed = items.map((item) => verdicts.get(item.note.id)).filter((verdict): verdict is Verdict => verdict !== undefined);
   const lead = items.slice(0, LEAD);
+  const causes = await loadCauses(repo, pair);
   const code = new Map(await Promise.all(lead.map(async (item) => [item.note.id, await codeLines(repo, item.note.id)] as const)));
 
   // A step is reached through its bar, so the row of links offers the other pairs and the key ones.
@@ -97,18 +103,19 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
   const periods = named.length === 1 && stepLabels.has(named[0]?.label ?? "") ? [] : named;
   const series = trend.find((entry) => entry.metric === RIBBON_METRIC) ?? trend[0] ?? null;
   const ribbon = (
-    <Ribbon repo={repo} snapshots={snapshots} steps={steps} periods={periods} pair={pair} series={series} changepoints={points} everything={period.everything} isEverything={period.isEverything} />
+    <Ribbon repo={repo} snapshots={snapshots} steps={steps} periods={periods} pair={pair} series={series} changepoints={points} everything={period.everything} isEverything={period.isEverything} releases={releases} />
   );
   const hasRibbon = snapshots.length >= 2;
 
-  const groups = changeGroups({ state, pair, github, items, count, verdicts, notes: index, stepNames });
+  const groups = changeGroups({ state, pair, github, items, count, verdicts, notes: index, stepNames, causes });
   const apiItems = items.filter((item) => API_TYPES.includes(item.type));
   const apiTotal = count(...API_TYPES);
   const surfaceAt = (commit: string, frame: string | undefined) =>
     surfaces.find((note) => note.frame === frame) ?? surfaces.find((note) => str(note.payload.commit) === commit && commit !== "");
   const surfaceBefore = surfaceAt(pair.fromCommit, pair.from?.frame);
   const surfaceAfter = surfaceAt(pair.toCommit, pair.to?.frame);
-  const hasApi = apiItems.length > 0 || apiTotal > 0 || Boolean(surfaceBefore || surfaceAfter || unresolved);
+  const endpointTrend = apiTrend(surfaces, snapshots);
+  const hasApi = apiItems.length > 0 || apiTotal > 0 || Boolean(surfaceBefore || surfaceAfter || unresolved) || endpointTrend.points.length > 1;
 
   const differences = counted(total, exact ? "difference" : "exported difference", exact ? "differences" : "exported differences");
   const directions = `${formatInt(worse)} made things worse, ${formatInt(better)} made things better.`;
@@ -154,7 +161,7 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
             value: "api-surface",
             label: "API surface",
             count: apiTotal > 0 ? formatInt(apiTotal) : undefined,
-            content: <ApiSurface state={state} pair={pair} github={github} items={apiItems} total={apiTotal} exact={exact} unresolved={unresolved} surfaceBefore={surfaceBefore} surfaceAfter={surfaceAfter} />,
+            content: <ApiSurface state={state} pair={pair} github={github} items={apiItems} total={apiTotal} exact={exact} unresolved={unresolved} surfaceBefore={surfaceBefore} surfaceAfter={surfaceAfter} trend={endpointTrend} />,
           },
         ]
       : []),
@@ -170,7 +177,8 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
             info="One small chart per metric on a shared time axis. Bands mark changepoints: steps in which the module graph changed more than in the other steps. Dashed lines mark the two snapshots of this pair."
             id="time"
           >
-            <OverTime repo={repo} series={trend} changepoints={points} pair={pair} />
+            <OverTime repo={repo} series={trend} changepoints={points} pair={pair} releases={releases} />
+            <FileMix repo={repo} />
           </Panel>
           <Changepoints repo={repo} points={points} pair={pair} notes={index} decisions={decisions} />
         </PageGrid>
@@ -182,7 +190,7 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
   const defaultTab = tabs.some((tab) => tab.value === wanted) ? wanted : "graph";
 
   return (
-    <div className="flex flex-col gap-6">
+    <PageStack>
       <PageHeader
         title={periodTitle(pair, snapshots.at(-1)?.commit)}
         description={reading}
@@ -199,7 +207,7 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
         <PageGrid id="largest" className="scroll-mt-24 items-stretch">
           {showShifts ? (
             <Panel data-checky-target="shifts" title="The biggest shifts, before and after" description={shownCount(lead.length, total) || undefined} info="Ordered by the share of the later system each difference touches." span={showPlanned ? 7 : 12}>
-              <Shifts repo={repo} items={lead} verdicts={verdicts} pair={pair} github={github} code={code} notes={index} stepNames={stepNames} />
+              <Shifts repo={repo} items={lead} verdicts={verdicts} pair={pair} github={github} code={code} notes={index} stepNames={stepNames} causes={causes} />
               {groups.length > 0 && items.length > lead.length ? (
                 <p className="border-t border-border pt-3">
                   <a href="#all" className={linkSmall}>
@@ -230,6 +238,6 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
         <FollowHash />
       </Suspense>
       <OpenOnHash ids="largest worse better" />
-    </div>
+    </PageStack>
   );
 }

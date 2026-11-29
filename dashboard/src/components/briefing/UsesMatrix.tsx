@@ -4,6 +4,7 @@ import { AppLink } from "@/components/AppLink";
 import { NoteLink } from "@/components/NoteLink";
 import { Panel, type PanelSpan } from "@/components/Panel";
 import { RESULT_LINK } from "@/components/ResultCard";
+import { subTitle } from "@/components/type";
 import { getManifest, getNotes } from "@/lib/board";
 import { joinClauses, topList } from "@/lib/chartSummary";
 import { toItem, type DriftItem } from "@/lib/drift";
@@ -51,7 +52,7 @@ const LEGEND_TINT = ["bg-chart-1/10", "bg-chart-1/25", "bg-chart-1/45", "bg-char
 function Group({ mark, title, children }: { mark: string; title: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-2 border-t border-border pt-3 first:border-t-0 first:pt-0">
-      <h4 className="flex items-center gap-2 text-sm font-semibold">
+      <h4 className={cn(subTitle, "flex items-center gap-2")}>
         <span className={mark} aria-hidden="true" />
         {title}
       </h4>
@@ -254,7 +255,7 @@ export async function UsesMatrix({ repo, facts, module = "", actions, span = 12 
         </div>
 
         <section aria-label="Notable dependencies" className="flex min-w-0 flex-col gap-3 text-[13px] max-xl:border-t max-xl:border-border max-xl:pt-4 xl:border-l xl:border-border xl:pl-6">
-          <h3 className="text-base leading-snug font-semibold">Notable dependencies</h3>
+          <h3 className={subTitle}>Notable dependencies</h3>
 
           <Group mark={MARK_NEW} title={`New ${since}`}>
             {freshShown.length > 0 ? (

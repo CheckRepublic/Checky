@@ -71,8 +71,9 @@ PAYLOAD_FIELDS_LEFT_OUT = {"git.commit": ("files",)}
 # Never exported, not even as an envelope, whatever relation leads to them: comment text and who wrote what stay on
 # the board (docs/adr/0315). A note that points to one counts it in ``omitted_sources`` or ``omitted_evidence``.
 NEVER_EXPORTED = frozenset({"github.comment", "github.discussion", "comment.tone"})
-# team.harmony is a team figure; its sources are review records with logins, so none of its links is followed
-NO_SOURCES_EXPORTED = frozenset({"team.harmony"})
+# team.harmony is a team figure; its sources are review records with logins, so none of its links is followed.
+# flow.facts holds points without identity; a link to a review record or a change would give each one a name.
+NO_SOURCES_EXPORTED = frozenset({"team.harmony", "flow.facts"})
 
 
 def results_dir() -> Path:

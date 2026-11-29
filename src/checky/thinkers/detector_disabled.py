@@ -68,7 +68,7 @@ import tree_sitter_typescript
 from tree_sitter import Language, Parser, Query, QueryCursor
 
 from checky.gitrepo import GitRepo, iso_utc
-from checky.runner.manifest import RunContext, Thinker, needs
+from checky.runner.manifest import RunContext, Thinker, own
 from checky.thinkers._findings import Draft, location, short, write
 from checky.thinkers._stats import count
 from checky.thinkers.parse_treesitter import grammar_of
@@ -329,7 +329,7 @@ class DetectorDisabled(Thinker):
     level = 2
     stage = 4
     frame = "snapshot"
-    consumes = needs("repo.snapshot")
+    consumes = own("repo.snapshot")
     produces = ("finding.candidate",)
 
     def fingerprint(self, ctx: RunContext) -> Any:

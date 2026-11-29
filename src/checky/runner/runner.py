@@ -30,7 +30,16 @@ from checky.gitrepo import GitRepo
 from checky.llm.gateway import BudgetExceeded, ModelGateway, ModelUnavailable, build_gateway
 from checky.llm.usage import budget_state
 from checky.reviews import FOLLOWED, affected, read_lines
-from checky.runner.manifest import FRAME_TYPES, THINKER_TYPES, RunContext, Thinker, source_hash
+from checky.runner.manifest import (
+    FRAME_TYPES,
+    SCOPES,
+    THINKER_TYPES,
+    Consumes,
+    LazyInputs,
+    RunContext,
+    Thinker,
+    source_hash,
+)
 from checky.runner.status import StatusFile
 
 log = logging.getLogger("checky.runner")
@@ -153,6 +162,9 @@ def check_catalog(thinkers: list[Thinker], strict: bool = True,
         for c in t.consumes:
             if kind_registry.get(c.kind) is None:
                 raise CatalogError(f"{t.id} consumes unknown kind {c.kind}")
+            if c.scope not in SCOPES or (c.scope == "own" and t.frame == "repo") or (
+                    c.scope == "history" and t.frame != "snapshot"):
+                raise CatalogError(f"{t.id}: scope {c.scope} of {c.kind} does not fit the frame {t.frame}")
             if c.kind not in producers and not c.optional:
                 raise CatalogError(f"{t.id} needs kind {c.kind}, but no thinker writes it")
             for p in producers.get(c.kind, []):
@@ -304,6 +316,7 @@ class Runner:
                        if use_recorded_frames else resolve_frames(repo, self.git))
         self.settings: dict[str, Any] = {"ranking": load_ranking(repo), **(settings or {})}
         self.report: list[dict[str, Any]] = []
+        self._ancestors: dict[str, set[str]] = {}  # snapshot commit -> its commits since history_since
         self.run_ids: list[str] = []  # the runs this round started, for a round of a question
         self.changed = False  # a shown run was executed, selected again or retired: the export is out of date
         self.settled = True  # False: the rounds ran out while thinkers still had new input
@@ -328,6 +341,8 @@ class Runner:
                 self.status.fail(f"{type(err).__name__}: {err}".splitlines()[0][:400] if str(err) else type(err).__name__)
             raise
         finally:  # also after an interrupt: a reader must not take a dead round for a running one
+            for thinker in self.order:
+                thinker.after_round()
             if self.report:
                 # the board remembers the rounds that ran something, so a view can say what each one cost
                 rounds = self.board.get_meta("rounds") or []
@@ -411,20 +426,43 @@ class Runner:
         runs[run_id] = cap
         self.board.set_meta("limits", {"runs": runs})
 
-    def _gather(self, thinker: Thinker, frame: Frame) -> tuple[dict[str, list[Note]], list[str]] | None:
-        """The input notes of a run and the ids of its input set. Of a kind the thinker does not read, only the ids."""
+    def _gather(self, thinker: Thinker, frame: Frame) -> tuple[LazyInputs, list[str]] | None:
+        """The input notes of a run and the ids of its input set. Only the ids are read here: the notes of a kind
+        the thinker reads are decoded when the fingerprint or the run first asks for them."""
         visible = visible_frames(frame, self.frames)
-        inputs: dict[str, list[Note]] = {}
+        read: dict[str, list[str]] = {}
         ids: dict[str, list[str]] = {}
         for c in thinker.consumes:
+            ids[c.kind] = self._input_ids(c, frame, visible)
             if c.read:
-                inputs[c.kind] = self.board.notes(c.kind, frames=visible)
-                ids[c.kind] = [n.id for n in inputs[c.kind]]
-            else:
-                ids[c.kind] = self.board.note_ids(c.kind, frames=visible)
+                read[c.kind] = ids[c.kind]
             if not ids[c.kind] and not c.optional:
                 return None
-        return inputs, sorted(i for found in ids.values() for i in found)
+        return LazyInputs(self.board, read), sorted(i for found in ids.values() for i in found)
+
+    def _input_ids(self, c: Consumes, frame: Frame, visible: list[str] | None) -> list[str]:
+        if c.scope == "own":
+            commits = {frame.commit, frame.commit_from} - {None, ""}
+            return [i for i, _at, commit in self.board.note_keys(c.kind, visible, payload_key="commit")
+                    if commit in commits]
+        if c.scope == "history":
+            # A commit note is left out only when it is authored after the snapshot's commit date and is no
+            # ancestor of the snapshot commit. A later commit can still be an ancestor (an author date set
+            # ahead, a clock that was wrong), so the date alone would not do. A note without a commit subject
+            # stays in. Why such a commit cannot change what its consumer writes is the consumer's argument,
+            # stated where it declares the scope (history_churn.py).
+            rows = self.board.note_keys(c.kind, visible, subject_type="commit")
+            later = any(at > frame.date and commit for _id, at, commit in rows)
+            ancestors = self._ancestors_of(frame.commit) if later else set()
+            return list(dict.fromkeys(i for i, at, commit in rows
+                                      if at <= frame.date or commit is None or commit in ancestors))
+        return self.board.note_ids(c.kind, frames=visible)
+
+    def _ancestors_of(self, commit: str) -> set[str]:
+        """The same set history.churn walks with: a snapshot commit and its ancestors since history_since."""
+        if commit not in self._ancestors:
+            self._ancestors[commit] = self.git.history_ancestors(commit, self.repo.history_since)
+        return self._ancestors[commit]
 
     def _retire(self, thinker: Thinker, frame: Frame, attempted: set[str]) -> int:
         """A required input is gone. What the thinker wrote for this frame before must not stay current:

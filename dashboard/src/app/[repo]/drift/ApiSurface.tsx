@@ -3,11 +3,15 @@ import { DataTable, type Column } from "@/components/DataTable";
 import { LocationList } from "@/components/DriftMarks";
 import { NoteLink } from "@/components/NoteLink";
 import { Panel } from "@/components/Panel";
+import { subTitle } from "@/components/type";
+import type { ApiTrend as Trend } from "@/lib/apiModules";
 import { API_TYPES, shownCount, type DriftItem, type PairInfo } from "@/lib/drift";
 import { formatInt } from "@/lib/format";
 import { num, str } from "@/lib/payload";
 import type { Note } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
+import { ApiTrend } from "./ApiTrend";
 import { commitOf, driftHref, linkSmall, measureClass, tail, type DriftState } from "./shared";
 
 /** Modules in the table of endpoints before the reader asks for all. */
@@ -44,10 +48,12 @@ interface ApiSurfaceProps {
   unresolved: DriftItem | null;
   surfaceBefore?: Note;
   surfaceAfter?: Note;
+  /** Endpoint counts at every key snapshot with a list of endpoints. */
+  trend?: Trend;
 }
 
 /** Endpoints added, removed, with another path and moved between the two snapshots, by module and then one by one. */
-export function ApiSurface({ state, pair, github, items, total, exact, unresolved, surfaceBefore, surfaceAfter }: ApiSurfaceProps) {
+export function ApiSurface({ state, pair, github, items, total, exact, unresolved, surfaceBefore, surfaceAfter, trend }: ApiSurfaceProps) {
   const { repo, show: open, api: apiModule } = state;
   const coverage = shownCount(items.length, total);
   const moduleOf = (item: DriftItem) => item.modules[0] ?? NO_MODULE;
@@ -157,6 +163,7 @@ export function ApiSurface({ state, pair, github, items, total, exact, unresolve
       id="api"
       flush
     >
+      {trend ? <ApiTrend repo={repo} trend={trend} /> : null}
       {items.length === 0 ? (
         <p className="px-5 pb-4 text-[13px] text-muted-foreground">
           {coverage ||
@@ -183,7 +190,7 @@ export function ApiSurface({ state, pair, github, items, total, exact, unresolve
           ) : null}
           {apiModule ? (
             <div id="api-endpoints" className="scroll-mt-24 border-t border-border">
-              <h3 className="flex items-baseline gap-2 px-5 pt-4 pb-1 text-[15px] font-semibold">
+              <h3 className={cn("flex items-baseline gap-2 px-5 pt-4 pb-1", subTitle)}>
                 {coverage || !exact ? "Exported endpoints of" : "Endpoints of"} <span className="font-mono text-[13px]">{apiModule}</span>
                 <span className="text-xs font-normal text-faint tabular-nums">{rows.length}</span>
               </h3>

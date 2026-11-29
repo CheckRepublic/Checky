@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { AppLink } from "@/components/AppLink";
 import { Panel, type PanelSpan } from "@/components/Panel";
+import { subTitle } from "@/components/type";
 import { joinClauses, topList } from "@/lib/chartSummary";
 import { getFindings } from "@/lib/findings";
 import { formatInt } from "@/lib/format";
@@ -365,7 +366,7 @@ export async function FileScatter({ repo, facts, module = "", span = 12 }: FileS
         </figure>
 
         <div className="flex min-w-0 flex-col gap-3 text-sm">
-          <h3 className="text-[13px] font-normal text-muted-foreground">Legend</h3>
+          <h3 className={subTitle}>Legend</h3>
           <ul className="flex list-none flex-col gap-2.5 p-0">
             <LegendRow mark={<span className="size-[5px] rounded-full bg-chart-5/70" />}>{module && !few ? `A file of ${module}` : "A file"}</LegendRow>
             <LegendRow mark={<span className="size-[10px] rounded-full bg-chart-1" />}>A ranked hotspot, named where there is room</LegendRow>

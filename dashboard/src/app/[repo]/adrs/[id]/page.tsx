@@ -5,8 +5,10 @@ import { notFound } from "next/navigation";
 import { AppLink } from "@/components/AppLink";
 import { Chip } from "@/components/Chip";
 import { decisionHref, DecisionField, DecisionMeta, DecisionSources } from "@/components/DecisionRow";
+import { Fold } from "@/components/Fold";
 import { NoteLink } from "@/components/NoteLink";
 import { NoteRef } from "@/components/NoteRef";
+import { PageGrid, PageStack } from "@/components/PageGrid";
 import { PageHeader } from "@/components/PageHeader";
 import { Panel } from "@/components/Panel";
 import { ReviewForm } from "@/components/ReviewForm";
@@ -46,7 +48,7 @@ export default async function DecisionPage(props: PageProps<"/[repo]/adrs/[id]">
   const list = `/${encodeURIComponent(repo)}/adrs`;
 
   return (
-    <div className="flex flex-col gap-5">
+    <PageStack>
       <PageHeader
         breadcrumb={
           <Breadcrumb>
@@ -67,8 +69,8 @@ export default async function DecisionPage(props: PageProps<"/[repo]/adrs/[id]">
         description={<DecisionMeta decision={d} />}
       />
 
-      <div className="grid grid-cols-12 items-start gap-5">
-        <div className="col-span-12 flex min-w-0 flex-col gap-5 lg:col-span-8">
+      <PageGrid>
+        <PageStack className="col-span-12 lg:col-span-8">
           <Panel title="Decision">
             <p className="m-0 max-w-[80ch] text-[15px] leading-relaxed [overflow-wrap:anywhere]">{d.decision || "The record states no decision."}</p>
             {broken.length > 0 ? (
@@ -113,15 +115,14 @@ export default async function DecisionPage(props: PageProps<"/[repo]/adrs/[id]">
               {d.reviewerReason ? <DecisionField label="Reason, as the reviewer knows it">{d.reviewerReason}</DecisionField> : null}
             </dl>
             {fromHistory && d.context ? (
-              <details className="text-[13px]">
-                <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">Module graph at the time</summary>
-                <p className="m-0 mt-2 max-w-[80ch] leading-normal text-muted-foreground [overflow-wrap:anywhere]">{d.context}</p>
-              </details>
+              <Fold tone="quiet" className="text-[13px]" contentClassName="mt-2" summary="Module graph at the time">
+                <p className="m-0 max-w-[80ch] leading-normal text-muted-foreground [overflow-wrap:anywhere]">{d.context}</p>
+              </Fold>
             ) : null}
           </Panel>
-        </div>
+        </PageStack>
 
-        <aside className="col-span-12 flex flex-col gap-4 lg:sticky lg:top-24 lg:col-span-4">
+        <aside className="col-span-12 flex min-w-0 flex-col gap-4 lg:sticky lg:top-24 lg:col-span-4 lg:gap-5">
           {fromHistory ? (
             <Panel
               title="Your review"
@@ -142,7 +143,7 @@ export default async function DecisionPage(props: PageProps<"/[repo]/adrs/[id]">
             </Panel>
           ) : null}
 
-          <div className="flex flex-col gap-1.5 rounded-xl border border-border bg-card px-5 py-4 text-[13px] text-muted-foreground">
+          <div className="flex flex-col gap-1.5 rounded-lg bg-card px-5 py-4 text-[13px] shadow-card text-muted-foreground">
             {d.model ? (
               <span>
                 Written by <span className="font-mono text-foreground">{d.model}</span>
@@ -180,7 +181,7 @@ export default async function DecisionPage(props: PageProps<"/[repo]/adrs/[id]">
             </nav>
           ) : null}
         </aside>
-      </div>
-    </div>
+      </PageGrid>
+    </PageStack>
   );
 }

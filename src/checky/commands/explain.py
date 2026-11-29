@@ -29,7 +29,8 @@ MAX_LINE = 300  # characters; the prompt asks for about 26 words, this only stop
 MAX_CONTEXT = 6000  # characters of sources, as the dashboard builds them (lib/explainSources.ts)
 MAX_SAID = 300
 MAX_DEEP = 700  # characters; the prompt asks for at most 75 words
-MODES = ("line", "drop", "notice")
+MAX_PAGE_ANSWER = 1400  # characters; the prompt asks for at most 150 words
+MODES = ("line", "drop", "notice", "page")
 
 SYSTEM = """You are Checky, a friendly colleague. Someone sees one box of a code analysis dashboard for the \
 first time. Say what its content means, in two short sentences:
@@ -95,6 +96,14 @@ given as "You said already". The reader knows the number and its usual value now
 not in other words either. Use three sentences: what exactly is counted here; two or three of the items \
 behind the mark, each by its number or name with a few words; and where to look first."""
 
+PAGE = """
+
+The reader opened the page of this topic to understand it in full, so you say more here. The length rule \
+above does not hold: answer in five to seven short sentences, 110 to 150 words in total. Cover, in this \
+order: what happened, in plain words; how large it is and how far it reaches, with the numbers; what the \
+change or the items are about, when a source says it; what stands out, with two or three concrete items; and \
+where to look first. You may repeat the main number here, because your answer opens the page."""
+
 JSON_ONLY = """
 
 Answer with JSON only: {"line": "..."}."""
@@ -152,7 +161,7 @@ def system_prompt(mode: str) -> str:
     """The short line for a stop of the tour, or the deeper answer for a drop and a notice (docs/adr/0324)."""
     if mode == "line":
         return SYSTEM
-    return DEEP + (NOTICED if mode == "notice" else "") + JSON_ONLY
+    return DEEP + (NOTICED if mode == "notice" else "") + (PAGE if mode == "page" else "") + JSON_ONLY
 
 
 def _fake_line(title: str) -> dict[str, Any]:
@@ -171,13 +180,13 @@ def explain(repo: str, title: str, text: str, *, page: str = "", persona: str = 
         result = gateway.claude(purpose=PURPOSE, system=system_prompt(mode), user=user,
                                 schema=SCHEMA, fake=lambda: _fake_line(title),
                                 # thinking counts as output, and the deeper answer reads more before it writes
-                                max_tokens=1000 if mode == "line" else 2500, effort="low")
+                                max_tokens={"line": 1000, "page": 3500}.get(mode, 2500), effort="low")
     except ModelError as err:
         if err.result is not None:  # an attempt was paid for: it counts
             out.update(model=err.result.model, cost_usd=round(err.result.cost_usd, 8))
         out.update(error=str(err), seconds=round(time.monotonic() - started, 3))
         return out
-    line = clean_line(result.data.get("line", ""), MAX_LINE if mode == "line" else MAX_DEEP)
+    line = clean_line(result.data.get("line", ""), {"line": MAX_LINE, "page": MAX_PAGE_ANSWER}.get(mode, MAX_DEEP))
     out.update(model=result.model, cost_usd=round(result.cost_usd, 8), seconds=round(time.monotonic() - started, 3))
     if line:
         out["line"] = line
@@ -194,7 +203,7 @@ def register(app: typer.Typer) -> None:
         text: str = typer.Option("", help=f"The visible text of the box, at most {MAX_TEXT} characters."),
         page: str = typer.Option("", help="The page or view the box is on, for example briefing."),
         persona: str = typer.Option("", help="cto | engineer. Default: no role."),
-        mode: str = typer.Option("line", help="line: one short line from the box text. drop | notice: three or "
+        mode: str = typer.Option("line", help="line: one short line from the box text. page: the longer answer that opens the page of a topic. drop | notice: three or "
                                               "four sentences from the box text and the sources."),
         context: str = typer.Option("", help=f"The sources behind the box, at most {MAX_CONTEXT} characters. "
                                              "Read with --mode drop and notice only."),

@@ -68,9 +68,10 @@ const ROOM: Record<Section, number> = { wrong: 3, watch: 3, happened: 4 };
 /**
  * The topics of one role. `candidates` are the candidates the role sees, `tiles` what the model chose, `all` the candidates of every role.
  * First the tiles, in the model's order. Then every unusual candidate without a tile, and the first good
- * news when no tile told one. The rest is the usual range.
+ * news when no tile told one. The rest is the usual range. `standing` are the candidate types that answer a
+ * standing question of the role: they get a row inside the usual range too (docs/adr/0333).
  */
-export function topicsOf(candidates: readonly Candidate[], tiles: readonly Tile[], all: readonly Candidate[] = candidates): Topics {
+export function topicsOf(candidates: readonly Candidate[], tiles: readonly Tile[], all: readonly Candidate[] = candidates, standing: ReadonlySet<string> = new Set()): Topics {
   const out: Topics = { wrong: [], watch: [], happened: [], usual: [] };
   const ruleBroken = candidates.some((candidate) => candidate.type === "rule-break" && candidate.direction === "worse");
   const used = new Set<Candidate>();
@@ -94,16 +95,20 @@ export function topicsOf(candidates: readonly Candidate[], tiles: readonly Tile[
 
     const first = tile.rows[0];
     const stated = new Set(first?.text.match(/\d[\d,]*/g) ?? []);
-    // The first row often names one item of many. Then the measured title states the figure and all rows stay evidence.
+    // The model states the topic for the role (docs/adr/0333). A tile without a statement is one the program built
+    // or one of an earlier note. There the first row often names one item of many: the measured title then states
+    // the figure and all rows stay evidence.
+    const written = sentence(tile.statement ?? "");
+    const own = written && !(worseStructure && FALSE_RULE.test(written) && !ruleBroken) ? written : "";
     const useMeasured = !first || worseStructure || (candidate.value !== null && !stated.has(candidate.value.toLocaleString("en")));
     out[sectionOf(candidate, tile)].push({
       key: topicKey(candidate),
       section: sectionOf(candidate, tile),
       candidate,
       tile,
-      statement: useMeasured ? measuredStatement(candidate) : sentence(first.text),
+      statement: own || (useMeasured ? measuredStatement(candidate) : sentence(first.text)),
       why,
-      rows: useMeasured ? [...tile.rows] : tile.rows.slice(1),
+      rows: own || useMeasured ? [...tile.rows] : tile.rows.slice(1),
       good: candidate.direction === "better",
     });
   }
@@ -113,7 +118,7 @@ export function topicsOf(candidates: readonly Candidate[], tiles: readonly Tile[
     if (used.has(candidate) || candidate.type === "decision") continue;
     const good = candidate.direction === "better";
     if ((good && goodTold) || (inTile.has(candidate.type) && !good)) continue;
-    if (!candidate.unusual && !good) {
+    if (!candidate.unusual && !good && !standing.has(candidate.type)) {
       out.usual.push(candidate);
       continue;
     }

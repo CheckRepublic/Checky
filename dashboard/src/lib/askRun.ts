@@ -152,15 +152,35 @@ function contextLines(value: unknown, limit: number): string {
 }
 
 /**
- * The context of a question: the box it is about first, when there is one, then the page. The box section
- * ends at the first blank line. At most MAX_PAGE_CONTEXT characters; the page is cut, the box is not.
+ * The first words of the chat section. Same text as HISTORY_MARK in src/checky/thinkers/answer_agent.py,
+ * whose prompt tells the model to resolve "it" or "the second one" from these turns.
  */
-export function questionContext(page: unknown, box: BoxContext | null): string {
+const HISTORY_MARK = "Earlier in this chat";
+const MAX_HISTORY_CONTEXT = 1500;
+
+/**
+ * The last turns of the chat (cleanHistory: one line per turn, no blank lines), newest last. The oldest
+ * lines go first; the previous question and its reply stay, as a follow-up refers to them.
+ */
+function historySection(history: string): string {
+  const lines = history.split("\n").filter(Boolean);
+  while (lines.length > 2 && lines.join("\n").length > MAX_HISTORY_CONTEXT) lines.shift();
+  const text = cut(lines.join("\n"), MAX_HISTORY_CONTEXT);
+  return text ? `${HISTORY_MARK}, newest last:\n${text}` : "";
+}
+
+/**
+ * The context of a question: the box it is about first, when there is one, then the last turns of the chat,
+ * then the page. Sections end at a blank line; answer.agent reads the box from the head. At most
+ * MAX_PAGE_CONTEXT characters; the page is cut, the box and the chat are not.
+ */
+export function questionContext(page: unknown, box: BoxContext | null, history = ""): string {
   const shown = box ? contextLines(box.context, MAX_BOX_CONTEXT) : "";
   const head = box ? `${BOX_MARK} "${box.title}"${box.page ? ` on the page ${box.page}` : ""}.${shown ? ` It shows:\n${shown}` : ""}` : "";
-  const room = MAX_PAGE_CONTEXT - (head ? head.length + 2 : 0);
+  const chat = historySection(history);
+  const room = MAX_PAGE_CONTEXT - [head, chat].reduce((used, part) => used + (part ? part.length + 2 : 0), 0);
   const rest = room >= 40 ? contextLines(page, room) : "";
-  return [head, rest].filter(Boolean).join("\n\n");
+  return [head, chat, rest].filter(Boolean).join("\n\n");
 }
 
 /**

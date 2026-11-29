@@ -82,8 +82,8 @@ class NewsFacts(Payload):
     14 days of history), "state": better | same | watch | none, "series": [{"date", "value"}] one point per
     day for the 14 days up to the day of the later commit, or [], "hint": one short measured sentence}.
     candidates: one entry per thing that happened, sorted by tier, then by a fixed order of types. Each is
-    {"type": rule-break | structure | large-change | ai-marker | bug-reports | review | decision | findings |
-    endpoints | hotspot-change, "tier": 1 target broken, 2 one change needs a look, 3 unusual rate, 4 standing,
+    {"type": rule-break | structure | large-change | ai-marker | bug-reports | review | team | decision |
+    findings | endpoints | hotspot-change, "tier": 1 target broken, 2 one change needs a look, 3 unusual rate, 4 standing,
     "unusual": false when the count is inside the usual range, "direction": worse | better | neutral,
     "roles": [cto, engineer], "title": a measured sentence, "value", "of", "unit", "usual" as in figures
     (structure has no value: its title counts dependencies and modules), "facts": measured sentences, each
@@ -93,6 +93,11 @@ class NewsFacts(Payload):
     "modules": [...], "files": number or null, "url", "detail": one measured sentence or ""}, "more": entries
     left out}. No body text of an issue or a pull request is stored here: the reader of the briefing
     fetches it from the notes named in "note".
+    The roles of a type are fixed (docs/adr/0333): rule-break, structure, bug-reports and decision are for both,
+    ai-marker, review and team for the cto, large-change, findings, endpoints and hotspot-change for the engineer.
+    The candidate "team" is for the cto alone and has one entry per flagged theme of team.harmony: "ref":
+    "team:<theme id>", "note": null, "title": label and reading, "detail": the sentence of the theme, and two
+    more fields, "flag": look | good and "question": the question of a theme that needs a look, or "".
     lines: {"repo.module_edges" | "repo.file_cycle_count" | "modules_in_cycle" | "repo.files": [{"date",
     "label", "value"}]}: one point per daily snapshot of the last 14 days, oldest first.
     coverage: {"compared": [short measured phrases], "not_covered": [what Checky does not look at]}.
@@ -140,6 +145,11 @@ class InsightsFacts(Payload):
     changed, "reach": the number of both, "signs": the warning signs it carries}; "rest": the merged changes of
     the window without a row, {"merges", "reaching": of them the ones that reach a module, "reach_min",
     "reach_max": their smallest and largest reach or null, "no_module": the ones that reach no module}}.
+    by_module: {"per_module": 30, "rows": for every module the newest "per_module" merged changes of the window
+    that name it, each change once, newest first, each {"ref", "title", "url": of its pull request or "", "day":
+    "2026-11-27", the UTC day it was merged, "modules": the modules it names, sorted}}. The first "per_module"
+    rows that name a module are its newest changes; the number of all of them is "changes" in "landed" of
+    news.facts.
     areas: the whole history up to the newest snapshot, the same in the note of every comparison. null without
     the dependency graph, and with fewer than three people in the months of the chart. Else {"months":
     ["2025-01", ...] up to the month of the newest snapshot; "recent_from": the first of the last four months,
@@ -158,6 +168,7 @@ class InsightsFacts(Payload):
     compare: str  # label of the comparison snapshot, as in news.facts
     window: dict[str, Any] = Field(default_factory=dict)
     widest: dict[str, Any] | None = None
+    by_module: dict[str, Any] = Field(default_factory=dict)
     areas: dict[str, Any] | None = None
 
 
@@ -364,6 +375,7 @@ class BriefingTile(Payload):
     type: str  # the candidate type that leads the tile
     candidates: list[str] = Field(default_factory=list)  # candidate types the tile covers
     title: str
+    statement: str = ""  # one sentence: the whole topic at the level of the role. "" in a tile the program built
     rows: list[dict[str, Any]] = Field(default_factory=list)  # {"text", "note": id or null, "tag": better|same|watch}
     why: str = ""  # one sentence: why this is here for the role
 
@@ -371,7 +383,8 @@ class BriefingTile(Payload):
 class BriefingToday(Payload):
     """The briefing of one role for one comparison: a model read the facts, weighed them and wrote it.
 
-    The model chooses and orders the tiles and writes headline, detail, titles, rows and reasons. The
+    The model chooses and orders the tiles and writes headline, detail, titles, statements, rows and reasons,
+    from the profile of the role (config/personas.yaml, docs/adr/0333). The
     program checks every number, date, pull request, issue, file and module against the facts, refuses a
     stated cause the notes do not name and a text that names a snapshot label, puts a new rule break first
     and sets the mood by rule.
@@ -396,5 +409,52 @@ register(
         "briefing.today", (4,), "state", BriefingToday, 5,
         "The briefing of one role for one comparison, written by a model from the measured facts.",
         text_fields=("headline", "detail"), text_trees=("tiles",), reference_fields=("facts",),
+    )
+)
+
+
+class WorkFacts(Payload):
+    """The work of the whole history per month, measured: what kind of work was merged, the merged changes with a
+    visible AI marker per tool, and the bug backlog. No model wrote any of it (work.facts, docs/adr/0337).
+
+    One note for the repository, in the repo frame, over every merged change on the board.
+    window_from, window_to: the ISO times of the first and of the newest merged change.
+    months: ["2023-01", ...] every UTC month from the first to the newest merged change, without gaps. The month
+    of a change is the month of its merged_at.
+    mix: {"by": "title_prefix" | "label" | null; "kinds": at most 7 names, the most frequent first, "other"
+    always last; "rows": one per month {"month", "changes": merged changes of the month, "bug_fixes": of them
+    the bug fixes, or null when bugs are not measured, "counts": {kind: number} for every kind, zeros included,
+    summing to "changes"}; "bug_rule": one plain sentence; "bugs_measured": bool; "rule": one plain sentence
+    that says how a kind was read}. A kind is read so: when at least half of the merged changes have a title that
+    starts with a prefix of words and a colon ("Development: ...", "`Programming exercises`: ..."), by is
+    "title_prefix" and a kind is such a prefix; else when at least half carry a label, by is "label" and the kind
+    of a change is the one of its labels that most changes carry; else by is null and kinds is ["other"]. The six
+    most frequent kinds are named, everything else is "other". A merged change is a bug fix when one of its
+    labels is "bugfix" or "bug" (any case), or when it names (issue_numbers) a github.issue note with the label
+    "bug". bugs_measured is false when no change carries such a label and the board has no issue note.
+    ai: null when the board has no change.ai_signal note, else {"tools": tool names, the most frequent first;
+    "first": the day of the first marked change; "rows": one per month {"month", "changes": merged changes of
+    the month with a visible AI marker, each change once, under the tool of its first marker, "of": merged
+    changes of the month, "by_tool": {tool: number}}}. A marker joins its change by change_ref ("pr:123" or
+    "commit:<sha12>" of one of its commits); a marker without a merged change is not counted.
+    bugs: null when the board has no github.issue note, else {"label": "bug", "total": issues with that label,
+    "open_now": of them open, "rows": one per month {"month", "opened", "closed", "open_end": open at the end of
+    the month, "median_days_to_close": median days from opened to closed over the bugs closed in that month, null
+    with fewer than 5}}.
+    No name, login, key or hash of a person is stored: only counts (docs/adr/0314).
+    """
+
+    window_from: str
+    window_to: str
+    months: list[str] = Field(default_factory=list)
+    mix: dict[str, Any] = Field(default_factory=dict)
+    ai: dict[str, Any] | None = None
+    bugs: dict[str, Any] | None = None
+
+
+register(
+    KindSpec(
+        "work.facts", (3,), "state", WorkFacts, 5,
+        "The merged work per month by kind, the changes with an AI marker per tool and the bug backlog, counted.",
     )
 )

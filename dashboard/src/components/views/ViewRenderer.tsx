@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 
 import { NoteLink } from "@/components/NoteLink";
+import { subTitle } from "@/components/type";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { getManifest } from "@/lib/board";
 import type { DecisionBounds } from "@/lib/decisions";
@@ -124,7 +125,7 @@ export async function ViewRenderer({ repo, spec, persona = DEFAULT_PERSONA, extr
 
   return (
     <div className="flex min-w-0 flex-col gap-5">
-      {showTitle && title ? <h3 className="text-base leading-snug font-semibold">{title}</h3> : null}
+      {showTitle && title ? <h3 className={subTitle}>{title}</h3> : null}
       {replacedNotes.length > 0 ? <ReplacedNotes repo={repo} notes={replacedNotes} /> : null}
       {view ? renderBlocks(view.blocks, ctx) : <BlockProblem component="view" kind="invalid" reason="The view spec is not an object with a title and blocks." />}
     </div>

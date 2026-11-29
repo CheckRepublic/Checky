@@ -16,7 +16,7 @@ registerHooks({
   },
 });
 
-const { areaSentence, cellWords, changeName, monthName, parseInsights, restSentence, rowSentence, shareStep } = await import("../src/lib/insightsFacts.ts");
+const { areaOf, areaSentence, carried, cellWords, changeName, changesOf, monthName, outlinedSentence, parseInsights, restSentence, rowSentence, shareStep } = await import("../src/lib/insightsFacts.ts");
 
 const cell = (name, group) => ({ name, group });
 const row = (ref, over = {}) => ({ ref, title: "Add an entry point", url: "", files: 3, changed: ["core"], uses: [], reach: 1, signs: [], ...over });
@@ -106,6 +106,36 @@ test("a cell and a row read as sentences that name no person", () => {
   assert.equal(cellWords({ month: "2026-08", merges: 0, share: null, same: false }, chart), "Aug 2026: no merge");
   assert.equal(
     areaSentence(chart.rows[0], chart),
-    "core: 60 merges since Jul 2026; since Aug 2026 the top author of a month made 80%, 50%, 76% of the merges; 2 of 3 times the same person; CODEOWNERS names one person.",
+    "core: 60 merges since Jul 2026; since Aug 2026 the top author of a month made 80%, 50%, 76% of the merges; 2 of 3 times the same person; one person carries it, with 65% of the merges.",
   );
+});
+
+test("a module lists its newest changes, and a note without the field has no list", () => {
+  const change = (ref, modules) => ({ ref, title: "Add x", url: "", day: "2026-11-27", modules });
+  const { byModule, groups } = parseInsights({
+    widest: widest(),
+    by_module: { per_module: 2, rows: [change("pr:3", ["core"]), change("pr:2", ["core", "exam"]), change("pr:1", ["core", "exam"]), change("", ["core"])] },
+  });
+  assert.deepEqual(changesOf(byModule, "core").map((row) => row.ref), ["pr:3", "pr:2"]);
+  assert.deepEqual(changesOf(byModule, "exam").map((row) => row.ref), ["pr:2", "pr:1"]);
+  assert.deepEqual(changesOf(byModule, "client-core"), []);
+  assert.equal(parseInsights({ widest: widest() }).byModule, null);
+  // the groups are read without a row of the widest merges too
+  assert.equal(parseInsights({ widest: widest({ rows: [] }) }).widest, null);
+  assert.deepEqual(parseInsights({ widest: widest({ rows: [] }) }).groups, groups);
+});
+
+test("the area of a module is its name without the group in front", () => {
+  const { groups } = parseInsights({ widest: widest() });
+  assert.equal(areaOf("client-core", groups), "core");
+  assert.equal(areaOf("exam", groups), "exam");
+  assert.equal(areaOf("unknown-module", groups), "unknown-module");
+});
+
+test("the sentence of the outlined module counts a merge once", () => {
+  const rows = [row("pr:1", { changed: ["core"], uses: ["exam"] }), row("pr:2", { changed: ["core"], uses: [] }), row("pr:3", { changed: ["exam"], uses: ["core"] })];
+  assert.equal(outlinedSentence("core", rows), "core is outlined: 2 of these 3 merges changed it, 1 more changed a file it imports.");
+  assert.equal(outlinedSentence("exam", rows.slice(0, 2)), "exam is outlined: 1 of these 2 merges changed a file it imports.");
+  assert.equal(outlinedSentence("client-core", rows), "client-core is outlined: none of these 3 merges reaches it.");
+  assert.equal(outlinedSentence("core", rows.slice(0, 1)), "core is outlined: the merge changed it.");
 });

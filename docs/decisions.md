@@ -75,7 +75,7 @@ rests on these texts alone.
 Of a pull request or an issue the model reads the whole text, without what a template adds: comments, check boxes
 and the sections about testing and review. After that the text is cut to 3,000 characters.
 
-The oldest occasion is asked first. Each request also names up to 15 decisions that are already on record for the
+The oldest quarter is asked first, and the occasions of one quarter at the same time. Each request also names up to 15 decisions that are already on record for the
 same modules or topics: records the team wrote, confirmed decisions and the drafts of earlier occasions. A choice
 one of them states gets no second draft. A draft that extends or replaces one of them names it in `continues`,
 and `relate.adr` then always asks how the two relate.
@@ -286,6 +286,6 @@ Limits go under `limits:` in `config/repos/<repo>.yaml`. Keys, budgets and all o
 - Code: `src/checky/thinkers/adr_retro.py`, `triage_change.py`, `relate_adr.py`, `feed_docs.py`, `feed_reviews.py`,
   `src/checky/reviews.py`, `src/checky/commands/review.py`. Each file starts with a description.
 - Records: 0231 (one draft per decision), 0232 (Sonnet), 0234 (review), 0235 (removed files, same decision),
-  0266 (markers and budget), 0267 (first sort), 0268 (steps, batches, kinds), 0333 (whole text, known decisions), 0269 (same decision, years),
+  0266 (markers and budget), 0267 (first sort), 0268 (steps, batches, kinds), 0342 (whole text, known decisions), 0269 (same decision, years),
   0270 (the analysis follows a verdict later).
 - Page: `dashboard/src/app/[repo]/adrs/page.tsx`, described in `dashboard/README.md`.

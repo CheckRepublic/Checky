@@ -35,7 +35,8 @@ function wasNoticed(path: string): boolean {
   }
 }
 
-function remember(path: string): void {
+/** Marks a page as noticed: also when Checky led the reader to a box there, so he does not walk off to another. */
+export function remember(path: string): void {
   noticedHere.add(path);
   try {
     window.sessionStorage.setItem(KEY + path, "1");
