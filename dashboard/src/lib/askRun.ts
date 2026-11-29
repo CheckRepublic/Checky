@@ -218,12 +218,16 @@ export function citedIds(blocks: unknown): string[] {
         return typeof block.note === "string" ? [block.note] : [];
       case "Table":
       case "Chart":
+      case "Cards":
+      case "Compare":
       case "Graph":
       case "Timeline": {
         const id = rec(rec(block.query).where).id;
         return typeof id === "string" ? [id] : [];
       }
       case "Stack":
+      case "Columns":
+      case "Section":
         return citedIds(block.blocks);
       case "Tabs":
         return recList(block.tabs).flatMap((tab) => citedIds(tab.blocks));

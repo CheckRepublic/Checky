@@ -24,6 +24,10 @@ function Marked({ text }: { text: string }) {
   );
 }
 
+/** The link under a text names its note in a line or two; the whole summary is on the page of the note. */
+const shortSummary = (note: Note | null): string | undefined =>
+  note && note.summary.length > 150 ? `${note.summary.slice(0, 147).trimEnd()}...` : undefined;
+
 const ITEM = /^\s*[-*•]\s+/;
 
 /** A paragraph, with the lines that start with "- " as a list. */
@@ -84,7 +88,7 @@ export function Text({ repo, text, notes = [] }: TextProps) {
         <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]" aria-label="Notes this text is about">
           {notes.map((entry) => (
             <li key={entry.id}>
-              <NoteRef repo={repo} note={entry.note} id={entry.id} unlinked={entry.exported === false} />
+              <NoteRef repo={repo} note={entry.note} id={entry.id} unlinked={entry.exported === false} label={shortSummary(entry.note)} />
             </li>
           ))}
         </ul>

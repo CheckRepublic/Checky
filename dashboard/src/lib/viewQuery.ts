@@ -109,7 +109,13 @@ export interface ViewRow {
   key: string;
   /** The entry of the list. null: the row is the note itself. */
   entry: Record<string, unknown> | null;
+  /** Fields that the steps of `prepare` made for this row. They win over a field of the same name. */
+  extra?: Record<string, unknown>;
+  /** How such a field reads: a share of 0 to 1 as a percentage, a change with its sign. */
+  formats?: Record<string, FieldFormat>;
 }
+
+export type FieldFormat = "share" | "change";
 
 /**
  * The entries of a list or an object inside a payload, as rows (rows_of in views.py). An entry of a list is a
@@ -130,7 +136,135 @@ export function expandRows(notes: readonly Note[], rows?: string): ViewRow[] {
 
 /** The value of a field of a row: a field of the entry, or of the note when the row is a note. */
 export function rowValue(row: ViewRow, field: string): unknown {
+  if (row.extra && Object.hasOwn(row.extra, field)) return row.extra[field];
   return row.entry ? payloadValue(row.entry, field) : fieldValue(row.note, field);
+}
+
+// ---- prepare: the steps a view names to shape its rows (docs/views.md, docs/adr/0352) ----
+
+export interface Prepare {
+  filter?: Record<string, unknown>;
+  derive?: { name: string; op: string; of: [string, string] }[];
+  group?: { by: string; agg: { name: string; op: string; field?: string }[] };
+  sort?: { by: string; desc: boolean };
+  limit?: number;
+}
+
+/** The steps of a spec, as far as they can be read. A step that cannot be read is left out, never thrown. */
+export function parsePrepare(raw: unknown): Prepare | undefined {
+  if (!isRecord(raw)) return undefined;
+  const prepare: Prepare = {};
+  if (isRecord(raw.filter)) prepare.filter = raw.filter;
+  if (Array.isArray(raw.derive)) {
+    prepare.derive = raw.derive.flatMap((step) => {
+      if (!isRecord(step) || typeof step.name !== "string" || typeof step.op !== "string" || !Array.isArray(step.of)) return [];
+      const [a, b] = step.of;
+      return typeof a === "string" && typeof b === "string" ? [{ name: step.name, op: step.op, of: [a, b] as [string, string] }] : [];
+    });
+  }
+  if (isRecord(raw.group) && typeof raw.group.by === "string") {
+    const agg = (Array.isArray(raw.group.agg) ? raw.group.agg : []).flatMap((entry) =>
+      isRecord(entry) && typeof entry.name === "string" && typeof entry.op === "string"
+        ? [{ name: entry.name, op: entry.op, field: typeof entry.field === "string" ? entry.field : undefined }]
+        : [],
+    );
+    prepare.group = { by: raw.group.by, agg };
+  }
+  if (isRecord(raw.sort) && typeof raw.sort.by === "string") prepare.sort = { by: raw.sort.by, desc: raw.sort.dir === "desc" };
+  const limit = num(raw.limit);
+  if (limit !== null && Number.isInteger(limit) && limit >= 1) prepare.limit = limit;
+  return prepare;
+}
+
+const asNumber = (value: unknown): number | null => (typeof value === "number" && Number.isFinite(value) ? value : null);
+
+function passes(value: unknown, wanted: unknown): boolean {
+  const values = Array.isArray(value) ? value : [value === undefined ? null : value];
+  if (Array.isArray(wanted)) return values.some((entry) => wanted.includes(entry));
+  if (isRecord(wanted)) {
+    const number = asNumber(values[0]);
+    return Object.entries(wanted).every(([op, limit]) => {
+      if (op === "ne") return !values.includes(limit);
+      const bound = asNumber(limit);
+      if (number === null || bound === null) return false;
+      return op === "gt" ? number > bound : op === "gte" ? number >= bound : op === "lt" ? number < bound : op === "lte" ? number <= bound : true;
+    });
+  }
+  return values.includes(wanted);
+}
+
+function derived(op: string, a: number | null, b: number | null): number | null {
+  if (a === null || b === null) return null;
+  if (op === "diff") return a - b;
+  if (op === "sum") return a + b;
+  if (op === "ratio" || op === "pct_change") return b === 0 ? null : op === "ratio" ? a / b : (a - b) / Math.abs(b);
+  return null;
+}
+
+function aggregate(op: string, values: number[], count: number): number | null {
+  if (op === "count") return count;
+  if (values.length === 0) return null;
+  if (op === "sum") return values.reduce((sum, value) => sum + value, 0);
+  if (op === "mean") return values.reduce((sum, value) => sum + value, 0) / values.length;
+  if (op === "min") return Math.min(...values);
+  if (op === "max") return Math.max(...values);
+  if (op === "median") {
+    const sorted = [...values].sort((x, y) => x - y);
+    const middle = Math.floor(sorted.length / 2);
+    return sorted.length % 2 === 1 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
+  }
+  return null;
+}
+
+/**
+ * The rows of a block after the steps of its `prepare`: filter, derive, group, sort, limit, in this order.
+ * The view names the steps and this function computes, so a number on the board is never one a model wrote.
+ */
+export function prepareRows(rows: readonly ViewRow[], prepare?: Prepare): ViewRow[] {
+  if (!prepare) return [...rows];
+  let out = [...rows];
+  for (const [field, wanted] of Object.entries(prepare.filter ?? {})) out = out.filter((row) => passes(rowValue(row, field), wanted));
+  for (const step of prepare.derive ?? []) {
+    out = out.map((row) => {
+      const value = derived(step.op, asNumber(firstValue(rowValue(row, step.of[0]))), asNumber(firstValue(rowValue(row, step.of[1]))));
+      const format: FieldFormat | undefined = step.op === "pct_change" ? "change" : step.op === "ratio" && value !== null && value >= 0 && value <= 1 ? "share" : undefined;
+      return { ...row, extra: { ...row.extra, [step.name]: value }, formats: format ? { ...row.formats, [step.name]: format } : row.formats };
+    });
+  }
+  if (prepare.group) {
+    const { by, agg } = prepare.group;
+    const groups = new Map<string, { value: unknown; rows: ViewRow[] }>();
+    for (const row of out) {
+      const value = firstValue(rowValue(row, by));
+      const key = JSON.stringify(value ?? null);
+      const group = groups.get(key) ?? { value, rows: [] };
+      group.rows.push(row);
+      groups.set(key, group);
+    }
+    out = [...groups.values()].map((group, index) => {
+      const entry: Record<string, unknown> = { [by]: group.value };
+      for (const step of agg) {
+        const values = step.field ? group.rows.flatMap((row) => asNumber(firstValue(rowValue(row, step.field!))) ?? []) : [];
+        entry[step.name] = aggregate(step.op, values, group.rows.length);
+      }
+      // a path with a dot is one name here: the fields of a group are flat
+      return { note: group.rows[0]!.note, key: `group:${index}`, entry: {}, extra: entry };
+    });
+  }
+  if (prepare.sort) {
+    const { by, desc } = prepare.sort;
+    const rank = (row: ViewRow) => firstValue(rowValue(row, by));
+    out = out
+      .map((row, index) => ({ row, index, value: rank(row) }))
+      .sort((a, b) => {
+        const missing = Number(a.value === null || a.value === undefined) - Number(b.value === null || b.value === undefined);
+        if (missing !== 0) return missing; // a row without the value goes last, in either direction
+        const order = typeof a.value === "number" && typeof b.value === "number" ? a.value - b.value : String(a.value ?? "").localeCompare(String(b.value ?? ""));
+        return (desc ? -order : order) || a.index - b.index;
+      })
+      .map((item) => item.row);
+  }
+  return prepare.limit ? out.slice(0, prepare.limit) : out;
 }
 
 /** The first element of a list, or the value itself. Chart and Timeline show one value per note. */

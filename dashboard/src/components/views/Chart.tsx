@@ -6,11 +6,11 @@ import { joinClauses, seriesSummary, topList } from "@/lib/chartSummary";
 import { formatDate } from "@/lib/format";
 import type { Note } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { expandRows, firstValue, rowValue, runQuery, type ViewQuery } from "@/lib/viewQuery";
+import { expandRows, firstValue, prepareRows, rowValue, runQuery, type Prepare, type ViewQuery } from "@/lib/viewQuery";
 
 import { BlockCaption } from "./BlockCaption";
 import { BlockEmpty, blockFrame } from "./blocks";
-import { fieldLabel, formatFieldNumber, formatNumber as plainNumber, isIsoDate, niceTicks, plainValue } from "./values";
+import { fieldLabel, formatNumber as plainNumber, formatRowNumber, isIsoDate, niceTicks, plainValue } from "./values";
 
 interface ChartProps {
   repo: string;
@@ -26,6 +26,10 @@ interface ChartProps {
   rows?: string;
   /** The heading of the block. */
   title?: string;
+  /** The steps that shape the rows: filter, derive, group, sort, limit. */
+  prepare?: Prepare;
+  /** One of several small charts side by side: a small drawing under the name of its measure, no data table. */
+  compact?: boolean;
 }
 
 interface Point {
@@ -198,11 +202,11 @@ function Bars({ repo, points, min, max }: { repo: string; points: readonly Point
 }
 
 /** A line or bar chart of one number per note. Measurements are drawn in the colour of deterministic notes. */
-export async function Chart({ repo, query, mark, x, y, color, rows: list, title }: ChartProps) {
+export async function Chart({ repo, query, mark, x, y, color, rows: list, title, prepare, compact = false }: ChartProps) {
   const result = await runQuery(repo, query);
   const points: Point[] = [];
   let skipped = 0;
-  const all = expandRows(result.notes, list);
+  const all = prepareRows(expandRows(result.notes, list), prepare);
   for (const row of all) {
     const value = firstValue(rowValue(row, y));
     if (typeof value !== "number" || !Number.isFinite(value)) {
@@ -211,11 +215,12 @@ export async function Chart({ repo, query, mark, x, y, color, rows: list, title 
     }
     const xValue = firstValue(rowValue(row, x));
     points.push({
-      key: row.key, note: row.note, x: xValue, xText: plainValue(xValue), y: value, yText: formatFieldNumber(value, y, row.entry),
+      key: row.key, note: row.note, x: xValue, xText: plainValue(xValue), y: value, yText: formatRowNumber(row, y, value),
       series: color ? plainValue(firstValue(rowValue(row, color))) || "(none)" : "",
     });
   }
-  const formatNumber = (value: number) => formatFieldNumber(value, y, all[0]?.entry);
+  const first = all[0];
+  const formatNumber = (value: number) => (first ? formatRowNumber(first, y, value) : plainNumber(value));
 
   const detail = `${fieldLabel(y)} by ${fieldLabel(x).toLowerCase()}${color ? `, one chart per ${fieldLabel(color).toLowerCase()}` : ""}`;
   const caption = (
@@ -285,7 +290,7 @@ export async function Chart({ repo, query, mark, x, y, color, rows: list, title 
         ))}
       </div>
     ) : (
-      <LinePanel points={shown} scale={scale} yTicks={yTicks} small={false} label={detail} format={formatNumber} />
+      <LinePanel points={shown} scale={scale} yTicks={yTicks} small={compact} label={detail} format={formatNumber} />
     );
   }
 
@@ -299,6 +304,17 @@ export async function Chart({ repo, query, mark, x, y, color, rows: list, title 
   const data = faceted
     ? joinClauses([`${series.length} series of ${detail}`, ...series.map((name) => summaryOf(name, name).split("; ")[0] ?? "")])
     : summaryOf(series[0] ?? "", fieldLabel(y));
+
+  if (compact) {
+    return (
+      <figure className="m-0 flex min-w-0 flex-col gap-1.5" data-checky-data={data}>
+        <figcaption className={cn(subTitle, "truncate")} title={y}>
+          {title || fieldLabel(y)}
+        </figcaption>
+        <div className="min-w-0">{body}</div>
+      </figure>
+    );
+  }
 
   return (
     <figure className={blockFrame} data-checky-data={data}>
