@@ -30,6 +30,8 @@ export interface ChatMessage {
   sorry?: boolean;
   /** Pages the answer names: "Take me to" chips under the reply. */
   targets?: AnswerTarget[];
+  /** What he said about a box: the questions the reader may ask next, written with it (docs/adr/0344). */
+  questions?: string[];
 }
 
 /** The box the next question is about: Checky was dropped on it. */
