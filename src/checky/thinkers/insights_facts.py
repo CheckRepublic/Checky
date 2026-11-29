@@ -26,6 +26,12 @@ snapshot.
   snapshot), ``ai-marker`` (signal.ai_marker found a marker on the pull request or on one of its commits). A
   kind that could not be measured for this window is not in ``sign_kinds``, and the legend counts only those.
 
+by_module (the list of changes of the module a reader chose on the page): for every module the newest
+``MODULE_CHANGES`` merged changes of the window that name it (``change.modules``), newest first. A change that
+names several modules has one row. The page takes the first ``per_module`` rows that name the chosen module and
+reads the number of all its changes from ``landed`` of ``news.facts``, which counts the same way. The rows are
+no sources of the note: a source is exported, and the export would grow by every listed change.
+
 areas (chart "Who carries the busiest areas"): the whole history up to the newest snapshot, the same in the note
 of every comparison.
 
@@ -80,6 +86,7 @@ from checky.thinkers.news_facts import (
 
 WIDEST_ROWS = 6  # rows of the chart: more rows than that are a table
 SIGNS = ("large", "unapproved", "hotspot", "ai-marker")  # in the order the page lists them
+MODULE_CHANGES = 30  # the newest changes the page lists for one module: more than that is a search, not a list
 AREAS_FROM = "2025-01"  # the first month of the area chart: the year of the cutoff the repositories compare with
 AREA_ROWS = 14  # rows of the area chart
 RECENT_MONTHS = 4  # "recent": the last four months, the newest one may be a part of a month
@@ -132,7 +139,7 @@ def _months(first: str, last: str) -> list[str]:
 
 class InsightsFacts(Thinker):
     id = "insights.facts"
-    version = "1.0.0"
+    version = "1.1.0"
     type = "deterministic"
     level = 3
     stage = 5
@@ -202,6 +209,7 @@ class _Insights:
                        "events_from": _iso(window.start), "events_to": _iso(window.end),
                        "changes": len(self.merged)},
             "widest": widest,
+            "by_module": self._by_module(),
             "areas": self._areas(),
         }
         rows = len(widest["rows"]) if widest else 0
@@ -277,6 +285,23 @@ class _Insights:
                           "reach_min": rest[-1][0] if rest else None, "reach_max": rest[0][0] if rest else None,
                           "no_module": len(reached) - len(wide)}},
                 [self.graph, *(change for _reach, change, _c, _u in shown)])
+
+    # ---- the changes of one module ----
+
+    def _by_module(self) -> dict[str, Any]:
+        """The merged changes of the window a reader can list for one module: for every module the newest
+        MODULE_CHANGES changes that name it, each change once, newest first."""
+        seen: Counter[str] = Counter()  # module -> the newer changes that name it
+        rows = []
+        for time, change in reversed(self.merged):
+            p = change.payload
+            modules = sorted(set(p["modules"]))
+            if any(seen[module] < MODULE_CHANGES for module in modules):
+                pull = self.pull_by_number.get(p["pr_number"])
+                rows.append({"ref": p["change_id"], "title": p["title"], "url": pull.payload["url"] if pull else "",
+                             "day": time.strftime("%Y-%m-%d"), "modules": modules})
+            seen.update(modules)
+        return {"per_module": MODULE_CHANGES, "rows": rows}
 
     # ---- who carries the busiest areas ----
 

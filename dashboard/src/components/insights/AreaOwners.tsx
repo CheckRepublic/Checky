@@ -42,7 +42,17 @@ function Figure({ label, value, hint }: { label: string; value: { areas: number;
   );
 }
 
-export function AreaOwners({ areas }: { areas: Areas }) {
+interface AreaOwnersProps {
+  areas: Areas;
+  /** The module the page is filtered to, and its area (areaOf). The row of the area is marked. */
+  module?: string;
+  area?: string;
+}
+
+export function AreaOwners({ areas, module = "", area = "" }: AreaOwnersProps) {
+  const marked = areas.rows.some((row) => row.area === area) ? area : "";
+  // A module is part of an area with another name when its group was cut from the front: "client-exam" is "exam".
+  const markedWords = !module ? "" : marked ? `${marked} is marked${marked === module ? "" : `: ${module} is part of this area`}.` : `${area || module} is not among the ${areas.rows.length} busiest areas.`;
   const by = new Map(areas.rows.map((row) => [row.area, carried(row, areas)] as const));
   const owner = [...by.values()].some((entry) => entry !== null);
   const byOne = { areas: [...by.values()].filter((entry) => entry?.label === "one person").length, of: areas.rows.length };
@@ -81,14 +91,15 @@ export function AreaOwners({ areas }: { areas: Areas }) {
           the same person as since {since}
         </span>
       </div>
+      {markedWords ? <p className="text-[13px] text-foreground">{markedWords}</p> : null}
       <div className="flex min-w-0 flex-col gap-4 xl:flex-row xl:items-start xl:gap-10">
       {/* A wide matrix scrolls inside this box, never the page. */}
       <div className="min-w-0 overflow-x-auto">
         <div className="flex w-fit min-w-full flex-col gap-[3px] [--area-width:min(8rem,var(--area-names))] sm:[--area-width:var(--area-names)]" style={{ "--area-names": `${nameWidth(areas.rows.map((row) => row.area))}rem` } as CSSProperties}>
           <ol className="flex flex-col gap-[3px]">
             {areas.rows.map((row) => (
-              <li key={row.area} className="grid items-center gap-x-[2px]" style={grid}>
-                <span aria-hidden className="sticky left-0 z-10 truncate bg-card pr-2 text-xs font-semibold" title={row.area}>
+              <li key={row.area} aria-current={row.area === marked ? "true" : undefined} className={cn("grid items-center gap-x-[2px]", row.area === marked && "rounded-[3px] outline-2 outline-offset-2 outline-foreground")} style={grid}>
+                <span aria-hidden className={cn("sticky left-0 z-10 truncate bg-card pr-2 text-xs font-semibold", row.area === marked && "text-primary")} title={row.area}>
                   {row.area}
                 </span>
                 <span className="sr-only">{areaSentence(row, areas)}</span>
