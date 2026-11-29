@@ -1,4 +1,7 @@
-// The word shown next to a score, for example "High" under "Score 0.31".
+// The word shown next to a score, for example "High" under "Score 31".
+//
+// The stored score is a number from 0 to 1. Every view prints it times 100, as a whole number from 0 to 100:
+// "90" reads as very high at a glance, "0.90" does not (docs/adr/0322).
 //
 // The cut-offs are fixed constants on purpose. The word is read off the score after the ranking has placed
 // the finding, so it can never move a finding up or down. Cut-offs taken from the data (percentiles, the top
@@ -14,7 +17,7 @@
 // band is empty and the top one stays rare.
 
 export interface ScoreBand {
-  /** The lowest two-decimal score that still gets this word. */
+  /** The lowest stored score (0 to 1) that still gets this word, compared in hundredths. */
   min: number;
   label: string;
 }
@@ -27,17 +30,22 @@ export const SCORE_BANDS: readonly ScoreBand[] = [
   { min: 0, label: "Low" },
 ];
 
-/** The score as every view prints it. */
+/** The score in hundredths: the stored 0.9 is 90. The resolution every view prints and compares it at. */
+export function scorePoints(score: number): number {
+  return Math.round(score * 100);
+}
+
+/** The score as every view prints it: a whole number from 0 to 100. */
 export function formatScore(score: number): string {
-  return score.toFixed(2);
+  return String(scorePoints(score));
 }
 
 /**
- * The band of a score. It compares the two-decimal value the reader sees, so "0.50" never sits next to
+ * The band of a score. It compares the whole number the reader sees, so "50" never sits next to
  * "High" because the stored score was 0.4996. null for a score that is not a finite number.
  */
 export function scoreBand(score: number): ScoreBand | null {
   if (!Number.isFinite(score)) return null;
-  const shown = Number(formatScore(score));
-  return SCORE_BANDS.find((band) => shown >= band.min) ?? SCORE_BANDS[SCORE_BANDS.length - 1]!;
+  const shown = scorePoints(score);
+  return SCORE_BANDS.find((band) => shown >= scorePoints(band.min)) ?? SCORE_BANDS[SCORE_BANDS.length - 1]!;
 }
