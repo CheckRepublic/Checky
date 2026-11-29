@@ -9,7 +9,7 @@ from __future__ import annotations
 import inspect
 import sys
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from functools import cache
 from typing import Any, ClassVar
@@ -28,6 +28,10 @@ FRAME_TYPES = ("repo", "snapshot", "pair")
 # the name of a level, for a view that draws the thinkers by level
 LEVELS = {0: "observation", 1: "model", 2: "signal", 3: "insight", 4: "topic"}
 AUTO_SOURCE_LIMIT = 50  # inputs of a kind with more notes than this become sources only when named
+# Which of the visible notes of a kind are input (docs/adr/0330). "all": every one. "own": only those whose
+# payload.commit is a commit of the frame, the snapshot or one of the two of a pair. "history": in a snapshot
+# frame only the commit notes its history can reach: authored up to its commit date, or ancestors of its commit.
+SCOPES = ("all", "own", "history")
 
 
 @dataclass(frozen=True)
@@ -35,6 +39,9 @@ class Consumes:
     kind: str
     optional: bool = False
     read: bool = True  # False: the thinker never reads these notes, the runner loads only their ids
+    # Not "all": the runner leaves the other notes out of the input set and out of ctx.inputs alike, so a
+    # thinker that reads more than it declares misses notes in a test instead of going stale on a board.
+    scope: str = "all"
 
 
 def needs(*kinds: str) -> tuple[Consumes, ...]:
@@ -43,6 +50,11 @@ def needs(*kinds: str) -> tuple[Consumes, ...]:
 
 def optional(*kinds: str) -> tuple[Consumes, ...]:
     return tuple(Consumes(k, optional=True) for k in kinds)
+
+
+def own(*kinds: str) -> tuple[Consumes, ...]:
+    """Required kinds of which a run sees only the notes of its own commits, for example its ``repo.snapshot``."""
+    return tuple(Consumes(k, scope="own") for k in kinds)
 
 
 def after(*kinds: str) -> tuple[Consumes, ...]:
@@ -117,6 +129,10 @@ class Thinker:
     def run(self, ctx: RunContext) -> None:
         raise NotImplementedError
 
+    def after_round(self) -> None:
+        """Called once when a round has ended. For what a thinker holds across its runs and must give back,
+        such as worker processes: `checky watch` is one process that lives for days."""
+
 
 class ReadOnlyBoard:
     """What a thinker may do with the board besides its declared inputs: look things up."""
@@ -132,6 +148,10 @@ class ReadOnlyBoard:
 
     def notes(self, kind: str | None = None, **kw: Any) -> list[Note]:
         return self._board.notes(kind, **kw)
+
+    def note_ids(self, kind: str, frames: list[str] | None = None) -> list[str]:
+        """The ids that ``notes(kind, frames=frames)`` gives, without reading the notes: for a fingerprint."""
+        return self._board.note_ids(kind, frames)
 
     def is_current(self, note_id: str) -> bool:
         return self._board.is_current(note_id)
@@ -158,6 +178,32 @@ class ReadOnlyBoard:
     def finding_caps(self, frames: list[str] | None = None) -> dict[str, dict[str, int | None]]:
         """The cap per snapshot and detector that the current findings were written under (board/caps.py)."""
         return finding_caps(self._board, frames)
+
+
+class LazyInputs(Mapping[str, list[Note]]):
+    """The input notes of a run by kind, read from the board when something first asks for a kind. The runner
+    needs only the ids to see that it has processed an input set before, and decoding every note of every
+    step for that was most of an idle round."""
+
+    def __init__(self, board: Board, ids: dict[str, list[str]]):
+        self._board, self._ids = board, ids
+        self._notes: dict[str, list[Note]] = {}
+
+    def __getitem__(self, kind: str) -> list[Note]:
+        if kind not in self._notes:
+            # the ids are those of current notes, sorted, and a note never changes under its id: the same
+            # list that reading them by kind and frame gave
+            self._notes[kind] = self._board.get_many(self._ids[kind])
+        return self._notes[kind]
+
+    def __contains__(self, kind: object) -> bool:
+        return kind in self._ids  # the default of Mapping would read the notes
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._ids)
+
+    def __len__(self) -> int:
+        return len(self._ids)
 
 
 class BoundModels:
@@ -241,7 +287,7 @@ class RunContext:
     """Everything one run of one thinker may use."""
 
     def __init__(self, *, thinker: Thinker, repo: RepoConfig, frame: Frame, frames: list[Frame], git: GitRepo,
-                 board: Board, gate: WriteGate, gateway: ModelGateway, inputs: dict[str, list[Note]],
+                 board: Board, gate: WriteGate, gateway: ModelGateway, inputs: Mapping[str, list[Note]],
                  settings: dict[str, Any], log: Callable[[str], None]):
         self.thinker, self.repo, self.frame, self.frames, self.git = thinker, repo, frame, frames, git
         self.board = ReadOnlyBoard(board)

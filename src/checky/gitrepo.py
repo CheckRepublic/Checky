@@ -50,6 +50,7 @@ class GitRepo:
         if check:
             self._require()
         self._cat: subprocess.Popen[bytes] | None = None
+        self._trees: dict[str, list[TreeEntry]] = {}
 
     def _require(self) -> None:
         if not (self.path / ".git").exists() and not (self.path / "HEAD").exists():
@@ -101,6 +102,11 @@ class GitRepo:
             return []
 
     def ls_tree(self, commit: str) -> list[TreeEntry]:
+        """The files of a commit, sorted by path. Callers must not change the list: several thinkers ask for the
+        tree of the same snapshot, and the answer for a full hash is kept (a ref can move, a hash cannot)."""
+        pinned = len(commit) == 40 and all(c in "0123456789abcdef" for c in commit)
+        if pinned and commit in self._trees:
+            return self._trees[commit]
         out = subprocess.run(
             ["git", "-C", str(self.path), "ls-tree", "-r", "-l", "-z", commit],
             check=True, capture_output=True, timeout=600,
@@ -115,6 +121,8 @@ class GitRepo:
                 continue
             entries.append(TreeEntry(path.decode("utf-8", errors="replace"), blob.decode(), int(size)))
         entries.sort(key=lambda e: e.path)
+        if pinned:
+            self._trees[commit] = entries
         return entries
 
     def read_blob(self, blob: str) -> bytes:

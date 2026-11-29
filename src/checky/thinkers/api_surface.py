@@ -12,7 +12,7 @@ import tree_sitter_java
 from tree_sitter import Language, Node, Parser
 
 from checky.board.model import subject
-from checky.runner.manifest import RunContext, Thinker, needs, optional
+from checky.runner.manifest import RunContext, Thinker, optional, own
 
 _SPRING = {f"{verb.title()}Mapping": verb for verb in ("GET", "POST", "PUT", "DELETE", "PATCH")}
 _JAX_RS = {"GET", "POST", "PUT", "DELETE", "PATCH", "HEAD"}
@@ -239,7 +239,7 @@ class ApiSurface(Thinker):
     id = "api.surface"
     version = "1.3.0"
     stage = 3
-    consumes = needs("repo.snapshot") + optional("api.spec")
+    consumes = own("repo.snapshot") + optional("api.spec")
     produces = ("api.surface",)
 
     def run(self, ctx: RunContext) -> None:

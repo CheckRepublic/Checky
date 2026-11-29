@@ -18,7 +18,7 @@ from __future__ import annotations
 from typing import Any
 
 from checky.board.model import Note, subject
-from checky.runner.manifest import RunContext, Thinker, needs, optional
+from checky.runner.manifest import RunContext, Thinker, needs, optional, own
 
 LANGUAGES = {"java": "java", "ts": "typescript", "tsx": "typescript", "js": "javascript", "kt": "kotlin",
              "scala": "scala", "py": "python", "xml": "xml", "yml": "yaml", "yaml": "yaml", "json": "json",
@@ -33,7 +33,7 @@ class EvidenceSpans(Thinker):
     level = 0
     stage = 2
     frame = "snapshot"
-    consumes = needs("finding.candidate", "repo.snapshot") + optional("drift.item")
+    consumes = needs("finding.candidate") + own("repo.snapshot") + optional("drift.item")
     produces = ("code.span",)
 
     def fingerprint(self, ctx: RunContext) -> Any:

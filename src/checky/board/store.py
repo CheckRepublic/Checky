@@ -284,7 +284,9 @@ class Board:
         target = self.attachment_dir / f"{content_hash}.json.gz"
         if not target.exists():
             partial = target.with_suffix(".partial")
-            with gzip.open(partial, "wt", encoding="utf-8") as fh:
+            # Level 6, not the 9 that gzip.open defaults to: on the 800 MB of attachments of a Kafka board, 9 took
+            # 19 s and 6 took 7 s for files 5 % larger.
+            with gzip.open(partial, "wt", encoding="utf-8", compresslevel=6) as fh:
                 fh.write(canonical(obj))
             partial.replace(target)  # only a complete file gets the final name
 
@@ -545,6 +547,26 @@ class Board:
             sql += f" AND frame IN ({','.join('?' * len(frames))})"
         current = self.current_note_ids()
         return [row["id"] for row in self.db.execute(sql + " ORDER BY id", [kind, *(frames or [])])
+                if row["id"] in current]
+
+    def note_keys(self, kind: str, frames: Iterable[str] | None = None, *, payload_key: str | None = None,
+                  subject_type: str | None = None) -> list[tuple[str, str, Any]]:
+        """(id, valid_from, key) of the current notes that ``note_ids(kind, frames)`` gives, sorted by id, without
+        decoding them in Python. The key is the payload field ``payload_key``, or the ref of the subject of type
+        ``subject_type``: then a note has one row per such subject, and one with None when it has none."""
+        frames = list(frames) if frames is not None else None
+        if subject_type is not None:
+            sql = ("SELECT n.id, n.valid_from, s.ref AS key FROM notes n LEFT JOIN note_subjects s "
+                   "ON s.note_id = n.id AND s.type = ? WHERE n.kind = ?")
+            args: list[Any] = [subject_type, kind]
+        else:
+            sql = "SELECT n.id, n.valid_from, json_extract(n.payload, ?) AS key FROM notes n WHERE n.kind = ?"
+            args = [f"$.{payload_key}", kind]
+        if frames is not None:
+            sql += f" AND n.frame IN ({','.join('?' * len(frames))})"
+            args.extend(frames)
+        current = self.current_note_ids()
+        return [(row["id"], row["valid_from"], row["key"]) for row in self.db.execute(sql + " ORDER BY n.id", args)
                 if row["id"] in current]
 
     def attachment(self, note: Note) -> Any:
