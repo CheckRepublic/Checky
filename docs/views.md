@@ -51,13 +51,16 @@ Generic components take a query and a mapping of fields.
 
 | Component | Props | Shows |
 |---|---|---|
-| `Table` | `query`. `columns`: fields, at least one. `rows`?: a list. `title`?: text | One row per note, or with `rows` one row per entry of that list. |
-| `Chart` | `query`. `mark`: `"line"` or `"bar"`. `x`, `y`: field. `color`?: field. `rows`?: a list. `title`?: text | One mark per note, or with `rows` one per entry. `color` splits them into series. |
-| `Cards` | `query`. `label`: field. `value`?, `text`?: field. `rows`?: a list. `title`?: text | One tile per note or per entry, at most eight: a name, a large value and a sentence. |
+| `Table` | `query`. `columns`: fields, at least one. `rows`?: a list. `prepare`?. `show`?: `{ field: "bar" \| "badge" \| "delta" }`. `title`?: text | One row per note, or with `rows` one row per entry of that list. `show` draws a column as a bar beside its number, a pill, or a change with its arrow. A column that is empty in every row is left out. |
+| `Chart` | `query`. `mark`: `"line"` or `"bar"`. `x`: field. `y`: field or a list of fields. `color`?: field. `rows`?: a list. `prepare`?. `title`?: text | One mark per note, or with `rows` one per entry. `color` splits them into series. A list in `y` gives one small chart per field, side by side, at most six. |
+| `Cards` | `query`. `label`: field. `value`?, `compare`?, `text`?: field. `rows`?: a list. `prepare`?. `title`?: text | One tile per note or per entry, at most eight: a name, a large value and a sentence. With `compare` the tile shows the change of the value against that number. |
+| `Compare` | `query`. `label`, `from`, `to`: field. `rows`?: a list. `prepare`?. `title`?: text | Before and after, one line per note or per entry, at most twenty: the two numbers as points on a track from zero, and the change as a percentage. |
 | `Graph` | `query` | The notes as nodes. The edges are the relations in `relations.json` whose two ends are both among these notes. |
 | `Timeline` | `query`. `at`: field that holds a time | The notes on a time axis. |
 | `Text` | `text`. `notes`?: note ids | A short text. See "Text" below. |
 | `Stack` | `blocks`: blocks | Blocks below each other. |
+| `Columns` | `blocks`: blocks | Two or three small blocks side by side; below each other where the board is narrow. |
+| `Section` | `title`: text. `blocks`: blocks | A heading above blocks that belong together. The heading is checked like a tab title. |
 | `Tabs` | `tabs`: list of `{ "title": text, "blocks": blocks }`, at least one | Blocks behind tabs. |
 
 A snapshot label and a pair label are the `label` values in `manifest.json` (`snapshots`, `pairs`),
@@ -119,6 +122,31 @@ Other keys are refused.
 
 A component that shows a field whose value is a list joins the elements with `, ` in a `Table`.
 `Chart` and `Timeline` take the first element.
+
+### Prepare
+
+`prepare` names steps that shape the rows of a `Table`, `Chart`, `Cards` or `Compare` (docs/adr/0352). The
+view names the steps and the dashboard computes them (`prepareRows` in `dashboard/src/lib/viewQuery.ts`), so
+a number on the board is still never one a model wrote. The steps run in this order:
+
+```
+prepare = { "filter"?: { field: value }, "derive"?: [{ "name": new, "op": op, "of": [a, b] }],
+            "group"?: { "by": field, "agg": [{ "name": new, "op": agg, "field"?: field }] },
+            "sort"?: { "by": field, "dir"?: "asc" | "desc" }, "limit"?: n }
+```
+
+1. `filter`: keep the rows where every entry matches. A plain value must be equal, a list must hold the
+   value, and `{ "gt" | "gte" | "lt" | "lte" | "ne": number }` compares.
+2. `derive`: a new field per row from two fields: `diff` a - b, `sum` a + b, `ratio` a / b, `pct_change`
+   (a - b) / |b|. A division by zero gives no value. A `pct_change` reads as a signed percentage, a `ratio`
+   from 0 to 1 as a percentage.
+3. `group`: one row per value of `by`, with `count`, `sum`, `mean`, `median`, `min` or `max` of a field.
+   After a group the rows have only `by` and the new fields.
+4. `sort`: by one field, numbers by size and text by letters. A row without the value comes last.
+5. `limit`: the first `n` rows.
+
+The check refuses a step that names a field the rows do not have. A caption says "selected by Checky" when
+a filter, a group or a limit left rows out.
 
 ### Rows from a list
 
