@@ -1,5 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 
+import { NoteLink } from "@/components/NoteLink";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { getManifest } from "@/lib/board";
 import type { DecisionBounds } from "@/lib/decisions";
 import { thinkerTypes } from "@/lib/format";
@@ -78,6 +80,30 @@ function renderBlocks(blocks: unknown, ctx: ViewContext): ReactNode {
   );
 }
 
+/** The replaced notes an answer still shows, named above its view, so the reader knows which parts are older. */
+function ReplacedNotes({ repo, notes }: { repo: string; notes: readonly Note[] }) {
+  return (
+    <Alert variant="warning" role="note">
+      <AlertTitle className="font-medium">
+        {notes.length === 1
+          ? "1 of the notes this answer shows was replaced since it was written."
+          : `${notes.length} of the notes this answer shows were replaced since it was written.`}
+      </AlertTitle>
+      <AlertDescription>
+        <ul className="m-0 mt-1 flex list-none flex-col gap-0.5 p-0">
+          {notes.map((note) => (
+            <li key={note.id}>
+              <NoteLink repo={repo} id={note.id}>
+                {note.summary}
+              </NoteLink>
+            </li>
+          ))}
+        </ul>
+      </AlertDescription>
+    </Alert>
+  );
+}
+
 /** Renders a view spec with the components of the registry. A bad spec or block gives a visible box. */
 export async function ViewRenderer({ repo, spec, persona = DEFAULT_PERSONA, extraNotes = [], replacedNotes = [], decisionBounds, showTitle = false }: ViewRendererProps) {
   const manifest = await getManifest(repo);
@@ -99,6 +125,7 @@ export async function ViewRenderer({ repo, spec, persona = DEFAULT_PERSONA, extr
   return (
     <div className="flex min-w-0 flex-col gap-5">
       {showTitle && title ? <h3 className="text-base leading-snug font-semibold">{title}</h3> : null}
+      {replacedNotes.length > 0 ? <ReplacedNotes repo={repo} notes={replacedNotes} /> : null}
       {view ? renderBlocks(view.blocks, ctx) : <BlockProblem component="view" kind="invalid" reason="The view spec is not an object with a title and blocks." />}
     </div>
   );

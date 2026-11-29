@@ -53,6 +53,9 @@ so it ended up in the top left corner, and Checky stood small at a box of the di
   login), plus the answers of this server process that are not exported yet (`recentResults` beside
   `recallResult`, shown under `questionVisible` as `loadAnswer` does). It is a route because Next 16 runs
   server actions one after the other in the browser (0305), so the list would wait behind a running question.
+- **Replaced notes.** The board names the replaced notes an answer still shows above its view, with a link
+  to each, as the Ask page did ("2 of the notes this answer shows were replaced since it was written.").
+  `ViewRenderer` draws it from `replacedNotes`, which only an answer passes.
 - **The fixes of the review on main (0285, 0288, 0310, 0227), in the desk.**
   - Kept as on main: a read login gets no "Questions about this?" and no suggestion chips after a drop; a
     drop counts only boxes inside `main`; while a question of another repository runs, the field is
@@ -73,10 +76,13 @@ so it ended up in the top left corner, and Checky stood small at a box of the di
 - A question never leaves the page, and the answer, the chat and Checky are one thing on screen.
 - The board covers the page, so a reply that names a box no longer walks him there while the desk is open.
   A quick answer does not either (0310): no desk opens for it, so nothing would end the light of the box.
-- `scripts/test-ask.mjs` (not in CI) fetched the HTML of `/sample/ask?answer=<id>` for its view tests.
-  That address now redirects, and the view comes from a server action. On the base commit 6 of its 7
-  tests passed (the constrained timeline test failed already). Now 1 of 7 passes: the 5 other view tests
-  fail until they read the view another way.
+- `scripts/test-ask.mjs` (CI: `pnpm test:ask-regression`) fetched the HTML of `/sample/ask?answer=<id>` for
+  its view tests. That address now redirects. The tests now call the server action `openAnswer` as the
+  desk does (its id from `.next/server/server-reference-manifest.json` of the build) and turn its RSC
+  payload into HTML: server components are HTML elements there, `AppLink` is written as `<a>`, other client
+  components show what they were handed. This found the missing notice of replaced notes (see above).
+  All 7 tests pass; the constrained timeline test passes since main checks the violation on the page of
+  the decision.
 - Verified on the dev server with the fake command at 1440, 1024, 800 and 390 px, light and dark.
 
 ## Alternatives rejected
