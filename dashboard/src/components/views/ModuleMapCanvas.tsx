@@ -1,20 +1,23 @@
 "use client";
 
 import { Search } from "lucide-react";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 
 import { AppLink } from "@/components/AppLink";
 import { LegendDivider, LegendItem, LegendRow } from "@/components/flow/Legend";
 import { NoteLink } from "@/components/NoteLink";
-import { segmentItemClass, segmentTrackClass } from "@/components/Segmented";
+import { Segmented, segmentItemClass, segmentTrackClass } from "@/components/Segmented";
 import { subTitle } from "@/components/type";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { mapHref, moduleHref } from "@/lib/links";
+import { CHORDS_PARAM, COLOUR_PARAM, measureLabel, type MapOverlay } from "@/lib/moduleFacts";
 import { cn } from "@/lib/utils";
 
+import { MapMeasureLegend } from "./MapMeasureLegend";
 import { ModuleRing, ringLabels, type RingPart } from "./ModuleRing";
 import type { EdgeDetail, MapData, MapInitial, MapNode } from "./mapTypes";
 
@@ -25,6 +28,8 @@ interface ModuleMapCanvasProps {
   initial?: MapInitial;
   /** Writes the state of the controls into the address, so the picture can be linked. */
   syncUrl?: boolean;
+  /** Colours and co-change chords from a module.facts note (lib/moduleFacts.ts). Without it the map draws the structure. */
+  overlay?: MapOverlay | null;
 }
 
 type EdgeRef = { src: string; dst: string };
@@ -54,9 +59,14 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function Facts({ node }: { node: MapNode }) {
+function Facts({ node, measure }: { node: MapNode; measure?: { label: string; shown: string; counts: string } }) {
   return (
     <dl className="m-0 flex flex-col">
+      {measure ? (
+        <Fact label={measure.label}>
+          <span title={measure.counts}>{measure.shown}</span>
+        </Fact>
+      ) : null}
       {node.group ? <Fact label="Group">{node.group}</Fact> : null}
       <Fact label="Files">{INT.format(node.files)}</Fact>
       <Fact label="Lines of code">{INT.format(node.loc)}</Fact>
@@ -165,8 +175,20 @@ const MAX_GROUP_BUTTONS = 4;
 const SEGMENT_BUTTON = cn(segmentItemClass, "cursor-pointer aria-pressed:bg-secondary aria-pressed:text-primary");
 
 /** The interactive part of the module map: the rings, their controls and the panel next to them. */
-export function ModuleMapCanvas({ data, highlight, initial, syncUrl = false }: ModuleMapCanvasProps) {
+export function ModuleMapCanvas({ data: base, highlight, initial, syncUrl = false, overlay = null }: ModuleMapCanvasProps) {
   const minLabel = useId();
+  const searchParams = useSearchParams();
+  const pathname = usePathname();
+  // With the co-change chords the edges of the map are the pairs that change together, so every filter, focus
+  // and list below works on them. The canvas is keyed by the chords, so a switch starts it afresh from the address.
+  const pairs = overlay?.pairs ?? null;
+  const data = useMemo<MapData>(
+    () => (pairs ? { ...base, edges: pairs.edges, weights: [...new Set(pairs.edges.map((item) => item[2]))].sort((a, b) => a - b) } : base),
+    [base, pairs],
+  );
+  const measure = overlay?.measure ?? null;
+  const shade = useMemo(() => measure?.cells.map((cell) => cell.level), [measure]);
+  const shadeText = useMemo(() => measure?.cells.map((cell) => `${measure.label.toLowerCase()} ${cell.shown}`), [measure]);
 
   const byId = useMemo(() => new Map(data.nodes.map((node) => [node.id, node])), [data]);
   const startIndex = useMemo(() => {
@@ -181,7 +203,8 @@ export function ModuleMapCanvas({ data, highlight, initial, syncUrl = false }: M
   const [committedIndex, setCommittedIndex] = useState(startIndex);
   const [cyclesOnly, setCyclesOnly] = useState(initial?.cycles === true && data.cycles.length > 0);
   const [selected, setSelected] = useState<string | null>(initial?.select && byId.has(initial.select) ? initial.select : null);
-  const [edge, setEdge] = useState<EdgeRef | null>(parseEdge(initial?.edge));
+  // A pair that changes together has no references to open.
+  const [edge, setEdge] = useState<EdgeRef | null>(pairs ? null : parseEdge(initial?.edge));
   const [hover, setHover] = useState<string | null>(null);
   const [focused, setFocused] = useState<string | null>(null);
   // An edge named by a row of the panel, so its chord lights up in the ring.
@@ -341,6 +364,7 @@ export function ModuleMapCanvas({ data, highlight, initial, syncUrl = false }: M
 
   const pickEdge = useCallback(
     (index: number) => {
+      if (pairs) return;
       const item = data.edges[index];
       const src = item ? data.nodes[item[0]] : undefined;
       const dst = item ? data.nodes[item[1]] : undefined;
@@ -348,7 +372,7 @@ export function ModuleMapCanvas({ data, highlight, initial, syncUrl = false }: M
       // The row that named the edge goes away with its list and never reports that the pointer left.
       setPointed(-1);
     },
-    [data],
+    [data, pairs],
   );
   // A group shows only its own modules, so a selection in another group goes with the switch.
   const chooseGroup = useCallback(
@@ -372,6 +396,26 @@ export function ModuleMapCanvas({ data, highlight, initial, syncUrl = false }: M
     setSelected(null);
     setFocused(null);
   }, []);
+
+  // The two switches of the note live in the address and are drawn on the server (the table follows the colour).
+  // A link keeps every param, the state of the controls as the sync above writes it, and changes its own.
+  const switchHref = (changes: Record<string, string | null>) => {
+    const params = new URLSearchParams(searchParams.toString());
+    const put = (key: string, value: string | null) => (value === null || value === "" ? params.delete(key) : params.set(key, value));
+    put("q", query.trim() || null);
+    put("group", group || null);
+    put("cycles", cyclesOnly ? "1" : null);
+    put("min", committedWeight !== lightest ? String(committedWeight) : null);
+    put("select", selected);
+    put("edge", edgeKey);
+    for (const [key, value] of Object.entries(changes)) put(key, value);
+    const text = params.toString();
+    return text ? `${pathname}?${text}` : pathname;
+  };
+  const panelMeasure = (index: number) => {
+    const cell = measure?.cells[index];
+    return measure && cell ? { label: measure.label, shown: cell.shown, counts: cell.counts } : undefined;
+  };
 
   const shownDetail = detail && detail.key === edgeKey ? detail : null;
   const panelNode = !edge && activeIndex !== -1 ? data.nodes[activeIndex] : undefined;
@@ -425,7 +469,7 @@ export function ModuleMapCanvas({ data, highlight, initial, syncUrl = false }: M
         ) : null}
         <div className="inline-flex items-center gap-2.5 text-[13px]">
           <span className="whitespace-nowrap text-muted-foreground" id={minLabel}>
-            Min references
+            {pairs ? "Min shared changes" : "Min references"}
           </span>
           <Slider
             className="w-28"
@@ -437,7 +481,10 @@ export function ModuleMapCanvas({ data, highlight, initial, syncUrl = false }: M
             onValueCommit={([next]) => setCommittedIndex(next ?? 0)}
             disabled={data.weights.length < 2}
             aria-labelledby={minLabel}
-            thumbProps={{ "aria-labelledby": minLabel, "aria-valuetext": `${INT.format(minWeight)} ${minWeight === 1 ? "reference" : "references"}` }}
+            thumbProps={{
+              "aria-labelledby": minLabel,
+              "aria-valuetext": `${INT.format(minWeight)} ${pairs ? (minWeight === 1 ? "shared change" : "shared changes") : minWeight === 1 ? "reference" : "references"}`,
+            }}
           />
           <output className="min-w-[3ch] rounded-full bg-muted px-2 py-0.5 text-center font-mono text-xs font-semibold text-foreground tabular-nums" aria-live="polite">
             {INT.format(minWeight)}
@@ -454,9 +501,38 @@ export function ModuleMapCanvas({ data, highlight, initial, syncUrl = false }: M
           Cycles only
         </Button>
         <span className="ml-auto font-mono text-xs whitespace-nowrap text-muted-foreground tabular-nums max-lg:ml-0" aria-live="polite">
-          {visibility.nodes} of {data.nodes.length} modules · {INT.format(visibility.edges)} of {INT.format(data.edges.length)} edges
+          {visibility.nodes} of {data.nodes.length} modules · {INT.format(visibility.edges)} of {INT.format(data.edges.length)} {pairs ? "pairs" : "edges"}
         </span>
       </div>
+      {overlay && (overlay.offered.length > 0 || overlay.cochange) ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-4 py-2.5">
+          {overlay.offered.length > 0 ? (
+            <Segmented
+              label="Colour by"
+              options={[
+                { label: "Structure", href: switchHref({ [COLOUR_PARAM]: null }), active: overlay.colour === "structure" },
+                ...overlay.offered.map((id) => ({ label: measureLabel(id), href: switchHref({ [COLOUR_PARAM]: id }), active: overlay.colour === id })),
+              ]}
+            />
+          ) : null}
+          {overlay.cochange ? (
+            <Segmented
+              label="Lines"
+              options={[
+                { label: "Uses", href: switchHref({ [CHORDS_PARAM]: null, min: null, edge: null }), active: overlay.chords === "uses" },
+                { label: "Changes together", href: switchHref({ [CHORDS_PARAM]: "cochange", min: null, edge: null }), active: overlay.chords === "cochange" },
+              ]}
+            />
+          ) : null}
+        </div>
+      ) : null}
+      {measure ? (
+        <p className="border-b border-border px-4 py-2 text-xs text-muted-foreground">{measure.sentence}</p>
+      ) : pairs ? (
+        <p className="border-b border-border px-4 py-2 text-xs text-muted-foreground">
+          A line joins two modules that the same merged changes touched, {overlay?.window}, at least {INT.format(data.weights[0] ?? 0)} times. Wider: more shared changes.
+        </p>
+      ) : null}
 
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_300px] max-lg:grid-cols-1">
         <div className="flex min-w-0 flex-col">
@@ -484,6 +560,9 @@ export function ModuleMapCanvas({ data, highlight, initial, syncUrl = false }: M
                 onSelect={selectModule}
                 onPickEdge={pickEdge}
                 onClear={clear}
+                shade={shade}
+                shadeText={shadeText}
+                pairs={pairs ?? undefined}
               />
             ))}
             {parts.length === 0 ? <p className={cn(DIM_TEXT, "py-16 text-center")}>No module passes the filters.</p> : null}
@@ -494,7 +573,9 @@ export function ModuleMapCanvas({ data, highlight, initial, syncUrl = false }: M
             ) : null}
           </div>
           <LegendRow className="border-t border-border px-4 py-2.5">
-            {data.cycles.length > 0 ? (
+            {measure ? (
+              <MapMeasureLegend measure={measure} />
+            ) : data.cycles.length > 0 ? (
               <>
                 <LegendItem mark={<span className="inline-block size-2.5 rounded-full bg-chart-1" />}>in a cycle</LegendItem>
                 <LegendItem mark={<span className="inline-block size-2.5 rounded-full border-[1.5px] border-border-strong" />}>in no cycle</LegendItem>
@@ -512,8 +593,17 @@ export function ModuleMapCanvas({ data, highlight, initial, syncUrl = false }: M
             </LegendItem>
             {marked.size > 0 ? <LegendItem mark={<span className="inline-block size-3 rounded-full bg-primary/25 ring-1 ring-primary/40" />}>marked</LegendItem> : null}
             <LegendDivider />
-            <LegendItem mark={<ChordSwatch tone="fill-chart-1" />}>uses, from the wide end to the point · stronger: more references</LegendItem>
-            <LegendItem mark={<ChordSwatch tone="fill-muted-foreground" />}>uses the module in focus</LegendItem>
+            {pairs ? (
+              <>
+                <LegendItem mark={<span className="inline-block h-1 w-6 rounded-full bg-chart-1" />}>change together, one uses the other</LegendItem>
+                <LegendItem mark={<span className="inline-block h-1 w-6 rounded-full bg-warning" />}>change together, neither uses the other</LegendItem>
+              </>
+            ) : (
+              <>
+                <LegendItem mark={<ChordSwatch tone="fill-chart-1" />}>uses, from the wide end to the point · stronger: more references</LegendItem>
+                <LegendItem mark={<ChordSwatch tone="fill-muted-foreground" />}>uses the module in focus</LegendItem>
+              </>
+            )}
           </LegendRow>
         </div>
 
@@ -592,9 +682,23 @@ export function ModuleMapCanvas({ data, highlight, initial, syncUrl = false }: M
             ) : panelNode ? (
               <SideBlock title="Module" action={selected ? <CloseButton onClick={() => setSelected(null)} /> : undefined}>
                 <p className="font-mono text-[13px] font-semibold [overflow-wrap:anywhere]">{panelNode.id}</p>
-                <Facts node={panelNode} />
-                <NeighbourList key={`uses:${panelNode.id}`} title="Uses" rows={neighbours.uses} bar="bg-chart-1" strongest={neighbours.strongest} onPick={pickEdge} onPoint={setPointed} />
-                <NeighbourList key={`used:${panelNode.id}`} title="Used by" rows={neighbours.usedBy} bar="bg-muted-foreground" strongest={neighbours.strongest} onPick={pickEdge} onPoint={setPointed} />
+                <Facts node={panelNode} measure={panelMeasure(activeIndex)} />
+                {pairs ? (
+                  <NeighbourList
+                    key={`pairs:${panelNode.id}`}
+                    title="Changes together with"
+                    rows={[...neighbours.uses, ...neighbours.usedBy].sort((a, b) => b.weight - a.weight || a.name.localeCompare(b.name))}
+                    bar="bg-chart-1"
+                    strongest={neighbours.strongest}
+                    onPick={pickEdge}
+                    onPoint={setPointed}
+                  />
+                ) : (
+                  <>
+                    <NeighbourList key={`uses:${panelNode.id}`} title="Uses" rows={neighbours.uses} bar="bg-chart-1" strongest={neighbours.strongest} onPick={pickEdge} onPoint={setPointed} />
+                    <NeighbourList key={`used:${panelNode.id}`} title="Used by" rows={neighbours.usedBy} bar="bg-muted-foreground" strongest={neighbours.strongest} onPick={pickEdge} onPoint={setPointed} />
+                  </>
+                )}
                 <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                   <AppLink href={moduleHref(data.repo, panelNode.id, data.snapshot || undefined)} className={SIDE_LINK}>
                     Open the module

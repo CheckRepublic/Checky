@@ -49,7 +49,23 @@ export interface ModuleRingProps {
   onSelect: (id: string) => void;
   onPickEdge: (index: number) => void;
   onClear: () => void;
+  /** A measure colours the dots: per node of data.nodes, 0..1 from its lowest to its highest value, null without a value (hollow). */
+  shade?: readonly (number | null)[];
+  /** The value of each node as words, for its label. */
+  shadeText?: readonly string[];
+  /** The chords are pairs that change together, not uses: no direction, and a pair without a dependency is a warning. */
+  pairs?: RingPairs;
 }
+
+export interface RingPairs {
+  /** Per edge of data.edges: neither module uses the other. */
+  loose: readonly boolean[];
+  /** Per edge: its counts, for the tip. */
+  detail: readonly string[];
+}
+
+/** The fill of a dot on the single-hue scale, from nearly the card (low) to the full navy (high). Works in both themes. */
+const shadeFill = (level: number) => `color-mix(in oklab, var(--chart-1) ${Math.round(14 + 86 * level)}%, var(--card))`;
 
 const INT = new Intl.NumberFormat("en-US");
 const references = (weight: number) => `${INT.format(weight)} ${weight === 1 ? "reference" : "references"}`;
@@ -167,15 +183,18 @@ interface ChordsProps {
   onMove: (event: PointerEvent) => void;
   onLeave: () => void;
   onPick: (index: number) => void;
+  pairs?: RingPairs;
 }
 
 const CHORD = "transition-[fill-opacity,stroke-opacity] duration-200 motion-reduce:transition-none";
 const TONE_USES = "fill-chart-1 stroke-chart-1";
 const TONE_USED_BY = "fill-muted-foreground stroke-muted-foreground";
 const TONE_SELECTED = "fill-primary stroke-primary";
+const TONE_PAIR = "stroke-chart-1";
+const TONE_LOOSE = "stroke-warning";
 
 /** All chords of one ring. Memoised: the pointer moving over the ring redraws them only when the focus changes. */
-const Chords = memo(function Chords({ data, edges, shapes, activeIndex, near, selectedEdge, hot, dimming, precise, onEnter, onMove, onLeave, onPick }: ChordsProps) {
+const Chords = memo(function Chords({ data, edges, shapes, activeIndex, near, selectedEdge, hot, dimming, precise, onEnter, onMove, onLeave, onPick, pairs }: ChordsProps) {
   // Drawn in this order, so the chords in focus lie above the rest and the selected one on top.
   const rank = (index: number) => (index === selectedEdge ? 3 : index === hot ? 2 : near.has(index) ? 1 : 0);
   const ordered = [...edges].sort((a, b) => rank(a) - rank(b));
@@ -198,13 +217,25 @@ const Chords = memo(function Chords({ data, edges, shapes, activeIndex, near, se
           : {};
         return (
           <g key={index} className={taken ? "cursor-pointer" : "pointer-events-none"} {...handlers}>
-            <path
-              d={shape.needle}
-              className={cn(CHORD, isSelected ? TONE_SELECTED : isNear && dst === activeIndex ? TONE_USED_BY : TONE_USES)}
-              fillOpacity={opacity}
-              strokeOpacity={opacity}
-              strokeWidth={isSelected || isHot ? 1.6 : 0.6}
-            />
+            {pairs ? (
+              // A pair has no direction: a band as wide as its shared changes.
+              <path
+                d={shape.line}
+                fill="none"
+                strokeLinecap="round"
+                className={cn(CHORD, pairs.loose[index] ? TONE_LOOSE : TONE_PAIR)}
+                strokeOpacity={opacity}
+                strokeWidth={round(1 + 4.5 * shape.strength + (isHot ? 1 : 0))}
+              />
+            ) : (
+              <path
+                d={shape.needle}
+                className={cn(CHORD, isSelected ? TONE_SELECTED : isNear && dst === activeIndex ? TONE_USED_BY : TONE_USES)}
+                fillOpacity={opacity}
+                strokeOpacity={opacity}
+                strokeWidth={isSelected || isHot ? 1.6 : 0.6}
+              />
+            )}
             {/* A chord in focus is a few pixels wide at most. This band makes it easy to hit. */}
             {lit ? <path d={shape.line} fill="none" stroke="transparent" strokeWidth={12} /> : null}
           </g>
@@ -221,7 +252,7 @@ function activate(event: KeyboardEvent, run: () => void) {
 }
 
 /** The modules on a circle, most used at the top and then clockwise, every reference a chord. */
-export function ModuleRing({ data, part, labels, reach, maxWeight, maxLoc, cycles, active, pinned, dimming, keep, near, marked, selectedEdge, hotEdge, onHover, onFocus, onSelect, onPickEdge, onClear }: ModuleRingProps) {
+export function ModuleRing({ data, part, labels, reach, maxWeight, maxLoc, cycles, active, pinned, dimming, keep, near, marked, selectedEdge, hotEdge, onHover, onFocus, onSelect, onPickEdge, onClear, shade, shadeText, pairs }: ModuleRingProps) {
   const frame = useRef<HTMLDivElement>(null);
   const tip = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState<number | null>(null);
@@ -335,6 +366,7 @@ export function ModuleRing({ data, part, labels, reach, maxWeight, maxLoc, cycle
             onMove={moveTip}
             onLeave={leaveChord}
             onPick={onPickEdge}
+            pairs={pairs}
           />
 
           {part.members.map((index) => {
@@ -345,7 +377,9 @@ export function ModuleRing({ data, part, labels, reach, maxWeight, maxLoc, cycle
             const size = round(3.5 + 6.5 * Math.sqrt(node.loc / Math.max(1, maxLoc)));
             const isActive = node.id === active;
             const isPinned = node.id === pinned;
-            const filled = !cycles || node.cycle !== -1;
+            const level = shade ? (shade[index] ?? null) : undefined;
+            // With a measure the dot says its value, and a module without one is hollow. Otherwise it says the cycle.
+            const filled = level !== undefined ? level !== null : !cycles || node.cycle !== -1;
             const strong = isActive || isPinned || marked.has(node.id) || (named !== undefined && (named[0] === index || named[1] === index));
             const faded = dimming && !keep.has(node.id) && !strong;
             return (
@@ -359,7 +393,7 @@ export function ModuleRing({ data, part, labels, reach, maxWeight, maxLoc, cycle
                 role="button"
                 tabIndex={0}
                 aria-pressed={isPinned}
-                aria-label={`${node.id}: used by ${node.fanIn} modules, uses ${node.fanOut}${node.cycle !== -1 ? ", part of a cycle" : ""}`}
+                aria-label={`${node.id}: used by ${node.fanIn} modules, uses ${node.fanOut}${node.cycle !== -1 ? ", part of a cycle" : ""}${shadeText?.[index] ? `, ${shadeText[index]}` : ""}`}
                 onPointerEnter={() => onHover(node.id)}
                 onPointerLeave={() => onHover(null)}
                 onFocus={() => onFocus(node.id)}
@@ -367,7 +401,7 @@ export function ModuleRing({ data, part, labels, reach, maxWeight, maxLoc, cycle
                 onClick={() => onSelect(node.id)}
                 onKeyDown={(event) => activate(event, () => onSelect(node.id))}
               >
-                <title>{node.id}</title>
+                <title>{shadeText?.[index] ? `${node.id}: ${shadeText[index]}` : node.id}</title>
                 {/* The dot and the whole name take the pointer, not only the glyphs. */}
                 <rect x={radius - 11} y={-9} width={reach + 9} height={18} fill="transparent" />
                 {marked.has(node.id) ? <circle cx={radius} r={size + 4.5} className="fill-primary/25" /> : null}
@@ -378,9 +412,12 @@ export function ModuleRing({ data, part, labels, reach, maxWeight, maxLoc, cycle
                   // The outline in the colour of the card lifts the dot off the chords that end in it.
                   className={cn(
                     "transition-[r] duration-150 group-focus-visible/module:stroke-primary",
-                    filled ? "fill-chart-1 stroke-card" : "fill-card stroke-border-strong",
+                    typeof level === "number" ? "stroke-chart-1" : filled ? "fill-chart-1 stroke-card" : "fill-card stroke-border-strong",
                   )}
-                  strokeWidth={1.5}
+                  // A shaded dot keeps a navy outline, so its lowest value still stands out from the card. One without a value is dashed.
+                  style={typeof level === "number" ? { fill: shadeFill(level) } : undefined}
+                  strokeWidth={typeof level === "number" ? 1 : 1.5}
+                  strokeDasharray={level === null ? "2.5 2" : undefined}
                 />
                 <text
                   x={radius + LABEL_GAP}
@@ -411,10 +448,10 @@ export function ModuleRing({ data, part, labels, reach, maxWeight, maxLoc, cycle
             <>
               <span className="font-mono text-xs font-semibold text-foreground">
                 {data.nodes[tipEdge[0]]?.id}
-                <span className="font-normal text-muted-foreground"> uses </span>
+                <span className="font-normal text-muted-foreground">{pairs ? " and " : " uses "}</span>
                 {data.nodes[tipEdge[1]]?.id}
               </span>
-              <span className="text-xs text-muted-foreground tabular-nums">{references(tipEdge[2])} · click for the lines</span>
+              <span className="text-xs text-muted-foreground tabular-nums">{pairs ? pairs.detail[chord] : `${references(tipEdge[2])} · click for the lines`}</span>
             </>
           ) : null}
         </div>

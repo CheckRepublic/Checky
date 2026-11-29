@@ -48,6 +48,10 @@ export interface MapInitial {
   min?: number;
   group?: string;
   q?: string;
+  /** What the modules are coloured by, from a module.facts note (lib/moduleFacts.ts). */
+  colour?: string;
+  /** "cochange": the chords show the modules that change together. */
+  chords?: string;
 }
 
 export interface EdgeSampleDetail {

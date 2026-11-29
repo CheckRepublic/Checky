@@ -21,6 +21,7 @@ import { indexedLines, MIN_INDEX_LINES } from "@/lib/indexed";
 import { fullDay } from "@/lib/today";
 import { pickBalance, toLedger } from "@/lib/verdict";
 
+import { AiMonthsPanel } from "./AiMonths";
 import { CHANGES, CohortBars, Cohorts, CohortTable, MarkerFacts, PULL_REQUESTS, type CohortGroup } from "./Cohorts";
 import { Headline } from "./Headline";
 import { plural } from "./numbers";
@@ -30,6 +31,7 @@ import { capsText, periodRows, PeriodsTable } from "./PeriodsTable";
 import { coverageLine, coverageText, reworkHeadline, ReviewTrend, ruleText } from "./Review";
 import { DriftPanel, HotspotsPanel } from "./Structure";
 import { NoVerdict } from "./Verdict";
+import { WorkMixPanel } from "./WorkMix";
 
 export const metadata: Metadata = { title: "Before and after the cutoff" };
 
@@ -216,6 +218,7 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
       <HotspotsPanel repo={repo} manifest={manifest} pair={pair} items={items} counts={counts} findings={hotspotFindings} labels={labels} />
 
       <SectionHead title="AI-generated risk" />
+      <AiMonthsPanel repo={repo} />
       <Panel
         title="With and without a visible AI marker"
         description="changes after the cutoff"
@@ -306,6 +309,8 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
           </Fold>
         </div>
       </Panel>
+
+      <WorkMixPanel repo={repo} cutoff={cutoff} />
 
       <Panel
         id="growth"

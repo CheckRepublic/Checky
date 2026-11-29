@@ -411,3 +411,50 @@ register(
         text_fields=("headline", "detail"), text_trees=("tiles",), reference_fields=("facts",),
     )
 )
+
+
+class WorkFacts(Payload):
+    """The work of the whole history per month, measured: what kind of work was merged, the merged changes with a
+    visible AI marker per tool, and the bug backlog. No model wrote any of it (work.facts, docs/adr/0337).
+
+    One note for the repository, in the repo frame, over every merged change on the board.
+    window_from, window_to: the ISO times of the first and of the newest merged change.
+    months: ["2023-01", ...] every UTC month from the first to the newest merged change, without gaps. The month
+    of a change is the month of its merged_at.
+    mix: {"by": "title_prefix" | "label" | null; "kinds": at most 7 names, the most frequent first, "other"
+    always last; "rows": one per month {"month", "changes": merged changes of the month, "bug_fixes": of them
+    the bug fixes, or null when bugs are not measured, "counts": {kind: number} for every kind, zeros included,
+    summing to "changes"}; "bug_rule": one plain sentence; "bugs_measured": bool; "rule": one plain sentence
+    that says how a kind was read}. A kind is read so: when at least half of the merged changes have a title that
+    starts with a prefix of words and a colon ("Development: ...", "`Programming exercises`: ..."), by is
+    "title_prefix" and a kind is such a prefix; else when at least half carry a label, by is "label" and the kind
+    of a change is the one of its labels that most changes carry; else by is null and kinds is ["other"]. The six
+    most frequent kinds are named, everything else is "other". A merged change is a bug fix when one of its
+    labels is "bugfix" or "bug" (any case), or when it names (issue_numbers) a github.issue note with the label
+    "bug". bugs_measured is false when no change carries such a label and the board has no issue note.
+    ai: null when the board has no change.ai_signal note, else {"tools": tool names, the most frequent first;
+    "first": the day of the first marked change; "rows": one per month {"month", "changes": merged changes of
+    the month with a visible AI marker, each change once, under the tool of its first marker, "of": merged
+    changes of the month, "by_tool": {tool: number}}}. A marker joins its change by change_ref ("pr:123" or
+    "commit:<sha12>" of one of its commits); a marker without a merged change is not counted.
+    bugs: null when the board has no github.issue note, else {"label": "bug", "total": issues with that label,
+    "open_now": of them open, "rows": one per month {"month", "opened", "closed", "open_end": open at the end of
+    the month, "median_days_to_close": median days from opened to closed over the bugs closed in that month, null
+    with fewer than 5}}.
+    No name, login, key or hash of a person is stored: only counts (docs/adr/0314).
+    """
+
+    window_from: str
+    window_to: str
+    months: list[str] = Field(default_factory=list)
+    mix: dict[str, Any] = Field(default_factory=dict)
+    ai: dict[str, Any] | None = None
+    bugs: dict[str, Any] | None = None
+
+
+register(
+    KindSpec(
+        "work.facts", (3,), "state", WorkFacts, 5,
+        "The merged work per month by kind, the changes with an AI marker per tool and the bug backlog, counted.",
+    )
+)

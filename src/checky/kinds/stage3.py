@@ -336,3 +336,41 @@ class RuleCheck(Payload):
 
 
 register(KindSpec("rule.check", (2,), "state", RuleCheck, 3, "The true number of violations of one rule at one snapshot."))
+
+
+class DriftCauseEntry(Payload):
+    change: str  # "pr:14808" or "commit:<sha12>", the change_id of the change note
+    lines: int  # how many of the item's lines this change touched last
+    pr: int | None = None
+    title: str = ""
+    merged_at: str = ""  # ISO, or "" when the change note has none
+
+
+class DriftCause(Payload):
+    """The changes behind the new imports of a key pair, measured with git blame (drift.cause, docs/adr/0339).
+    No model wrote any of it, and drift.item stays as it is.
+
+    One note per key pair, in the frame of that pair. method: one plain sentence on how it was measured.
+    asked: the drift items of the pair of the types new_usage and edge_targets that have at least one location
+    (import lines at the later snapshot, path and line); found: of them the ones with at least one change.
+    items: {"<id of the drift.item note>": at most 5 entries, the change with the most lines first, then the
+    newest merge, then the change id; each {"change": "pr:14808" or "commit:<sha12>", "pr": 14808 or null,
+    "title": the title of the change, "merged_at": ISO or "", "lines": how many of the item's lines this change
+    last touched}}. Only items with at least one change are keys.
+    A line counts for a change when git blame at to_commit, limited to the commits after from_commit
+    (from_commit..to_commit), names a commit that a change note lists in its commits, or the merge commit of
+    the pull request of a change. A line older than from_commit, a line whose commit no change names, a file
+    that is missing at to_commit and a line past its end have no cause.
+    No name, login or e-mail of a person: only the change id, its pull request number, title and merge time.
+    """
+
+    from_commit: str
+    to_commit: str
+    method: str
+    asked: int
+    found: int
+    items: dict[str, list[DriftCauseEntry]] = Field(default_factory=dict)
+
+
+register(KindSpec("drift.cause", (2,), "state", DriftCause, 3,
+                  "The changes that last touched the new import lines of a drift item, by git blame."))

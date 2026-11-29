@@ -109,6 +109,16 @@ out. The labels "one person" and "team" come from the CODEOWNERS file of the new
 are read to count and never written: the note holds shares, counts and booleans, as `team.harmony` does
 (`docs/adr/0314`), and with fewer than three people it holds no area chart.
 
+Four more thinkers without a model write facts for views that the export cannot count (`docs/adr/0340`).
+`module.facts` (snapshot frame, `docs/adr/0341`) writes per module the share of files with a test, the share
+of the top author, bug fixes and thin reviews in the 365 days before the snapshot, and the pairs of modules that
+change together. `work.facts` (repo frame, `docs/adr/0337`) writes the kinds of merged work per month, the
+changes with an AI marker per tool and the bug backlog per month. `flow.facts` (repo frame, `docs/adr/0338`)
+writes each reviewed pull request of the last twelve months as a point without identity and the time from merge
+to release per quarter. `drift.cause` (pair frame, `docs/adr/0339`) runs `git blame` on the import lines of
+new usages and changed edges and names the change that introduced them. All four hold counts, shares and change
+ids only, no name or login.
+
 `verdict.balance` is a pair thinker without a model too (`docs/adr/0272`). It answers "is the project better
 than before?" for one pair only: the key pair that spans the cutoff and ends at the newest snapshot. Every
 other pair gets a fingerprint of `False`. The note is a ledger of five rows, each "lower is better": rule
