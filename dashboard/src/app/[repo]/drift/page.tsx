@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { Panel } from "@/components/Panel";
 import { Segmented } from "@/components/Segmented";
 import { DiffGraph } from "@/components/views/DiffGraph";
+import { apiTrend } from "@/lib/apiModules";
 import { getManifest, getNoteIndex, getNotes } from "@/lib/board";
 import { API_TYPES, changepoints, codeLines, driftVerdicts, listAllPairs, listPairs, repoTrend, shownCount, type PairInfo, type Verdict } from "@/lib/drift";
 import { formatInt } from "@/lib/format";
@@ -108,7 +109,8 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
     surfaces.find((note) => note.frame === frame) ?? surfaces.find((note) => str(note.payload.commit) === commit && commit !== "");
   const surfaceBefore = surfaceAt(pair.fromCommit, pair.from?.frame);
   const surfaceAfter = surfaceAt(pair.toCommit, pair.to?.frame);
-  const hasApi = apiItems.length > 0 || apiTotal > 0 || Boolean(surfaceBefore || surfaceAfter || unresolved);
+  const endpointTrend = apiTrend(surfaces, snapshots);
+  const hasApi = apiItems.length > 0 || apiTotal > 0 || Boolean(surfaceBefore || surfaceAfter || unresolved) || endpointTrend.points.length > 1;
 
   const differences = counted(total, exact ? "difference" : "exported difference", exact ? "differences" : "exported differences");
   const directions = `${formatInt(worse)} made things worse, ${formatInt(better)} made things better.`;
@@ -154,7 +156,7 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
             value: "api-surface",
             label: "API surface",
             count: apiTotal > 0 ? formatInt(apiTotal) : undefined,
-            content: <ApiSurface state={state} pair={pair} github={github} items={apiItems} total={apiTotal} exact={exact} unresolved={unresolved} surfaceBefore={surfaceBefore} surfaceAfter={surfaceAfter} />,
+            content: <ApiSurface state={state} pair={pair} github={github} items={apiItems} total={apiTotal} exact={exact} unresolved={unresolved} surfaceBefore={surfaceBefore} surfaceAfter={surfaceAfter} trend={endpointTrend} />,
           },
         ]
       : []),
