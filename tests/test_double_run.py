@@ -26,8 +26,9 @@ def test_two_full_runs_give_the_same_findings_and_note_ids(shop_config, tmp_path
     kinds = sorted({kind for t in thinkers.values() if t.type in DETERMINISTIC for kind in t.produces})
     stage2 = {"history.churn", "history.cochange", "history.ownership", "metric.value", "finding.candidate",
               "code.span", "finding.ranked", "briefing"}
-    # rules measure the facts of the briefing of the day and the balance, so their note ids are equal too
-    stage5 = {"news.facts", "verdict.balance"}
+    # rules measure the facts of the briefing of the day, the chart data and the balance, so their note ids are
+    # equal too
+    stage5 = {"news.facts", "insights.facts", "verdict.balance"}
     assert stage2 | stage5 <= set(kinds)
     for kind in kinds:
         ids = [n.id for n in first.notes(kind) if thinkers[n.thinker].type in DETERMINISTIC]

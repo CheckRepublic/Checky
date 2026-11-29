@@ -23,7 +23,7 @@ THINKERS = (
     "detector.structure", "detector.untested", "drift.changepoint", "drift.diff", "evidence.spans", "feed.ci",
     "feed.config", "feed.discussion", "feed.docs", "feed.git", "feed.github", "feed.pull_review", "feed.reviews",
     "feed.scan",
-    "history.churn", "import.scan", "judge.finding", "link.change", "metric.change", "metric.structure",
+    "history.churn", "import.scan", "insights.facts", "judge.finding", "link.change", "metric.change", "metric.structure",
     "news.facts", "parse.treesitter", "rank.score", "relate.adr", "resolve.imports", "review.depth",
     "signal.ai_marker", "team.harmony", "test.map", "tone.comment", "topic.cluster", "triage.change",
     "triage.finding", "verdict.balance",
@@ -37,7 +37,7 @@ KINDS = (
     "drift.changepoint", "drift.item", "drift.verdict", "finding.candidate", "finding.ranked", "finding.triage",
     "git.commit", "github.comment", "github.discussion", "github.issue", "github.pull_request", "github.review",
     "history.churn", "history.cochange",
-    "history.ownership", "judgment", "metric.value", "module.map", "news.facts", "persona", "question",
+    "history.ownership", "insights.facts", "judgment", "metric.value", "module.map", "news.facts", "persona", "question",
     "repo.snapshot", "rule", "rule.check", "scan.finding", "team.harmony", "topic", "verdict.balance",
 )
 RELATIONS_BETWEEN_DECISIONS = ("supersedes", "patches", "relates_to")
@@ -66,7 +66,7 @@ def full(shop, tmp_path_factory):
 def test_the_catalogue_is_complete_and_has_no_cycle():
     found = discover()
     order = check_catalog(found, strict=True)  # strict: every kind a thinker needs has a writer
-    assert tuple(sorted(t.id for t in order)) == THINKERS and len(THINKERS) == 46
+    assert tuple(sorted(t.id for t in order)) == THINKERS and len(THINKERS) == 47
     assert tuple(sorted({kind for t in found for kind in t.produces})) == KINDS
     # question is the one kind a command writes too (checky ask). Every registered kind has a writer
     assert set(KINDS) == set(kinds.all_kinds())
