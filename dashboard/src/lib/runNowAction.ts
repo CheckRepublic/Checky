@@ -1,7 +1,7 @@
 "use server";
 
 import { getManifest, listRepos } from "@/lib/board";
-import { BACKUP_ID, roundRunning, startRound, type BoardCommand } from "@/lib/runNow";
+import { BACKUP_ID, roundRunning, runningElsewhere, startRound, type BoardCommand } from "@/lib/runNow";
 import { canReview, currentViewer } from "@/lib/viewer";
 
 export interface RunNowState {
@@ -45,6 +45,8 @@ async function start(repo: string, command: BoardCommand): Promise<RunNowState> 
   if (!canReview(viewer.role)) return { error: "This login can watch a round, but it cannot start one.", started: false };
   if (!(await listRepos()).some((entry) => entry.name === repo)) return { error: "This repository is not in the export.", started: false };
   if (roundRunning(repo)) return command.name === "round" ? { error: null, started: true } : { error: "A round of this repository is under way. Wait until it has ended.", started: false };
+  const elsewhere = runningElsewhere(repo);
+  if (elsewhere) return { error: `Another command (${elsewhere}) works on this repository on the server right now. Wait until it has ended.`, started: false };
   const problem = startRound(repo, command);
   return { error: problem, started: problem === null };
 }

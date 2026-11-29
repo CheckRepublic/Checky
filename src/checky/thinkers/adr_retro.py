@@ -49,6 +49,7 @@ from __future__ import annotations
 import json
 import os
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
 from typing import Any
@@ -494,9 +495,12 @@ class AdrRetro(Thinker):
                 # `checky review` applies a verdict: it must not pay for occasions the verdict has nothing to
                 # do with. The run is partial, so the next `checky run` asks them.
                 raise BudgetExceeded("this run asks no new occasion (adr_ask is off)")
-            for done, occasion in enumerate(occasions):
+            # the occasions are asked at the same time, and their drafts written in the order of the occasions:
+            # which change leads which draft depends on that order
+            asks = [partial(self._question, ctx, occasion, signals) for occasion in occasions]
+            for done, (occasion, answered) in enumerate(zip(occasions, ctx.models.together(asks), strict=True)):
                 ctx.progress(done, len(occasions))
-                marker = self._ask_occasion(ctx, occasion, signals, me, written, counts)
+                marker = self._ask_occasion(ctx, occasion, signals, me, written, counts, answered)
                 if marker is not None:
                     markers.append(marker)
         finally:  # also when the budget ended the run: the page says how far the record is
@@ -505,23 +509,30 @@ class AdrRetro(Thinker):
                 f"{counts['kept']} kept from an earlier run, {frozen} confirmed by a human, "
                 f"{counts['refused']} answers refused before the gate")
 
-    def _ask_occasion(self, ctx: RunContext, occasion: Occasion, signals: Signals, me: str, written: set[str],
-                      counts: dict[str, int]) -> Note | None:
-        """Ask one occasion and emit its drafts, then its marker. Returns the marker, or None when the model
-        gave no usable answer: such an occasion is asked again by the next run."""
+    def _question(self, ctx: RunContext, occasion: Occasion, signals: Signals) -> tuple[Any, str | None]:
+        """Ask one occasion, with one more request when the answer has a problem. Reads nothing from the
+        board, so the occasions can be asked at the same time."""
         pack = occasion.pack
-        key = input_key(ctx, pack)
         measured = {c.id: signals.of(c) for c in occasion.changes}
         with_text = {n.payload.get("number") for n in pack if n.kind == "github.pull_request"}
         user = json.dumps({"occasion": occasion.sort, "pack": [sent(n, with_text) for n in pack],
                            "pull_requests": pull_requests(pack), "issues": issues(pack), "signals": measured},
                           ensure_ascii=False)
         ask = partial(self._ask, ctx, user, answer_schema(occasion), partial(_fake, occasion))
+        return ask_checked(ask, partial(answer_problem, pack), RETRY_ADVICE)
+
+    def _ask_occasion(self, ctx: RunContext, occasion: Occasion, signals: Signals, me: str, written: set[str],
+                      counts: dict[str, int], answered: Callable[[], tuple[Any, str | None]]) -> Note | None:
+        """Emit the drafts of one occasion from its answer, then its marker. Returns the marker, or None when
+        the model gave no usable answer: such an occasion is asked again by the next run."""
+        pack = occasion.pack
+        key = input_key(ctx, pack)
+        measured = {c.id: signals.of(c) for c in occasion.changes}
         what = (f"the step from {occasion.frame.label_from} to {occasion.frame.label_to}" if occasion.frame else
                 f"{len(occasion.changes)} change{'' if len(occasion.changes) == 1 else 's'} of "
                 f"{quarter(merged(occasion.changes[0]))}")
         try:
-            result, _problem = ask_checked(ask, partial(answer_problem, pack), RETRY_ADVICE)
+            result, _problem = answered()
         except ModelRefused as err:  # one unusable answer must not cost the others
             ctx.reject("answer", str(err), "adr", f"Decisions about {what}.")
             counts["refused"] += 1

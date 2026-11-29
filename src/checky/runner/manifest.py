@@ -9,12 +9,13 @@ from __future__ import annotations
 import inspect
 import os
 import sys
+import threading
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from functools import cache
-from typing import Any, ClassVar
+from typing import Any, ClassVar, TypeVar
 
 from checky.board.caps import finding_caps
 from checky.board.gate import WriteGate
@@ -209,16 +210,27 @@ class LazyInputs(Mapping[str, list[Note]]):
 
 
 JEV_PARALLEL = 8  # requests to the decision model that are open at the same time, unless CHECKY_JEV_PARALLEL says so
+CLAUDE_PARALLEL = 8  # requests to Claude of one run that are open at the same time, unless CHECKY_CLAUDE_PARALLEL says so
+T = TypeVar("T")
+
+
+def _parallel(name: str, default: int) -> int:
+    value = os.environ.get(name, "").strip()
+    if not value:
+        return default
+    if not value.isdigit() or int(value) < 1:
+        raise ValueError(f"{name} must be a whole number of 1 or more, not {value!r}")
+    return int(value)
 
 
 def jev_parallel() -> int:
     """How many requests to the decision model may be open at once. 1 sends them one after the other."""
-    value = os.environ.get("CHECKY_JEV_PARALLEL", "").strip()
-    if not value:
-        return JEV_PARALLEL
-    if not value.isdigit() or int(value) < 1:
-        raise ValueError(f"CHECKY_JEV_PARALLEL must be a whole number of 1 or more, not {value!r}")
-    return int(value)
+    return _parallel("CHECKY_JEV_PARALLEL", JEV_PARALLEL)
+
+
+def claude_parallel() -> int:
+    """How many requests to Claude of one run may be open at once. 1 sends them one after the other."""
+    return _parallel("CHECKY_CLAUDE_PARALLEL", CLAUDE_PARALLEL)
 
 
 class BoundModels:
@@ -238,6 +250,7 @@ class BoundModels:
         self._answers = Answers.from_env() if gateway.mode == "live" else None
         self._asked: list[str] = []  # the keys of the answers this run used
         self._ahead: dict[str, tuple[ModelResult | ModelError, float]] = {}  # answers of jev_ahead, by request
+        self._counting = threading.Lock()  # the requests of ``together`` count into the same run
 
     def _account(self, call: Callable[[], ModelResult], kind: str = "llm", seconds: float | None = None) -> ModelResult:
         started = time.monotonic()
@@ -245,12 +258,17 @@ class BoundModels:
             result = call()
         except ModelError as err:
             if err.result is not None:  # no answer came back, but an attempt was paid for
-                self._ctx.add_usage(err.result)
+                with self._counting:
+                    self._ctx.add_usage(err.result)
             raise
-        self._ctx.add_usage(result)
-        if self._ctx.on_call is not None:  # a reader who waits sees every answer come in
-            self._ctx.on_call(kind, result, time.monotonic() - started if seconds is None else seconds)
+        self._came_in(kind, result, time.monotonic() - started if seconds is None else seconds)
         return result
+
+    def _came_in(self, kind: str, result: ModelResult, seconds: float) -> None:
+        with self._counting:
+            self._ctx.add_usage(result)
+            if self._ctx.on_call is not None:  # a reader who waits sees every answer come in
+                self._ctx.on_call(kind, result, seconds)
 
     def _check_budget(self) -> None:
         budget = self._ctx.thinker.token_budget(self._ctx)
@@ -265,9 +283,7 @@ class BoundModels:
             key = self._answers.key({"identity": self.identity, **request})
             self._asked.append(key)
             if (kept := self._answers.get(key)) is not None:
-                self._ctx.add_usage(kept)
-                if self._ctx.on_call is not None:  # a kept answer comes in too, at once
-                    self._ctx.on_call(kind, kept, 0.0)
+                self._came_in(kind, kept, 0.0)  # a kept answer comes in too, at once
                 return kept
         self._check_budget()
         result = self._account(call, kind)
@@ -309,6 +325,23 @@ class BoundModels:
             lambda: self._gateway.jev(purpose=self._ctx.thinker.id, state=state, questions=questions, fake=fake),
             "decision_model",
         )
+
+    def together(self, asks: list[Callable[[], T]]) -> Iterator[Callable[[], T]]:
+        """Send the requests of a run at the same time, up to ``claude_parallel()`` at once, and give their
+        outcomes back in the order of ``asks``: each one returns what its ask returned, or raises what it
+        raised. The thinker reads them one after the other and writes to the board as before; only the
+        waiting for the models overlaps (docs/adr/0336). An ask may call the models, never the board.
+        Without live models the asks run one after the other, when their outcome is read."""
+        workers = min(claude_parallel(), len(asks))
+        if self.mode != "live" or workers < 2:
+            yield from asks
+            return
+        pool = ThreadPoolExecutor(max_workers=workers)
+        try:
+            for future in [pool.submit(ask) for ask in asks]:
+                yield future.result
+        finally:  # a run that stops early starts no request that is still waiting
+            pool.shutdown(wait=True, cancel_futures=True)
 
     def jev_ahead(self, requests: list[tuple[Any, dict[str, dict[str, Any]]]]) -> None:
         """Send the (state, questions) requests of a run to the decision model at the same time, up to

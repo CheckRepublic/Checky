@@ -222,12 +222,17 @@ class JudgeFinding(Thinker):
                 kept += 1
             else:
                 missing.append((ranked, candidate, used_spans, entries, pack, key))
-        for done, (ranked, candidate, used_spans, entries, pack, key) in enumerate(missing):
-            ctx.progress(done, len(missing))
+        asks = []
+        for _ranked, candidate, used_spans, entries, pack, _key in missing:
             user = json.dumps({"finding": candidate.id, "pack": entries}, ensure_ascii=False)
             ask = partial(self._ask, ctx, user, answer_schema(candidate, pack), partial(_fake, candidate, used_spans))
+            asks.append(partial(ask_checked, ask, partial(answer_problem, candidate, pack), RETRY_ADVICE))
+        # the findings are asked at the same time, and their judgments written in the order of the ranking
+        for done, ((ranked, candidate, used_spans, _entries, pack, key), answered) in enumerate(
+                zip(missing, ctx.models.together(asks), strict=True)):
+            ctx.progress(done, len(missing))
             try:
-                result, problem = ask_checked(ask, partial(answer_problem, candidate, pack), RETRY_ADVICE)
+                result, problem = answered()
             except ModelRefused as err:  # one unusable answer must not cost the others
                 ctx.reject("answer", str(err), "judgment", ranked.summary)
                 refused += 1

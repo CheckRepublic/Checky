@@ -1,7 +1,7 @@
 """module.facts: measured facts per module at a key snapshot, for the colours of the module map.
 
 One note per key snapshot that has a dependency graph, in the frame of that snapshot. No model takes part. The
-payload is the docstring of ``ModuleFacts`` in ``checky.kinds.stage2``. See docs/adr/0336.
+payload is the docstring of ``ModuleFacts`` in ``checky.kinds.stage2``. See docs/adr/0341.
 
 - The modules, their production files, their lines of code and the module edges come from the dependency graph
   of the snapshot. Tested files come from the attachment of ``code.test_map`` (a direct import or HTTP call),
@@ -60,7 +60,7 @@ class ModuleFacts(Thinker):
     # change in scope "history": a lone commit authored after the snapshot is no input of an older snapshot. It
     # merged after window_to and is no ancestor of the snapshot, so it cannot count in the window. A change from a
     # pull request has no commit subject and stays an input; its new merge reruns an older snapshot, which then
-    # writes the same note (docs/adr/0336).
+    # writes the same note (docs/adr/0341).
     consumes = needs("code.dependency_graph") + optional(
         "code.test_map", "history.ownership", "change.review", "github.issue") + (
         Consumes("change", optional=True, scope="history"),)

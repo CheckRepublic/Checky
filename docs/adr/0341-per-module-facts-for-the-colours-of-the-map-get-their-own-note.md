@@ -1,4 +1,4 @@
-# 0336. Per-module facts for the colours of the map get their own note
+# 0341. Per-module facts for the colours of the map get their own note
 
 ## Status
 

@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Builds on 0326, 0336, 0337, 0338 and 0339.
+Accepted. Builds on 0326, 0337, 0338, 0339 and 0341.
 
 ## Date
 
@@ -31,7 +31,7 @@ pull request, the time from merge to release, and the change that introduced a n
   - Before/after: what the merged changes were, AI markers per month.
   - Team: every pull request as a dot, from merge to release.
 - What needs data that never left the board comes from four new deterministic thinkers, each with a note of
-  its own, after the pattern of 0326: `module.facts` (0336), `work.facts` (0337), `flow.facts` (0338) and
+  its own, after the pattern of 0326: `module.facts` (0341), `work.facts` (0337), `flow.facts` (0338) and
   `drift.cause` (0339). No existing note changes, so no model is asked again.
 - Each view reads its note or notes itself and draws nothing when they are missing, so an older export shows
   the page as before.

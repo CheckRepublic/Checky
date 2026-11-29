@@ -110,7 +110,7 @@ are read to count and never written: the note holds shares, counts and booleans,
 (`docs/adr/0314`), and with fewer than three people it holds no area chart.
 
 Four more thinkers without a model write facts for views that the export cannot count (`docs/adr/0340`).
-`module.facts` (snapshot frame, `docs/adr/0336`) writes per module the share of files with a test, the share
+`module.facts` (snapshot frame, `docs/adr/0341`) writes per module the share of files with a test, the share
 of the top author, bug fixes and thin reviews in the 365 days before the snapshot, and the pairs of modules that
 change together. `work.facts` (repo frame, `docs/adr/0337`) writes the kinds of merged work per month, the
 changes with an AI marker per tool and the bug backlog per month. `flow.facts` (repo frame, `docs/adr/0338`)

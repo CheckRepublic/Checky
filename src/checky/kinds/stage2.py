@@ -261,7 +261,7 @@ register(KindSpec("briefing", (4,), "state", Briefing, 2, "The start view of one
 
 
 class ModuleFacts(Payload):
-    """Measured facts per module at one key snapshot, for the colours of the module map (docs/adr/0336).
+    """Measured facts per module at one key snapshot, for the colours of the module map (docs/adr/0341).
 
     Deterministic, no model. One note per key snapshot that has a dependency graph, in the frame of that snapshot.
     commit: the snapshot. window_from, window_to: the twelve months (365 days) before the date of the snapshot. A

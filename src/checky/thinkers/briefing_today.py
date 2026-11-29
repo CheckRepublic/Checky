@@ -42,6 +42,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from dataclasses import replace
 from functools import partial
 from typing import Any
@@ -541,25 +542,38 @@ class BriefingToday(Thinker):
             else:
                 missing.append((persona, candidates, pack, sent, key))
         written = refused = 0
-        for persona, candidates, pack, sent, key in missing:
-            note = self._write(ctx, facts, persona, candidates, pack, sent, key)
+        # the roles are asked at the same time, and their briefings written in the order of the roles
+        asks = [partial(self._question, ctx, facts, persona, candidates, pack, sent)
+                for persona, candidates, pack, sent, _key in missing]
+        for (persona, candidates, pack, sent, key), answered in zip(missing, ctx.models.together(asks), strict=True):
+            note = self._write(ctx, facts, persona, candidates, pack, sent, key, answered)
             written += note is not None
             refused += note is None
         ctx.log(f"{written} briefings written, {kept} kept from an earlier run, {refused} refused")
 
+    def _question(self, ctx: RunContext, facts: Note, persona: Note, candidates: list[dict[str, Any]],
+                  pack: list[Note], sent: dict[str, Any]) -> tuple[Any, str | None]:
+        """Ask for the briefing of one role, with one more request when the answer has a problem. Reads
+        nothing from the board, so the roles can be asked at the same time."""
+        types = candidate_types(candidates)
+        schema, read, leads = answer_schema(types, pack), as_sent(pack), leading(candidates)
+        labels = snapshot_labels(ctx, facts)
+        system = SYSTEM.format(title=persona.payload["title"], questions=persona.payload["implicit_question"],
+                               profile=profile_text(persona.payload))
+        ask = partial(self._ask, ctx, system, json.dumps(sent, ensure_ascii=False), schema, partial(_fake, sent))
+        return ask_checked(ask, partial(answer_problem, read, schema, labels, leads), RETRY_ADVICE)
+
     def _write(self, ctx: RunContext, facts: Note, persona: Note, candidates: list[dict[str, Any]],
-               pack: list[Note], sent: dict[str, Any], key: str) -> Note | None:
-        """Ask for the briefing of one role, check it and emit it. None when it was refused."""
+               pack: list[Note], sent: dict[str, Any], key: str,
+               answered: Callable[[], tuple[Any, str | None]]) -> Note | None:
+        """Check the answer of one role and emit its briefing. None when it was refused."""
         role, title, compare = persona.payload["persona_id"], persona.payload["title"], facts.payload["compare"]
         what = f"Briefing of the day for {title} against {compare}"
         types = candidate_types(candidates)
         schema, read, leads = answer_schema(types, pack), as_sent(pack), leading(candidates)
         labels = snapshot_labels(ctx, facts)
-        system = SYSTEM.format(title=title, questions=persona.payload["implicit_question"],
-                               profile=profile_text(persona.payload))
-        ask = partial(self._ask, ctx, system, json.dumps(sent, ensure_ascii=False), schema, partial(_fake, sent))
         try:
-            result, problem = ask_checked(ask, partial(answer_problem, read, schema, labels, leads), RETRY_ADVICE)
+            result, problem = answered()
         except ModelRefused as err:  # one unusable answer must not cost the other role
             ctx.reject("answer", str(err), "briefing.today", what)
             return None
