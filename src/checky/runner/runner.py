@@ -8,6 +8,7 @@ in ``runs`` which input set a thinker has already processed.
 from __future__ import annotations
 
 import importlib
+import math
 import pkgutil
 import time
 import traceback
@@ -39,6 +40,9 @@ class CatalogError(ValueError):
 EXTERNAL_SOURCES = {"ask.cli": ("question of a user", ("question",))}
 EXTERNAL_WRITERS = set(EXTERNAL_SOURCES)
 ROUNDS_KEPT = 200  # rounds the board remembers, for the cost of each one
+# checky watch tries a run that a stop or an error ended again after this time, not in every round of 60 s.
+# A run that only misses refused answers waits for new input (docs/adr/0297).
+RETRY_SECONDS = 600
 
 
 def discover() -> list[Thinker]:
@@ -217,10 +221,15 @@ class Runner:
     def __init__(self, repo: RepoConfig, board: Board, *, gateway: ModelGateway | None = None,
                  thinkers: list[Thinker] | None = None, max_stage: int = 5, only: set[str] | None = None,
                  log: Callable[[str], None] = print, use_recorded_frames: bool = False,
-                 settings: dict[str, Any] | None = None, source: str = "run", status: StatusFile | None = None):
+                 settings: dict[str, Any] | None = None, source: str = "run", status: StatusFile | None = None,
+                 retry_after: dict[str, float] | None = None):
         # source: the command that started this round (run, watch, ask, review). status: where a reader
         # follows the round while it runs, None for no such file.
         self.source, self.status = source, status
+        # run id -> the time.monotonic() value before which an unfinished run is not tried again. None: every
+        # invocation tries it once, as checky run does.
+        self.retry_after = retry_after
+        self.held_back: set[str] = set()  # thinkers with a run that waits for its retry time in this round
         self._where: dict[str, int] = {}  # which step of the round is under way
         self.repo, self.board, self.log = repo, board, log
         self.git = GitRepo(repo.repo_path(), check=not use_recorded_frames)
@@ -237,7 +246,7 @@ class Runner:
                        if use_recorded_frames else resolve_frames(repo, self.git))
         self.settings: dict[str, Any] = {"ranking": load_ranking(repo), **(settings or {})}
         self.report: list[dict[str, Any]] = []
-        self.changed = False  # a run was executed, selected again or retired: the export is out of date
+        self.changed = False  # a shown run was executed, selected again or retired: the export is out of date
         self.settled = True  # False: the rounds ran out while thinkers still had new input
 
     def run(self) -> list[dict[str, Any]]:
@@ -284,7 +293,6 @@ class Runner:
                 executed += self._maybe_run(thinker, frame, attempted)
             if executed == 0:
                 break
-            self.changed = True
         else:
             # the last round still ran something: later thinkers may not have seen that output yet
             self.settled = False
@@ -297,10 +305,10 @@ class Runner:
 
     def _follow_reviews(self) -> None:
         """Remember that this run took every verdict on the board into account: all thinkers behind the
-        reviews were part of it and none of them stopped early. ``checky review`` shows a verdict at once
-        and leaves the rest to such a run (docs/adr/0270)."""
+        reviews were part of it and none of them stopped early or waited for their retry time. ``checky review``
+        shows a verdict at once and leaves the rest to such a run (docs/adr/0270, 0297)."""
         behind = affected(self.order)
-        if not behind or not behind <= {t.id for t in self.active}:
+        if not behind or not behind <= {t.id for t in self.active} or behind & self.held_back:
             return
         if any(line["thinker"] in behind and line["status"] not in ("done", "retired") for line in self.report):
             return
@@ -351,6 +359,7 @@ class Runner:
                                   "input_hash": input_hash, "input_count": 0, "started_at": started})
             self.board.finish_run(run_id, status="done", finished_at=started, error="a required input is gone")
         self.log(f"{thinker.id:22} {frame.label:14} retired: a required input is gone")
+        self.changed = True
         return 1
 
     def _maybe_run(self, thinker: Thinker, frame: Frame, attempted: set[str]) -> int:
@@ -380,7 +389,11 @@ class Runner:
             if current and current["id"] != run_id:
                 self.board.select_run(run_id)
                 self.log(f"{thinker.id:22} {frame.label:14} reused an earlier run for the same input")
+                self.changed = True
                 return 1
+            return 0
+        if self.retry_after is not None and time.monotonic() < self.retry_after.get(run_id, 0.0):
+            self.held_back.add(thinker.id)  # it has not followed its input: a verdict behind it still waits
             return 0
         started, t0 = now_iso(), time.monotonic()
         self.board.start_run({"id": run_id, "thinker": thinker.id, "version": thinker.version, "type": thinker.type,
@@ -433,8 +446,18 @@ class Runner:
             model=",".join(sorted(ctx.models_used)) or None,
             output_ids=sorted({n.id for n in accepted} | (set(ctx.kept) if shown else set())),
             rejected=[r.to_json() for r in rejected], error=error)
+        if shown:
+            # a skipped or failed run changes nothing a view shows: the earlier output stays current
+            self.changed = True
         if shown and "finding.candidate" in thinker.produces:
             self._record_cap(run_id)
+        if self.retry_after is not None:
+            if status == "done":
+                self.retry_after.pop(run_id, None)
+            elif status == "partial" and error is None:
+                self.retry_after[run_id] = math.inf  # only refused answers: ask again when the input changes
+            else:
+                self.retry_after[run_id] = time.monotonic() + RETRY_SECONDS
         line = {"thinker": thinker.id, "frame": frame.label, "status": status, "notes": len(accepted) + len(ctx.kept),
                 "rejected": len(rejected), "seconds": round(time.monotonic() - t0, 2),
                 "input_tokens": ctx.input_tokens, "output_tokens": ctx.output_tokens,
