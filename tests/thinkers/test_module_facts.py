@@ -15,7 +15,8 @@ from tests.thinkers.test_test_map import run
 
 NAMES = ("alpha", "beta", "gamma", *(f"m{i}" for i in range(1, 8)))  # ten modules: m1..m7 have no files
 FILES = {"a1": "alpha", "a2": "alpha", "a3": "alpha", "a4": "alpha", "b1": "beta", "b2": "beta", "g1": "gamma",
-         "README.md": None}
+         "README.md": None, "at1": "alpha"}
+TEST_FILES = {"at1"}  # a test file the graph places in alpha: no production file, so no count of alpha
 LOC = {"alpha": 2000, "beta": 500}  # gamma and the others: 0 lines
 
 
@@ -38,7 +39,8 @@ class Snapshot(Thinker):
             {"commit": ctx.frame.commit, "module_edges": [{"src": "alpha", "dst": "beta", "weight": 1}],
              "modules": [{"name": n, "group": "server", "files": 0, "loc": LOC.get(n, 0)} for n in NAMES]},
             attachment={"files": paths, "modules": list(NAMES), "edges": [],
-                        "file_module": [NAMES.index(FILES[p]) if FILES[p] else -1 for p in paths]}), sources=seed)
+                        "file_module": [NAMES.index(FILES[p]) if FILES[p] else -1 for p in paths],
+                        "file_test": [int(p in TEST_FILES) for p in paths]}), sources=seed)
         if self.tests:  # a2 has an empty list: no reference
             ctx.emit(ctx.note("code.test_map", "Tests at head.", repo,
                               {"tests": 2, "referenced_files": 2, "unreferenced_files": 5},

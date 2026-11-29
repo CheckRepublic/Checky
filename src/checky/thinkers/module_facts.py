@@ -52,7 +52,7 @@ def _share(part: int | None, whole: int) -> float | None:
 
 class ModuleFacts(Thinker):
     id = "module.facts"
-    version = "1.0.0"
+    version = "1.1.0"
     type = "deterministic"
     level = 2
     stage = 3
@@ -158,12 +158,16 @@ class _Facts:
         ctx.emit(ctx.note("module.facts", summary, [subject("repo", ctx.repo.name)], payload), sources=sources)
 
     def _files(self) -> dict[str, set[str]]:
-        """module -> its production files, from the attachment of the graph; empty without one."""
+        """module -> its production files, from the attachment of the graph; empty without one. The graph places
+        test files in modules too; ``file_test`` marks them, and they are left out, as in the ``files`` count of
+        a module node."""
         attachment = self.ctx.attachment(self.graph) or {}
         names = attachment.get("modules") or []
+        paths = attachment.get("files") or []
+        test_flags = attachment.get("file_test") or [0] * len(paths)
         files: dict[str, set[str]] = {}
-        for path, index in zip(attachment.get("files") or [], attachment.get("file_module") or [], strict=False):
-            if index >= 0 and names[index] in self.known:
+        for path, index, is_test in zip(paths, attachment.get("file_module") or [], test_flags, strict=False):
+            if index >= 0 and not is_test and names[index] in self.known:
                 files.setdefault(names[index], set()).add(path)
         if attachment.get("files") is not None:
             for name in self.names:
