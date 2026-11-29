@@ -7,6 +7,7 @@ import { AppLink } from "@/components/AppLink";
 import { LegendDivider, LegendItem, LegendRow } from "@/components/flow/Legend";
 import { NoteLink } from "@/components/NoteLink";
 import { segmentItemClass, segmentTrackClass } from "@/components/Segmented";
+import { subTitle } from "@/components/type";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -108,9 +109,9 @@ function NeighbourList({ title, rows, bar, strongest, onPick, onPoint }: Neighbo
   const shown = all ? rows : rows.slice(0, NEIGHBOURS_SHOWN);
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <h4 className="flex items-baseline gap-1.5 text-xs font-semibold text-foreground">
+      <h4 className={cn(subTitle, "flex items-baseline gap-1.5")}>
         {title}
-        <span className="font-mono font-normal text-muted-foreground tabular-nums">{rows.length}</span>
+        <span className="font-mono text-xs font-normal text-muted-foreground tabular-nums">{rows.length}</span>
       </h4>
       {rows.length === 0 ? (
         <p className="text-xs text-faint">none</p>
@@ -141,9 +142,9 @@ function NeighbourList({ title, rows, bar, strongest, onPick, onPoint }: Neighbo
         </ul>
       )}
       {rows.length > NEIGHBOURS_SHOWN ? (
-        <button type="button" className="cursor-pointer self-start px-1.5 text-xs text-primary hover:underline" onClick={() => setAll((value) => !value)}>
+        <Button type="button" variant="link" size="sm" className="ml-1.5 self-start text-xs font-normal" onClick={() => setAll((value) => !value)}>
           {all ? "Show fewer" : `Show all ${rows.length}`}
-        </button>
+        </Button>
       ) : null}
     </div>
   );

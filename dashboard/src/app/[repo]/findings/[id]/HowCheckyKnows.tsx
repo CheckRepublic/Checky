@@ -7,6 +7,7 @@ import { ModelTag } from "@/components/ModelText";
 import { NoteLink } from "@/components/NoteLink";
 import { PayloadView } from "@/components/PayloadView";
 import { TraceChain } from "@/components/TraceChain";
+import { subTitle } from "@/components/type";
 import { formatMeasure, isStructured } from "@/components/views/Measures";
 import type { RelationIndex } from "@/lib/board";
 import { capitalize, detectorNoun } from "@/lib/detectors";
@@ -305,7 +306,7 @@ export function HowCheckyKnows({ repo, finding, anchor, sources, dependents, typ
 
         {quietMeasures.length > 0 ? (
           <div className="flex flex-col gap-2">
-            <h3 className="text-sm font-semibold text-foreground">More measured values</h3>
+            <h3 className={subTitle}>More measured values</h3>
             <dl className="m-0 grid grid-cols-[minmax(0,max-content)_minmax(0,1fr)] gap-x-5 gap-y-1 text-[13px]">
               {quietMeasures.map(([key, value]) => (
                 <Id key={key} label={key}>
@@ -318,13 +319,13 @@ export function HowCheckyKnows({ repo, finding, anchor, sources, dependents, typ
 
         {Object.keys(details).length > 0 ? (
           <div className="flex flex-col gap-2">
-            <h3 className="text-sm font-semibold text-foreground">Other detector values</h3>
+            <h3 className={subTitle}>Other detector values</h3>
             <PayloadView repo={repo} value={details} notes={index} />
           </div>
         ) : null}
 
         <div className="flex flex-col gap-2">
-          <h3 className="text-sm font-semibold text-foreground">Metric notes behind it</h3>
+          <h3 className={subTitle}>Metric notes behind it</h3>
           {metrics.length > 0 ? (
             <DataTable columns={metricColumns} rows={metrics} rowKey={(row) => row.id} />
           ) : (
@@ -335,7 +336,7 @@ export function HowCheckyKnows({ repo, finding, anchor, sources, dependents, typ
         </div>
 
         <div className="flex flex-col gap-2">
-          <h3 className="text-sm font-semibold text-foreground">Full trace</h3>
+          <h3 className={subTitle}>Full trace</h3>
           <p className="text-xs text-muted-foreground">
             How the finding was built: derived_from and evidence relations, level by level down to the observations on E0, and what was built on it.
           </p>

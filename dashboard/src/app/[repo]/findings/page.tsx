@@ -6,6 +6,7 @@ import { AppLink } from "@/components/AppLink";
 import { EmptyState } from "@/components/EmptyState";
 import { HashTabs, type HashTab } from "@/components/HashTabs";
 import { InfoTip } from "@/components/InfoTip";
+import { PageStack } from "@/components/PageGrid";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { SnapshotSwitch } from "@/components/views/SnapshotSwitch";
@@ -249,10 +250,10 @@ export default async function FindingsPage(props: PageProps<"/[repo]/findings">)
         <p>{findings.ranked.length} ranked findings exist for this snapshot.</p>
       </EmptyState>
     ) : (
-      <div className="flex flex-col gap-4">
+      <PageStack>
         <ResultList repo={repo} findings={shown} persona={persona} snapshotOf={snapshotOf} label={label} triage={triage} primaryFirst />
         <Paging page={page} pages={pages} from={(page - 1) * PAGE + 1} to={(page - 1) * PAGE + shown.length} total={ranked.length} hrefFor={(number) => findingsHref(repo, { ...current, page: number > 1 ? String(number) : undefined })} />
-      </div>
+      </PageStack>
     );
 
   const tabs: HashTab[] = [
@@ -300,7 +301,7 @@ export default async function FindingsPage(props: PageProps<"/[repo]/findings">)
           : null;
 
   return (
-    <div className="flex flex-col gap-6">
+    <PageStack>
       <PageHeader title={title} description={description}>
         <SnapshotSwitch snapshots={manifest?.snapshots ?? []} current={snapshot?.label} hrefFor={hrefFor} />
       </PageHeader>
@@ -355,6 +356,6 @@ export default async function FindingsPage(props: PageProps<"/[repo]/findings">)
           {tabs[0].content}
         </section>
       ) : null}
-    </div>
+    </PageStack>
   );
 }

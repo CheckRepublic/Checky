@@ -64,7 +64,7 @@ export function WidestMerges({ facts, widest, module = "" }: WidestMergesProps) 
     return (
       <li key={entry.ref} className={cn("flex items-center gap-3 rounded-lg border-2 px-2 py-1.5", first ? "border-warning-strong bg-warning-bg" : "border-transparent")}>
         <div className={cn("sticky left-0 z-10 flex w-24 shrink-0 flex-col gap-1", first ? "bg-warning-bg" : "bg-card")}>
-          {first ? <span className="text-[10px] leading-none font-semibold tracking-wide text-warning uppercase">Look first</span> : null}
+          {first ? <span className="text-[11px] leading-none font-semibold tracking-wide text-warning uppercase">Look first</span> : null}
           {entry.url ? (
             <a href={entry.url} target="_blank" rel="noreferrer" title={entry.title} className="w-fit text-sm leading-none font-bold text-chart-1 no-underline hover:underline">
               {name}

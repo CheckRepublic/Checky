@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { Panel } from "@/components/Panel";
 import type { QuarterPoint } from "@/components/QuarterChart";
 import { QuarterSpark } from "@/components/team/QuarterSpark";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getManifest, getNotes } from "@/lib/board";
 import { joinClauses } from "@/lib/chartSummary";
 import { formatDate, formatInt } from "@/lib/format";
@@ -275,38 +276,40 @@ const cell = (signal: HarmonySignal, value: number | null | undefined) => (value
 function DataFold({ harmony }: { harmony: Harmony }) {
   return (
     <Fold summary="Every quarter as numbers" count={harmony.quarters.length} className="text-[13px]" contentClassName="mt-2">
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse [&_td]:border-b [&_td]:border-border [&_td]:py-1.5 [&_td]:pr-4 [&_td]:whitespace-nowrap [&_th]:border-b [&_th]:border-border [&_th]:py-1.5 [&_th]:pr-4 [&_th]:text-left [&_th]:text-xs [&_th]:font-medium [&_th]:whitespace-nowrap [&_th]:text-muted-foreground">
-          <thead>
-            <tr>
-              <th>Quarter</th>
-              <th className="text-right!">Pull requests merged</th>
-              {harmony.signals.map((signal) => (
-                <th key={signal.id} className="text-right!">
-                  {signal.label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {harmony.quarters.map((quarter) => (
-              <tr key={quarter.quarter}>
-                <td className="tabular-nums">
-                  {formatQuarter(quarter.quarter)}
-                  {quarter.partial ? <span className="text-faint"> · partial</span> : null}
-                  {quarter.enoughPeople ? null : <span className="text-faint"> · too few people</span>}
-                </td>
-                <td className="text-right tabular-nums">{quarter.merged === null ? <span className="text-faint">none</span> : formatInt(quarter.merged)}</td>
-                {harmony.signals.map((signal) => (
-                  <td key={signal.id} className="text-right tabular-nums">
-                    {cell(signal, quarter.values[signal.id])}
-                  </td>
-                ))}
-              </tr>
+      <Table className="text-[13px]">
+        <TableHeader>
+          <TableRow>
+            <TableHead scope="col" className="pl-0">
+              Quarter
+            </TableHead>
+            <TableHead scope="col" className="text-right">
+              Pull requests merged
+            </TableHead>
+            {harmony.signals.map((signal) => (
+              <TableHead key={signal.id} scope="col" className="text-right last:pr-0">
+                {signal.label}
+              </TableHead>
             ))}
-          </tbody>
-        </table>
-      </div>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {harmony.quarters.map((quarter) => (
+            <TableRow key={quarter.quarter}>
+              <TableCell className="pl-0 tabular-nums">
+                {formatQuarter(quarter.quarter)}
+                {quarter.partial ? <span className="text-faint"> · partial</span> : null}
+                {quarter.enoughPeople ? null : <span className="text-faint"> · too few people</span>}
+              </TableCell>
+              <TableCell className="text-right tabular-nums">{quarter.merged === null ? <span className="text-faint">none</span> : formatInt(quarter.merged)}</TableCell>
+              {harmony.signals.map((signal) => (
+                <TableCell key={signal.id} className="text-right tabular-nums last:pr-0">
+                  {cell(signal, quarter.values[signal.id])}
+                </TableCell>
+              ))}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
     </Fold>
   );
 }

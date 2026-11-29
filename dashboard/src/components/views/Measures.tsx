@@ -133,7 +133,7 @@ export function Measures({ measures, detector, limit, empty = "No measured value
       {shown.map(({ key, label, value }) => (
         <div key={key} className="col-span-full grid grid-cols-subgrid items-baseline border-b border-border py-1 last:border-b-0">
           <dt className="text-xs text-muted-foreground">{label}</dt>
-          <dd className="m-0 min-w-0 font-mono text-[12.5px] tabular-nums [overflow-wrap:anywhere]">{value}</dd>
+          <dd className="m-0 min-w-0 font-mono text-[13px] tabular-nums [overflow-wrap:anywhere]">{value}</dd>
         </div>
       ))}
       {entries.length > shown.length ? <div className="col-span-full pt-1 text-xs text-faint">{entries.length - shown.length} more on the finding page</div> : null}

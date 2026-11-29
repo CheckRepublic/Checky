@@ -1,6 +1,7 @@
 import { AppLink } from "@/components/AppLink";
 import { EmptyState } from "@/components/EmptyState";
 import { Mascot } from "@/components/Mascot";
+import { PageStack } from "@/components/PageGrid";
 import { PageHeader } from "@/components/PageHeader";
 import { shellContainer, shellMain } from "@/components/shell";
 import { getBriefing } from "@/components/views/Briefing";
@@ -96,7 +97,7 @@ export default async function HomePage(props: PageProps<"/">) {
   if (repos.length === 0) {
     return (
       <main className={shellMain}>
-        <div className="flex flex-col gap-6">
+        <PageStack>
           <PageHeader title="Your repositories" />
           <EmptyState title="No export found" command="checky run">
             <p>
@@ -104,7 +105,7 @@ export default async function HomePage(props: PageProps<"/">) {
               analysis, or set <code>CHECKY_RESULTS_DIR</code> to the folder with the export.
             </p>
           </EmptyState>
-        </div>
+        </PageStack>
       </main>
     );
   }

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { AppLink } from "@/components/AppLink";
+import { PageStack } from "@/components/PageGrid";
 import { PageHeader } from "@/components/PageHeader";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
@@ -151,7 +152,7 @@ export default async function FindingPage(props: Props) {
   const next = () => ++number;
 
   return (
-    <div className="flex min-w-0 flex-col gap-8">
+    <PageStack>
       <PageHeader
         breadcrumb={
           <Breadcrumb>
@@ -294,6 +295,6 @@ export default async function FindingPage(props: Props) {
           </aside>
         ) : null}
       </div>
-    </div>
+    </PageStack>
   );
 }

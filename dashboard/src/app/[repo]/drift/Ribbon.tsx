@@ -2,6 +2,7 @@ import { AppLink } from "@/components/AppLink";
 import { Fold } from "@/components/Fold";
 import { compact } from "@/components/OverTime";
 import { Segmented } from "@/components/Segmented";
+import { cardCaption, cardTitle } from "@/components/type";
 import { formatNumber } from "@/components/views/values";
 import { joinClauses } from "@/lib/chartSummary";
 import type { Changepoint, PairInfo, TrendSeries } from "@/lib/drift";
@@ -108,7 +109,8 @@ export function Ribbon(props: RibbonProps) {
   if (snapshots.length < 2) return null;
   const metric = series ? (METRIC_NAME[series.metric] ?? series.title.toLowerCase()) : "";
   const marked = changepoints.some((point) => stepOf(point, snapshots) >= 0);
-  // "Show everything" clears the handles; once everything is shown, the default period is the way back.
+  // "Show everything" clears the handles. It stays in the row while everything is shown, as the selected entry:
+  // the whole history is not one of the listed periods, so without it the row would show no selection at all.
   const options = [
     ...periods
       .filter((period) => period.label !== everything)
@@ -118,15 +120,15 @@ export function Ribbon(props: RibbonProps) {
         active: period.label === pair.label,
         title: `${period.fromLabel} (${dayDate(period.from?.date)}) to ${period.toLabel} (${dayDate(period.to?.date)})`,
       })),
-    ...(isEverything || !everything ? [] : [{ label: "Show everything", href: pairHref(repo, everything), active: false, title: "Clear the period and show the whole history" }]),
+    ...(!everything ? [] : [{ label: "Show everything", href: pairHref(repo, everything), active: isEverything, title: "Clear the period and show the whole history" }]),
   ];
   return (
     <section aria-labelledby="ribbon-title" className="flex min-w-0 flex-col gap-3 rounded-lg bg-card px-5 pt-4 pb-5 shadow-card">
       <div className="flex flex-col gap-0.5">
-        <h2 id="ribbon-title" className="text-base leading-snug font-semibold text-foreground">
+        <h2 id="ribbon-title" className={cardTitle}>
           Pick a period
         </h2>
-        <p className="text-sm text-muted-foreground">
+        <p className={cardCaption}>
           {series ? `Line: ${metric} at every snapshot. ` : ""}Bars: how much changed between two neighbouring snapshots. Pick a bar to see that step.
         </p>
       </div>

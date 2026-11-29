@@ -11,7 +11,7 @@
     "lint": "eslint",
     "test:findings": "node --conditions=react-server --test scripts/findings.test.mjs",
     "test:auth": "node --test scripts/auth.test.mjs",
-    "test:decisions": "node --test scripts/strip.test.mjs scripts/sources.test.mjs",
+    "test:decisions": "node --test scripts/strip.test.mjs scripts/sources.test.mjs scripts/history.test.mjs",
     "test:checky": "node --test scripts/checky.test.mjs",
     "test:ask": "node --conditions=react-server --test scripts/ask.test.mjs",
     "test:explain": "node --conditions=react-server --test scripts/explain.test.mjs scripts/explain-sources.test.mjs",

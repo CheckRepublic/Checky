@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 
 import { Mascot } from "@/components/Mascot";
 import { MascotCallout } from "@/components/MascotCallout";
+import { PageStack } from "@/components/PageGrid";
 import { PageHeader } from "@/components/PageHeader";
 import { Panel } from "@/components/Panel";
+import { cardTitle, sectionTitle } from "@/components/type";
 import { Badge } from "@/components/ui/badge";
 import {
   BRIEFING_MOODS,
@@ -37,7 +39,7 @@ const GROUNDS = [
 
 function MoodCard({ variant, mood }: { variant: MascotVariant; mood: MascotMood }) {
   return (
-    <figure className="flex min-w-0 flex-col gap-3 rounded-lg bg-card p-4 shadow-card">
+    <figure className="flex min-w-0 flex-col gap-3 rounded-lg bg-card px-5 py-4 shadow-card">
       <div className="grid grid-cols-2 gap-2">
         {GROUNDS.map((ground) => (
           <div key={ground.name} className={`${ground.className} flex items-center justify-center rounded-md py-4 ring-1 ring-border`}>
@@ -46,7 +48,7 @@ function MoodCard({ variant, mood }: { variant: MascotVariant; mood: MascotMood 
         ))}
       </div>
       <figcaption className="flex flex-col gap-0.5">
-        <span className="font-semibold capitalize">{mood}</span>
+        <span className={`${cardTitle} capitalize`}>{mood}</span>
         <span className="text-[13px] text-muted-foreground">{MASCOT_MOOD_MEANING[mood]}</span>
       </figcaption>
     </figure>
@@ -55,7 +57,7 @@ function MoodCard({ variant, mood }: { variant: MascotVariant; mood: MascotMood 
 
 export default function MascotGallery() {
   return (
-    <div className="flex flex-col gap-8">
+    <PageStack>
       <PageHeader
         title="Checky"
         description="The mascot in all eight moods, on a light and a dark ground."
@@ -67,10 +69,10 @@ export default function MascotGallery() {
       />
 
       {MASCOT_VARIANTS.map((variant) => (
-        <section key={variant} className="flex flex-col gap-6" aria-label={`Variant ${variant}`}>
+        <section key={variant} className="flex flex-col gap-4 lg:gap-5" aria-label={`Variant ${variant}`}>
           {MASCOT_VARIANTS.length > 1 || variant !== DEFAULT_MASCOT_VARIANT ? (
             <div className="flex items-center gap-2">
-              <h2 className="text-lg font-semibold">
+              <h2 className={sectionTitle}>
                 Variant {variant.toUpperCase()}: {MASCOT_VARIANT_NAME[variant]}
               </h2>
               {variant === DEFAULT_MASCOT_VARIANT ? <Badge variant="neutral">default</Badge> : null}
@@ -80,7 +82,7 @@ export default function MascotGallery() {
           {GROUPS.map((group) => (
             <div key={group.title} className="flex flex-col gap-3">
               <div className="flex flex-wrap items-baseline gap-x-3">
-                <h2 className="text-lg font-semibold">{group.title}</h2>
+                <h2 className={sectionTitle}>{group.title}</h2>
                 <span className="text-[13px] text-muted-foreground">{group.description}</span>
               </div>
               <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-4">
@@ -115,6 +117,6 @@ export default function MascotGallery() {
           </Panel>
         </section>
       ))}
-    </div>
+    </PageStack>
   );
 }

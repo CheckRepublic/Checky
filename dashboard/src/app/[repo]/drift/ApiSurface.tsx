@@ -3,10 +3,12 @@ import { DataTable, type Column } from "@/components/DataTable";
 import { LocationList } from "@/components/DriftMarks";
 import { NoteLink } from "@/components/NoteLink";
 import { Panel } from "@/components/Panel";
+import { subTitle } from "@/components/type";
 import { API_TYPES, shownCount, type DriftItem, type PairInfo } from "@/lib/drift";
 import { formatInt } from "@/lib/format";
 import { num, str } from "@/lib/payload";
 import type { Note } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 import { commitOf, driftHref, linkSmall, measureClass, tail, type DriftState } from "./shared";
 
@@ -183,7 +185,7 @@ export function ApiSurface({ state, pair, github, items, total, exact, unresolve
           ) : null}
           {apiModule ? (
             <div id="api-endpoints" className="scroll-mt-24 border-t border-border">
-              <h3 className="flex items-baseline gap-2 px-5 pt-4 pb-1 text-[15px] font-semibold">
+              <h3 className={cn("flex items-baseline gap-2 px-5 pt-4 pb-1", subTitle)}>
                 {coverage || !exact ? "Exported endpoints of" : "Endpoints of"} <span className="font-mono text-[13px]">{apiModule}</span>
                 <span className="text-xs font-normal text-faint tabular-nums">{rows.length}</span>
               </h3>

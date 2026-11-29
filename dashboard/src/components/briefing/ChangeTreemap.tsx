@@ -1,5 +1,6 @@
 import { TriangleAlert } from "lucide-react";
 
+import { cardTitle } from "@/components/type";
 import { joinClauses, topList } from "@/lib/chartSummary";
 import { formatInt } from "@/lib/format";
 import { num, recList, str, strList } from "@/lib/payload";
@@ -62,8 +63,9 @@ const LAYOUTS = [
   { id: "wide", box: "h-[400px] @max-[45rem]:hidden", width: 800, height: 400 },
 ] as const;
 
-// White for no change, then four navy tints. The strongest tint takes the card colour as text colour.
-const TINT = ["bg-card text-foreground", "bg-chart-1/10 text-foreground", "bg-chart-1/25 text-foreground", "bg-chart-1/45 text-foreground", "bg-chart-1/85 text-card"] as const;
+// Grey for no change, then four navy tints. In the card colour a module without changes would read as a gap
+// in the map. The strongest tint takes the card colour as text colour.
+const TINT = ["bg-muted text-foreground", "bg-chart-1/10 text-foreground", "bg-chart-1/25 text-foreground", "bg-chart-1/45 text-foreground", "bg-chart-1/85 text-card"] as const;
 // The tile of the smaller modules has no tint: it stands for several counts.
 const REST_TINT = "bg-muted text-foreground";
 
@@ -230,7 +232,7 @@ export function ChangeTreemap({ facts, selected = "", hrefFor, className }: Chan
   const modules = landedModules(facts);
   const since = sinceWords(facts);
   const frame = cn("flex min-w-0 flex-col gap-3 rounded-lg bg-card px-5 py-4 shadow-card", className);
-  const title = <h2 className="text-base leading-snug font-semibold">Changes by module</h2>;
+  const title = <h2 className={cardTitle}>Changes by module</h2>;
 
   // Facts written before the field existed. The tile keeps its place, so the page does not shift.
   if (sum(modules.map((entry) => entry.loc)) <= 0) {

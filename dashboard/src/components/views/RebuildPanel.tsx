@@ -3,10 +3,13 @@
 import { RotateCcw, Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
 
+import { Fold } from "@/components/Fold";
 import { Panel } from "@/components/Panel";
+import { subTitle } from "@/components/type";
 import { Button } from "@/components/ui/button";
 import { formatCost, formatDateTime } from "@/lib/format";
 import { rebuildBoard, restoreBoard, type RunNowState } from "@/lib/runNowAction";
+import { cn } from "@/lib/utils";
 
 import { useLive } from "./LiveContext";
 
@@ -100,7 +103,7 @@ export function RebuildPanel({ repo, name, spent, backups, last: saved }: Rebuil
 
         {last ? (
           <div className="flex flex-col gap-1.5">
-            <h3 className="m-0 text-[13px] font-semibold">Last command started from this page</h3>
+            <h3 className={cn("m-0", subTitle)}>Last command started from this page</h3>
             <p className="m-0 flex flex-wrap items-baseline gap-x-2 tabular-nums">
               <span className="font-mono">checky {last.command}</span>
               <span className="text-muted-foreground">started {formatDateTime(last.started_at)}</span>
@@ -114,16 +117,15 @@ export function RebuildPanel({ repo, name, spent, backups, last: saved }: Rebuil
                 <span className="text-success">ended well {formatDateTime(last.ended_at)}</span>
               )}
             </p>
-            <details open={last.problem !== null}>
-              <summary className="cursor-pointer text-muted-foreground">Last lines of output</summary>
-              <pre className="mt-2 max-h-80 overflow-auto rounded-lg bg-muted p-3 font-mono text-[12px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{last.tail || "nothing yet"}</pre>
-            </details>
+            <Fold tone="quiet" open={last.problem !== null} summary="Last lines of output" contentClassName="mt-2">
+              <pre className="max-h-80 overflow-auto rounded-lg bg-muted p-3 font-mono text-[12px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{last.tail || "nothing yet"}</pre>
+            </Fold>
           </div>
         ) : null}
 
         {backups.length > 0 ? (
           <div className="flex flex-col gap-2">
-            <h3 className="m-0 text-[13px] font-semibold">Boards that were set aside</h3>
+            <h3 className={cn("m-0", subTitle)}>Boards that were set aside</h3>
             <ul className="m-0 flex list-none flex-col divide-y p-0">
               {[...backups].reverse().map((backup) => (
                 <li key={backup.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">

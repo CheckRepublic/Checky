@@ -2,6 +2,7 @@ import { AppLink } from "@/components/AppLink";
 import { NoteLink } from "@/components/NoteLink";
 import { Panel, type PanelSpan } from "@/components/Panel";
 import { RESULT_LINK } from "@/components/ResultCard";
+import { subTitle } from "@/components/type";
 import { getManifest, getNoteIndex, getNotes } from "@/lib/board";
 import { formatInt } from "@/lib/format";
 import { getModuleGraph } from "@/lib/graph";
@@ -78,7 +79,7 @@ export async function DependsOn({ repo, facts, module, span = 12 }: DependsOnPro
       )}
 
       <section className="flex flex-col gap-2 border-t border-border pt-3">
-        <h3 className="text-sm font-semibold text-foreground">Changes around you {since}</h3>
+        <h3 className={subTitle}>Changes around you {since}</h3>
         {changes.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {notHeld > 0 ? `None of the changes the export holds is around ${module}.` : `No new or removed dependency around ${module}.`}

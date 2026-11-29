@@ -39,7 +39,7 @@ export default async function RunsPage(props: PageProps<"/[repo]/runs">) {
     return (
       <LiveProvider repo={repo}>
         <PageGrid>
-          <PageHeader title="Runs and cost" description={exported?.display_name ?? known?.display_name ?? repo} />
+          <PageHeader title="Runs and cost" description={`Steps, state and cost of the ${exported?.display_name ?? known?.display_name ?? repo} analysis.`} />
           <EmptyState title="No run recorded yet" command="checky run">
             <p>After a run, this page shows every thinker, what it did and what it cost.</p>
           </EmptyState>

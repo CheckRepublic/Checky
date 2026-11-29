@@ -6,6 +6,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { DataTable, type Column } from "@/components/DataTable";
 import { KindChip } from "@/components/KindChip";
 import { ThinkerChip } from "@/components/ThinkerChip";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatCost, formatDateTime, formatInt, formatSeconds, shortFrameKey } from "@/lib/format";
 import { runSeconds } from "@/lib/pipeline";
@@ -128,9 +129,9 @@ export function RunTable({ runs, filter = false, hideThinker = false, limit }: R
         <DataTable columns={columns} rows={shown} rowKey={(run, index) => `${run.thinker}:${run.frame_key}:${run.started_at}:${index}`} empty="No run matches." />
       </div>
       {shown.length < rows.length ? (
-        <button type="button" className="px-5 py-3 text-left text-[13px] text-primary hover:underline" onClick={() => setAll(true)}>
+        <Button type="button" variant="link" size="sm" className="mx-5 my-3 self-start" onClick={() => setAll(true)}>
           Show the other {formatInt(rows.length - shown.length)} runs
-        </button>
+        </Button>
       ) : null}
       {rejections.length > 0 ? (
         <ul className="flex list-none flex-col gap-1.5 px-5 pt-3 pb-1 text-[13px]" aria-label="Refused by the write gate">

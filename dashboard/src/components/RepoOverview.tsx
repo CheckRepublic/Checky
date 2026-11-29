@@ -13,9 +13,11 @@ import { KindChip } from "./KindChip";
 import { LevelChip } from "./LevelChip";
 import { MascotCallout } from "./MascotCallout";
 import { NoteCard } from "./NoteCard";
+import { PageStack } from "./PageGrid";
 import { PageHeader } from "./PageHeader";
 import { NoteLink } from "./NoteLink";
 import { Tiles } from "./Tiles";
+import { cardTitle, sectionTitle } from "./type";
 
 const TOP_NOTES = 6;
 
@@ -44,14 +46,14 @@ export async function RepoOverview({ repo, embedded = false }: { repo: string; e
   if (!manifest) {
     const known = (await listRepos()).find((entry) => entry.name === repo);
     return (
-      <div className="flex flex-col gap-6">
+      <PageStack>
         <PageHeader title={known?.display_name ?? repo} meta={known?.github} />
         <EmptyState title="No data for this repository yet" command="checky run">
           <p>
             The export holds no manifest for <code>{repo}</code>. Run the analysis, then reload this page.
           </p>
         </EmptyState>
-      </div>
+      </PageStack>
     );
   }
 
@@ -245,7 +247,7 @@ export async function RepoOverview({ repo, embedded = false }: { repo: string; e
       <AccordionItem value="export">
         <AccordionTrigger className="items-center px-5 py-4 hover:no-underline **:data-[slot=accordion-trigger-icon]:ml-3">
           <span className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-            <span className="text-base font-semibold text-foreground">About this export</span>
+            <span className={cardTitle}>About this export</span>
             <span className="text-[13px] font-normal text-muted-foreground">
               {formatInt(total)} notes · {manifest.snapshots.length} snapshots · {manifest.runs.length} runs
             </span>
@@ -276,7 +278,7 @@ export async function RepoOverview({ repo, embedded = false }: { repo: string; e
   if (embedded) return details;
 
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <PageStack>
       {/* Same header as the briefing: Checky's bubble in the title row instead of a card of its own. */}
       <PageHeader
         title={manifest.display_name}
@@ -316,7 +318,7 @@ export async function RepoOverview({ repo, embedded = false }: { repo: string; e
       {tiles}
 
       <section data-checky-target="top" className="flex min-w-0 flex-col gap-3" aria-label="Top of the board">
-        <h2 className="text-lg font-semibold">Top of the board</h2>
+        <h2 className={sectionTitle}>Top of the board</h2>
         {top.length === 0 ? (
           <EmptyState title="No note on E2 or above yet" mood="calm" />
         ) : (
@@ -329,6 +331,6 @@ export async function RepoOverview({ repo, embedded = false }: { repo: string; e
       </section>
 
       {details}
-    </div>
+    </PageStack>
   );
 }

@@ -1,7 +1,8 @@
-import { CheckIcon, ChevronRightIcon } from "lucide-react";
+import { CheckIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { AppLink } from "@/components/AppLink";
+import { cardTitle } from "@/components/type";
 import { Button } from "@/components/ui/button";
 import type { LookFirst, Topic } from "@/lib/briefingRows";
 import { sourcesAttr } from "@/lib/checkySources";
@@ -32,7 +33,6 @@ function Action({ href, children }: { href: string; children: ReactNode }) {
     <Button asChild variant="outline" size="sm" className="mt-2">
       <AppLink href={href}>
         {children}
-        <ChevronRightIcon data-icon="inline-end" aria-hidden="true" />
       </AppLink>
     </Button>
   );
@@ -112,7 +112,7 @@ export function LookFirstPanel({ repo, look, since, factsId }: { repo: string; l
       className={cn(ROW, "briefing-in items-center rounded-lg border border-cta/45 bg-highlight-bg")}
     >
       <div className="flex min-w-0 flex-col items-start gap-1.5">
-        <h2 id="look-first" className="text-base leading-snug font-semibold text-warning">
+        <h2 id="look-first" className={cn(cardTitle, "text-warning")}>
           Look first
         </h2>
         <h3 className={STATEMENT}>

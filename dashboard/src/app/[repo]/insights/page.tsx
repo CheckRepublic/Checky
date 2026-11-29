@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { AreaOwners } from "@/components/insights/AreaOwners";
 import { ModuleFilter, ModulePanel } from "@/components/insights/ModulePanel";
 import { WidestMerges } from "@/components/insights/WidestMerges";
-import { PageGrid } from "@/components/PageGrid";
+import { PageGrid, PageStack } from "@/components/PageGrid";
 import { PageHeader } from "@/components/PageHeader";
 import { Segmented } from "@/components/Segmented";
 import { getInsights } from "@/lib/insights";
@@ -33,10 +33,10 @@ export default async function InsightsPage(props: PageProps<"/[repo]/insights">)
   const today = await getToday(repo, role, firstParam(searchParams.since));
   if (!today) {
     return (
-      <div className="flex min-w-0 flex-col gap-6">
+      <PageStack>
         <PageHeader title="Insights" description="The charts behind the briefing." />
         <EmptyState title="No charts yet">The export of this repository holds no facts of a comparison. They appear after the next run.</EmptyState>
-      </div>
+      </PageStack>
     );
   }
   const { facts, comparisons } = today;
@@ -50,7 +50,7 @@ export default async function InsightsPage(props: PageProps<"/[repo]/insights">)
   const address = (params: { since?: string; module?: string }) => withParams(`/${repo}/insights`, { since, module: picked || undefined, ...params });
 
   return (
-    <div className="flex min-w-0 flex-col gap-5">
+    <PageStack>
       <PageHeader
         title="Insights"
         description={`The charts behind the briefing, for ${comparisonPhrase(facts)}.`}
@@ -77,6 +77,6 @@ export default async function InsightsPage(props: PageProps<"/[repo]/insights">)
       </PageGrid>
       {insights?.widest ? <WidestMerges facts={facts} widest={insights.widest} module={picked} /> : null}
       {insights?.areas ? <AreaOwners areas={insights.areas} module={picked} area={picked ? areaOf(picked, insights.groups) : ""} /> : null}
-    </div>
+    </PageStack>
   );
 }

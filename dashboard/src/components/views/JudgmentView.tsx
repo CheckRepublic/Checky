@@ -92,15 +92,15 @@ export function JudgmentView({ repo, finding, detail = false, notes }: JudgmentV
       )}
 
       {verdict === "disputed" ? (
-        <p className="text-[12.5px] text-muted-foreground">Checky disputes the finding. The rank stays: no model takes part in the order.</p>
+        <p className="text-[13px] text-muted-foreground">Checky disputes the finding. The rank stays: no model takes part in the order.</p>
       ) : null}
-      {verdict === "needs_context" ? <p className="text-[12.5px] text-muted-foreground">Checky could not decide from the evidence he was given.</p> : null}
+      {verdict === "needs_context" ? <p className="text-[13px] text-muted-foreground">Checky could not decide from the evidence he was given.</p> : null}
 
       {detail ? (
         <div className="flex flex-col gap-1.5 border-t border-llm-strong/25 pt-2">
           <span className="text-xs font-semibold text-foreground">Cited evidence</span>
           {evidence.length === 0 ? (
-            <p className="text-[12.5px] text-muted-foreground">The review cites no note.</p>
+            <p className="text-[13px] text-muted-foreground">The review cites no note.</p>
           ) : (
             <ul className="m-0 flex list-none flex-col gap-2 p-0">
               {evidence.map((item, index) => {

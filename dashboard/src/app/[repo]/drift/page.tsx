@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { EmptyState } from "@/components/EmptyState";
 import { HashTabs, type HashTab } from "@/components/HashTabs";
 import { OverTime } from "@/components/OverTime";
-import { PageGrid } from "@/components/PageGrid";
+import { PageGrid, PageStack } from "@/components/PageGrid";
 import { PageHeader } from "@/components/PageHeader";
 import { Panel } from "@/components/Panel";
 import { Segmented } from "@/components/Segmented";
@@ -53,12 +53,12 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
 
   if (!period) {
     return (
-      <div className="flex flex-col gap-6">
-        <PageHeader title="Drift" />
+      <PageStack>
+        <PageHeader title="Drift" description="What differs between two snapshots of the code, and whether it was planned." />
         <EmptyState title="No pair of snapshots" command="checky run">
           <p>Drift compares two snapshots of the code. This export holds {manifest?.snapshots.length ?? 0} snapshots and no pair.</p>
         </EmptyState>
-      </div>
+      </PageStack>
     );
   }
 
@@ -182,7 +182,7 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
   const defaultTab = tabs.some((tab) => tab.value === wanted) ? wanted : "graph";
 
   return (
-    <div className="flex flex-col gap-6">
+    <PageStack>
       <PageHeader
         title={periodTitle(pair, snapshots.at(-1)?.commit)}
         description={reading}
@@ -230,6 +230,6 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
         <FollowHash />
       </Suspense>
       <OpenOnHash ids="largest worse better" />
-    </div>
+    </PageStack>
   );
 }

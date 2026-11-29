@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { BriefingToday } from "@/components/briefing/BriefingToday";
 import { VerdictLedger } from "@/components/briefing/VerdictLedger";
 import { NoteLink } from "@/components/NoteLink";
+import { PageStack } from "@/components/PageGrid";
 import { RepoOverview } from "@/components/RepoOverview";
 import { Segmented } from "@/components/Segmented";
 import { Briefing, getBriefing } from "@/components/views/Briefing";
@@ -40,7 +41,7 @@ export default async function RepoPage(props: PageProps<"/[repo]">) {
   if (!briefing) return <RepoOverview repo={repo} />;
 
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <PageStack>
       {/* The reader chose a comparison no briefing of the day was written for. The switch leads to the ones that have one. */}
       {today && today.written.length > 0 ? (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -67,6 +68,6 @@ export default async function RepoPage(props: PageProps<"/[repo]">) {
         </NoteLink>
         {briefing.note.thinker ? <span className="font-mono"> · {briefing.note.thinker}</span> : null}
       </p>
-    </div>
+    </PageStack>
   );
 }
