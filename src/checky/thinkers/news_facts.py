@@ -84,8 +84,8 @@ LEFT_OUT_DETECTORS = ("cycle.file", "cycle.module")
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")  # no locale is read
 WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 ROLES = ("cto", "engineer")
-ORDER = ("rule-break", "structure", "large-change", "ai-marker", "bug-reports", "review", "decision", "findings",
-         "endpoints", "hotspot-change")
+ORDER = ("rule-break", "structure", "large-change", "ai-marker", "bug-reports", "review", "team", "decision",
+         "findings", "endpoints", "hotspot-change")
 LINE_METRICS = ("repo.module_edges", "repo.file_cycle_count", "repo.cycle_count", "repo.files")
 API_TYPES = ("api_added", "api_removed", "api_changed")
 
@@ -304,14 +304,14 @@ def _in_cycle(note: Note | None) -> int | None:
 
 class NewsFacts(Thinker):
     id = "news.facts"
-    version = "1.3.0"
+    version = "1.4.0"  # 1.4.0: the themes of team.harmony are a candidate for the CTO (docs/adr/0329)
     type = "deterministic"
     level = 3
     stage = 5
     frame = "pair"
     consumes = needs("change") + optional(
         "github.issue", "github.pull_request", "change.ai_signal", "git.commit", "rule.check", "finding.candidate",
-        "finding.ranked", "metric.value", "drift.item", "adr")
+        "finding.ranked", "metric.value", "drift.item", "adr", "team.harmony")
     produces = ("news.facts",)
 
     def fingerprint(self, ctx: RunContext) -> Any:
@@ -420,8 +420,8 @@ class _Facts:
             figure, found = part()
             figures.append(figure)
             candidates.extend(found)
-        candidates += (self._structure() + self._large() + self._decisions() + self._findings() + self._endpoints()
-                       + self._hotspots())
+        candidates += (self._structure() + self._large() + self._team() + self._decisions() + self._findings()
+                       + self._endpoints() + self._hotspots())
         candidates.sort(key=lambda c: (c["tier"], ORDER.index(c["type"])))
         breaks = figures[0]["value"]
         payload = {
@@ -744,6 +744,31 @@ class _Facts:
         return [_candidate("decision", 4, ROLES, title, entries, unusual=False, value=len(drafts), unit="drafts",
                            facts=[f"Draft{' of ' + e['date'][:10] if e['date'] else ''}: {e['title']}"
                                   for e in entries[:FACT_ENTRIES]])]
+
+    def _team(self) -> list[dict[str, Any]]:
+        """How the team reviews and talks, for the CTO, who asks what to raise with the team (docs/adr/0329).
+
+        One entry per theme of ``team.harmony`` that carries a flag, in the words of that note: no sentence is
+        written here. It is a standing item and no news: the themes compare calendar quarters, not the two ends of
+        this window. It has no direction, since no signal behind it has an agreed good one, so it sets no mood.
+
+        Only the flagged themes are read, and the note is named by no entry. That note changes with every merged
+        pull request (it counts the running quarter too), and an entry that named it would make this note new
+        each time, so ``briefing.today`` would ask its model again without anything to say.
+        """
+        harmony = next(iter(self.ctx.inputs("team.harmony")), None)
+        if harmony is None:
+            return []
+        flagged = [t for t in harmony.payload.get("themes") or [] if t.get("flag") in ("look", "good")]
+        quarter = next((s["latest"]["quarter"] for s in harmony.payload.get("signals") or []
+                        if s["latest"].get("quarter")), None)
+        if not flagged or not quarter:
+            return []
+        entries = [{**_entry(f"team:{t['id']}", None, f"{t['label']}: {t['reading']}", detail=t["sentence"]),
+                    "flag": t["flag"], "question": t.get("question") or ""} for t in flagged]
+        title = f"How the team worked together in {quarter}: {harmony.payload['headline']}"
+        return [_candidate("team", 4, ("cto",), title, entries, unusual=False,
+                           facts=[e["detail"] for e in entries])]
 
     def _findings(self) -> list[dict[str, Any]]:
         """Single findings that are new or gone. Never their number as a state: it is capped per detector.

@@ -11,6 +11,7 @@ const TYPE_NAME: Record<string, string> = {
   "ai-marker": "AI marker",
   "bug-reports": "Bug reports",
   review: "Review",
+  team: "Team",
   decision: "Decision",
   findings: "Findings",
   endpoints: "Endpoints",

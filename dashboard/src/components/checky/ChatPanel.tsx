@@ -134,7 +134,6 @@ function Message({ message, face, onShowBoard, onRetry, onBoard }: MessageProps)
       {face ? <Face /> : null}
       <div className="flex min-w-0 flex-col items-start gap-1.5">
         <p className={message.error ? "checky-chat-text checky-chat-error" : "checky-chat-text"}>{message.text}</p>
-        {message.mark ? <p className="checky-chat-mark">{message.mark}</p> : null}
         <Sources message={message} />
         {message.answerId ? (
           onBoard ? (

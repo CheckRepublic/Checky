@@ -245,7 +245,7 @@ function CheckyOnStage({ repos }: CompanionProps) {
       tabs: view === "finding" ? TAB_CHIPS.filter((tab) => findTab(tab) !== null || findSection(tab) !== null) : [],
       nav: Array.from(document.querySelectorAll("[data-checky-nav]")).some(shown),
     });
-    setLive(scene?.mark ? `${line} ${scene.mark}` : line);
+    setLive(line);
   };
 
   const closeFull = () => {
@@ -266,11 +266,11 @@ function CheckyOnStage({ repos }: CompanionProps) {
   const sceneLine = (line: string, mark: string | undefined) => {
     if (!full?.scene) return;
     setFull((current) => (current?.scene ? { ...current, line, mark, scene: { ...current.scene, text: line, mark } } : current));
-    setLive(mark ? `${line} ${mark}` : line);
+    setLive(line);
   };
 
   const showLine = (line: string, mark: string | undefined, count: number) => {
-    setLive(mark ? `${line} ${mark}` : line);
+    setLive(line);
     // At his desk there is no bubble: the chat is the place for words.
     if (deskOpen) return;
     // With the full bubble open the line is said there. A scene (a stop of the tour) keeps its own text.
@@ -833,7 +833,6 @@ function CheckyOnStage({ repos }: CompanionProps) {
           {small && !open && !deskOpen ? (
             <div key={small.count} ref={bubbleRef} className="checky-bubble checky-say">
               {small.text}
-              {small.mark ? <span className="mt-0.5 block text-xs font-normal text-muted-foreground">{small.mark}</span> : null}
             </div>
           ) : null}
           {full ? (

@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. Refined by 0330.
 
 ## Date
 
@@ -30,7 +30,8 @@ and the patterns that decide language, role and module. A new head causes a new 
   Consumers use the commit in the payload.
 - Every snapshot run sees both snapshot notes. When the head moves, the input set of the `t0` run
   of `parse.treesitter` changes too and it runs again. The result has the same content and the
-  same id, so the board does not grow. The cost is the run time of one snapshot.
+  same id, so the board does not grow. The cost is the run time of one snapshot. Since 0330 a
+  thinker declares `own("repo.snapshot")` and sees only its own note, so the `t0` run stays.
 - Without explicit sources the runner would link a derived note to both snapshots. Consumers pass
   `sources=[their snapshot note]`.
 

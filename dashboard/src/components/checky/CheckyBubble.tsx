@@ -46,7 +46,6 @@ function Scene({ scene, focus, field }: { scene: NonNullable<CheckyBubbleProps["
     <div ref={rootRef} className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
         <p className="text-[15px] leading-snug font-semibold text-foreground [overflow-wrap:anywhere]">{scene.text}</p>
-        {scene.mark ? <p className="text-xs text-muted-foreground">{scene.mark}</p> : null}
       </div>
       <Chips chips={scene.chips} />
       {field ? <ChatField field={field} inputRef={inputRef} /> : null}
