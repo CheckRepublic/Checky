@@ -36,7 +36,7 @@ export function TeamAgenda({ since, points, more, periods, heading }: TeamAgenda
       data-checky-target="agenda"
       title="Agenda for the team meeting"
       description={since ? `Decisions found in the code since ${since}, and drift against earlier ones` : "The newest decisions found in the code, and drift against earlier ones"}
-      info="I read these decisions out of the pull requests. Nobody wrote them down as a decision, so your team says whether each one was intended. The order: drift against a decision first, then the new decisions, the one that rests on the most sources first."
+      info="Checky read these decisions out of the pull requests. Nobody wrote them down as a decision, so your team says whether each one was intended. The order: drift against a decision first, then the new decisions, the one that rests on the most sources first."
       actions={
         <>
           {periods.length > 1 ? <Segmented label="Period" showLabel={false} options={periods} /> : null}
