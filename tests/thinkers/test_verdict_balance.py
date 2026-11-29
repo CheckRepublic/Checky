@@ -93,6 +93,9 @@ class Findings(Thinker):
     def __init__(self, data):
         self.data = data
 
+    def fingerprint(self, ctx):  # as every writer of findings: the cap is part of the input (docs/adr/0224)
+        return ctx.repo.limit("max_candidates_per_detector", 40)
+
     def run(self, ctx):
         found = self.data[ctx.frame.label].get(self.field)
         for index, lines in enumerate([1] * found if isinstance(found, int) else found or []):

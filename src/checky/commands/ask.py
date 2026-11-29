@@ -77,17 +77,16 @@ def _write_question(cfg: RepoConfig, board: Board, text: str, *, persona: str, s
     note = Note(kind="question", summary=f"Question: {text}", subject=about, payload=payload, valid_from=now)
     frame = Frame("repo", "repo", "repo")
     input_hash = content_hash({"thinker": ASK_THINKER, "payload": payload, "at": now}, 32)
-    run_id = "r_" + content_hash([ASK_THINKER, ASK_VERSION, frame.key, input_hash])
     before = board.current_run(ASK_THINKER, frame.key)  # read before this run is recorded
     earlier = before["output_ids"] if before else []
-    board.start_run({"id": run_id, "thinker": ASK_THINKER, "version": ASK_VERSION, "type": "feeder",
-                     "frame": frame.to_json(), "frame_key": frame.key, "input_hash": input_hash, "input_count": 0,
-                     "started_at": now})
+    run_id = board.start_run({"id": "r_" + content_hash([ASK_THINKER, ASK_VERSION, frame.key, input_hash]),
+                              "thinker": ASK_THINKER, "version": ASK_VERSION, "type": "feeder",
+                              "frame": frame.to_json(), "frame_key": frame.key, "input_hash": input_hash,
+                              "input_count": 0, "started_at": now})
     result = WriteGate(board).submit(run_id=run_id, thinker_id=ASK_THINKER, thinker_type="feeder", thinker_level=0,
                                      frame_key=frame.key, recorded_at=now, notes=[note], relations=[])
-    board.finish_run(run_id, status="done", finished_at=now_iso(),
-                     output_ids=sorted({*earlier, *(n.id for n in result.accepted)}),
-                     rejected=[r.to_json() for r in result.rejected])
+    board.finish_run(run_id, status="done", finished_at=now_iso(), outputs=[n.id for n in result.accepted],
+                     kept=earlier, rejected=[r.to_json() for r in result.rejected])
     if not result.accepted:
         return None, result.rejected[0].reason
     return result.accepted[0], None
@@ -143,7 +142,7 @@ def _why_no_answer(board: Board, lines: list[dict[str, Any]]) -> str:
     failed = [line for line in lines if line["error"]]
     if failed:
         return f"{AGENT} {failed[-1]['status']}: {failed[-1]['error'].splitlines()[0]}"
-    rejected = [r for run in board.runs() if run["thinker"] == AGENT for r in run["rejected"]]
+    rejected = [r for run in board.runs(outputs=False) if run["thinker"] == AGENT for r in run["rejected"]]
     return rejected[-1]["reason"] if rejected else f"{AGENT} wrote no answer"
 
 
@@ -177,7 +176,7 @@ def _require_analysis(cfg: RepoConfig, path: Path) -> None:
                 board.notes(kind, subject=("repo", cfg.name)) for kind in ("repo.snapshot", "module.map")
             )
             current = board.current_run_ids()
-            analysed = any(r["id"] in current and r["thinker"] != ASK_THINKER for r in board.runs())
+            analysed = any(r["id"] in current and r["thinker"] != ASK_THINKER for r in board.runs(outputs=False))
             if same_repo and board.get_meta("frames") and analysed:
                 return
     except (sqlite3.Error, BoardOutdated, ValueError):

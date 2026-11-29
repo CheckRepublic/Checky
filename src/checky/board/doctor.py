@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 
-from checky.board.store import Board
+from checky.board.store import LIVE, Board
 
 EXAMPLES = 3
 RUNNING_TOO_LONG = timedelta(hours=1)  # no thinker works that long on one input set
@@ -29,7 +29,6 @@ def check_board(board: Board, now: datetime | None = None) -> list[str]:
 def _check(board: Board, now: datetime) -> list[str]:
     db = board.db
     problems: list[str] = []
-    runs = board.current_run_ids()
     current = board.current_note_ids()
     notes = {row["id"]: row for row in db.execute("SELECT id, level, attachment_hash, run_id FROM notes")}
 
@@ -37,21 +36,43 @@ def _check(board: Board, now: datetime) -> list[str]:
     if gone:
         problems.append(_line(len(gone), "notes are the output of a current run but not on the board", gone))
 
-    known_runs = {row["id"] for row in db.execute("SELECT id FROM runs")}
+    known_runs = {row["id"]: row["status"] for row in db.execute("SELECT id, status FROM runs")}
     lost = {i for i, row in notes.items() if row["run_id"] not in known_runs}
     if lost:
         problems.append(_line(len(lost), "notes name a run that has no record", lost))
 
+    slots = db.execute("SELECT thinker, frame_key, run_id FROM current").fetchall()
+    unshown = {f"{r['thinker']} {r['frame_key']}" for r in slots if known_runs.get(r["run_id"]) not in ("done", "partial")}
+    if unshown:
+        problems.append(_line(len(unshown), "current runs have no record or are neither done nor partial", unshown))
+    # a slot is found by thinker and frame, and read through ``live``: both must say what the run and meta say
+    moved = {f"{r['thinker']} {r['frame_key']}" for r in db.execute(
+        "SELECT c.thinker, c.frame_key FROM current c JOIN runs r ON r.id=c.run_id "
+        "WHERE r.thinker<>c.thinker OR r.frame_key<>c.frame_key")}
+    if moved:
+        problems.append(_line(len(moved), "current runs belong to another thinker or frame", moved))
+    stale = {f"{r['thinker']} {r['frame_key']}" for r in db.execute(
+        f"SELECT thinker, frame_key FROM current WHERE live IS NOT {LIVE}")}
+    if stale:
+        problems.append(_line(len(stale), "slots do not agree with the frames and thinkers of the last analysis",
+                              stale))
+    for table, what in (("run_relations", "relations"), ("run_inputs", "inputs")):
+        count = db.execute(f"SELECT COUNT(*) AS n FROM (SELECT DISTINCT run_id FROM {table} "
+                           "WHERE run_id NOT IN (SELECT id FROM runs))").fetchone()["n"]
+        if count:
+            problems.append(f"{count} runs have {what} but no record")
+    outside = {row["note_id"] for row in db.execute("SELECT DISTINCT note_id FROM run_outputs")} - notes.keys() - gone
+    if outside:
+        problems.append(_line(len(outside), "notes are the output of an earlier run but not on the board", outside))
+
     # what the current runs state: every end of a relation is a note, and every note from E1 on has a source
     derived: set[str] = set()
     dangling: set[str] = set()
-    for row in db.execute("SELECT run_id, src, dst, type FROM run_relations"):
-        if row["run_id"] not in runs:
-            continue
-        if row["src"] not in notes or row["dst"] not in notes:
-            dangling.add(f"{row['src']} -> {row['dst']}")
-        elif row["type"] == "derived_from":
-            derived.add(row["src"])
+    for rel in board.relations():
+        if rel.src not in notes or rel.dst not in notes:
+            dangling.add(f"{rel.src} -> {rel.dst}")
+        elif rel.type == "derived_from":
+            derived.add(rel.src)
     if dangling:
         problems.append(_line(len(dangling), "relations of current runs point to a note that is not on the board",
                               dangling))
@@ -59,17 +80,11 @@ def _check(board: Board, now: datetime) -> list[str]:
     if orphans:
         problems.append(_line(len(orphans), "current notes from E1 on have no derived_from relation", orphans))
 
-    # a relation is stored once and once per run that states it: both tables must hold the same relations
-    same = "m.src=r.src AND m.dst=r.dst AND m.type=r.type AND m.selector=r.selector"
-    for sql, what in (
-        (f"SELECT m.src, m.dst FROM run_relations m LEFT JOIN relations r ON {same} WHERE r.src IS NULL",
-         "relations are stated by a run but missing in the relations table"),
-        (f"SELECT r.src, r.dst FROM relations r LEFT JOIN run_relations m ON {same} WHERE m.src IS NULL",
-         "relations are stated by no run"),
-    ):
-        rows = db.execute(sql).fetchall()
-        if rows:
-            problems.append(_line(len(rows), what, {f"{r['src']} -> {r['dst']}" for r in rows}))
+    # a kept note finds its relations in its origins
+    unknown = {f"{r['note_id']} from {r['origin_run']}" for r in db.execute(
+        "SELECT note_id, origin_run FROM run_outputs WHERE origin_run NOT IN (SELECT id FROM runs)")}
+    if unknown:
+        problems.append(_line(len(unknown), "outputs name an origin run that has no record", unknown))
 
     missing = {i for i in current & notes.keys() if notes[i]["attachment_hash"]
                and not (board.attachment_dir / f"{notes[i]['attachment_hash']}.json.gz").is_file()}
@@ -79,13 +94,6 @@ def _check(board: Board, now: datetime) -> list[str]:
     indexed = db.execute("SELECT COUNT(*) AS n FROM notes_fts").fetchone()["n"]
     if indexed != len(notes):
         problems.append(f"the search index holds {indexed} notes, the board {len(notes)}")
-
-    twice = db.execute(
-        "SELECT thinker, frame_key FROM runs WHERE status IN ('done', 'partial') "
-        "GROUP BY thinker, frame_key, seq HAVING COUNT(*) > 1").fetchall()
-    if twice:
-        problems.append(_line(len(twice), "thinkers have two runs with the same place in the order",
-                              {f"{r['thinker']} {r['frame_key']}" for r in twice}))
 
     before = (now - RUNNING_TOO_LONG).strftime("%Y-%m-%dT%H:%M:%SZ")
     stuck = db.execute("SELECT thinker, frame_key, started_at FROM runs WHERE status='running' AND started_at<?",

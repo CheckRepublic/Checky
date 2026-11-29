@@ -199,7 +199,7 @@ def not_applied(board: Board, adr_id: str, verdict: str, lines: list[dict[str, A
     why = next((f"{line['thinker']} {line['status']}: {str(line['error']).splitlines()[0]}" for line in last
                 if line.get("error")), None)
     if why is None:
-        refused = [r["reason"] for run in board.runs() if run["thinker"] == "adr.retro" for r in run["rejected"]]
+        refused = [r["reason"] for run in board.runs(outputs=False) if run["thinker"] == "adr.retro" for r in run["rejected"]]
         why = f"adr.retro refused the decision: {refused[-1]}" if refused else "adr.retro did not run"
     return f"the verdict is in the review log, but the board does not show it yet. {why}"
 

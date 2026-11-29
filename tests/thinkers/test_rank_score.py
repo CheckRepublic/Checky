@@ -168,8 +168,8 @@ class CandidateStub(Thinker):
     def __init__(self, *cases):
         self.cases = cases
 
-    def fingerprint(self, ctx):
-        return self.cases
+    def fingerprint(self, ctx):  # as every writer of findings: the cap is part of the input (docs/adr/0224)
+        return [self.cases, ctx.repo.limit("max_candidates_per_detector", 40)]
 
     def run(self, ctx):
         for label, detector, key, subjects, status in self.cases:

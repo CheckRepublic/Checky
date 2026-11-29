@@ -1,7 +1,8 @@
-"""The blackboard: one SQLite file per repo with the tables notes, relations and runs.
+"""The blackboard: one SQLite file per repo with the tables notes, runs, their relations and what is current.
 
-Append only. A correction is a new note with a ``supersedes`` relation. Large
-structures live as gzip files next to the database, named by their content hash.
+Append only. A correction is a new note with a ``supersedes`` relation. A run row is written when the run
+starts and once more when it ends; after that only ``current`` changes. Large structures live as gzip files
+next to the database, named by their content hash.
 """
 
 from __future__ import annotations
@@ -15,6 +16,13 @@ from pathlib import Path
 from typing import Any
 
 from checky.board.model import Note, Relation, canonical
+
+# Whether a slot counts: its frame and its thinker are in the lists of the last analysis.
+LIVE = """(
+        ((SELECT value IN ('[]', 'null') FROM meta WHERE key='frames') IS NOT 0
+         OR frame_key IN (SELECT json_extract(j.value, '$.key') FROM meta m, json_each(m.value) j WHERE m.key='frames'))
+        AND ((SELECT value IN ('[]', 'null') FROM meta WHERE key='thinkers') IS NOT 0
+             OR thinker IN (SELECT j.value FROM meta m, json_each(m.value) j WHERE m.key='thinkers')))"""
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS notes (
@@ -47,18 +55,9 @@ CREATE TABLE IF NOT EXISTS note_subjects (
     PRIMARY KEY (note_id, type, ref)
 );
 CREATE INDEX IF NOT EXISTS note_subjects_ref ON note_subjects(type, ref);
-CREATE TABLE IF NOT EXISTS relations (
-    src TEXT NOT NULL,
-    dst TEXT NOT NULL,
-    type TEXT NOT NULL,
-    selector TEXT NOT NULL DEFAULT '',
-    confidence REAL,
-    run_id TEXT NOT NULL,
-    PRIMARY KEY (src, dst, type, selector)
-);
-CREATE INDEX IF NOT EXISTS relations_dst ON relations(dst, type);
 CREATE TABLE IF NOT EXISTS runs (
-    id TEXT PRIMARY KEY,
+    ord INTEGER PRIMARY KEY AUTOINCREMENT,  -- the order in which runs started, set once
+    id TEXT NOT NULL UNIQUE,
     thinker TEXT NOT NULL,
     version TEXT NOT NULL,
     type TEXT NOT NULL,
@@ -69,17 +68,17 @@ CREATE TABLE IF NOT EXISTS runs (
     status TEXT NOT NULL,
     started_at TEXT NOT NULL,
     finished_at TEXT,
-    seq INTEGER NOT NULL DEFAULT 0,
     input_tokens INTEGER NOT NULL DEFAULT 0,
     output_tokens INTEGER NOT NULL DEFAULT 0,
     cost_usd REAL NOT NULL DEFAULT 0,
     model TEXT,
     models TEXT,
-    output_ids TEXT NOT NULL DEFAULT '[]',
     rejected TEXT NOT NULL DEFAULT '[]',
-    error TEXT
+    error TEXT,
+    cap INTEGER  -- the cap of findings per detector the run worked with, for a thinker that writes findings
 );
 CREATE INDEX IF NOT EXISTS runs_thinker ON runs(thinker, frame_key, status);
+-- the relations each run stated, once per run
 CREATE TABLE IF NOT EXISTS run_relations (
     run_id TEXT NOT NULL,
     src TEXT NOT NULL,
@@ -91,15 +90,64 @@ CREATE TABLE IF NOT EXISTS run_relations (
 );
 CREATE INDEX IF NOT EXISTS run_relations_src ON run_relations(src);
 CREATE INDEX IF NOT EXISTS run_relations_dst ON run_relations(dst);
+-- The output of a run: the notes it emitted and the notes it kept. origin_run: a run whose relations to or from
+-- the note count for this run too. An emitted note has the run itself. A kept note has the origins it had in the
+-- run it was kept from, and that run when it stated relations on the note, so mostly one row.
+CREATE TABLE IF NOT EXISTS run_outputs (
+    run_id TEXT NOT NULL,
+    note_id TEXT NOT NULL,
+    origin_run TEXT NOT NULL,
+    PRIMARY KEY (run_id, note_id, origin_run)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS run_outputs_note ON run_outputs(note_id, origin_run);
+-- the input set of a run, the ids its input hash covers
+CREATE TABLE IF NOT EXISTS run_inputs (
+    run_id TEXT NOT NULL,
+    note_id TEXT NOT NULL,
+    PRIMARY KEY (run_id, note_id)
+) WITHOUT ROWID;
+-- the run whose output is shown, one per thinker and frame. ord: the place of the slot in the order of the runs,
+-- the start of its run, or for a run that was selected again the last start before that. before: the run that
+-- held the slot until then, which the order of the runs cannot tell after a selection. live: see below.
+CREATE TABLE IF NOT EXISTS current (
+    thinker TEXT NOT NULL,
+    frame_key TEXT NOT NULL,
+    run_id TEXT NOT NULL UNIQUE,
+    ord INTEGER NOT NULL,
+    before TEXT,
+    live INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (thinker, frame_key)
+) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+-- Only frames and thinkers of the last analysis count (meta "frames" and "thinkers"; an empty or missing list
+-- sets no limit). The slot of an old head, of a snapshot that is no longer configured, or of a thinker that is
+-- gone stays, and is current again when its frame or thinker returns. SQLite keeps ``live`` in step with meta,
+-- also for a write of another process. Reading the lists in every statement instead cost about 20 microseconds
+-- per statement on a board with 44 frames, and inside a correlated subquery once per row.
+CREATE TRIGGER IF NOT EXISTS current_live_new AFTER INSERT ON current BEGIN
+    UPDATE current SET live = {LIVE} WHERE thinker=NEW.thinker AND frame_key=NEW.frame_key;
+END;
+-- set_meta replaces the row, which is an insert
+CREATE TRIGGER IF NOT EXISTS current_live_meta AFTER INSERT ON meta WHEN NEW.key IN ('frames', 'thinkers') BEGIN
+    UPDATE current SET live = {LIVE};
+END;
+CREATE VIEW IF NOT EXISTS live_current AS SELECT thinker, frame_key, run_id, ord FROM current WHERE live;
 CREATE VIRTUAL TABLE IF NOT EXISTS notes_fts USING fts5(id UNINDEXED, kind UNINDEXED, summary);
-"""
+""".replace("{LIVE}", LIVE)
 
-SCHEMA_VERSION = 4  # raise it when the layout or the meaning of ids changes
+# SQLite reads the old row on the right side, so ``before`` gets the run that leaves the slot
+_TAKE_SLOT = ("before=CASE WHEN current.run_id=excluded.run_id THEN current.before ELSE current.run_id END, "
+              "run_id=excluded.run_id, ord=excluded.ord")
+
+SCHEMA_VERSION = 5  # raise it when the layout or the meaning of ids changes
 
 # A run whose output is shown. "partial" is a run of a model thinker that stopped early or had refused
 # items: its output is current like that of a "done" run, but its input set does not count as processed.
 _SHOWN = "status IN ('done', 'partial')"
+_SHOWN_STATUS = ("done", "partial")
+# a note that is the output of a current run, for a column that holds a note id
+_CURRENT_NOTE = ("EXISTS (SELECT 1 FROM run_outputs o JOIN current c ON c.run_id=o.run_id AND c.live "
+                 "WHERE o.note_id={})")
 
 
 class BoardOutdated(RuntimeError):
@@ -159,8 +207,6 @@ class Board:
             self.db.execute("INSERT OR IGNORE INTO meta (key, value) VALUES ('schema', ?)", (str(SCHEMA_VERSION),))
             self.db.commit()
         self._attachment_cache: dict[str, Any] = {}
-        self._current_ids: set[str] | None = None
-        self._current_runs: set[str] | None = None
         self._depth = 0  # open transaction() blocks: their commits wait for the outermost one
 
     def _check_schema(self) -> None:
@@ -201,7 +247,6 @@ class Board:
             self._depth -= 1
             if self._depth == 0:
                 self.db.rollback()
-                self._current_ids = self._current_runs = None
             raise
         self._depth -= 1
         self._commit()
@@ -213,12 +258,10 @@ class Board:
             yield  # this connection writes: its reads see one state already
             return
         self.db.execute("BEGIN")
-        self._current_ids = self._current_runs = None
         try:
             yield
         finally:
             self.db.commit()
-            self._current_ids = self._current_runs = None
 
     def _commit(self) -> None:
         if self._depth == 0:
@@ -264,14 +307,8 @@ class Board:
         return True
 
     def insert_relation(self, rel: Relation, run_id: str) -> None:
-        # The relation itself is stored once. Which runs stated it is stored per run, so the relations of
-        # a run stay complete when another run states some of them too, and come back whole when the run
-        # is selected again.
-        self.db.execute(
-            "INSERT INTO relations (src, dst, type, selector, confidence, run_id) VALUES (?, ?, ?, ?, ?, ?) "
-            "ON CONFLICT(src, dst, type, selector) DO UPDATE SET confidence=excluded.confidence",
-            (rel.src, rel.dst, rel.type, rel.selector, rel.confidence, run_id),
-        )
+        # Stored per run, so the relations of a run stay complete when another run states some of them too,
+        # and come back whole when the run is selected again.
         self.db.execute(
             "INSERT OR REPLACE INTO run_relations (run_id, src, dst, type, selector, confidence) VALUES (?, ?, ?, ?, ?, ?)",
             (run_id, rel.src, rel.dst, rel.type, rel.selector, rel.confidence),
@@ -292,35 +329,36 @@ class Board:
     # ---- runs ----
 
     def find_done_run(self, thinker: str, version: str, frame_key: str, input_hash: str) -> str | None:
-        """The run that processed this input set completely. A "partial" run does not match, so the
-        thinker runs again and asks for what is missing."""
+        """The id of the run that processed this input set completely. A "partial" run does not match, so the
+        thinker runs again and asks for what is missing. The id is the stored one: a retry has its own."""
         row = self.db.execute(
-            "SELECT id FROM runs WHERE thinker=? AND version=? AND frame_key=? AND input_hash=? AND status='done'",
+            "SELECT id FROM runs WHERE thinker=? AND version=? AND frame_key=? AND input_hash=? AND status='done' "
+            "ORDER BY ord DESC LIMIT 1",
             (thinker, version, frame_key, input_hash),
         ).fetchone()
         return row["id"] if row else None
 
-    def start_run(self, run: dict[str, Any]) -> None:
-        """Record a run as running and commit it, so no write stays open while the thinker works."""
+    def start_run(self, run: dict[str, Any]) -> str:
+        """Record a run as running and commit it, so no write stays open while the thinker works. Returns the
+        id the run got."""
         with self.transaction():
-            self._start_run(run)
+            return self._start_run(run)
 
-    def _start_run(self, run: dict[str, Any]) -> None:
-        seq = self.db.execute("SELECT COALESCE(MAX(seq), 0) + 1 AS s FROM runs").fetchone()["s"]
-        # A retry of a failed, skipped or partial run starts clean. The earlier attempt stays as its own
-        # row, because its tokens and cost were spent. A partial attempt wrote notes and relations: they
-        # move along with its row, so its output stays current and can be kept while the retry runs.
-        earlier = self.db.execute("SELECT seq FROM runs WHERE id=?", (run["id"],)).fetchone()
-        if earlier:
-            attempt = f"{run['id']}~{earlier['seq']}"
-            for table, column in (("run_relations", "run_id"), ("notes", "run_id"), ("runs", "id")):
-                self.db.execute(f"UPDATE {table} SET {column}=? WHERE {column}=?", (attempt, run["id"]))
-            self._current_ids = self._current_runs = None
+    def _start_run(self, run: dict[str, Any]) -> str:
+        # A retry of a failed, skipped or partial run has the same input and so the same id as the earlier
+        # attempt. The earlier row stays as it is, with its tokens, its cost and, for a partial attempt, its
+        # notes and relations, which stay current while the retry runs. The retry gets the id with its place in
+        # the order behind it.
+        ord_ = self.db.execute("SELECT COALESCE(MAX(ord), 0) + 1 AS o FROM runs").fetchone()["o"]
+        run_id = run["id"]
+        if self.db.execute("SELECT 1 FROM runs WHERE id=?", (run_id,)).fetchone():
+            run_id = f"{run_id}~{ord_}"
         self.db.execute(
-            "INSERT OR REPLACE INTO runs (id, thinker, version, type, frame, frame_key, input_hash, input_count, "
-            "status, started_at, seq, models) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'running', ?, ?, ?)",
+            "INSERT INTO runs (ord, id, thinker, version, type, frame, frame_key, input_hash, input_count, "
+            "status, started_at, models, cap) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'running', ?, ?, ?)",
             (
-                run["id"],
+                ord_,
+                run_id,
                 run["thinker"],
                 run["version"],
                 run["type"],
@@ -329,128 +367,149 @@ class Board:
                 run["input_hash"],
                 run["input_count"],
                 run["started_at"],
-                seq,
                 run.get("models"),  # model thinkers: the identity of the gateway the run worked with
+                run.get("cap"),
             ),
         )
+        self.db.executemany("INSERT OR IGNORE INTO run_inputs (run_id, note_id) VALUES (?, ?)",
+                            [(run_id, note_id) for note_id in run.get("inputs", ())])
+        return run_id
 
-    def finish_run(self, run_id: str, **fields: Any) -> None:
-        for key in ("output_ids", "rejected"):
-            if key in fields and not isinstance(fields[key], str):
-                fields[key] = canonical(fields[key])
-        sets = ", ".join(f"{k}=?" for k in fields)
-        self.db.execute(f"UPDATE runs SET {sets} WHERE id=?", (*fields.values(), run_id))
-        self._current_ids = self._current_runs = None
-        self._commit()
+    def finish_run(self, run_id: str, *, outputs: Iterable[str] = (), kept: Iterable[str] = (),
+                   **fields: Any) -> None:
+        """Record the end of a run: its fields, its output (the notes it emitted and those it kept) and, when it
+        is shown, that it is the current run of its thinker and frame. One transaction holds all of it."""
+        if "rejected" in fields and not isinstance(fields["rejected"], str):
+            fields["rejected"] = canonical(fields["rejected"])
+        with self.transaction():
+            sets = ", ".join(f"{k}=?" for k in fields)
+            self.db.execute(f"UPDATE runs SET {sets} WHERE id=?", (*fields.values(), run_id))
+            rows = [(run_id, note_id, run_id) for note_id in sorted(set(outputs))]
+            if kept:
+                rows += [(run_id, note_id, origin) for note_id, origin in self._origins(run_id, sorted(set(kept)))]
+            self.db.executemany("INSERT OR IGNORE INTO run_outputs (run_id, note_id, origin_run) VALUES (?, ?, ?)",
+                                rows)
+            if fields.get("status") in _SHOWN_STATUS:
+                # A run that started before the slot was set does not take it: the run that started later, or
+                # the run that was selected again meanwhile, saw the newer input.
+                self.db.execute(
+                    "INSERT INTO current (thinker, frame_key, run_id, ord) "
+                    "SELECT thinker, frame_key, id, ord FROM runs WHERE id=? "
+                    f"ON CONFLICT (thinker, frame_key) DO UPDATE SET {_TAKE_SLOT} WHERE excluded.ord > current.ord",
+                    (run_id,),
+                )
 
     def select_run(self, run_id: str) -> None:
         """Make an earlier completed run the current one of its thinker and frame again."""
         with self.transaction():
-            seq = self.db.execute("SELECT COALESCE(MAX(seq), 0) + 1 AS s FROM runs").fetchone()["s"]
-            self.db.execute("UPDATE runs SET seq=? WHERE id=?", (seq, run_id))
-            self._current_ids = self._current_runs = None
+            self.db.execute(
+                "INSERT INTO current (thinker, frame_key, run_id, ord) "
+                "SELECT thinker, frame_key, id, (SELECT MAX(ord) FROM runs) FROM runs WHERE id=? "
+                f"ON CONFLICT (thinker, frame_key) DO UPDATE SET {_TAKE_SLOT}",
+                (run_id,),
+            )
+
+    def input_diff(self, run_a: str, run_b: str) -> tuple[list[str], list[str]]:
+        """The ids that the input set of ``run_b`` has and that of ``run_a`` has not, and the other way round."""
+        def only(first: str, second: str) -> list[str]:
+            return [row["note_id"] for row in self.db.execute(
+                "SELECT note_id FROM run_inputs WHERE run_id=? EXCEPT SELECT note_id FROM run_inputs WHERE run_id=? "
+                "ORDER BY note_id", (first, second))]
+
+        return only(run_b, run_a), only(run_a, run_b)
+
+    def output_ids(self, run_id: str) -> list[str]:
+        return [row["note_id"] for row in self.db.execute(
+            "SELECT DISTINCT note_id FROM run_outputs WHERE run_id=? ORDER BY note_id", (run_id,))]
 
     def current_run(self, thinker: str, frame_key: str) -> dict[str, Any] | None:
-        row = self.db.execute(
-            f"SELECT id, output_ids FROM runs WHERE thinker=? AND frame_key=? AND {_SHOWN} ORDER BY seq DESC LIMIT 1",
-            (thinker, frame_key),
-        ).fetchone()
-        return {"id": row["id"], "output_ids": json.loads(row["output_ids"])} if row else None
+        """The run in the slot of a thinker and frame, also when the frame or the thinker is not live."""
+        row = self.db.execute("SELECT c.run_id, r.cap FROM current c JOIN runs r ON r.id=c.run_id "
+                              "WHERE c.thinker=? AND c.frame_key=?", (thinker, frame_key)).fetchone()
+        return {"id": row["run_id"], "cap": row["cap"], "output_ids": self.output_ids(row["run_id"])} if row else None
 
     def analysis_completed(self, thinker: str, frame_key: str) -> bool:
-        """An observed successful run, including one that emitted zero notes."""
+        """An observed successful run, including one that emitted zero notes: the current run is done without an
+        error or a refused item, and no run of this thinker and frame started after its slot was set."""
         row = self.db.execute(
-            "SELECT id, status, error, rejected FROM runs WHERE thinker=? AND frame_key=? "
-            "ORDER BY seq DESC LIMIT 1",
+            "SELECT r.status, r.error, r.rejected FROM live_current c JOIN runs r ON r.id=c.run_id "
+            "WHERE c.thinker=? AND c.frame_key=? AND NOT EXISTS (SELECT 1 FROM runs n "
+            "WHERE n.thinker=c.thinker AND n.frame_key=c.frame_key AND n.ord > c.ord)",
             (thinker, frame_key),
         ).fetchone()
-        return (row is not None and row["status"] == "done" and row["error"] is None
-                and not json.loads(row["rejected"]) and row["id"] in self.current_run_ids())
+        return row is not None and row["status"] == "done" and row["error"] is None and not json.loads(row["rejected"])
 
-    def carry_relations(self, note_ids: list[str], thinker: str, frame_key: str, to_run: str) -> None:
-        """Kept notes take the relations along that an earlier run of the thinker stated to or from them.
-
-        The source is the last completed run of the thinker and frame that held the note. That is the
-        run before this one, or an older one when the thinker found the note in the history.
-        """
-        left = set(note_ids)
-        rows = self.db.execute(
-            f"SELECT id, output_ids FROM runs WHERE thinker=? AND frame_key=? AND {_SHOWN} AND id<>? "
-            "ORDER BY seq DESC", (thinker, frame_key, to_run)).fetchall()
-        for row in rows:
-            held = sorted(left.intersection(json.loads(row["output_ids"])))
-            for start in range(0, len(held), 400):
-                chunk = held[start : start + 400]
-                marks = ",".join("?" * len(chunk))
-                self.db.execute(
-                    "INSERT OR IGNORE INTO run_relations (run_id, src, dst, type, selector, confidence) "
-                    f"SELECT ?, src, dst, type, selector, confidence FROM run_relations WHERE run_id=? "
-                    f"AND (src IN ({marks}) OR dst IN ({marks}))",
-                    (to_run, row["id"], *chunk, *chunk),
-                )
-            left.difference_update(held)
-            if not left:
-                break
-        self._commit()
+    def _origins(self, run_id: str, kept: list[str]) -> list[tuple[str, str]]:
+        """(note, origin) for the notes a run keeps (docs/adr/0135). The source of a note is the last shown run of
+        the thinker and frame that held it: the current run, or an older one when the thinker found the note in
+        the history. The note takes the origins it had there, and the source itself when that run stated
+        relations on it. A note no earlier run held has the keeping run as its origin."""
+        return [(row["note_id"], row["origin"]) for row in self.db.execute(
+            "WITH me AS (SELECT id, thinker, frame_key FROM runs WHERE id=:run), "
+            "held AS (SELECT k.value AS note_id, COALESCE("
+            "  (SELECT c.run_id FROM current c JOIN me ON c.thinker=me.thinker AND c.frame_key=me.frame_key "
+            "   JOIN run_outputs o ON o.run_id=c.run_id AND o.note_id=k.value WHERE c.run_id<>:run), "
+            "  (SELECT r.id FROM run_outputs o JOIN runs r ON r.id=o.run_id JOIN me ON r.thinker=me.thinker "
+            f"   AND r.frame_key=me.frame_key WHERE o.note_id=k.value AND r.{_SHOWN} AND r.id<>:run "
+            "   ORDER BY r.ord DESC LIMIT 1)) AS source FROM json_each(:kept) k) "
+            "SELECT h.note_id, o.origin_run AS origin FROM held h "
+            "JOIN run_outputs o ON o.run_id=h.source AND o.note_id=h.note_id "
+            # one lookup per end, each with an index: an OR over both reads every relation of the source run
+            # for every kept note, inside the write of finish_run
+            "UNION SELECT h.note_id, h.source FROM held h WHERE EXISTS (SELECT 1 FROM run_relations m "
+            "WHERE m.run_id=h.source AND m.src=h.note_id) OR EXISTS (SELECT 1 FROM run_relations m "
+            "WHERE m.dst=h.note_id AND m.run_id=h.source) "
+            "UNION SELECT h.note_id, :run FROM held h WHERE h.source IS NULL",
+            {"run": run_id, "kept": json.dumps(kept)})]
 
     def run_has_relations(self, run_id: str) -> bool:
-        return self.db.execute("SELECT 1 FROM run_relations WHERE run_id=? LIMIT 1", (run_id,)).fetchone() is not None
+        """Whether a run states relations, those of the notes it kept included."""
+        return self.db.execute(
+            "SELECT 1 FROM run_relations WHERE run_id=:run UNION ALL SELECT 1 FROM run_outputs o "
+            "JOIN run_relations m ON m.run_id=o.origin_run AND m.src=o.note_id WHERE o.run_id=:run "
+            "UNION ALL SELECT 1 FROM run_outputs o JOIN run_relations m ON m.run_id=o.origin_run "
+            "AND m.dst=o.note_id WHERE o.run_id=:run LIMIT 1", {"run": run_id}).fetchone() is not None
 
     def set_meta(self, key: str, value: Any) -> None:
         self.db.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", (key, canonical(value)))
-        self._current_ids = self._current_runs = None
         self._commit()
 
     def get_meta(self, key: str) -> Any:
         row = self.db.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
         return json.loads(row["value"]) if row else None
 
-    def runs(self) -> list[dict[str, Any]]:
-        rows = self.db.execute("SELECT * FROM runs ORDER BY seq").fetchall()
+    def runs(self, outputs: bool = True) -> list[dict[str, Any]]:
+        """Every run in the order it started, with the ids of its output. ``outputs=False`` leaves the ids
+        out: a board with many kept notes has far more output rows than runs."""
+        found: dict[str, list[str]] = {}
+        for row in () if not outputs else self.db.execute("SELECT DISTINCT run_id, note_id FROM run_outputs ORDER BY run_id, note_id"):
+            found.setdefault(row["run_id"], []).append(row["note_id"])
         out = []
-        for row in rows:
+        for row in self.db.execute("SELECT * FROM runs ORDER BY ord"):
             item = dict(row)
             item["frame"] = json.loads(item["frame"])
-            item["output_ids"] = json.loads(item["output_ids"])
+            if outputs:
+                item["output_ids"] = found.get(item["id"], [])
             item["rejected"] = json.loads(item["rejected"])
             out.append(item)
         return out
 
-    def current_run_ids(self) -> set[str]:
-        """The last completed or partial run per thinker and frame. Their outputs are what a view shows."""
-        if self._current_runs is None:
-            self._current_runs = self._query_current_runs()
-        return self._current_runs
+    def _ids(self, sql: str) -> set[str]:
+        cursor = self.db.cursor()
+        cursor.row_factory = None  # a Row per id costs more than the query
+        return {row[0] for row in cursor.execute(sql)}
 
-    def _query_current_runs(self) -> set[str]:
-        """Only frames and thinkers of the last analysis count. The run of an old head, of a snapshot
-        that is no longer configured, or of a thinker that is gone stays on the board as history."""
-        frames, thinkers = self.get_meta("frames"), self.get_meta("thinkers")
-        live_frames = {f["key"] for f in frames} if frames else None
-        live_thinkers = set(thinkers) if thinkers else None
-        rows = self.db.execute(
-            f"SELECT id, thinker, frame_key FROM runs r WHERE {_SHOWN} AND seq = (SELECT MAX(seq) FROM runs r2 "
-            f"WHERE r2.thinker=r.thinker AND r2.frame_key=r.frame_key AND r2.{_SHOWN})"
-        ).fetchall()
-        return {
-            row["id"] for row in rows
-            if (live_frames is None or row["frame_key"] in live_frames)
-            and (live_thinkers is None or row["thinker"] in live_thinkers)
-        }
+    def current_run_ids(self) -> set[str]:
+        """The run in the slot of every live thinker and frame. Their outputs are what a view shows."""
+        return self._ids("SELECT run_id FROM live_current")
 
     def current_note_ids(self) -> set[str]:
-        if self._current_ids is None:
-            current = self.current_run_ids()
-            ids: set[str] = set()
-            for row in self.db.execute(f"SELECT id, output_ids FROM runs WHERE {_SHOWN}"):
-                if row["id"] in current:
-                    ids.update(json.loads(row["output_ids"]))
-            self._current_ids = ids
-        return self._current_ids
+        # from the few slots to their outputs, not from every output to its slot
+        return self._ids("SELECT o.note_id FROM live_current c CROSS JOIN run_outputs o ON o.run_id=c.run_id")
 
     def is_current(self, note_id: str) -> bool:
         """Whether a note is the output of a current run, without reading the notes of its kind."""
-        return note_id in self.current_note_ids()
+        return self.db.execute(f"SELECT {_CURRENT_NOTE.format('?')}", (note_id,)).fetchone()[0] == 1
 
     # ---- reading ----
 
@@ -500,15 +559,12 @@ class Board:
         if valid_to:
             where.append("valid_from<=?")
             args.append(valid_to)
+        if current_only:
+            where.append(_CURRENT_NOTE.format("notes.id"))
         sql = f"SELECT {_NOTE_COLUMNS} FROM notes"
         if where:
             sql += " WHERE " + " AND ".join(where)
-        sql += " ORDER BY id"
-        notes = [_row_to_note(r) for r in self.db.execute(sql, args)]
-        if current_only:
-            current = self.current_note_ids()
-            notes = [n for n in notes if n.id in current]
-        return notes
+        return [_row_to_note(r) for r in self.db.execute(sql + " ORDER BY id", args)]
 
     def note_ids(self, kind: str, frames: Iterable[str] | None = None) -> list[str]:
         """The ids of the current notes that ``notes(kind, frames)`` gives, without reading the notes."""
@@ -516,9 +572,8 @@ class Board:
         sql = "SELECT id FROM notes WHERE kind=?"
         if frames is not None:
             sql += f" AND frame IN ({','.join('?' * len(frames))})"
-        current = self.current_note_ids()
-        return [row["id"] for row in self.db.execute(sql + " ORDER BY id", [kind, *(frames or [])])
-                if row["id"] in current]
+        sql += f" AND {_CURRENT_NOTE.format('notes.id')} ORDER BY id"
+        return [row["id"] for row in self.db.execute(sql, [kind, *(frames or [])])]
 
     def attachment(self, note: Note) -> Any:
         if not note.attachment_hash:
@@ -530,56 +585,58 @@ class Board:
                 self._attachment_cache[note.attachment_hash] = json.load(fh)
         return self._attachment_cache[note.attachment_hash]
 
-    _REL_SQL = (
-        # the confidence is the one the stating run gave, not the one of the last writer
-        "SELECT r.src, r.dst, r.type, r.selector, m.confidence, m.run_id AS member FROM relations r "
-        "JOIN run_relations m ON m.src=r.src AND m.dst=r.dst AND m.type=r.type AND m.selector=r.selector"
-    )
-
     def outgoing(self, note_id: str, type_: str | None = None, current_only: bool = True,
                  run_id: str | None = None, models: str | None = None) -> list[Relation]:
-        """Relations that start at a note. By default those a current run stated.
+        """Relations that start at a note. By default those of a current run.
 
         run_id: the relations of exactly that run, for the trace of a replaced note.
-        models: only relations that a run with this model identity stated.
+        models: only relations of a run with this model identity.
         """
-        return self._rels("r.src=?", [note_id], type_, current_only, run_id, models)
+        return self._rels("m.src=?", [note_id], type_, current_only, run_id, models)
 
     def incoming(self, note_id: str, type_: str | None = None, current_only: bool = True,
                  run_id: str | None = None, models: str | None = None) -> list[Relation]:
-        return self._rels("r.dst=?", [note_id], type_, current_only, run_id, models)
+        return self._rels("m.dst=?", [note_id], type_, current_only, run_id, models)
 
     def relations(self, current_only: bool = True) -> list[Relation]:
         return self._rels("", [], None, current_only, None, None)
 
     def outgoing_of_revision(self, note: Note) -> list[Relation]:
-        """The relations of a replaced note: those its own run stated, and those other thinkers stated
+        """The relations of a replaced note: those of its own run, and those other thinkers stated
         from it (for example the evidence a later thinker attached to a finding)."""
-        rows = self.db.execute(
-            self._REL_SQL + " JOIN runs ON runs.id=m.run_id WHERE r.src=? AND (m.run_id=? OR runs.thinker<>?)",
-            (note.id, note.run_id, note.thinker),
-        )
-        found = {(r["src"], r["dst"], r["type"], r["selector"]): self._rel(r) for r in rows}
-        return [found[key] for key in sorted(found)]
+        return self._select("m.src=?", [note.id], "({x}=? OR EXISTS (SELECT 1 FROM runs r WHERE r.id={x} AND r.thinker<>?))",
+                            [note.run_id, note.thinker])
 
     def _rels(self, where: str, args: list[Any], type_: str | None, current_only: bool,
               run_id: str | None, models: str | None) -> list[Relation]:
-        clauses = [c for c in (where, "r.type=?" if type_ else "", "m.run_id=?" if run_id else "",
-                               "m.run_id IN (SELECT id FROM runs WHERE models=?)" if models else "") if c]
-        args = args + ([type_] if type_ else []) + ([run_id] if run_id else []) + ([models] if models else [])
-        current = self.current_run_ids() if current_only and not run_id else None
-        if current is None and not run_id and not models:
-            # Every relation, whichever run stated it. A run that keeps a note states its relations again, so the
-            # rows per run grow with every run: an answer kept by the runs of 150 later questions has 150 rows
-            # per relation. The relations table holds each one once, with the confidence its last statement gave.
-            sql = "SELECT src, dst, type, selector, confidence FROM relations r"
-            rows = self.db.execute(sql + (" WHERE " + " AND ".join(clauses) if clauses else ""), args)
-            return sorted((self._rel(row) for row in rows), key=lambda rel: (rel.src, rel.dst, rel.type, rel.selector))
-        sql = self._REL_SQL + (" WHERE " + " AND ".join(clauses) if clauses else "")
-        found: dict[tuple[str, str, str, str], Relation] = {}
-        for row in self.db.execute(sql, args):
-            if current is None or row["member"] in current:
-                found[(row["src"], row["dst"], row["type"], row["selector"])] = self._rel(row)
+        if type_:
+            where, args = " AND ".join(c for c in (where, "m.type=?") if c), [*args, type_]
+        member, member_args = [], []
+        if run_id:
+            member.append("{x}=?")
+            member_args.append(run_id)
+        elif current_only:
+            member.append("EXISTS (SELECT 1 FROM current c WHERE c.run_id={x} AND c.live)")
+        if models:
+            member.append("EXISTS (SELECT 1 FROM runs r WHERE r.id={x} AND r.models=?)")
+            member_args.append(models)
+        return self._select(where, args, " AND ".join(member), member_args)
+
+    def _select(self, where: str, args: list[Any], member: str, member_args: list[Any]) -> list[Relation]:
+        """The relations that match ``where`` and belong to a run that matches ``member`` (a condition on the
+        run id ``{x}``). A relation belongs to the run that stated it, and to every run that keeps a note at one
+        of its ends with that run as the origin. When two runs state the same relation with another confidence,
+        the later statement wins."""
+        clauses = [where] if where else []
+        if member:
+            carried = ("EXISTS (SELECT 1 FROM run_outputs o WHERE o.note_id IN (m.src, m.dst) "
+                       f"AND o.origin_run=m.run_id AND {member.format(x='o.run_id')})")
+            clauses.append(f"({member.format(x='m.run_id')} OR {carried})")
+            args = [*args, *member_args, *member_args]
+        sql = ("SELECT m.src, m.dst, m.type, m.selector, m.confidence FROM run_relations m"
+               + (" WHERE " + " AND ".join(clauses) if clauses else "") + " ORDER BY m.rowid")
+        found = {(row["src"], row["dst"], row["type"], row["selector"]): self._rel(row)
+                 for row in self.db.execute(sql, args)}
         return [found[key] for key in sorted(found)]
 
     @staticmethod
@@ -592,30 +649,24 @@ class Board:
         if not terms:
             return []
         query = " OR ".join(f'"{t}"' for t in terms)
-        # No SQL limit: the filters for kind and current notes apply first, the loop stops when it has enough.
         # The index holds the kind of each note, so SQLite ranks only the notes of the wanted kinds; the ranks do
         # not change, bm25 counts over the whole index.
         kinds = sorted(set(kinds)) if kinds else []
         by_kind = f" AND kind IN ({','.join('?' * len(kinds))})" if kinds else ""
-        rows = self.db.execute(
-            f"SELECT id FROM notes_fts WHERE notes_fts MATCH ?{by_kind} ORDER BY bm25(notes_fts), id", (query, *kinds)
-        )
-        current = self.current_note_ids()
-        out = []
-        for row in rows:
-            if row["id"] not in current:
-                continue
-            note = self.get(row["id"])
-            if note:
-                out.append(note)
-            if len(out) >= limit:
-                break
-        return out
+        # The ids are ranked first and checked for being current after that, until there are enough. "LIMIT -1"
+        # keeps SQLite from moving the check before the sort, where it would run for every match.
+        ids = [row["id"] for row in self.db.execute(
+            f"SELECT s.id FROM (SELECT id FROM notes_fts WHERE notes_fts MATCH ?{by_kind} "
+            f"ORDER BY bm25(notes_fts), id LIMIT -1) s WHERE {_CURRENT_NOTE.format('s.id')} LIMIT ?",
+            (query, *kinds, limit),
+        )]
+        found = {note.id: note for note in self.get_many(ids)}
+        return [found[i] for i in ids if i in found]
 
     def counts_by_kind(self, current_only: bool = True) -> dict[str, int]:
-        current = self.current_note_ids() if current_only else None
-        counts: dict[str, int] = {}
-        for row in self.db.execute("SELECT id, kind FROM notes"):
-            if current is None or row["id"] in current:
-                counts[row["kind"]] = counts.get(row["kind"], 0) + 1
-        return dict(sorted(counts.items()))
+        if current_only:
+            sql = ("SELECT n.kind, COUNT(DISTINCT n.id) AS n FROM live_current c CROSS JOIN run_outputs o "
+                   "ON o.run_id=c.run_id JOIN notes n ON n.id=o.note_id GROUP BY n.kind ORDER BY n.kind")
+        else:
+            sql = "SELECT kind, COUNT(*) AS n FROM notes GROUP BY kind ORDER BY kind"
+        return {row["kind"]: row["n"] for row in self.db.execute(sql)}

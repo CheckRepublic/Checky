@@ -286,11 +286,10 @@ def not_exported(board: Board, frames: list[Frame], rules: Rules, selection: Sel
 def detector_limits(board: Board) -> dict[str, Any]:
     """The cap a view needs to read a count: a detector at its cap may have found more.
 
-    The runner records the cap of every run that can write findings, under the id of the run. ``by_frame`` states
-    the cap per snapshot and detector, from the runs that wrote the current findings (docs/adr/0246). The smallest
-    of them stays as ``max_candidates_per_detector`` for older readers. When one of these runs has no recorded
-    cap, as on a board of an older version, that entry is null and the smallest is not stated: a view then takes
-    no detector for complete (docs/adr/0224)."""
+    The runner records the cap with every run of a thinker that writes findings. ``by_frame`` states the cap per
+    snapshot and detector, from the runs that wrote the current findings (docs/adr/0246). The smallest of them
+    stays as ``max_candidates_per_detector`` for older readers. When one of these runs has no cap, that entry is
+    null and the smallest is not stated: a view then takes no detector for complete (docs/adr/0224)."""
     by_frame = finding_caps(board)
     caps = [cap for detectors in by_frame.values() for cap in detectors.values()]
     if not caps:
@@ -306,7 +305,7 @@ def idle_thinkers(board: Board, kinds_on_board: dict[str, int]) -> list[dict[str
     stated for this repository", not only that it is missing (docs/adr/0246). A thinker that ran once and then
     lost its input has a run with that error, and the Runs page shows it."""
     recorded = set(board.get_meta("thinkers") or [])
-    ran = {run["thinker"] for run in board.runs()}
+    ran = {run["thinker"] for run in board.runs(outputs=False)}
     catalog = {thinker.id: thinker for thinker in discover()}
     idle = []
     for thinker_id in sorted(recorded - ran - EXTERNAL_WRITERS):
@@ -481,7 +480,7 @@ def frames_from_board(board: Board) -> list[Frame]:
         return [Frame.from_json(f) for f in stored]
     current = board.current_run_ids()
     frames: dict[str, Frame] = {}
-    for run in board.runs():
+    for run in board.runs(outputs=False):
         if run["id"] in current and run["frame"].get("key"):
             frames[run["frame"]["key"]] = Frame.from_json(run["frame"])
     order = {"repo": 0, "snapshot": 1, "pair": 2}

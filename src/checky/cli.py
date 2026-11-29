@@ -120,7 +120,7 @@ def status(repo: str, board: Path | None = None) -> None:
     store = Board(board or board_path(cfg.name))
     for kind, count in store.counts_by_kind().items():
         typer.echo(f"{kind:26} {count}")
-    runs = store.runs()
+    runs = store.runs(outputs=False)
     typer.echo(f"runs {len(runs)}, cost {sum(r['cost_usd'] for r in runs):.4f} USD")
     store.close()
 

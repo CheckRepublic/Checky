@@ -1413,15 +1413,14 @@ def test_the_manifest_states_the_cap_of_the_runs_behind_the_current_findings(sho
     finder.count = 2
     assert go(capped(2), FeedPersona(), OtherFeed(), finder) == []
     assert len(board.notes("finding.candidate")) == 4 and smallest() == 2
-    # a board of an older version has no cap per run: the cap of its findings is not known
-    board.set_meta("limits", {"max_candidates_per_detector": 40})
+    # a run without a cap: the cap of its findings is not known
+    caps = [(row["cap"], row["id"]) for row in board.db.execute("SELECT id, cap FROM runs")]
+    board.db.execute("UPDATE runs SET cap=NULL")
     assert smallest() is None
     # an invocation that leaves the detectors out changes nothing about that
     assert go(capped(2), FeedPersona(), OtherFeed(), finder, only={"t.feed", "t.feed2"}) == []
     assert smallest() is None
-    # an invocation that skips the detectors for an unchanged input states their cap: the cap is part of the input
-    assert go(capped(2), FeedPersona(), OtherFeed(), finder) == []
-    assert smallest() == 2
+    board.db.executemany("UPDATE runs SET cap=? WHERE id=?", caps)
     # the cap of each detector at each snapshot is stated too (docs/adr/0246): a detector that ran with a larger
     # cap does not make the others look complete
     class Other(Finder):
@@ -1441,7 +1440,7 @@ def test_the_manifest_states_the_cap_of_the_runs_behind_the_current_findings(sho
     limits = detector_limits(board)
     assert limits["max_candidates_per_detector"] == 2
     assert {tuple(sorted(caps.items())) for caps in limits["by_frame"].values()} == {(("t", 100), ("u", 2))}
-    board.set_meta("limits", {})
+    board.db.execute("UPDATE runs SET cap=NULL")
     assert {tuple(sorted(caps.items())) for caps in detector_limits(board)["by_frame"].values()} == {
         (("t", None), ("u", None))}
 

@@ -2,7 +2,8 @@
 
 Order is topological over the kinds each thinker reads and writes, ties broken by id.
 A thinker runs exactly once per input set. There is no cache: the board itself remembers
-in ``runs`` which input set a thinker has already processed.
+in ``runs`` which input set a thinker has already processed (by its hash), and in ``run_inputs``
+the notes of that set.
 """
 
 from __future__ import annotations
@@ -306,15 +307,6 @@ class Runner:
             return
         self.board.set_meta(FOLLOWED, read_lines(self.board))
 
-    def _record_cap(self, run_id: str) -> None:
-        """The cap of findings per detector that a run worked with, kept under the id of the run. The export
-        reads it for the runs behind the findings it shows. A run that is selected again because its input
-        came back has its own entry. A run that is skipped for an unchanged input gets the configured cap:
-        the cap is part of that input (docs/adr/0224)."""
-        runs = dict((self.board.get_meta("limits") or {}).get("runs") or {})
-        runs[run_id] = self.repo.limit("max_candidates_per_detector", 40)
-        self.board.set_meta("limits", {"runs": runs})
-
     def _gather(self, thinker: Thinker, frame: Frame) -> tuple[dict[str, list[Note]], list[str]] | None:
         """The input notes of a run and the ids of its input set. Of a kind the thinker does not read, only the ids."""
         visible = visible_frames(frame, self.frames)
@@ -342,13 +334,14 @@ class Runner:
         if run_id in attempted:
             return 0
         attempted.add(run_id)
-        if self.board.find_done_run(thinker.id, thinker.version, frame.key, input_hash):
-            self.board.select_run(run_id)
+        done = self.board.find_done_run(thinker.id, thinker.version, frame.key, input_hash)
+        if done:
+            self.board.select_run(done)
         else:
             started = now_iso()
-            self.board.start_run({"id": run_id, "thinker": thinker.id, "version": thinker.version,
-                                  "type": thinker.type, "frame": frame.to_json(), "frame_key": frame.key,
-                                  "input_hash": input_hash, "input_count": 0, "started_at": started})
+            run_id = self.board.start_run({"id": run_id, "thinker": thinker.id, "version": thinker.version,
+                                           "type": thinker.type, "frame": frame.to_json(), "frame_key": frame.key,
+                                           "input_hash": input_hash, "input_count": 0, "started_at": started})
             self.board.finish_run(run_id, status="done", finished_at=started, error="a required input is gone")
         self.log(f"{thinker.id:22} {frame.label:14} retired: a required input is gone")
         return 1
@@ -366,26 +359,30 @@ class Runner:
         input_hash = content_hash(
             {"thinker": thinker.id, "version": thinker.version, "frame": frame.key, "inputs": input_ids,
              "fingerprint": thinker.fingerprint(ctx), "models": models}, 32)
+        # The id of a run is the hash of its input. ``attempted`` holds that hash id, so a retry under its own id
+        # (Board.start_run) still counts as the same input set within this invocation.
         run_id = "r_" + content_hash([thinker.id, thinker.version, frame.key, input_hash])
         if run_id in attempted:
             return 0
         attempted.add(run_id)
-        if self.board.find_done_run(thinker.id, thinker.version, frame.key, input_hash):
+        done = self.board.find_done_run(thinker.id, thinker.version, frame.key, input_hash)
+        if done:
             # the thinker has seen this input set before: no new run, but that run is the current one again
-            if "finding.candidate" in thinker.produces:
-                # the cap is part of the input of a thinker that writes findings, so the same input is the
-                # same cap: a board that has no entry for this run yet gets one (docs/adr/0224)
-                self._record_cap(run_id)
             current = self.board.current_run(thinker.id, frame.key)
-            if current and current["id"] != run_id:
-                self.board.select_run(run_id)
+            if current and current["id"] != done:
+                self.board.select_run(done)
                 self.log(f"{thinker.id:22} {frame.label:14} reused an earlier run for the same input")
                 return 1
             return 0
         started, t0 = now_iso(), time.monotonic()
-        self.board.start_run({"id": run_id, "thinker": thinker.id, "version": thinker.version, "type": thinker.type,
-                              "frame": frame.to_json(), "frame_key": frame.key, "input_hash": input_hash,
-                              "input_count": len(input_ids), "started_at": started, "models": models})
+        # The cap of findings per detector goes with the run, and the export reads it for the runs behind the
+        # findings it shows. The cap is part of the input of every thinker that writes findings, so a run that
+        # is selected again for the same input has the same cap (docs/adr/0224).
+        cap = self.repo.limit("max_candidates_per_detector", 40) if "finding.candidate" in thinker.produces else None
+        run_id = self.board.start_run({"id": run_id, "thinker": thinker.id, "version": thinker.version,
+                                       "type": thinker.type, "frame": frame.to_json(), "frame_key": frame.key,
+                                       "input_hash": input_hash, "input_count": len(input_ids), "inputs": input_ids,
+                                       "started_at": started, "models": models, "cap": cap})
         current = {"thinker": thinker.id, "frame": frame.label, "frame_key": frame.key, "started_at": started,
                    "done": None, "total": None, "cost_usd": 0.0}
         self._say(**self._where, current=current)
@@ -411,8 +408,6 @@ class Runner:
                                       thinker_level=thinker.level, frame_key=frame.key, recorded_at=started,
                                       notes=ctx.notes, relations=ctx.relations, packs=ctx.packs)
             accepted, rejected = result.accepted, rejected + result.rejected
-        if shown and ctx.kept:
-            self.board.carry_relations(sorted(ctx.kept), thinker.id, frame.key, run_id)
         if status == "done" and rejected and thinker.type in MODEL_TYPES:
             # A refused answer or note is missing from the output. The input set is not processed:
             # the next invocation runs the thinker again, and it asks only for what is missing.
@@ -421,10 +416,8 @@ class Runner:
             run_id, status=status, finished_at=now_iso(), input_tokens=ctx.input_tokens,
             output_tokens=ctx.output_tokens, cost_usd=round(ctx.cost_usd, 6),
             model=",".join(sorted(ctx.models_used)) or None,
-            output_ids=sorted({n.id for n in accepted} | (set(ctx.kept) if shown else set())),
+            outputs=[n.id for n in accepted], kept=ctx.kept if shown else [],
             rejected=[r.to_json() for r in rejected], error=error)
-        if shown and "finding.candidate" in thinker.produces:
-            self._record_cap(run_id)
         line = {"thinker": thinker.id, "frame": frame.label, "status": status, "notes": len(accepted) + len(ctx.kept),
                 "rejected": len(rejected), "seconds": round(time.monotonic() - t0, 2),
                 "input_tokens": ctx.input_tokens, "output_tokens": ctx.output_tokens,

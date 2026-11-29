@@ -1,0 +1,612 @@
+{
+ "commands": {
+  "compare": "uv run python scripts/board_scenarios.py --compare <dir_old> <dir_new>",
+  "measure": "uv run python scripts/board_measure.py --tree <tree> --board <dir>/board.sqlite",
+  "scale": "uv run python scripts/board_scenarios.py --tree <tree> --scale --board-out <dir>/board.sqlite --out <file.json>",
+  "scenarios": "uv run python scripts/board_scenarios.py --tree <tree> --out <dir>",
+  "stop": "uv run python scripts/board_scenarios.py --tree <tree> --stop --out <file.json>"
+ },
+ "commit": "b882b0e",
+ "measures_machine_independent": {
+  "questions_board": {
+   "attachment_bytes": 15257,
+   "file_bytes_after_checkpoint": 78274560,
+   "freelist_pages": 0,
+   "page_count_x_page_size": 78274560,
+   "relation_rows": 335260,
+   "relation_rows_by_table": {
+    "relations": 3072,
+    "run_relations": 332188
+   },
+   "rows": {
+    "meta": 6,
+    "note_subjects": 1163,
+    "notes": 806,
+    "notes_fts": 806,
+    "notes_fts_config": 1,
+    "notes_fts_content": 806,
+    "notes_fts_data": 28,
+    "notes_fts_docsize": 806,
+    "notes_fts_idx": 26,
+    "relations": 3072,
+    "run_relations": 332188,
+    "runs": 516
+   },
+   "what": "scenario 'questions': one analysis with a question in its round, 150 questions, one more analysis"
+  },
+  "scale_board": {
+   "attachment_bytes": 98086,
+   "file_bytes_after_checkpoint": 98037760,
+   "freelist_pages": 0,
+   "page_count_x_page_size": 98037760,
+   "relation_rows": 361469,
+   "relation_rows_by_table": {
+    "relations": 23380,
+    "run_relations": 338089
+   },
+   "rows": {
+    "meta": 6,
+    "note_subjects": 12561,
+    "notes": 7944,
+    "notes_fts": 7944,
+    "notes_fts_config": 1,
+    "notes_fts_content": 7944,
+    "notes_fts_data": 178,
+    "notes_fts_docsize": 7944,
+    "notes_fts_idx": 159,
+    "relations": 23380,
+    "run_relations": 338089,
+    "runs": 1801
+   },
+   "what": "fixture, first run, one unchanged run, 30 head moves, 150 questions; the same on two builds"
+  },
+  "static": {
+   "cache_resets": {
+    "count": 7,
+    "places": [
+     {
+      "function": "__init__",
+      "line": 162,
+      "text": "self._current_ids: set[str] | None = None"
+     },
+     {
+      "function": "__init__",
+      "line": 163,
+      "text": "self._current_runs: set[str] | None = None"
+     },
+     {
+      "function": "transaction",
+      "line": 204,
+      "text": "self._current_ids = self._current_runs = None"
+     },
+     {
+      "function": "snapshot",
+      "line": 216,
+      "text": "self._current_ids = self._current_runs = None"
+     },
+     {
+      "function": "snapshot",
+      "line": 221,
+      "text": "self._current_ids = self._current_runs = None"
+     },
+     {
+      "function": "_start_run",
+      "line": 318,
+      "text": "self._current_ids = self._current_runs = None"
+     },
+     {
+      "function": "finish_run",
+      "line": 343,
+      "text": "self._current_ids = self._current_runs = None"
+     },
+     {
+      "function": "select_run",
+      "line": 351,
+      "text": "self._current_ids = self._current_runs = None"
+     },
+     {
+      "function": "set_meta",
+      "line": 401,
+      "text": "self._current_ids = self._current_runs = None"
+     }
+    ]
+   },
+   "doctor": {
+    "candidates_by_pattern": [
+     "f'the search index holds {indexed} notes, the board {len(notes)}'",
+     "thinkers have two runs with the same place in the order",
+     "relations are stated by a run but missing in the relations table",
+     "relations are stated by no run"
+    ],
+    "checks": [
+     "notes are the output of a current run but not on the board",
+     "notes name a run that has no record",
+     "relations of current runs point to a note that is not on the board",
+     "current notes from E1 on have no derived_from relation",
+     "current notes have no attachment file",
+     "f'the search index holds {indexed} notes, the board {len(notes)}'",
+     "thinkers have two runs with the same place in the order",
+     "runs are still marked as running after more than an hour",
+     "relations are stated by a run but missing in the relations table",
+     "relations are stated by no run"
+    ],
+    "judged_by_hand": {
+     "borderline": [
+      "the search index holds N notes, the board M: notes_fts is a copy of the summaries for search, and it stays in the plan",
+      "thinkers have two runs with the same place in the order: checks runs.seq, an invariant of the order, not a second copy; step 1 removes it with seq"
+     ],
+     "count_only_comparing_two_copies": 2,
+     "which": [
+      "relations are stated by a run but missing in the relations table",
+      "relations are stated by no run"
+     ]
+    }
+   },
+   "updates": {
+    "found": [
+     {
+      "function": "insert_relation",
+      "line": 272,
+      "on_a_run_table": true,
+      "statement": "ON CONFLICT DO UPDATE",
+      "table": "relations",
+      "text": "\"ON CONFLICT(src, dst, type, selector) DO UPDATE SET confidence=excluded.confidence\","
+     },
+     {
+      "function": "insert_relation",
+      "line": 276,
+      "on_a_run_table": true,
+      "statement": "INSERT OR REPLACE",
+      "table": "run_relations",
+      "text": "\"INSERT OR REPLACE INTO run_relations (run_id, src, dst, type, selector, confidence) VALUES (?, ?, ?, ?, ?, ?)\","
+     },
+     {
+      "function": "_start_run",
+      "line": 317,
+      "on_a_run_table": true,
+      "statement": "UPDATE",
+      "table": "{table}",
+      "text": "self.db.execute(f\"UPDATE {table} SET {column}=? WHERE {column}=?\", (attempt, run[\"id\"]))"
+     },
+     {
+      "function": "_start_run",
+      "line": 320,
+      "on_a_run_table": true,
+      "statement": "INSERT OR REPLACE",
+      "table": "runs",
+      "text": "\"INSERT OR REPLACE INTO runs (id, thinker, version, type, frame, frame_key, input_hash, input_count, \""
+     },
+     {
+      "function": "finish_run",
+      "line": 342,
+      "on_a_run_table": true,
+      "statement": "UPDATE",
+      "table": "runs",
+      "text": "self.db.execute(f\"UPDATE runs SET {sets} WHERE id=?\", (*fields.values(), run_id))"
+     },
+     {
+      "function": "select_run",
+      "line": 350,
+      "on_a_run_table": true,
+      "statement": "UPDATE",
+      "table": "runs",
+      "text": "self.db.execute(\"UPDATE runs SET seq=? WHERE id=?\", (seq, run_id))"
+     },
+     {
+      "function": "set_meta",
+      "line": 400,
+      "on_a_run_table": false,
+      "statement": "INSERT OR REPLACE",
+      "table": "meta",
+      "text": "self.db.execute(\"INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)\", (key, canonical(value)))"
+     }
+    ],
+    "judged_by_hand": {
+     "count_on_rows_of_finished_runs": 3,
+     "not_counted": [
+      "finish_run: UPDATE runs SET ... WHERE id=? on the running row; nothing in the statement keeps it from a finished one",
+      "INSERT OR REPLACE INTO run_relations: the key holds the run id, so only rows of this run",
+      "INSERT OR REPLACE INTO runs in _start_run: the earlier row was renamed just before",
+      "INSERT OR REPLACE INTO meta: not a row of a run"
+     ],
+     "which": [
+      "_start_run: UPDATE {table} SET {column} renames the run id of an earlier attempt (failed, skipped, partial or still running) in run_relations, notes and runs",
+      "select_run: UPDATE runs SET seq on a finished run",
+      "insert_relation: ON CONFLICT DO UPDATE SET confidence on a relations row that an earlier, finished run wrote (the row keeps that run_id)"
+     ]
+    }
+   }
+  }
+ },
+ "scenarios": {
+  "files": {
+   "first_run": {
+    "bytes": 1289611,
+    "current_notes": 504,
+    "current_runs": 61,
+    "doctor": [],
+    "doctor_two_hours_later": [],
+    "relations_all": 1048,
+    "relations_current": 1048,
+    "runs": 61,
+    "sha256": "e6c4794cc11f70572f305aba7908da70620847d43415d21983f32c5d465b8592"
+   },
+   "head_moves": {
+    "bytes": 1439542,
+    "current_notes": 507,
+    "current_runs": 61,
+    "doctor": [],
+    "doctor_two_hours_later": [],
+    "relations_all": 1714,
+    "relations_current": 1050,
+    "runs": 104,
+    "sha256": "ecef8f469e261ad5d217ab43ff4674913db0e9a46ba22fcbe07dc275c89d13df"
+   },
+   "input_returns": {
+    "bytes": 1441833,
+    "current_notes": 504,
+    "current_runs": 61,
+    "doctor": [],
+    "doctor_two_hours_later": [],
+    "relations_all": 1714,
+    "relations_current": 1048,
+    "runs": 105,
+    "sha256": "c355df664b08472b604ccf41833398db173df57f1a04a4b733c698798cb8c8e5"
+   },
+   "keep": {
+    "bytes": 88376,
+    "current_notes": 6,
+    "current_runs": 2,
+    "doctor": [],
+    "doctor_two_hours_later": [],
+    "relations_all": 25,
+    "relations_current": 3,
+    "runs": 46,
+    "sha256": "fd240c5feed4da164a6b8c4d8c093e267144833392c700b0e9e9d680bf9609dc"
+   },
+   "questions": {
+    "bytes": 3940044,
+    "current_notes": 806,
+    "current_runs": 63,
+    "doctor": [],
+    "doctor_two_hours_later": [],
+    "relations_all": 3072,
+    "relations_current": 3072,
+    "runs": 516,
+    "sha256": "b67533243ecb9ffdae08ca2c68b60e0ae78cc91ed93241ad874baae7b62bf625"
+   },
+   "retire": {
+    "bytes": 34134,
+    "current_notes": 2,
+    "current_runs": 2,
+    "doctor": [],
+    "doctor_two_hours_later": [],
+    "relations_all": 2,
+    "relations_current": 1,
+    "runs": 6,
+    "sha256": "6093023a755254708b472531087b9c5d09bec1038ba3488443f83c91d585dd37"
+   },
+   "retry": {
+    "bytes": 43264,
+    "current_notes": 7,
+    "current_runs": 3,
+    "doctor": [],
+    "doctor_two_hours_later": [],
+    "relations_all": 6,
+    "relations_current": 6,
+    "runs": 8,
+    "sha256": "f7bb442c7c6d3a249724cb9b5774d4691d075854ee16d2cf453d70990d61b605"
+   }
+  },
+  "note": "sha256 of each normalized file; two executions on b882b0e gave byte-identical files. The files themselves are not in the repository (7.9 MB in all)."
+ },
+ "stop": {
+  "cases": [
+   {
+    "content_equals_uninterrupted": true,
+    "doctor_after_next_run": {
+     "now": [],
+     "two_hours_later": [
+      "1 runs are still marked as running after more than an hour, for example feed.ci repo since 2026-01-01T00:00:00Z"
+     ]
+    },
+    "doctor_after_stop": {
+     "now": [],
+     "two_hours_later": [
+      "1 runs are still marked as running after more than an hour, for example feed.ci repo since 2026-01-01T00:00:00Z"
+     ]
+    },
+    "equals_uninterrupted": false,
+    "fired": "after start_run of feed.ci",
+    "point": "after_start_run",
+    "scenario": "first_run",
+    "step": "first run",
+    "thinker": null
+   },
+   {
+    "content_equals_uninterrupted": true,
+    "doctor_after_next_run": {
+     "now": [],
+     "two_hours_later": [
+      "1 runs are still marked as running after more than an hour, for example feed.ci repo since 2026-01-01T00:00:00Z"
+     ]
+    },
+    "doctor_after_stop": {
+     "now": [],
+     "two_hours_later": [
+      "1 runs are still marked as running after more than an hour, for example feed.ci repo since 2026-01-01T00:00:00Z"
+     ]
+    },
+    "equals_uninterrupted": false,
+    "fired": "in WriteGate.submit of feed.ci, after its first note was inserted",
+    "point": "in_gate",
+    "scenario": "first_run",
+    "step": "first run",
+    "thinker": null
+   },
+   {
+    "content_equals_uninterrupted": true,
+    "doctor_after_next_run": {
+     "now": [],
+     "two_hours_later": [
+      "1 runs are still marked as running after more than an hour, for example feed.ci repo since 2026-01-01T00:00:00Z"
+     ]
+    },
+    "doctor_after_stop": {
+     "now": [],
+     "two_hours_later": [
+      "1 runs are still marked as running after more than an hour, for example feed.ci repo since 2026-01-01T00:00:00Z"
+     ]
+    },
+    "equals_uninterrupted": false,
+    "fired": "before finish_run of feed.ci",
+    "point": "before_finish_run",
+    "scenario": "first_run",
+    "step": "first run",
+    "thinker": null
+   },
+   {
+    "content_equals_uninterrupted": true,
+    "doctor_after_next_run": {
+     "now": [],
+     "two_hours_later": [
+      "1 runs are still marked as running after more than an hour, for example rank.score snap:66c379dd8cee since 2026-01-01T00:00:00Z"
+     ]
+    },
+    "doctor_after_stop": {
+     "now": [],
+     "two_hours_later": [
+      "1 runs are still marked as running after more than an hour, for example rank.score snap:66c379dd8cee since 2026-01-01T00:00:00Z"
+     ]
+    },
+    "equals_uninterrupted": false,
+    "fired": "after start_run of rank.score",
+    "point": "after_start_run",
+    "scenario": "first_run",
+    "step": "first run",
+    "thinker": "rank.score"
+   },
+   {
+    "content_equals_uninterrupted": true,
+    "doctor_after_next_run": {
+     "now": [],
+     "two_hours_later": [
+      "1 runs are still marked as running after more than an hour, for example rank.score snap:66c379dd8cee since 2026-01-01T00:00:00Z"
+     ]
+    },
+    "doctor_after_stop": {
+     "now": [],
+     "two_hours_later": [
+      "1 runs are still marked as running after more than an hour, for example rank.score snap:66c379dd8cee since 2026-01-01T00:00:00Z"
+     ]
+    },
+    "equals_uninterrupted": false,
+    "fired": "in WriteGate.submit of rank.score, after its first note was inserted",
+    "point": "in_gate",
+    "scenario": "first_run",
+    "step": "first run",
+    "thinker": "rank.score"
+   },
+   {
+    "content_equals_uninterrupted": true,
+    "doctor_after_next_run": {
+     "now": [],
+     "two_hours_later": [
+      "1 runs are still marked as running after more than an hour, for example rank.score snap:66c379dd8cee since 2026-01-01T00:00:00Z"
+     ]
+    },
+    "doctor_after_stop": {
+     "now": [],
+     "two_hours_later": [
+      "1 runs are still marked as running after more than an hour, for example rank.score snap:66c379dd8cee since 2026-01-01T00:00:00Z"
+     ]
+    },
+    "equals_uninterrupted": false,
+    "fired": "before finish_run of rank.score",
+    "point": "before_finish_run",
+    "scenario": "first_run",
+    "step": "first run",
+    "thinker": "rank.score"
+   },
+   {
+    "content_equals_uninterrupted": true,
+    "doctor_after_next_run": {
+     "now": [],
+     "two_hours_later": [
+      "1 runs are still marked as running after more than an hour, for example h.items repo since 2026-01-01T00:02:00Z"
+     ]
+    },
+    "doctor_after_stop": {
+     "now": [],
+     "two_hours_later": [
+      "1 runs are still marked as running after more than an hour, for example h.items repo since 2026-01-01T00:02:00Z"
+     ]
+    },
+    "equals_uninterrupted": false,
+    "fired": "after start_run of h.items",
+    "point": "after_start_run",
+    "scenario": "retry",
+    "step": "retry stops early: partial again; flaky done",
+    "thinker": "h.items"
+   },
+   {
+    "content_equals_uninterrupted": true,
+    "doctor_after_next_run": {
+     "now": [],
+     "two_hours_later": [
+      "1 runs are still marked as running after more than an hour, for example h.items repo since 2026-01-01T00:02:00Z"
+     ]
+    },
+    "doctor_after_stop": {
+     "now": [],
+     "two_hours_later": [
+      "1 runs are still marked as running after more than an hour, for example h.items repo since 2026-01-01T00:02:00Z"
+     ]
+    },
+    "equals_uninterrupted": false,
+    "fired": "at the end of WriteGate.submit of h.items, which inserted no note",
+    "point": "in_gate",
+    "scenario": "retry",
+    "step": "retry stops early: partial again; flaky done",
+    "thinker": "h.items"
+   },
+   {
+    "content_equals_uninterrupted": true,
+    "doctor_after_next_run": {
+     "now": [],
+     "two_hours_later": [
+      "1 runs are still marked as running after more than an hour, for example h.items repo since 2026-01-01T00:02:00Z"
+     ]
+    },
+    "doctor_after_stop": {
+     "now": [],
+     "two_hours_later": [
+      "1 runs are still marked as running after more than an hour, for example h.items repo since 2026-01-01T00:02:00Z"
+     ]
+    },
+    "equals_uninterrupted": false,
+    "fired": "before finish_run of h.items",
+    "point": "before_finish_run",
+    "scenario": "retry",
+    "step": "retry stops early: partial again; flaky done",
+    "thinker": "h.items"
+   }
+  ],
+  "note": "doctor 'now' is checked at the time of the stopped step, 'two_hours_later' two hours after it, when a run still marked as running is reported. The next run is the stopped step again, at the same clock. The final result is compared without the step log with the uninterrupted scenario on a board of its own: in full (equals_uninterrupted) and without the record of the runs, the doctor and the run list and usage of the manifest (content_equals_uninterrupted)."
+ },
+ "times_machine_dependent": {
+  "machine": {
+   "machine": "arm64",
+   "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+   "python": "3.13.15"
+  },
+  "note": "medians of the given repetitions, each on a fresh Board (warm OS cache). Compare only with a run on the same machine.",
+  "questions_board_reads": {
+   "export": {
+    "median_ms": 524.9,
+    "reps": 7
+   },
+   "notes_by_kind": {
+    "answer": {
+     "median_ms": 14.11,
+     "reps": 7
+    },
+    "metric.value": {
+     "median_ms": 14.02,
+     "reps": 7
+    },
+    "question": {
+     "median_ms": 14.3,
+     "reps": 7
+    }
+   },
+   "open_and_current_note_ids": {
+    "median_ms": 13.64,
+    "reps": 7
+   },
+   "relations_current": {
+    "median_ms": 243.25,
+    "reps": 7
+   },
+   "search": {
+    "OrderService": {
+     "median_ms": 13.55,
+     "reps": 7
+    },
+    "billing orders": {
+     "median_ms": 13.98,
+     "reps": 7
+    },
+    "cycle": {
+     "median_ms": 13.77,
+     "reps": 7
+    },
+    "question": {
+     "median_ms": 13.65,
+     "reps": 7
+    }
+   }
+  },
+  "scale_board_reads": {
+   "export": {
+    "median_ms": 687.72,
+    "reps": 7
+   },
+   "notes_by_kind": {
+    "answer": {
+     "median_ms": 20.36,
+     "reps": 7
+    },
+    "metric.value": {
+     "median_ms": 32.35,
+     "reps": 7
+    },
+    "question": {
+     "median_ms": 19.65,
+     "reps": 7
+    }
+   },
+   "open_and_current_note_ids": {
+    "median_ms": 19.63,
+    "reps": 7
+   },
+   "relations_current": {
+    "median_ms": 256.09,
+    "reps": 7
+   },
+   "search": {
+    "OrderService": {
+     "median_ms": 20.45,
+     "reps": 7
+    },
+    "billing orders": {
+     "median_ms": 22.9,
+     "reps": 7
+    },
+    "cycle": {
+     "median_ms": 19.94,
+     "reps": 7
+    },
+    "question": {
+     "median_ms": 19.28,
+     "reps": 7
+    }
+   }
+  },
+  "scale_build": {
+   "first_full_run_s": 0.516,
+   "head_moves": {
+    "count": 30,
+    "median_s": 0.645,
+    "total_s": 19.446
+   },
+   "questions": {
+    "count": 150,
+    "median_s": 0.154,
+    "total_s": 23.76
+   },
+   "unchanged_run_s": 0.091
+  }
+ },
+ "what": "PLAN.md step 0: the old board, measured before step 1. Made with scripts/board_scenarios.py and scripts/board_measure.py on a copy of the tree at b882b0e."
+}

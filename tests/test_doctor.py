@@ -62,23 +62,50 @@ def test_the_check_names_a_derived_note_without_a_source(shop_config, board):
     small_board(shop_config, board)
     metric = board.notes("metric.value")[0]
     board.db.execute("DELETE FROM run_relations WHERE src=?", (metric.id,))
-    assert check_board(board) == [
-        f"1 current notes from E1 on have no derived_from relation, for example {metric.id}",
-        f"2 relations are stated by no run, for example {metric.id} -> {board.notes('persona')[0].id}, "
-        f"{metric.id} -> {board.notes('persona')[1].id}",
-    ]
+    assert check_board(board) == [f"1 current notes from E1 on have no derived_from relation, for example {metric.id}"]
 
 
 def test_the_check_names_a_run_that_never_ended(shop_config, board):
     small_board(shop_config, board)
     board.db.execute("UPDATE runs SET status='running', started_at='2026-11-28T10:00:00Z' WHERE thinker='t.count'")
     board.db.commit()
-    board._current_ids = board._current_runs = None
     at = datetime(2026, 11, 28, 10, 30, tzinfo=UTC)
     assert not any("still marked as running" in p for p in check_board(board, now=at))  # it may still be at work
     late = check_board(board, now=datetime(2026, 11, 28, 12, 0, tzinfo=UTC))
     assert "1 runs are still marked as running after more than an hour, for example t.count repo since " \
            "2026-11-28T10:00:00Z" in late
+
+
+def test_the_check_names_slots_and_outputs_that_point_nowhere(shop_config, board):
+    small_board(shop_config, board)
+    count = board.current_run("t.count", "repo")["id"]
+    persona = board.notes("persona")[0]
+    board.db.execute("UPDATE runs SET status='failed' WHERE id=?", (count,))
+    board.db.execute("INSERT INTO current (thinker, frame_key, run_id, ord) VALUES ('t.ghost', 'repo', 'r_ghost', 99)")
+    # a thinker that is not live: its output is not current
+    board.db.execute("INSERT INTO run_outputs (run_id, note_id, origin_run) VALUES ('r_ghost', 'n_nowhere', 'r_ghost')")
+    board.db.execute("INSERT INTO run_outputs (run_id, note_id, origin_run) VALUES (?, ?, 'r_nowhere')",
+                     (count, persona.id))
+    problems = check_board(board)
+    assert "2 current runs have no record or are neither done nor partial, for example t.count repo, t.ghost repo" \
+        in problems
+    assert "1 notes are the output of an earlier run but not on the board, for example n_nowhere" in problems
+    assert "2 outputs name an origin run that has no record, for example " \
+        f"{persona.id} from r_nowhere, n_nowhere from r_ghost" in problems
+
+
+def test_the_check_names_a_slot_that_disagrees_with_its_run_or_with_meta(shop_config, board):
+    small_board(shop_config, board)
+    board.db.execute("UPDATE current SET live=0 WHERE thinker='t.feed'")
+    board.db.execute("UPDATE current SET frame_key='snap:000000000000' WHERE thinker='t.count'")
+    board.db.execute("INSERT INTO run_relations (run_id, src, dst, type) VALUES ('r_ghost', 'n_a', 'n_b', 'evidence')")
+    board.db.execute("INSERT INTO run_inputs (run_id, note_id) VALUES ('r_ghost', 'n_a')")
+    problems = check_board(board)
+    assert "1 current runs belong to another thinker or frame, for example t.count snap:000000000000" in problems
+    # the slot of t.count now names a frame the analysis does not have, and still counts as live
+    assert "2 slots do not agree with the frames and thinkers of the last analysis, for example " \
+        "t.count snap:000000000000, t.feed repo" in problems
+    assert "1 runs have relations but no record" in problems and "1 runs have inputs but no record" in problems
 
 
 def test_the_doctor_command_ends_with_1_on_a_broken_board(shop, shop_config, tmp_path, monkeypatch):

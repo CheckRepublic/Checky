@@ -51,6 +51,7 @@ uv run checky run kafka --llm fake    # model thinkers answer with the fixed ans
 uv run checky run kafka               # live when a key is set, else off
 uv run checky status kafka            # notes per kind on the board. "checky usage": the cost of the models so far
 uv run checky doctor kafka            # check that the tables of the board agree. Reads only, code 1 on a broken rule
+uv run checky why kafka rank.score --frame snap:<commit>   # the input notes by which a thinker's last run differs
 ```
 
 The same for `artemis` and `hadoop`. A run from an empty board takes about one minute per repository on the
