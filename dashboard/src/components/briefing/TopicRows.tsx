@@ -160,7 +160,7 @@ export function DecidedRow({ repo, decided, since, param, factsId }: { repo: str
         <h3 className={STATEMENT}>
           {formatCount(decided.count)} decision{decided.count === 1 ? " was" : "s were"} made in code since {since}.
         </h3>
-        <p className={WHY}>{record} I read them out of the pull requests, and your team says whether they stand.</p>
+        <p className={WHY}>{record} Checky read them out of the pull requests, and your team says whether they stand.</p>
         <Action href={`${withParams(`/${repo}/adrs`, { since: param })}#agenda`}>Open the agenda</Action>
       </div>
       <div className="grid min-w-0 items-start gap-x-10 gap-y-4 xl:grid-cols-2">
