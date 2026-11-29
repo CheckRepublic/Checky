@@ -159,8 +159,12 @@ class Board:
             self.db.execute("INSERT OR IGNORE INTO meta (key, value) VALUES ('schema', ?)", (str(SCHEMA_VERSION),))
             self.db.commit()
         self._attachment_cache: dict[str, Any] = {}
+        # What is current is computed from the runs and cached. The cache is dropped by itself when the board
+        # changes: ``_seen`` is the state of the board the cache was computed from (docs/adr/0316).
         self._current_ids: set[str] | None = None
         self._current_runs: set[str] | None = None
+        self._seen: tuple[Any, ...] | None = None
+        self._ahead: tuple[frozenset[str], frozenset[str]] | None = None
         self._depth = 0  # open transaction() blocks: their commits wait for the outermost one
 
     def _check_schema(self) -> None:
@@ -201,7 +205,7 @@ class Board:
             self._depth -= 1
             if self._depth == 0:
                 self.db.rollback()
-                self._current_ids = self._current_runs = None
+                self._seen = None  # a rollback takes changes back, and no counter says so
             raise
         self._depth -= 1
         self._commit()
@@ -213,12 +217,10 @@ class Board:
             yield  # this connection writes: its reads see one state already
             return
         self.db.execute("BEGIN")
-        self._current_ids = self._current_runs = None
         try:
             yield
         finally:
             self.db.commit()
-            self._current_ids = self._current_runs = None
 
     def _commit(self) -> None:
         if self._depth == 0:
@@ -315,7 +317,6 @@ class Board:
             attempt = f"{run['id']}~{earlier['seq']}"
             for table, column in (("run_relations", "run_id"), ("notes", "run_id"), ("runs", "id")):
                 self.db.execute(f"UPDATE {table} SET {column}=? WHERE {column}=?", (attempt, run["id"]))
-            self._current_ids = self._current_runs = None
         self.db.execute(
             "INSERT OR REPLACE INTO runs (id, thinker, version, type, frame, frame_key, input_hash, input_count, "
             "status, started_at, seq, models) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'running', ?, ?, ?)",
@@ -340,7 +341,6 @@ class Board:
                 fields[key] = canonical(fields[key])
         sets = ", ".join(f"{k}=?" for k in fields)
         self.db.execute(f"UPDATE runs SET {sets} WHERE id=?", (*fields.values(), run_id))
-        self._current_ids = self._current_runs = None
         self._commit()
 
     def select_run(self, run_id: str) -> None:
@@ -348,7 +348,6 @@ class Board:
         with self.transaction():
             seq = self.db.execute("SELECT COALESCE(MAX(seq), 0) + 1 AS s FROM runs").fetchone()["s"]
             self.db.execute("UPDATE runs SET seq=? WHERE id=?", (seq, run_id))
-            self._current_ids = self._current_runs = None
 
     def current_run(self, thinker: str, frame_key: str) -> dict[str, Any] | None:
         row = self.db.execute(
@@ -398,7 +397,6 @@ class Board:
 
     def set_meta(self, key: str, value: Any) -> None:
         self.db.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", (key, canonical(value)))
-        self._current_ids = self._current_runs = None
         self._commit()
 
     def get_meta(self, key: str) -> Any:
@@ -418,16 +416,33 @@ class Board:
 
     def current_run_ids(self) -> set[str]:
         """The last completed or partial run per thinker and frame. Their outputs are what a view shows."""
+        self._drop_stale()
         if self._current_runs is None:
             self._current_runs = self._query_current_runs()
         return self._current_runs
 
+    def _drop_stale(self) -> None:
+        """Forget what was computed from another state of the board. ``data_version`` moves when another
+        connection commits, ``total_changes`` with every row this connection writes."""
+        seen = (self.db.execute("PRAGMA data_version").fetchone()[0], self.db.total_changes, self._ahead)
+        if seen != self._seen:
+            self._seen, self._current_ids, self._current_runs = seen, None, None
+
+    def look_ahead(self, frames: Iterable[str], thinkers: Iterable[str]) -> None:
+        """This connection reads the board as if these frames and thinkers were the recorded ones. The runner
+        works that way during a round and records them when the round has ended, so every other reader sees
+        the state of the last complete round until then (docs/adr/0316)."""
+        self._ahead = (frozenset(frames), frozenset(thinkers))
+
     def _query_current_runs(self) -> set[str]:
         """Only frames and thinkers of the last analysis count. The run of an old head, of a snapshot
         that is no longer configured, or of a thinker that is gone stays on the board as history."""
-        frames, thinkers = self.get_meta("frames"), self.get_meta("thinkers")
-        live_frames = {f["key"] for f in frames} if frames else None
-        live_thinkers = set(thinkers) if thinkers else None
+        if self._ahead:
+            live_frames, live_thinkers = self._ahead
+        else:
+            frames, thinkers = self.get_meta("frames"), self.get_meta("thinkers")
+            live_frames = {f["key"] for f in frames} if frames else None
+            live_thinkers = set(thinkers) if thinkers else None
         rows = self.db.execute(
             f"SELECT id, thinker, frame_key FROM runs r WHERE {_SHOWN} AND seq = (SELECT MAX(seq) FROM runs r2 "
             f"WHERE r2.thinker=r.thinker AND r2.frame_key=r.frame_key AND r2.{_SHOWN})"
@@ -438,9 +453,21 @@ class Board:
             and (live_thinkers is None or row["thinker"] in live_thinkers)
         }
 
+    def outdated(self) -> list[dict[str, Any]]:
+        """The last attempt per thinker and frame that failed or was skipped while an earlier run is still
+        shown: what the board shows from that thinker is older than its input."""
+        current = self.current_run_ids()
+        shown = {(row["thinker"], row["frame_key"])
+                 for row in self.db.execute("SELECT id, thinker, frame_key FROM runs") if row["id"] in current}
+        rows = self.db.execute(
+            "SELECT thinker, frame_key, status, error FROM runs r WHERE status IN ('failed', 'skipped') "
+            "AND seq = (SELECT MAX(seq) FROM runs r2 WHERE r2.thinker=r.thinker AND r2.frame_key=r.frame_key) "
+            "ORDER BY thinker, frame_key").fetchall()
+        return [dict(row) for row in rows if (row["thinker"], row["frame_key"]) in shown]
+
     def current_note_ids(self) -> set[str]:
+        current = self.current_run_ids()  # drops a stale cache first
         if self._current_ids is None:
-            current = self.current_run_ids()
             ids: set[str] = set()
             for row in self.db.execute(f"SELECT id, output_ids FROM runs WHERE {_SHOWN}"):
                 if row["id"] in current:

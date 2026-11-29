@@ -30,7 +30,7 @@ from checky.gitrepo import GitRepo
 from checky.llm.gateway import BudgetExceeded, ModelGateway, ModelUnavailable, build_gateway
 from checky.llm.usage import budget_state
 from checky.reviews import FOLLOWED, affected, read_lines
-from checky.runner.manifest import FRAME_TYPES, THINKER_TYPES, RunContext, Thinker
+from checky.runner.manifest import FRAME_TYPES, THINKER_TYPES, RunContext, Thinker, source_hash
 from checky.runner.status import StatusFile
 
 log = logging.getLogger("checky.runner")
@@ -348,12 +348,14 @@ class Runner:
 
     def _round(self) -> list[dict[str, Any]]:
         attempted: set[str] = set()
+        thinkers = sorted({t.id for t in self.order} | EXTERNAL_WRITERS)
         if not self.use_recorded_frames:
-            # The board remembers the frames and thinkers of this analysis. Only their runs are current, and the
-            # export describes these frames. "--only" and "--max-stage" do not hide the other thinkers.
-            self.board.set_meta("frames", [f.to_json() for f in self.frames])
+            # Only the runs of the frames and thinkers of this analysis are current. The runner reads the board
+            # that way from now on. Every other reader keeps the state of the last complete round until this
+            # one has ended: a round that moves the head would show a head without findings for its whole length,
+            # and one that is stopped would leave the board like that (docs/adr/0316).
             # A thinker that was left out because an input kind lost its writer is not live: its old output must go.
-            self.board.set_meta("thinkers", sorted({t.id for t in self.order} | EXTERNAL_WRITERS))
+            self.board.look_ahead([f.key for f in self.frames], thinkers)
         else:
             # A command runs a thinker the last analysis did not have (answer.agent, or feed.reviews on a board
             # that is older than it): its output is current from now on.
@@ -376,6 +378,12 @@ class Runner:
             last = sorted({line["thinker"] for line in self.report[before:]})
             self.log(f"not settled after {MAX_ROUNDS} rounds, the last one still ran: {', '.join(last) or 'reused runs'}."
                      " Run again.")
+        if not self.use_recorded_frames:
+            # The board remembers the frames and thinkers of this analysis, and the export describes these frames.
+            # "--only" and "--max-stage" do not hide the other thinkers.
+            with self.board.transaction():
+                self.board.set_meta("frames", [f.to_json() for f in self.frames])
+                self.board.set_meta("thinkers", thinkers)
         self._follow_reviews()
         self.git.close()
         return self.report
@@ -455,7 +463,8 @@ class Runner:
         models = self.gateway.identity_for(thinker.id) if thinker.type in MODEL_TYPES else None
         input_hash = content_hash(
             {"thinker": thinker.id, "version": thinker.version, "frame": frame.key, "inputs": input_ids,
-             "fingerprint": thinker.fingerprint(ctx), "models": models}, 32)
+             "fingerprint": thinker.fingerprint(ctx), "models": models,
+             "code": source_hash(type(thinker).__module__)}, 32)
         run_id = "r_" + content_hash([thinker.id, thinker.version, frame.key, input_hash])
         if run_id in attempted:
             return 0
@@ -543,6 +552,8 @@ class Runner:
             accepted, rejected = result.accepted, rejected + result.rejected
         if shown and ctx.kept:
             self.board.carry_relations(sorted(ctx.kept), thinker.id, frame.key, run_id)
+        if status == "failed" or rejected:
+            ctx.models.forget()  # a kept answer must not bring the same failure or refusal back
         if status == "done" and rejected and thinker.type in MODEL_TYPES:
             # A refused answer or note is missing from the output. The input set is not processed:
             # the next invocation runs the thinker again, and it asks only for what is missing.
