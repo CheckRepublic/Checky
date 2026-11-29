@@ -12,6 +12,7 @@ from typer.testing import CliRunner
 
 from checky import export
 from checky.board.lock import board_in_use
+from checky.board.model import ALWAYS, Note, subject
 from checky.board.store import Board
 from checky.cli import app
 from checky.commands import watch
@@ -19,7 +20,8 @@ from checky.commands.rebuild import set_aside
 from checky.config import RepoConfig
 from checky.llm.gateway import FakeGateway
 from checky.llm.usage import UsageLog, budget_state, now_iso
-from checky.runner.runner import discover
+from checky.runner.manifest import Thinker, needs
+from checky.runner.runner import Runner, discover
 from checky.runner.status import StatusFile
 from conftest import run_pipeline
 from fixtures.build_fixture import fixture_config_dict
@@ -312,6 +314,59 @@ def test_a_run_past_its_time_limit_ends_as_failed_and_the_others_go_on(shop_conf
     assert all(line["seconds"] < 3 for line in lines)
     # the thinkers that do not need it still ran
     assert any(line["thinker"] == "metric.structure" and line["status"] == "done" for line in runner.report)
+
+
+def test_a_model_thinker_past_its_time_limit_keeps_what_it_has_and_the_next_run_asks_the_rest(shop_config, tmp_path):
+    """Dropped, a run that needs longer than its limit starts from nothing in every round and never ends."""
+    asked: list[str] = []
+
+    class Feed(Thinker):
+        id, type, level, stage, frame, produces = "t.feed", "feeder", 0, 1, "repo", ("persona",)
+
+        def run(self, ctx):
+            for pid in ("cto", "engineer", "operator"):
+                ctx.emit(Note(kind="persona", summary=f"Persona {pid}", subject=[subject("persona", pid)],
+                              payload={"persona_id": pid, "title": pid, "implicit_question": "What matters?"},
+                              valid_from=ALWAYS))
+
+    class Slow(Thinker):
+        """One model call per persona. The second call of a run hangs."""
+
+        id, type, level, stage, frame = "t.slow", "llm", 3, 1, "repo"
+        consumes, produces = needs("persona"), ("metric.value",)
+        timeout_seconds = 1
+
+        def run(self, ctx):
+            done = {n.payload["about"]: n for n in ctx.board.notes("metric.value", current_only=False)}
+            calls = 0
+            for persona in ctx.inputs("persona"):
+                pid = persona.payload["persona_id"]
+                if pid in done:
+                    ctx.keep(done[pid])
+                    continue
+                if calls:
+                    time.sleep(5)
+                calls += 1
+                asked.append(pid)
+                answer = ctx.models.claude(system="s", user=pid, schema={"type": "object"}, fake=lambda: {"v": 1})
+                ctx.emit(Note(kind="metric.value", summary=f"Answer about {pid}", valid_from=ALWAYS,
+                              subject=[subject("repo", ctx.repo.name)],
+                              payload={"metric": "repo.files", "scope": "repo", "value": answer.data["v"],
+                                       "about": pid}), sources=[persona])
+
+    def round_():
+        store = Board(tmp_path / "board.sqlite")
+        runner = Runner(shop_config, store, gateway=FakeGateway(), thinkers=[Feed(), Slow()], log=lambda _m: None)
+        line = next(line for line in runner.run() if line["thinker"] == "t.slow")
+        about = sorted(n.payload["about"] for n in store.notes("metric.value"))
+        store.close()
+        return line["status"], line["error"], about
+
+    limit = "stopped: timed out after 1 s, the time limit of t.slow"
+    assert round_() == ("partial", limit, ["cto"])
+    assert round_() == ("partial", limit, ["cto", "engineer"])
+    assert round_() == ("done", None, ["cto", "engineer", "operator"])
+    assert asked == ["cto", "engineer", "operator"]  # every answer was asked once
 
 
 def test_every_answer_of_a_decision_model_shows_in_the_status(shop_config, tmp_path):

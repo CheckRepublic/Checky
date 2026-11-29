@@ -558,9 +558,13 @@ class Runner:
             with time_limit(timeout_of(thinker), thinker.id):
                 thinker.run(ctx)
         except ThinkerTimeout as err:
-            # a run that hangs or works far too long must not hold every thinker after it: it ends as failed,
-            # what it emitted is dropped, and the next round tries again
-            status, error = "failed", f"stopped: {err}"
+            # A run that hangs or works far too long must not hold every thinker after it. A deterministic
+            # thinker ends as failed, what it emitted is dropped, and the next round tries again. A model thinker
+            # keeps what it has, as after a stop by a signal: its output is complete at every model call and was
+            # paid for. Dropped, a run that needs longer than its limit would start from nothing in every round
+            # and never get through (tone.comment with 6,400 comments, docs/adr/0340).
+            produced = thinker.type in MODEL_TYPES and bool(ctx.notes or ctx.kept or ctx.relations)
+            status, error = "partial" if produced else "failed", f"stopped: {err}"
             log.error("%s %s: run %s %s", self.repo.name, thinker.id, frame.label, err)
         except (ModelUnavailable, BudgetExceeded) as err:
             # The models stopped the run. What the thinker emitted and kept before that still counts:
