@@ -8,12 +8,23 @@ from checky.board.store import Board
 from checky.commands.review import DRAFT_FIELDS
 from checky.config import RepoConfig
 from checky.llm.gateway import ModelUnavailable
-from checky.thinkers.adr_retro import AdrRetro, Signals, batches
+from checky.thinkers.adr_retro import MAX_TEXT, AdrRetro, Signals, batches, readable
 from checky.thinkers.triage_change import TriageChange
 from fixtures.build_fixture import complete_config_dict
 
 from . import model_stubs
-from .model_stubs import Changes, Drift, Gateway, Reviews, run_record, run_thinkers, sources_of
+from .model_stubs import (
+    ADR_BILLING,
+    ADR_PACKAGE,
+    Changes,
+    Decisions,
+    Drift,
+    Gateway,
+    Reviews,
+    run_record,
+    run_thinkers,
+    sources_of,
+)
 
 FIRST = "derived-pr-10"  # the draft of the step, named after the first change it cites
 EVENT_BUS = "derived-pr-30"  # the draft of the change that reads like a decision
@@ -79,8 +90,8 @@ def rejections(board):
 def test_a_step_between_snapshots_gives_a_draft_and_the_change_before_it_a_batch(shop_config, board):
     gateway = Gateway(answer=answers())
     run_thinkers(shop_config, board, thinkers(changepoints=True), gateway)
-    assert gateway.count("adr.retro") == 2  # the step from t0 to head, and the change before the first snapshot
-    step, batch = [c for c in gateway.calls if c["purpose"] == "adr.retro"]
+    assert gateway.count("adr.retro") == 2  # the change before the first snapshot, then the step from t0 to head
+    batch, step = [c for c in gateway.calls if c["purpose"] == "adr.retro"]  # the oldest occasion is asked first
     assert "reasoned guess" in step["system"] and "cross-cutting" in step["system"]
     pack = pack_of(step["text"])
     # the changepoint of this step, the differences of the module graph (not the metric), then the changes
@@ -206,7 +217,7 @@ def test_gate_refuses_a_draft_with_a_pull_request_that_is_not_in_the_pack(shop_c
     run_thinkers(shop_config, board, thinkers(), gateway)
     calls = [c for c in gateway.calls if c["purpose"] == "adr.retro"]
     assert len(calls) == 3  # the step is asked once more with the reason
-    assert "cites #999" in calls[1]["text"] and "Your previous answer was refused" in calls[1]["text"]
+    assert "cites #999" in calls[2]["text"] and "Your previous answer was refused" in calls[2]["text"]
     assert board.notes("adr") == []
     assert rejections(board) == ["refused after one more request: cites #999, which is no pull request or issue of the evidence pack"]
     # the refused answer is remembered too: the next run does not pay for the same answer again
@@ -270,10 +281,10 @@ def test_retro_stops_at_the_token_budget_and_the_next_run_goes_on(shop_config, b
     run_thinkers(shop_config, board, [Drift(), Changes(decision=True), TriageChange()], gateway)  # sorted, free
     gateway.tokens = 1000
     run_thinkers(shop_config, board, thinkers(decision=True), gateway)
-    assert gateway.count("adr.retro") == 1 and list(drafts(board)) == [FIRST]
+    assert gateway.count("adr.retro") == 1 and list(drafts(board)) == []  # the oldest change, which holds no decision
     record = run_record(board, "adr.retro", "repo")
     assert record["status"] == "partial" and "stopped early" in record["error"]
-    assert (coverage(board)["read"], coverage(board)["waiting"]) == (4, 1)  # the page says the record is not complete
+    assert (coverage(board)["read"], coverage(board)["waiting"]) == (1, 4)  # the page says the record is not complete
     # the same input again: the run is tried once more and stops at the same place, with nothing lost
     run_thinkers(shop_config, board, thinkers(decision=True), gateway)
     assert gateway.count("adr.retro") == 2 and coverage(board)["waiting"] == 0 and list(drafts(board)) == [FIRST]
@@ -419,19 +430,81 @@ def test_a_draft_is_derived_from_every_note_its_text_names(shop_config, board):
     assert named == {"commit:0a1b2c3d4e5f", "pr:10"}  # pr:10 links issue 100: a review can cite it later
 
 
-def test_batches_hold_the_changes_of_one_quarter_sorted_by_module():
-    def change(number, date, module):
+def test_batches_keep_the_changes_of_one_module_and_of_one_issue_together():
+    def change(number, date, module, issues=()):
         return Note(kind="change", summary=f"Change pr:{number}.", subject=[subject("pr", str(number))],
-                    payload={"change_id": f"pr:{number}", "title": "T", "merged_at": date, "modules": [module]},
-                    valid_from=date)
+                    payload={"change_id": f"pr:{number}", "title": "T", "merged_at": date, "modules": [module],
+                             "issue_numbers": list(issues)}, valid_from=date)
+
+    def modules(batch):
+        return [c.payload["modules"][0] for c in batch]
 
     old = [change(i, f"2023-02-{i:02d}T10:00:00Z", "exam" if i % 2 else "atlas") for i in range(1, 26)]
     new = [change(40, "2025-05-01T10:00:00Z", "core")]
-    cut = batches([*old, *new])
-    assert [len(b) for b in cut] == [1, 20, 5]  # the newest quarter first, then twenty changes per batch
-    assert [c.payload["modules"][0] for c in cut[1]] == ["atlas"] * 12 + ["exam"] * 8
+    cut = batches([*new, *old])
+    # the oldest quarter first. Twelve and thirteen changes do not fit one batch, and no module is split to fill one
+    assert [modules(b) for b in cut] == [["atlas"] * 12, ["exam"] * 13, ["core"]]
     # what is left after the first batch of a quarter is cut the same way by a later run
-    assert [[c.id for c in b] for b in batches(cut[2])] == [[c.id for c in cut[2]]]
+    assert [[c.id for c in b] for b in batches([*cut[1], *cut[2]])] == [[c.id for c in b] for b in cut[1:]]
+
+    # a module with twenty changes or more fills batches of its own, and what is left shares one with the next
+    many = [change(i, f"2023-03-{i % 28 + 1:02d}T10:00:00Z", "atlas") for i in range(100, 125)]
+    assert [len(b) for b in batches([*many, *old[:2]])] == [20, 7]
+    # changes that link the same issue stand together, also across modules and through a chain of issues
+    linked = [change(1, "2023-02-01T10:00:00Z", "atlas", [7]), change(2, "2023-02-02T10:00:00Z", "exam", [7, 8]),
+              change(3, "2023-02-03T10:00:00Z", "core"), change(4, "2023-02-04T10:00:00Z", "quiz", [8])]
+    (batch,) = batches(linked)
+    assert modules(batch) == ["exam", "quiz", "atlas", "core"] or modules(batch) == ["atlas", "exam", "quiz", "core"]
+
+
+def test_the_text_of_a_pull_request_is_cleaned_before_it_is_cut():
+    boxes = "### Checklist\r\n#### General\r\n" + "- [x] I followed the guidelines of the project.\r\n" * 100
+    body = (boxes + "<!-- say why -->\r\n### Motivation and Context\r\nDirect calls made releases slow.\r\n\r\n"
+            "### Steps for Testing\r\n1. Log in.\r\n#### Exam mode\r\n2. Start an exam.\r\n"
+            "### Latest state\r\nWe chose the event bus.\r\n### Screenshots\r\n![x](y.png)\r\n")
+    # the board holds the first 4000 characters as "body" and what follows as "body_rest"
+    text = readable({"body": body[:4000], "body_rest": body[4000:]})
+    assert text == ("### Motivation and Context\nDirect calls made releases slow.\n"
+                    "### Latest state\nWe chose the event bus.")
+    assert len(readable({"body": "word " * 2000})) == MAX_TEXT
+
+
+def test_a_request_names_the_decisions_on_record_and_a_draft_says_which_one_it_continues(shop_config, board):
+    def retro(text, data):
+        if is_step(text):
+            return edit(data, continues="0002")
+        (change,) = ids_of(text, "change")  # the change before the first snapshot gives a draft this time
+        return {"features": [], "decisions": [{
+            "title": "Keep pricing in orders", "kind": "convention", "kind_reason": "Later code must follow it.",
+            "context": "Pricing grew.", "decision": "Pricing stays in orders.", "reason": "", "alternatives": "",
+            "consequences": "The pack shows no effect.", "sources": [change], "reason_sources": [],
+            "continues": "0099"}]}  # not among the known decisions of the request
+
+    gateway = Gateway(answer=answers(retro))
+    run_thinkers(shop_config, board, [Decisions(ADR_BILLING, ADR_PACKAGE), *thinkers()], gateway)
+    calls = [c for c in gateway.calls if c["purpose"] == "adr.retro"]
+    batch, step = [request(c["text"]) for c in calls]
+    # the record about billing and orders goes with a request about these modules, the unrelated record with none
+    assert batch["known"] == [{"adr": "0002", "title": ADR_BILLING["title"], "origin": "documented",
+                               "date": "2024-09-01", "decision": ADR_BILLING["decision"]}]
+    # the step is the later occasion: it also knows the draft the batch before it gave
+    assert [(k["adr"], k["origin"]) for k in step["known"]] == [("0002", "documented"), ("derived-pr-5", "derived")]
+    assert calls[1]["schema"]["properties"]["decisions"]["items"]["properties"]["continues"]["enum"] == [
+        "", "0002", "derived-pr-5"]
+    found = drafts(board)
+    assert (found[FIRST].payload["continues"], found["derived-pr-5"].payload["continues"]) == ("0002", None)
+
+
+def test_a_change_that_only_carries_out_a_known_decision_gets_no_draft_and_counts_as_architecture(shop_config, board):
+    def retro(text, data):
+        return {"decisions": [], "features": [], "repeats": ids_of(text, "change")} if is_step(text) else data
+
+    gateway = Gateway(answer=answers(retro))
+    run_thinkers(shop_config, board, [Decisions(ADR_BILLING), *thinkers()], gateway)
+    assert drafts(board).keys() == {"0002"}
+    mark = markers(board)["step:commit:0a1b2c3d4e5f,pr:10,pr:20"].payload
+    assert (mark["decisions"], set(mark["classified"].values())) == (0, {"architecture"})
+    assert (coverage(board)["architecture"], coverage(board)["waiting"]) == (3, 0)
 
 
 def test_signals_are_measured_from_the_step_a_change_was_merged_in():

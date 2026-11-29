@@ -2,6 +2,7 @@
 
 Two decisions form a pair when they share a module, a keyword of the title or a cited source, or when
 a draft derived from the history and a decision the team wrote are dated within 45 days of each other.
+A draft that names another decision in ``continues`` (adr.retro) forms a pair with it that comes before all others.
 Pairs that share more of these come first, and a pair from the same period (dated within 120 days) comes
 before one that shares as much across years. So with many drafts the limit ``relate_max_pairs`` (1000) keeps
 the pairs within the same module and period and cuts the weakest. For each pair the
@@ -98,6 +99,9 @@ def decision_pairs(decisions: list[Note], limit: int = MAX_PAIRS) -> list[tuple[
         for newer in ordered[i + 1:]:
             shared = sum(bool(a & b) for a, b in zip(traits[older.id], traits[newer.id], strict=True))
             shared += near(older, newer)
+            # a draft that says it continues the other decision: this pair is always asked
+            shared += 3 * (older.payload["adr_id"] == newer.payload.get("continues")
+                           or newer.payload["adr_id"] == older.payload.get("continues"))
             if shared:
                 days = days_apart(older, newer)
                 pairs.append((-shared, days is None or days > PERIOD_DAYS, len(pairs), older, newer))
@@ -121,7 +125,7 @@ def _fake(older: Note, newer: Note) -> dict[str, dict[str, Any]]:
 
 class RelateAdr(Thinker):
     id = "relate.adr"
-    version = "1.3.0"
+    version = "1.4.0"
     type = "decision_model"
     level = 3
     stage = 3
