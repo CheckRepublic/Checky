@@ -18,7 +18,7 @@ function FigureCard({ figure, index }: { figure: Figure; index: number }) {
   if (figure.value === null) {
     return (
       <dl className={cn(frame, "border border-dashed border-border-strong")} style={delay}>
-        <dt className="text-sm leading-snug text-muted-foreground">{figure.label}</dt>
+        <dt className="text-sm leading-snug text-muted-foreground lg:min-h-[2lh]">{figure.label}</dt>
         <dd className="text-sm text-foreground">{figure.hint || "Not measured"}</dd>
       </dl>
     );
@@ -28,7 +28,7 @@ function FigureCard({ figure, index }: { figure: Figure; index: number }) {
   // about the whole row (docs/adr/0301). The tour still takes the row as one box: it walks outer boxes.
   return (
     <dl className={cn(frame, "shadow-card")} style={delay} data-checky-box="" data-checky-title={figure.label}>
-      <dt className="text-sm leading-snug text-muted-foreground">{figure.label}</dt>
+      <dt className="text-sm leading-snug text-muted-foreground lg:min-h-[2lh]">{figure.label}</dt>
       <dd className="flex flex-wrap items-baseline gap-x-2 text-[26px] leading-tight font-semibold text-chart-1 tabular-nums sm:text-[28px]">
         <span>
           <span data-briefing-count={figure.value} data-checky-tone={newBreaks ? "new" : undefined}>
@@ -51,10 +51,12 @@ function FigureCard({ figure, index }: { figure: Figure; index: number }) {
           <Spark points={figure.series} label={figure.label} />
         </dd>
       ) : null}
-      {/* Without a usual value next to the number, the hint carries the colour of a figure to watch. */}
+      {/* Without a usual value next to the number, the hint carries the colour of a figure to watch.
+          It stands at the lower edge of the card, two lines at most, so the cards of a row end alike. */}
       {figure.hint ? (
         <dd
-          className={cn("text-[13px]", figure.state === "watch" && !usual ? "font-semibold text-warning" : "text-muted-foreground")}
+          title={figure.hint}
+          className={cn("mt-auto line-clamp-2 pt-1 text-[13px] leading-snug", figure.state === "watch" && !usual ? "font-semibold text-warning" : "text-muted-foreground")}
           data-checky-tone={figure.state === "watch" && !usual && !newBreaks ? "alert" : undefined}
         >
           {figure.hint}

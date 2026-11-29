@@ -63,6 +63,10 @@ export function Hero({ repo, facts, briefing, comparisons, hrefFor, firstTile, c
     .split(/(?<=[.!?])\s+/)
     .filter((sentence) => !/^I compared\b/.test(sentence) && !/\bI did not look\b/.test(sentence))
     .join(" ");
+  // The reader chose the period in the row above, so the headline does not open with it: "Since 28 Oct 2026, 16 new
+  // dependencies appeared" reads "16 new dependencies appeared".
+  const opened = briefing.headline.replace(/^Since [^,:]{1,40}[,:]\s+/, "");
+  const headline = opened.charAt(0).toUpperCase() + opened.slice(1);
   const action = "bg-cta px-6 text-base font-medium text-brand hover:bg-cta/90 hover:text-brand focus-visible:ring-brand-foreground/60";
 
   return (
@@ -73,30 +77,32 @@ export function Hero({ repo, facts, briefing, comparisons, hrefFor, firstTile, c
       className="-mx-4 -mt-6 bg-brand text-brand-foreground sm:-mx-6"
       aria-label="Briefing of the day"
     >
-      <div className={cn(shellContainer, "flex items-center gap-6 pt-6 pb-[76px] max-sm:flex-col max-sm:items-start max-sm:gap-4 sm:pt-8 lg:gap-12")}>
-        <div className="flex min-w-0 flex-1 flex-col items-start gap-3">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <p className="text-[13px] text-brand-foreground/80">
-              {day ? <span className="font-semibold text-brand-foreground">{day}</span> : null}
-              {day ? " · " : null}
-              {comparisonPhrase(facts)}
-            </p>
-            {comparisons.length > 1 ? (
-              <Segmented
-                label="Compare with"
-                showLabel={false}
-                options={comparisons.map((entry) => ({
-                  label: comparisonLabel(entry),
-                  href: hrefFor(entry.compare),
-                  active: entry.compare === facts.compare,
-                  title: comparisonTitle(entry),
-                }))}
-              />
-            ) : null}
-          </div>
+      <div className={cn(shellContainer, "flex flex-col gap-3 pt-6 pb-[76px] sm:pt-8")}>
+        {/* The day on the left, the choice of the period at the right end of the row. */}
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <p className="text-[13px] text-brand-foreground/80">
+            {day ? <span className="font-semibold text-brand-foreground">{day}</span> : null}
+            {day ? " · " : null}
+            {comparisonPhrase(facts)}
+          </p>
+          {comparisons.length > 1 ? (
+            <Segmented
+              label="Compare with"
+              showLabel={false}
+              options={comparisons.map((entry) => ({
+                label: comparisonLabel(entry),
+                href: hrefFor(entry.compare),
+                active: entry.compare === facts.compare,
+                title: comparisonTitle(entry),
+              }))}
+            />
+          ) : null}
+        </div>
 
+        <div className="flex items-center gap-6 max-sm:flex-col max-sm:items-start max-sm:gap-4 lg:gap-12">
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-3">
           <h1 className="max-w-[34ch] text-[26px] leading-[1.18] font-normal tracking-[-0.01em] [overflow-wrap:anywhere] sm:text-[32px] lg:text-[38px]">
-            {briefing.headline}
+            {headline}
           </h1>
           {detail ? <p className="max-w-[68ch] text-base text-brand-foreground/90 sm:text-lg">{detail}</p> : null}
           {children}
@@ -106,11 +112,11 @@ export function Hero({ repo, facts, briefing, comparisons, hrefFor, firstTile, c
           <Button asChild size="lg" className={cn("mt-1", action)}>
             {firstTile ? (
               <a href={`#${tileAnchor(firstTile)}`} data-checky-show="">
-                Show me
+                Walk me through this page
               </a>
             ) : (
               <AppLink href={`/${repo}/adrs`} data-checky-show="">
-                Show me
+                Walk me through this page
               </AppLink>
             )}
           </Button>
@@ -136,6 +142,7 @@ export function Hero({ repo, facts, briefing, comparisons, hrefFor, firstTile, c
           className="shrink-0 max-sm:order-first [&>span]:size-[88px]! sm:[&>span]:size-[132px]! lg:[&>span]:size-[168px]!"
         >
           <Mascot mood={briefing.mood} size={168} label={`Checky, ${briefing.mood}`} />
+        </div>
         </div>
       </div>
     </section>
