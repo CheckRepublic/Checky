@@ -258,3 +258,49 @@ class Briefing(Payload):
 
 
 register(KindSpec("briefing", (4,), "state", Briefing, 2, "The start view of one persona."))
+
+
+class ModuleFacts(Payload):
+    """Measured facts per module at one key snapshot, for the colours of the module map (docs/adr/0336).
+
+    Deterministic, no model. One note per key snapshot that has a dependency graph, in the frame of that snapshot.
+    commit: the snapshot. window_from, window_to: the twelve months (365 days) before the date of the snapshot. A
+    merged change counts when window_from < merged_at <= window_to; the change that holds the snapshot commit
+    counts inside.
+    modules: one entry per module of the dependency graph, sorted by "module":
+      {"module", "files": production files at the snapshot, "loc": lines of code or null,
+       "tested_files": production files with a direct test reference (import or HTTP call, from the attachment
+       of code.test_map), null without a test map, "tested_share": 0..1 or null,
+       "one_author_files": production files with exactly one author in the window of history.ownership, null
+       without it, "one_author_share": 0..1 or null,
+       "changes": merged changes of the window that touched the module (change.modules),
+       "bug_fixes": of them the bug fixes, null when bugs are not measured,
+       "bug_fixes_per_kloc": bug_fixes per 1,000 lines of code, null when loc or bug_fixes is null or loc is 0,
+       "review_prs": merged pull requests of people (no bots) with a change.review note, merged in the window,
+       that changed the module, "thin_prs": of them the thinly reviewed ones (change.review.thin),
+       "thin_share": thin_prs / review_prs, null with fewer than 5 review_prs}.
+    bug_rule: the rule as one plain sentence. A merged change is a bug fix when one of its labels is "bugfix" or
+    "bug" (case-insensitive), or when it names (issue_numbers) a github.issue note with the label "bug".
+    bugs_measured: false when no change carries such a label and the board has no issue note.
+    cochange: {"min_shared": 5, "max_modules": 8, "changes": merged changes of the window that touched 2 to
+    max_modules modules, "skipped_wide": those that touched more, "pairs": at most 200, strongest first by shared,
+    then by names: {"a", "b" (a < b), "shared": changes that touched both, "share": shared / changes of the less
+    changed one of the two (0..1), "depends": the dependency graph has an edge between them in either
+    direction}, only pairs with shared >= min_shared}.
+    coverage: {"test_map": bool, "ownership": bool, "review_records": change.review notes in the window,
+    "issues": bool}.
+    A module of a change is a name in change.modules that is a module of the graph. Counts, shares and booleans
+    only: no name, login or key of a person (docs/adr/0314).
+    """
+
+    commit: str
+    window_from: str
+    window_to: str
+    modules: list[dict[str, Any]] = Field(default_factory=list)
+    bug_rule: str
+    bugs_measured: bool
+    cochange: dict[str, Any] = Field(default_factory=dict)
+    coverage: dict[str, Any] = Field(default_factory=dict)
+
+
+register(KindSpec("module.facts", (2,), "state", ModuleFacts, 2, "Measured facts per module for the module map."))
