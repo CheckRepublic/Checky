@@ -14,6 +14,7 @@ export type CheckyView =
   | "ask"
   | "topics"
   | "bonus"
+  | "team"
   | "runs"
   | "note"
   | "other";
@@ -27,6 +28,7 @@ const SEGMENT_VIEW: Record<string, CheckyView> = {
   ask: "ask",
   topics: "topics",
   bonus: "bonus",
+  team: "team",
   runs: "runs",
   notes: "note",
 };
@@ -62,6 +64,7 @@ export const PAGE_LINES: Record<CheckyView, string> = {
   ask: "Your questions and my answers. Every answer is built from notes on the board.",
   topics: "Findings that belong together, grouped by topic.",
   bonus: "Before and after March 2025: AI markers, and how pull requests were reviewed.",
+  team: "How the team reviews and talks, quarter by quarter. Signals, not a score.",
   runs: "Every run: which model it asked and what it cost.",
   note: "One note, and every note it was derived from.",
   other: "",
@@ -77,6 +80,7 @@ const VIEW_WORDS: Record<string, readonly string[]> = {
   ask: ["ask", "questions", "answers"],
   topics: ["topics", "topic"],
   bonus: ["bonus", "before after", "before/after", "cohorts", "ai", "review", "reviews"],
+  team: ["team", "harmony", "team harmony", "collaboration"],
   runs: ["runs", "cost", "costs", "runs and cost", "usage"],
 };
 
@@ -106,7 +110,7 @@ export function matchView<Link extends { id: string; label: string }>(text: stri
  * The navigation items of the tour "Show me around", in the order of the tab bar (lib/nav.ts without
  * "ask", which is the field of the top bar). Only the ones the repository has data for are stops.
  */
-export const TOUR_ORDER = ["briefing", "findings", "drift", "map", "adrs", "topics", "bonus", "runs"] as const;
+export const TOUR_ORDER = ["briefing", "findings", "drift", "map", "adrs", "topics", "bonus", "team", "runs"] as const;
 
 export type TourNav = (typeof TOUR_ORDER)[number];
 
@@ -164,6 +168,9 @@ export function tourLine(nav: TourNav, facts: TourFacts): string {
       const after = facts.after !== null && facts.after !== undefined ? `, ${INT.format(facts.after)} after` : "";
       return `${counted(count, "change", "changes")} before${month}${after}. Same code, two periods.`;
     }
+    case "team":
+      // A count of signals would invite reading them as a score, so the stop keeps the fixed line.
+      return PAGE_LINES.team;
     case "runs":
       return `${counted(count, "run", "runs")} so far. Here is how much of the code went to a model.`;
   }

@@ -99,3 +99,59 @@ def test_date_cutoff_includes_notes_from_later_that_day(shop_config, board):
     morning = find(board, "billing", as_of="2026-10-05T09:00:00Z")
     assert any(n.valid_from == T0 for n in morning)
     assert all(n.valid_from < HEAD for n in morning)
+
+
+def test_comment_text_and_tone_are_never_found(shop_config, tmp_path, monkeypatch):
+    """Sampled comment text, its tone and the counts per pull request stay out of every answer (docs/adr/0313)."""
+    import json
+
+    from checky import retrieve
+    from conftest import run_pipeline
+    from fixtures.build_fixture import DISCUSSION_SENTINEL
+
+    board, _ = run_pipeline(shop_config, tmp_path / "b.sqlite", only={"feed.discussion", "tone.comment"})
+    private = {"github.comment", "github.discussion", "comment.tone"}
+    assert any(DISCUSSION_SENTINEL in n.payload["text"] for n in board.notes("github.comment"))  # on the board
+
+    def leaked(found):
+        return [n.kind for n in found if n.kind in private or DISCUSSION_SENTINEL in json.dumps(n.payload)]
+
+    questions = ["What is the tone of the sampled comments on pull request 10?", "comment", DISCUSSION_SENTINEL,
+                 "Which review text asks to read the current order state?"]
+    assert all(leaked(find(board, q)) == [] for q in questions)
+    # the guard is what keeps them out: without it the same questions reach the comment and its text
+    monkeypatch.setattr(retrieve, "EXCLUDED_KINDS", frozenset({"question", "answer", "persona"}))
+    assert {kind for q in questions for kind in leaked(find(board, q))} == private
+    assert any(DISCUSSION_SENTINEL in json.dumps(n.payload) for q in questions for n in find(board, q))
+
+
+def test_the_full_text_search_leaves_out_the_excluded_kinds_itself(shop_config, board):
+    """Filtered afterwards, thousands of discussion summaries of a large repo would take every full-text slot."""
+    from checky import retrieve
+
+    run_stubs(shop_config, board)
+    asked = []
+
+    class Spy:
+        def __getattr__(self, name):
+            return getattr(board, name)
+
+        def search(self, text, limit=20, kinds=None):
+            asked.append(kinds)
+            return board.search(text, limit, kinds)
+
+    assert find(Spy(), "Which code is complex?", limit=2)
+    assert asked and all(kinds and not set(kinds) & retrieve.EXCLUDED_KINDS for kinds in asked)
+    assert {"finding.ranked", "team.harmony"} <= set(asked[0])
+
+
+def test_no_step_leads_from_team_harmony_to_the_review_records_of_single_pull_requests(shop_config, tmp_path):
+    from conftest import run_pipeline
+    from tests.thinkers.test_team_harmony import CHAIN
+
+    board, _ = run_pipeline(shop_config, tmp_path / "b.sqlite", only=CHAIN)
+    harmony, = board.notes("team.harmony")
+    assert {board.get(r.dst).kind for r in board.outgoing(harmony.id, "derived_from")} == {"change.review"}
+    found = find(board, "team harmony")
+    assert harmony.id in {n.id for n in found}
+    assert not [n for n in found if n.kind in ("change.review", "github.review")]

@@ -1,0 +1,651 @@
+{
+ "kind": "team.harmony",
+ "notes": [
+  {
+   "confidence": 1,
+   "finding_key": null,
+   "frame": "repo",
+   "has_attachment": false,
+   "id": "n_949b37c647b6361e",
+   "kind": "team.harmony",
+   "level": 3,
+   "locator": null,
+   "payload": {
+    "caveats": [
+     "These measures describe recorded review and comment activity, not how the team feels.",
+     "A tone is one model's reading of one comment, without the context of the discussion.",
+     "Chat, calls and pair work leave no trace here.",
+     "Tone was judged for 1,130 of 3,940 comments, a stable sample per quarter.",
+     "Reactions include those of readers outside the team."
+    ],
+    "coverage": {
+     "bot_comments": 418,
+     "comments": 3940,
+     "comments_judged": 1130,
+     "pull_requests": 400,
+     "with_discussion": 312
+    },
+    "headline": "One thing going well, one to look at.",
+    "quarters": [
+     {
+      "enough_people": false,
+      "from": "2024-11-12",
+      "merged_pull_requests": 0,
+      "n": {},
+      "partial": true,
+      "quarter": "2024-Q4",
+      "to": "2025-01-01",
+      "values": {
+       "comments_per_100_lines": null,
+       "effective_reviewers": null,
+       "median_minutes_to_merge": null,
+       "reviewers_per_pr": null,
+       "share_changes_requested": null,
+       "share_people_reviewing": null,
+       "share_positive_signs": null,
+       "share_self_merged": null,
+       "share_tense": null,
+       "share_thanks": null,
+       "share_thin": null,
+       "share_warm": null,
+       "share_without_approval": null,
+       "threads_per_pr": null
+      }
+     },
+     {
+      "enough_people": true,
+      "from": "2025-01-01",
+      "merged_pull_requests": 41,
+      "n": {
+       "comments_per_100_lines": 41,
+       "effective_reviewers": 41,
+       "median_minutes_to_merge": 41,
+       "reviewers_per_pr": 41,
+       "share_changes_requested": 41,
+       "share_people_reviewing": 11,
+       "share_positive_signs": 44,
+       "share_self_merged": 41,
+       "share_tense": 120,
+       "share_thanks": 120,
+       "share_thin": 41,
+       "share_warm": 120,
+       "share_without_approval": 41,
+       "threads_per_pr": 41
+      },
+      "partial": false,
+      "quarter": "2025-Q1",
+      "to": "2025-04-01",
+      "values": {
+       "comments_per_100_lines": 1.9,
+       "effective_reviewers": 2.1,
+       "median_minutes_to_merge": 1490,
+       "reviewers_per_pr": 1.4,
+       "share_changes_requested": 0.12,
+       "share_people_reviewing": 0.5,
+       "share_positive_signs": 0.91,
+       "share_self_merged": 0.34,
+       "share_tense": 0.04,
+       "share_thanks": 0.14,
+       "share_thin": 0.22,
+       "share_warm": 0.21,
+       "share_without_approval": 0.15,
+       "threads_per_pr": 2.8
+      }
+     },
+     {
+      "enough_people": true,
+      "from": "2025-04-01",
+      "merged_pull_requests": 48,
+      "n": {
+       "comments_per_100_lines": 48,
+       "effective_reviewers": 48,
+       "median_minutes_to_merge": 48,
+       "reviewers_per_pr": 48,
+       "share_changes_requested": 48,
+       "share_people_reviewing": 11,
+       "share_positive_signs": 51,
+       "share_self_merged": 48,
+       "share_tense": 140,
+       "share_thanks": 140,
+       "share_thin": 48,
+       "share_warm": 140,
+       "share_without_approval": 48,
+       "threads_per_pr": 48
+      },
+      "partial": false,
+      "quarter": "2025-Q2",
+      "to": "2025-07-01",
+      "values": {
+       "comments_per_100_lines": 1.7,
+       "effective_reviewers": 2.3,
+       "median_minutes_to_merge": 1320,
+       "reviewers_per_pr": 1.5,
+       "share_changes_requested": 0.1,
+       "share_people_reviewing": 0.56,
+       "share_positive_signs": 0.93,
+       "share_self_merged": 0.31,
+       "share_tense": 0.03,
+       "share_thanks": 0.15,
+       "share_thin": 0.2,
+       "share_warm": 0.24,
+       "share_without_approval": 0.13,
+       "threads_per_pr": 2.6
+      }
+     },
+     {
+      "enough_people": true,
+      "from": "2025-07-01",
+      "merged_pull_requests": 52,
+      "n": {
+       "comments_per_100_lines": 52,
+       "effective_reviewers": 52,
+       "median_minutes_to_merge": 52,
+       "reviewers_per_pr": 52,
+       "share_changes_requested": 52,
+       "share_people_reviewing": 11,
+       "share_positive_signs": 39,
+       "share_self_merged": 52,
+       "share_tense": 150,
+       "share_thanks": 150,
+       "share_thin": 52,
+       "share_warm": 150,
+       "share_without_approval": 52,
+       "threads_per_pr": 52
+      },
+      "partial": false,
+      "quarter": "2025-Q3",
+      "to": "2025-10-01",
+      "values": {
+       "comments_per_100_lines": 1.8,
+       "effective_reviewers": 2.4,
+       "median_minutes_to_merge": 1240,
+       "reviewers_per_pr": 1.5,
+       "share_changes_requested": 0.13,
+       "share_people_reviewing": 0.6,
+       "share_positive_signs": 0.92,
+       "share_self_merged": 0.3,
+       "share_tense": 0.05,
+       "share_thanks": 0.13,
+       "share_thin": 0.19,
+       "share_warm": 0.22,
+       "share_without_approval": 0.12,
+       "threads_per_pr": 2.9
+      }
+     },
+     {
+      "enough_people": true,
+      "from": "2025-10-01",
+      "merged_pull_requests": 47,
+      "n": {
+       "comments_per_100_lines": 47,
+       "effective_reviewers": 47,
+       "median_minutes_to_merge": 47,
+       "reviewers_per_pr": 47,
+       "share_changes_requested": 47,
+       "share_people_reviewing": 11,
+       "share_positive_signs": 47,
+       "share_self_merged": 47,
+       "share_tense": 138,
+       "share_thanks": 138,
+       "share_thin": 47,
+       "share_warm": 138,
+       "share_without_approval": 47,
+       "threads_per_pr": 47
+      },
+      "partial": false,
+      "quarter": "2025-Q4",
+      "to": "2026-01-01",
+      "values": {
+       "comments_per_100_lines": 1.6,
+       "effective_reviewers": 2.4,
+       "median_minutes_to_merge": 1180,
+       "reviewers_per_pr": 1.6,
+       "share_changes_requested": 0.11,
+       "share_people_reviewing": 0.6,
+       "share_positive_signs": 0.9,
+       "share_self_merged": 0.29,
+       "share_tense": 0.03,
+       "share_thanks": 0.16,
+       "share_thin": 0.2,
+       "share_warm": 0.25,
+       "share_without_approval": 0.1,
+       "threads_per_pr": 2.5
+      }
+     },
+     {
+      "enough_people": true,
+      "from": "2026-01-01",
+      "merged_pull_requests": 55,
+      "n": {
+       "comments_per_100_lines": 55,
+       "effective_reviewers": 55,
+       "median_minutes_to_merge": 55,
+       "reviewers_per_pr": 55,
+       "share_changes_requested": 55,
+       "share_people_reviewing": 11,
+       "share_positive_signs": 58,
+       "share_self_merged": 55,
+       "share_tense": 160,
+       "share_thanks": 160,
+       "share_thin": 55,
+       "share_warm": 160,
+       "share_without_approval": 55,
+       "threads_per_pr": 55
+      },
+      "partial": false,
+      "quarter": "2026-Q1",
+      "to": "2026-04-01",
+      "values": {
+       "comments_per_100_lines": 1.6,
+       "effective_reviewers": 2.6,
+       "median_minutes_to_merge": 1100,
+       "reviewers_per_pr": 1.6,
+       "share_changes_requested": 0.12,
+       "share_people_reviewing": 0.63,
+       "share_positive_signs": 0.94,
+       "share_self_merged": 0.28,
+       "share_tense": 0.04,
+       "share_thanks": 0.15,
+       "share_thin": 0.18,
+       "share_warm": 0.23,
+       "share_without_approval": 0.12,
+       "threads_per_pr": 2.4
+      }
+     },
+     {
+      "enough_people": true,
+      "from": "2026-04-01",
+      "merged_pull_requests": 61,
+      "n": {
+       "comments_per_100_lines": 61,
+       "effective_reviewers": 61,
+       "median_minutes_to_merge": 61,
+       "reviewers_per_pr": 61,
+       "share_changes_requested": 61,
+       "share_people_reviewing": 11,
+       "share_positive_signs": 42,
+       "share_self_merged": 61,
+       "share_tense": 172,
+       "share_thanks": 172,
+       "share_thin": 61,
+       "share_warm": 172,
+       "share_without_approval": 61,
+       "threads_per_pr": 61
+      },
+      "partial": false,
+      "quarter": "2026-Q2",
+      "to": "2026-07-01",
+      "values": {
+       "comments_per_100_lines": 1.5,
+       "effective_reviewers": 2.5,
+       "median_minutes_to_merge": 1010,
+       "reviewers_per_pr": 1.7,
+       "share_changes_requested": 0.12,
+       "share_people_reviewing": 0.64,
+       "share_positive_signs": 0.92,
+       "share_self_merged": 0.27,
+       "share_tense": 0.04,
+       "share_thanks": 0.14,
+       "share_thin": 0.21,
+       "share_warm": 0.26,
+       "share_without_approval": 0.11,
+       "threads_per_pr": 2.3
+      }
+     },
+     {
+      "enough_people": true,
+      "from": "2026-07-01",
+      "merged_pull_requests": 58,
+      "n": {
+       "comments_per_100_lines": 58,
+       "effective_reviewers": 58,
+       "median_minutes_to_merge": 58,
+       "reviewers_per_pr": 58,
+       "share_changes_requested": 58,
+       "share_people_reviewing": 11,
+       "share_positive_signs": 14,
+       "share_self_merged": 58,
+       "share_tense": 166,
+       "share_thanks": 166,
+       "share_thin": 58,
+       "share_warm": 166,
+       "share_without_approval": 58,
+       "threads_per_pr": 58
+      },
+      "partial": false,
+      "quarter": "2026-Q3",
+      "to": "2026-10-01",
+      "values": {
+       "comments_per_100_lines": 1.2,
+       "effective_reviewers": 3.1,
+       "median_minutes_to_merge": 640,
+       "reviewers_per_pr": 1.9,
+       "share_changes_requested": 0.12,
+       "share_people_reviewing": 0.73,
+       "share_positive_signs": null,
+       "share_self_merged": 0.26,
+       "share_tense": 0.04,
+       "share_thanks": 0.13,
+       "share_thin": 0.2,
+       "share_warm": 0.31,
+       "share_without_approval": 0.17,
+       "threads_per_pr": 1.9
+      }
+     },
+     {
+      "enough_people": true,
+      "from": "2026-10-01",
+      "merged_pull_requests": 29,
+      "n": {
+       "comments_per_100_lines": 29,
+       "effective_reviewers": 29,
+       "median_minutes_to_merge": 29,
+       "reviewers_per_pr": 29,
+       "share_changes_requested": 29,
+       "share_people_reviewing": 11,
+       "share_positive_signs": 6,
+       "share_self_merged": 29,
+       "share_tense": 84,
+       "share_thanks": 84,
+       "share_thin": 29,
+       "share_warm": 84,
+       "share_without_approval": 29,
+       "threads_per_pr": 29
+      },
+      "partial": true,
+      "quarter": "2026-Q4",
+      "to": "2026-11-20",
+      "values": {
+       "comments_per_100_lines": 1.3,
+       "effective_reviewers": 2.9,
+       "median_minutes_to_merge": 700,
+       "reviewers_per_pr": 1.8,
+       "share_changes_requested": 0.14,
+       "share_people_reviewing": 0.7,
+       "share_positive_signs": null,
+       "share_self_merged": 0.24,
+       "share_tense": 0.05,
+       "share_thanks": 0.16,
+       "share_thin": 0.19,
+       "share_warm": 0.3,
+       "share_without_approval": 0.14,
+       "threads_per_pr": 2.1
+      }
+     }
+    ],
+    "rule": "Each signal is computed per calendar quarter over the merged pull requests opened by people that have a review record. The latest full quarter is set against the median of up to four earlier full quarters; a change of less than 5% is level. A quarter with fewer than 3 active people states nothing.",
+    "signals": [
+     {
+      "baseline": 1.6,
+      "group": "collaboration",
+      "id": "reviewers_per_pr",
+      "label": "Reviewers per pull request",
+      "latest": {
+       "n": 58,
+       "quarter": "2026-Q3",
+       "value": 1.9
+      },
+      "movement": "up",
+      "reason": "",
+      "unit": "per pull request"
+     },
+     {
+      "baseline": 0.615,
+      "group": "collaboration",
+      "id": "share_people_reviewing",
+      "label": "Share of active people who review others",
+      "latest": {
+       "n": 11,
+       "quarter": "2026-Q3",
+       "value": 0.73
+      },
+      "movement": "up",
+      "reason": "",
+      "unit": "share"
+     },
+     {
+      "baseline": 2.45,
+      "group": "collaboration",
+      "id": "effective_reviewers",
+      "label": "Effective number of reviewers",
+      "latest": {
+       "n": 58,
+       "quarter": "2026-Q3",
+       "value": 3.1
+      },
+      "movement": "up",
+      "reason": "",
+      "unit": "people"
+     },
+     {
+      "baseline": 0.12,
+      "group": "collaboration",
+      "id": "share_changes_requested",
+      "label": "Pull requests with a change request",
+      "latest": {
+       "n": 58,
+       "quarter": "2026-Q3",
+       "value": 0.12
+      },
+      "movement": "level",
+      "reason": "",
+      "unit": "share"
+     },
+     {
+      "baseline": 2.45,
+      "group": "collaboration",
+      "id": "threads_per_pr",
+      "label": "Review threads per pull request",
+      "latest": {
+       "n": 58,
+       "quarter": "2026-Q3",
+       "value": 1.9
+      },
+      "movement": "down",
+      "reason": "",
+      "unit": "per pull request"
+     },
+     {
+      "baseline": 1.6,
+      "group": "collaboration",
+      "id": "comments_per_100_lines",
+      "label": "Inline review comments per 100 changed lines",
+      "latest": {
+       "n": 58,
+       "quarter": "2026-Q3",
+       "value": 1.2
+      },
+      "movement": "down",
+      "reason": "",
+      "unit": "per 100 lines"
+     },
+     {
+      "baseline": 0.285,
+      "group": "collaboration",
+      "id": "share_self_merged",
+      "label": "Merged by their author",
+      "latest": {
+       "n": 58,
+       "quarter": "2026-Q3",
+       "value": 0.26
+      },
+      "movement": "down",
+      "reason": "",
+      "unit": "share"
+     },
+     {
+      "baseline": 0.115,
+      "group": "collaboration",
+      "id": "share_without_approval",
+      "label": "Merged without an approval",
+      "latest": {
+       "n": 58,
+       "quarter": "2026-Q3",
+       "value": 0.17
+      },
+      "movement": "up",
+      "reason": "",
+      "unit": "share"
+     },
+     {
+      "baseline": 0.195,
+      "group": "collaboration",
+      "id": "share_thin",
+      "label": "Thinly reviewed",
+      "latest": {
+       "n": 58,
+       "quarter": "2026-Q3",
+       "value": 0.2
+      },
+      "movement": "level",
+      "reason": "",
+      "unit": "share"
+     },
+     {
+      "baseline": 1140,
+      "group": "collaboration",
+      "id": "median_minutes_to_merge",
+      "label": "Time from opening to merge, median",
+      "latest": {
+       "n": 58,
+       "quarter": "2026-Q3",
+       "value": 640
+      },
+      "movement": "down",
+      "reason": "",
+      "unit": "minutes"
+     },
+     {
+      "baseline": null,
+      "group": "tone",
+      "id": "share_positive_signs",
+      "label": "Positive among reactions and emoji",
+      "latest": {
+       "n": 14,
+       "quarter": "2026-Q3",
+       "value": null
+      },
+      "movement": "not_enough_data",
+      "reason": "Only 14 reactions and emoji in Q3 2026, fewer than the 20 needed.",
+      "unit": "share"
+     },
+     {
+      "baseline": 0.24,
+      "group": "tone",
+      "id": "share_warm",
+      "label": "Comments read as warm",
+      "latest": {
+       "n": 166,
+       "quarter": "2026-Q3",
+       "value": 0.31
+      },
+      "movement": "up",
+      "reason": "",
+      "unit": "share"
+     },
+     {
+      "baseline": 0.04,
+      "group": "tone",
+      "id": "share_tense",
+      "label": "Comments read as tense",
+      "latest": {
+       "n": 166,
+       "quarter": "2026-Q3",
+       "value": 0.04
+      },
+      "movement": "level",
+      "reason": "",
+      "unit": "share"
+     },
+     {
+      "baseline": 0.145,
+      "group": "tone",
+      "id": "share_thanks",
+      "label": "Comments that thank or praise",
+      "latest": {
+       "n": 166,
+       "quarter": "2026-Q3",
+       "value": 0.13
+      },
+      "movement": "down",
+      "reason": "",
+      "unit": "share"
+     }
+    ],
+    "themes": [
+     {
+      "flag": "good",
+      "id": "spread",
+      "label": "Review spread",
+      "question": "",
+      "reading": "Broadening",
+      "sentence": "Reviewers per pull request rose from 1.60 to 1.90, the share of active people who review others rose from 62% to 73%, and the effective number of reviewers rose from 2.45 to 3.10.",
+      "signals": [
+       "reviewers_per_pr",
+       "share_people_reviewing",
+       "effective_reviewers"
+      ]
+     },
+     {
+      "flag": "look",
+      "id": "depth",
+      "label": "Review depth",
+      "question": "Is review getting lighter than the team would choose, for example through more merges without an approval?",
+      "reading": "Getting shallower",
+      "sentence": "The share merged without an approval rose from 12% to 17%, inline comments per 100 changed lines fell from 1.60 to 1.20, and one more signal also points to shallower review.",
+      "signals": [
+       "comments_per_100_lines",
+       "threads_per_pr",
+       "share_thin",
+       "share_without_approval",
+       "share_self_merged",
+       "share_changes_requested"
+      ]
+     },
+     {
+      "flag": "none",
+      "id": "flow",
+      "label": "Flow",
+      "question": "",
+      "reading": "Faster",
+      "sentence": "The median time to merge fell from 19.0 h to 10.7 h, together with shallower reviews.",
+      "signals": [
+       "median_minutes_to_merge"
+      ]
+     },
+     {
+      "flag": "none",
+      "id": "tone",
+      "label": "Tone",
+      "question": "",
+      "reading": "Mixed",
+      "sentence": "The share of comments read as warm rose from 24% to 31%, while the share of comments that thank or praise fell from 14% to 13%.",
+      "signals": [
+       "share_warm",
+       "share_tense",
+       "share_thanks",
+       "share_positive_signs"
+      ]
+     }
+    ],
+    "tone_model": "decision-small",
+    "window_from": "2024-11-12",
+    "window_to": "2026-11-20"
+   },
+   "recorded_at": "2026-11-28T01:10:00Z",
+   "schema_version": 1,
+   "status": "active",
+   "subject": [
+    {
+     "ref": "sample",
+     "type": "repo"
+    }
+   ],
+   "summary": "Team signals of 2026-Q3 against earlier quarters: 5 up, 5 down, 3 level, 1 not enough data.",
+   "thinker": "team.harmony",
+   "time_model": "state",
+   "valid_from": "2026-11-20T16:42:10Z",
+   "valid_to": null
+  }
+ ]
+}

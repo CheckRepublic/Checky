@@ -17,6 +17,9 @@ What is planted, on purpose:
 - reviews in the cache (reviews.jsonl): #10 discussed with a change request, #12 and #14 to #17 thinly reviewed
   (#15 merged by its author without approval), #21 a small self-merge, #20 without a row. The orders module
   takes the thinly reviewed lines of the year before the head snapshot
+- discussions in the cache (discussions.jsonl): "LGTM" on most pull requests; on #10 reactions, a thanks comment, a
+  harsh one, an emoji alone, a bot comment, a quoted block and a review text with DISCUSSION_SENTINEL, which must
+  never reach the export or an answer
 - a saved question in the repo configuration
 - a scanner result file (sample.sarif next to this module) with a vulnerable package and two rule hits. Only
   ``complete_config_dict`` names it: without it the example is the case "no scanner result was imported"
@@ -255,6 +258,47 @@ def review_rows(pulls: list[dict], numstat: dict[int, tuple[int, int, int]]) -> 
     return rows
 
 
+DISCUSSION_SENTINEL = "zanzibar-quokka-77"
+QUOTED_PHRASE = "porcupine-in-a-quote"  # only in a quoted line: cleaning removes it
+COMMENTER = "quill-outsider"  # a login that comments and is named in a comment, never in a review row
+
+
+def _comment(id_, type_, author, created, body, reactions=None, bot=False, state=None):
+    return {"id": id_, "type": type_, "author": author, "author_type": "Bot" if bot else "User", "created_at": created,
+            "body": body, "review_state": state, "reactions": reactions or {}}
+
+
+def discussion_rows(reviews: list[dict]) -> list[dict]:
+    """One row per review row, in the form ``checky fetch`` writes."""
+    rows = []
+    for review in reviews:
+        number, at = review["number"], review["merged_at"]
+        others = sorted(set(AUTHORS) - {review["author"]})
+        comments = [_comment(f"c{number}-lgtm", "conversation", others[0], at, "LGTM")]
+        reactions = {}
+        if number == 10:
+            reactions = {"THUMBS_UP": 3, "HEART": 1, "CONFUSED": 1, "EYES": 2}
+            comments = [
+                _comment("c10-thanks", "conversation", "ada", at, "Thanks @ben, this is a great fix 🎉",
+                         {"THUMBS_UP": 1}),
+                _comment("c10-harsh", "inline", "cem", at, "This is nonsense, why is the order read twice?",
+                         {"THUMBS_DOWN": 1}),
+                _comment("c10-emoji", "conversation", "cem", at, ":+1:"),
+                _comment("c10-bot", "inline", "coderabbitai", at, "Consider renaming this variable. 👎",
+                         {"THUMBS_DOWN": 4}, bot=True),
+                _comment("c10-quote", "conversation", COMMENTER, at,
+                         f"> {QUOTED_PHRASE} said the state is stale\nI agree with @{COMMENTER} and @ada.\n"
+                         "```java\nint secretCode = 1;\n```"),
+                _comment("c10-review", "review", "ada", at,
+                         f"Please read the current order state, {DISCUSSION_SENTINEL}. See https://example.org/x",
+                         state="CHANGES_REQUESTED"),
+            ]
+        rows.append({"number": number, "created_at": review["created_at"], "merged_at": at,
+                     "author": review["author"], "author_type": "User", "reactions": reactions,
+                     "complete": number != 17, "comments": comments})
+    return rows
+
+
 def build_fixture(target: Path) -> Path:
     """Create the repository under ``target/shop`` and the GitHub cache under ``target/github-cache``."""
     repo = target / "shop"
@@ -291,6 +335,7 @@ def build_fixture(target: Path) -> Path:
         counts = [line.split("\t")[:2] for line in git("show", "--numstat", "--format=", sha).splitlines() if line]
         numstat[pull["number"]] = (sum(int(a) for a, _ in counts), sum(int(d) for _, d in counts), len(counts))
     data["reviews"] = review_rows(data["pulls"], numstat)
+    data["discussions"] = discussion_rows(data["reviews"])
     for name, rows in data.items():
         (cache / f"{name}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
     (cache / "runs.jsonl").write_text("".join(

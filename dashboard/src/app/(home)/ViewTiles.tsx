@@ -8,6 +8,7 @@ import {
   NetworkIcon,
   ScaleIcon,
   TagsIcon,
+  UsersIcon,
   type LucideIcon,
 } from "lucide-react";
 
@@ -26,6 +27,7 @@ const ICONS: Record<string, LucideIcon> = {
   ask: MessageCircleQuestionIcon,
   topics: TagsIcon,
   bonus: CalendarClockIcon,
+  team: UsersIcon,
   runs: ActivityIcon,
 };
 
