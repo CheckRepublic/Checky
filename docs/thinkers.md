@@ -294,6 +294,12 @@ The tokens one run may use are `budget_tokens` of the thinker. A thinker whose b
 `token_budget(ctx)` (`adr.retro`: the limit `adr_budget_tokens`). When the budget ends the run is partial and the next
 run goes on, so a budget is no part of the fingerprint.
 
+`news.facts` also reads `team.harmony`: the themes that carry a flag are one standing candidate of the type `team`,
+for the `cto` alone, in the fixed words of that note (`docs/adr/0329`). No entry names the note, because it
+changes with every merged pull request and the facts must not. `briefing.today` lets the model choose whether
+the team gets a tile and builds that tile itself (`team_tile`): no model words a sentence about how people work
+together.
+
 `briefing.today` reads the `news.facts` note of a comparison and writes the briefing of one role (`cto`,
 `engineer`), one call per role and comparison (`docs/adr/0253`). The model chooses and orders up to three tiles
 from the candidates of the facts and writes the headline and the detail. The findings and their ranking stay as

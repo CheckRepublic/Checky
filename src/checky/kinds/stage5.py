@@ -82,8 +82,8 @@ class NewsFacts(Payload):
     14 days of history), "state": better | same | watch | none, "series": [{"date", "value"}] one point per
     day for the 14 days up to the day of the later commit, or [], "hint": one short measured sentence}.
     candidates: one entry per thing that happened, sorted by tier, then by a fixed order of types. Each is
-    {"type": rule-break | structure | large-change | ai-marker | bug-reports | review | decision | findings |
-    endpoints | hotspot-change, "tier": 1 target broken, 2 one change needs a look, 3 unusual rate, 4 standing,
+    {"type": rule-break | structure | large-change | ai-marker | bug-reports | review | team | decision |
+    findings | endpoints | hotspot-change, "tier": 1 target broken, 2 one change needs a look, 3 unusual rate, 4 standing,
     "unusual": false when the count is inside the usual range, "direction": worse | better | neutral,
     "roles": [cto, engineer], "title": a measured sentence, "value", "of", "unit", "usual" as in figures
     (structure has no value: its title counts dependencies and modules), "facts": measured sentences, each
@@ -93,6 +93,9 @@ class NewsFacts(Payload):
     "modules": [...], "files": number or null, "url", "detail": one measured sentence or ""}, "more": entries
     left out}. No body text of an issue or a pull request is stored here: the reader of the briefing
     fetches it from the notes named in "note".
+    The candidate "team" is for the cto alone and has one entry per flagged theme of team.harmony: "ref":
+    "team:<theme id>", "note": null, "title": label and reading, "detail": the sentence of the theme, and two
+    more fields, "flag": look | good and "question": the question of a theme that needs a look, or "".
     lines: {"repo.module_edges" | "repo.file_cycle_count" | "modules_in_cycle" | "repo.files": [{"date",
     "label", "value"}]}: one point per daily snapshot of the last 14 days, oldest first.
     coverage: {"compared": [short measured phrases], "not_covered": [what Checky does not look at]}.
