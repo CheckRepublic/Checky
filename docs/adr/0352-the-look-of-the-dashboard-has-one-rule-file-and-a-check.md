@@ -1,7 +1,7 @@
 # 0352. The look of the dashboard has one rule file, and a check for what a search can find
 
 ## Status
-Accepted. Refines 0229.
+Accepted
 
 ## Date
 2026-11-29
@@ -35,8 +35,8 @@ Most pages are written by agents. Without a rule each one picks what a template 
   capitals, letter spacing, corners above 10px, lift on hover, sparkle icons. An exception is one line in
   the allow list of its rule, with the reason.
 - The pages were brought to these rules in the same change.
-- The login page (0229) keeps its own fonts, tokens and Checky, and follows the same rules: its ground is flat
-  navy, without the dot grid and the glow.
+- The login page (0229) keeps its dot grid, glow and shadows. A flat version was tried, and the old one
+  was preferred.
 
 ## Consequences
 

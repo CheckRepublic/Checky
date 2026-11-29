@@ -197,6 +197,11 @@ Checky, the mascot, is the only character of the app. His drawing and his moveme
 (`dashboard/src/components/checky`). The chat, the desk and the bubbles around him follow these
 rules: they use the tokens, the radii and the buttons above.
 
+## The login page
+
+The login page (`dashboard/src/lib/loginPage.ts`, ADR 0229) is outside these rules. It keeps its
+dot grid, its glow, its shadows and its own sizes. Do not bring it in line.
+
 ## Before you finish a change
 
 - `pnpm lint && pnpm typecheck` in `dashboard/`.
