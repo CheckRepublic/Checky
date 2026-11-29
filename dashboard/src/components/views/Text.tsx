@@ -1,6 +1,61 @@
 import { NoteRef } from "@/components/NoteRef";
 import type { Note } from "@/lib/types";
+import { Fragment } from "react";
+
 import { CodeSpans } from "@/components/CodeSpans";
+
+/** Words between two stars stand out; the rest is model text with names of code in back-ticks. */
+function Marked({ text }: { text: string }) {
+  const parts = text.split(/\*\*([^*\n]+)\*\*/);
+  return (
+    <>
+      {parts.map((part, index) =>
+        index % 2 === 1 ? (
+          <strong key={index} className="font-semibold">
+            <CodeSpans text={part} />
+          </strong>
+        ) : (
+          <Fragment key={index}>
+            <CodeSpans text={part} />
+          </Fragment>
+        ),
+      )}
+    </>
+  );
+}
+
+const ITEM = /^\s*[-*•]\s+/;
+
+/** A paragraph, with the lines that start with "- " as a list. */
+function Paragraph({ text }: { text: string }) {
+  const lines = text.split("\n").map((line) => line.trim()).filter(Boolean);
+  const groups: { list: boolean; lines: string[] }[] = [];
+  for (const line of lines) {
+    const list = ITEM.test(line);
+    const last = groups.at(-1);
+    if (last && last.list === list) last.lines.push(line);
+    else groups.push({ list, lines: [line] });
+  }
+  return (
+    <>
+      {groups.map((group, index) =>
+        group.list ? (
+          <ul key={index} className="m-0 flex list-disc flex-col gap-1 pl-5 text-[15px] leading-relaxed text-foreground marker:text-llm-strong">
+            {group.lines.map((line, item) => (
+              <li key={item}>
+                <Marked text={line.replace(ITEM, "")} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p key={index} className="text-[15px] leading-relaxed text-foreground">
+            <Marked text={group.lines.join(" ").replace(/^#{1,4}\s+/, "")} />
+          </p>
+        ),
+      )}
+    </>
+  );
+}
 
 interface TextProps {
   repo: string;
@@ -22,9 +77,7 @@ export function Text({ repo, text, notes = [] }: TextProps) {
     <div className="flex min-w-0 flex-col gap-2.5 rounded-r-lg border-l-[3px] border-llm-strong bg-llm-bg px-4 py-3" title="Checky wrote this with a model, from measured facts">
       <div className="flex max-w-[80ch] flex-col gap-2 [overflow-wrap:anywhere]">
         {paragraphs.map((paragraph, index) => (
-          <p key={index} className="text-[15px] leading-relaxed text-foreground">
-            <CodeSpans text={paragraph} />
-          </p>
+          <Paragraph key={index} text={paragraph} />
         ))}
       </div>
       {notes.length > 0 ? (
