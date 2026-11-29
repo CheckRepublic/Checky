@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Extends 0155, 0189 and 0251. Refined by 0329.
+Accepted. Extends 0155, 0189 and 0251. Refined by 0329 and 0346.
 
 ## Date
 
