@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { formatCost, formatDateTime } from "@/lib/format";
 import { rebuildBoard, restoreBoard, type RunNowState } from "@/lib/runNowAction";
 
+import { useLive } from "./LiveContext";
+
 interface RebuildPanelProps {
   repo: string;
   name: string;
@@ -15,14 +17,29 @@ interface RebuildPanelProps {
   spent: number;
   backups: { id: string; set_aside_at: string }[];
   /** The last command this page started, with what it printed. null: none yet. */
-  last: { command: string; started_at: string; ended_at: string | null; code: number | null; problem: string | null; tail: string } | null;
+  last: {
+    command: string;
+    started_at: string;
+    ended_at: string | null;
+    code: number | null;
+    problem: string | null;
+    tail: string;
+  } | null;
 }
 
 /** For admins: build the board again from nothing, or switch back to a board that was set aside. */
-export function RebuildPanel({ repo, name, spent, backups, last }: RebuildPanelProps) {
+export function RebuildPanel({ repo, name, spent, backups, last: saved }: RebuildPanelProps) {
+  const live = useLive();
+  // the stream has the newest state of the command; the page data has it from the moment the page was made
+  const last = live.command ?? saved;
+  const busy = live.running || (last !== null && last.ended_at === null);
   // what waits for a second click: "rebuild", or the id of a backup
   const [asking, setAsking] = useState<string | null>(null);
-  const [state, setState] = useState<RunNowState & { what: string }>({ error: null, started: false, what: "" });
+  const [state, setState] = useState<RunNowState & { what: string }>({
+    error: null,
+    started: false,
+    what: "",
+  });
   const [pending, startTransition] = useTransition();
 
   const run = (what: string, action: () => Promise<RunNowState>) =>
@@ -69,11 +86,15 @@ export function RebuildPanel({ repo, name, spent, backups, last }: RebuildPanelP
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-3">
-            <Button type="button" size="sm" variant="secondary" onClick={() => setAsking("rebuild")}>
+            <Button type="button" size="sm" variant="secondary" onClick={() => setAsking("rebuild")} disabled={busy}>
               <Trash2 aria-hidden="true" />
               Rebuild from zero
             </Button>
-            <span className="text-muted-foreground">Sets aside all that is known about {name} and computes it again. Nothing is deleted.</span>
+            <span className="text-muted-foreground">
+              {busy
+                ? "A round runs now. Its progress is in the strip at the top. A rebuild can start when it has ended."
+                : `Sets aside all that is known about ${name} and computes it again. Nothing is deleted.`}
+            </span>
           </div>
         )}
 
@@ -120,7 +141,7 @@ export function RebuildPanel({ repo, name, spent, backups, last }: RebuildPanelP
                       </Button>
                     </span>
                   ) : (
-                    <Button type="button" size="sm" variant="ghost" onClick={() => setAsking(backup.id)}>
+                    <Button type="button" size="sm" variant="ghost" onClick={() => setAsking(backup.id)} disabled={busy}>
                       <RotateCcw aria-hidden="true" />
                       Switch back
                     </Button>

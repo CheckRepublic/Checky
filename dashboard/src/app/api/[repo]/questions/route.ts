@@ -7,7 +7,7 @@ import { PERSONAS, personaLabel } from "@/lib/persona";
 import type { Note } from "@/lib/types";
 import { currentViewer, questionVisible } from "@/lib/viewer";
 
-// The history in Checky's desk (docs/adr/0315): the saved questions and the viewer's own, each with its
+// The history in Checky's desk (docs/adr/0320): the saved questions and the viewer's own, each with its
 // current answer. It replaces the lists of the Ask page and reads them the same way: askedQuestions (the
 // export, already cut to what this login may see) and the answers this server process gave and has not
 // exported yet (recentResults, shown to the login that asked, as loadAnswer does). A route, not a server

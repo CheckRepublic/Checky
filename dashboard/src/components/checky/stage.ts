@@ -59,7 +59,7 @@ export interface Box {
  */
 export type Anchor =
   | { kind: "home" }
-  /** His seat in the header of his desk (docs/adr/0315): fixed in the window, as large as the seat. */
+  /** His seat in the header of his desk (docs/adr/0320): fixed in the window, as large as the seat. */
   | { kind: "desk" }
   | { kind: "point"; x: number; y: number }
   | { kind: "element"; element: HTMLElement; how: "fill" | "corner" | "on" | "after" };
@@ -90,7 +90,7 @@ export interface StageLink {
   info: CheckyInfo | null;
   /** A question runs. */
   asking: boolean;
-  /** His desk is open: he sits in its header, and nothing of the page moves him (docs/adr/0315). */
+  /** His desk is open: he sits in its header, and nothing of the page moves him (docs/adr/0320). */
   desk: boolean;
   facts: LineFacts;
   showLine: (text: string, mark: string | undefined, count: number) => void;
@@ -1322,7 +1322,7 @@ export function createStage() {
   }
 
   /**
-   * His desk opened or closed (docs/adr/0315). Open: whatever he did ends, and he glides into its seat and
+   * His desk opened or closed (docs/adr/0320). Open: whatever he did ends, and he glides into its seat and
    * grows to its size while the desk slides in. Closed: he glides back home. Without motion he is put
    * there, and follow() keeps him on the seat until the desk has stopped moving.
    */

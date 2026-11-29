@@ -69,7 +69,7 @@ export interface CheckyApi {
   /** A question is running. */
   asking(): boolean;
   bubbleOpen(): boolean;
-  /** His desk is open (docs/adr/0315): he sits in its header, and the chat is there. */
+  /** His desk is open (docs/adr/0320): he sits in its header, and the chat is there. */
   atDesk(): boolean;
   /** No motion: phone width or prefers-reduced-motion. */
   still(): boolean;

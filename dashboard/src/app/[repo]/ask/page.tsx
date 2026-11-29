@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 
 // The Ask page is gone: questions are asked in Checky's chat, and their answers open on the board of his
-// desk over the current page (docs/adr/0315). Old links still work. With ?answer=<id> they open the desk
+// desk over the current page (docs/adr/0320). Old links still work. With ?answer=<id> they open the desk
 // with that answer on the start page of the repository; without one, the desk with the history. The
 // persona of the link stays.
 

@@ -77,7 +77,7 @@ function shortLabel(text: string): string {
 
 const never = () => () => {};
 
-/** The search params of his desk (docs/adr/0315): ?answer=<id> opens it with that answer, ?desk=history with the history. */
+/** The search params of his desk (docs/adr/0320): ?answer=<id> opens it with that answer, ?desk=history with the history. */
 const ANSWER_PARAM = "answer";
 const DESK_PARAM = "desk";
 
@@ -155,7 +155,7 @@ function CheckyOnStage({ repos }: CompanionProps) {
   const persona = parsePersona(search.get(PERSONA_PARAM));
   const answerParam = search.get(ANSWER_PARAM);
   const deskParam = search.get(DESK_PARAM);
-  // ?answer= opens his desk on this page; it is no new page (docs/adr/0315).
+  // ?answer= opens his desk on this page; it is no new page (docs/adr/0320).
   const routeKey = pathname;
 
   const [stage] = useState(createStage);
@@ -188,7 +188,7 @@ function CheckyOnStage({ repos }: CompanionProps) {
   const { repo, view } = useMemo(() => viewOf(pathname), [pathname]);
   const chat = useCheckyChat(repo, persona, stage.toursNow);
   const running = chat.thinking;
-  /** His desk is open: the chat and the answer board over the dimmed page (docs/adr/0315). */
+  /** His desk is open: the chat and the answer board over the dimmed page (docs/adr/0320). */
   const deskOpen = chat.board.open;
 
   // A page arrived: count it, and close what he said on the last one. The chat stays; its board and
@@ -665,7 +665,7 @@ function CheckyOnStage({ repos }: CompanionProps) {
       });
     }
     if (info.tour.length > 0 && (deskOpen || full?.nav)) chips.push(chip("tour", "Show me around", tour.start));
-    // Every question asked and saved: the history of his desk (docs/adr/0315).
+    // Every question asked and saved: the history of his desk (docs/adr/0320).
     if (!deskOpen) {
       chips.push({
         id: "history",

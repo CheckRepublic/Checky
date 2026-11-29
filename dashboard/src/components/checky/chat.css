@@ -1,6 +1,6 @@
 /*
   The chat with Checky (docs/adr/0285): in his full bubble, and as the chat column of his desk
-  (data-variant="desk", docs/adr/0315). Unlayered like companion.css, so it wins over the utilities of
+  (data-variant="desk", docs/adr/0320). Unlayered like companion.css, so it wins over the utilities of
   the pages.
 */
 

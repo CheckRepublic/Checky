@@ -22,6 +22,12 @@ services:
     <<: *hardening
     image: ${CHECKY_IMAGE:?set CHECKY_IMAGE in image.env}
     env_file: [app.env]
+    # the budget of the rounds the runs page starts: the same as the watcher's (see below)
+    environment:
+      CHECKY_ROUND_USAGE_LOG: /data/watch-usage.jsonl
+      CHECKY_ROUND_BUDGET_ANTHROPIC_USD: "100"
+      CHECKY_ROUND_BUDGET_ANTHROPIC_PER_DAY_USD: "20"
+      CHECKY_ROUND_BUDGET_TYPESAFE_PER_DAY_USD: "3"
     volumes:
       - ./data:/data
     tmpfs:
@@ -42,10 +48,14 @@ services:
     <<: *hardening
     image: ${CHECKY_IMAGE:?set CHECKY_IMAGE in image.env}
     env_file: [app.env]
+    # One log and one budget for every round: the watcher, and "Run now", "Rebuild from zero" and "Switch back"
+    # on the runs page, which the app starts with CHECKY_ROUND_* (dashboard/src/lib/runNow.ts). A rebuild of
+    # Artemis costs about 9 USD, a new head about 1.50 USD: 20 USD a day leaves room for a rebuild and a busy day.
     environment:
       CHECKY_USAGE_LOG: /data/watch-usage.jsonl
-      CHECKY_BUDGET_ANTHROPIC_USD: "30"
-      CHECKY_BUDGET_ANTHROPIC_PER_DAY_USD: "10"
+      CHECKY_BUDGET_ANTHROPIC_USD: "100"
+      CHECKY_BUDGET_ANTHROPIC_PER_DAY_USD: "20"
+      CHECKY_BUDGET_TYPESAFE_PER_DAY_USD: "3"
     # To watch another repo or fetch at another interval, change the defaults in this line on the server.
     # Not in image.env: the deploy script writes that file again on every deploy.
     command: /app/.venv/bin/checky watch ${CHECKY_WATCH:-artemis} --fetch-interval ${CHECKY_FETCH_INTERVAL:-120}

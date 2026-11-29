@@ -30,7 +30,7 @@ export interface BubbleField {
 export interface ChatPanelProps {
   /**
    * "bubble": the chat in his bubble, each of his lines with his small face. "desk": the chat column of his
-   * desk (docs/adr/0315), where he sits large above it, so his lines need no face.
+   * desk (docs/adr/0320), where he sits large above it, so his lines need no face.
    */
   variant: "bubble" | "desk";
   /** His line on top of an empty chat (the line of the page). */

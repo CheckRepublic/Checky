@@ -19,7 +19,7 @@ interface CheckyBubbleProps extends Omit<ChatPanelProps, "variant" | "boardAnswe
 
 /**
  * Checky's full bubble: the chat with him (ChatPanel), or one scene of the tour. Once an answer is on his
- * board, the chat moves into his desk (CheckyDesk.tsx, docs/adr/0315) and the bubble closes.
+ * board, the chat moves into his desk (CheckyDesk.tsx, docs/adr/0320) and the bubble closes.
  */
 export function CheckyBubble({ bubbleRef, scene, ...chat }: CheckyBubbleProps) {
   return (

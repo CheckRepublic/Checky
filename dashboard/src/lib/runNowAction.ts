@@ -28,6 +28,16 @@ export async function restoreBoard(repo: string, backup: string): Promise<RunNow
   return start(repo, { name: "restore", backup });
 }
 
+/** Moves the demo one commit forward on its upstream and runs one round. Returns at once. */
+export async function demoStep(repo: string): Promise<RunNowState> {
+  return start(repo, { name: "demo-step" });
+}
+
+/** Puts the demo back some commits behind its upstream and runs one round. Returns at once. */
+export async function demoReset(repo: string): Promise<RunNowState> {
+  return start(repo, { name: "demo-reset" });
+}
+
 async function start(repo: string, command: BoardCommand): Promise<RunNowState> {
   // The role is checked here, not only by hiding the button: an action can be called without the page.
   const viewer = await currentViewer();

@@ -61,7 +61,7 @@ function Section({ title, hint, entries, active, onOpen }: { title: string; hint
 }
 
 /**
- * The history in the chat column of his desk (docs/adr/0315): the saved questions and the viewer's own,
+ * The history in the chat column of his desk (docs/adr/0320): the saved questions and the viewer's own,
  * from GET /api/<repo>/questions. An entry puts its answer on the board. Read anew at every opening, so
  * a question asked a moment ago is in it.
  */

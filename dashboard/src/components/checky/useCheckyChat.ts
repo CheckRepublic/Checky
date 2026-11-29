@@ -38,7 +38,7 @@ export interface ChatAbout {
 export type AnswerReply = Exclude<Extract<CheckyReply, { ok: true }>, { quick: true }>;
 
 /**
- * His desk (docs/adr/0315): open or not, and the answer on its board. It keeps the answer when it closes,
+ * His desk (docs/adr/0320): open or not, and the answer on its board. It keeps the answer when it closes,
  * so it opens again with it. `repo` is the repository of that answer.
  */
 export interface ChatBoard {

@@ -32,7 +32,7 @@ export interface CheckyInfo {
   tour: CheckyTourStop[];
 }
 
-/** One question in the history of Checky's desk (docs/adr/0315). */
+/** One question in the history of Checky's desk (docs/adr/0320). */
 export interface QuestionEntry {
   /** Id of the question note. */
   id: string;

@@ -6,6 +6,7 @@ itself, knows no other thinker and has no memory except the board.
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any, ClassVar
@@ -68,6 +69,9 @@ class Thinker:
     sources: ClassVar[tuple[str, ...]] = ()
     trigger: ClassVar[str] = "on_new_input"  # on_new_input | schedule | on_question
     budget_tokens: ClassVar[int] = 0  # model thinkers: tokens one run may use
+    # Seconds one run may take. A run past it ends as failed, the others go on (docs/adr/0294). 0: the default of
+    # the runner, CHECKY_THINKER_TIMEOUT_SECONDS or 30 minutes. A thinker that reads the whole history sets more.
+    timeout_seconds: ClassVar[int] = 0
     # model thinkers only: what the model does here and why a rule cannot do that job, in one or two plain
     # sentences of about 25 words. The manifest of an export carries it, and the Runs page shows it next to
     # the thinker chip, which already says LLM or decision model: start with the verb, not with "A model".
@@ -142,7 +146,8 @@ class BoundModels:
         # hashes the same value into the input set and records it with the run, so ``run_identity`` is equal.
         self.identity = self.run_identity = gateway.identity_for(ctx.thinker.id)
 
-    def _account(self, call: Callable[[], ModelResult]) -> ModelResult:
+    def _account(self, call: Callable[[], ModelResult], kind: str = "llm") -> ModelResult:
+        started = time.monotonic()
         try:
             result = call()
         except ModelError as err:
@@ -150,6 +155,8 @@ class BoundModels:
                 self._ctx.add_usage(err.result)
             raise
         self._ctx.add_usage(result)
+        if self._ctx.on_call is not None:  # a reader who waits sees every answer come in
+            self._ctx.on_call(kind, result, time.monotonic() - started)
         return result
 
     def _check_budget(self) -> None:
@@ -169,7 +176,8 @@ class BoundModels:
             fake: Callable[[], dict[str, dict[str, Any]]]) -> ModelResult:
         self._check_budget()
         return self._account(
-            lambda: self._gateway.jev(purpose=self._ctx.thinker.id, state=state, questions=questions, fake=fake)
+            lambda: self._gateway.jev(purpose=self._ctx.thinker.id, state=state, questions=questions, fake=fake),
+            "decision_model",
         )
 
 
@@ -193,6 +201,7 @@ class RunContext:
         self.cost_usd = 0.0
         self.models_used: set[str] = set()
         self.on_progress: Callable[[int, int], None] | None = None  # set by the runner
+        self.on_call: Callable[[str, ModelResult, float], None] | None = None  # set by the runner
 
     def progress(self, done: int, total: int) -> None:
         """Say how far a long run is: ``done`` of ``total`` pieces of work. Only for a reader who waits."""

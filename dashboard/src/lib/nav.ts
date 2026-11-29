@@ -11,7 +11,7 @@ export interface NavItem {
   requires: readonly string[] | null;
   /** Label used while the required kinds are missing. Without it the link is hidden. */
   labelWithoutData?: string;
-  /** No chip: one asks Checky himself, and his chip "History" opens his desk with the questions (docs/adr/0291, 0315). */
+  /** No chip: one asks Checky himself, and his chip "History" opens his desk with the questions (docs/adr/0291, 0320). */
   search?: true;
 }
 
@@ -27,7 +27,7 @@ export const NAV: readonly NavItem[] = [
   { id: "drift", icon: "drift", label: "Drift", path: "/drift", requires: ["drift.item"] },
   { id: "map", icon: "map", label: "Map", path: "/map", requires: ["code.dependency_graph"] },
   { id: "adrs", icon: "adrs", label: "Decisions", path: "/adrs", requires: ["adr"] },
-  // The questions and their answers are in Checky's desk: the link opens it with the history (docs/adr/0315).
+  // The questions and their answers are in Checky's desk: the link opens it with the history (docs/adr/0320).
   { id: "ask", icon: "ask", label: "Questions", path: "?desk=history", requires: ["answer", "finding.ranked"], search: true },
   { id: "topics", icon: "topics", label: "Topics", path: "/topics", requires: ["topic"] },
   { id: "bonus", icon: "bonus", label: "Before/after March 2025", path: "/bonus", requires: ["cohort.report"] },

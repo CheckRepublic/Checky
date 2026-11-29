@@ -16,7 +16,7 @@ import { cleanHistory, quickAnswer } from "@/lib/quickAnswer";
 import { currentViewer } from "@/lib/viewer";
 
 // Checky's chat (docs/adr/0284). A question runs with the checks and limits of runQuestion; the reply
-// carries the rendered answer view, which the board of his desk shows over the current page (0315). No
+// carries the rendered answer view, which the board of his desk shows over the current page (0320). No
 // redirect: the reader stays where he is, and ?answer=<id> on any page of the repository opens it again.
 // When the full answer fails for a reason that is not the user's, he answers quickly from the page
 // instead, and when that fails too he says so in a friendly line: the chat never shows a server failure

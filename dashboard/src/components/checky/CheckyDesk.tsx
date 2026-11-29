@@ -77,7 +77,7 @@ async function copy(text: string): Promise<boolean> {
 }
 
 /**
- * Checky's desk (docs/adr/0315): a large sheet from the right over the dimmed page. Left, the chat column
+ * Checky's desk (docs/adr/0320): a large sheet from the right over the dimmed page. Left, the chat column
  * with Checky himself large in its header (the companion glides there, it is one Checky); right, the board
  * with the answer view. Modal: the focus stays inside, the page does not scroll, and Escape, the close
  * button or a click on the dimmed page closes it. On a phone it fills the window and a switch shows the

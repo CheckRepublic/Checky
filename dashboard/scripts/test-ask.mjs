@@ -168,7 +168,7 @@ async function page(repo, suffix) {
 }
 
 // The answer view is no page of its own any more: Checky's desk shows what the server action openAnswer
-// returns (docs/adr/0315). The tests call that action as the desk does and turn its RSC payload into HTML.
+// returns (docs/adr/0320). The tests call that action as the desk does and turn its RSC payload into HTML.
 
 /** The id of a server action in this build: Next names it by a hash that changes with every build. */
 async function actionId(exportedName) {

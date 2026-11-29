@@ -27,7 +27,7 @@ A board grows over many runs, with thinkers of several versions and models. Some
 - A backup of an older board version cannot be opened. A restore says so before it moves anything.
 - A question that runs at the moment of a rebuild writes to the board that was set aside (docs/adr/0290 lets a question run without the lock). Its answer is lost for the new board.
 - A rebuild cannot start while a round that the dashboard started is under way.
-- A command from the page runs in the process environment of the dashboard, not of the watcher: on the server it counts against the usage log and the budget of the dashboard.
+- A round the page starts counts against the usage log and the budget of the watcher: the app passes `CHECKY_ROUND_USAGE_LOG` and `CHECKY_ROUND_BUDGET_*` on as `CHECKY_USAGE_LOG` and `CHECKY_BUDGET_*`. On the server both have 100 USD in all and 20 USD per day for Anthropic, room for a rebuild of Artemis (about 9 USD) and a day of new commits. The token budget of one run of `adr.retro` is 5 million by default, so a rebuild finishes the record in one round instead of stopping after 400,000 tokens.
 
 ## Alternatives rejected
 - Delete the board: the old state would be gone, and with it what the models were paid for.

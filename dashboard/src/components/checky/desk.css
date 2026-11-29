@@ -1,5 +1,5 @@
 /*
-  Checky's desk (docs/adr/0315): the chat and the answer board as one sheet from the right over the
+  Checky's desk (docs/adr/0320): the chat and the answer board as one sheet from the right over the
   dimmed page. Imported by CheckyDesk.tsx, so these rules are unlayered and win over the Tailwind
   utilities of the answer view.
 

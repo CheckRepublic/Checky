@@ -15,7 +15,7 @@ from pathlib import Path
 
 import typer
 
-from checky import kinds
+from checky import kinds, logs
 from checky.board.doctor import check_board
 from checky.board.lock import board_lock
 from checky.board.store import Board
@@ -36,6 +36,7 @@ def _stop(signum: int, _frame: object) -> None:
 @app.callback()
 def _main() -> None:
     load_env()
+    logs.setup()
     # The dashboard stops a question that takes too long with SIGTERM, and `docker stop` stops the watcher with it.
     # Without a handler the process ends at once and its open reservation stays in the log (docs/adr/0244).
     signal.signal(signal.SIGTERM, _stop)

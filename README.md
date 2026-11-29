@@ -41,7 +41,7 @@ GraphQL points per hour ([ADR 0280](docs/adr/0280-reviews-come-from-the-graphql-
 The discussions of those pull requests (`discussions.jsonl`: comments, review texts, inline comments, reactions) come
 the same way, 20 pull requests per call. The first fetch on Kafka needs about 4,700 points and may stop at the limit
 once; the next fetch asks what is missing and the pull requests of the last 60 days, and later fetches only those. Their text never reaches the export
-([ADR 0313](docs/adr/0313-discussions-get-their-own-file-and-feeder-and-their-text-never-leaves-the-board.md)).
+([ADR 0315](docs/adr/0315-discussions-get-their-own-file-and-feeder-and-their-text-never-leaves-the-board.md)).
 
 For each pull request merged in the last 60 days, `fetch` also asks whether a review approved it at or before
 the merge. That is one request per pull request, asked once: the next `fetch` takes the answer from the cache
@@ -76,6 +76,9 @@ a file `.env` in the repository root. It is not checked in and never printed.
 | `CHECKY_REPOS` | folder with the clones | `$CHECKY_DATA/repos` |
 | `CHECKY_BOARDS` | folder with one board file per repository | `$CHECKY_DATA/boards` |
 | `CHECKY_RESULTS_DIR` | export folder as an absolute path, also read by the dashboard | `./results` |
+| `CHECKY_LOG_FILE` | the log of every command: each round, each run with its full error, each refusal of the write gate, each fetch; rotated at 10 MB, five files kept | `<data dir>/logs/checky.log` |
+| `CHECKY_LOG_LEVEL` | the level of that log | `INFO` |
+| `CHECKY_THINKER_TIMEOUT_SECONDS` | seconds one run of a thinker may take; a run past it ends as failed and the round goes on. A thinker can state its own (`timeout_seconds`) | `1800` |
 | `CHECKY_LLM_MODE` | `off`, `fake` or `live` | `live` with a key, else `off` |
 
 ## Keep it up to date
@@ -88,6 +91,8 @@ uv run checky watch kafka --once                 # one round with a fetch of eve
 uv run checky rebuild kafka                      # set the board aside and compute everything again
 uv run checky restore kafka                      # list the boards that were set aside
 uv run checky restore kafka 20261128T201500Z     # switch back to one of them
+uv run checky demo-step artemis-demo             # a demo: the next real commit, then one round
+uv run checky demo-reset artemis-demo            # the demo ten commits back, then one round
 ```
 
 A rebuild keeps the clone, the GitHub cache, the verdicts of reviewers and the usage log, and it deletes
@@ -186,7 +191,7 @@ Checky, the small blue figure, is on every page of the dashboard
   to that view. Anything else is a question. Its answer opens on his desk: a large sheet over the page,
   with him and the chat on the left and the answer on the right. "Copy link" gives an address that opens
   the same answer, and "History" lists every question
-  ([ADR 0315](docs/adr/0315-checky-s-desk-replaces-the-ask-page.md)). A saved question opens its stored
+  ([ADR 0320](docs/adr/0320-checky-s-desk-replaces-the-ask-page.md)). A saved question opens its stored
   answer at once.
 - "Show me around" is a tour of Map, Findings, Drift and Decisions, as far as the repository has data for
   them, with one sentence at each stop.
