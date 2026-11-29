@@ -16,7 +16,7 @@ registerHooks({
   },
 });
 
-const { answer, columnHead, countSentence, decisionSentence, formatValue, openSentence, pickBalance, question, sharedReason, subLine, toLedger, unitLine, valueTitle } = await import("../src/lib/verdict.ts");
+const { answer, columnHead, countSentence, decisionSentence, formatValue, ledgerLinks, openSentence, pickBalance, question, sharedReason, subLine, toLedger, unitLine, valueTitle } = await import("../src/lib/verdict.ts");
 
 const ZERO = { better: 0, same: 0, worse: 0, not_comparable: 0, not_measured: 0 };
 const counts = (fields) => ({ ...ZERO, ...fields });
@@ -209,6 +209,15 @@ test("a capped count is marked as a lower bound in the tooltip", () => {
   assert.equal(valueTitle("share", { count: 2, value: 0.14, atLeast: false }, null, "head"), "2 at head");
   assert.equal(valueTitle("raw", { count: null, value: 4, atLeast: false }, null, "head"), "4 at head");
   assert.equal(valueTitle("raw", { count: null, value: null, atLeast: false }, null, "head"), "Not measured at head");
+});
+
+test("a ledger row links its findings only when head has some", () => {
+  const head = new Set(["rules"]);
+  const at = (count, detector = "rules") => ({ id: "rule_violations", detector, to: { count, value: count, atLeast: false } });
+  assert.equal(ledgerLinks("r", at(3), {}, head).findings, "/r/findings?detector=rules");
+  assert.equal(ledgerLinks("r", at(0), {}, head).findings, null);
+  assert.equal(ledgerLinks("r", at(null), {}, head).findings, null);
+  assert.equal(ledgerLinks("r", at(3, "cycle"), {}, head).findings, null);
 });
 
 // The sample export must look like what src/checky/thinkers/verdict_balance.py writes, or the card is
