@@ -36,6 +36,8 @@ function deeper(repo: string, candidate: Candidate, pair: string | undefined): {
     case "ai-marker":
     case "review":
       return { href: `/${repo}/insights`, label: "Open in Insights" };
+    case "team":
+      return { href: `/${repo}/team`, label: "Open the team page" };
     default:
       return null;
   }
