@@ -270,7 +270,9 @@ function window(note: Note): string {
 
 /** The sentence of a candidate and its first two entries: what he says about it without a model. */
 function candidateFallback(candidate: Candidate): string {
-  const more = candidate.facts.filter((fact) => !candidate.title.includes(fact));
+  // A fact that opens like the sentence says it once more in other words ("25 of 292 pull requests ...").
+  const opening = (text: string) => text.split(" ").slice(0, 3).join(" ");
+  const more = candidate.facts.filter((fact) => !candidate.title.includes(fact) && opening(fact) !== opening(candidate.title));
   const first = candidate.usual ? `${candidate.title}, against a usual ${candidate.usual}` : candidate.title;
   const parts = [withStop(first)];
   if (!candidate.usual && more[0]) parts.push(withStop(more[0]));
@@ -375,11 +377,16 @@ function notePart(repo: string, note: Note, lookup: NoteLookup): Part {
     .filter((relation) => relation.type === "derived_from" || relation.type === "evidence")
     .map((relation) => relation.to)
     .filter((id) => !RAW.has(lookup.note(id)?.kind ?? "repo.snapshot"));
+  const judged = judgmentOf(note, lookup);
+  // Without a model he says the summary, and what the judgment of a finding says it means.
+  const judgment = judged[0] ? lookup.note(judged[0]) : undefined;
+  const meaning = judgment && !judgment.payload_omitted ? str(judgment.payload.impact) || str(judgment.payload.claim) : "";
+  const said = [cut(withoutPeople(note.summary, people(note)), 280), meaning ? cut(oneLine(meaning).split(/(?<=[.!?])\s+/)[0] ?? "", 220) : ""].filter(Boolean).map(withStop);
   return {
     text: describeNote(note),
     links: [noteLink(repo, note)],
-    fallback: withStop(cut(withoutPeople(note.summary, people(note)), 300)),
-    behind: [...new Set([...judgmentOf(note, lookup), ...built])].slice(0, MAX_BEHIND),
+    fallback: said.join(" "),
+    behind: [...new Set([...judged, ...built])].slice(0, MAX_BEHIND),
   };
 }
 
@@ -434,6 +441,7 @@ export function buildSources(repo: string, refs: readonly string[], lookup: Note
 
 /** The sources shown under an answer: the ones he named first, then the first of the context, at most `max`. */
 export function pickLinks(links: readonly SourceLink[], line: string, max: number = 3): SourceLink[] {
-  const named = (link: SourceLink) => link.names.some((name) => new RegExp(`(^|[^\\w#-])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w-])`).test(line));
+  // A link between two modules is named when he said both of them.
+  const named = (link: SourceLink) => link.names.length > 0 && link.names.every((name) => new RegExp(`(^|[^\\w#-])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w-])`).test(line));
   return [...links.filter(named), ...links.filter((link) => !named(link))].slice(0, max);
 }

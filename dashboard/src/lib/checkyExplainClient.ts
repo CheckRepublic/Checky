@@ -43,7 +43,7 @@ const MAX_TEXT = 2000;
 const TIMEOUT_MS = 12_000;
 /** How long Checky waits for a line at a stop before he says the line of the box (boxLine) instead. */
 export const WAIT_MS = 6000;
-/** The deeper answer takes about 3 s; the server answers from the sources alone after 13 s. */
+/** The deeper answer takes about 3 to 4 s; the server answers from the sources alone after 13 s. */
 const DEEP_TIMEOUT_MS = 16_000;
 /** How long he waits for the deeper answer after a drop before he says the line of the box instead. */
 export const DEEP_WAIT_MS = 15_000;

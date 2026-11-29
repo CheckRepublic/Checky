@@ -91,7 +91,10 @@ interface MessageProps {
 /** Sources under an answer about a box: at most this many. */
 const MAX_SOURCES = 3;
 
-/** The sources of what he said about a box (docs/adr/0324): a note of the dashboard, or the item on GitHub. */
+/**
+ * The sources of what he said about a box (docs/adr/0324): a note of the dashboard, or the item on GitHub.
+ * Plain links under the answer, without a heading.
+ */
 function Sources({ message }: { message: ChatMessage }) {
   // A message from the storage of the tab is checked again: a source is a link.
   const sources = (Array.isArray(message.sources) ? message.sources : [])
@@ -100,7 +103,6 @@ function Sources({ message }: { message: ChatMessage }) {
   if (sources.length === 0) return null;
   return (
     <ul className="checky-chat-sources" aria-label="Sources">
-      <li className="checky-chat-mark">Sources</li>
       {sources.map((source) => (
         <li key={source.href}>
           {source.external ? (

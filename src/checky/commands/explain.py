@@ -4,7 +4,7 @@ The dashboard calls this command with ``--json`` when Checky stands at a box. On
 he says one short line from the box text alone (docs/adr/0305). On a drop and in a notice (``--mode drop``,
 ``--mode notice``) he explains the box in three or four sentences from the box text and from the sources
 behind it, which the dashboard reads from the export and passes with ``--context`` (docs/adr/0324).
-One request to a cheap, fast model through the gateway, with its budget and its usage log. Text and sources
+One request to the model of ``box.explain`` through the gateway, with its budget and its usage log. Text and sources
 come from the dashboard, so the command needs no board and takes no lock: a box line never waits for the
 analysis (docs/adr/0290).
 """

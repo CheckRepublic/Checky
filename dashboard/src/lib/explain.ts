@@ -12,7 +12,7 @@ import { MAX_CONTEXT, buildSources, pickLinks, type BoxSources } from "./explain
 import { parsePersona, type Persona } from "./persona";
 import { hit, over } from "./rateLimit";
 
-// What Checky says at a box, written by a cheap model (docs/adr/0305). The page sends the title and the
+// What Checky says at a box, written by a model (docs/adr/0305). The page sends the title and the
 // visible text; "checky explain" makes one request and prints one line. On a drop and in a notice the page
 // also names the notes behind the box: this server reads them from the export and hands them to the model
 // as sources, so he can say what the box is about and what stands behind it (docs/adr/0324). A line depends
@@ -58,15 +58,15 @@ const MAX_LINKS = 3;
 /** One box line takes about 1.5 s on Haiku; a process that hangs must not hold a slot for long. */
 const TIMEOUT_MS = 20_000;
 /**
- * The deeper answer takes about 3 s. After this long the answer built from the sources goes out instead,
- * before the browser gives up (DEEP_TIMEOUT_MS of lib/checkyExplainClient.ts).
+ * The deeper answer takes about 3 to 4 s. After this long the answer built from the sources goes out
+ * instead, before the browser gives up (DEEP_TIMEOUT_MS of lib/checkyExplainClient.ts).
  */
 const DEEP_TIMEOUT_MS = 13_000;
 /** Processes at once. A tour stop with its prefetches is about three. */
 const MAX_RUNNING = 4;
 /** Requests that may wait for a slot. More than this means a flood: they fail at once. */
 const MAX_WAITING = 24;
-/** Cache misses per login and for all logins. Cache hits are free. A line costs about 0.0001 USD, a deeper answer about 0.0004 USD. */
+/** Cache misses per login and for all logins. Cache hits are free. A deeper answer reads up to 6,000 characters of sources and costs about 0.015 USD on Opus. */
 const PER_LOGIN = { limit: 30, windowMs: 60_000 };
 const ALL_LOGINS = { limit: 300, windowMs: 60_000 };
 const CACHE_LIMIT = 500;

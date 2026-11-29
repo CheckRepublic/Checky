@@ -186,6 +186,10 @@ test("the good side of a type, one pull request, and one tile of the briefing ar
   assert.equal(worse.links[0].href, `/acme/notes/${FINDING}`);
   assert.match(worse.fallback, /^Since 28 Oct 2026: 16 new dependencies between modules\. core uses atlas now; it did not on 28 Oct 2026\. For example: "New usage: core uses atlas"\. 15 more stand behind this\.$/);
   assert.match(buildSources("acme", [`${FACTS}#structure-better`], lookup()).context, /6 dependencies between modules are gone/);
+  // a fact that only says the sentence again is left out of the answer without a model
+  const repeated = structuredClone(NOTES);
+  repeated[0].payload.candidates[1].facts = ["25 of 292 pull requests merged since 28 Oct 2026 had no approval before the merge"];
+  assert.match(buildSources("acme", [`${FACTS}#review`], lookup(repeated)).fallback, /^25 of 292 pull requests merged without an approval\. The newest: #14808 /);
 
   const pull = buildSources("acme", [`${FACTS}#pr:14808`], lookup());
   assert.match(pull.context, /^\[news\.facts\] #14808 \(pull request, 2026-11-27\): Development: Add an entry point per component/);
@@ -209,7 +213,8 @@ test("any other note gives its summary, its content fields and one level of what
   assert.match(context, /Behind it: \[finding\.candidate\] File cycle between a\.ts and b\.ts: 4 references close the circle\./);
   assert.ok(!context.includes("metric.value"));
   assert.deepEqual(links, [{ title: "File cycle between a.ts and b.ts", href: `/acme/notes/${RANKED}`, external: false, names: [] }]);
-  assert.equal(fallback, "Rank 3 at head: File cycle between a.ts and b.ts (score 0.4).");
+  // without a model: the summary, and what the judgment says the finding means
+  assert.equal(fallback, "Rank 3 at head: File cycle between a.ts and b.ts (score 0.4). A change to a.ts also touches b.ts.");
 });
 
 test("the context is bounded, whatever the page names and however large the notes are", () => {
