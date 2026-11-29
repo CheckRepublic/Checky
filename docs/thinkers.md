@@ -20,7 +20,7 @@ from checky.runner.manifest import Thinker, needs, optional
 
 class DetectorStructure(Thinker):
     id = "detector.structure"
-    version = "1.0.0"          # a new version counts as a new input: the thinker runs again
+    version = "1.0.0"          # a new version counts as a new input: the thinker runs again (see below)
     type = "deterministic"     # feeder | deterministic | decision_model | llm
     level = 2                  # E0 observation, E1 model, E2 signal, E3 insight, E4 topic
     stage = 2                  # build stage 1..5
@@ -224,6 +224,13 @@ that reason. Put the ids a model may name into the answer schema of the call (`m
 so structured output cannot name another note. A thinker whose answers quote from notes sends each note with
 `model_support.quote_entry`: `quotable` holds the only texts a quote may be copied from, `payload` the fields
 as data, and `pointers` navigation data that is no text of the note (`judge.finding`).
+
+The code of a thinker is part of its input set: the runner hashes the source of its module and of every module of
+`checky.thinkers` that module uses (`manifest.source_hash`). A thinker whose code changed runs again without a new
+`version`. Two things still need one: a change outside `checky.thinkers` that alters results, and a model thinker
+that shall ask again for notes it would keep, because `input_key` holds the version and not the code.
+`tests/test_fingerprints.py` checks that every ranking setting and repo limit a thinker reads while it runs is in
+its `fingerprint`. A setting that is no input gets a line with its reason in `NO_INPUT` there.
 
 A model thinker that works item by item must not pay twice for the same input. `checky.thinkers.model_support`
 has the helpers: `input_key(ctx, notes)` hashes the thinker, its version, `ctx.models.identity` (the mode and the

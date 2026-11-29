@@ -122,6 +122,11 @@ def status(repo: str, board: Path | None = None) -> None:
         typer.echo(f"{kind:26} {count}")
     runs = store.runs()
     typer.echo(f"runs {len(runs)}, cost {sum(r['cost_usd'] for r in runs):.4f} USD")
+    for run in store.outdated():
+        # the board still shows what this thinker wrote before, for an input that is gone
+        reason = (run["error"] or "").splitlines()[0:1]
+        typer.echo(f"outdated: {run['thinker']} in {run['frame_key']}, its last attempt {run['status']}"
+                   + (f" ({reason[0]})" if reason else ""))
     store.close()
 
 

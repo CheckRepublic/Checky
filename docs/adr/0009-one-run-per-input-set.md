@@ -1,7 +1,7 @@
 # 0009. Exactly one run per input set, recorded in runs, no cache
 
 ## Status
-Accepted. Refined by 0151.
+Accepted. Refined by 0151 and 0315.
 
 ## Date
 2026-11-28
