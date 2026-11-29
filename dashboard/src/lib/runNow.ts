@@ -80,7 +80,12 @@ export function lastCommand(repo: string): CommandRecord | null {
   if (!safe(repo)) return null;
   try {
     const data: unknown = JSON.parse(readFileSync(recordFile(repo), "utf8"));
-    return typeof data === "object" && data !== null && typeof (data as CommandRecord).command === "string" ? (data as CommandRecord) : null;
+    if (typeof data !== "object" || data === null || typeof (data as CommandRecord).command !== "string") return null;
+    const record = data as CommandRecord;
+    // This server writes the end of each command it started. A record without an end that this server does not
+    // run belongs to a server before a restart (a deploy): the command was stopped with it (docs/adr/0342).
+    if (record.ended_at === null && !roundRunning(repo)) return { ...record, ended_at: record.started_at, problem: "stopped: the server restarted while it ran" };
+    return record;
   } catch {
     return null;
   }
