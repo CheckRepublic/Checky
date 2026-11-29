@@ -44,14 +44,14 @@ Built at hackaTUM 2026 for the CHECK24 challenge "Visualise and judge a codebase
 
 ## Screenshots
 
-All of them show the analysis of [Artemis](https://github.com/ls1intum/Artemis) in `results/`, which a dashboard
-started from a checkout shows without a run.
+All of them show the analysis of [Artemis](https://github.com/ls1intum/Artemis) on [checky.rocks](https://checky.rocks)
+on 29 Nov 2026. A dashboard started from a checkout shows the analysis in `results/` without a run.
 
 | | |
 |---|---|
-| **One finding**<br />The statement, the graph behind it, Checky's review, then the lines.<br />![One finding: a cycle of 32 modules with its graph and Checky's review](docs/screenshots/finding.png) | **Findings**<br />Every finding as a dot on the score axis, then the list to fix first.<br />![153 findings placed by score in four bands](docs/screenshots/findings.png) |
+| **One finding**<br />The statement, the graph behind it, Checky's review, then the lines.<br />![One finding: a cycle of 32 modules with its graph and Checky's review](docs/screenshots/finding.png) | **Findings**<br />Every finding as a dot on the score axis, then the list to fix first.<br />![152 findings placed by score in four bands](docs/screenshots/findings.png) |
 | **Map**<br />Modules on a ring, references as chords, cycles marked.<br />![The module graph of client and server as two rings](docs/screenshots/map.png) | **Drift**<br />What differs between two snapshots, and whether it was planned.<br />![The dependencies between modules at every snapshot, with the unusual steps marked](docs/screenshots/drift.png) |
-| **Decisions**<br />The decisions found in the history, as an agenda for the team meeting.<br />![Three decision drafts with the reason a pull request states](docs/screenshots/decisions.png) | **Runs and cost**<br />The pipeline of thinkers by level, with the state and cost of every run.<br />![The pipeline as a graph from the first inputs to the topics](docs/screenshots/runs.png) |
+| **Decisions**<br />The decisions found in the history, as an agenda for the team meeting.<br />![The agenda for the team meeting: the decisions found since Friday, each with the reason stated](docs/screenshots/decisions.png) | **Runs and cost**<br />The pipeline of thinkers by level, with the state and cost of every run.<br />![The pipeline as a graph from the first inputs to the topics](docs/screenshots/runs.png) |
 
 A recording of Checky leading from the briefing to a finding:
 
