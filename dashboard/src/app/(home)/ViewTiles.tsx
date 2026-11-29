@@ -3,6 +3,7 @@ import { ActivityIcon, CalendarClockIcon, ChartColumnIcon, ClipboardListIcon, Gi
 import { AppLink } from "@/components/AppLink";
 import { shellContainer } from "@/components/shell";
 import { navFor } from "@/lib/nav";
+import type { Persona } from "@/lib/persona";
 import { cn } from "@/lib/utils";
 
 // Own map so the tiles do not depend on what nav.ts carries; an unknown id falls back to a neutral icon.
@@ -20,8 +21,8 @@ const ICONS: Record<string, LucideIcon> = {
 };
 
 /** Square tiles in the style of Check24's "Beliebteste Vergleiche": one per view of the repository that has data. */
-export function ViewTiles({ repo, displayName, kinds }: { repo: string; displayName: string; kinds: Record<string, number> }) {
-  const links = navFor(repo, kinds);
+export function ViewTiles({ repo, displayName, kinds, persona }: { repo: string; displayName: string; kinds: Record<string, number>; persona: Persona }) {
+  const links = navFor(repo, kinds, persona);
   if (links.length === 0) return null;
 
   return (

@@ -39,6 +39,7 @@ export function sourcesAttr(...refs: readonly (string | null | undefined | false
 /** The candidates of the facts that a key figure counts (the ids of src/checky/thinkers/news_facts.py). */
 const FIGURE_PARTS: Record<string, readonly string[]> = {
   rule_breaks: ["rule-break"],
+  modules_in_cycle: ["structure"],
   merged_changes: ["large-change", "hotspot-change"],
   bug_reports: ["bug-reports"],
   ai_marker_prs: ["ai-marker"],

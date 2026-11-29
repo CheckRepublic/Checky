@@ -1,10 +1,11 @@
 "use client";
 
 import { ActivityIcon, BookOpenTextIcon, CalendarRangeIcon, ChartColumnIcon, GitCompareArrowsIcon, MapIcon, MessageCircleQuestionIcon, ScrollTextIcon, TriangleAlertIcon, UsersIcon, type LucideIcon } from "lucide-react";
-import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef } from "react";
 
-import { isNavActive, type NavIconId, type NavLink } from "@/lib/nav";
+import { isNavActive, shownTo, type NavIconId, type NavLink } from "@/lib/nav";
+import { DEFAULT_PERSONA, PERSONA_PARAM, parsePersona, type Persona } from "@/lib/persona";
 import { cn } from "@/lib/utils";
 
 import { AppLink } from "./AppLink";
@@ -38,7 +39,20 @@ const idle = "border-transparent text-brand-foreground hover:bg-brand-foreground
 const current = "border-brand-foreground bg-brand-foreground/15 text-brand-foreground hover:text-brand-foreground";
 
 /** Second header row: every view of one repo as a chip, the open one in a translucent pill. */
-export function MainNav({ root, links }: MainNavProps) {
+export function MainNav(props: MainNavProps) {
+  return (
+    <Suspense fallback={<Chips {...props} persona={DEFAULT_PERSONA} />}>
+      <LiveChips {...props} />
+    </Suspense>
+  );
+}
+
+// The role is a search param, which the server TopBar does not see: the links of other roles are dropped here.
+function LiveChips(props: MainNavProps) {
+  return <Chips {...props} persona={parsePersona(useSearchParams().get(PERSONA_PARAM))} />;
+}
+
+function Chips({ root, links, persona }: MainNavProps & { persona: Persona }) {
   const pathname = usePathname();
   const navRef = useRef<HTMLElement>(null);
 
@@ -50,7 +64,7 @@ export function MainNav({ root, links }: MainNavProps) {
   return (
     <nav ref={navRef} aria-label="Views" className="flex w-max items-center gap-2">
       {links
-        .filter((link) => !link.search)
+        .filter((link) => !link.search && shownTo(link, persona))
         .map((link) => {
           const Icon = ICONS[link.icon];
           const active = isNavActive(pathname, root, link.href);

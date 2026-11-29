@@ -684,6 +684,35 @@ def test_the_lines_hold_the_relative_snapshots_of_the_last_days_and_the_newest(s
                        {"date": "2026-10-06", "label": "head", "value": 19}]}
     assert p["known"] == ["3 of 8 modules sit in a dependency cycle (2 of 8 on 5 Oct 2026)"]
     assert p["coverage"]["compared"] == ["1 merged change", "98% of imports resolved"]
+    # no rule break is new, so the first key figure is the modules in a cycle, with the line of the last days
+    assert p["figures"][0] == {
+        "id": "modules_in_cycle", "label": "Modules in a dependency cycle", "value": 3, "of": 8, "unit": "modules",
+        "usual": None, "state": "watch", "hint": "2 of 8 modules on 5 Oct 2026",
+        "series": [{"date": "2026-10-05", "value": 2}, {"date": "2026-10-06", "value": 3}]}
+
+
+def _cycle_stub(new_break: bool) -> Snapshots:
+    def metrics(sizes):
+        return {"repo.cycle_count": (len(sizes), {"sizes": sizes}), "repo.modules": (8, {})}
+
+    old = rule(("inventory", "shared"))
+    new = rule(("inventory", "shared"), ("orders", "billing")) if new_break else old
+    return Snapshots(rules={"prev": {"api": old}, "head": {"api": new}},
+                     metrics={"prev": metrics([3]), "head": metrics([2])})
+
+
+def test_a_new_rule_break_keeps_the_first_key_figure(shop_config, board, tmp_path):
+    p = facts(one_day(shop_config, tmp_path), board, Repo(changes=[change(1, "2026-10-05T11:00:00Z")]),
+              _cycle_stub(new_break=True))
+    assert (p["figures"][0]["id"], p["figures"][0]["value"]) == ("rule_breaks", 1)
+
+
+def test_without_a_new_rule_break_fewer_modules_in_a_cycle_are_better(shop_config, board, tmp_path):
+    p = facts(one_day(shop_config, tmp_path), board, Repo(changes=[change(1, "2026-10-05T11:00:00Z")]),
+              _cycle_stub(new_break=False))
+    first = p["figures"][0]
+    assert (first["id"], first["value"], first["of"], first["state"], first["hint"]) == (
+        "modules_in_cycle", 2, 8, "better", "3 of 8 modules on 5 Oct 2026")
 
 
 def test_line_frames_are_relative_snapshots_at_most_15_days_before_the_newest():
