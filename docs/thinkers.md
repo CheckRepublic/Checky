@@ -131,6 +131,7 @@ repo metrics and then one note of each row in turn up to 50, so every measured r
 | `ctx.settings["ranking"]` | `config/ranking.yaml` merged with the repo override |
 | `ctx.board` | read-only lookups: `get`, `get_many`, `notes`, `search`, `outgoing`, `incoming`. `outgoing` and `incoming` give the relations of current runs. `current_only=False` adds those of replaced runs, `models=ctx.models.identity` keeps only what runs with these models stated |
 | `ctx.models.claude(...)` / `ctx.models.jev(...)` | the only way to call a model, see below |
+| `ctx.models.jev_ahead([(state, questions), ...])` | send the requests of the run to the decision model at the same time, before the loop that asks them one by one with `jev`. The loop stays as it is: each `jev` call gets its answer, or raises what its request raised |
 | `ctx.log(text)` | a progress line |
 | `ctx.progress(done, total)` | how far a long run is, for the page that follows a run under way |
 
@@ -284,7 +285,7 @@ The tokens one run may use are `budget_tokens` of the thinker. A thinker whose b
 run goes on, so a budget is no part of the fingerprint.
 
 `news.facts` also reads `team.harmony`: the themes that carry a flag are one standing candidate of the type `team`,
-for the `cto` alone, in the fixed words of that note (`docs/adr/0327`). No entry names the note, because it
+for the `cto` alone, in the fixed words of that note (`docs/adr/0329`). No entry names the note, because it
 changes with every merged pull request and the facts must not. `briefing.today` lets the model choose whether
 the team gets a tile and builds that tile itself (`team_tile`): no model words a sentence about how people work
 together.

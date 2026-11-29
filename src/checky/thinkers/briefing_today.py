@@ -398,7 +398,7 @@ def measured_tile(candidate: dict[str, Any]) -> dict[str, Any]:
 def team_tile(candidate: dict[str, Any]) -> dict[str, Any]:
     """The tile about the team, built by the program: one row per flagged theme in the fixed words of
     ``team.harmony``, and as the reason the question of the first theme that needs a look. No model words a
-    sentence about how people work together, so none can blame or name anyone (docs/adr/0314, 0327)."""
+    sentence about how people work together, so none can blame or name anyone (docs/adr/0314, 0329)."""
     themes = candidate.get("entries") or []
     rows = [{"text": str(theme["detail"]), "note": None, "tag": "watch" if theme.get("flag") == "look" else "better"}
             for theme in themes[:MAX_ROWS]]
@@ -470,7 +470,7 @@ def _fake(sent: dict[str, Any]) -> dict[str, Any]:
 
 class BriefingToday(Thinker):
     id = "briefing.today"
-    version = "1.3.0"  # 1.3.0: the tile about the team is built by the program (docs/adr/0327)
+    version = "1.3.0"  # 1.3.0: the tile about the team is built by the program (docs/adr/0329)
     type = "llm"
     level = 4
     stage = 5

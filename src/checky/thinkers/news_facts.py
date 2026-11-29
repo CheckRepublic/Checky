@@ -304,7 +304,7 @@ def _in_cycle(note: Note | None) -> int | None:
 
 class NewsFacts(Thinker):
     id = "news.facts"
-    version = "1.4.0"  # 1.4.0: the themes of team.harmony are a candidate for the CTO (docs/adr/0327)
+    version = "1.4.0"  # 1.4.0: the themes of team.harmony are a candidate for the CTO (docs/adr/0329)
     type = "deterministic"
     level = 3
     stage = 5
@@ -746,7 +746,7 @@ class _Facts:
                                   for e in entries[:FACT_ENTRIES]])]
 
     def _team(self) -> list[dict[str, Any]]:
-        """How the team reviews and talks, for the CTO, who asks what to raise with the team (docs/adr/0327).
+        """How the team reviews and talks, for the CTO, who asks what to raise with the team (docs/adr/0329).
 
         One entry per theme of ``team.harmony`` that carries a flag, in the words of that note: no sentence is
         written here. It is a standing item and no news: the themes compare calendar quarters, not the two ends of
