@@ -110,7 +110,7 @@ export async function BriefingToday({ repo, role, today, module }: BriefingToday
             {topics.happened.length > 0 || decided ? (
               <TopicGroup title={`What happened since ${from}`} count={topics.happened.length + (decided ? 1 : 0)}>
                 {topics.happened.map(row)}
-                {decided ? <DecidedRow repo={repo} decided={decided} since={from} factsId={facts.note.id} /> : null}
+                {decided ? <DecidedRow repo={repo} decided={decided} since={from} param={since} factsId={facts.note.id} /> : null}
               </TopicGroup>
             ) : null}
           </>

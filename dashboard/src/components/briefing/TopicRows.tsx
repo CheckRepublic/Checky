@@ -151,7 +151,7 @@ export function decidedSince(notes: readonly Note[], from: string): Decided | nu
 }
 
 /** The decisions of the period as one row under "What happened". The agenda for the team is on the Decisions page. */
-export function DecidedRow({ repo, decided, since, factsId }: { repo: string; decided: Decided; since: string; factsId?: string }) {
+export function DecidedRow({ repo, decided, since, param, factsId }: { repo: string; decided: Decided; since: string; /** The search param "since" of the page. */ param?: string; factsId?: string }) {
   const max = Math.max(...decided.kinds.map((kind) => kind[1]), 1);
   const record = decided.onRecord === 0 ? "None is on record." : `${formatCount(decided.onRecord)} ${decided.onRecord === 1 ? "is" : "are"} on record.`;
   return (
@@ -161,7 +161,7 @@ export function DecidedRow({ repo, decided, since, factsId }: { repo: string; de
           {formatCount(decided.count)} decision{decided.count === 1 ? " was" : "s were"} made in code since {since}.
         </h3>
         <p className={WHY}>{record} I read them out of the pull requests, and your team says whether they stand.</p>
-        <Action href={`/${repo}/adrs`}>Open the agenda</Action>
+        <Action href={`${withParams(`/${repo}/adrs`, { since: param })}#agenda`}>Open the agenda</Action>
       </div>
       <div className="grid min-w-0 items-start gap-x-10 gap-y-4 xl:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-2">
