@@ -216,6 +216,7 @@ const SOURCE_TITLE: Record<string, string> = {
   run: "Run from the command line",
   ask: "Answering a question",
   review: "Following a verdict",
+  demo: "Demo: analysing the next commit",
 };
 const sourceTitle = (source: string): string => SOURCE_TITLE[source] ?? `Round started by ${source}`;
 
@@ -492,7 +493,7 @@ export function SystemState({ repo, states, sources, levels, replay, lastRound, 
                     Replay the last round
                   </Button>
                 ) : null}
-                {canRun ? <RunNow repo={repo} started={started} budget={liveBudget} /> : null}
+                {canRun ? <RunNow key={status?.finished_at ?? ""} repo={repo} started={started && !status?.finished_at} budget={liveBudget} /> : null}
               </div>
             </div>
             {(live.failed || notDone > 0) && status ? (
