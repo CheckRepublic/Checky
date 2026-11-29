@@ -126,7 +126,7 @@ def test_the_hourly_fetch_leaves_the_reviews_to_their_own_interval(own_shop, mon
     monkeypatch.setattr(watch, "run_fetch", lambda cfg, what, since, transport, say: asked.append(what))
     watch.fetch_github(own_shop["cfg"], print, Offline())
     watch.fetch_reviews(own_shop["cfg"], print, Offline())
-    assert asked == [["pulls", "issues", "runs", "releases", "deployments"], ["reviews"]]
+    assert asked == [["pulls", "issues", "runs", "releases", "deployments"], ["reviews", "discussions"]]
 
 
 def test_the_command_runs_rounds_until_it_is_stopped(own_shop, tmp_path, monkeypatch):

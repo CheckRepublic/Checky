@@ -133,6 +133,67 @@ register(
 )
 
 
+class PullDiscussion(Payload):
+    """The discussion of one merged pull request, counted (``discussions.jsonl``, docs/adr/0308). No login and no
+    text: who wrote what stays in the cache file.
+
+    comments_people / comments_bots: conversation comments, review texts and inline comments, by people and by
+    bots. participants: people who wrote at least one of them. reactions_*: reactions of people and outside readers
+    on the pull request and on the comments of people (positive THUMBS_UP, HEART, HOORAY, ROCKET, LAUGH; negative
+    THUMBS_DOWN, CONFUSED; other EYES). emoji_*: emoji in the text of people, without code and quotes.
+    comments_eligible: comments of people with words that could be judged for tone; comments_sampled: those of
+    them that are a github.comment note. complete: false when GitHub held more comments than one query reads.
+    """
+
+    number: int
+    merged_at: str
+    author_type: str = "User"  # User | Bot
+    complete: bool = True
+    comments_people: int = 0
+    comments_bots: int = 0
+    participants: int = 0
+    reactions_positive: int = 0
+    reactions_negative: int = 0
+    reactions_other: int = 0
+    emoji_positive: int = 0
+    emoji_negative: int = 0
+    comments_eligible: int = 0
+    comments_sampled: int = 0
+
+
+register(
+    KindSpec(
+        "github.discussion", (0,), "event", PullDiscussion, 1, "The discussion of one merged pull request, counted.",
+        half_life_days=365, needs_locator=True, export=False,
+    )
+)
+
+
+class PullComment(Payload):
+    """One comment of a person on a merged pull request, sampled for the tone question (docs/adr/0308).
+
+    text is cleaned: code, quoted lines and links are removed, and every ``@login`` reads ``@someone``. There is no
+    author field, and no reaction: a new reaction must not change the note and ask the model again.
+    type: conversation | review | inline. Never exported and never found by ``checky ask``.
+    """
+
+    comment_id: str
+    number: int
+    type: str
+    created_at: str = ""
+    merged_at: str
+    url: str = ""
+    text: str
+
+
+register(
+    KindSpec(
+        "github.comment", (0,), "event", PullComment, 1, "One sampled comment on a merged pull request, cleaned.",
+        half_life_days=365, needs_locator=True, export=False,
+    )
+)
+
+
 class ModuleMap(Payload):
     """How files map to modules. Hand-written per repo, see config/repos/*.yaml."""
 

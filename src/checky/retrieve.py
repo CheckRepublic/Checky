@@ -10,11 +10,15 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from checky import kinds as kind_registry
 from checky.board.model import Note
 from checky.board.relevance import relevance, upper_bound
 from checky.views import CurrentNotes
 
-EXCLUDED_KINDS = frozenset({"question", "answer", "persona"})  # who asks and what was answered is not evidence
+# who asks and what was answered is not evidence; comment text and who wrote what stay off every answer (ADR 0308)
+EXCLUDED_KINDS = frozenset({"question", "answer", "persona", "github.comment", "github.discussion", "comment.tone"})
+# a team figure: its sources are the review records of single pull requests, with logins, so no step goes down
+NO_SOURCE_STEPS = frozenset({"team.harmony"})
 SUBJECT_TYPES = ("module", "file", "persona", "adr", "rule")
 # words that say nothing about the topic. Without this list "is" and "the" would count as full-text hits
 STOP_WORDS = frozenset(
@@ -73,14 +77,16 @@ def find(board: Any, text: str, scope: str | None = None, as_of: str | None = No
             if in_scope(note, wanted):
                 add(note, 0)
     words = " ".join(w for w in re.findall(r"\w+", text) if w.lower() not in STOP_WORDS)
-    for note in board.search(words, limit=limit + 10):
+    # filtered in the search itself: thousands of excluded summaries would otherwise take every slot
+    searched = [kind for kind in kind_registry.all_kinds() if kind not in EXCLUDED_KINDS]
+    for note in board.search(words, limit=limit + 10, kinds=searched):
         if in_scope(note, wanted):
             add(note, 1)
 
     if len(found) < limit:
         frontier = list(found)
         for _ in range(GRAPH_STEPS):
-            ids = [i for src in frontier for i in _neighbours(board, src) if i not in found]
+            ids = [i for src in frontier for i in _neighbours(board, src, found[src].kind) if i not in found]
             ids = list(dict.fromkeys(ids))[: GRAPH_POOL * limit]
             frontier = [
                 note.id
@@ -110,11 +116,12 @@ def _subject_keys(text: str) -> list[tuple[str, str]]:
     return list(dict.fromkeys(keys))
 
 
-def _neighbours(board: Any, note_id: str) -> list[str]:
+def _neighbours(board: Any, note_id: str, kind: str = "") -> list[str]:
     out: list[str] = []
+    down = kind not in NO_SOURCE_STEPS
     for relations, end in (
-        (board.outgoing(note_id, "derived_from"), "dst"),
-        (board.outgoing(note_id, "evidence"), "dst"),
+        (board.outgoing(note_id, "derived_from") if down else [], "dst"),
+        (board.outgoing(note_id, "evidence") if down else [], "dst"),
         (board.incoming(note_id, "derived_from"), "src"),
     ):
         if len(relations) <= FAN_LIMIT:

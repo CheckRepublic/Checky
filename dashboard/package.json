@@ -15,6 +15,7 @@
     "test:checky": "node --test scripts/checky.test.mjs",
     "test:ask": "node --conditions=react-server --test scripts/ask.test.mjs",
     "test:verdict": "node --test scripts/verdict.test.mjs",
+    "test:harmony": "node --test scripts/harmony.test.mjs",
     "test:pipeline": "node --test scripts/pipeline.test.mjs",
     "test:triage": "node --conditions=react-server --test scripts/triage.test.mjs",
     "typecheck": "NEXT_TELEMETRY_DISABLED=1 next typegen && tsc --noEmit",

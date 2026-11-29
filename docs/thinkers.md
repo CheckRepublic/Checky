@@ -149,6 +149,18 @@ A new source of events needs no change to the runner (`docs/adr/0242`):
 its own because the notes of `feed.github` feed model thinkers: a new field there would run them again
 (`docs/adr/0280`).
 
+`feed.discussion` (`discussions.jsonl`) is another (`docs/adr/0308`). It writes `github.discussion`, one per merged
+pull request with counts of comments, reactions and emoji, and `github.comment` for a sample of the comments of
+people: the cleaned text, without author and without reactions, so a new reaction asks no model again. The sample of
+a quarter is the comments with the smallest hash of their id, so a new comment leaves past quarters as they were.
+`tone.comment` asks the decision model the tone of each sampled comment, and `team.harmony` counts both with the
+review records into one note per repository: signals per quarter at team level, no login, no row per person
+(`docs/adr/0309`). On top of the neutral signals it writes four themes (review spread, review depth, flow, tone),
+each a reading by fixed rules with a flag `look | good | none`, a sentence with the figures and, for `look`, a
+question about the practice, and a `headline` that counts the flags. The comment kinds and `comment.tone` are in `NEVER_EXPORTED` of `export.py` and in
+`EXCLUDED_KINDS` of `retrieve.py`: no relation leads the export or `checky ask` to their text. A new kind that holds
+text people wrote, or who wrote it, belongs in both lists.
+
 ## Subjects
 
 | type | ref |

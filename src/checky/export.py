@@ -68,6 +68,11 @@ ATTACHMENT_LAST_KEY_SNAPSHOT_ONLY = {"code.dependency_graph"}
 # Payload fields that are left out of every note of a kind. The note names them in ``payload_fields_omitted``.
 # git.commit: the list of changed files (up to 300 entries per commit). ``n_files`` stays.
 PAYLOAD_FIELDS_LEFT_OUT = {"git.commit": ("files",)}
+# Never exported, not even as an envelope, whatever relation leads to them: comment text and who wrote what stay on
+# the board (docs/adr/0308). A note that points to one counts it in ``omitted_sources`` or ``omitted_evidence``.
+NEVER_EXPORTED = frozenset({"github.comment", "github.discussion", "comment.tone"})
+# team.harmony is a team figure; its sources are review records with logins, so none of its links is followed
+NO_SOURCES_EXPORTED = frozenset({"team.harmony"})
 
 
 def results_dir() -> Path:
@@ -156,7 +161,10 @@ class Rules:
         return note.kind not in LIGHT_FRAME_KINDS
 
     def follows(self, note: Note, type_: str, target: Note) -> bool:
-        """False for the code span of a drift item or of a finding without detail."""
+        """False for the code span of a drift item or of a finding without detail, for a kind that is never
+        exported, and for the sources of a team figure."""
+        if target.kind in NEVER_EXPORTED or (type_ == "derived_from" and note.kind in NO_SOURCES_EXPORTED):
+            return False
         return not (type_ == "evidence" and target.kind == "code.span"
                     and (note.kind == "drift.item" or self.without_detail(note)))
 
@@ -185,7 +193,7 @@ def select_notes(board: Board, rules: Rules) -> Selection:
     out = Selection()
     selected = out.notes
     for kind, spec in specs.items():
-        if spec.export:
+        if spec.export and kind not in NEVER_EXPORTED:
             for note in board.notes(kind):
                 if rules.starts(note):
                     selected[note.id] = note

@@ -203,6 +203,119 @@ register(
 )
 
 
+class CommentTone(Payload):
+    """What the decision model reads in one sampled comment (tone.comment). The model saw the cleaned text and the
+    sort of comment, nothing else: no login, no pull request.
+
+    tone: warm | neutral (plain criticism of code included) | tense (dismissive, sarcastic, aimed at the person) |
+    unclear. thanks: the probability that the comment thanks or praises a person or their work.
+    number and merged_at are copied from the comment, so team.harmony can place it in a quarter.
+    """
+
+    comment: str  # id of the github.comment note
+    number: int
+    merged_at: str
+    tone: str
+    confidence: float | None = None
+    thanks: float | None = None
+    model: str = ""
+    input_key: str = ""
+
+
+register(
+    KindSpec(
+        "comment.tone", (2,), "state", CommentTone, 5, "The tone the decision model reads in one sampled comment.",
+        export=False, reference_fields=("comment",),
+    )
+)
+
+
+class HarmonyLatest(Payload):
+    quarter: str | None = None  # "2026-Q3": the latest full quarter, None when the window holds none
+    value: float | None = None
+    n: int = 0  # the base of the value: pull requests, people, pairs, signs or judged comments
+
+
+class HarmonySignal(Payload):
+    id: str
+    label: str
+    group: str  # collaboration | tone
+    unit: str  # share (0..1) | minutes | per pull request | people | per 100 lines
+    latest: HarmonyLatest
+    baseline: float | None = None  # median of the values of the four full quarters right before the latest one
+    movement: str  # up | down | level | not_enough_data
+    reason: str = ""  # one plain sentence when the latest value or the movement is missing
+
+
+class HarmonyCoverage(Payload):
+    pull_requests: int = 0  # pull requests of people with a review record in the window
+    with_discussion: int = 0  # of them with a github.discussion note
+    comments: int = 0  # comments of people on them
+    comments_judged: int = 0  # of them with a comment.tone note
+    bot_comments: int = 0
+
+
+class HarmonyQuarter(_Aliased):
+    quarter: str
+    from_: str = Field(alias="from")
+    to: str
+    partial: bool
+    enough_people: bool
+    merged_pull_requests: int = 0  # 0 when enough_people is false: such a quarter states no count
+    values: dict[str, float | None] = Field(default_factory=dict)  # signal id -> value
+    n: dict[str, int] = Field(default_factory=dict)  # signal id -> base of the value, empty without enough people
+
+
+class HarmonyTheme(Payload):
+    """Several signals of team.harmony read together by a fixed rule (docs/adr/0309). The only part that judges."""
+
+    id: str  # spread | depth | flow | tone, in that order
+    label: str
+    reading: str  # one or two words: "Broadening", "Getting shallower", "Not enough data", ...
+    flag: str = "none"  # look | good | none
+    sentence: str = ""  # one plain sentence naming what moved, with the figures
+    question: str = ""  # only when flag is look: a question about the practice, never about a person
+    signals: list[str] = Field(default_factory=list)  # ids of the signals the theme is read from
+
+
+class TeamHarmony(_Aliased):
+    """How the team works together, from the review and comment activity GitHub recorded (team.harmony,
+    docs/adr/0309). A ledger of signals, no score: none of them alone has an agreed good direction.
+
+    Team level only: no login, no name and no row per person. Every count and value is deterministic; the share
+    of warm, tense and thankful comments counts the answers the decision model gave per comment (tone.comment).
+    signals: in a fixed order. latest is the latest full calendar quarter, baseline the median of up to four full
+    quarters before it, movement against it within ``harmony.level_band`` (relative). A value below a threshold of
+    ``harmony`` in config/ranking.yaml is None with a one-sentence reason, and its movement is not_enough_data.
+    quarters: every quarter of the window, oldest first; one with fewer than ``min_people`` active people states
+    no value. rule: the rule in plain words, with the thresholds used; thresholds: the same numbers as data.
+    tone_model: the model of the tone answers, None when none was asked.
+    themes: spread, depth, flow and tone, each read from the movements of its signals by the rules of
+    team_harmony.py; headline: one sentence counting the themes flagged look and good. Both are deterministic, and
+    an older note has neither.
+    """
+
+    window_from: str
+    window_to: str
+    rule: str = ""
+    caveats: list[str] = Field(default_factory=list)
+    tone_model: str | None = None
+    thresholds: dict[str, Any] = Field(default_factory=dict)
+    coverage: HarmonyCoverage
+    signals: list[HarmonySignal] = Field(default_factory=list)
+    quarters: list[HarmonyQuarter] = Field(default_factory=list)
+    headline: str = ""
+    themes: list[HarmonyTheme] = Field(default_factory=list)
+
+
+register(
+    KindSpec(
+        "team.harmony", (2,), "state", TeamHarmony, 5,
+        "How the team reviews and talks in pull requests, per quarter, at team level.",
+    )
+)
+
+
 class BriefingTile(Payload):
     type: str  # the candidate type that leads the tile
     candidates: list[str] = Field(default_factory=list)  # candidate types the tile covers
