@@ -1,4 +1,5 @@
 import { AppLink } from "@/components/AppLink";
+import { surface, surfacePad } from "@/components/surface";
 import { cardCaption, cardTitle } from "@/components/type";
 import { Button } from "@/components/ui/button";
 import { joinClauses, topList } from "@/lib/chartSummary";
@@ -119,7 +120,7 @@ export function ScoreChart(props: ScoreChartProps) {
 
   return (
     <ChartState info={info} currentPage={currentPage}>
-      <section data-checky-target="score-chart" data-checky-data={data} aria-labelledby="score-dots-title" className="flex min-w-0 flex-col gap-4 rounded-lg bg-card px-5 py-4 shadow-card">
+      <section data-checky-target="score-chart" data-checky-data={data} aria-labelledby="score-dots-title" className={cn(surface, surfacePad, "flex min-w-0 flex-col gap-4")}>
         <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3">
           <div className="flex min-w-0 flex-col gap-0.5">
             <h2 id="score-dots-title" className={cardTitle}>

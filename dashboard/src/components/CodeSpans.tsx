@@ -13,7 +13,7 @@ export function CodeSpans({ text }: { text: string }) {
         index % 2 === 1 ? (
           <code
             key={index}
-            className="rounded bg-muted/70 px-1 font-mono text-[0.92em] [overflow-wrap:anywhere]"
+            className="rounded-sm bg-muted/70 px-1 font-mono text-[0.92em] [overflow-wrap:anywhere]"
           >
             {part}
           </code>

@@ -47,14 +47,14 @@ export function QuarterSpark({ title, points, format, baseline = null, latest }:
   return (
     <svg className="block shrink-0 overflow-visible" width={SIZE.width} height={SIZE.height} viewBox={`0 0 ${SIZE.width} ${SIZE.height}`} role="img" aria-label={label} data-checky-data={data}>
       <line className="stroke-border" x1={0} x2={SIZE.width} y1={bottom} y2={bottom} />
-      {baseline !== null ? <line className="stroke-border-strong [stroke-dasharray:2_3]" x1={0} x2={SIZE.width} y1={y(baseline)} y2={y(baseline)} /> : null}
+      {baseline !== null ? <line className="stroke-border-strong [stroke-dasharray:3_3]" x1={0} x2={SIZE.width} y1={y(baseline)} y2={y(baseline)} /> : null}
       {points.slice(1).map((point, offset) => {
         const before = points[offset];
         if (!before || before.value === null || point.value === null) return null;
         return (
           <line
             key={point.quarter}
-            className={`stroke-chart-1 [stroke-linecap:round] [stroke-width:1.75] ${point.partial || before.partial ? "[stroke-dasharray:2_3]" : ""}`}
+            className={`stroke-chart-1 [stroke-linecap:round] [stroke-width:1.5] ${point.partial || before.partial ? "[stroke-dasharray:3_2]" : ""}`}
             x1={center(offset)}
             y1={y(before.value)}
             x2={center(offset + 1)}

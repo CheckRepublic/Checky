@@ -124,7 +124,7 @@ export function ModelSays({ repo, finding, notes, refused }: { repo: string; fin
           ) : (
             <p className="leading-relaxed">{judgment.summary}</p>
           )}
-          <div className="flex flex-col gap-2 border-t border-llm-strong/30 pt-3 text-[13px]">
+          <div className="flex flex-col gap-2 border-t border-border pt-3 text-[13px]">
             {confidence ? <p className="text-llm">Confidence: {confidence}.</p> : null}
             <Evidence repo={repo} judgment={judgment} notes={notes} />
             <NoteLink repo={repo} id={judgment.id} className="text-[13px]">
@@ -145,9 +145,9 @@ export function ModelSays({ repo, finding, notes, refused }: { repo: string; fin
         </p>
       )}
 
-      {judgment && !triage ? <p className="text-[13px] text-muted-foreground">No pre-sorting by the decision model for this finding.</p> : null}
+      {judgment && !triage ? <p className="text-sm text-muted-foreground">No pre-sorting by the decision model for this finding.</p> : null}
       {triage ? (
-        <div className={cn("flex flex-col gap-2", llm && "border-t border-llm-strong/30 pt-3")}>
+        <div className={cn("flex flex-col gap-2", llm && "border-t border-border pt-3")}>
           <div className="flex flex-wrap items-center gap-2">
             <h3 className={subTitle}>Pre-sorting</h3>
             {llm ? <ModelTag type="decision_model" /> : null}

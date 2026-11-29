@@ -5,6 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 
 import { AppLink } from "@/components/AppLink";
 import { RankNumeral } from "@/components/ScoreBadge";
+import { overlay } from "@/components/surface";
 import { cn } from "@/lib/utils";
 
 import { RANGE_PARAM, rangeLabel, rangeParam, type ScoreRange } from "./bands";
@@ -432,7 +433,7 @@ export function DotPlot({ geom, selection, label }: DotPlotProps) {
       {draft ? (
         <span
           aria-live="polite"
-          className="pointer-events-none absolute top-1 rounded-full bg-secondary-foreground px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-secondary tabular-nums shadow-sm"
+          className="pointer-events-none absolute top-1 rounded-full bg-secondary-foreground px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-secondary tabular-nums"
           style={draftLeft / geom.width > 0.55 ? { right: `calc(100% - ${percent(draftRight)})` } : { left: percent(draftLeft) }}
         >
           {rangeLabel(draft)}, {inDraft} {inDraft === 1 ? "finding" : "findings"}
@@ -444,7 +445,8 @@ export function DotPlot({ geom, selection, label }: DotPlotProps) {
           ref={card}
           aria-hidden={pinned === null ? "true" : undefined}
           className={cn(
-            "absolute z-20 w-72 max-w-full rounded-lg bg-popover p-3 text-popover-foreground shadow-md ring-1 ring-foreground/10",
+            overlay,
+            "absolute z-20 w-72 max-w-full p-3",
             pinned === null && "pointer-events-none",
             cardAt ? "visible" : "invisible",
           )}

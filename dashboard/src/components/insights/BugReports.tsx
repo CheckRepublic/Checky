@@ -21,8 +21,8 @@ const BARS = { mid: 172, half: 38 };
 const AXIS_Y = HEIGHT - 4;
 const AXIS_WIDTH = 36;
 
-const OPENED = "fill-warning-strong/75";
-const CLOSED = "fill-success/75";
+const OPENED = "fill-chart-2";
+const CLOSED = "fill-chart-3";
 
 function Figure({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
@@ -159,8 +159,8 @@ export async function BugReports({ repo }: { repo: string }) {
       ) : null}
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
         <Swatch className="h-0.5 w-3 rounded-full bg-chart-1">open at the end of the month</Swatch>
-        <Swatch className="size-[11px] rounded-[2px] bg-warning-strong/75">opened in the month</Swatch>
-        <Swatch className="size-[11px] rounded-[2px] bg-success/75">closed in the month</Swatch>
+        <Swatch className="size-2.5 rounded-sm bg-chart-2">opened in the month</Swatch>
+        <Swatch className="size-2.5 rounded-sm bg-chart-3">closed in the month</Swatch>
       </div>
       <Chart rows={recent} />
       <p className="text-xs text-muted-foreground">

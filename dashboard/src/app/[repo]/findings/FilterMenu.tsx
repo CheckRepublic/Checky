@@ -36,7 +36,7 @@ export function FilterMenu({ label, tip, value, options }: FilterMenuProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="secondary" className="h-10 gap-2 pr-3 pl-4 text-sm font-normal">
+        <Button variant="secondary" size="sm">
           <span>{label}</span>
           {chosen ? <span className="sr-only">: {chosen.label}</span> : null}
           <ChevronDownIcon aria-hidden="true" className="text-muted-foreground" />

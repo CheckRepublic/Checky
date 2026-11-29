@@ -100,7 +100,7 @@ function Days({ points, usual, unit }: { points: readonly DayPoint[]; usual: num
         {points.map((point) => (
           <span
             key={point.date}
-            className={cn("relative min-h-0.5 rounded-t-[3px]", !some || point.inWindow ? "bg-chart-1" : "bg-muted-foreground/35")}
+            className={cn("relative min-h-0.5 rounded-t-sm", !some || point.inWindow ? "bg-chart-1" : "bg-muted-foreground/35")}
             style={{ height: `${Math.max(3, (point.value / max) * 100)}%` }}
           >
             <span className="absolute bottom-full left-1/2 mb-px -translate-x-1/2 text-[11px] font-semibold tabular-nums">{point.value}</span>
@@ -435,11 +435,11 @@ export function LookFirstFacts({ look }: { look: LookFirst }) {
     <div className="grid min-w-0 gap-x-10 gap-y-4 tabular-nums sm:grid-cols-2">
       {items.map((item) => (
         <div key={item.value} className="flex min-w-0 flex-col gap-0.5">
-          <span className="text-[17px] leading-snug font-semibold">{item.value}</span>
+          <span className="text-base leading-snug font-semibold">{item.value}</span>
           <span className="text-xs text-muted-foreground">{item.note}</span>
           {item.share !== undefined ? (
-            <span className="relative mt-1.5 block h-1.5 rounded-full bg-foreground/15">
-              <span className="absolute inset-y-0 left-0 rounded-full bg-cta" style={{ width: `${Math.min(100, item.share)}%` }} />
+            <span className="relative mt-1.5 block h-2 rounded-full bg-muted">
+              <span className="absolute inset-y-0 left-0 rounded-full bg-chart-1" style={{ width: `${Math.min(100, item.share)}%` }} />
               {item.mark !== undefined ? <span className="absolute -inset-y-[3px] w-0.5 bg-foreground" style={{ left: `${Math.min(100, item.mark)}%` }} /> : null}
             </span>
           ) : null}

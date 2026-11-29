@@ -9,6 +9,7 @@ import { Fold } from "@/components/Fold";
 import { KindChip } from "@/components/KindChip";
 import { Panel } from "@/components/Panel";
 import { ThinkerChip, ThinkerTypeChip } from "@/components/ThinkerChip";
+import { surface } from "@/components/surface";
 import { cardTitle, subTitle } from "@/components/type";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -77,7 +78,7 @@ function schedule(runs: readonly Run[]): {
 
 /** A progress bar. Without a share it moves on its own: work is going on, how much is left is not known. */
 function Bar({ share, tone = "primary", className }: { share: number | null; tone?: "primary" | "destructive"; className?: string }) {
-  const fill = tone === "destructive" ? "bg-destructive" : "bg-primary";
+  const fill = tone === "destructive" ? "bg-destructive" : "bg-chart-1";
   return (
     <div
       className={cn("relative h-2 overflow-hidden rounded-full bg-muted", className)}
@@ -109,7 +110,7 @@ function RunNow({ repo, started, budget }: { repo: string; started: boolean; bud
   if (state.started && !state.error) {
     return (
       <span className="inline-flex items-center gap-2 text-[13px] text-muted-foreground" role="status">
-        <Loader2 className="size-4 animate-spin text-primary" aria-hidden="true" />
+        <Loader2 className="size-4 animate-spin text-chart-1" aria-hidden="true" />
         Starting the round. It fetches the sources first.
       </span>
     );
@@ -202,9 +203,9 @@ function ModelCall({ call, count }: { call: LiveCall; count: number }) {
         {formatInt(count)} {count === 1 ? "answer" : "answers"} from <span className="font-mono">{call.model}</span>, the last in {formatSeconds(call.seconds)}
       </span>
       {call.answer ? (
-        <span key={count} className="answer-in rounded-md bg-dm-bg px-1.5 font-mono text-xs text-dm">
+        <Chip key={count} tone="dm" mono className="answer-in">
           {call.answer}
-        </span>
+        </Chip>
       ) : (
         <span>{formatInt(call.tokens)} tokens</span>
       )}
@@ -260,7 +261,7 @@ function CommandOutput({ command, now }: { command: LiveCommand; now: number }) 
         <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-normal">
         <span className="font-mono text-foreground">checky {command.command}</span>
         {command.ended_at === null ? (
-          <span className="text-primary">running for {ago(now, command.started_at)}</span>
+          <span className="text-chart-1">running for {ago(now, command.started_at)}</span>
         ) : command.problem ? (
           <span className="text-destructive">{command.problem}</span>
         ) : (
@@ -301,9 +302,9 @@ function Activity({ status }: { status: LiveStatus }) {
 }
 
 const TONE_CARD = {
-  running: "border-primary/50",
-  failed: "border-destructive bg-danger-bg",
-  silent: "border-warning-strong bg-warning-bg",
+  running: "",
+  failed: "bg-danger-bg",
+  silent: "bg-warning-bg",
   idle: "",
 } as const;
 
@@ -376,7 +377,7 @@ export function SystemState({ repo, states, sources, levels, replay, lastRound, 
             <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1">
               <div className="flex min-w-0 flex-col gap-1">
                 <span className={cn("flex items-center gap-2", cardTitle)}>
-                  <Loader2 className="size-4 shrink-0 animate-spin text-primary" aria-hidden="true" />
+                  <Loader2 className="size-4 shrink-0 animate-spin text-chart-1" aria-hidden="true" />
                   {sourceTitle(status.source)}
                 </span>
                 <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm">
@@ -428,7 +429,7 @@ export function SystemState({ repo, states, sources, levels, replay, lastRound, 
           <>
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
               <span className={cn("flex min-w-0 flex-wrap items-center gap-2", cardTitle)}>
-                <RotateCcw className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                <RotateCcw className="size-4 shrink-0 text-chart-1" aria-hidden="true" />
                 Replay{nowPlaying ? ":" : ""}
                 {nowPlaying ? (
                   <>
@@ -548,8 +549,9 @@ export function SystemState({ repo, states, sources, levels, replay, lastRound, 
                       <button
                         type="button"
                         className={cn(
-                          "flex w-full items-center justify-between gap-3 rounded-lg border border-border bg-card px-3 py-2 text-left hover:bg-row-hover",
-                          running?.thinker === state.thinker.id && "border-primary ring-2 ring-primary/40",
+                          surface,
+                          "flex w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors hover:bg-surface-hover",
+                          running?.thinker === state.thinker.id && "ring-2 ring-chart-1",
                         )}
                         onClick={() => setSelected(selected === state.thinker.id ? null : state.thinker.id)}
                         aria-pressed={selected === state.thinker.id}

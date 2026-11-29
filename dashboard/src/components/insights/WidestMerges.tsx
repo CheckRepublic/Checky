@@ -62,15 +62,15 @@ export function WidestMerges({ facts, widest, module = "" }: WidestMergesProps) 
     const name = changeName(entry.ref);
     const signs = entry.signs.map((sign) => SIGN_WORDS[sign] ?? sign);
     return (
-      <li key={entry.ref} className={cn("flex items-center gap-3 rounded-lg border-2 px-2 py-1.5", first ? "border-warning-strong bg-warning-bg" : "border-transparent")}>
+      <li key={entry.ref} className={cn("flex items-center gap-3 rounded-lg px-2 py-1.5", first && "bg-warning-bg")}>
         <div className={cn("sticky left-0 z-10 flex w-24 shrink-0 flex-col gap-1", first ? "bg-warning-bg" : "bg-card")}>
-          {first ? <span className="text-[11px] leading-none font-semibold tracking-wide text-warning uppercase">Look first</span> : null}
+          {first ? <span className="text-xs leading-none font-semibold text-warning">Look first</span> : null}
           {entry.url ? (
-            <a href={entry.url} target="_blank" rel="noreferrer" title={entry.title} className="w-fit text-sm leading-none font-bold text-chart-1 no-underline hover:underline">
+            <a href={entry.url} target="_blank" rel="noreferrer" title={entry.title} className="w-fit text-sm leading-none font-medium text-primary no-underline hover:underline">
               {name}
             </a>
           ) : (
-            <span title={entry.title} className="text-sm leading-none font-bold text-chart-1">
+            <span title={entry.title} className="text-sm leading-none font-medium text-foreground">
               {name}
             </span>
           )}
@@ -92,12 +92,12 @@ export function WidestMerges({ facts, widest, module = "" }: WidestMergesProps) 
             <div key={group.name} className="flex gap-[2px]">
               {group.modules.map((name) => {
                 const state = changed.has(name) ? "changed" : uses.has(name) ? "uses" : "none";
-                return <span key={name} title={`${name}: ${CELL_WORDS[state]}`} className={cn("h-[22px] w-[11px] rounded-[2px]", CELL_TINT[state], name === outlined && "relative z-[1] outline-2 outline-foreground")} />;
+                return <span key={name} title={`${name}: ${CELL_WORDS[state]}`} className={cn("h-[22px] w-[11px] rounded-sm", CELL_TINT[state], name === outlined && "relative z-[1] outline-2 outline-foreground")} />;
               })}
             </div>
           ))}
         </div>
-        <span aria-hidden className="ml-auto w-10 shrink-0 text-right text-xl leading-none font-bold text-chart-1 tabular-nums">
+        <span aria-hidden className="ml-auto w-10 shrink-0 text-right text-base leading-none font-semibold text-chart-1 tabular-nums">
           {entry.reach}
         </span>
       </li>
@@ -111,14 +111,14 @@ export function WidestMerges({ facts, widest, module = "" }: WidestMergesProps) 
       info="One row is one merged change, one cell is one module of the newest snapshot. Dark: the merge changed a file of the module. Light: a file of the module imports a file the merge changed, by the imports of the newest snapshot. The number is how many modules both make."
     >
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        <Swatch className={cn("size-[11px] rounded-[2px]", CELL_TINT.changed)}>changed</Swatch>
-        <Swatch className={cn("size-[11px] rounded-[2px]", CELL_TINT.uses)}>imports a changed file</Swatch>
+        <Swatch className={cn("size-2.5 rounded-sm", CELL_TINT.changed)}>changed</Swatch>
+        <Swatch className={cn("size-2.5 rounded-sm", CELL_TINT.uses)}>imports a changed file</Swatch>
         {kinds.length > 0 ? <Swatch className="size-2 rounded-full bg-warning-strong">{`warning sign, of ${kinds.length} ${kinds.length === 1 ? "kind" : "kinds"}`}</Swatch> : null}
       </div>
       {/* A wide matrix scrolls inside this box, never the page. */}
       <div className="overflow-x-auto">
         <div className="flex w-full min-w-max flex-col gap-1">
-          <div aria-hidden className="flex gap-3 px-2 pl-[calc(0.5rem+2px+6rem+0.75rem)] text-[11px] text-muted-foreground">
+          <div aria-hidden className="flex gap-3 px-2 pl-[calc(0.5rem+6rem+0.75rem)] text-[11px] text-muted-foreground">
             {widest.groups.map((group) => (
               <span key={group.name} className="truncate" style={{ width: groupWidth(group.modules.length) }}>
                 {groupLabel(group)}

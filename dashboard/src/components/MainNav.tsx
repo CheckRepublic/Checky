@@ -34,9 +34,9 @@ const ICONS: Record<NavIconId, LucideIcon> = {
 
 // Both states carry a 1px border, so the active chip does not shift its neighbours.
 const chip =
-  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[20px] border px-2.5 py-1 text-base font-normal whitespace-nowrap no-underline transition-colors [&_svg]:size-[18px] [&_svg]:shrink-0";
-const idle = "border-transparent text-brand-foreground hover:bg-brand-foreground/10 hover:text-brand-foreground";
-const current = "border-brand-foreground bg-brand-foreground/15 text-brand-foreground hover:text-brand-foreground";
+  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-base font-normal whitespace-nowrap no-underline transition-colors [&_svg]:size-[18px] [&_svg]:shrink-0";
+const idle = "border-transparent text-brand-foreground hover:bg-brand-muted hover:text-brand-foreground";
+const current = "border-brand-foreground bg-brand-muted text-brand-foreground hover:text-brand-foreground";
 
 /** Second header row: every view of one repo as a chip, the open one in a translucent pill. */
 export function MainNav(props: MainNavProps) {

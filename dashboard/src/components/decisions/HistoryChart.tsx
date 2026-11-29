@@ -76,13 +76,13 @@ export function HistoryChart({ decisions, snapshots, filters, data }: HistoryCha
       <div className="flex min-h-7 flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
         {documented ? (
           <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-            <i className={cn("size-2.5 rounded-[3px]", SOLID)} />
+            <i className={cn("size-2.5 rounded-sm", SOLID)} />
             documented or confirmed
           </span>
         ) : null}
         {drafts ? (
           <span className="inline-flex items-center gap-1.5 whitespace-nowrap" title="Checky wrote this draft with a model, from the history. No human has confirmed it.">
-            <i className={cn("size-2.5 rounded-[3px]", DRAFT)} />
+            <i className={cn("size-2.5 rounded-sm", DRAFT)} />
             draft by Checky
           </span>
         ) : null}
@@ -135,7 +135,7 @@ export function HistoryChart({ decisions, snapshots, filters, data }: HistoryCha
                           href={`#adr-${entry.id}`}
                           title={`${bucket.label}: ${entry.title}`}
                           aria-label={`${bucket.label}: ${entry.title}`}
-                          className={cn("block size-3 max-w-full shrink-0 rounded-[3px] hover:outline-2 hover:outline-offset-1 hover:outline-ring hover:outline-solid", entry.draft ? DRAFT : SOLID)}
+                          className={cn("block size-3 max-w-full shrink-0 rounded-sm hover:outline-2 hover:outline-offset-1 hover:outline-ring hover:outline-solid", entry.draft ? DRAFT : SOLID)}
                         />
                       ))}
                     </span>

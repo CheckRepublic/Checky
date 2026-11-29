@@ -1,3 +1,4 @@
+import { overlay, surface, surfacePad } from "@/components/surface";
 import { statValue } from "@/components/Tiles";
 import { cardTitle } from "@/components/type";
 import { deltaText, isLevel, periodRibbon, valueText, type Shift } from "@/lib/cohort";
@@ -58,9 +59,9 @@ function statOf(shift: Shift): Stat | null {
   return { id: shift.id, figure: isLevel(shift) ? "about level" : deltaText(shift), label, detail: `from ${from} before to ${to} since` };
 }
 
-const FIGURE = "row-span-3 grid min-w-0 grid-rows-subgrid gap-y-0.5 border-l-2 border-chart-1/30 pl-3.5";
+const FIGURE = "row-span-3 grid min-w-0 grid-rows-subgrid gap-y-0.5 border-l-2 border-border pl-3.5";
 /** The numbered marker of a launch: on top of its dashed line, and again in the legend. */
-const LAUNCH_BADGE = "flex size-4 shrink-0 items-center justify-center rounded-full border border-foreground/35 bg-card text-[11px] leading-none font-medium text-muted-foreground tabular-nums transition-colors";
+const LAUNCH_BADGE = "flex size-4 shrink-0 items-center justify-center rounded-full border border-border-strong bg-card text-[11px] leading-none font-medium text-muted-foreground tabular-nums transition-colors";
 /**
  * Pointing at a launch, on the strip or in the legend, highlights its line and both of its markers. The page renders
  * on the server, so this is one :has() rule per marker instead of hover state.
@@ -98,7 +99,7 @@ export function Headline({ month, shifts, sentence, marker, marked, changes, win
   const milestones = milestoneMarks({ windowFrom, cutoff, windowTo });
 
   return (
-    <section aria-label={`What changed since ${month}`} data-checky-data={`${sentence} ${marker}`} className="flex min-w-0 flex-col gap-6 rounded-lg bg-card px-5 pt-4 pb-5 shadow-card">
+    <section aria-label={`What changed since ${month}`} data-checky-data={`${sentence} ${marker}`} className={cn(surface, surfacePad, "flex min-w-0 flex-col gap-6")}>
       <div className="flex flex-col gap-4">
         <h2 className={cardTitle}>What changed since {month}</h2>
         {stats.length > 0 ? null : <p className="max-w-[86ch] text-base leading-snug text-pretty text-muted-foreground">{sentence}</p>}
@@ -147,7 +148,8 @@ export function Headline({ month, shifts, sentence, marker, marked, changes, win
                     </span>
                     <span
                       className={cn(
-                        "pointer-events-none absolute bottom-[calc(100%+0.375rem)] z-30 hidden w-max max-w-72 flex-col gap-1.5 rounded-md border border-border bg-popover px-2.5 py-2 text-xs shadow-card group-hover/launch:flex",
+                        overlay,
+                        "pointer-events-none absolute bottom-[calc(100%+0.375rem)] z-30 hidden w-max max-w-72 flex-col gap-1.5 px-2.5 py-2 text-xs group-hover/launch:flex",
                         mark.at > 0.5 ? "right-0" : "left-0",
                       )}
                     >
@@ -191,7 +193,7 @@ export function Headline({ month, shifts, sentence, marker, marked, changes, win
                   key={mark.at}
                   aria-hidden="true"
                   data-launch-line={index + 1}
-                  className="absolute -top-1.5 bottom-0 w-0 -translate-x-1/2 border-l border-dashed border-foreground/35 transition-colors max-sm:top-0"
+                  className="absolute -top-1.5 bottom-0 w-0 -translate-x-1/2 border-l border-dashed border-border-strong transition-colors max-sm:top-0"
                   style={{ left: `${(mark.at * 100).toFixed(2)}%` }}
                 />
               ))}

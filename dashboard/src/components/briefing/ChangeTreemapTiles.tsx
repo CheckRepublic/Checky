@@ -133,7 +133,7 @@ export function ChangeTreemapTiles({ layouts }: { layouts: readonly LandedLayout
 
   const frame = (tile: LandedTile, id: string) =>
     cn(
-      "absolute inset-px flex flex-col gap-0.5 overflow-hidden rounded-[3px] text-left no-underline ring-inset -outline-offset-4 outline-current hover:outline-2 focus-visible:outline-2",
+      "absolute inset-px flex flex-col gap-0.5 overflow-hidden rounded-sm text-left no-underline ring-inset -outline-offset-4 outline-current hover:outline-2 focus-visible:outline-2",
       tile.label === "full" ? "px-2 py-1.5" : "px-1.5 py-1",
       tile.tint,
       tile.warn ? "ring-2 ring-destructive" : "ring-1 ring-foreground/10",
@@ -230,13 +230,13 @@ export function ChangeTreemapTiles({ layouts }: { layouts: readonly LandedLayout
                   aria-current={member.selected ? "true" : undefined}
                   title={member.selected ? "Clear the filter" : `Filter the page to ${member.name}`}
                   className={cn(
-                    "inline-flex min-h-7 items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-xs text-foreground no-underline ring-1 ring-inset hover:bg-muted",
-                    member.warn ? "ring-destructive" : "ring-foreground/15",
-                    member.selected && "bg-foreground text-card hover:bg-foreground",
+                    "inline-flex min-h-7 items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-xs text-foreground no-underline ring-1 ring-inset transition-colors hover:bg-surface-hover",
+                    member.warn ? "ring-destructive" : "ring-border-strong",
+                    member.selected && "bg-secondary text-primary hover:bg-secondary",
                   )}
                 >
                   {member.name}
-                  <span className={cn("font-sans tabular-nums", member.selected ? "text-card/80" : "text-muted-foreground")}>{member.changes}</span>
+                  <span className={cn("font-sans tabular-nums", member.selected ? "text-primary" : "text-muted-foreground")}>{member.changes}</span>
                 </AppLink>
               </li>
             ))}

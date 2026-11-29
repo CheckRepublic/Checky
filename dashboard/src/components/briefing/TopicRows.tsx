@@ -2,6 +2,7 @@ import { CheckIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { AppLink } from "@/components/AppLink";
+import { Panel } from "@/components/Panel";
 import { cardTitle } from "@/components/type";
 import { Button } from "@/components/ui/button";
 import type { LookFirst, Topic } from "@/lib/briefingRows";
@@ -20,7 +21,7 @@ import { formatCount, signature, tileAnchor } from "./words";
 
 /** The two zones of a row. The left one holds the text, the right one the chart. */
 const ROW = "grid min-w-0 gap-x-10 gap-y-4 px-5 py-4 lg:grid-cols-[minmax(0,36%)_minmax(0,1fr)]";
-const STATEMENT = "text-[17px] leading-snug font-semibold [overflow-wrap:anywhere]";
+const STATEMENT = "text-base leading-snug font-semibold [overflow-wrap:anywhere]";
 const WHY = "text-[13px] leading-relaxed text-muted-foreground [overflow-wrap:anywhere]";
 
 /** The address of the page of one topic, in the comparison of the briefing. */
@@ -60,7 +61,10 @@ export function TopicRow({ repo, topic, facts, since, briefingId }: TopicRowProp
       className={cn(ROW, "scroll-mt-4")}
     >
       <div className="flex min-w-0 flex-col items-start gap-1.5">
-        <h3 className={cn(STATEMENT, topic.good && "text-success")}>{topic.statement}</h3>
+        <h3 className={STATEMENT}>
+          {topic.good ? <CheckIcon className="mr-1.5 inline size-4 align-[-2px] text-success" aria-hidden="true" /> : null}
+          {topic.statement}
+        </h3>
         {topic.why ? <p className={WHY}>{topic.why}</p> : null}
         <Action href={topicHref(repo, topic.key, since)}>Understand</Action>
       </div>
@@ -73,8 +77,6 @@ export function TopicRow({ repo, topic, facts, since, briefingId }: TopicRowProp
 
 interface TopicGroupProps {
   title: string;
-  /** "wrong" colours the heading when the group has a topic. */
-  tone?: "wrong";
   /** The sentence of a group without a topic. */
   empty?: string;
   children?: ReactNode;
@@ -83,23 +85,22 @@ interface TopicGroupProps {
 }
 
 /** One question of the briefing as a panel: its heading, then its topics under each other. */
-export function TopicGroup({ title, tone, empty, count, children }: TopicGroupProps) {
+export function TopicGroup({ title, empty, count, children }: TopicGroupProps) {
   return (
-    <section className="briefing-in min-w-0 rounded-lg bg-card shadow-card" data-checky-box="" data-checky-title={title}>
-      <h2 className={cn("border-b border-border px-5 py-3 text-base leading-snug font-semibold", tone === "wrong" && count > 0 && "text-destructive")}>{title}</h2>
+    <Panel title={title} flush className="briefing-in">
       {count > 0 ? (
-        <div className="flex min-w-0 flex-col divide-y divide-border">{children}</div>
+        <div className="flex min-w-0 flex-col divide-y divide-border border-t border-border">{children}</div>
       ) : (
-        <p className="flex items-center gap-2.5 px-5 py-3.5 text-muted-foreground">
+        <p className="flex items-center gap-2.5 border-t border-border px-5 py-3.5 text-sm text-muted-foreground">
           <CheckIcon className="size-4 shrink-0 text-success" aria-hidden="true" />
           {empty}
         </p>
       )}
-    </section>
+    </Panel>
   );
 }
 
-/** The one change to look at first, in the yellow of an alert. Shown only when a change collects the signs for it. */
+/** The one change to look at first, in the fill of a warning. Shown only when a change collects the signs for it. */
 export function LookFirstPanel({ repo, look, since, factsId }: { repo: string; look: LookFirst; since: string | undefined; factsId?: string }) {
   return (
     <section
@@ -109,14 +110,14 @@ export function LookFirstPanel({ repo, look, since, factsId }: { repo: string; l
       data-checky-title="Look first"
       // Every measured fact that names this pull request (docs/adr/0324).
       data-checky-sources={factsId ? sourcesAttr(`${factsId}#${look.ref}`) : undefined}
-      className={cn(ROW, "briefing-in items-center rounded-lg border border-cta/45 bg-highlight-bg")}
+      className={cn(ROW, "briefing-in items-center rounded-lg bg-warning-bg")}
     >
       <div className="flex min-w-0 flex-col items-start gap-1.5">
-        <h2 id="look-first" className={cn(cardTitle, "text-warning")}>
+        <h2 id="look-first" className={cardTitle}>
           Look first
         </h2>
         <h3 className={STATEMENT}>
-          <span className="font-mono text-[15px]">{look.number}</span> · {look.title}
+          <span className="font-mono">{look.number}</span> · {look.title}
         </h3>
         <p className="text-[13px] leading-relaxed [overflow-wrap:anywhere]">{look.why}</p>
         <Action href={topicHref(repo, "look-first", since)}>Understand</Action>

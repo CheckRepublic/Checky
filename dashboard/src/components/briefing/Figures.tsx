@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 
-import { statValue } from "@/components/Tiles";
+import { surfaceInset } from "@/components/surface";
+import { StatCard } from "@/components/Tiles";
 import { figureSources } from "@/lib/checkySources";
 import type { Figure } from "@/lib/today";
 import { cn } from "@/lib/utils";
@@ -8,20 +9,20 @@ import { cn } from "@/lib/utils";
 import { Spark } from "./Spark";
 import { formatCount, usualText } from "./words";
 
-/** One key figure. A figure that was not measured is drawn dashed and shows only why. */
+/** One key figure. A figure that was not measured is a quiet grey tile without a number and shows only why. */
 function FigureCard({ figure, index, factsId }: { figure: Figure; index: number; factsId?: string }) {
   const usual = usualText(figure.usual);
   // What Checky reads as notable (docs/adr/0302): a new rule break, or a value marked against its usual one.
   // The hint of the rule breaks names the rules checked, not why the count is marked.
   const newBreaks = figure.id === "rule_breaks" && figure.value !== null && figure.value > 0;
   const delay = { animationDelay: `${index * 60}ms` };
-  const frame = "briefing-in flex min-w-0 flex-col gap-1 rounded-lg bg-card px-5 py-4 max-sm:last:odd:col-span-2";
 
   if (figure.value === null) {
+    // The muted fill without the hairline sets it apart from the white tiles; the grid row gives it their height.
     return (
-      <dl className={cn(frame, "border border-dashed border-border-strong")} style={delay}>
+      <dl className={cn(surfaceInset, "briefing-in flex min-w-0 flex-col gap-1 px-5 py-4 max-sm:last:odd:col-span-2")} style={delay}>
         <dt className="text-sm leading-snug text-muted-foreground lg:min-h-[2lh]">{figure.label}</dt>
-        <dd className="text-sm text-foreground">{figure.hint || "Not measured"}</dd>
+        <dd className="text-sm text-muted-foreground">{figure.hint || "Not measured"}</dd>
       </dl>
     );
   }
@@ -29,43 +30,53 @@ function FigureCard({ figure, index, factsId }: { figure: Figure; index: number;
   // Each card is a box of its own, so a drop on "Merged changes" is about that figure and its line, not
   // about the whole row (docs/adr/0301). The tour still takes the row as one box: it walks outer boxes.
   // The card names the measured fact behind its number, so he can say what stands behind it (docs/adr/0324).
+  // The line sits under the number inside the value, so the hint stays the last entry and can stand at the lower edge.
   return (
-    <dl className={cn(frame, "shadow-card")} style={delay} data-checky-box="" data-checky-title={figure.label} data-checky-sources={factsId ? figureSources(factsId, figure.id) : undefined}>
-      <dt className="text-sm leading-snug text-muted-foreground lg:min-h-[2lh]">{figure.label}</dt>
-      <dd className={cn(statValue, "flex flex-wrap items-baseline gap-x-2")}>
-        <span>
-          <span data-briefing-count={figure.value} data-checky-tone={newBreaks ? "new" : undefined}>
-            {formatCount(figure.value)}
+    <StatCard
+      className="briefing-in max-sm:last:odd:col-span-2"
+      twoLineLabel
+      hintAtBottom
+      style={delay}
+      data-checky-box=""
+      data-checky-title={figure.label}
+      data-checky-sources={factsId ? figureSources(factsId, figure.id) : undefined}
+      label={figure.label}
+      value={
+        <>
+          <span className="flex flex-wrap items-baseline gap-x-2">
+            <span>
+              <span data-briefing-count={figure.value} data-checky-tone={newBreaks ? "new" : undefined}>
+                {formatCount(figure.value)}
+              </span>
+              {figure.of !== null ? <span className="text-sm font-medium text-muted-foreground"> of {formatCount(figure.of)}</span> : null}
+            </span>
+            {usual ? (
+              <span
+                className={cn("text-[13px]", figure.state === "watch" ? "font-semibold text-warning" : "font-normal text-muted-foreground")}
+                title={figure.usual?.basis || undefined}
+                data-checky-tone={figure.state === "watch" ? "alert" : undefined}
+              >
+                {usual}
+              </span>
+            ) : null}
           </span>
-          {figure.of !== null ? <span className="text-sm font-medium text-muted-foreground"> of {formatCount(figure.of)}</span> : null}
-        </span>
-        {usual ? (
+          {figure.series.length > 1 ? <Spark points={figure.series} label={figure.label} className="mt-1" /> : null}
+        </>
+      }
+      // Without a usual value next to the number, the hint carries the colour of a figure to watch.
+      // It stands at the lower edge of the card, two lines at most, so the cards of a row end alike.
+      hint={
+        figure.hint ? (
           <span
-            className={cn("text-[13px]", figure.state === "watch" ? "font-semibold text-warning" : "font-normal text-muted-foreground")}
-            title={figure.usual?.basis || undefined}
-            data-checky-tone={figure.state === "watch" ? "alert" : undefined}
+            title={figure.hint}
+            className={cn("line-clamp-2 pt-1 text-[13px] leading-snug", figure.state === "watch" && !usual ? "font-semibold text-warning" : "text-muted-foreground")}
+            data-checky-tone={figure.state === "watch" && !usual && !newBreaks ? "alert" : undefined}
           >
-            {usual}
+            {figure.hint}
           </span>
-        ) : null}
-      </dd>
-      {figure.series.length > 1 ? (
-        <dd>
-          <Spark points={figure.series} label={figure.label} />
-        </dd>
-      ) : null}
-      {/* Without a usual value next to the number, the hint carries the colour of a figure to watch.
-          It stands at the lower edge of the card, two lines at most, so the cards of a row end alike. */}
-      {figure.hint ? (
-        <dd
-          title={figure.hint}
-          className={cn("mt-auto line-clamp-2 pt-1 text-[13px] leading-snug", figure.state === "watch" && !usual ? "font-semibold text-warning" : "text-muted-foreground")}
-          data-checky-tone={figure.state === "watch" && !usual && !newBreaks ? "alert" : undefined}
-        >
-          {figure.hint}
-        </dd>
-      ) : null}
-    </dl>
+        ) : undefined
+      }
+    />
   );
 }
 

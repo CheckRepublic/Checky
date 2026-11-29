@@ -1,4 +1,6 @@
 import { Mascot } from "@/components/Mascot";
+import { surface, surfaceInset, surfacePad } from "@/components/surface";
+import { cardTitle } from "@/components/type";
 import { shortDay, unitFor, type Candidate, type Facts } from "@/lib/today";
 import { cn } from "@/lib/utils";
 
@@ -12,8 +14,6 @@ const LINES: readonly { id: string; label: string }[] = [
   { id: "repo.file_cycle_count", label: "File cycles" },
   { id: "repo.files", label: "Files" },
 ];
-
-const HEADING = "text-base leading-snug font-semibold";
 
 /** One compact row per candidate: its type, its measured sentence, and its number with the unit. */
 function Rows({ candidates }: { candidates: readonly Candidate[] }) {
@@ -63,17 +63,17 @@ export function UsualStrip({ facts, news, usual, className }: UsualStripProps) {
   });
 
   return (
-    <section data-checky-target="usual" data-checky-sources={facts.note.id} className={cn("flex min-w-0 flex-col gap-4 rounded-lg bg-card px-5 py-4 shadow-card", className)}>
+    <section data-checky-target="usual" data-checky-sources={facts.note.id} className={cn("flex min-w-0 flex-col gap-4", surface, surfacePad, className)}>
       {news.length > 0 ? (
         <div className="flex min-w-0 flex-col gap-3">
-          <h2 className={HEADING}>More news, not in a tile</h2>
+          <h2 className={cardTitle}>More news, not in a tile</h2>
           <Rows candidates={news} />
         </div>
       ) : null}
 
       {usual.length > 0 || facts.known.length > 0 ? (
         <div className="flex min-w-0 flex-col gap-3">
-          <h2 className={HEADING}>Within the usual range</h2>
+          <h2 className={cardTitle}>Within the usual range</h2>
           {usual.length > 0 ? <Rows candidates={usual} /> : null}
           {facts.known.length > 0 ? (
             <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px] text-muted-foreground">
@@ -87,7 +87,7 @@ export function UsualStrip({ facts, news, usual, className }: UsualStripProps) {
 
       {lines.length > 0 ? (
         <div className="flex min-w-0 flex-col gap-1">
-          <h2 className={HEADING}>
+          <h2 className={cardTitle}>
             The structure from {shortDay(lines[0]!.points[0]!.date)} to {shortDay(lines[0]!.last.date)}
             <span className="ml-2 text-[13px] font-normal text-muted-foreground">first and last value</span>
           </h2>
@@ -101,7 +101,7 @@ export function UsualStrip({ facts, news, usual, className }: UsualStripProps) {
         </div>
       ) : null}
 
-      <div className="flex items-center gap-3 rounded-md bg-muted px-3 py-2.5 text-[13px] text-muted-foreground">
+      <div className={cn("flex items-center gap-3 text-[13px] text-muted-foreground", surfaceInset)}>
         <Mascot mood="sleepy" size={28} still />
         <p>
           <span className="font-semibold">Operations · coming soon</span>

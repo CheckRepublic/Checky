@@ -2,6 +2,8 @@ import { AppLink } from "@/components/AppLink";
 import { ModelTag } from "@/components/ModelText";
 import { NoteLink } from "@/components/NoteLink";
 import { RESULT_LINK } from "@/components/ResultCard";
+import { surface, surfacePad } from "@/components/surface";
+import { cardTitle } from "@/components/type";
 import { Badge } from "@/components/ui/badge";
 import { getNotes } from "@/lib/board";
 import { joinClauses } from "@/lib/chartSummary";
@@ -32,7 +34,7 @@ function Theme({ theme }: { theme: HarmonyTheme }) {
         <ThemePill theme={theme} />
       </div>
       {theme.sentence ? <p className="text-sm leading-snug text-foreground">{theme.sentence}</p> : null}
-      {theme.question ? <p className="text-sm leading-snug text-muted-foreground italic">{theme.question}</p> : null}
+      {theme.question ? <p className="text-sm leading-snug text-muted-foreground">{theme.question}</p> : null}
     </li>
   );
 }
@@ -57,12 +59,12 @@ export async function HarmonyCard({ repo, className }: { repo: string; className
       data-checky-target="harmony"
       data-checky-data={data}
       aria-labelledby="harmony-title"
-      className={cn("briefing-in grid min-w-0 gap-x-8 gap-y-4 rounded-lg bg-card px-5 py-4 shadow-card lg:grid-cols-12", className)}
+      className={cn("briefing-in grid min-w-0 gap-x-8 gap-y-4 lg:grid-cols-12", surface, surfacePad, className)}
     >
       <header className="flex min-w-0 flex-col gap-1.5 pr-[70px] lg:col-span-4 lg:pr-0">
         <h2 id="harmony-title" className="flex flex-col gap-1">
-          <span className="text-base leading-snug font-semibold">Teamwork</span>
-          {themed && harmony.headline ? <span className="text-[22px] leading-tight font-semibold">{harmony.headline}</span> : null}
+          <span className={cardTitle}>Teamwork</span>
+          {themed && harmony.headline ? <span className="text-base leading-snug font-normal">{harmony.headline}</span> : null}
         </h2>
         <p className="text-sm text-muted-foreground">{[since, themed ? "" : countSentence(harmony.signals)].filter(Boolean).join(" ")}</p>
         <p className="text-xs text-muted-foreground">{caveat}</p>

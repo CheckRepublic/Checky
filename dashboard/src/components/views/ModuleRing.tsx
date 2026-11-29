@@ -2,6 +2,7 @@
 
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
+import { overlay } from "@/components/surface";
 import { cn } from "@/lib/utils";
 
 import type { MapData } from "./mapTypes";
@@ -53,7 +54,7 @@ export interface ModuleRingProps {
   shade?: readonly (number | null)[];
   /** The value of each node as words, for its label. */
   shadeText?: readonly string[];
-  /** The chords are pairs that change together, not uses: no direction, and a pair without a dependency is a warning. */
+  /** The chords are pairs that change together, not uses: no direction, and a pair without a dependency is drawn in the second series colour. */
   pairs?: RingPairs;
 }
 
@@ -191,7 +192,7 @@ const TONE_USES = "fill-chart-1 stroke-chart-1";
 const TONE_USED_BY = "fill-muted-foreground stroke-muted-foreground";
 const TONE_SELECTED = "fill-primary stroke-primary";
 const TONE_PAIR = "stroke-chart-1";
-const TONE_LOOSE = "stroke-warning";
+const TONE_LOOSE = "stroke-chart-2";
 
 /** All chords of one ring. Memoised: the pointer moving over the ring redraws them only when the focus changes. */
 const Chords = memo(function Chords({ data, edges, shapes, activeIndex, near, selectedEdge, hot, dimming, precise, onEnter, onMove, onLeave, onPick, pairs }: ChordsProps) {
@@ -404,7 +405,7 @@ export function ModuleRing({ data, part, labels, reach, maxWeight, maxLoc, cycle
                 <title>{shadeText?.[index] ? `${node.id}: ${shadeText[index]}` : node.id}</title>
                 {/* The dot and the whole name take the pointer, not only the glyphs. */}
                 <rect x={radius - 11} y={-9} width={reach + 9} height={18} fill="transparent" />
-                {marked.has(node.id) ? <circle cx={radius} r={size + 4.5} className="fill-primary/25" /> : null}
+                {marked.has(node.id) ? <circle cx={radius} r={size + 4.5} className="fill-chart-1/25" /> : null}
                 {isPinned || isActive ? <circle cx={radius} r={size + 3.5} fill="none" className="stroke-primary" strokeWidth={1.5} /> : null}
                 <circle
                   cx={radius}
@@ -440,7 +441,8 @@ export function ModuleRing({ data, part, labels, reach, maxWeight, maxLoc, cycle
           ref={tip}
           role="status"
           className={cn(
-            "pointer-events-none absolute top-0 left-0 z-10 flex flex-col gap-0.5 rounded-md border border-border bg-popover px-2.5 py-1.5 whitespace-nowrap shadow-card transition-opacity duration-100",
+            overlay,
+            "pointer-events-none absolute top-0 left-0 z-10 flex flex-col gap-0.5 px-2.5 py-1.5 whitespace-nowrap transition-opacity duration-100",
             tipEdge ? "opacity-100" : "opacity-0",
           )}
         >

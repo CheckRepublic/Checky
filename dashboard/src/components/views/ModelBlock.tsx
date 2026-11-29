@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { MODEL_FRAME, ModelTag } from "@/components/ModelText";
+import { cardTitle } from "@/components/type";
 import { cn } from "@/lib/utils";
 
 interface ModelBlockProps {
@@ -21,7 +22,7 @@ export function ModelBlock({ source, label, model, aside, children }: ModelBlock
   return (
     <div className={cn("flex min-w-0 flex-col gap-2.5 rounded-r-lg px-4 py-3", MODEL_FRAME[type])}>
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-        <span className="text-[15px] font-semibold text-foreground">{label}</span>
+        <span className={cardTitle}>{label}</span>
         <ModelTag type={type} model={model ?? undefined} />
         {aside ? <span className="ml-auto inline-flex flex-wrap items-center gap-2">{aside}</span> : null}
       </div>

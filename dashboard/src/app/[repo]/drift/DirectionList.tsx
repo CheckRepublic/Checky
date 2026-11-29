@@ -32,8 +32,8 @@ interface DirectionListProps {
 export function DirectionList({ state, id, items, measured, verdicts, notes, stepNames }: DirectionListProps) {
   const word = id === "worse" ? "worse" : "better";
   // A quiet line keeps the anchor alive, so an old #worse or #better link still lands here.
-  if (measured === 0) return <p id={id} className="scroll-mt-24 text-xs text-faint">No measurement got {word} in this pair.</p>;
-  if (items.length === 0) return <p id={id} className="scroll-mt-24 text-xs text-faint">The export does not list the {formatInt(measured)} that got {word} one by one.</p>;
+  if (measured === 0) return <p id={id} className="scroll-mt-24 text-sm text-muted-foreground">No measurement got {word} in this pair.</p>;
+  if (items.length === 0) return <p id={id} className="scroll-mt-24 text-sm text-muted-foreground">The export does not list the {formatInt(measured)} that got {word} one by one.</p>;
   const all = state.show === id;
   const rows = all ? items : items.slice(0, SHORT_ROWS);
   const coverage = shownCount(rows.length, measured);

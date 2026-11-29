@@ -101,7 +101,7 @@ export async function BriefingToday({ repo, role, today, module }: BriefingToday
           />
         ) : (
           <>
-            <TopicGroup title="What is wrong" tone="wrong" count={topics.wrong.length} empty="Nothing measured is wrong right now.">
+            <TopicGroup title="What is wrong" count={topics.wrong.length} empty="Nothing measured is wrong right now.">
               {topics.wrong.map(row)}
             </TopicGroup>
             <TopicGroup title="Keep an eye on" count={topics.watch.length} empty="Nothing needs watching.">

@@ -17,7 +17,7 @@ export function LegendRow({ children, className, label = "Legend" }: { children:
 
 export function LegendItem({ mark, children }: { mark: ReactNode; children: ReactNode }) {
   return (
-    <li className="inline-flex items-center gap-1.5 whitespace-nowrap">
+    <li className="inline-flex items-center gap-1.5 sm:whitespace-nowrap">
       {mark}
       {children}
     </li>
@@ -45,7 +45,7 @@ export function HaloSwatch() {
 
 /** A tiny module card in the given state. */
 export function NodeSwatch({ tone }: { tone?: string }) {
-  return <i className={cn(NODE_BASE, "block h-3 w-[18px] shrink-0 rounded-[4px] shadow-none", tone)} aria-hidden="true" />;
+  return <i className={cn(NODE_BASE, "block h-3 w-[18px] shrink-0 rounded-sm", tone)} aria-hidden="true" />;
 }
 
 export function CounterSwatch({ tone, children = 3 }: { tone: keyof typeof COUNTER_TONE; children?: ReactNode }) {

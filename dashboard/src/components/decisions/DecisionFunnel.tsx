@@ -20,7 +20,7 @@ const DRAFT = "border border-dashed border-llm-strong bg-llm-bg";
 function Bar({ value, max, draft }: { value: number; max: number; draft: boolean }) {
   const share = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0;
   return (
-    <span aria-hidden="true" className="block h-2.5 overflow-hidden rounded-full bg-muted">
+    <span aria-hidden="true" className="block h-2 overflow-hidden rounded-full bg-muted">
       {value > 0 ? <i className={cn("block h-full min-w-1 rounded-full", draft ? DRAFT : SOLID)} style={{ width: `${(share * 100).toFixed(2)}%` }} /> : null}
     </span>
   );
@@ -55,7 +55,7 @@ export function DecisionFunnel({ coverage, decisions }: DecisionFunnelProps) {
           <figcaption className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <h3 className={subTitle}>Each step on one scale</h3>
             <span className="inline-flex items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground" title="Checky wrote these drafts with a model, from the history.">
-              <i className={cn("size-2.5 rounded-[3px]", DRAFT)} />
+              <i className={cn("size-2.5 rounded-sm", DRAFT)} />
               drafts by Checky
             </span>
           </figcaption>

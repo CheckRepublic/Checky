@@ -1,9 +1,13 @@
 import { AppLink } from "@/components/AppLink";
+import { Chip } from "@/components/Chip";
 import { EmptyState } from "@/components/EmptyState";
 import { Mascot } from "@/components/Mascot";
 import { PageStack } from "@/components/PageGrid";
 import { PageHeader } from "@/components/PageHeader";
 import { shellContainer, shellMain } from "@/components/shell";
+import { surface, surfacePad } from "@/components/surface";
+import { statValue } from "@/components/Tiles";
+import { cardTitle, sectionTitle } from "@/components/type";
 import { getBriefing } from "@/components/views/Briefing";
 import { getManifest, listRepos, resultsDir } from "@/lib/board";
 import { getFindings } from "@/lib/findings";
@@ -54,29 +58,31 @@ function RepoCard({ repo }: { repo: RepoSummary }) {
     <AppLink
       href={`/${repo.name}`}
       className={cn(
-        "group flex min-w-0 flex-col gap-6 rounded-lg bg-card p-5 text-foreground no-underline shadow-card transition-[box-shadow,translate] hover:-translate-y-0.5 hover:text-foreground hover:shadow-lg",
+        surface,
+        surfacePad,
+        "group flex min-w-0 flex-col gap-6 text-foreground no-underline transition-colors hover:bg-surface-hover hover:text-foreground",
         "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
       )}
     >
       <div className="flex items-start justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-1 pt-1">
-          <h3 className="truncate text-xl leading-tight font-bold">{repo.displayName}</h3>
-          {repo.slug ? <span className="truncate font-mono text-base text-muted-foreground">{repo.slug}</span> : null}
+          <h3 className={cn(cardTitle, "truncate")}>{repo.displayName}</h3>
+          {repo.slug ? <span className="truncate font-mono text-sm text-muted-foreground">{repo.slug}</span> : null}
         </div>
         {repo.hasData ? (
           <div className="flex shrink-0 flex-col items-end">
-            <span className="font-sans text-[40px] leading-none font-bold tabular-nums">{formatInt(repo.ranked)}</span>
-            <span className="mt-1 text-base text-muted-foreground">{repo.ranked === 1 ? "finding" : "findings"}</span>
+            <span className={statValue}>{formatInt(repo.ranked)}</span>
+            <span className="text-sm text-muted-foreground">{repo.ranked === 1 ? "finding" : "findings"}</span>
           </div>
         ) : null}
       </div>
 
-      <p className="mt-auto flex min-w-0 items-center gap-2.5 text-base">
+      <p className="mt-auto flex min-w-0 items-center gap-2.5 text-sm">
         {repo.fromBriefing ? (
           <>
-            <span className="shrink-0 rounded-full bg-secondary px-2.5 py-1 text-sm font-bold text-secondary-foreground">
+            <Chip tone="info" className="shrink-0">
               Fix first
-            </span>
+            </Chip>
             <span className="truncate">{repo.first}</span>
           </>
         ) : (
@@ -123,8 +129,8 @@ export default async function HomePage(props: PageProps<"/">) {
       <section className="bg-brand text-brand-foreground">
         <div className={cn(shellContainer, "flex items-center gap-8 pt-9 pb-[84px] sm:pt-12 md:pb-[96px]")}>
           <div className="flex min-w-0 flex-1 flex-col gap-4 sm:gap-5">
-            <h1 className="text-[32px] leading-tight font-normal tracking-[-0.01em] sm:text-[38px] lg:text-[44px]">What should we fix first?</h1>
-            <p className="text-base leading-relaxed text-brand-foreground/90 sm:text-lg lg:text-[19px]">
+            <h1 className="text-[26px] leading-[1.18] font-normal sm:text-[32px] lg:text-[38px]">What should we fix first?</h1>
+            <p className="text-base leading-relaxed text-brand-foreground/90 sm:text-lg">
               Checky reads a Git repository and ranks what needs attention.
               <br className="max-sm:hidden" /> Every statement it makes leads back to the lines of code behind it.
             </p>
@@ -141,7 +147,7 @@ export default async function HomePage(props: PageProps<"/">) {
       </div>
 
       <section className={cn(shellContainer, "mt-12 flex flex-col gap-5")} aria-labelledby="repos-heading">
-        <h2 id="repos-heading" className="text-[22px] leading-tight font-semibold sm:text-2xl">
+        <h2 id="repos-heading" className={sectionTitle}>
           {count === 1 ? "One repository, analysed by Checky" : `${formatInt(count)} repositories, analysed by Checky`}
         </h2>
         <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3 lg:gap-6">

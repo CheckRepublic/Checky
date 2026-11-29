@@ -135,7 +135,7 @@ export function DecisionListControls({ scope, entries, levels = [], children }: 
               setSort(event.target.value as Sort);
               setLimit(PAGE);
             }}
-            className="h-8 rounded-lg border border-input bg-card px-2.5 text-[13px] text-foreground outline-none focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-ring/25"
+            className="h-8 rounded-lg border border-input bg-card pr-2.5 pl-3 text-sm text-foreground transition-colors outline-none hover:bg-surface-hover focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-ring/25"
           >
             {SORTS.map((entry) => (
               <option key={entry.value} value={entry.value}>
@@ -153,7 +153,7 @@ export function DecisionListControls({ scope, entries, levels = [], children }: 
                 setLeast(Number(event.target.value));
                 setLimit(PAGE);
               }}
-              className="h-8 rounded-lg border border-input bg-card px-2.5 text-[13px] text-foreground outline-none focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-ring/25"
+              className="h-8 rounded-lg border border-input bg-card pr-2.5 pl-3 text-sm text-foreground transition-colors outline-none hover:bg-surface-hover focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-ring/25"
             >
               <option value={0}>Any</option>
               {levels.slice(1).map((level) => (
@@ -169,7 +169,7 @@ export function DecisionListControls({ scope, entries, levels = [], children }: 
           {range ? <span> in the selected period</span> : null}
         </span>
       </div>
-      <p ref={empty} hidden className="m-0 text-[13px] text-muted-foreground">
+      <p ref={empty} hidden className="m-0 text-sm text-muted-foreground">
         No decision matches. Clear the search and the confidence filter, or show the whole history.
       </p>
       {children}

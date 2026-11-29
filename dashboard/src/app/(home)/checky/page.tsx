@@ -5,6 +5,7 @@ import { MascotCallout } from "@/components/MascotCallout";
 import { PageStack } from "@/components/PageGrid";
 import { PageHeader } from "@/components/PageHeader";
 import { Panel } from "@/components/Panel";
+import { surface, surfacePad } from "@/components/surface";
 import { cardTitle, sectionTitle } from "@/components/type";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -39,7 +40,7 @@ const GROUNDS = [
 
 function MoodCard({ variant, mood }: { variant: MascotVariant; mood: MascotMood }) {
   return (
-    <figure className="flex min-w-0 flex-col gap-3 rounded-lg bg-card px-5 py-4 shadow-card">
+    <figure className={`flex min-w-0 flex-col gap-3 ${surface} ${surfacePad}`}>
       <div className="grid grid-cols-2 gap-2">
         {GROUNDS.map((ground) => (
           <div key={ground.name} className={`${ground.className} flex items-center justify-center rounded-md py-4 ring-1 ring-border`}>

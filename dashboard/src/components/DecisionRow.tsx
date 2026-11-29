@@ -5,6 +5,7 @@ import { AppLink } from "@/components/AppLink";
 import { Chip } from "@/components/Chip";
 import { ModelTag } from "@/components/ModelText";
 import { NoteLink } from "@/components/NoteLink";
+import { surfaceInset } from "@/components/surface";
 import { buttonVariants } from "@/components/ui/button";
 import type { Decision } from "@/lib/decisions";
 import { groupSources, sourceSummary, type SourceGroups } from "@/lib/decisionSources";
@@ -32,7 +33,9 @@ export function DecisionField({ label, children }: { label: string; children: Re
 export function DecisionChip({ decision }: { decision: Decision }) {
   if (decision.origin === "derived") return <ModelTag note="draft" title="Checky wrote this draft with a model, from the history. No human has confirmed it" />;
   if (decision.origin === "confirmed") return <Chip tone="success">Confirmed</Chip>;
-  return <Chip tone="success">{decision.status === "superseded" ? "Superseded" : "Documented"}</Chip>;
+  // A superseded record no longer holds, so it is not "good": it stays neutral.
+  if (decision.status === "superseded") return <Chip tone="neutral">Superseded</Chip>;
+  return <Chip tone="success">Documented</Chip>;
 }
 
 /** The quiet line next to the chip: when, and what the reader most needs to know about the reason. */
@@ -80,7 +83,7 @@ export function DecisionSources({ groups, shown }: { groups: SourceGroups; shown
             {row.title}
             {row.statesReason ? <Chip tone="success">states the reason</Chip> : null}
             {row.url ? (
-              <a href={row.url} target="_blank" rel="noreferrer" className="text-xs whitespace-nowrap">
+              <a href={row.url} target="_blank" rel="noreferrer" className="text-xs whitespace-nowrap text-primary no-underline hover:underline">
                 on GitHub
               </a>
             ) : null}
@@ -124,7 +127,7 @@ export function DecisionRow({ repo, decision: d, github, reviewer }: DecisionRow
       <details className="group/row min-w-0 flex-1">
         <summary className="flex cursor-pointer list-none flex-col gap-1.5 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/40 [&::-webkit-details-marker]:hidden">
           <DecisionMeta decision={d} />
-          <span className="text-[15px] leading-snug font-medium text-primary group-hover/row:underline">{d.title}</span>
+          <span className="text-sm leading-snug font-medium text-primary group-hover/row:underline">{d.title}</span>
           <p className="m-0 line-clamp-2 max-w-[80ch] text-sm text-muted-foreground group-open/row:line-clamp-none group-open/row:text-foreground">
             {d.decision || "The record states no decision."}
           </p>
@@ -135,7 +138,7 @@ export function DecisionRow({ repo, decision: d, github, reviewer }: DecisionRow
             <span className="hidden group-open/row:inline">Hide details</span>
           </span>
         </summary>
-        <div className="mt-3 flex max-w-[96ch] flex-col gap-3.5 rounded-lg bg-muted/50 px-4 py-3.5">
+        <div className={cn("mt-3 flex max-w-[96ch] flex-col gap-3.5", surfaceInset)}>
           <dl className="m-0 flex flex-col gap-3.5">
             {summary ? (
               <DecisionField label="Written from">

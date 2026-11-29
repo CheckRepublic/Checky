@@ -285,6 +285,13 @@ export async function FileScatter({ repo, facts, module = "", span = 12 }: FileS
             </div>
 
             <div className="@container relative border-b border-l border-border-strong" style={{ height: HEIGHT }}>
+              {/* The zone comes first, so the grid lines run across its fill like across the rest of the plot. */}
+              <div className="absolute top-0 right-0 bg-warning-bg" style={{ left: percent(zoneLeft), bottom: percent(zoneBottom) }}>
+                {/* Above the dots, with a halo in the colour of the zone, so a hotspot in its corner does not cover the words and stays visible. A click still reaches the dot. */}
+                <p className="pointer-events-none relative z-20 px-1.5 py-1 text-[11px] leading-[14px] font-semibold text-warning [text-shadow:0_0_2px_var(--warning-bg),0_0_3px_var(--warning-bg),0_0_4px_var(--warning-bg)]">
+                  Changes often and is large
+                </p>
+              </div>
               {rootTicks(scale.yEnd)
                 .slice(1)
                 .map((tick) => (
@@ -295,13 +302,6 @@ export async function FileScatter({ repo, facts, module = "", span = 12 }: FileS
                 .map((tick) => (
                   <span key={`x${tick}`} className="absolute inset-y-0 border-l border-border" style={{ left: percent(scale.x(tick)) }} aria-hidden="true" />
                 ))}
-
-              <div className="absolute top-0 right-0 bg-warning-bg/70" style={{ left: percent(zoneLeft), bottom: percent(zoneBottom) }}>
-                {/* Above the dots, with a halo in the colour of the zone, so a hotspot in its corner does not cover the words and stays visible. A click still reaches the dot. */}
-                <p className="pointer-events-none relative z-20 px-1.5 py-1 text-[11px] leading-[14px] font-semibold text-warning [text-shadow:0_0_2px_var(--warning-bg),0_0_3px_var(--warning-bg),0_0_4px_var(--warning-bg)]">
-                  Changes often and is large
-                </p>
-              </div>
 
               <div aria-hidden="true">
                 {plain.map((file) => (
@@ -371,7 +371,7 @@ export async function FileScatter({ repo, facts, module = "", span = 12 }: FileS
             <LegendRow mark={<span className="size-[5px] rounded-full bg-chart-5/70" />}>{module && !few ? `A file of ${module}` : "A file"}</LegendRow>
             <LegendRow mark={<span className="size-[10px] rounded-full bg-chart-1" />}>A ranked hotspot, named where there is room</LegendRow>
             <LegendRow mark={<span className={cn("size-[10px] rounded-full bg-chart-1", RING)} />}>A file that changed {since}</LegendRow>
-            <LegendRow mark={<span className="size-3.5 rounded-sm bg-warning-bg" />}>
+            <LegendRow mark={<span className="size-2.5 rounded-sm bg-warning-bg" />}>
               From {formatInt(scale.zoneX)} commits and {formatInt(scale.zoneY)} functions plus decision points. 9 of 10 files in the list are at or below each value.
             </LegendRow>
           </ul>

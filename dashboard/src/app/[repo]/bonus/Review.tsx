@@ -1,6 +1,7 @@
 import { AppLink } from "@/components/AppLink";
 import { Fold } from "@/components/Fold";
 import { Panel } from "@/components/Panel";
+import { surfaceInset } from "@/components/surface";
 import { QuarterChart, type QuarterFigure, type QuarterPoint } from "@/components/QuarterChart";
 import { ThinkerTypeChip } from "@/components/ThinkerChip";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -10,6 +11,7 @@ import { num, type Dict } from "@/lib/payload";
 import { formatDate, formatInt, formatPercent } from "@/lib/format";
 import { findingHref, findingsHref } from "@/lib/links";
 import { comparedQuarters, formatMinutes, formatQuarter, movement, type ReviewBlock, type ReviewQuarter } from "@/lib/reviewDepth";
+import { cn } from "@/lib/utils";
 
 import { FOOTNOTE, Lead } from "./parts";
 
@@ -103,7 +105,7 @@ function FindingLine({ repo, thin }: { repo: string; thin: ThinFindings }) {
   const top = thin.findings[0];
   if (!top) {
     return (
-      <p className="border-t pt-3 text-[13px] text-muted-foreground">
+      <p className="border-t pt-3 text-sm text-muted-foreground">
         No <span className="font-mono">thin_review</span> finding at {thin.snapshot}: no module with a high fan-in took mostly thinly reviewed lines.
       </p>
     );
@@ -143,7 +145,7 @@ export function ReviewTrend({ repo, review, cutoff, thin }: ReviewTrendProps) {
   if (!review) {
     // One line, not a panel: review records need a GitHub login, so most exports lack them, and a large empty card would outweigh the data around it.
     return (
-      <p id="review" className="scroll-mt-24 rounded-lg border border-dashed border-border-strong px-5 py-4 text-[13px] text-muted-foreground">
+      <p id="review" className={cn(surfaceInset, "scroll-mt-24 text-[13px] text-muted-foreground")}>
         <span className="font-medium text-foreground">No review data in this export.</span> Review depth can be measured for every pull request, with or without a marker: fetch the reviews with{" "}
         <code className="whitespace-nowrap">checky fetch {repo} --what reviews</code>, which needs a GitHub login, then run <code className="whitespace-nowrap">checky run {repo}</code>.
       </p>
@@ -207,12 +209,12 @@ export function ReviewTrend({ repo, review, cutoff, thin }: ReviewTrendProps) {
           </div>
           <p className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground [&>span]:inline-flex [&>span]:items-center [&>span]:gap-2">
             <span>
-              <i className="block size-2.5 rounded-[2px] bg-chart-1" />
+              <i className="block size-2.5 rounded-sm bg-chart-1" />
               full quarter
             </span>
             {partial.length > 0 ? (
               <span>
-                <i className="block size-2.5 rounded-[2px] border border-dashed border-chart-1 bg-chart-1/15" />
+                <i className="block size-2.5 rounded-sm border border-dashed border-chart-1 bg-chart-1/15" />
                 partial: {partial.map((quarter) => `${formatQuarter(quarter.quarter)} from ${formatDate(quarter.from)} to ${formatDate(quarter.to)}`).join(", ")}
               </span>
             ) : null}

@@ -2,6 +2,7 @@ import { ActivityIcon, CalendarClockIcon, ChartColumnIcon, ClipboardListIcon, Gi
 
 import { AppLink } from "@/components/AppLink";
 import { shellContainer } from "@/components/shell";
+import { sectionTitle } from "@/components/type";
 import { navFor } from "@/lib/nav";
 import type { Persona } from "@/lib/persona";
 import { cn } from "@/lib/utils";
@@ -27,7 +28,7 @@ export function ViewTiles({ repo, displayName, kinds, persona }: { repo: string;
 
   return (
     <section className={cn(shellContainer, "mt-12 flex flex-col gap-5")} aria-labelledby="views-heading">
-      <h2 id="views-heading" className="text-[22px] leading-tight font-semibold sm:text-2xl">
+      <h2 id="views-heading" className={sectionTitle}>
         Start with a view of {displayName}
       </h2>
       <ul className="grid grid-cols-3 gap-3 sm:gap-4 md:grid-cols-9">
@@ -37,7 +38,7 @@ export function ViewTiles({ repo, displayName, kinds, persona }: { repo: string;
             <li key={link.id}>
               <AppLink
                 href={link.href}
-                className="flex aspect-square w-full flex-col items-center justify-center gap-2 rounded-[10px] bg-muted p-2 text-center text-sm leading-tight text-foreground no-underline transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="flex aspect-square w-full flex-col items-center justify-center gap-2 rounded-lg bg-muted p-2 text-center text-sm leading-tight text-foreground no-underline transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 <Icon className="size-8 stroke-[1.5] sm:size-11" aria-hidden="true" />
                 <span className="min-w-0 break-words">{link.label}</span>

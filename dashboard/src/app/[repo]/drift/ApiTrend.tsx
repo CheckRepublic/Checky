@@ -99,7 +99,7 @@ export function ApiTrend({ repo, trend }: { repo: string; trend: Trend }) {
       {growth.length > 0 ? (
         <DataTable columns={columns} rows={growth} rowKey={(row) => row.key || "(outside)"} caption={`Most new endpoints by module, ${from} to ${to}`} />
       ) : (
-        <p className="self-center px-5 text-[13px] text-muted-foreground md:pl-0">No module gained endpoints between {from} and {to}.</p>
+        <p className="self-center px-5 text-sm text-muted-foreground md:pl-0">No module gained endpoints between {from} and {to}.</p>
       )}
     </div>
   );

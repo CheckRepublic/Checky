@@ -5,9 +5,12 @@ import { useEffect, useState } from "react";
 
 import { AppLink } from "@/components/AppLink";
 import { Mascot } from "@/components/Mascot";
+import { surface, surfacePad } from "@/components/surface";
+import { cardTitle } from "@/components/type";
 import { answerWithin, type BoxAnswer } from "@/lib/checkyExplainClient";
 import type { MascotMood } from "@/lib/mascot";
 import { PERSONA_PARAM, parsePersona } from "@/lib/persona";
+import { cn } from "@/lib/utils";
 
 interface CheckyExplainsProps {
   repo: string;
@@ -59,11 +62,11 @@ export function CheckyExplains({ repo, title, text, sources, initial, mood = "at
   }, [repo, title, text, persona, refs]);
 
   return (
-    <section aria-label="Checky explains" className="flex min-w-0 items-start gap-4 rounded-lg bg-card px-5 py-4 shadow-card sm:gap-5">
+    <section aria-label="Checky explains" className={cn("flex min-w-0 items-start gap-4 sm:gap-5", surface, surfacePad)}>
       <Mascot mood={mood} size={72} />
       <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <h2 className="text-base leading-snug font-semibold">Checky explains</h2>
-        <div className="flex max-w-[100ch] flex-col gap-2 text-[15px] leading-relaxed [overflow-wrap:anywhere]" aria-live="polite">
+        <h2 className={cardTitle}>Checky explains</h2>
+        <div className="flex max-w-[100ch] flex-col gap-2 text-sm leading-relaxed [overflow-wrap:anywhere]" aria-live="polite">
           {paragraphs(answer?.line ?? initial).map((paragraph) => (
             <p key={paragraph}>{paragraph}</p>
           ))}

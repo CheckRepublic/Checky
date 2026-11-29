@@ -415,7 +415,7 @@ export default async function NotePage(props: Props) {
                 <span className="flex flex-col items-start gap-0.5">
                   <span className="font-mono text-xs">#{String(payload.pr_number)}</span>
                   {typeof payload.title === "string" && payload.title ? <span className="text-[13px] [overflow-wrap:anywhere]">{payload.title}</span> : null}
-                  <a href={pullUrl} target="_blank" rel="noreferrer" className="text-[13px] no-underline hover:underline">
+                  <a href={pullUrl} target="_blank" rel="noreferrer" className="text-[13px] text-primary no-underline hover:underline">
                     Open on GitHub
                   </a>
                 </span>
@@ -432,7 +432,7 @@ export default async function NotePage(props: Props) {
                   ) : null}
                   {note.locator.commit ? <span className="font-mono text-xs text-muted-foreground">commit {shortCommit(note.locator.commit)}</span> : null}
                   {sourceUrl ? (
-                    <a href={sourceUrl} target="_blank" rel="noreferrer" className="text-[13px] no-underline hover:underline">
+                    <a href={sourceUrl} target="_blank" rel="noreferrer" className="text-[13px] text-primary no-underline hover:underline">
                       Open on GitHub
                     </a>
                   ) : null}

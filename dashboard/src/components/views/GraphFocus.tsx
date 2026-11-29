@@ -6,6 +6,7 @@ import { HashTabs } from "@/components/HashTabs";
 import { PageGrid } from "@/components/PageGrid";
 import { Panel } from "@/components/Panel";
 import { Tiles } from "@/components/Tiles";
+import { surfaceInset } from "@/components/surface";
 import { subTitle } from "@/components/type";
 import { getManifest, query } from "@/lib/board";
 import { getFindings } from "@/lib/findings";
@@ -32,7 +33,7 @@ interface GraphFocusProps {
 
 const FILE_EDGES = 30;
 
-const MISSING = "rounded-lg border border-dashed border-border-strong px-4 py-3.5 text-sm text-muted-foreground";
+const MISSING = cn(surfaceInset, "text-[13px] text-muted-foreground");
 const PADDED = "px-5 pb-5 text-[13px] text-muted-foreground";
 const MONO_LINK = "font-mono text-xs text-primary hover:underline [overflow-wrap:anywhere]";
 
@@ -179,9 +180,9 @@ export async function GraphFocus({ repo, module, snapshot, frame }: GraphFocusPr
       nowrap: true,
       cell: (row) =>
         row.heuristic ? (
-          <span className="rounded-sm bg-dm-bg px-1.5 font-mono text-[11px] whitespace-nowrap text-foreground" title="Found by a heuristic: same package, wildcard import or index file">
+          <Chip tone="dm" mono title="Found by a heuristic: same package, wildcard import or index file">
             heuristic
-          </span>
+          </Chip>
         ) : (
           <span className="font-mono text-[11px] whitespace-nowrap text-faint" title="Resolved through an import">
             import
@@ -274,7 +275,7 @@ export async function GraphFocus({ repo, module, snapshot, frame }: GraphFocusPr
               <span className="text-lg text-faint" aria-hidden="true">
                 →
               </span>
-              <div className={cn("flex flex-col gap-0.5 rounded-lg border border-border-strong bg-muted px-4 py-3", info.cycle !== -1 && "border-destructive bg-danger-bg")}>
+              <div className={cn(surfaceInset, "flex flex-col gap-0.5", info.cycle !== -1 && "bg-danger-bg")}>
                 <span className="font-mono text-base font-semibold">{info.name}</span>
                 {info.group ? <span className="text-xs text-muted-foreground">{info.group}</span> : null}
               </div>

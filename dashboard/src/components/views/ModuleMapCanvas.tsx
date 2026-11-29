@@ -6,8 +6,11 @@ import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from
 
 import { AppLink } from "@/components/AppLink";
 import { LegendDivider, LegendItem, LegendRow } from "@/components/flow/Legend";
+import { FLOATING_NOTICE } from "@/components/flow/marks";
 import { NoteLink } from "@/components/NoteLink";
 import { Segmented, segmentItemClass, segmentTrackClass } from "@/components/Segmented";
+import { rowButton } from "@/components/surface";
+import { Chip } from "@/components/Chip";
 import { subTitle } from "@/components/type";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -45,7 +48,7 @@ function parseEdge(value: string | undefined): EdgeRef | null {
   return { src: value.slice(0, at), dst: value.slice(at + 2) };
 }
 
-const SIDE_TITLE = "text-sm font-semibold text-foreground";
+const SIDE_TITLE = subTitle;
 const DIM_TEXT = "text-[13px] text-muted-foreground";
 const SIDE_LINK = "text-[13px] text-primary hover:underline";
 const MEMBER_LINK = "font-mono text-xs text-foreground hover:text-primary hover:underline";
@@ -131,7 +134,7 @@ function NeighbourList({ title, rows, bar, strongest, onPick, onPoint }: Neighbo
             <li key={row.index}>
               <button
                 type="button"
-                className="group/row relative flex w-full cursor-pointer items-baseline justify-between gap-3 rounded-sm px-1.5 py-1 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+                className={cn(rowButton, "group/row relative flex w-full cursor-pointer items-baseline justify-between gap-3 outline-none focus-visible:ring-2 focus-visible:ring-ring")}
                 onClick={() => onPick(row.index)}
                 onPointerEnter={() => onPoint(row.index)}
                 onFocus={() => onPoint(row.index)}
@@ -142,8 +145,8 @@ function NeighbourList({ title, rows, bar, strongest, onPick, onPoint }: Neighbo
                 </span>
                 <span className="font-mono text-xs text-muted-foreground tabular-nums">{INT.format(row.weight)}</span>
                 <span
-                  className={cn("absolute bottom-0 left-1.5 h-0.5 rounded-full", bar)}
-                  style={{ width: `calc((100% - 0.75rem) * ${Math.max(0.02, row.weight / Math.max(1, strongest)).toFixed(3)})` }}
+                  className={cn("absolute bottom-0 left-2 h-0.5 rounded-full", bar)}
+                  style={{ width: `calc((100% - 1rem) * ${Math.max(0.02, row.weight / Math.max(1, strongest)).toFixed(3)})` }}
                   aria-hidden="true"
                 />
               </button>
@@ -152,7 +155,7 @@ function NeighbourList({ title, rows, bar, strongest, onPick, onPoint }: Neighbo
         </ul>
       )}
       {rows.length > NEIGHBOURS_SHOWN ? (
-        <Button type="button" variant="link" size="sm" className="ml-1.5 self-start text-xs font-normal" onClick={() => setAll((value) => !value)}>
+        <Button type="button" variant="link" size="sm" className="ml-2 self-start text-xs" onClick={() => setAll((value) => !value)}>
           {all ? "Show fewer" : `Show all ${rows.length}`}
         </Button>
       ) : null}
@@ -440,7 +443,7 @@ export function ModuleMapCanvas({ data: base, highlight, initial, syncUrl = fals
               setQuery(event.target.value);
               setSelected(null);
             }}
-            className="h-8 w-48 rounded-full pl-8 text-[13px] max-sm:w-full"
+            className="h-8 w-48 pl-8 text-[13px] max-sm:w-full"
           />
         </label>
         {data.groups.length > 1 && data.groups.length <= MAX_GROUP_BUTTONS ? (
@@ -453,7 +456,7 @@ export function ModuleMapCanvas({ data: base, highlight, initial, syncUrl = fals
           </div>
         ) : data.groups.length > 1 ? (
           <Select value={group || ALL_GROUPS} onValueChange={(next) => chooseGroup(next === ALL_GROUPS ? "" : next)}>
-            <SelectTrigger size="sm" className="max-w-56 rounded-full text-[13px]" aria-label="Group">
+            <SelectTrigger size="sm" className="max-w-56 text-[13px]" aria-label="Group">
               <span className="text-muted-foreground">Group:</span>
               <SelectValue />
             </SelectTrigger>
@@ -486,14 +489,17 @@ export function ModuleMapCanvas({ data: base, highlight, initial, syncUrl = fals
               "aria-valuetext": `${INT.format(minWeight)} ${pairs ? (minWeight === 1 ? "shared change" : "shared changes") : minWeight === 1 ? "reference" : "references"}`,
             }}
           />
-          <output className="min-w-[3ch] rounded-full bg-muted px-2 py-0.5 text-center font-mono text-xs font-semibold text-foreground tabular-nums" aria-live="polite">
-            {INT.format(minWeight)}
+          <output aria-live="polite">
+            <Chip mono className="min-w-[3ch] justify-center tabular-nums">
+              {INT.format(minWeight)}
+            </Chip>
           </output>
         </div>
         <Button
           type="button"
-          variant={cyclesOnly ? "default" : "secondary"}
+          variant="secondary"
           size="sm"
+          className="aria-pressed:border-secondary aria-pressed:bg-secondary aria-pressed:text-primary"
           aria-pressed={cyclesOnly}
           disabled={data.cycles.length === 0}
           onClick={() => setCyclesOnly((value) => !value)}
@@ -567,7 +573,7 @@ export function ModuleMapCanvas({ data: base, highlight, initial, syncUrl = fals
             ))}
             {parts.length === 0 ? <p className={cn(DIM_TEXT, "py-16 text-center")}>No module passes the filters.</p> : null}
             {needle && matches.length === 0 ? (
-              <p className={cn(DIM_TEXT, "absolute top-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-card px-3 py-1.5 shadow-card")}>
+              <p className={cn(FLOATING_NOTICE, "absolute top-4 left-1/2 z-10 -translate-x-1/2")}>
                 No module in the picture contains &quot;{query.trim()}&quot;.
               </p>
             ) : null}
@@ -591,12 +597,12 @@ export function ModuleMapCanvas({ data: base, highlight, initial, syncUrl = fals
             >
               more code
             </LegendItem>
-            {marked.size > 0 ? <LegendItem mark={<span className="inline-block size-3 rounded-full bg-primary/25 ring-1 ring-primary/40" />}>marked</LegendItem> : null}
+            {marked.size > 0 ? <LegendItem mark={<span className="inline-block size-3 rounded-full bg-chart-1/25 ring-1 ring-chart-1/40" />}>marked</LegendItem> : null}
             <LegendDivider />
             {pairs ? (
               <>
                 <LegendItem mark={<span className="inline-block h-1 w-6 rounded-full bg-chart-1" />}>change together, one uses the other</LegendItem>
-                <LegendItem mark={<span className="inline-block h-1 w-6 rounded-full bg-warning" />}>change together, neither uses the other</LegendItem>
+                <LegendItem mark={<span className="inline-block h-1 w-6 rounded-full bg-chart-2" />}>change together, neither uses the other</LegendItem>
               </>
             ) : (
               <>
@@ -646,7 +652,7 @@ export function ModuleMapCanvas({ data: base, highlight, initial, syncUrl = fals
                     ) : (
                       <ol className="m-0 flex list-none flex-col gap-2 p-0">
                         {shownDetail.value.samples.map((sample, index) => (
-                          <li key={index} className="flex min-w-0 flex-col border-l-2 border-border-strong pl-2">
+                          <li key={index} className="flex min-w-0 flex-col border-l-2 border-border pl-2">
                             <span className="font-mono text-xs [overflow-wrap:anywhere]" title={sample.srcFile}>
                               {sample.url ? (
                                 <a href={sample.url} target="_blank" rel="noreferrer" className="text-primary hover:underline">
@@ -722,8 +728,9 @@ export function ModuleMapCanvas({ data: base, highlight, initial, syncUrl = fals
               ) : (
                 <ol className="m-0 flex list-none flex-col gap-3 p-0">
                   {data.cycles.slice(0, 8).map((members, index) => (
-                    <li key={index} className="flex flex-col gap-0.5 border-l-[3px] border-destructive pl-2">
-                      <span className="font-mono text-[11px] text-faint">{members.length} modules</span>
+                    <li key={index} className="flex flex-col gap-0.5 border-l-2 border-border pl-2">
+                      {/* A cycle breaks the layering, so its head carries the colour of a violation. */}
+                      <span className="font-mono text-[11px] font-medium text-destructive">{members.length} modules</span>
                       <span className="flex flex-wrap gap-x-2.5 gap-y-0.5">
                         {members.slice(0, 12).map((name) => (
                           <AppLink key={name} href={moduleHref(data.repo, name, data.snapshot || undefined)} className={MEMBER_LINK}>

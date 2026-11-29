@@ -135,7 +135,7 @@ function Chart({ series, domain, changepoints, pair, cutoff, zero, baseline, sho
           const from = x(domain, Date.parse(point.windowFrom));
           const to = x(domain, Date.parse(point.windowTo));
           return (
-            <rect key={point.note.id} className="fill-warning-strong/20" x={from} y={MARGIN.top} width={Math.max(3, to - from)} height={PLOT.height}>
+            <rect key={point.note.id} className="fill-foreground/[0.06]" x={from} y={MARGIN.top} width={Math.max(3, to - from)} height={PLOT.height}>
               <title>{`Changepoint between ${point.labelFrom} and ${point.labelTo}`}</title>
             </rect>
           );
@@ -209,7 +209,7 @@ function Chart({ series, domain, changepoints, pair, cutoff, zero, baseline, sho
  */
 export function OverTime({ repo, series, changepoints, pair, cutoff, zero = false, baseline, gridClassName, legendCellClassName, showFirst = false, releases = [] }: OverTimeProps) {
   const times = series.flatMap((entry) => entry.points.map((point) => Date.parse(point.date))).filter((time) => !Number.isNaN(time));
-  if (times.length === 0) return <p className="text-[13px] text-muted-foreground">The export holds no repo metric per snapshot, so there is no history to draw.</p>;
+  if (times.length === 0) return <p className="text-sm text-muted-foreground">The export holds no repo metric per snapshot, so there is no history to draw.</p>;
   const cutoffTime = cutoff !== undefined && !Number.isNaN(Date.parse(cutoff)) ? Date.parse(cutoff) : null;
   // The cutoff widens the axis when it falls outside the snapshots, so "no snapshot before the cutoff" stays visible.
   const bounds = cutoffTime !== null ? [...times, cutoffTime] : times;
@@ -239,7 +239,7 @@ export function OverTime({ repo, series, changepoints, pair, cutoff, zero = fals
       </span>
       {changepoints.length > 0 ? (
         <span>
-          <i className="block size-3 rounded-sm bg-warning-strong/20" />
+          <i className="block size-2.5 border-x border-foreground/10 bg-foreground/[0.06]" />
           changepoint
         </span>
       ) : null}

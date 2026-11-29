@@ -60,8 +60,8 @@ export async function DependsOn({ repo, facts, module, span = 12 }: DependsOnPro
                 <span className="truncate" title={edge.src}>
                   {edge.src}
                 </span>
-                <span className="block h-2.5" aria-hidden="true">
-                  <span className="block h-full min-w-0.5 rounded-[2px] bg-chart-1" style={{ width: `${largest > 0 ? (edge.weight / largest) * 100 : 0}%` }} />
+                <span className="block h-2 rounded-full bg-muted" aria-hidden="true">
+                  <span className="block h-full min-w-0.5 rounded-full bg-chart-1" style={{ width: `${largest > 0 ? (edge.weight / largest) * 100 : 0}%` }} />
                 </span>
                 <span className="text-right tabular-nums" title={`${edge.src} references ${module} at ${formatInt(edge.weight)} places`}>
                   {formatInt(edge.weight)}

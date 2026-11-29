@@ -1,4 +1,5 @@
 import { shellContainer } from "@/components/shell";
+import { cardTitle, sectionTitle } from "@/components/type";
 import { cn } from "@/lib/utils";
 import { BookOpenCheckIcon, CalculatorIcon, CodeXmlIcon, GitCompareIcon, type LucideIcon } from "lucide-react";
 
@@ -28,14 +29,14 @@ const CLAIMS: readonly { icon: LucideIcon; title: string; text: string }[] = [
 export function HowItWorks() {
   return (
     <section className={cn(shellContainer, "mt-14 flex flex-col gap-6")} aria-labelledby="how-heading">
-      <h2 id="how-heading" className="text-[22px] leading-tight font-semibold sm:text-2xl">
+      <h2 id="how-heading" className={sectionTitle}>
         How Checky works
       </h2>
       <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
         {CLAIMS.map(({ icon: Icon, title, text }) => (
           <div key={title} className="flex min-w-0 flex-col gap-3">
             <Icon className="size-10 stroke-[1.5] text-foreground" aria-hidden="true" />
-            <h3 className="text-lg leading-tight font-normal">{title}</h3>
+            <h3 className={cardTitle}>{title}</h3>
             <p className="text-sm leading-relaxed text-muted-foreground">{text}</p>
           </div>
         ))}

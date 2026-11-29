@@ -4,7 +4,7 @@ import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 import { InfoTip } from "./InfoTip";
-import { cardTitle } from "./type";
+import { cardCaption, cardTitle } from "./type";
 
 export type PanelSpan = 3 | 4 | 5 | 6 | 7 | 8 | 9 | 12;
 
@@ -58,7 +58,7 @@ export function Panel({ title, description, tag, info, actions, span = 12, flush
             <Heading className={cardTitle}>{title}</Heading>
             {info ? <InfoTip label={typeof title === "string" ? `About ${title}` : undefined}>{info}</InfoTip> : null}
           </div>
-          {caption ? <div className="truncate text-sm text-muted-foreground">{caption}</div> : null}
+          {caption ? <div className={cn("truncate", cardCaption)}>{caption}</div> : null}
         </div>
         {actions ? <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2 sm:shrink-0">{actions}</div> : null}
       </header>

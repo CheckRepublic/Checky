@@ -3,6 +3,7 @@
 import { MinusIcon, PlusIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 
+import { surfaceInset } from "@/components/surface";
 import { Button } from "@/components/ui/button";
 import { DOT_RADIUS, MIN_SPAN, RANGE_EVENT, fullRange, layoutStrip, panRange, zoomRange, type StripLane, type StripRange } from "@/lib/decisionStrip";
 import { cn } from "@/lib/utils";
@@ -36,9 +37,9 @@ const LANE_LABEL: Record<StripLane, string> = { reviewed: "Reviewed", reasoned: 
 const MARKER: Record<StripDecision["origin"], string> = {
   documented: "fill-chart-1 stroke-muted",
   confirmed: "fill-chart-1 stroke-muted",
-  derived: "fill-llm-bg stroke-llm-strong [stroke-dasharray:3_2.5]",
+  derived: "fill-llm-bg stroke-llm-strong [stroke-dasharray:3_2]",
 };
-const ARC: Record<StripLink["type"], string> = { supersedes: "stroke-[2]", patches: "[stroke-dasharray:6_4]" };
+const ARC: Record<StripLink["type"], string> = { supersedes: "stroke-[2]", patches: "[stroke-dasharray:3_3]" };
 const LABEL_CHARS = 46;
 /** How much one unit of wheel or pinch movement changes the span. */
 const ZOOM_PER_STEP = 0.004;
@@ -203,7 +204,7 @@ export function DecisionStrip({ decisions, windows, links }: DecisionStripProps)
         <text className="fill-foreground text-[11px] font-medium" x={x + 9} y={y + 14}>
           {title}
         </text>
-        <text className="fill-muted-foreground font-mono text-[10px] tabular-nums" x={x + 9} y={y + 27}>
+        <text className="fill-muted-foreground font-mono text-[11px] tabular-nums" x={x + 9} y={y + 27}>
           {sub}
         </text>
       </g>
@@ -211,7 +212,7 @@ export function DecisionStrip({ decisions, windows, links }: DecisionStripProps)
   }
 
   return (
-    <div className="flex flex-col gap-1.5 rounded-lg bg-muted px-3 pt-2 pb-3">
+    <div className={cn("flex flex-col gap-1.5", surfaceInset)}>
       <div className="flex flex-wrap items-center justify-end gap-1.5 text-xs text-muted-foreground">
         {zoomed ? (
           <span className="mr-auto flex flex-wrap items-center gap-x-3">
@@ -309,7 +310,7 @@ export function DecisionStrip({ decisions, windows, links }: DecisionStripProps)
               }}
             >
               <title>{`${entry.count} more decisions at this time. Click to zoom in.`}</title>
-              <text className="fill-llm text-[10px] font-medium tabular-nums" x={entry.x} y={entry.y + 3.5} textAnchor="middle">
+              <text className="fill-llm text-[11px] font-medium tabular-nums" x={entry.x} y={entry.y + 3.5} textAnchor="middle">
                 +{entry.count}
               </text>
             </g>

@@ -1,7 +1,7 @@
 "use client";
 
 import { Handle, Position, ReactFlowProvider, type Edge, type EdgeProps, type EdgeTypes, type Node, type NodeProps, type NodeTypes } from "@xyflow/react";
-import { AlertTriangle, CircleX, Cog, Download, Loader2, Scale, Sparkles, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Bot, CircleX, Cog, Download, Loader2, Scale, type LucideIcon } from "lucide-react";
 import { useContext, useMemo, useState, type ReactNode } from "react";
 
 import { MarkerPrefix, markerId } from "@/components/flow/FlowEdge";
@@ -23,7 +23,7 @@ const DOT: Record<string, string> = {
   failed: "bg-destructive",
   waits: "border border-warning-strong bg-transparent",
   never: "bg-border-strong",
-  running: "bg-primary animate-pulse ring-2 ring-primary/30",
+  running: "bg-chart-1 ring-2 ring-chart-1/30",
   pending: "border border-dashed border-muted-foreground bg-transparent",
 };
 const DOT_TEXT: Record<string, string> = {
@@ -38,7 +38,7 @@ const DOT_TEXT: Record<string, string> = {
 
 export function StatusDot({ status, title, className }: { status: DotStatus; title?: string; className?: string }) {
   // an empty title: a tooltip around the dot says more
-  return <i className={cn("inline-block size-2.5 shrink-0 rounded-[3px]", DOT[status] ?? "bg-faint", className)} title={title === "" ? undefined : (title ?? DOT_TEXT[status] ?? status)} />;
+  return <i className={cn("inline-block size-2.5 shrink-0 rounded-sm", DOT[status] ?? "bg-faint", className)} title={title === "" ? undefined : (title ?? DOT_TEXT[status] ?? status)} />;
 }
 
 export const STATUS_LEGEND: readonly DotStatus[] = ["done", "running", "partial", "failed", "waits", "never"];
@@ -147,7 +147,7 @@ export const TYPE_MARK: Record<ThinkerType, { icon: LucideIcon; label: string; s
     tip: "Decision model: a trained model picks one of fixed answers, for example whether a change is architecture. Cheap, and it writes no free text.",
   },
   llm: {
-    icon: Sparkles,
+    icon: Bot,
     label: "model",
     stripe: "bg-llm-strong",
     text: "text-llm",
@@ -187,7 +187,7 @@ function ThinkerCard({ data }: NodeProps<ThinkerNode>) {
         data.selected && NODE_SELECTED,
         waiting && "border-dashed opacity-60",
         problem && (failedHere ? "border-2 border-destructive" : "border-2 border-warning-strong"),
-        data.running && "node-working border-primary opacity-100",
+        data.running && "node-working border-chart-1 opacity-100",
         data.faded && FADED,
       )}
     >
@@ -240,16 +240,16 @@ function ThinkerCard({ data }: NodeProps<ThinkerNode>) {
           ))}
           {state.light ? (
             <Tip text={`${state.light.frames} more snapshots or steps in between, analysed for metrics and drift only. The worst state among them: ${statusText(state.light.status)}.`}>
-              <span className="ml-0.5 flex items-center gap-[3px] text-[10px] text-muted-foreground tabular-nums">
+              <span className="ml-0.5 flex items-center gap-[3px] text-[11px] text-muted-foreground tabular-nums">
                 <StatusDot status={state.light.status} className="size-1.5 rounded-full" title="" />+{state.light.frames}
               </span>
             </Tip>
           ) : null}
-          {shown.length === 0 ? <span className="text-[10px] text-faint">no snapshot yet</span> : null}
+          {shown.length === 0 ? <span className="text-[11px] text-faint">no snapshot yet</span> : null}
         </span>
         <Tip text={mark.tip}>
-          <span className={cn("inline-flex shrink-0 items-center gap-1 text-[10px] font-medium", mark.text)}>
-            {data.running ? <Loader2 className="size-3.5 animate-spin text-primary" aria-label="running" /> : <mark.icon className="size-3.5" aria-hidden="true" />}
+          <span className={cn("inline-flex shrink-0 items-center gap-1 text-[11px] font-medium", mark.text)}>
+            {data.running ? <Loader2 className="size-3.5 animate-spin text-chart-1" aria-label="running" /> : <mark.icon className="size-3.5" aria-hidden="true" />}
             {mark.label}
           </span>
         </Tip>
@@ -260,7 +260,7 @@ function ThinkerCard({ data }: NodeProps<ThinkerNode>) {
             key={item.kind}
             text={`It writes notes of the kind ${item.kind}. ${formatInt(item.notes)} of them are on the board now${data.marked.has(item.kind) ? ", and the thinker in focus reads them" : ""}.`}
           >
-            <li className={cn("flex min-w-0 items-baseline justify-between gap-2 text-muted-foreground", data.marked.has(item.kind) && "font-semibold text-primary")}>
+            <li className={cn("flex min-w-0 items-baseline justify-between gap-2 text-muted-foreground", data.marked.has(item.kind) && "font-semibold text-chart-1")}>
               <span className="truncate font-mono">{item.kind}</span>
               <span className="shrink-0 tabular-nums">{formatInt(item.notes)}</span>
             </li>
@@ -306,7 +306,7 @@ function ThinkerCard({ data }: NodeProps<ThinkerNode>) {
           <span
             key={data.call.count}
             className={cn(
-              "answer-in absolute inset-x-1.5 bottom-2.5 flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 font-mono text-[10px] leading-[14px]",
+              "answer-in absolute inset-x-1.5 bottom-2.5 flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 font-mono text-[11px] leading-[14px]",
               data.call.kind === "decision_model" ? "bg-dm-bg text-dm" : "bg-llm-bg text-llm",
             )}
           >
@@ -317,12 +317,12 @@ function ThinkerCard({ data }: NodeProps<ThinkerNode>) {
       ) : null}
       {data.running ? (
         <Tip text={data.progress === null ? "Running now. This thinker does not say how far it is." : `Running now: ${Math.round(data.progress * 100)}% of its own work is done.`}>
-          <span className="absolute inset-x-0 bottom-0 h-1.5 overflow-hidden bg-primary/15">
+          <span className="absolute inset-x-0 bottom-0 h-1.5 overflow-hidden bg-chart-1/15">
             {data.progress === null ? (
-              <i className="bar-indeterminate absolute inset-y-0 w-1/3 bg-primary" />
+              <i className="bar-indeterminate absolute inset-y-0 w-1/3 bg-chart-1" />
             ) : (
               <i
-                className="bar-active block h-full bg-primary transition-[width] duration-300"
+                className="bar-active block h-full bg-chart-1 transition-[width] duration-300"
                 style={{
                   width: `${Math.max(3, Math.round(data.progress * 100))}%`,
                 }}
@@ -341,7 +341,7 @@ function SourceCard({ data }: NodeProps<SourceNode>) {
   return (
     <div
       className={cn(
-        "flex size-full items-center rounded-full border border-dashed border-border-strong bg-muted px-3.5 text-[12px] font-medium text-foreground transition-opacity",
+        "flex size-full items-center rounded-full border border-dashed border-border-strong bg-muted px-3.5 text-xs font-medium text-foreground transition-opacity",
         data.faded && FADED,
       )}
       title={`${data.name}: a first input. It lies outside the board, and the thinkers it points at read it and write the first notes from it.`}
@@ -354,7 +354,7 @@ function SourceCard({ data }: NodeProps<SourceNode>) {
 
 function LevelLabel({ data }: NodeProps<LevelNode>) {
   return (
-    <div className="flex size-full items-end pb-2 text-[12px] font-semibold whitespace-nowrap text-muted-foreground">
+    <div className="flex size-full items-end pb-2 text-xs font-semibold whitespace-nowrap text-muted-foreground">
       {data.level < 0 ? data.name : `E${data.level}${data.name ? ` ${data.name}` : ""}`}
     </div>
   );

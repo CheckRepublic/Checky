@@ -93,10 +93,20 @@
   --code-bg: #0b1120;
   --code-fg: #e2e8f0;
   --code-faint: #64748b;
+  /* The syntax colours of code blocks. A code block is dark in both themes, so these have no dark values. */
+  --code-link: #7dd3fc;
+  --code-string: #fcd34d;
+  --code-number: #6ee7b7;
+  --code-mark: #fbbf24;
+  --code-mark-bg: rgb(251 191 36 / 0.1);
+  --code-rule: rgb(148 163 184 / 0.18);
 
   /* Check24 result cards are flat: a white card on a white page, held by a hairline. Drawn as a
      shadow ring, so every shadow-card surface gets it without a border changing its box. */
   --card-shadow: 0 0 0 1px var(--border);
+  /* The one shadow of the app, for what floats above the page (menus, popovers, the sheet). It is the
+     layer shadow of Check24, with the hairline added so the edge stays visible on a white page. */
+  --overlay-shadow: 0 0 0 1px var(--border), 0 0 8px rgb(0 0 0 / 0.16);
   --radius: 10px;
 
   --sidebar: var(--card);
@@ -167,6 +177,7 @@
   --code-faint: #5b6b85;
 
   --card-shadow: 0 0 0 1px var(--border);
+  --overlay-shadow: 0 0 0 1px var(--border), 0 0 8px rgb(0 0 0 / 0.5);
 
   color-scheme: dark;
 }
@@ -233,6 +244,12 @@
   --color-code-bg: var(--code-bg);
   --color-code-fg: var(--code-fg);
   --color-code-faint: var(--code-faint);
+  --color-code-link: var(--code-link);
+  --color-code-string: var(--code-string);
+  --color-code-number: var(--code-number);
+  --color-code-mark: var(--code-mark);
+  --color-code-mark-bg: var(--code-mark-bg);
+  --color-code-rule: var(--code-rule);
 
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
@@ -254,6 +271,7 @@
   --radius-2xl: 16px;
 
   --shadow-card: var(--card-shadow);
+  --shadow-overlay: var(--overlay-shadow);
 }
 
 /*

@@ -145,16 +145,16 @@ export function MiniGraph({ repo, graph, modules, highlight, snapshot }: MiniGra
         {boxes.map((box) => {
           const shape = (
             <g>
-              {/* A module card as on the canvas: white, 1px border, soft shadow; red border and tint in a cycle. */}
+              {/* A module card as on the canvas: white, 1px border; red border and tint in a cycle. */}
               <rect x={fixed(box.x - box.w / 2)} y={fixed(box.y - NODE_HEIGHT / 2)} width={fixed(box.w)} height={NODE_HEIGHT}
                 rx={8}
                 className={cn(
-                  "fill-card stroke-border drop-shadow-xs transition-colors group-hover:stroke-primary group-focus-visible:stroke-primary group-focus-visible:stroke-2",
+                  "fill-card stroke-border transition-colors group-hover:stroke-primary group-focus-visible:stroke-primary group-focus-visible:stroke-2",
                   box.cycle && SVG_CYCLE,
                   !box.known && "fill-muted stroke-faint [stroke-dasharray:4_3]",
                 )}
               />
-              <text x={fixed(box.x)} y={fixed(box.y + 4)} textAnchor="middle" className="fill-foreground font-mono text-[12px] font-semibold">
+              <text x={fixed(box.x)} y={fixed(box.y + 4)} textAnchor="middle" className="fill-foreground font-mono text-xs font-semibold">
                 {box.name}
               </text>
             </g>

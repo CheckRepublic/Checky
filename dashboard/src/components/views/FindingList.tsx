@@ -1,6 +1,7 @@
 import { AppLink } from "@/components/AppLink";
 import { Chip } from "@/components/Chip";
 import { Mascot } from "@/components/Mascot";
+import { MODEL_EDGE } from "@/components/ModelText";
 import { NoteLink } from "@/components/NoteLink";
 import { LabelChip } from "@/components/ResultCard";
 import { RankNumeral, ScoreBadge } from "@/components/ScoreBadge";
@@ -162,7 +163,7 @@ function Row({ repo, finding, showFiles, snapshot, triaged }: { repo: string; fi
         {finding.judgment && claim ? (
           // The gold bar and Checky's face mark model text, so it never reads as a measurement.
           <p
-            className="flex max-w-full min-w-0 items-baseline gap-2 self-start border-l-[3px] border-llm-strong py-0.5 pl-2.5 text-sm text-muted-foreground"
+            className={cn(MODEL_EDGE.llm, "flex max-w-full min-w-0 items-baseline gap-2 self-start py-0.5 text-sm text-muted-foreground")}
             title="Checky wrote this with a model, from measured facts. It is an interpretation, not a measurement"
           >
             <span className="self-center" aria-hidden="true">

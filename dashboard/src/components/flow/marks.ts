@@ -2,6 +2,9 @@
 // server-drawn SVG pictures (MiniGraph, Graph). A legend swatch is drawn with the same class as
 // the mark on the canvas, so the two cannot drift apart.
 
+import { overlay } from "@/components/surface";
+import { cn } from "@/lib/utils";
+
 /** What an edge means. Each tone has a stroke and an arrowhead of the same colour. */
 export type EdgeTone = "plain" | "near" | "cycle" | "selected" | "named" | "added" | "removed" | "changed" | "retargeted" | "same";
 
@@ -67,14 +70,14 @@ export function edgeWidth(weight: number, maxWeight: number): number {
 
 // Module cards. One base, then one class per state; the legend uses the same strings.
 export const NODE_BASE =
-  "rounded-lg border border-border bg-card text-foreground shadow-card transition-[border-color,box-shadow,opacity] duration-150";
+  "rounded-lg border border-border bg-card text-foreground transition-[border-color,box-shadow,opacity] duration-150";
 export const NODE_CYCLE = "border-destructive bg-danger-bg";
 export const NODE_HOVER = "border-primary";
-export const NODE_SELECTED = "border-primary ring-2 ring-primary/30";
-/** Modules named by the page (a finding, a cycle): marked, not selected. */
-export const NODE_MARKED = "ring-4 ring-primary/20";
+export const NODE_SELECTED = "border-primary ring-1 ring-primary";
+/** Modules named by the page (a finding, a cycle): marked, not selected, so a data colour and not the interactive blue. */
+export const NODE_MARKED = "ring-4 ring-chart-1/20";
 export const NODE_ADDED = "border-2 border-chart-2";
-export const NODE_REMOVED = "border-dashed border-faint bg-muted text-faint shadow-none";
+export const NODE_REMOVED = "border-dashed border-faint bg-muted text-faint";
 export const NODE_CYCLE_ADDED = "border-2 border-destructive";
 export const NODE_CYCLE_REMOVED = "border-2 border-success";
 
@@ -90,5 +93,8 @@ export const COUNTER = "inline-flex h-[18px] min-w-[18px] items-center justify-c
 export const DOT_SURFACE = "bg-[radial-gradient(circle,color-mix(in_oklab,var(--border-strong)_45%,transparent)_1px,transparent_1.2px)] bg-size-[22px_22px]";
 
 /** Group container on the canvas and its label chip. */
-export const GROUP_BOX = "rounded-xl border border-border bg-muted/60";
+export const GROUP_BOX = "rounded-lg border border-border bg-muted";
 export const GROUP_CHIP = "rounded-full bg-card px-2 py-0.5 font-mono text-[11px] font-medium text-muted-foreground shadow-card";
+
+/** A short notice that floats over a canvas ("Laying out", "No module matches"): one look in every diagram. */
+export const FLOATING_NOTICE = cn(overlay, "px-3 py-1.5 text-[13px] text-muted-foreground");

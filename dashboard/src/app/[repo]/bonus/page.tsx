@@ -295,7 +295,7 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
         level={3}
         flush
       >
-        {comparable.ok ? null : <p className="px-5 pb-4 text-[13px] text-muted-foreground">No bars and no change are drawn: {comparable.reason}. Every number of the report is in the table.</p>}
+        {comparable.ok ? null : <p className="px-5 pb-4 text-sm text-muted-foreground">No bars and no change are drawn: {comparable.reason}. Every number of the report is in the table.</p>}
         {/* The headline card gives these measures as its figures, so their bars wait in the fold with the table.
             It opens by itself when nothing is drawn, so the numbers are not hidden behind a click as well. */}
         <div className={PANEL_FOOT}>

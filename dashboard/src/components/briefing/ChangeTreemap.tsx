@@ -1,5 +1,6 @@
 import { TriangleAlert } from "lucide-react";
 
+import { surface, surfacePad } from "@/components/surface";
 import { cardTitle } from "@/components/type";
 import { joinClauses, topList } from "@/lib/chartSummary";
 import { formatInt } from "@/lib/format";
@@ -231,7 +232,7 @@ interface ChangeTreemapProps {
 export function ChangeTreemap({ facts, selected = "", hrefFor, className }: ChangeTreemapProps) {
   const modules = landedModules(facts);
   const since = sinceWords(facts);
-  const frame = cn("flex min-w-0 flex-col gap-3 rounded-lg bg-card px-5 py-4 shadow-card", className);
+  const frame = cn("flex min-w-0 flex-col gap-3", surface, surfacePad, className);
   const title = <h2 className={cardTitle}>Changes by module</h2>;
 
   // Facts written before the field existed. The tile keeps its place, so the page does not shift.
@@ -239,7 +240,7 @@ export function ChangeTreemap({ facts, selected = "", hrefFor, className }: Chan
     return (
       <section data-checky-target="landed" className={frame}>
         {title}
-        <p className="text-muted-foreground">These facts hold no module sizes.</p>
+        <p className="text-sm text-muted-foreground">These facts hold no module sizes.</p>
       </section>
     );
   }
@@ -325,7 +326,7 @@ export function ChangeTreemap({ facts, selected = "", hrefFor, className }: Chan
     box: layout.box,
     tiles: placed(modules, layout.width, layout.height).map(({ cell, box }) => tile(cell, box, layout.width, layout.height)),
   }));
-  const swatch = "inline-block size-3 shrink-0 rounded-[3px] ring-inset";
+  const swatch = "inline-block size-2.5 shrink-0 rounded-sm ring-inset";
   // What Checky reads of the map: where most changes landed, how many modules changed, the largest
   // modules, and the ones with news. From the modules, not from the tiles: a small module has no tile.
   const changedModules = modules.filter((entry) => entry.changes > 0);

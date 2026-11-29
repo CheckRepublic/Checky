@@ -313,19 +313,19 @@ export async function Chart({ repo, query, mark, x, y, color, rows: list, title 
         <Table className="text-[13px]">
           <TableHeader>
             <TableRow>
-              <TableHead className="h-8 pl-0">{fieldLabel(x)}</TableHead>
-              {color ? <TableHead className="h-8">{fieldLabel(color)}</TableHead> : null}
-              <TableHead className="h-8 text-right">{fieldLabel(y)}</TableHead>
-              <TableHead className="h-8 pr-0">Note</TableHead>
+              <TableHead className="pl-0">{fieldLabel(x)}</TableHead>
+              {color ? <TableHead>{fieldLabel(color)}</TableHead> : null}
+              <TableHead className="text-right">{fieldLabel(y)}</TableHead>
+              <TableHead className="pr-0">Note</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {points.slice(0, MAX_TABLE_ROWS).map((point) => (
               <TableRow key={point.key}>
-                <TableCell className="py-1.5 pl-0 whitespace-normal">{point.xText}</TableCell>
-                {color ? <TableCell className="py-1.5 whitespace-normal">{point.series}</TableCell> : null}
-                <TableCell className="py-1.5 text-right font-mono tabular-nums">{point.yText}</TableCell>
-                <TableCell className="py-1.5 pr-0 text-faint">
+                <TableCell className="pl-0 whitespace-normal">{point.xText}</TableCell>
+                {color ? <TableCell className="whitespace-normal">{point.series}</TableCell> : null}
+                <TableCell className="text-right font-mono tabular-nums">{point.yText}</TableCell>
+                <TableCell className="pr-0 text-faint">
                   <NoteLink repo={repo} id={point.note.id} />
                 </TableCell>
               </TableRow>

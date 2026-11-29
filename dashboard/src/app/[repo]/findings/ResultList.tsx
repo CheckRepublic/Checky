@@ -188,8 +188,11 @@ function Card({ repo, finding, snapshot, showFiles, label, triage }: { repo: str
         )}
         {finding.judgment && claim ? (
           // On a phone the tag sits above the claim, so the claim gets the full width for its two lines.
+          // Beside it, both start at the top: the tag clips its content, so its baseline is its lower edge
+          // and a baseline row would push the text down. The claim takes the height of the tag as its line
+          // height instead, which puts its first line level with "Checky".
           <p
-            className={cn("mt-1.5 flex max-w-full min-w-0 flex-col items-start gap-1 self-start rounded-r-md px-2.5 py-1.5 text-sm sm:flex-row sm:items-baseline sm:gap-2", MODEL_FRAME.llm)}
+            className={cn("mt-1.5 flex max-w-full min-w-0 flex-col items-start gap-1 self-start rounded-r-md px-2.5 py-1.5 text-sm sm:flex-row sm:gap-2", MODEL_FRAME.llm)}
             title="Checky wrote this with a model, from measured facts. It is an interpretation, not a measurement"
           >
             <ModelTag
@@ -197,7 +200,7 @@ function Card({ repo, finding, snapshot, showFiles, label, triage }: { repo: str
               model={typeof finding.judgment.payload.model === "string" ? finding.judgment.payload.model : undefined}
               title="Checky wrote this with a model, from measured facts. It is an interpretation, not a measurement"
             />
-            <NoteLink repo={repo} id={finding.judgment.id} className="line-clamp-2 max-w-full min-w-0 break-words text-foreground no-underline hover:text-primary hover:underline" title="Open the judgment note with its trace">
+            <NoteLink repo={repo} id={finding.judgment.id} className="line-clamp-2 max-w-full min-w-0 leading-[22px] break-words text-foreground no-underline hover:text-primary hover:underline" title="Open the judgment note with its trace">
               {softBreaks(claim)}
             </NoteLink>
           </p>

@@ -12,6 +12,7 @@ import { PageGrid, PageStack } from "@/components/PageGrid";
 import { PageHeader } from "@/components/PageHeader";
 import { Panel } from "@/components/Panel";
 import { ReviewForm } from "@/components/ReviewForm";
+import { surface, surfacePad } from "@/components/surface";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { buttonVariants } from "@/components/ui/button";
 import { getManifest } from "@/lib/board";
@@ -72,7 +73,7 @@ export default async function DecisionPage(props: PageProps<"/[repo]/adrs/[id]">
       <PageGrid>
         <PageStack className="col-span-12 lg:col-span-8">
           <Panel title="Decision">
-            <p className="m-0 max-w-[80ch] text-[15px] leading-relaxed [overflow-wrap:anywhere]">{d.decision || "The record states no decision."}</p>
+            <p className="m-0 max-w-[80ch] text-sm leading-relaxed [overflow-wrap:anywhere]">{d.decision || "The record states no decision."}</p>
             {broken.length > 0 ? (
               <div className="flex flex-col gap-1 text-[13px]">
                 <span className="text-xs font-medium text-muted-foreground">Violated at {head?.label ?? "head"} by</span>
@@ -127,7 +128,6 @@ export default async function DecisionPage(props: PageProps<"/[repo]/adrs/[id]">
             <Panel
               title="Your review"
               description={d.origin === "confirmed" ? "Confirmed. You can take it back." : "Did the team really decide this?"}
-              className={d.origin === "derived" ? "border-primary/40" : undefined}
             >
               {reviewer ? (
                 <>
@@ -143,7 +143,7 @@ export default async function DecisionPage(props: PageProps<"/[repo]/adrs/[id]">
             </Panel>
           ) : null}
 
-          <div className="flex flex-col gap-1.5 rounded-lg bg-card px-5 py-4 text-[13px] shadow-card text-muted-foreground">
+          <div className={cn("flex flex-col gap-1.5 text-[13px] text-muted-foreground", surface, surfacePad)}>
             {d.model ? (
               <span>
                 Written by <span className="font-mono text-foreground">{d.model}</span>
@@ -152,7 +152,7 @@ export default async function DecisionPage(props: PageProps<"/[repo]/adrs/[id]">
             {d.confidence !== null ? <span>Confidence {Math.round(d.confidence * 100)}%</span> : null}
             {d.path ? (
               fileUrl ? (
-                <a href={fileUrl} target="_blank" rel="noreferrer" className="font-mono text-xs [overflow-wrap:anywhere]">
+                <a href={fileUrl} target="_blank" rel="noreferrer" className="font-mono text-xs text-primary no-underline [overflow-wrap:anywhere] hover:underline">
                   {d.path}
                 </a>
               ) : (

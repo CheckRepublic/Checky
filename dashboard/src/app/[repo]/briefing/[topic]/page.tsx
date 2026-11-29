@@ -8,6 +8,7 @@ import { CheckyExplains } from "@/components/briefing/CheckyExplains";
 import { LookFirstFacts, TopicExhibit } from "@/components/briefing/TopicExhibit";
 import { topicHref } from "@/components/briefing/TopicRows";
 import { formatCount, forRole, standingFor, typeName, usualText } from "@/components/briefing/words";
+import { Chip } from "@/components/Chip";
 import { decisionHref } from "@/components/DecisionRow";
 import { noteHref, NoteLink } from "@/components/NoteLink";
 import { PageGrid, PageStack } from "@/components/PageGrid";
@@ -348,8 +349,8 @@ export default async function BriefingTopicPage(props: PageProps<"/[repo]/briefi
             <Panel title="Modules named" description={measured.modules.length > 14 ? `14 of ${measured.modules.length}` : undefined}>
               <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
                 {measured.modules.slice(0, 14).map((name) => (
-                  <li key={name} className="rounded-full bg-muted px-2.5 py-0.5 font-mono text-xs">
-                    {name}
+                  <li key={name}>
+                    <Chip mono>{name}</Chip>
                   </li>
                 ))}
               </ul>

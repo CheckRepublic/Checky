@@ -2,6 +2,7 @@
 
 import { useEffectEvent, useLayoutEffect, useState, type ReactNode } from "react";
 
+import { surface } from "@/components/surface";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 
 export interface ChangeGroup {
@@ -43,10 +44,10 @@ export function ChangeGroups({ groups, defaultOpen }: { groups: readonly ChangeG
   }, []);
 
   return (
-    <Accordion type="multiple" value={open} onValueChange={setOpen} className="rounded-lg bg-card shadow-card">
+    <Accordion type="multiple" value={open} onValueChange={setOpen} className={surface}>
       {groups.map((group) => (
         <AccordionItem key={group.id} value={group.id} id={group.id} className="scroll-mt-24 border-border [&>[data-slot=accordion-content][data-state=closed]]:hidden">
-          <AccordionTrigger className="items-center gap-4 rounded-none px-5 py-3.5 text-[15px] font-semibold hover:text-foreground hover:no-underline **:data-[slot=accordion-trigger-icon]:ml-0">
+          <AccordionTrigger className="items-center gap-4 rounded-none px-5 py-3.5 text-base font-semibold hover:text-foreground hover:no-underline **:data-[slot=accordion-trigger-icon]:ml-0">
             <span className="min-w-0 flex-1">{group.title}</span>
             {group.summary ? <span className="flex shrink-0 items-center gap-3 text-[13px] font-normal">{group.summary}</span> : null}
           </AccordionTrigger>

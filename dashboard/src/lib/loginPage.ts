@@ -42,9 +42,11 @@ const SAYS: Record<Mood, string> = {
 
 // Copied from src/app/globals.css. DARK has no --cta: the yellow is the same in both themes.
 const LIGHT = `--brand:#022d94;--card:#fff;--fg:#181818;--muted:#666;--border:#dcdcdc;--hover:#fafafa;
---ring:#0563c1;--bad:#c82d2d;--bad-bg:#fcdede;--cta:#ffbb1c;--on-cta:#181818`;
+--ring:#0563c1;--primary:#0563c1;--on-primary:#fff;--primary-hover:#064e9c;--bad:#c82d2d;--bad-bg:#fcdede;
+--cta:#ffbb1c;--on-cta:#181818;--overlay:0 0 0 1px var(--border),0 0 8px rgb(0 0 0 / .16)`;
 const DARK = `--brand:#0b2470;--card:#161e2e;--fg:#e8eaef;--muted:#a3adbf;--border:#2b3650;--hover:#1d2739;
---ring:#5aa2ff;--bad:#ff7b7b;--bad-bg:#3d1717`;
+--ring:#5aa2ff;--primary:#5aa2ff;--on-primary:#071630;--primary-hover:#7db6ff;--bad:#ff7b7b;--bad-bg:#3d1717;
+--overlay:0 0 0 1px var(--border),0 0 8px rgb(0 0 0 / .5)`;
 
 // The dashboard keeps the theme choice in localStorage under "theme" (next-themes). The page is on the
 // same origin, so it reads that choice before the first paint. Without the script it follows the system.
@@ -61,7 +63,7 @@ html{-webkit-text-size-adjust:100%}
 body{margin:0;min-height:100vh;min-height:100dvh;background:var(--brand);color:#fff;font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:hidden}
 ::selection{background:var(--cta);color:var(--on-cta)}
 .form{display:grid;gap:12px;width:100%;max-width:640px}
-.bar{display:flex;flex-direction:column;overflow:hidden;border:3px solid var(--cta);border-radius:24px;background:var(--card);color:var(--fg);box-shadow:0 10px 15px -3px rgba(0,0,0,.12),0 4px 6px -4px rgba(0,0,0,.12)}
+.bar{display:flex;flex-direction:column;overflow:hidden;border:3px solid var(--cta);border-radius:10px;background:var(--card);color:var(--fg)}
 .field{position:relative;display:flex;align-items:center;gap:12px;height:68px;padding:0 4px 0 16px;cursor:text;transition:background-color .15s}
 .field:hover,.field:focus-within{background:var(--hover)}
 .field:focus-within{box-shadow:inset 0 0 0 2px var(--ring)}
@@ -69,36 +71,34 @@ body{margin:0;min-height:100vh;min-height:100dvh;background:var(--brand);color:#
 .field input{flex:1;width:100%;min-width:0;height:44px;padding:0;border:0;background:none;color:var(--fg);font:inherit;font-size:16px;line-height:normal;caret-color:var(--fg);outline:none}
 .field input::placeholder{color:var(--muted);opacity:1;line-height:normal}
 .sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.peek{flex:none;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:999px;background:none;color:var(--muted);cursor:pointer}
+.peek{flex:none;width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:999px;background:none;color:var(--muted);cursor:pointer}
 .peek:hover{color:var(--fg);background:var(--card)}
 .peek:focus-visible,.go:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
 .peek svg{width:20px;height:20px}.peek .off{display:none}.peek[aria-pressed=true] .on{display:none}.peek[aria-pressed=true] .off{display:block}
-.go{margin:4px 12px 12px;height:50px;padding:0 28px;border:0;border-radius:999px;background:var(--cta);color:var(--on-cta);font:inherit;font-size:18px;cursor:pointer;transition:transform .15s cubic-bezier(.2,.8,.2,1),filter .15s}
-.go:hover{filter:brightness(.95)}.go:active{transform:translateY(1px) scale(.99)}
+.go{margin:4px 12px 12px;height:40px;padding:0 20px;border:0;border-radius:999px;background:var(--primary);color:var(--on-primary);font:inherit;font-size:14px;font-weight:500;cursor:pointer;transition:background-color .15s}
+.go:hover{background:var(--primary-hover)}
 .go[aria-busy=true]{cursor:progress;filter:saturate(.6)}
-.error{justify-self:start;margin:0;padding:6px 14px;border-radius:999px;background:var(--bad-bg);color:var(--bad);font-size:14px;font-weight:600}
+.error{justify-self:start;margin:0;padding:6px 14px;border-radius:10px;background:var(--bad-bg);color:var(--bad);font-size:14px;font-weight:600}
 @media (min-width:768px){
 .bar{flex-direction:row;align-items:center;gap:6px;height:66px;padding:4px;border-radius:999px}
 .field{flex:1;gap:14px;height:100%;padding:0 8px 0 24px;border-radius:999px}
-.field input{font-size:17px}
-.go{margin:0;min-width:180px}}
+.go{margin:0 9px 0 0;min-width:180px}}
 .walker{position:absolute;left:0;bottom:100%;width:var(--ck);height:var(--ck);margin-bottom:calc(var(--ck) * -.06);pointer-events:none;will-change:transform;z-index:2}
 .walker img{display:block;width:100%;height:100%;transition:transform .2s}
 .walker.left img{transform:scaleX(-1)}
-.bubble{position:absolute;letter-spacing:0;line-height:1.4;left:calc(100% - var(--ck) * .1);bottom:calc(var(--ck) * .62);white-space:nowrap;padding:6px 12px;border:1px solid var(--border);border-radius:14px 14px 14px 4px;background:var(--card);color:var(--fg);font-size:13px;font-weight:600;box-shadow:0 6px 18px -8px rgba(2,6,23,.45);transition:opacity .2s}
-.walker.bl .bubble{left:auto;right:calc(100% - var(--ck) * .1);border-radius:14px 14px 4px 14px}
+.bubble{position:absolute;letter-spacing:0;line-height:1.4;left:calc(100% - var(--ck) * .1);bottom:calc(var(--ck) * .62);white-space:nowrap;padding:6px 12px;border-radius:10px 10px 10px 4px;background:var(--card);color:var(--fg);font-size:13px;font-weight:600;box-shadow:var(--overlay);transition:opacity .2s}
+.walker.bl .bubble{left:auto;right:calc(100% - var(--ck) * .1);border-radius:10px 10px 4px 10px}
 .bubble:empty{opacity:0}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}`;
 
 // The name as big as the screen allows, Checky walking on top of its letters, on the brand blue of the home hero.
 const PAGE_CSS = `
-.page{--ck:clamp(72px,11vw,140px);min-height:100vh;min-height:100dvh;display:grid;grid-template-columns:minmax(0,1fr);align-content:center;justify-items:center;gap:40px;padding:120px 16px 64px;position:relative;isolation:isolate;overflow:hidden}
-.page::before{content:"";position:absolute;inset:0;z-index:-1;background-image:radial-gradient(rgba(255,255,255,.16) 1.2px,transparent 1.2px);background-size:28px 28px;-webkit-mask:radial-gradient(70% 60% at 50% 45%,#000,transparent);mask:radial-gradient(70% 60% at 50% 45%,#000,transparent)}
-.page::after{content:"";position:absolute;left:50%;top:38%;width:min(900px,120vw);aspect-ratio:2;transform:translate(-50%,-50%);z-index:-1;background:radial-gradient(closest-side,rgba(255,255,255,.1),transparent);filter:blur(10px)}
+.page{--ck:clamp(72px,11vw,140px);min-height:100vh;min-height:100dvh;display:grid;grid-template-columns:minmax(0,1fr);align-content:center;justify-items:center;gap:40px;padding:120px 16px 64px;position:relative;overflow:hidden}
 .word{position:relative;width:min(760px,100%);margin:0;color:#fff;text-align:center}
 .word .logo{display:block;width:100%;height:auto}
 .word .track{position:absolute;left:0;right:0;top:0;height:0}
-.sub{margin:-12px 0 0;color:rgba(255,255,255,.9);font-size:18px;text-align:center;text-wrap:balance}`;
+.sub{margin:-12px 0 0;color:rgba(255,255,255,.9);font-size:16px;text-align:center;text-wrap:balance}
+@media (min-width:640px){.sub{font-size:18px}}`;
 
 function pageBody(form: string): string {
   const wordmark = LOGO ? `<img class="logo" src="${LOGO}" width="1903" height="457" alt="Checky">` : "Checky";

@@ -40,7 +40,7 @@ const TINT = ["", "bg-chart-1/10", "bg-chart-1/25", "bg-chart-1/45", "bg-chart-1
 const NUMBERED = 5;
 
 /** A cell is a square. It is larger where the page has the room. */
-const CELL = "size-[34px] min-w-[34px] rounded-[3px] p-0 xl:size-[42px] xl:min-w-[42px]";
+const CELL = "size-[34px] min-w-[34px] rounded-sm p-0 xl:size-[42px] xl:min-w-[42px]";
 const FRAME_NEW = "outline-2 outline-dashed outline-warning-strong";
 const FRAME_UNSTABLE = "outline-2 outline-solid outline-destructive";
 
@@ -122,7 +122,7 @@ export function UsesMatrixGrid({ names, cells, chosen }: UsesMatrixGridProps) {
                         <AppLink
                           href={cell.href}
                           aria-label={`${cell.text} ${cell.linkLabel}`}
-                          className="flex size-full items-center justify-center rounded-[3px] text-inherit no-underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                          className="flex size-full items-center justify-center rounded-sm text-inherit no-underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                           onFocus={() => setActive({ row, column })}
                           onKeyDown={() => {
                             follow.current = true;

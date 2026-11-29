@@ -31,7 +31,7 @@ const TICK = "fill-muted-foreground text-[11px] tabular-nums";
 const PLOT_LABEL = "fill-muted-foreground text-[11px]";
 const PLOT_WIDTH = SIZE.width - MARGIN.left - MARGIN.right;
 
-const FIGURE = "row-span-3 grid min-w-0 grid-rows-subgrid gap-y-0.5 border-l-2 border-chart-1/30 pl-3.5";
+const FIGURE = "row-span-3 grid min-w-0 grid-rows-subgrid gap-y-0.5 border-l-2 border-border pl-3.5";
 const FIGURE_VALUE = cn("m-0 whitespace-nowrap", statValue);
 
 const shareText = (figure: AiFigure) => (figure.share !== null && figure.of !== null ? `${percent(figure.share)} of ${formatInt(figure.of)} merged changes` : "no merged change counted");
@@ -264,13 +264,13 @@ export async function AiMonthsPanel({ repo }: { repo: string }) {
         <figcaption className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground [&>span]:inline-flex [&>span]:items-center [&>span]:gap-2">
           {tools.map((tool, index) => (
             <span key={tool}>
-              <i className={cn("block size-2.5 rounded-[2px]", LAYER_SWATCH[index])} />
+              <i className={cn("block size-2.5 rounded-sm", LAYER_SWATCH[index])} />
               {tool}
             </span>
           ))}
           {restTools > 0 || rows.some((row) => row.rest > 0) ? (
             <span>
-              <i className="block size-2.5 rounded-[2px] bg-chart-5/60" />
+              <i className="block size-2.5 rounded-sm bg-chart-5/60" />
               {restTools > 0 ? `${formatInt(restTools)} other ${restTools === 1 ? "tool" : "tools"}` : "no tool named"}
             </span>
           ) : null}
@@ -280,7 +280,7 @@ export async function AiMonthsPanel({ repo }: { repo: string }) {
           </span>
           {partialRow ? (
             <span>
-              <i className="block size-2.5 rounded-[2px] border border-dashed border-chart-1 bg-chart-1/15" />
+              <i className="block size-2.5 rounded-sm border border-dashed border-chart-1 bg-chart-1/15" />
               {monthLabel(partialRow.month)} is not over
             </span>
           ) : null}
