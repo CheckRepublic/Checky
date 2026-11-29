@@ -579,9 +579,9 @@ COMPONENTS: dict[str, Component] = {
          "title": Prop("text", required=False)},
     ),
     "Cards": Component(
-        "A row of tiles, one per note of the query or, with rows, one per entry of that list: label (a name), "
+        "A row of tiles, one per note of the query or, with rows, one per entry of that list: label (a short name of a few words, never a summary), "
         "value? (the number or the word that stands large) and text? (one sentence below). For a handful of "
-        "things, at most eight. title: a short heading in plain words.",
+        "things, from two to eight; one number alone belongs in the Text. title: a short heading in plain words.",
         {"query": Prop("query"), "label": Prop("field"), "value": Prop("field", required=False),
          "text": Prop("field", required=False), "rows": Prop("rows", required=False),
          "title": Prop("text", required=False)},
