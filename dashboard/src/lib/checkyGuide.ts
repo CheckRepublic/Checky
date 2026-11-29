@@ -63,7 +63,7 @@ export const PAGE_LINES: Record<CheckyView, string> = {
   module: "One module: its neighbours, its files and its findings.",
   adrs: "The decisions, and where the code breaks them.",
   ask: "Your questions and my answers. Every answer is built from notes on the board.",
-  bonus: "Before and after March 2025: AI markers, and how pull requests were reviewed.",
+  bonus: "Before and after March 2025: better or worse, drift, hotspots and AI markers.",
   team: "How the team reviews and talks, quarter by quarter. Signals, not a score.",
   runs: "Every run: which model it asked and what it cost.",
   note: "One note, and every note it was derived from.",
@@ -164,7 +164,8 @@ export function tourLine(nav: TourNav, facts: TourFacts): string {
     case "bonus": {
       const month = facts.month ? ` ${facts.month}` : " the cutoff";
       const after = facts.after !== null && facts.after !== undefined ? `, ${INT.format(facts.after)} after` : "";
-      return `${counted(count, "change", "changes")} before${month}${after}. Same code, two periods.`;
+      // The stop is the verdict box at the top of the page, so the line ends on its question.
+      return `${counted(count, "change", "changes")} before${month}${after}. First: better or worse since then?`;
     }
     case "insights":
       return PAGE_LINES.insights;

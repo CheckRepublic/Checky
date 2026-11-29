@@ -35,11 +35,14 @@ interface PanelProps extends Omit<ComponentProps<"div">, "title"> {
   flush?: boolean;
   /** Classes of the content wrapper. */
   bodyClassName?: string;
+  /** Heading level of the title. 3 on a page that groups its panels under section heads of its own. */
+  level?: 2 | 3;
 }
 
 /** The basic surface of every page: a titled card inside the page grid. */
-export function Panel({ title, description, tag, info, actions, span = 12, flush = false, className, bodyClassName, children, ...rest }: PanelProps) {
+export function Panel({ title, description, tag, info, actions, span = 12, flush = false, className, bodyClassName, level = 2, children, ...rest }: PanelProps) {
   const caption = description ?? tag;
+  const Heading = level === 3 ? "h3" : "h2";
   return (
     // Checky knows every panel as a box by its title (lib/checkyBoxes.ts). A page can name one with data-checky-target.
     <Card
@@ -51,7 +54,7 @@ export function Panel({ title, description, tag, info, actions, span = 12, flush
       <header className="flex flex-wrap items-start gap-x-4 gap-y-2 px-5 pt-4 pb-3">
         <div className="flex min-w-48 flex-1 flex-col gap-0.5">
           <div className="flex items-center gap-1">
-            <h2 className="text-base leading-snug font-semibold text-foreground">{title}</h2>
+            <Heading className="text-base leading-snug font-semibold text-foreground">{title}</Heading>
             {info ? <InfoTip label={typeof title === "string" ? `About ${title}` : undefined}>{info}</InfoTip> : null}
           </div>
           {caption ? <div className="truncate text-sm text-muted-foreground">{caption}</div> : null}
