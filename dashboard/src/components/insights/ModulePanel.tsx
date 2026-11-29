@@ -106,7 +106,7 @@ export function ModulePanel({ repo, facts, role, module, byModule, since }: Modu
       data-checky-title={module.module}
       data-checky-data={data}
       title={<span className="font-mono [overflow-wrap:anywhere]">{module.module}</span>}
-      description={`${formatInt(module.loc)} lines of code · ${plural(module.changes, "merged change")} ${when}`}
+      description={`${formatInt(module.loc)} lines of code · ${plural(module.changes, "merged change")}`}
       className="scroll-mt-4"
       actions={
         <Button asChild variant="outline" size="sm">
