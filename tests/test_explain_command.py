@@ -103,7 +103,7 @@ def test_clean_line_says_it_in_the_house_style():
 def test_the_role_goes_in_by_its_question_not_its_name():
     text = user_message("Artemis", "Bug reports", "4 issues", "briefing", {"persona_id": "cto", "title": "CTO",
                                                                          "implicit_question": "Did we break anything?"})
-    assert "The reader wants to know: Did we break anything?" in text and "CTO" not in text
+    assert "The reader cares about: Did we break anything?" in text and "CTO" not in text
 
 
 def test_both_model_files_name_haiku_at_low_effort():

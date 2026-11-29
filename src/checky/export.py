@@ -385,11 +385,16 @@ def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: d
     runs = board.runs()
     current = board.current_run_ids()
     rounds = board.get_meta("rounds") or []
+    # A round of a question names its runs: it takes no lock and overlaps the other rounds (docs/adr/0290). Those
+    # hold the board lock, so they never overlap each other, and the window of time places their runs.
+    named = {run_id: r["id"] for r in rounds for run_id in r.get("runs") or ()}
 
     def round_of(run: dict[str, Any]) -> str | None:
         """The round a run started in. Runs from before rounds were recorded have none."""
-        return next((r["id"] for r in reversed(rounds) if r["started_at"] <= run["started_at"] <= r["finished_at"]),
-                    None)
+        if run["id"] in named:
+            return named[run["id"]]
+        return next((r["id"] for r in reversed(rounds)
+                     if "runs" not in r and r["started_at"] <= run["started_at"] <= r["finished_at"]), None)
 
     by_thinker: dict[str, dict[str, Any]] = {}
     by_model: dict[str, dict[str, Any]] = {}
@@ -469,7 +474,7 @@ def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: d
             for r in runs
         ],
         # the rounds that ran something: who started each one and when. Its runs name it in "round".
-        "rounds": rounds,
+        "rounds": [{key: value for key, value in r.items() if key != "runs"} for r in rounds],
         **catalogue(check_catalog(discover(), strict=False)),
         # the limits of the paid models and what is spent, as of this export. One log for every board of the machine.
         "budget": budget_state(),
