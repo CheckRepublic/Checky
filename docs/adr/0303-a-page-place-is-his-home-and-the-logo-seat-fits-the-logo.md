@@ -30,3 +30,8 @@ was too small: 48 px with the body well under the height of the letters, and not
 
 - At 1440 px: logo 44 px, Checky 69 px square, body about 53 px. At 390 px: 38 px square.
 - The briefing hero looks as designed again; the other pages keep the seat.
+
+## Refined (2026-11-29)
+
+A drop on the box that holds his place of the page (the blue hero of the briefing) puts him home, with his short
+"put down" line and no explanation of the box: the user puts him back (product owner).
