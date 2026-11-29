@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 
 import { FindingList } from "./FindingList";
 import { formatMeasure } from "./Measures";
+import { ModuleOverTime } from "./ModuleOverTime";
 
 interface GraphFocusProps {
   repo: string;
@@ -306,6 +307,8 @@ export async function GraphFocus({ repo, module, snapshot, frame }: GraphFocusPr
             </p>
           ) : null}
         </Panel>
+
+        <ModuleOverTime repo={repo} module={module} />
 
         <Panel title="Findings" description={`${own.length} at ${label ?? "this snapshot"}`} span={7} flush>
           {own.length === 0 ? (

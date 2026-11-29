@@ -29,6 +29,8 @@ interface OverTimeProps {
   gridClassName?: string;
   /** Puts the legend into the chart grid as one more cell, with these classes, instead of a line under it. */
   legendCellClassName?: string;
+  /** Also print the first value in each caption, next to the change: "+12% from 1,234 at 2024-10". */
+  showFirst?: boolean;
 }
 
 // Close to the width a chart gets on a wide screen, so the 11px labels render at about that size.
@@ -75,9 +77,10 @@ interface ChartProps {
   cutoff: number | null;
   zero: boolean;
   baseline?: string;
+  showFirst: boolean;
 }
 
-function Chart({ series, domain, changepoints, pair, cutoff, zero, baseline }: ChartProps) {
+function Chart({ series, domain, changepoints, pair, cutoff, zero, baseline, showFirst }: ChartProps) {
   const values = series.points.map((point) => point.value);
   const low = Math.min(...values);
   const high = Math.max(...values);
@@ -117,10 +120,10 @@ function Chart({ series, domain, changepoints, pair, cutoff, zero, baseline }: C
         <span className="basis-full text-[13px] text-muted-foreground">{series.title}</span>
         <span className="text-lg font-semibold text-foreground tabular-nums">{formatNumber(last.value)}</span>
         <span className="text-xs text-muted-foreground" title={`${formatNumber(since.value)} at ${since.label}, ${formatNumber(last.value)} at ${last.label}`}>
-          {relative(since.value, last.value)} since {since.label}
+          {showFirst ? `${relative(since.value, last.value)} from ${formatNumber(since.value)} at ${since.label}` : `${relative(since.value, last.value)} since ${since.label}`}
         </span>
       </figcaption>
-      <svg className="block h-auto w-full overflow-visible" viewBox={`0 0 ${SIZE.width} ${SIZE.height}`} role="img" aria-label={`${series.title} at ${series.points.length} snapshots from ${formatDate(first.date)} to ${formatDate(last.date)}`}>
+      <svg className="block h-auto w-full overflow-visible" viewBox={`0 0 ${SIZE.width} ${SIZE.height}`} role="img" aria-label={`${series.title} at ${series.points.length} snapshots: ${formatNumber(first.value)} on ${formatDate(first.date)}, ${formatNumber(last.value)} on ${formatDate(last.date)}`}>
         {changepoints.map((point) => {
           const from = x(domain, Date.parse(point.windowFrom));
           const to = x(domain, Date.parse(point.windowTo));
@@ -196,7 +199,7 @@ function Chart({ series, domain, changepoints, pair, cutoff, zero, baseline }: C
  * The repo metrics at every snapshot, light quarterly ones included: one small chart per metric
  * on a shared time axis. Changepoints are drawn as bands, the snapshots of the pair and a cutoff as dashed lines.
  */
-export function OverTime({ repo, series, changepoints, pair, cutoff, zero = false, baseline, gridClassName, legendCellClassName }: OverTimeProps) {
+export function OverTime({ repo, series, changepoints, pair, cutoff, zero = false, baseline, gridClassName, legendCellClassName, showFirst = false }: OverTimeProps) {
   const times = series.flatMap((entry) => entry.points.map((point) => Date.parse(point.date))).filter((time) => !Number.isNaN(time));
   if (times.length === 0) return <p className="text-[13px] text-muted-foreground">The export holds no repo metric per snapshot, so there is no history to draw.</p>;
   const cutoffTime = cutoff !== undefined && !Number.isNaN(Date.parse(cutoff)) ? Date.parse(cutoff) : null;
@@ -226,10 +229,12 @@ export function OverTime({ repo, series, changepoints, pair, cutoff, zero = fals
         <i className="mx-0.5 block size-1.5 rounded-full bg-chart-1" />
         quarterly, metrics only
       </span>
-      <span>
-        <i className="block size-3 rounded-sm bg-warning-strong/20" />
-        changepoint
-      </span>
+      {changepoints.length > 0 ? (
+        <span>
+          <i className="block size-3 rounded-sm bg-warning-strong/20" />
+          changepoint
+        </span>
+      ) : null}
       {pair ? (
         <span>
           <i className="mx-1 block h-3 w-0 border-l border-dashed border-faint" />
@@ -254,7 +259,7 @@ export function OverTime({ repo, series, changepoints, pair, cutoff, zero = fals
     <div className="flex min-w-0 flex-col gap-4">
       <div className={cn("grid grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] gap-x-6 gap-y-5", gridClassName)}>
         {series.map((entry) => (
-          <Chart key={entry.metric} series={entry} domain={domain} changepoints={changepoints} pair={pair} cutoff={cutoffTime} zero={zero} baseline={baseline} />
+          <Chart key={entry.metric} series={entry} domain={domain} changepoints={changepoints} pair={pair} cutoff={cutoffTime} zero={zero} baseline={baseline} showFirst={showFirst} />
         ))}
         {legendCellClassName ? legend : null}
       </div>
