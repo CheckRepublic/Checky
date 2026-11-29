@@ -5,6 +5,7 @@ import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { askEnvironment, checkyRoot } from "./ask";
+import { parseLiveStatus, SILENT_AFTER_MS } from "./liveStatus";
 import { resultsDir, safe } from "./board";
 import { reviewCommand } from "./review";
 
@@ -26,6 +27,23 @@ function runningNow(): Set<string> {
 /** A round that this server started for the repository has not ended yet. */
 export function roundRunning(repo: string): boolean {
   return runningNow().has(repo);
+}
+
+/**
+ * The command of another process that works on the board right now, as its status file says: the watcher, or a
+ * rebuild started on the server. null when none runs, or when the last one wrote nothing for SILENT_AFTER_MS and
+ * so was stopped. A second command would wait for the lock of the board and write its own status over it, and a
+ * second rebuild would set aside the board the first one just built (docs/adr/0336).
+ */
+export function runningElsewhere(repo: string, now: number = Date.now()): string | null {
+  if (!safe(repo)) return null;
+  try {
+    const status = parseLiveStatus(JSON.parse(readFileSync(path.join(resultsDir(), `${repo}.status.json`), "utf8")));
+    if (status?.state !== "running" || !(now - Date.parse(status.updated_at) < SILENT_AFTER_MS)) return null;
+    return status.source || "a command";
+  } catch {
+    return null; // no status file: nothing ran yet
+  }
 }
 
 /** The id of a backup, as `checky restore` takes it. Checked before it becomes an argument of a command. */
