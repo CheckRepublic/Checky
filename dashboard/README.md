@@ -7,7 +7,7 @@ pnpm install
 pnpm dev:sample        # sample data from ./sample-results, http://localhost:3000
 pnpm dev               # real export from ../results
 pnpm build && pnpm start
-pnpm lint && pnpm typecheck
+pnpm lint && pnpm typecheck && pnpm test
 ```
 
 - `CHECKY_RESULTS_DIR` sets the folder with `index.json` (default `../results`).
@@ -95,4 +95,4 @@ CHECKY_RESULTS_DIR=/path/to/results CHECKY_BOARDS=/path/to/boards CHECKY_REPOS=/
 
 ## Ask regression tests
 
-After `pnpm build`, run `pnpm exec node --experimental-strip-types --test scripts/test-ask.mjs`. The tests start a local server on a temporary copy of the sample export.
+After `pnpm build`, run `pnpm test:ask-regression` (`scripts/test-ask.mjs`; `pnpm test:ask` is the unit suite `scripts/ask.test.mjs`). The tests start a local server on a temporary copy of the sample export.

@@ -15,6 +15,7 @@ const dashboard = fileURLToPath(new URL("..", import.meta.url));
 const answer = "n_regression_answer";
 let directory, server, origin, old, current, oldSpan, historicalMetricId;
 let graphHistory;
+let violatedDecisionId;
 
 async function waitFor(check, timeout = 10_000) {
   const deadline = performance.now() + timeout;
@@ -58,6 +59,7 @@ before(async () => {
 
   const adrs = await readNotes("adr");
   const [decision] = adrs.notes;
+  violatedDecisionId = decision.id;
   decision.subject.push({ type: "module", ref: "course" });
   const outside = { ...decision, id: "n_other_decision", subject: [{ type: "module", ref: "other" }],
     payload: { ...decision.payload, adr_id: "test-other", title: "Decision from another module" } };
@@ -241,7 +243,9 @@ test("a constrained timeline shows only matching named decisions and omits viola
     const empty = await page("sample", "ask?answer=" + id);
     assert.doesNotMatch(empty, /Exam reads lecture data through course|Violated by/);
   }
-  assert.match(await page("sample", "adrs"), /Violated by/);
+  const decisionPage = await page("sample", "adrs/" + violatedDecisionId);
+  assert.match(decisionPage, /Violated at \S+ by/);
+  assert.match(decisionPage, /Test head violation/);
 });
 
 
