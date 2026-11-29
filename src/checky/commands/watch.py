@@ -15,6 +15,7 @@ from pathlib import Path
 
 import typer
 
+from checky.board.doctor import check_board
 from checky.board.lock import board_lock
 from checky.board.store import Board
 from checky.commands.fetch import WHAT, Transport, make_transport, run_fetch
@@ -100,6 +101,8 @@ def cycle(cfg: RepoConfig, board_file: Path, gateway: ModelGateway, *, results: 
         manifest = (results or results_dir()) / cfg.name / "manifest.json"
         if not runner.changed and not exported_with_other_code(manifest):
             return False
+        for line in check_board(store) if runner.changed else []:
+            say(f"board check: {line}")
         failed = sum(r["status"] == "failed" for r in report)
         say(f"{len(report)} runs, {failed} failed, cost {sum(r['cost_usd'] for r in report):.4f} USD, "
             f"exported to {export_board(cfg, store, runner.frames, results)}")

@@ -28,6 +28,8 @@ from checky.reviews import FOLLOWED, affected, read_lines
 from checky.runner.manifest import FRAME_TYPES, THINKER_TYPES, RunContext, Thinker
 from checky.runner.status import StatusFile
 
+MAX_ROUNDS = 10  # a new note can give a thinker of an earlier place new input, so the order runs again
+
 
 class CatalogError(ValueError):
     pass
@@ -245,6 +247,7 @@ class Runner:
         self.settings: dict[str, Any] = {"ranking": load_ranking(repo), **(settings or {})}
         self.report: list[dict[str, Any]] = []
         self.changed = False  # a shown run was executed, selected again or retired: the export is out of date
+        self.settled = True  # False: the rounds ran out while thinkers still had new input
 
     def run(self) -> list[dict[str, Any]]:
         """Run until no thinker has a new input set. Returns one report line per executed run."""
@@ -283,13 +286,19 @@ class Runner:
                 self.board.set_meta("thinkers", [*recorded, *missing])
         steps = [(thinker, frame) for thinker in self.active for frame in self.frames
                  if frame.type == thinker.frame and (frame.key_frame or thinker.detail == "all")]
-        for round_ in range(10):
-            executed = 0
+        for round_ in range(MAX_ROUNDS):
+            executed, before = 0, len(self.report)
             for step, (thinker, frame) in enumerate(steps, 1):
                 self._where = {"round": round_ + 1, "step": step, "steps": len(steps)}
                 executed += self._maybe_run(thinker, frame, attempted)
             if executed == 0:
                 break
+        else:
+            # the last round still ran something: later thinkers may not have seen that output yet
+            self.settled = False
+            last = sorted({line["thinker"] for line in self.report[before:]})
+            self.log(f"not settled after {MAX_ROUNDS} rounds, the last one still ran: {', '.join(last) or 'reused runs'}."
+                     " Run again.")
         self._follow_reviews()
         self.git.close()
         return self.report
