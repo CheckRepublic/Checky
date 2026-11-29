@@ -27,7 +27,7 @@ THINKERS = (
     "module.facts",
     "news.facts", "parse.treesitter", "rank.score", "relate.adr", "resolve.imports", "review.depth",
     "signal.ai_marker", "team.harmony", "test.map", "tone.comment", "topic.cluster", "triage.change",
-    "triage.finding", "verdict.balance",
+    "triage.finding", "verdict.balance", "work.facts",
 )
 # every kind a thinker of the catalogue produces
 KINDS = (
@@ -41,7 +41,7 @@ KINDS = (
     "history.ownership", "insights.facts", "judgment", "metric.value",
     "module.facts",
     "module.map", "news.facts", "persona", "question",
-    "repo.snapshot", "rule", "rule.check", "scan.finding", "team.harmony", "topic", "verdict.balance",
+    "repo.snapshot", "rule", "rule.check", "scan.finding", "team.harmony", "topic", "verdict.balance", "work.facts",
 )
 RELATIONS_BETWEEN_DECISIONS = ("supersedes", "patches", "relates_to")
 
@@ -69,7 +69,7 @@ def full(shop, tmp_path_factory):
 def test_the_catalogue_is_complete_and_has_no_cycle():
     found = discover()
     order = check_catalog(found, strict=True)  # strict: every kind a thinker needs has a writer
-    assert tuple(sorted(t.id for t in order)) == THINKERS and len(THINKERS) == 48
+    assert tuple(sorted(t.id for t in order)) == THINKERS and len(THINKERS) == 49
     assert tuple(sorted({kind for t in found for kind in t.produces})) == KINDS
     # question is the one kind a command writes too (checky ask). Every registered kind has a writer
     assert set(KINDS) == set(kinds.all_kinds())
