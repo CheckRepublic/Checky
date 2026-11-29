@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 
 import { AppLink } from "@/components/AppLink";
 import { LookFirstFacts, TopicExhibit } from "@/components/briefing/TopicExhibit";
-import { forRole } from "@/components/briefing/words";
+import { forRole, typeName } from "@/components/briefing/words";
 import { NoteLink } from "@/components/NoteLink";
 import { PageGrid } from "@/components/PageGrid";
 import { PageHeader } from "@/components/PageHeader";
@@ -64,7 +64,8 @@ function Item({ repo, entry, known }: { repo: string; entry: FactEntry; known: {
 
 /**
  * One topic of the briefing, one level deeper (docs/adr/0325): the sentence and why it matters, the chart, every
- * measured item with the click that leads further, and how Checky knows.
+ * measured item with the click that leads further, and the pages that show more. The panels are named by what
+ * they hold, not by a question, and nothing says who wrote a sentence.
  */
 export default async function BriefingTopicPage(props: PageProps<"/[repo]/briefing/[topic]">) {
   const [{ repo, topic: key }, searchParams] = await Promise.all([props.params, props.searchParams]);
@@ -91,10 +92,10 @@ export default async function BriefingTopicPage(props: PageProps<"/[repo]/briefi
         <PageHeader breadcrumb={back} title={`${look.number} · ${look.title}`} description={look.why} />
         <PageGrid>
           <div className="col-span-12 flex min-w-0 flex-col gap-4 lg:col-span-8 lg:gap-5">
-            <Panel title="What this one change reaches">
+            <Panel title="Reach of the change">
               <LookFirstFacts look={look} />
             </Panel>
-            <Panel title="What is behind it" description={`${signs.length} warning sign${signs.length === 1 ? "" : "s"} name this change`}>
+            <Panel title="Warning signs" description={`${signs.length} warning sign${signs.length === 1 ? "" : "s"} name this change`}>
               <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
                 {signs.map(({ candidate, entry }) => (
                   <li key={candidate.type} className="py-2.5 first:pt-0 last:pb-0">
@@ -105,16 +106,13 @@ export default async function BriefingTopicPage(props: PageProps<"/[repo]/briefi
               </ul>
             </Panel>
           </div>
-          <Panel title="How I know" span={4}>
-            <div className="flex flex-col items-start gap-2.5 text-[13px]">
-              <p>A program found this change: it is the one that collects the most warning signs of the period. No model wrote this.</p>
-              {look.url ? (
-                <a href={look.url} target="_blank" rel="noreferrer" className={RESULT_LINK}>
-                  Open the pull request on GitHub
-                </a>
-              ) : null}
-            </div>
-          </Panel>
+          {look.url ? (
+            <Panel title="Related pages" span={4}>
+              <a href={look.url} target="_blank" rel="noreferrer" className={RESULT_LINK}>
+                Open the pull request on GitHub
+              </a>
+            </Panel>
+          ) : null}
         </PageGrid>
       </div>
     );
@@ -133,11 +131,11 @@ export default async function BriefingTopicPage(props: PageProps<"/[repo]/briefi
       <PageHeader breadcrumb={back} title={topic.statement} description={topic.why || undefined} />
       <PageGrid>
         <div className="col-span-12 flex min-w-0 flex-col gap-4 lg:col-span-8 lg:gap-5">
-          <Panel title="What I measured">
+          <Panel title={typeName(topic.candidate.type)}>
             <TopicExhibit topic={topic} facts={facts} />
           </Panel>
           {topic.rows.length > 0 || items.length > 0 ? (
-            <Panel title="What is behind it" description={items.length > 0 ? `${items.length} measured item${items.length === 1 ? "" : "s"}${topic.candidate.more > 0 ? `, ${topic.candidate.more} more not listed` : ""}` : undefined}>
+            <Panel title="Measured items" description={items.length > 0 ? `${items.length} measured item${items.length === 1 ? "" : "s"}${topic.candidate.more > 0 ? `, ${topic.candidate.more} more not listed` : ""}` : undefined}>
               <div className="flex flex-col gap-4">
                 {topic.rows.length > 0 ? (
                   <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
@@ -169,13 +167,8 @@ export default async function BriefingTopicPage(props: PageProps<"/[repo]/briefi
             </Panel>
           ) : null}
         </div>
-        <Panel title="How I know" span={4}>
+        <Panel title="Related pages" span={4}>
           <div className="flex flex-col items-start gap-2.5 text-[13px]">
-            <p>
-              {topic.tile && !topic.tile.measured
-                ? "A model chose this topic and wrote its sentences from the measured facts. A program measured every number and the chart."
-                : "A program measured this and wrote the sentence. No model wrote it."}
-            </p>
             {more ? (
               <AppLink href={more.href} className={RESULT_LINK}>
                 {more.label}
