@@ -184,7 +184,7 @@ export async function listRepos(): Promise<RepoRef[]> {
 }
 
 /** Thinkers whose errors and refusals can quote a typed question. */
-const QUESTION_THINKERS = new Set(["answer.agent", "ask.cli"]);
+export const QUESTION_THINKERS = new Set(["answer.agent", "ask.cli"]);
 
 /**
  * The manifest of a repo. On the public dashboard only admins see the error and refusal texts of the runs
@@ -281,6 +281,7 @@ async function loadManifest(repo: string): Promise<Manifest | null> {
       .map((round) => ({ id: asString(round.id), source: asString(round.source), started_at: asString(round.started_at), finished_at: asString(round.finished_at) })),
     levels: parseCatalogue(data).levels,
     sources: parseCatalogue(data).sources,
+    demo: data.demo === true,
     backups: asArray(data.backups)
       .filter(isRecord)
       .map((item) => ({ id: asString(item.id), set_aside_at: asString(item.set_aside_at) })),

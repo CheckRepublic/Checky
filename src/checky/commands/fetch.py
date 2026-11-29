@@ -16,6 +16,7 @@ old file.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import shutil
@@ -482,9 +483,21 @@ def write_jsonl(path: Path, rows: list[dict]) -> None:
     os.replace(tmp, path)
 
 
+log = logging.getLogger("checky.fetch")
+
+
+def _logged(say: Callable[[str], None]) -> Callable[[str], None]:
+    """Every line the fetch says goes to the log too: a fetch of a long history takes minutes and can stop."""
+    def both(text: str) -> None:
+        log.info("fetch: %s", text)
+        say(text)
+    return both
+
+
 def run_fetch(cfg: RepoConfig, what: list[str], since: str, transport: Transport,
               say: Callable[[str], None] = print) -> int:
     """Fetch the named endpoints into the cache folder. Returns 0, or 1 when something failed or the rate limit hit."""
+    say = _logged(say)
     if not cfg.github:
         say(f"{cfg.name}: the configuration has no 'github' name, nothing to fetch")
         return 1

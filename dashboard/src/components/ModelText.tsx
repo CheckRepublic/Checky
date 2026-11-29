@@ -8,7 +8,7 @@ import { Chip } from "./Chip";
 export type ModelKind = "llm" | "decision_model";
 
 interface ModelTextProps {
-  /** Who wrote the text. Amber: LLM. Slate dashed: decision model. */
+  /** Who wrote the text. Amber: LLM. Teal dashed: decision model. */
   type?: ModelKind;
   /** Name of the model, shown next to the mark. */
   model?: string;

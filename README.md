@@ -71,6 +71,9 @@ a file `.env` in the repository root. It is not checked in and never printed.
 | `CHECKY_REPOS` | folder with the clones | `$CHECKY_DATA/repos` |
 | `CHECKY_BOARDS` | folder with one board file per repository | `$CHECKY_DATA/boards` |
 | `CHECKY_RESULTS_DIR` | export folder as an absolute path, also read by the dashboard | `./results` |
+| `CHECKY_LOG_FILE` | the log of every command: each round, each run with its full error, each refusal of the write gate, each fetch; rotated at 10 MB, five files kept | `<data dir>/logs/checky.log` |
+| `CHECKY_LOG_LEVEL` | the level of that log | `INFO` |
+| `CHECKY_THINKER_TIMEOUT_SECONDS` | seconds one run of a thinker may take; a run past it ends as failed and the round goes on. A thinker can state its own (`timeout_seconds`) | `1800` |
 | `CHECKY_LLM_MODE` | `off`, `fake` or `live` | `live` with a key, else `off` |
 
 ## Keep it up to date
@@ -83,6 +86,8 @@ uv run checky watch kafka --once                 # one round with a fetch of eve
 uv run checky rebuild kafka                      # set the board aside and compute everything again
 uv run checky restore kafka                      # list the boards that were set aside
 uv run checky restore kafka 20261128T201500Z     # switch back to one of them
+uv run checky demo-step artemis-demo             # a demo: the next real commit, then one round
+uv run checky demo-reset artemis-demo            # the demo ten commits back, then one round
 ```
 
 A rebuild keeps the clone, the GitHub cache, the verdicts of reviewers and the usage log, and it deletes

@@ -462,6 +462,8 @@ def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: d
         **catalogue(check_catalog(discover(), strict=False)),
         # the limits of the paid models and what is spent, as of this export. One log for every board of the machine.
         "budget": budget_state(),
+        # the repo steps through its history one commit a time: the runs page offers the demo buttons
+        "demo": bool(repo.demo_upstream),
         # boards of this repo that a rebuild or a restore set aside: `checky restore <repo> <id>` switches back
         "backups": board_backups(repo.name),
         # usage: everything ever spent on this board. usage_analysis: only the runs whose output is shown.
