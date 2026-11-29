@@ -140,12 +140,25 @@ class InsightsFacts(Payload):
     changed, "reach": the number of both, "signs": the warning signs it carries}; "rest": the merged changes of
     the window without a row, {"merges", "reaching": of them the ones that reach a module, "reach_min",
     "reach_max": their smallest and largest reach or null, "no_module": the ones that reach no module}}.
-    No name, login or key of a person is stored.
+    areas: the whole history up to the newest snapshot, the same in the note of every comparison. null without
+    the dependency graph, and with fewer than three people in the months of the chart. Else {"months":
+    ["2025-01", ...] up to the month of the newest snapshot; "recent_from": the first of the last four months,
+    which "recent" means everywhere; "min_month_merges": 3; "busy_merges": 20; "rows": at most 14 areas, the
+    one with the most merges first, each {"area": a module, with the server and the client part of a module
+    folded into one, "merges": merges of people that changed it in the months, "owner": "one person" | "team"
+    | null from the CODEOWNERS file of the newest snapshot, "cells": one per month, {"merges", "share": the
+    share of the person with the most merges of the month, or null with fewer than "min_month_merges"
+    merges, "same": that person is the top author of the area in the recent months}}; "same_top": {"areas",
+    "of"}: of the areas with "busy_merges" or more merges in the recent months, the largest number with one and
+    the same top author, or null without such an area; "owner_is_top": {"areas", "of"}: the rows whose only
+    owner in CODEOWNERS is the top author of that area, or null without a CODEOWNERS file}.
+    No name, login, key or hash of a person is stored: only shares, counts and booleans (docs/adr/0314).
     """
 
     compare: str  # label of the comparison snapshot, as in news.facts
     window: dict[str, Any] = Field(default_factory=dict)
     widest: dict[str, Any] | None = None
+    areas: dict[str, Any] | None = None
 
 
 register(

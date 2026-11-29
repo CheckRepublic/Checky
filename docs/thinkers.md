@@ -87,7 +87,15 @@ reach the most modules of the newest snapshot. A merge changed a module when the
 imports a changed file when one of its production files imports a file the merge changed, by the file edges
 of the dependency graph of the newest snapshot. Each row carries the warning signs the briefing measures
 (large change, merged without an approval, changed a hotspot file, AI marker); a kind that is not measured
-for the window is not listed. The note holds no name and no login.
+for the window is not listed. The field `areas` is about the whole history up to the newest snapshot and is the
+same in the note of every comparison: per area (a module, with the server and the client part of a module
+folded into one) and per month from January 2025, the share of the person with the most merges of that month
+among the merges of the area. A month with fewer than three merges states no share. "Recent" is the last four
+months everywhere: the top author of an area is the one person with the most merges in them. The author of a
+merge is the login of the author of its pull request, else the first author of the change, and bots are left
+out. The labels "one person" and "team" come from the CODEOWNERS file of the newest snapshot. Logins and names
+are read to count and never written: the note holds shares, counts and booleans, as `team.harmony` does
+(`docs/adr/0314`), and with fewer than three people it holds no area chart.
 
 `verdict.balance` is a pair thinker without a model too (`docs/adr/0272`). It answers "is the project better
 than before?" for one pair only: the key pair that spans the cutoff and ends at the newest snapshot. Every

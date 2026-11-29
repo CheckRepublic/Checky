@@ -25,10 +25,40 @@ snapshot.
   approval before the merge), ``hotspot`` (it changed a file of a ranked hotspot finding of the newest
   snapshot), ``ai-marker`` (signal.ai_marker found a marker on the pull request or on one of its commits). A
   kind that could not be measured for this window is not in ``sign_kinds``, and the legend counts only those.
+
+areas (chart "Who carries the busiest areas"): the whole history up to the newest snapshot, the same in the note
+of every comparison.
+
+- An area is a module of the newest snapshot. A module whose name starts with the name of its group and a
+  hyphen is folded into the area without that start: on Artemis ``client-exam`` (group client) and ``exam``
+  (group server) are the area ``exam``. A merge counts once for every area it changed.
+- The person behind a merge is the login of the author of its pull request when the change has one, else the
+  first author name of the change. A merge of a bot (``author_type`` Bot, or a name that ends in ``[bot]``) and
+  a merge without a known author are not counted. A person who merges through pull requests and also commits
+  directly counts as two people, because nothing on the board joins a login to a name.
+- Months are UTC months from January 2025 (or the first merge, when that is later) to the month of the newest
+  snapshot. The cell of a month states the share of the person with the most merges of that month among the
+  merges of the area in that month. A month with fewer than ``MIN_MONTH_MERGES`` merges states no share.
+- "Recent" is the last ``RECENT_MONTHS`` months up to the month of the newest snapshot, everywhere. The top
+  author of an area is the one person with the most merges of the area in the recent months; with a tie there
+  is none. ``same`` on a cell: that person has the most merges of the month (a tie in the month included).
+- ``same_top``: of the areas with ``BUSY_MERGES`` or more merges in the recent months, the largest number
+  that have one and the same person as their top author.
+- ``owner`` of a row and ``owner_is_top`` need a CODEOWNERS file at the newest snapshot. The owners of an area
+  are the owners of most of its files, by the last rule that matches each file. One user is "one person"; a
+  team (``@org/team``) or several owners are "team". ``owner_is_top`` counts the rows whose only owner is the
+  top author of that area.
+
+Privacy (docs/adr/0314, 0323): logins and names are read to count, and never written. The note holds shares,
+counts and booleans: no name, no login, no key and no hash of a person, and no flag per area that would tie a
+top author to the name in CODEOWNERS. With fewer than ``MIN_PEOPLE`` people in the months of the chart there is
+no chart, because in a very small team a share points at a person.
 """
 
 from __future__ import annotations
 
+import re
+from collections import Counter
 from math import ceil
 from typing import Any
 
@@ -50,6 +80,54 @@ from checky.thinkers.news_facts import (
 
 WIDEST_ROWS = 6  # rows of the chart: more rows than that are a table
 SIGNS = ("large", "unapproved", "hotspot", "ai-marker")  # in the order the page lists them
+AREAS_FROM = "2025-01"  # the first month of the area chart: the year of the cutoff the repositories compare with
+AREA_ROWS = 14  # rows of the area chart
+RECENT_MONTHS = 4  # "recent": the last four months, the newest one may be a part of a month
+MIN_MONTH_MERGES = 3  # with one or two merges a share is 50% or 100% and says nothing
+BUSY_MERGES = 20  # an area with fewer merges in the recent months has no stable top author
+MIN_PEOPLE = 3  # as team.harmony: in a smaller team a team figure points at a person
+CODEOWNERS = (".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS")  # where GitHub looks, in its order
+
+
+def _owner_rules(text: str) -> list[tuple[re.Pattern[str], tuple[str, ...]]]:
+    """The rules of a CODEOWNERS file in its order: (pattern as a regular expression, owners). The patterns are
+    those of gitignore: a slash at the start or in the middle ties a pattern to the root, a name matches a file
+    or a folder with all below it, ``*`` stays inside one folder, ``**`` crosses folders."""
+    rules = []
+    for line in text.splitlines():
+        pattern, *owners = line.split("#", 1)[0].split() or [""]
+        if not pattern:
+            continue
+        body, parts, at = pattern.strip("/"), [], 0
+        while at < len(body):
+            if body.startswith("**/", at):
+                parts.append("(?:.*/)?")
+                at += 3
+            elif body.startswith("**", at):
+                parts.append(".*")
+                at += 2
+            else:
+                parts.append({"*": "[^/]*", "?": "[^/]"}.get(body[at], re.escape(body[at])))
+                at += 1
+        start = "^" if "/" in pattern.rstrip("/") else "^(?:.*/)?"
+        end = "$" if pattern.endswith("/*") else "(?:/.*)?$"
+        rules.append((re.compile(start + "".join(parts) + end), tuple(owners)))
+    return rules
+
+
+def _owners(path: str, rules: list[tuple[re.Pattern[str], tuple[str, ...]]]) -> tuple[str, ...]:
+    """The owners of a file: those of the last rule that matches it, as GitHub reads the file."""
+    return next((owners for pattern, owners in reversed(rules) if pattern.match(path)), ())
+
+
+def _months(first: str, last: str) -> list[str]:
+    """ "2025-01" .. "2026-11", every month between the two, both included."""
+    year, month = int(first[:4]), int(first[5:7])
+    out = []
+    while f"{year}-{month:02d}" <= last:
+        out.append(f"{year}-{month:02d}")
+        year, month = (year + 1, 1) if month == 12 else (year, month + 1)
+    return out
 
 
 class InsightsFacts(Thinker):
@@ -124,10 +202,13 @@ class _Insights:
                        "events_from": _iso(window.start), "events_to": _iso(window.end),
                        "changes": len(self.merged)},
             "widest": widest,
+            "areas": self._areas(),
         }
         rows = len(widest["rows"]) if widest else 0
+        areas = len(payload["areas"]["rows"]) if payload["areas"] else 0
         summary = (f"Chart data between {frame.label_from} and {frame.label_to}: "
-                   f"{count(len(self.merged), 'merged change')}, {count(rows, 'row')} of the widest merges.")
+                   f"{count(len(self.merged), 'merged change')}, {count(rows, 'row')} of the widest merges, "
+                   f"{count(areas, 'area')} with their months.")
         if not sources:  # a quiet span: the note still says what it rests on
             sources = [self.graph or (self.changes[-1][1] if self.changes else ctx.inputs("change")[0])]
         ctx.emit(ctx.note("insights.facts", summary, [subject("repo", ctx.repo.name)], payload), sources=sources)
@@ -196,3 +277,92 @@ class _Insights:
                           "reach_min": rest[-1][0] if rest else None, "reach_max": rest[0][0] if rest else None,
                           "no_module": len(reached) - len(wide)}},
                 [self.graph, *(change for _reach, change, _c, _u in shown)])
+
+    # ---- who carries the busiest areas ----
+
+    def _person(self, change: Note) -> str | None:
+        """The key of the person behind a merge, or None for a bot and for a merge without a known author. Read
+        to count, never written."""
+        pull = self.pull_by_number.get(change.payload["pr_number"])
+        if pull is not None:
+            login = pull.payload.get("author") or ""
+            bot = pull.payload.get("author_type") == "Bot" or login.lower().endswith("[bot]")
+            return None if bot or not login else f"login:{login.casefold()}"
+        name = next(iter(change.payload.get("authors") or ()), "")
+        return None if not name or name.lower().endswith("[bot]") else f"name:{name}"
+
+    def _areas(self) -> dict[str, Any] | None:
+        """The rows and the two figures of the area chart. None without the dependency graph of the newest
+        snapshot, without a merge in the months of the chart, and with fewer than MIN_PEOPLE people."""
+        if self.graph is None:
+            return None
+        area_of = {}  # module of the newest snapshot -> its area
+        for module in self.graph.payload["modules"]:
+            name, start = module["name"], f"{module.get('group') or ''}-"
+            area_of[name] = name[len(start):] if len(start) > 1 and name.startswith(start) else name
+        end = self.window.end
+        merges: dict[str, dict[str, Counter[str]]] = {}  # area -> month -> person -> merges
+        for time, change in self.changes:
+            month, person = f"{time.year}-{time.month:02d}", self._person(change)
+            if month < AREAS_FROM or person is None:
+                continue
+            for area in {area_of[m] for m in change.payload["modules"] if m in area_of}:
+                merges.setdefault(area, {}).setdefault(month, Counter())[person] += 1
+        people = {person for by_month in merges.values() for counted in by_month.values() for person in counted}
+        if len(people) < MIN_PEOPLE:
+            return None
+        months = _months(min(month for by_month in merges.values() for month in by_month),
+                         f"{end.year}-{end.month:02d}")
+        recent = months[-RECENT_MONTHS:]
+
+        def top(area: str) -> tuple[str | None, int]:
+            """(the one person with the most merges of the area in the recent months, the merges of all)."""
+            counted = sum((merges[area].get(month, Counter()) for month in recent), Counter())
+            first = counted.most_common(2)
+            alone = len(first) == 1 or (len(first) == 2 and first[0][1] > first[1][1])
+            return (first[0][0] if alone else None), sum(counted.values())
+
+        tops = {area: top(area) for area in merges}
+        busy = [person for person, total in tops.values() if total >= BUSY_MERGES]
+        leads = Counter(person for person in busy if person is not None)
+        total = {area: sum(sum(counted.values()) for counted in by_month.values()) for area, by_month in merges.items()}
+        shown = sorted(merges, key=lambda area: (-total[area], area))[:AREA_ROWS]
+        owners = self._area_owners(shown, area_of)
+        rows = []
+        for area in shown:
+            person, cells = tops[area][0], []
+            for month in months:
+                counted = merges[area].get(month, Counter())
+                size, most = sum(counted.values()), max(counted.values(), default=0)
+                stated = size >= MIN_MONTH_MERGES
+                cells.append({"merges": size, "share": round(most / size, 2) if stated else None,
+                              "same": bool(stated and person is not None and counted[person] == most)})
+            owner = owners.get(area) if owners is not None else None
+            rows.append({"area": area, "merges": total[area], "cells": cells,
+                         "owner": None if not owner else "one person" if len(owner) == 1 and "/" not in owner[0]
+                         else "team"})
+        named = None
+        if owners is not None:  # a login in CODEOWNERS is "@name"; a team or an e-mail address is no login
+            named = {"areas": sum(owners.get(area) == (f"@{(tops[area][0] or '').removeprefix('login:')}",)
+                                  for area in shown), "of": len(shown)}
+        return {"months": months, "recent_from": recent[0], "min_month_merges": MIN_MONTH_MERGES,
+                "busy_merges": BUSY_MERGES, "rows": rows,
+                "same_top": {"areas": max(leads.values(), default=0), "of": len(busy)} if busy else None,
+                "owner_is_top": named}
+
+    def _area_owners(self, areas: list[str], area_of: dict[str, str]) -> dict[str, tuple[str, ...]] | None:
+        """area -> the owners of most of its files at the newest snapshot, in lower case; () when most files
+        have no owner. None when the repository has no CODEOWNERS file there."""
+        commit = self.ctx.frame.commit
+        path = next((path for path in CODEOWNERS if self.ctx.git.exists(commit, path)), None)
+        attachment = self.ctx.attachment(self.graph)
+        if path is None or not attachment:
+            return None
+        rules = _owner_rules(self.ctx.read_file(path))
+        votes: dict[str, Counter[tuple[str, ...]]] = {area: Counter() for area in areas}
+        for file, module in zip(attachment["files"], attachment["file_module"], strict=True):
+            area = area_of.get(attachment["modules"][module]) if module >= 0 else None
+            if area in votes:
+                votes[area][tuple(sorted(owner.casefold() for owner in _owners(file, rules)))] += 1
+        return {area: min(counted, key=lambda owners: (-counted[owners], owners)) if counted else ()
+                for area, counted in votes.items()}

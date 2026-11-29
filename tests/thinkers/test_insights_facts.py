@@ -8,10 +8,11 @@ import json
 
 from checky.board.model import subject
 from checky.runner.manifest import Thinker, needs
-from checky.thinkers.insights_facts import InsightsFacts
+from checky.thinkers import insights_facts
+from checky.thinkers.insights_facts import InsightsFacts, _owner_rules, _owners
 from checky.thinkers.news_facts import NewsFacts
 from tests.thinkers.test_news_facts import HEAD, HOT, T0, Repo, Snapshots, change, days_before, pull
-from tests.thinkers.test_test_map import run
+from tests.thinkers.test_test_map import run, shop_with_files
 
 JAVA = "server/src/main/java/com/example/shop"
 ORDER, CART, INVOICE, LABEL = (f"{JAVA}/{path}" for path in (
@@ -145,3 +146,150 @@ def test_the_note_holds_no_name_and_no_login(shop_config, board):
     text = json.dumps(p).lower()
     assert rows(p)["pr:980"]["signs"] == ["unapproved"]
     assert all(word not in text for word in ("grace", "hopper", "ada", "author", "login"))
+
+
+# ---- who carries the busiest areas ----
+
+# the server and the web part of orders are one area
+AREA_MODULES = (("billing", "server"), ("orders", "server"), ("shipping", "server"), ("web-orders", "web"))
+AREA_FILES = {ORDER: "orders", CART: "orders", INVOICE: "billing", LABEL: "shipping", "web/orders.ts": "web-orders",
+              "web/list.ts": "web-orders", "README.md": None}
+ADA, BEN, CY, DORA = "adalove", "benedikt", "cyrille", "Dora Explorer"
+
+
+class People(Repo):
+    """The stub of the news.facts tests, and changes without a pull request: (id, merged, modules, authors)."""
+
+    def __init__(self, direct=(), **rows):
+        super().__init__(**rows)
+        self.direct = direct
+
+    def fingerprint(self, ctx):
+        return [super().fingerprint(ctx), [list(row) for row in self.direct]]
+
+    def run(self, ctx):
+        super().run(ctx)
+        for position, (ref, merged, modules, authors) in enumerate(self.direct):
+            commit = self._commit(ctx, f"{position:039x}d", [], merged)
+            ctx.emit(ctx.note("change", f"Change {ref}.", [subject("commit", ref)],
+                              {"change_id": f"commit:{ref}", "title": f"Change {ref}", "pr_number": None,
+                               "commits": [commit.payload["sha"]], "authors": list(authors), "merged_at": merged,
+                               "files": 1, "modules": list(modules)}, valid_from=merged), sources=[commit])
+
+
+def merges(start: int, day: str, author: str, times: int = 1, modules=("orders",), bot: bool = False) -> People:
+    """``times`` merged pull requests of one author on one day, numbered from ``start``."""
+    merged = f"{day}T10:00:00Z"
+    numbers = range(start, start + times)
+    return People(changes=[change(n, merged, modules=modules) for n in numbers],
+                  pulls=[{**pull(n, merged, merged, author=author), "author_type": "Bot" if bot else "User"}
+                         for n in numbers])
+
+
+def together(*parts: People, direct=()) -> People:
+    return People(direct=direct, changes=[c for part in parts for c in part.changes],
+                  pulls=[p for part in parts for p in part.pulls])
+
+
+def history(direct=((("d1", "2026-09-12T10:00:00Z", ("billing",), (DORA, "Somebody Else")),))) -> People:
+    return together(
+        merges(100, "2026-06-10", BEN, 3), merges(110, "2026-06-11", CY),
+        merges(120, "2026-08-10", BEN, 2),
+        merges(130, "2026-09-10", ADA, 3), merges(140, "2026-09-11", BEN),
+        merges(150, "2026-09-12", ADA, modules=("web-orders",)),  # the web part counts for the same area
+        merges(160, "2026-09-13", "renovate", 4, bot=True),  # a bot is nobody
+        merges(170, "2026-09-14", CY, 3, modules=("billing", "gone")),
+        merges(180, "2026-11-01", BEN, 5),  # after the newest commit: it counts with the next commit
+        direct=direct)
+
+
+def cells(payload: dict, area: str) -> list[tuple]:
+    row = next(row for row in payload["areas"]["rows"] if row["area"] == area)
+    return [(cell["merges"], cell["share"], cell["same"]) for cell in row["cells"]]
+
+
+def test_a_cell_states_the_share_of_the_top_author_of_the_month_among_the_merges_of_the_area(shop_config, board):
+    p = insights(shop_config, board, Graph(AREA_MODULES, AREA_FILES, ()), history())
+    areas = p["areas"]
+    assert areas["months"] == ["2026-06", "2026-07", "2026-08", "2026-09", "2026-10"]
+    assert (areas["recent_from"], areas["min_month_merges"], areas["busy_merges"]) == ("2026-07", 3, 20)
+    # the busiest area first; shipping has no merge and no row
+    assert [(row["area"], row["merges"], row["owner"]) for row in areas["rows"]] == [
+        ("orders", 11, None), ("billing", 4, None)]
+    # June: one person made 3 of 4 merges, and is not the top author of the recent months. August has two
+    # merges, too few for a share. September: 4 of 5 merges, by the top author of the months since July.
+    assert cells(p, "orders") == [(4, 0.75, False), (0, None, False), (2, None, False), (5, 0.8, True),
+                                  (0, None, False)]
+    # a change without a pull request counts for its first author
+    assert cells(p, "billing")[3] == (4, 0.75, True)
+    # no area has 20 merges since July, and the repository has no CODEOWNERS file
+    assert areas["same_top"] is None and areas["owner_is_top"] is None
+
+
+def test_the_same_top_author_is_counted_over_the_areas_with_enough_recent_merges(shop_config, board, monkeypatch):
+    monkeypatch.setattr(insights_facts, "BUSY_MERGES", 4)
+    extra = together(history(), merges(200, "2026-09-20", ADA, 5, modules=("shipping",)),
+                     merges(210, "2026-09-21", BEN, 2, modules=("shipping",)),
+                     direct=history().direct)
+    p = insights(shop_config, board, Graph(AREA_MODULES, AREA_FILES, ()), extra)
+    # orders (7 merges since July) and shipping (7) have the same top author, billing (4) has another one
+    assert p["areas"]["same_top"] == {"areas": 2, "of": 3}
+
+
+def test_a_tie_in_the_recent_months_gives_no_top_author_and_no_dot(shop_config, board, monkeypatch):
+    monkeypatch.setattr(insights_facts, "BUSY_MERGES", 4)
+    tied = together(merges(300, "2026-09-10", ADA, 2), merges(310, "2026-09-11", BEN, 2),
+                    merges(320, "2026-08-10", CY, 1))
+    p = insights(shop_config, board, Graph(AREA_MODULES, AREA_FILES, ()), tied)
+    assert cells(p, "orders")[-2] == (4, 0.5, False)
+    assert p["areas"]["same_top"] == {"areas": 0, "of": 1}
+
+
+def test_codeowners_says_one_person_or_team_and_only_the_count_of_named_top_authors(shop_config, board, tmp_path):
+    owners = f"* @AdaLove\n/{JAVA}/billing/ @example/billing-team\n/{JAVA}/shipping/ @adalove @benedikt\n"
+    cfg = shop_with_files(shop_config, tmp_path / "clone", {".github/CODEOWNERS": owners})
+    p = insights(cfg, board, Graph(AREA_MODULES, AREA_FILES, ()),
+                 together(history(), merges(400, "2026-09-20", BEN, 3, modules=("shipping",))))
+    assert {row["area"]: row["owner"] for row in p["areas"]["rows"]} == {
+        "orders": "one person", "billing": "team", "shipping": "team"}
+    # orders: the one owner is its top author. shipping names its top author too, but beside a second owner
+    assert p["areas"]["owner_is_top"] == {"areas": 1, "of": 3}
+    assert all(set(row) == {"area", "merges", "owner", "cells"} for row in p["areas"]["rows"])
+
+
+def test_with_fewer_than_three_people_there_is_no_area_chart(shop_config, board):
+    p = insights(shop_config, board, Graph(AREA_MODULES, AREA_FILES, ()),
+                 together(merges(500, "2026-09-10", ADA, 4), merges(510, "2026-09-11", BEN, 4)))
+    assert p["areas"] is None and p["widest"] is not None
+
+
+def test_the_area_chart_holds_no_name_no_login_and_no_owner_of_the_fixtures(shop_config, board, tmp_path):
+    owners = f"* @{ADA}\n/{JAVA}/billing/ @example/billing-team\n"
+    cfg = shop_with_files(shop_config, tmp_path / "clone", {".github/CODEOWNERS": owners})
+    run(cfg, board, Graph(AREA_MODULES, AREA_FILES, ()), history(), InsightsFacts())
+    note, = board.notes("insights.facts")
+    assert note.payload["areas"]["owner_is_top"] == {"areas": 1, "of": 2}
+    text = json.dumps(note.to_json()).lower()
+    for word in (ADA, BEN, CY, "dora", "explorer", "somebody", "renovate", "billing-team", "login", "author_key"):
+        assert word not in text, word
+    # a number, a share, a boolean, a month, the name of an area or one of two labels: nothing else is stored
+
+    def leaves(value):
+        if isinstance(value, dict):
+            return [leaf for item in value.values() for leaf in leaves(item)]
+        return [leaf for item in value for leaf in leaves(item)] if isinstance(value, list) else [value]
+
+    words = {leaf for leaf in leaves(note.payload["areas"]) if isinstance(leaf, str)}
+    assert words == {*note.payload["areas"]["months"], "orders", "billing", "one person", "team"}
+
+
+def test_a_codeowners_rule_matches_as_github_reads_it_and_the_last_match_wins():
+    rules = _owner_rules("# comment\n* @all\n*.md @docs  # trailing\n/src/app/ @app\ndocs/* @flat\n"
+                         "src/**/gen @gen\n/build\n")
+    assert _owners("lib/a.py", rules) == ("@all",)
+    assert _owners("deep/in/README.md", rules) == ("@docs",)
+    assert _owners("src/app/x/y.ts", rules) == ("@app",) and _owners("other/src/app/y.ts", rules) == ("@all",)
+    assert _owners("docs/a.txt", rules) == ("@flat",) and _owners("docs/sub/a.txt", rules) == ("@all",)
+    assert _owners("src/a/b/gen/x.ts", rules) == ("@gen",)
+    assert _owners("build/out.js", rules) == ()  # a rule without owners takes the owners away
+    assert _owners("a.py", _owner_rules("/docs/ @docs\n")) == ()

@@ -16,7 +16,7 @@ registerHooks({
   },
 });
 
-const { changeName, parseInsights, restSentence, rowSentence } = await import("../src/lib/insightsFacts.ts");
+const { areaSentence, cellWords, changeName, monthName, parseInsights, restSentence, rowSentence, shareStep } = await import("../src/lib/insightsFacts.ts");
 
 const cell = (name, group) => ({ name, group });
 const row = (ref, over = {}) => ({ ref, title: "Add an entry point", url: "", files: 3, changed: ["core"], uses: [], reach: 1, signs: [], ...over });
@@ -64,4 +64,48 @@ test("a row reads as one sentence for a screen reader", () => {
   const { widest: chart } = parseInsights({ widest: widest() });
   assert.equal(rowSentence(chart.rows[0]), "#14808 reaches 3 modules; it changed 1 module; 2 more modules import a file it changed; 2 warning signs: large change, merged without an approval.");
   assert.equal(rowSentence({ ...chart.rows[0], uses: [], reach: 1, signs: [] }), "#14808 reaches 1 module; it changed 1 module; no warning sign.");
+});
+
+const cellOf = (merges, share = null, same = false) => ({ merges, share, same });
+const areas = (over = {}) => ({
+  months: ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11"],
+  recent_from: "2026-08",
+  min_month_merges: 3,
+  busy_merges: 20,
+  rows: [{ area: "core", merges: 60, owner: "one person", cells: [cellOf(10, 0.3), cellOf(2), cellOf(20, 0.8, true), cellOf(8, 0.5), cellOf(20, 0.76, true)] }],
+  same_top: { areas: 32, of: 32 },
+  owner_is_top: { areas: 7, of: 14 },
+  ...over,
+});
+
+test("the areas hold one cell per month, and a row that does not is left out", () => {
+  const chart = parseInsights({ areas: areas() }).areas;
+  assert.deepEqual(chart.rows[0].cells[2], { month: "2026-09", merges: 20, share: 0.8, same: true });
+  assert.deepEqual([chart.recentFrom, chart.minMonthMerges, chart.busyMerges], ["2026-08", 3, 20]);
+  assert.deepEqual([chart.sameTop, chart.ownerIsTop], [{ areas: 32, of: 32 }, { areas: 7, of: 14 }]);
+  assert.equal(parseInsights({}).areas, null);
+  assert.equal(parseInsights({ areas: areas({ rows: [{ area: "core", cells: [cellOf(1)] }] }) }).areas, null);
+  // Without a CODEOWNERS file there is no owner label and no figure about it.
+  const bare = parseInsights({ areas: areas({ owner_is_top: null, rows: [{ ...areas().rows[0], owner: null }] }) }).areas;
+  assert.deepEqual([bare.ownerIsTop, bare.rows[0].owner], [null, null]);
+  // An owner label the page does not know is not printed: it could be anything.
+  assert.equal(parseInsights({ areas: areas({ rows: [{ ...areas().rows[0], owner: "somebody" }] }) }).areas.rows[0].owner, null);
+});
+
+test("a month is named without a locale, and a share has one of four steps", () => {
+  assert.deepEqual([monthName("2026-08"), monthName("2026-08", true), monthName("2025-01", true)], ["Aug", "Aug 2026", "Jan 2025"]);
+  assert.deepEqual([0.1, 0.39, 0.4, 0.59, 0.6, 0.79, 0.8, 1].map(shareStep), [0, 0, 1, 1, 2, 2, 3, 3]);
+});
+
+test("a cell and a row read as sentences that name no person", () => {
+  const chart = parseInsights({ areas: areas() }).areas;
+  const [july, august, september] = chart.rows[0].cells;
+  assert.equal(cellWords(july, chart), "Jul 2026: 10 merges, 30% by the top author");
+  assert.equal(cellWords(august, chart), "Aug 2026: 2 merges, too few for a share");
+  assert.equal(cellWords(september, chart), "Sep 2026: 20 merges, 80% by the top author, the same person as since Aug 2026");
+  assert.equal(cellWords({ month: "2026-08", merges: 0, share: null, same: false }, chart), "Aug 2026: no merge");
+  assert.equal(
+    areaSentence(chart.rows[0], chart),
+    "core: 60 merges since Jul 2026; since Aug 2026 the top author of a month made 80%, 50%, 76% of the merges; 2 of 3 times the same person; CODEOWNERS names one person.",
+  );
 });

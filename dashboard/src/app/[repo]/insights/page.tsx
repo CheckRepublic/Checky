@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { ChangeTreemap } from "@/components/briefing/ChangeTreemap";
 import { FileScatter } from "@/components/briefing/FileScatter";
 import { EmptyState } from "@/components/EmptyState";
+import { AreaOwners } from "@/components/insights/AreaOwners";
 import { WidestMerges } from "@/components/insights/WidestMerges";
 import { PageGrid } from "@/components/PageGrid";
 import { PageHeader } from "@/components/PageHeader";
@@ -16,9 +17,9 @@ export const metadata: Metadata = { title: "Insights" };
 
 /**
  * The analysis charts behind the briefing (docs/adr/0322): which files to be careful with, where the changes
- * landed, and the merges that reach the most modules (docs/adr/0323). The briefing names the topics; this page
- * shows the whole picture, for both roles. What another tab already shows stays there: the module map on Map,
- * the structure over time on Drift, the team on Team.
+ * landed, the merges that reach the most modules and who carries the busiest areas (docs/adr/0323). The briefing
+ * names the topics; this page shows the whole picture, for both roles. What another tab already shows stays
+ * there: the module map on Map, the structure over time on Drift, the team on Team.
  */
 export default async function InsightsPage(props: PageProps<"/[repo]/insights">) {
   const [{ repo }, searchParams] = await Promise.all([props.params, props.searchParams]);
@@ -61,6 +62,7 @@ export default async function InsightsPage(props: PageProps<"/[repo]/insights">)
       </PageGrid>
       <ChangeTreemap repo={repo} facts={facts} />
       {insights?.widest ? <WidestMerges facts={facts} widest={insights.widest} /> : null}
+      {insights?.areas ? <AreaOwners areas={insights.areas} /> : null}
     </div>
   );
 }
