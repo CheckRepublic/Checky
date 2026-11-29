@@ -24,8 +24,9 @@
     "test:today": "node --conditions=react-server --test scripts/today.test.mjs",
     "test:briefing-rows": "node --test scripts/briefing-rows.test.mjs",
     "test:insights": "node --test scripts/insights.test.mjs",
+    "test:agenda": "node --test scripts/agenda.test.mjs",
     "test:ask-regression": "node --experimental-strip-types --test scripts/test-ask.mjs",
-    "test": "pnpm test:auth && pnpm test:decisions && pnpm test:checky && pnpm test:verdict && pnpm test:findings && pnpm test:triage && pnpm test:today && pnpm test:briefing-rows && pnpm test:insights && pnpm test:ask && pnpm test:explain && pnpm test:pipeline && pnpm test:flow && pnpm test:harmony && pnpm test:cohort",
+    "test": "pnpm test:auth && pnpm test:decisions && pnpm test:checky && pnpm test:verdict && pnpm test:findings && pnpm test:triage && pnpm test:today && pnpm test:briefing-rows && pnpm test:insights && pnpm test:agenda && pnpm test:ask && pnpm test:explain && pnpm test:pipeline && pnpm test:flow && pnpm test:harmony && pnpm test:cohort",
     "typecheck": "NEXT_TELEMETRY_DISABLED=1 next typegen && tsc --noEmit",
     "sample": "node scripts/build-sample.mjs"
   },
