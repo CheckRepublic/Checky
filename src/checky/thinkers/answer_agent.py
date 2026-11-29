@@ -189,7 +189,8 @@ Stack and Tabs, at most three levels deep.
 - Prefer FindingList, GraphFocus, AdrTimeline and CodeExcerpt when they fit the question. Use the
   generic components for everything else.
 - Put one MascotCallout on the single most important note of the view. Leave it out when the Text
-  already lists that note: the same sentence twice is noise.
+  already lists that note: the same sentence twice is noise. It never points at a note that no other
+  block of the view shows.
 - For a question about how the system hangs together, start with the ModuleMap.
 - A candidate may carry "data": what its payload holds. "values" are its single values by field name (a dot
   goes into an object). "lists" are the lists inside it: how many entries, and the fields of an entry with the
@@ -225,7 +226,7 @@ Stack and Tabs, at most three levels deep.
 
 class AnswerAgent(Thinker):
     id = "answer.agent"
-    version = "1.6.0"  # raised with every change of the text rules, so kept answers are checked again
+    version = "1.6.1"  # raised with every change of the text rules, so kept answers are checked again
     type = "llm"
     level = 4
     stage = 4
