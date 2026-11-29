@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { askChecky, openAnswer, type BoardReply, type CheckyReply } from "@/app/[repo]/ask/checkyActions";
 import { LINES, MARK_MODEL, MARK_QUICK, THINK_STEP_MS } from "@/lib/checkyLines";
@@ -67,6 +67,25 @@ const LIMITED = "Many requests came from your network";
 /** What he says when a call threw: the limit of nginx ran nothing, so its own text; anything else is LOST. */
 function thrown(error: unknown): string {
   return error instanceof Error && error.message.startsWith(LIMITED) ? error.message : LOST;
+}
+
+/**
+ * A deploy replaced the server while this tab was open: the server actions of the old page are gone
+ * ("Server Action ... was not found on the server"). Only a reload helps; the question is asked again after it.
+ */
+const RESEND_KEY = "checky:resend";
+
+function stale(error: unknown): boolean {
+  return error instanceof Error && /was not found on the server|failed-to-find-server-action/i.test(error.message);
+}
+
+function reloadFor(repo: string, question: string | null): void {
+  try {
+    if (question) sessionStorage.setItem(RESEND_KEY, JSON.stringify({ repo, question }));
+  } catch {
+    // Without storage the reload still fixes the page; the question is typed again.
+  }
+  window.location.reload();
 }
 
 const storageKey = (repo: string) => `checky:chat:${repo}`;
@@ -158,7 +177,7 @@ export function useCheckyChat(repo: string | null, persona: Persona, held: () =>
     setBoard((now) => ({ ...now, open: true, repo: to, answerId: reply.answerId, title: reply.title, loading: false }));
 
   /** Runs one call that answers in the chat. One at a time: the field is off while it runs. */
-  const answer = async (call: (to: string) => Promise<CheckyReply>, question: string, about?: string): Promise<CheckyReply | null> => {
+  const answer = async (call: (to: string) => Promise<CheckyReply>, question: string, about?: string, resend = false): Promise<CheckyReply | null> => {
     if (repo === null || running.current) return null;
     running.current = true;
     const to = repo;
@@ -169,6 +188,16 @@ export function useCheckyChat(repo: string | null, persona: Persona, held: () =>
     try {
       reply = await call(to);
     } catch (error) {
+      if (stale(error)) {
+        // The question goes again after the reload, so it does not stay in the chat twice.
+        setChats((all) => {
+          const kept = (all[to] ?? []).slice(0, -1);
+          store(to, kept);
+          return { ...all, [to]: kept };
+        });
+        reloadFor(to, resend ? question : null);
+        return null;
+      }
       reply = { ok: false, error: thrown(error) };
     }
     running.current = false;
@@ -197,8 +226,26 @@ export function useCheckyChat(repo: string | null, persona: Persona, held: () =>
     const box = about ? { title: about.title, context: element ? boxText(element) : about.context, page: about.page } : undefined;
     const page = pageContext(element);
     const history = chatHistory(messages);
-    return answer((to) => askChecky(to, { question, persona, box, page, history }), question, about?.title);
+    return answer((to) => askChecky(to, { question, persona, box, page, history }), question, about?.title, true);
   };
+
+  // A question cut off by a deploy (reloadFor) is asked again once the page has loaded.
+  const resendOnce = useEffectEvent((question: string) => void send(question, null));
+  useEffect(() => {
+    if (repo === null) return;
+    let pending: { repo?: string; question?: string } | null = null;
+    try {
+      pending = JSON.parse(sessionStorage.getItem(RESEND_KEY) ?? "null");
+      if (pending?.repo === repo) sessionStorage.removeItem(RESEND_KEY);
+    } catch {
+      pending = null;
+    }
+    const question = pending?.repo === repo ? pending.question : undefined;
+    if (typeof question !== "string") return;
+    // After this render: the chat of the repository is loaded by then.
+    const timer = window.setTimeout(() => resendOnce(question), 0);
+    return () => window.clearTimeout(timer);
+  }, [repo]);
 
   /** A saved question: its stored answer, without the model. */
   const openSaved = (saved: { text: string; answerId: string }) => {
@@ -223,6 +270,7 @@ export function useCheckyChat(repo: string | null, persona: Persona, held: () =>
     try {
       reply = await openAnswer(to, answerId, persona);
     } catch (error) {
+      if (stale(error)) return reloadFor(to, null);
       reply = { ok: false, error: thrown(error) };
     }
     if (reply.ok) {
