@@ -206,7 +206,30 @@ export function cellWords(cell: AreaCell, areas: Pick<Areas, "recentFrom" | "min
   return `${when}: ${many(cell.merges, "merge")}, ${percent(cell.share)} by the top author${cell.same ? `, the same person as since ${monthName(areas.recentFrom, true)}` : ""}`;
 }
 
-/** One row in words, for a screen reader: the merges, the recent months and the owner label. */
+/** From this share on one person carries an area; from the lower one mostly one person does. The steps of the cells. */
+export const CARRIED_BY_ONE = 0.6;
+export const CARRIED_MOSTLY = 0.4;
+
+export interface Carried {
+  /** The share of the top author of the recent months among the merges of the area in those months. */
+  share: number;
+  label: "one person" | "mostly one person" | "several people";
+}
+
+/**
+ * Who carries an area in the recent months, read from the merges alone: the merges of the recent top author
+ * (the months with the dot) over all merges of those months. A month where another person was on top counts
+ * with nothing for the top author, so the share is a lower bound. null: no recent month states a share.
+ */
+export function carried(row: AreaRow, areas: Pick<Areas, "recentFrom">): Carried | null {
+  const stated = row.cells.filter((cell) => cell.month >= areas.recentFrom && cell.share !== null);
+  const all = stated.reduce((sum, cell) => sum + cell.merges, 0);
+  if (all === 0) return null;
+  const share = stated.reduce((sum, cell) => sum + (cell.same ? (cell.share ?? 0) * cell.merges : 0), 0) / all;
+  return { share, label: share >= CARRIED_BY_ONE ? "one person" : share >= CARRIED_MOSTLY ? "mostly one person" : "several people" };
+}
+
+/** One row in words, for a screen reader: the merges, the recent months and who carries the area. */
 export function areaSentence(row: AreaRow, areas: Pick<Areas, "recentFrom" | "minMonthMerges">): string {
   const recent = row.cells.filter((cell) => cell.month >= areas.recentFrom);
   const stated = recent.filter((cell) => cell.share !== null);
@@ -218,6 +241,7 @@ export function areaSentence(row: AreaRow, areas: Pick<Areas, "recentFrom" | "mi
   } else {
     parts.push(`too few merges since ${monthName(areas.recentFrom, true)} for a share`);
   }
-  if (row.owner) parts.push(`CODEOWNERS names ${row.owner === "team" ? "a team" : "one person"}`);
+  const by = carried(row, areas);
+  if (by) parts.push(`${by.label} carries it, with ${percent(by.share)} of the merges`);
   return `${parts.join("; ")}.`;
 }

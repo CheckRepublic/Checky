@@ -16,7 +16,7 @@ registerHooks({
   },
 });
 
-const { areaSentence, cellWords, changeName, monthName, parseInsights, restSentence, rowSentence, shareStep } = await import("../src/lib/insightsFacts.ts");
+const { areaSentence, carried, cellWords, changeName, monthName, parseInsights, restSentence, rowSentence, shareStep } = await import("../src/lib/insightsFacts.ts");
 
 const cell = (name, group) => ({ name, group });
 const row = (ref, over = {}) => ({ ref, title: "Add an entry point", url: "", files: 3, changed: ["core"], uses: [], reach: 1, signs: [], ...over });
@@ -106,6 +106,6 @@ test("a cell and a row read as sentences that name no person", () => {
   assert.equal(cellWords({ month: "2026-08", merges: 0, share: null, same: false }, chart), "Aug 2026: no merge");
   assert.equal(
     areaSentence(chart.rows[0], chart),
-    "core: 60 merges since Jul 2026; since Aug 2026 the top author of a month made 80%, 50%, 76% of the merges; 2 of 3 times the same person; CODEOWNERS names one person.",
+    "core: 60 merges since Jul 2026; since Aug 2026 the top author of a month made 80%, 50%, 76% of the merges; 2 of 3 times the same person; one person carries it, with 65% of the merges.",
   );
 });
