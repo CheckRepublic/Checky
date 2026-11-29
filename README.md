@@ -164,7 +164,7 @@ pnpm dev             # http://localhost:3000, reads ../results
 pnpm dev:sample      # the same with the sample data in dashboard/sample-results
 ```
 
-`dashboard/README.md` lists the pages. The dashboard reads only the export. Its Ask page runs `checky ask`.
+`dashboard/README.md` lists the pages. The dashboard reads only the export. Checky's chat runs `checky ask`.
 An open page asks every 30 seconds when the export was written and loads its data again after a change.
 
 ### Checky
@@ -178,9 +178,12 @@ Checky, the small blue figure, is on every page of the dashboard
 - He leads you to the proof. On the briefing, "Show me" takes you to the finding to fix first. He gets
   there by pressing the links and the tabs of the page
   ([ADR 0262](docs/adr/0262-checky-leads-by-pressing-the-real-controls-and-a-question-to-him-runs-the-existing-ask-action.md)).
-- He answers questions. Click him or the field "Ask Checky" in the top bar and type. A view name such as
-  "drift" or "show me the map" takes you to that view. Anything else is a question, and he ends at its
-  answer on the Ask page. A saved question opens its stored answer at once.
+- He answers questions. Click him and type. A view name such as "drift" or "show me the map" takes you
+  to that view. Anything else is a question. Its answer opens on his desk: a large sheet over the page,
+  with him and the chat on the left and the answer on the right. "Copy link" gives an address that opens
+  the same answer, and "History" lists every question
+  ([ADR 0315](docs/adr/0315-checky-s-desk-replaces-the-ask-page.md)). A saved question opens its stored
+  answer at once.
 - "Show me around" is a tour of Map, Findings, Drift and Decisions, as far as the repository has data for
   them, with one sentence at each stop.
 
@@ -210,7 +213,7 @@ https://checky.rocks runs the dashboard for the presentation ([ADR 0227](docs/ad
   ([ADR 0243](docs/adr/0243-the-watcher-is-a-container-of-the-same-image.md)): a new commit on the default branch
   of Artemis shows on the dashboard a few minutes later. It clones Artemis into `data/repos/artemis` on its
   first start; `data/repos` must be writable for uid 10001. Its model calls have a usage log of their own (`data/watch-usage.jsonl`) with 30 USD in all and
-  10 USD per day, apart from the budget of the Ask page. A `GITHUB_TOKEN` in `app.env` lets it read pull
+  10 USD per day, apart from the budget of the questions typed in the dashboard. A `GITHUB_TOKEN` in `app.env` lets it read pull
   requests and issues; without one the GitHub cache stays as it is. To watch another
   repository or fetch at another interval, change the defaults in the `command` line of `watch` in the
   `compose.yaml` on the server, not `image.env`: the deploy script writes that file again on every deploy. The new
@@ -246,7 +249,7 @@ Later the same day the model thinkers of Artemis ran again on the same board wit
 config is `deploy/models.yaml`, read through `CHECKY_CONFIG` ([ADR 0226](docs/adr/0226-an-effort-per-thinker-in-the-model-config.md)).
 The new decision drafts changed what Jev knows about the goals, so 27 drift items were classified again. For
 Kafka and Hadoop only `answer.agent` ran again with Opus, so the saved questions carry the answers the
-deployed dashboard gives. The table counts the current runs, questions typed on the Ask page included.
+deployed dashboard gives. The table counts the current runs, typed questions included.
 Since then `adr.retro` asks Sonnet in `deploy/models.yaml`, because the watcher builds the whole record of
 decisions ([ADR 0232](docs/adr/0232-adr-retro-uses-sonnet.md)), and `answer.agent` asks Opus at effort `low`, because a person waits for its
 answer ([ADR 0260](docs/adr/0260-the-answer-agent-asks-opus-at-low-effort.md)); the answers in `results/`

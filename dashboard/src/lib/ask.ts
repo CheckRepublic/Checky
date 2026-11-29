@@ -147,8 +147,8 @@ const failure = (error: string): AskResult => ({ error, question: null, answer: 
  * The command prints its answer as one JSON line and then writes the export. The answer resolves as soon as
  * that line is complete, so the asker does not wait for the export. The command keeps running until its
  * export is written: the time limit stops only a command that has not answered yet (docs/adr/0299).
- * `context` is what the user sees on the page (docs/adr/0300). `timeoutSeconds`: the Ask page waits
- * ASK_TIMEOUT_SECONDS, Checky's chat less (docs/adr/0310).
+ * `context` is what the user sees on the page (docs/adr/0300). `timeoutSeconds`: by default
+ * ASK_TIMEOUT_SECONDS; Checky's chat waits less (docs/adr/0310).
  */
 export function runAsk(repo: string, text: string, persona: Persona, save = false, owner = "", context = "", timeoutSeconds = ASK_TIMEOUT_SECONDS): Promise<AskResult> {
   const command = askCommand(repo, text, persona, save, owner, context);

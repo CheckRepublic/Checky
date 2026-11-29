@@ -36,7 +36,7 @@ export function RebuildPanel({ repo, name, spent, backups, last }: RebuildPanelP
       id="rebuild"
       title="Rebuild from zero"
       description="for admins"
-      info="A rebuild sets the board aside: every note, relation and run record. Then every feeder reads its source again, every thinker runs and every model is asked again. The clone, the GitHub cache, the verdicts of reviewers and the usage log stay. Questions that were typed on the Ask page are on the old board only."
+      info="A rebuild sets the board aside: every note, relation and run record. Then every feeder reads its source again, every thinker runs and every model is asked again. The clone, the GitHub cache, the verdicts of reviewers and the usage log stay. Questions that were typed in Checky's chat are on the old board only."
     >
       <div className="flex flex-col gap-4 text-[13px]">
         {state.started && !state.error ? (

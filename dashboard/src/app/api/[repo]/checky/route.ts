@@ -103,7 +103,7 @@ async function tour(repo: string, manifest: Manifest | null, persona: Persona): 
   return stops.filter((stop) => stop !== null);
 }
 
-/** The saved questions the bubble offers: the ones with an answer, in the order of the Ask page. */
+/** The saved questions the bubble offers: the ones with an answer, newest first (askedQuestions). */
 async function savedQuestions(repo: string): Promise<CheckyInfo["saved"]> {
   const answered = (await askedQuestions(repo)).filter(
     (question) => question.saved && question.text !== null && question.answer !== null && str(question.answer.payload.error) === "",

@@ -19,6 +19,8 @@ interface CheckyDeskProps {
   answerId: string | null;
   /** He is drawing an answer: the board shows its outline, not the last view. */
   busy: boolean;
+  /** The question he is answering now, for the heading of the board while he draws. */
+  asking: string | null;
   /** Counts the requests to show the answer ("Show the board"): a phone switches to it. */
   reveal: number;
   /** The chat column shows the list of questions, not the chat. */
@@ -82,7 +84,7 @@ async function copy(text: string): Promise<boolean> {
  * chat or the answer.
  */
 export function CheckyDesk(props: CheckyDeskProps) {
-  const { open, repo, name, title, answerId, busy, reveal, history, onHistory, onOpenAnswer, onClear, thinking, onClose, fallbackFocus, onSeatMoved, chat, children } = props;
+  const { open, repo, name, title, answerId, busy, asking, reveal, history, onHistory, onOpenAnswer, onClear, thinking, onClose, fallbackFocus, onSeatMoved, chat, children } = props;
   const ref = useRef<HTMLElement>(null);
   const opener = useRef<Element | null>(null);
   const closeRef = useRef(onClose);
@@ -131,9 +133,15 @@ export function CheckyDesk(props: CheckyDeskProps) {
     return () => {
       delete root.dataset.checkyDesk;
       for (const element of parked) element.removeAttribute("inert");
+      // Back to where it was. Opened from his chat, whose field is gone now: to him. Opened by an address
+      // (nothing had the focus): nowhere.
       const back = opener.current;
-      const inside = back instanceof Node && desk.contains(back);
-      const target = back instanceof HTMLElement && back.isConnected && !inside && back !== document.body ? back : fallbackFocus();
+      if (back === null || back === document.body) {
+        if (desk.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+        return;
+      }
+      const inside = desk.contains(back);
+      const target = back instanceof HTMLElement && back.isConnected && !inside ? back : fallbackFocus();
       target?.focus({ preventScroll: true });
     };
     // fallbackFocus reads the stage, which lives as long as the companion.
@@ -180,7 +188,7 @@ export function CheckyDesk(props: CheckyDeskProps) {
     if (await copy(answerLink(answerId))) setCopied(true);
   };
 
-  const heading = title || (busy ? "Drawing your answer…" : answerId ? "Checky's board" : "Nothing on the board yet");
+  const heading = asking ?? (title || (busy ? "Drawing your answer…" : answerId ? "Checky's board" : "Nothing on the board yet"));
   const close = (
     <Button type="button" variant="ghost" size="icon" className="checky-desk__close" aria-label="Close Checky's desk" title="Close (Esc)" onClick={() => onClose()}>
       <XIcon aria-hidden="true" />
@@ -253,7 +261,7 @@ export function CheckyDesk(props: CheckyDeskProps) {
         <div className="checky-desk__board">
           <header className="checky-desk__head">
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-              <p className="checky-desk__eyebrow">Checky&apos;s board</p>
+              <p className="checky-desk__eyebrow">{busy && (asking || title) ? "Drawing the answer to" : "Checky's board"}</p>
               <h2 id={titleId} className="checky-desk__title" title={title || undefined}>
                 {heading}
               </h2>

@@ -794,6 +794,7 @@ function CheckyOnStage({ repos }: CompanionProps) {
         title={chat.board.title}
         answerId={chat.board.answerId}
         busy={chat.board.loading || running}
+        asking={running ? (chat.messages.findLast((message) => message.from === "you")?.text ?? null) : null}
         reveal={reveal}
         history={chat.board.history}
         onHistory={chat.showHistory}
