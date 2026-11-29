@@ -14,6 +14,7 @@ Thinkers reach paid models only through `ctx.models`. `CHECKY_LLM_MODE` or `chec
 | `CHECKY_REVIEW_APPLY` | when the analysis follows a verdict on a decision: `later` (with `checky apply-reviews`, the button on the page or the next run) or `now` | `later` |
 | `CHECKY_REVIEW_USAGE_LOG`, `CHECKY_REVIEW_BUDGET_ANTHROPIC_PER_DAY_USD`, `CHECKY_REVIEW_BUDGET_TYPESAFE_PER_DAY_USD` | usage log and budget per provider and UTC day for what follows a verdict (`checky review`, `checky apply-reviews`), instead of the general ones | the general log and budgets |
 | `CHECKY_USAGE_LOG`, `CHECKY_PRICES` | usage log, price set in `config/models.yaml` | `<data dir>/llm-usage.jsonl`, `direct` |
+| `CHECKY_LLM_CACHE` | folder of the kept answers of live models, or `off` | `<data dir>/llm-answers` |
 
 Model per thinker: the section `claude_models` of `config/models.yaml` names the Claude model per thinker id, and `default` for every thinker without a line. The default is `claude-haiku-5-5`, and `judge.finding`, `topic.cluster` and `adr.retro` use `claude-sonnet-5-5` (the reasons are in `docs/adr/0196` and `docs/adr/0232`). `briefing.today` uses `claude-sonnet-5-5` too: it asks once per role and comparison, and only when the facts changed (`docs/adr/0253`). On the server it uses `claude-opus-5-5` (`deploy/models.yaml`, which the image copies over `config/models.yaml`), with no effort line, so its six calls per new head stay fast. The facts change with a new commit, not with each new issue (`docs/adr/0252`). To judge findings with another model, change that one line. Only that thinker then asks again, the others keep their runs and their notes. `CHECKY_CLAUDE_MODEL` overrides the whole section. Jev has one model for all thinkers (`CHECKY_JEV_MODEL`). `uv run checky usage` prints the models the next run uses. `box.explain` is no thinker: `checky explain` asks it for the line Checky says at a box, with Haiku at effort low in both files (`docs/adr/0305`). `chat.quick` is no thinker either: `checky chat` asks it for the quick answer of Checky's chat when the full answer fails, with Haiku at effort low in both files (`docs/adr/0310`).
 
@@ -58,3 +59,10 @@ Typed questions for Jev (`ctx.models.jev`): each question is `{"type", "instruct
 | `score` | `[description of level 0, description of level 1, ...]`, low to high | `{"score", "confidence"}`, levels count from 0 |
 
 The gateway checks the values (`checky.llm.gateway.check_answers`): a `noul` and a `confidence` are finite numbers from 0 to 1, a `choice` is one of the options, a `score` is a finite number from 0 to the number of levels minus 1. Any other answer is `ModelRefused`. It was billed all the same.
+
+Kept answers: a live answer is kept as a file outside the board, named by the hash of its request: the mode and
+the models of the thinker, the instructions, the input and the schema (`checky/llm/answers.py`). The same request
+gets the kept answer without a call, with no tokens and no cost in the run. So a board that is rebuilt, and a
+thinker that runs again because its code changed, pay only for requests that are new. A run that failed, or whose
+output was refused in part, drops the answers it used: the next run asks anew. Fake answers are never kept. See
+docs/adr/0316.

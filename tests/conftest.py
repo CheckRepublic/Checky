@@ -13,6 +13,8 @@ os.environ.pop("FORCE_COLOR", None)
 os.environ["NO_COLOR"] = "1"
 os.environ["TERM"] = "dumb"
 os.environ["COLUMNS"] = "200"
+# No test keeps live answers in the data folder of the checkout. The tests of the answer store name a folder.
+os.environ["CHECKY_LLM_CACHE"] = "off"
 
 from checky.board.store import Board  # noqa: E402
 from checky.config import RepoConfig  # noqa: E402

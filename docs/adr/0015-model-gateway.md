@@ -1,7 +1,7 @@
 # 0015. Model gateway with modes off, fake, live and a budget
 
 ## Status
-Accepted. Refined by 0151.
+Accepted. Refined by 0151 and 0316.
 
 ## Date
 2026-11-28
