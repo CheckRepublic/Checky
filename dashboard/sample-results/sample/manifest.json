@@ -22,6 +22,7 @@
   "news.facts": 3,
   "repo.snapshot": 24,
   "rule": 1,
+  "team.harmony": 1,
   "topic": 1,
   "verdict.balance": 1
  },
@@ -69,6 +70,7 @@
   "news.facts": 3,
   "repo.snapshot": 24,
   "rule": 1,
+  "team.harmony": 1,
   "topic": 1,
   "verdict.balance": 1
  },
@@ -1545,6 +1547,23 @@
    "version": "1"
   },
   {
+   "cost_usd": 0,
+   "current": true,
+   "error": null,
+   "frame": "repo",
+   "frame_key": "repo",
+   "input_tokens": 0,
+   "model": null,
+   "notes": 1,
+   "output_tokens": 0,
+   "rejected": 0,
+   "rejections": [],
+   "status": "done",
+   "thinker": "team.harmony",
+   "type": "deterministic",
+   "version": "1"
+  },
+  {
    "cost_usd": 0.0057,
    "current": true,
    "error": null,
@@ -1803,9 +1822,18 @@
  ],
  "thinkers": [
   {
+   "id": "adr.retro",
+   "model_use": "Drafts the architecture decision nobody wrote down behind a large restructuring, from the pull requests of that time. What the team wanted is only in those texts, and a rule cannot read them.",
+   "type": "llm"
+  },
+  {
    "id": "briefing.compose",
    "model_use": null,
    "type": "deterministic"
+  },
+  {
+   "id": "briefing.today",
+   "type": "llm"
   },
   {
    "id": "classify.drift",
@@ -1838,6 +1866,11 @@
    "type": "deterministic"
   },
   {
+   "id": "drift.changepoint",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
    "id": "drift.diff",
    "model_use": null,
    "type": "deterministic"
@@ -1846,6 +1879,11 @@
    "id": "evidence.spans",
    "model_use": null,
    "type": "deterministic"
+  },
+  {
+   "id": "feed.github",
+   "model_use": null,
+   "type": "feeder"
   },
   {
    "id": "feeder.adr",
@@ -1868,6 +1906,11 @@
    "type": "llm"
   },
   {
+   "id": "link.change",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
    "id": "metric.change",
    "model_use": null,
    "type": "deterministic"
@@ -1888,7 +1931,17 @@
    "type": "deterministic"
   },
   {
+   "id": "news.facts",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
    "id": "rank.findings",
+   "model_use": null,
+   "type": "deterministic"
+  },
+  {
+   "id": "team.harmony",
    "model_use": null,
    "type": "deterministic"
   },
@@ -1901,6 +1954,11 @@
    "id": "triage.findings",
    "model_use": "Answers two typed questions per top finding: is it a plausible problem, and how severe. That takes judgment, and the answer never moves the rank.",
    "type": "decision_model"
+  },
+  {
+   "id": "verdict.balance",
+   "model_use": null,
+   "type": "deterministic"
   }
  ],
  "usage": {
@@ -2062,6 +2120,12 @@
     "input_tokens": 0,
     "output_tokens": 0,
     "runs": 2
+   },
+   "team.harmony": {
+    "cost_usd": 0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "runs": 1
    },
    "topic.compose": {
     "cost_usd": 0.0057,

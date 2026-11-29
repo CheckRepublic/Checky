@@ -7,6 +7,8 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { headline as harmonyHeadline, movement as harmonyMovement, readThemes } from "./harmonyThemes.mjs";
+
 const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../sample-results/sample");
 
 const REPO = "sample";
@@ -2188,6 +2190,114 @@ relate(cycleVerdict, hookChange, "evidence");
     thinker: "verdict.balance",
   });
   relate(balance, cycleVerdict, "derived_from");
+}
+
+// ---------------------------------------------------------------------------
+// Team harmony (team.harmony, src/checky/kinds/stage5.py)
+// ---------------------------------------------------------------------------
+
+{
+  // Team-level only: no login and no name anywhere in the payload, as the thinker writes it.
+  const LEVEL_BAND = 0.05;
+  const QUARTER_SPANS = [
+    ["2024-Q4", "2024-11-12", "2025-01-01", true],
+    ["2025-Q1", "2025-01-01", "2025-04-01", false],
+    ["2025-Q2", "2025-04-01", "2025-07-01", false],
+    ["2025-Q3", "2025-07-01", "2025-10-01", false],
+    ["2025-Q4", "2025-10-01", "2026-01-01", false],
+    ["2026-Q1", "2026-01-01", "2026-04-01", false],
+    ["2026-Q2", "2026-04-01", "2026-07-01", false],
+    ["2026-Q3", "2026-07-01", "2026-10-01", false],
+    ["2026-Q4", "2026-10-01", "2026-11-20", true],
+  ];
+  // 2024-Q4 is cut by the start of the history and had two active people: it states nothing.
+  const FEW_PEOPLE = new Set(["2024-Q4"]);
+  const MERGED = [9, 41, 48, 52, 47, 55, 61, 58, 29];
+  const SIGNALS = [
+    ["reviewers_per_pr", "Reviewers per pull request", "collaboration", "per pull request", [null, 1.4, 1.5, 1.5, 1.6, 1.6, 1.7, 1.9, 1.8], "pr"],
+    ["share_people_reviewing", "Share of active people who review others", "collaboration", "share", [null, 0.5, 0.56, 0.6, 0.6, 0.63, 0.64, 0.73, 0.7], "people"],
+    ["effective_reviewers", "Effective number of reviewers", "collaboration", "people", [null, 2.1, 2.3, 2.4, 2.4, 2.6, 2.5, 3.1, 2.9], "pr"],
+    ["share_changes_requested", "Pull requests with a change request", "collaboration", "share", [null, 0.12, 0.1, 0.13, 0.11, 0.12, 0.12, 0.12, 0.14], "pr"],
+    ["threads_per_pr", "Review threads per pull request", "collaboration", "per pull request", [null, 2.8, 2.6, 2.9, 2.5, 2.4, 2.3, 1.9, 2.1], "pr"],
+    ["comments_per_100_lines", "Inline review comments per 100 changed lines", "collaboration", "per 100 lines", [null, 1.9, 1.7, 1.8, 1.6, 1.6, 1.5, 1.2, 1.3], "pr"],
+    ["share_self_merged", "Merged by their author", "collaboration", "share", [null, 0.34, 0.31, 0.3, 0.29, 0.28, 0.27, 0.26, 0.24], "pr"],
+    ["share_without_approval", "Merged without an approval", "collaboration", "share", [null, 0.15, 0.13, 0.12, 0.1, 0.12, 0.11, 0.17, 0.14], "pr"],
+    ["share_thin", "Thinly reviewed", "collaboration", "share", [null, 0.22, 0.2, 0.19, 0.2, 0.18, 0.21, 0.2, 0.19], "pr"],
+    ["median_minutes_to_merge", "Time from opening to merge, median", "collaboration", "minutes", [null, 1490, 1320, 1240, 1180, 1100, 1010, 640, 700], "pr"],
+    ["share_positive_signs", "Positive among reactions and emoji", "tone", "share", [null, 0.91, 0.93, 0.92, 0.9, 0.94, 0.92, null, null], "signs"],
+    ["share_warm", "Comments read as warm", "tone", "share", [null, 0.21, 0.24, 0.22, 0.25, 0.23, 0.26, 0.31, 0.3], "judged"],
+    ["share_tense", "Comments read as tense", "tone", "share", [null, 0.04, 0.03, 0.05, 0.03, 0.04, 0.04, 0.04, 0.05], "judged"],
+    ["share_thanks", "Comments that thank or praise", "tone", "share", [null, 0.14, 0.15, 0.13, 0.16, 0.15, 0.14, 0.13, 0.16], "judged"],
+  ];
+  const SIGNS = [0, 44, 51, 39, 47, 58, 42, 14, 6];
+  const JUDGED = [0, 120, 140, 150, 138, 160, 172, 166, 84];
+  const nOf = (base, index) => (base === "pr" ? MERGED[index] : base === "people" ? 11 : base === "signs" ? SIGNS[index] : JUDGED[index]);
+  const median = (values) => {
+    const sorted = [...values].sort((a, b) => a - b);
+    const middle = Math.floor(sorted.length / 2);
+    return sorted.length % 2 ? sorted[middle] : round((sorted[middle - 1] + sorted[middle]) / 2, 4);
+  };
+  const full = QUARTER_SPANS.map(([, , , partial], index) => !partial && !FEW_PEOPLE.has(QUARTER_SPANS[index][0]));
+  const signals = SIGNALS.map(([id, label, group, unit, values, base]) => {
+    // The latest full quarter with a value, against the median of up to four full quarters before it.
+    const at = values.findLastIndex((value, index) => full[index] && value !== null);
+    const latestQuarter = QUARTER_SPANS.at(-2)[0];
+    const lastFull = QUARTER_SPANS.findLastIndex((_, index) => full[index]);
+    if (at !== lastFull) {
+      return {
+        id, label, group, unit,
+        latest: { quarter: latestQuarter, value: null, n: nOf(base, lastFull) },
+        baseline: null, movement: "not_enough_data",
+        reason: `Only ${nOf(base, lastFull)} reactions and emoji in ${latestQuarter.replace(/^(\d{4})-(Q\d)$/, "$2 $1")}, fewer than the 20 needed.`,
+      };
+    }
+    const earlier = values.slice(0, at).map((value, index) => (full[index] ? value : null)).filter((value) => value !== null).slice(-4);
+    const baseline = earlier.length > 0 ? median(earlier) : null;
+    const value = values[at];
+    const movement = harmonyMovement(value, baseline, LEVEL_BAND);
+    return { id, label, group, unit, latest: { quarter: QUARTER_SPANS[at][0], value, n: nOf(base, at) }, baseline, movement, reason: "" };
+  });
+  const quarters = QUARTER_SPANS.map(([quarter, from, to, partial], index) => {
+    const enough = !FEW_PEOPLE.has(quarter);
+    return {
+      quarter, from, to, partial,
+      enough_people: enough,
+      // A quarter with too few people states no count either: a count would give away the headcount.
+      merged_pull_requests: enough ? MERGED[index] : 0,
+      values: Object.fromEntries(SIGNALS.map(([id, , , , values]) => [id, enough ? values[index] : null])),
+      n: enough ? Object.fromEntries(SIGNALS.map(([id, , , , , base]) => [id, nOf(base, index)])) : {},
+    };
+  });
+  // The themes by the rules of team_harmony.py, through the port that the shared cases keep in step with it.
+  const themes = readThemes(signals);
+  const headline = harmonyHeadline(themes);
+  const comments = 3940;
+  const judged = JUDGED.reduce((sum, count) => sum + count, 0);
+  note("team.harmony", REPO, {
+    level: 3,
+    summary: `Team signals of ${QUARTER_SPANS.at(-2)[0]} against earlier quarters: ${["up", "down", "level", "not_enough_data"].map((word) => `${signals.filter((entry) => entry.movement === word).length} ${word.replace(/_/g, " ")}`).join(", ")}.`,
+    subject: [subject("repo", REPO)],
+    payload: {
+      window_from: "2024-11-12",
+      window_to: "2026-11-20",
+      rule: "Each signal is computed per calendar quarter over the merged pull requests opened by people that have a review record. The latest full quarter is set against the median of up to four earlier full quarters; a change of less than 5% is level. A quarter with fewer than 3 active people states nothing.",
+      caveats: [
+        "These measures describe recorded review and comment activity, not how the team feels.",
+        "A tone is one model's reading of one comment, without the context of the discussion.",
+        "Chat, calls and pair work leave no trace here.",
+        `Tone was judged for ${judged.toLocaleString("en-US")} of ${comments.toLocaleString("en-US")} comments, a stable sample per quarter.`,
+        "Reactions include those of readers outside the team.",
+      ],
+      tone_model: "decision-small",
+      coverage: { pull_requests: MERGED.reduce((sum, count) => sum + count, 0), with_discussion: 312, comments, comments_judged: judged, bot_comments: 418 },
+      signals,
+      quarters,
+      headline,
+      themes,
+    },
+    frame: "repo",
+    thinker: "team.harmony",
+  });
 }
 
 // ---------------------------------------------------------------------------

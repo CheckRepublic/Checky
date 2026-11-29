@@ -50,18 +50,19 @@ def fetch_clone(cfg: RepoConfig, say: Callable[[str], None] = print) -> None:
 
 
 # The reviews cost few points of the GraphQL budget, but a walk takes about a quarter of an hour on Kafka. They
-# have an interval of their own, so the hourly round stays as short as before (docs/adr/0280).
-SLOW = ("reviews",)
+# have an interval of their own, so the hourly round stays as short as before (docs/adr/0280). The discussions
+# read the pull requests of reviews.jsonl, so they come right after them (docs/adr/0313).
+SLOW = ("reviews", "discussions")
 
 
 def fetch_github(cfg: RepoConfig, say: Callable[[str], None] = print, transport: Transport | None = None) -> None:
-    """``checky fetch`` for every endpoint but the reviews. A file that cannot be fetched stays as it is."""
+    """``checky fetch`` for every endpoint but the reviews and discussions. A file that cannot be fetched stays."""
     if cfg.github:
         run_fetch(cfg, [w for w in WHAT if w not in SLOW], cfg.history_since, transport or make_transport(), say)
 
 
 def fetch_reviews(cfg: RepoConfig, say: Callable[[str], None] = print, transport: Transport | None = None) -> None:
-    """``checky fetch --what reviews``. Without a login the file stays as it is."""
+    """``checky fetch --what reviews,discussions``. Without a login the files stay as they are."""
     if cfg.github:
         run_fetch(cfg, list(SLOW), cfg.history_since, transport or make_transport(), say)
 

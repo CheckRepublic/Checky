@@ -85,6 +85,8 @@ async function tourFacts(repo: string, manifest: Manifest, persona: Persona, nav
       return { count: (await getNotes(repo, "topic")).length };
     case "bonus":
       return cohortFacts(repo);
+    case "team":
+      return { count: null };
     case "runs":
       return { count: manifest.runs.length };
   }
