@@ -276,7 +276,7 @@ export async function loadAnswer(repo: string, answerId: string, viewer: Viewer 
 function flatBlocks(blocks: unknown, depth = 0): Dict[] {
   if (depth > 5) return [];
   return recList(blocks).flatMap((block) => {
-    if (block.component === "Stack") return flatBlocks(block.blocks, depth + 1);
+    if (block.component === "Stack" || block.component === "Columns" || block.component === "Section") return flatBlocks(block.blocks, depth + 1);
     if (block.component === "Tabs") return recList(block.tabs).flatMap((tab) => flatBlocks(tab.blocks, depth + 1));
     return [block];
   });
@@ -286,7 +286,12 @@ const REPLY_LENGTH = 320;
 
 /** At most three sentences and REPLY_LENGTH characters of a text, cut only between sentences when it can. */
 function firstSentences(text: string): string {
-  const clean = text.replace(/\s+/g, " ").trim();
+  // The chat shows plain words: the stars around the words that matter and the dash of a list line go.
+  const clean = text
+    .replace(/\*\*([^*\n]+)\*\*/g, "$1")
+    .replace(/^\s*[-*•]\s+/gm, "")
+    .replace(/\s+/g, " ")
+    .trim();
   // A sentence ends at a mark followed by a space, so "score 0.83" stays one sentence.
   const sentences = clean.split(/(?<=[.!?])\s+/).filter(Boolean);
   let reply = "";
@@ -300,7 +305,8 @@ function firstSentences(text: string): string {
 
 /**
  * What Checky says about an answer in his chat, and the names it shows. The words are the answer's own:
- * the sentence of its callout, else its first text, else its title. Nothing is made up here.
+ * the sentence of its callout, else its first text, else the summary of the note of its callout, else its
+ * title. Nothing is made up here.
  */
 export async function answerReply(repo: string, answer: Note, extra: readonly Note[] = []): Promise<{ title: string; reply: string; mentions: string[] }> {
   const title = str(answer.payload.title, answer.summary);
@@ -308,17 +314,16 @@ export async function answerReply(repo: string, answer: Note, extra: readonly No
   const known = new Map(extra.map((note) => [note.id, note]));
   const resolve = async (id: string) => (await getNote(repo, id)) ?? known.get(id) ?? null;
 
+  // What the model wrote for this question comes first: the sentence of its callout, else its first text.
+  // The summary of the note a callout points at is the last choice: it may be about something beside the question.
   let reply = "";
   const callout = blocks.find((block) => block.component === "MascotCallout");
-  if (callout) {
-    const text = str(callout.text).trim();
-    const note = text ? null : await resolve(str(callout.note));
-    reply = firstSentences(text || note?.summary || "");
-  }
+  if (callout) reply = firstSentences(str(callout.text).trim());
   if (!reply) {
     const first = blocks.find((block) => block.component === "Text" && str(block.text).trim());
     if (first) reply = firstSentences(str(first.text));
   }
+  if (!reply && callout) reply = firstSentences((await resolve(str(callout.note)))?.summary ?? "");
 
   const names: string[] = [];
   for (const block of blocks) {
