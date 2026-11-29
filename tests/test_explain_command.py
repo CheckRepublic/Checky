@@ -179,8 +179,8 @@ def test_the_role_goes_in_by_its_question_not_its_name():
     assert "The reader cares about: Did we break anything?" in text and "CTO" not in text
 
 
-def test_both_model_files_name_haiku_at_low_effort():
+def test_both_model_files_name_opus_at_low_effort():
     deploy = load_yaml(config_dir().parent / "deploy" / "models.yaml")
     for models in (load_yaml(config_dir() / "models.yaml"), deploy):
-        assert models["claude_models"][PURPOSE] == "claude-haiku-5-5"
+        assert models["claude_models"][PURPOSE] == "claude-opus-5-5"
         assert models["claude_efforts"][PURPOSE] == "low"

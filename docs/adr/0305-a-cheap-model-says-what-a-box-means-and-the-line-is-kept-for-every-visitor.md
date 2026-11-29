@@ -90,3 +90,9 @@ line kept on the server and fetched ahead of the stop removes most of that wait.
 - Jev: no free text.
 - The server action as the only path: the browser queue (above).
 - Haiku at its default effort: no better lines, slower and more variable.
+
+## Refined (2026-11-29)
+
+The product owner found Haiku's lines shallow ("Haiku is very dumb"). `box.explain` runs on Claude Opus 5.5 at effort
+low in both model files, the model of the answers. A line takes longer (about 3 to 4 s), which the prefetch and the
+server cache hide for the next stops and every later visitor.

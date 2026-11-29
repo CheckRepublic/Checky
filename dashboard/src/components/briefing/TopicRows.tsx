@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { LookFirstFacts, TopicExhibit } from "./TopicExhibit";
 import { formatCount, signature, tileAnchor } from "./words";
 
-// The rows of the briefing (docs/adr/0322). Every topic has the same anatomy: on the left the sentence, why it
+// The rows of the briefing (docs/adr/0325). Every topic has the same anatomy: on the left the sentence, why it
 // matters and the one action under it; on the right the chart of the topic. Topics stand under each other.
 
 /** The two zones of a row. The left one holds the text, the right one the chart. */

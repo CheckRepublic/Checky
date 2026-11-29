@@ -4,7 +4,7 @@ import { SearchIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { Input } from "@/components/ui/input";
-import { RANGE_EVENT } from "@/lib/decisionStrip";
+import { atLeastConfident, RANGE_EVENT } from "@/lib/decisionStrip";
 
 type Sort = "oldest" | "newest" | "title";
 
@@ -15,13 +15,15 @@ const SORTS: Array<{ value: Sort; label: string }> = [
 ];
 
 interface DecisionListControlsProps {
-  /** Id of the element that holds the lists. Every entry in it carries data-decision, data-date, data-title and data-search. */
+  /** Id of the element that holds the lists. Every entry in it carries data-decision, data-date, data-title, data-search and data-confidence. */
   scope: string;
   /**
    * Changes when the entries change, for example their ids joined. A verdict replaces an entry by a new one
    * while the page is open, and the new one has no place in the order and no filter until this runs again.
    */
   entries: string;
+  /** The confidence values of the entries, lowest first. With fewer than two there is nothing to filter. */
+  levels?: number[];
 }
 
 /**
@@ -29,9 +31,10 @@ interface DecisionListControlsProps {
  * they are: this only hides the ones that do not match and gives the others their place in the order.
  * When the time strip is zoomed, the list shows the decisions of the span the strip shows.
  */
-export function DecisionListControls({ scope, entries }: DecisionListControlsProps) {
+export function DecisionListControls({ scope, entries, levels = [] }: DecisionListControlsProps) {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("oldest");
+  const [least, setLeast] = useState(0);
   const [range, setRange] = useState<{ from: string; to: string } | null>(null);
   const count = useRef<HTMLSpanElement>(null);
   const empty = useRef<HTMLParagraphElement>(null);
@@ -47,7 +50,7 @@ export function DecisionListControls({ scope, entries }: DecisionListControlsPro
     if (!root) return;
     const items = [...root.querySelectorAll<HTMLElement>("[data-decision]")];
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-    const filtered = words.length > 0 || range !== null;
+    const filtered = words.length > 0 || range !== null || least > 0;
     // A shorter list makes the page shorter, and a browser then moves what the reader looks at: the
     // strip would jump while it is zoomed. So the list keeps the room it had while a filter is on.
     if (!filtered) root.style.minHeight = "";
@@ -64,7 +67,9 @@ export function DecisionListControls({ scope, entries }: DecisionListControlsPro
     for (const item of items) {
       const text = item.dataset.search ?? "";
       const date = item.dataset.date ?? "";
-      const visible = words.every((word) => text.includes(word)) && (range === null || (date >= range.from && date <= range.to));
+      const confidence = item.dataset.confidence ? Number(item.dataset.confidence) : null;
+      const visible =
+        words.every((word) => text.includes(word)) && (range === null || (date >= range.from && date <= range.to)) && atLeastConfident(confidence, least);
       item.hidden = !visible;
       if (visible) shown += 1;
     }
@@ -78,7 +83,7 @@ export function DecisionListControls({ scope, entries }: DecisionListControlsPro
     }
     if (count.current) count.current.textContent = filtered ? `${shown} of ${items.length} decisions` : `${items.length} decisions`;
     if (empty.current) empty.current.hidden = shown > 0;
-  }, [query, sort, range, scope, entries]);
+  }, [query, sort, least, range, scope, entries]);
 
   return (
     <div className="flex flex-col gap-2">
@@ -108,13 +113,30 @@ export function DecisionListControls({ scope, entries }: DecisionListControlsPro
             ))}
           </select>
         </label>
+        {levels.length > 1 ? (
+          <label className="flex items-center gap-2 text-xs text-muted-foreground" title="How much a draft rests on: a stated reason, two changes or more, a measured difference. Documented and confirmed decisions always stay.">
+            Confidence
+            <select
+              value={least}
+              onChange={(event) => setLeast(Number(event.target.value))}
+              className="h-8 rounded-lg border border-input bg-card px-2.5 text-[13px] text-foreground outline-none focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-ring/25"
+            >
+              <option value={0}>Any</option>
+              {levels.slice(1).map((level) => (
+                <option key={level} value={level}>
+                  At least {Math.round(level * 100)}%
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
         <span className="text-xs text-muted-foreground tabular-nums">
           <span ref={count} />
           {range ? <span> in the period the strip shows</span> : null}
         </span>
       </div>
       <p ref={empty} hidden className="m-0 text-[13px] text-muted-foreground">
-        No decision matches. Clear the search, or show the whole strip.
+        No decision matches. Clear the search and the confidence filter, or show the whole strip.
       </p>
     </div>
   );
