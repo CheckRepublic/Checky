@@ -10,22 +10,27 @@ import { PageGrid } from "@/components/PageGrid";
 import { PageHeader } from "@/components/PageHeader";
 import { Panel } from "@/components/Panel";
 import { Alert } from "@/components/ui/alert";
-import { detectorCap, getManifest, getNotes } from "@/lib/board";
-import { comparable as comparableOf, comparator, headline, monthOf, periodShifts, pickReport, sizeShifts } from "@/lib/cohort";
-import { changepoints, listPairs, repoTrend } from "@/lib/drift";
+import { detectorCap, getManifest, getNoteIndex, getNotes } from "@/lib/board";
+import { comparable as comparableOf, comparator, headline, monthOf, periodShifts, pickReport, riskHeadline, sizeShifts } from "@/lib/cohort";
+import { changepoints, driftCounts, driftItems, driftVerdicts, listPairs, repoTrend } from "@/lib/drift";
 import { getFindingIndex } from "@/lib/findings";
 import { formatDate, formatInt, headSnapshot } from "@/lib/format";
 import { readReview } from "@/lib/reviewDepth";
 import { num, rec, str, strList, type Dict } from "@/lib/payload";
-import { pickBalance } from "@/lib/verdict";
+import { indexedLines, MIN_INDEX_LINES } from "@/lib/indexed";
+import { fullDay } from "@/lib/today";
+import { cn } from "@/lib/utils";
+import { pickBalance, toLedger } from "@/lib/verdict";
 
 import { CHANGES, CohortBars, Cohorts, CohortTable, MarkerFacts, PULL_REQUESTS, type CohortGroup } from "./Cohorts";
 import { Headline } from "./Headline";
 import { plural } from "./numbers";
+import { FOLD_TABLE, Lead, LEAD_BLOCK, PANEL_FOOT, SectionHead } from "./parts";
 import { Growth, PeriodShifts, drawsOverTime } from "./PeriodShifts";
 import { capsText, periodRows, PeriodsTable } from "./PeriodsTable";
 import { coverageLine, coverageText, reworkHeadline, ReviewTrend, ruleText } from "./Review";
-import { Structure } from "./Structure";
+import { DriftPanel, HotspotsPanel } from "./Structure";
+import { NoVerdict } from "./Verdict";
 
 export const metadata: Metadata = { title: "Before and after the cutoff" };
 
@@ -81,12 +86,26 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
   const shifts = periodShifts(before, after);
   const said = headline({ month, shifts, comparable, marked });
 
-  const [indexSeries, points, balances] = await Promise.all([repoTrend(repo, INDEX_METRICS), changepoints(repo), getNotes(repo, "verdict.balance")]);
+  const [indexSeries, points, balances, items, verdicts, notes, findingIndex] = await Promise.all([
+    repoTrend(repo, INDEX_METRICS),
+    changepoints(repo),
+    getNotes(repo, "verdict.balance"),
+    pair ? driftItems(repo, pair) : Promise.resolve([]),
+    driftVerdicts(repo),
+    getNoteIndex(repo),
+    getFindingIndex(repo),
+  ]);
   const series = indexSeries.filter((entry) => GROWTH_IDS.has(entry.metric));
   const overTime = drawsOverTime(series);
+  // Growth draws the indexed chart under these same conditions; the drift panel only links to it, so the chart is on the page once.
+  const growthChart = overTime && comparable.ok && Boolean(pair?.fromLabel) && indexedLines(indexSeries, pair?.fromLabel ?? "").length >= MIN_INDEX_LINES;
   // The ledger only belongs here when it compares the same two snapshots as the report; another pair would answer another question.
   const balance = pickBalance(balances);
   const ledgerHere = balance !== null && balance.frame === report.frame;
+  const ledger = ledgerHere ? toLedger(balance) : null;
+  const answered = ledger !== null && ledger.verdict !== "not_measured";
+  const counts = driftCounts(manifest, pair, items);
+  const hotspotFindings = pair?.to ? findingIndex.all.filter((finding) => finding.frame === pair.to?.frame && (finding.detector === "hotspot" || finding.detector === "untested_hotspot") && !finding.notAnalysed) : [];
 
   const nBefore = num(before.changes);
   const nAfter = num(after.changes);
@@ -99,6 +118,7 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
       : []),
   ];
   const against = comparator(cohorts);
+  const riskSaid = riskHeadline(marked, against);
   const compareGroup: CohortGroup | null = against
     ? {
         id: against.id,
@@ -124,14 +144,13 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
   ];
   const reworkSaid = review ? reworkHeadline(thinGroup, reviewedGroup) : null;
   const head = headSnapshot(manifest);
-  const findingIndex = review && head ? await getFindingIndex(repo) : null;
-  const thinFindings = (findingIndex?.all ?? [])
+  const thinFindings = (review && head ? findingIndex.all : [])
     .filter((finding) => finding.frame === head?.frame && finding.detector === "thin_review" && !finding.notAnalysed)
     .sort((a, b) => (a.rank ?? Number.MAX_SAFE_INTEGER) - (b.rank ?? Number.MAX_SAFE_INTEGER));
   // The report counts the detector at the earlier snapshot of its pair; a checked zero there makes every head finding new.
   const thinBefore = num(rec(before.findings_by_detector).thin_review);
   const thinNewSince = thinBefore === 0 && head?.frame === pair?.to?.frame ? labels.before : "";
-  const rankedAtHead = (findingIndex?.all ?? []).filter((finding) => finding.frame === head?.frame && finding.rank !== null && !finding.notAnalysed).length;
+  const rankedAtHead = (review && head ? findingIndex.all : []).filter((finding) => finding.frame === head?.frame && finding.rank !== null && !finding.notAnalysed).length;
 
   return (
     <PageGrid>
@@ -140,13 +159,19 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
         description={`Compares the changes and the structure of the code before and after the cutoff date${review ? ", changes with a visible AI marker against those without, and how merged pull requests were reviewed." : ", and changes with a visible AI marker against those without."}`}
         meta={
           <>
-            <span>cutoff {cutoff || "unknown"}</span>
             <span>
-              history {formatDate(windowFrom) || "?"} to {formatDate(windowTo) || "?"}
+              Cutoff <span className="text-foreground">{fullDay(cutoff) || cutoff || "unknown"}</span>
             </span>
-            {pair ? <span>snapshots {pair.label}</span> : null}
-            <NoteLink repo={repo} id={report.id} title="Open the cohort report with its trace">
-              <span className="font-mono">cohort.report {report.id}</span>
+            <span>
+              History {fullDay(windowFrom) || "?"} to {fullDay(windowTo) || "?"}
+            </span>
+            {pair ? (
+              <span>
+                Snapshots <span className="font-mono">{pair.label}</span>
+              </span>
+            ) : null}
+            <NoteLink repo={repo} id={report.id} title={`Open the cohort report ${report.id} with its trace`}>
+              Source note
             </NoteLink>
           </>
         }
@@ -166,7 +191,78 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
         limits={caveats.length}
       />
 
-      {/* The Checky companion walks to the first data-checky-target of a page, so this panel stays the first one. */}
+      {/* One section per question of the challenge, in its order, then how the work changed. */}
+      <SectionHead title="Better or worse" />
+      {/* The Checky companion walks to the first data-checky-target of a page: the ledger, or the box that says there is no verdict. */}
+      {answered ? (
+        <div id="verdict" className="scroll-mt-24">
+          <VerdictLedger repo={repo} />
+        </div>
+      ) : (
+        <NoVerdict repo={repo} month={month} pairLabel={pair?.label ?? null} ledger={ledger} counts={pair ? counts : null} notComparable={comparable.ok ? "" : comparable.reason} />
+      )}
+
+      <SectionHead title="Architectural drift and emerging hotspots" />
+      <DriftPanel repo={repo} pair={pair} items={items} counts={counts} verdicts={verdicts} notes={notes} growthChart={growthChart} />
+      <HotspotsPanel repo={repo} manifest={manifest} pair={pair} items={items} counts={counts} findings={hotspotFindings} labels={labels} />
+
+      <SectionHead title="AI-generated risk" />
+      <Panel
+        title="With and without a visible AI marker"
+        description="changes after the cutoff"
+        info={
+          <>
+            A marker can be a tool credit or a recognised AI account in a commit or pull request.
+            {hasSamePeriod ? " The same-period group uses the observed dates of changes with a visible AI marker, which limits the effect of comparing different times." : ""} The groups differ in
+            more than the marker, so a difference between them is an observation, not a measured effect of the marker.
+          </>
+        }
+        id="marker"
+        level={3}
+        flush
+      >
+        {riskSaid ? <Lead sentence={riskSaid.sentence} detail={riskSaid.detail} className={LEAD_BLOCK} /> : null}
+        <div className={cn("grid min-w-0 gap-x-10 gap-y-6 px-5 pb-5 lg:grid-cols-12", riskSaid && "pt-5")}>
+          <div className="min-w-0 lg:col-span-4">
+            <MarkerFacts marked={marked} after={nAfter} month={month} />
+          </div>
+          {compareGroup ? (
+            <CohortBars main={markerGroups[0] as CohortGroup} compare={compareGroup} noun={CHANGES} className="lg:col-span-8" />
+          ) : (
+            <p className="text-[13px] text-muted-foreground lg:col-span-8">The report holds no group without a marker to set the marked changes against.</p>
+          )}
+        </div>
+        <div className={PANEL_FOOT}>
+          <Fold summary="All groups as a table" count={markerGroups.length} className="basis-full" contentClassName={FOLD_TABLE}>
+            <CohortTable groups={markerGroups} />
+          </Fold>
+        </div>
+      </Panel>
+
+      <ReviewTrend repo={repo} review={review} cutoff={cutoff} thin={{ snapshot: head?.label ?? "head", findings: thinFindings, newSince: thinFindings[0]?.newSince || thinNewSince, rankedTotal: rankedAtHead }} />
+
+      {review && hasReviewGroups ? (
+        <Panel
+          title="With and without thin review"
+          description="after the cutoff, with a review record"
+          info={
+            <>
+              The same measures as for the marker groups, for groups that need no marker. Rework still counts a later touch by any change. {ruleText(review)} {coverageText(review)}
+            </>
+          }
+          id="review-groups"
+          level={3}
+          flush
+        >
+          <Cohorts
+            groups={reviewGroups}
+            noun={PULL_REQUESTS}
+            lead={<Lead sentence={reworkSaid?.sentence ?? null} detail={reworkSaid ? `${reworkSaid.detail} ${coverageLine(review)}` : coverageLine(review)} className={LEAD_BLOCK} />}
+          />
+        </Panel>
+      ) : null}
+
+      <SectionHead title="How the work changed" />
       <Panel
         data-checky-target="periods"
         title="The two periods"
@@ -182,9 +278,10 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
           </>
         }
         id="periods"
+        level={3}
         flush
       >
-        <div className="px-5 pb-4">
+        <div className="px-5 pb-5">
           {comparable.ok ? (
             <PeriodShifts shifts={shifts} month={month} />
           ) : (
@@ -192,11 +289,11 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
           )}
         </div>
         {/* Open when nothing is drawn above it, so the numbers are not hidden behind a click as well. */}
-        <Fold summary="All numbers" count={rows.length} open={!comparable.ok} className="pb-4 [&>summary]:mx-5">
-          <div className="border-t">
+        <div className={PANEL_FOOT}>
+          <Fold summary="All numbers" count={rows.length} open={!comparable.ok} className="basis-full" contentClassName={FOLD_TABLE}>
             <PeriodsTable rows={rows} compared={comparable.ok} />
-          </div>
-        </Fold>
+          </Fold>
+        </div>
       </Panel>
 
       <Panel
@@ -208,71 +305,10 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
             ? "Lines of code, files and references between modules at each snapshot of the export, light quarterly ones included. The chart on top sets them and the module edges on one axis, each relative to its value at the snapshot of the period before (= 100), so measures of very different size can be compared; module cycles join only from 5 at that snapshot. Every axis starts at zero, so a few percent stay a few percent. A shaded band is a restructuring found in the history. The change in each caption is measured from the snapshot of the period before."
             : "Lines of code, files and references between modules at the two snapshots of the report. Each is a count at one point in time, so the bars start at zero and are not rates of the periods."
         }
+        level={3}
       >
         <Growth repo={repo} series={series} indexSeries={indexSeries} changepoints={points} cutoff={cutoff} baseline={pair?.fromLabel} sizes={sizeShifts(before, after)} labels={labels} comparable={comparable.ok} />
       </Panel>
-
-      <Panel
-        title="With and without a visible AI marker"
-        description="changes merged after the cutoff"
-        info={
-          <>
-            A marker can be a tool credit or a recognised AI account in a commit or pull request.
-            {hasSamePeriod ? " The same-period group uses the observed dates of changes with a visible AI marker, which limits the effect of comparing different times." : ""} The groups differ in
-            more than the marker, so a difference between them is an observation, not a measured effect of the marker.
-          </>
-        }
-        id="marker"
-        flush
-      >
-        <div className="grid min-w-0 gap-x-8 gap-y-6 px-5 pb-5 lg:grid-cols-12">
-          <div className="min-w-0 lg:col-span-4">
-            <MarkerFacts marked={marked} after={nAfter} month={month} />
-          </div>
-          {compareGroup ? (
-            <CohortBars main={markerGroups[0] as CohortGroup} compare={compareGroup} noun={CHANGES} className="lg:col-span-8" />
-          ) : (
-            <p className="text-[13px] text-muted-foreground lg:col-span-8">The report holds no group without a marker to set the marked changes against.</p>
-          )}
-        </div>
-        <Fold summary="All groups as a table" count={markerGroups.length} className="pb-4 [&>summary]:mx-5">
-          <CohortTable groups={markerGroups} />
-        </Fold>
-      </Panel>
-
-      <ReviewTrend repo={repo} review={review} cutoff={cutoff} thin={{ snapshot: head?.label ?? "head", findings: thinFindings, newSince: thinFindings[0]?.newSince || thinNewSince, rankedTotal: rankedAtHead }} />
-
-      {review && hasReviewGroups ? (
-        <Panel
-          title="With and without thin review"
-          description="after the cutoff, with a review record"
-          info={
-            <>
-              The same measures as for the marker groups, for groups that need no marker. Rework still counts a later touch by any change. {coverageText(review)}
-            </>
-          }
-          id="review-groups"
-          flush
-        >
-          <Cohorts
-            groups={reviewGroups}
-            noun={PULL_REQUESTS}
-            lead={
-              reworkSaid ? (
-                <div className="flex flex-col gap-1 border-b px-5 pb-4">
-                  <p className="text-lg leading-snug font-semibold text-pretty text-foreground">{reworkSaid.sentence}</p>
-                  <p className="text-[13px] text-muted-foreground">{reworkSaid.detail}</p>
-                </div>
-              ) : null
-            }
-          >
-            <div className="flex flex-col gap-1 border-b px-5 py-3 text-[13px] text-muted-foreground">
-              <p>{ruleText(review)}</p>
-              <p>{coverageLine(review)}</p>
-            </div>
-          </Cohorts>
-        </Panel>
-      ) : null}
 
       <div id="caveats">
         <OpenOnHash prefix="caveats" />
@@ -302,14 +338,6 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
           </details>
         </Alert>
       </div>
-
-      <Structure
-        repo={repo}
-        manifest={manifest}
-        pair={pair}
-        labels={labels}
-        extra={ledgerHere ? { value: "ledger", label: "Better than before?", content: <VerdictLedger repo={repo} /> } : undefined}
-      />
     </PageGrid>
   );
 }

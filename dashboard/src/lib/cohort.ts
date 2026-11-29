@@ -361,3 +361,70 @@ export function periodRibbon(input: { windowFrom: string; cutoff: string; window
     afterMonths: periodMonths(input.cutoff, input.windowTo),
   };
 }
+
+/** A measure the risk sentence compares, with how it is printed: rework with one decimal, as the bars and the table print it. */
+const RISK_MEASURES = [
+  { key: "share_hotspot", base: "n", verb: "touched a hotspot file", digits: 0, missing: "Whether they touched a hotspot file was not measured." },
+  { key: "rework_share", base: "rework_eligible", verb: "were reworked within 14 days", digits: 1, missing: "Rework within 14 days was not measured." },
+] as const;
+
+/**
+ * What the marker groups say about risk, as one sentence: whether changes with a visible AI marker touched
+ * a hotspot file and were reworked within 14 days more or less often than the group they are set against.
+ * Within 2 points counts as about as often. A group or a rework base under SMALL_GROUP gives no comparison
+ * of that measure, and the sentence says so instead. null when the report has no group to compare with.
+ * Like reworkHeadline of the review groups, it only describes: the groups differ in more than the marker.
+ */
+export function riskHeadline(marked: Dict, against: { id: "unmarked_same_period" | "unmarked"; group: Dict } | null): { sentence: string; detail: string } | null {
+  if (!against) return null;
+  const other = against.group;
+  const others = against.id === "unmarked_same_period" ? "changes without one in the same period" : "changes without one";
+  const nMarked = num(marked.n);
+  const nOther = num(other.n);
+  if (nMarked === null || nOther === null || nMarked < SMALL_GROUP || nOther < SMALL_GROUP) {
+    return {
+      sentence: "Too few changes with a visible AI marker to compare how often they touched a hotspot file or were reworked.",
+      detail: `${nMarked !== null ? capital(counted(nMarked, "change")) : "An unstated number of changes"} with a marker and ${nOther !== null ? counted(nOther, "change") : "an unstated number"} without one; each group needs at least ${formatInt(SMALL_GROUP)}.`,
+    };
+  }
+
+  const clauses: { text: string; higher: boolean | null }[] = [];
+  const left: string[] = [];
+  for (const measure of RISK_MEASURES) {
+    const a = num(marked[measure.key]);
+    const b = num(other[measure.key]);
+    const baseA = num(marked[measure.base]);
+    const baseB = num(other[measure.base]);
+    if (a === null || b === null) {
+      left.push(measure.missing);
+      continue;
+    }
+    if (baseA === null || baseB === null || baseA < SMALL_GROUP || baseB < SMALL_GROUP) {
+      left.push(`Too few changes with 14 days of follow-up to compare rework (${baseA !== null ? formatInt(baseA) : "?"} and ${baseB !== null ? formatInt(baseB) : "?"}).`);
+      continue;
+    }
+    const show = (share: number) => (measure.digits === 0 ? `${wholePercent(share)}%` : `${(share * 100).toFixed(1)}%`);
+    const values = `(${show(a)} against ${show(b)})`;
+    if (Math.abs(a - b) < LEVEL_POINTS) clauses.push({ text: `${measure.verb} about as often ${values}`, higher: null });
+    else clauses.push({ text: `${measure.verb} ${a > b ? "more" : "less"} often ${values}`, higher: a > b });
+  }
+
+  let sentence: string;
+  if (clauses.length === 0) sentence = "The report gives no hotspot or rework comparison of the changes with and without a visible AI marker.";
+  else {
+    // A level clause goes first: "about as often" cannot be followed by "than", and the sentence ends on one comparison word.
+    clauses.sort((x, y) => Number(x.higher !== null) - Number(y.higher !== null));
+    const [first, second] = clauses;
+    // "but" only where the two measures point different ways, so the sentence does not hide a split.
+    const join = second && first && first.higher !== null && second.higher !== null && first.higher !== second.higher ? " but " : " and ";
+    sentence = `Changes with a visible AI marker ${clauses.map((clause) => clause.text).join(join)} ${clauses.at(-1)?.higher === null ? "as" : "than"} ${others}.`;
+  }
+
+  const reworkA = num(marked.rework_eligible);
+  const reworkB = num(other.rework_eligible);
+  const bases = `${formatInt(nMarked)} changes with a marker and ${formatInt(nOther)} without${reworkA !== null && reworkB !== null ? `; rework of the ${formatInt(reworkA)} and ${formatInt(reworkB)} with 14 days of follow-up` : ""}.`;
+  return {
+    sentence,
+    detail: [`Touching a hotspot file and being reworked soon are the two risk signals the report measures, here over ${bases}`, ...left, "An observed difference, not its cause: the groups differ in more than the marker, and the marker is a lower bound."].join(" "),
+  };
+}

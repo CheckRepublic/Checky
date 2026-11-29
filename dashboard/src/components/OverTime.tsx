@@ -4,6 +4,7 @@ import { formatNumber, niceTicks } from "@/components/views/values";
 import { joinClauses, seriesSummary } from "@/lib/chartSummary";
 import type { Changepoint, PairInfo, TrendPoint, TrendSeries } from "@/lib/drift";
 import { formatDate } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 interface OverTimeProps {
   repo: string;
@@ -20,6 +21,13 @@ interface OverTimeProps {
   zero?: boolean;
   /** The snapshot label the change in each caption is measured from. Default: the first snapshot of the series. */
   baseline?: string;
+  /**
+   * Columns of the chart grid, for a page that knows how many charts it draws. The charts scale with their
+   * column, and their 11px labels with them, so a page picks columns of about SIZE.width. Default: as many 13rem charts as fit.
+   */
+  gridClassName?: string;
+  /** Puts the legend into the chart grid as one more cell, with these classes, instead of a line under it. */
+  legendCellClassName?: string;
 }
 
 // Close to the width a chart gets on a wide screen, so the 11px labels render at about that size.
@@ -187,7 +195,7 @@ function Chart({ series, domain, changepoints, pair, cutoff, zero, baseline }: C
  * The repo metrics at every snapshot, light quarterly ones included: one small chart per metric
  * on a shared time axis. Changepoints are drawn as bands, the snapshots of the pair and a cutoff as dashed lines.
  */
-export function OverTime({ repo, series, changepoints, pair, cutoff, zero = false, baseline }: OverTimeProps) {
+export function OverTime({ repo, series, changepoints, pair, cutoff, zero = false, baseline, gridClassName, legendCellClassName }: OverTimeProps) {
   const times = series.flatMap((entry) => entry.points.map((point) => Date.parse(point.date))).filter((time) => !Number.isNaN(time));
   if (times.length === 0) return <p className="text-[13px] text-muted-foreground">The export holds no repo metric per snapshot, so there is no history to draw.</p>;
   const cutoffTime = cutoff !== undefined && !Number.isNaN(Date.parse(cutoff)) ? Date.parse(cutoff) : null;
@@ -202,44 +210,54 @@ export function OverTime({ repo, series, changepoints, pair, cutoff, zero = fals
   const snapshots = series[0]?.points ?? [];
   const value = (entry: TrendSeries, label: string) => entry.points.find((point) => point.label === label);
 
+  const legend = (
+    <p
+      className={cn(
+        "flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground [&>span]:inline-flex [&>span]:items-center [&>span]:gap-2",
+        legendCellClassName && cn("m-0 content-start", legendCellClassName),
+      )}
+    >
+      <span>
+        <i className="block size-2 rounded-full bg-chart-1" />
+        full snapshot
+      </span>
+      <span>
+        <i className="mx-0.5 block size-1.5 rounded-full bg-chart-1" />
+        quarterly, metrics only
+      </span>
+      <span>
+        <i className="block size-3 rounded-sm bg-warning-strong/20" />
+        changepoint
+      </span>
+      {pair ? (
+        <span>
+          <i className="mx-1 block h-3 w-0 border-l border-dashed border-faint" />
+          {pair.label}
+        </span>
+      ) : null}
+      {cutoffTime !== null ? (
+        <span>
+          <i className="mx-1 block h-3 w-0 border-l border-dashed border-faint" />
+          cutoff, {formatDate(cutoff)}
+        </span>
+      ) : null}
+      {!pair && snapshots[0] ? (
+        <span>
+          {snapshots.length} snapshots from {formatDate(snapshots[0].date)}
+        </span>
+      ) : null}
+    </p>
+  );
+
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] gap-x-6 gap-y-5">
+      <div className={cn("grid grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] gap-x-6 gap-y-5", gridClassName)}>
         {series.map((entry) => (
           <Chart key={entry.metric} series={entry} domain={domain} changepoints={changepoints} pair={pair} cutoff={cutoffTime} zero={zero} baseline={baseline} />
         ))}
+        {legendCellClassName ? legend : null}
       </div>
-      <p className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground [&>span]:inline-flex [&>span]:items-center [&>span]:gap-2">
-        <span>
-          <i className="block size-2 rounded-full bg-chart-1" />
-          full snapshot
-        </span>
-        <span>
-          <i className="mx-0.5 block size-1.5 rounded-full bg-chart-1" />
-          quarterly, metrics only
-        </span>
-        <span>
-          <i className="block size-3 rounded-sm bg-warning-strong/20" />
-          changepoint
-        </span>
-        {pair ? (
-          <span>
-            <i className="mx-1 block h-3 w-0 border-l border-dashed border-faint" />
-            {pair.label}
-          </span>
-        ) : null}
-        {cutoffTime !== null ? (
-          <span>
-            <i className="mx-1 block h-3 w-0 border-l border-dashed border-faint" />
-            cutoff, {formatDate(cutoff)}
-          </span>
-        ) : null}
-        {!pair && snapshots[0] ? (
-          <span>
-            {snapshots.length} snapshots from {formatDate(snapshots[0].date)}
-          </span>
-        ) : null}
-      </p>
+      {legendCellClassName ? null : legend}
       <Fold summary="Show the data" count={snapshots.length} className="text-[13px]" contentClassName="mt-2">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse [&_td]:border-b [&_td]:border-border [&_td]:py-1.5 [&_td]:pr-4 [&_td]:whitespace-nowrap [&_th]:border-b [&_th]:border-border [&_th]:py-1.5 [&_th]:pr-4 [&_th]:text-left [&_th]:text-xs [&_th]:font-medium [&_th]:whitespace-nowrap [&_th]:text-muted-foreground">

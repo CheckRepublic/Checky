@@ -10,6 +10,8 @@ import { formatDate, formatInt, formatPercent } from "@/lib/format";
 import { findingHref, findingsHref } from "@/lib/links";
 import { comparedQuarters, formatMinutes, formatQuarter, movement, type ReviewBlock, type ReviewQuarter } from "@/lib/reviewDepth";
 
+import { FOOTNOTE, Lead } from "./parts";
+
 const TITLE = "Review of merged pull requests";
 const RATE = "Review comments per 100 changed lines";
 
@@ -140,8 +142,8 @@ export function ReviewTrend({ repo, review, cutoff, thin }: ReviewTrendProps) {
   if (!review) {
     // One line, not a panel: review records need a GitHub login, so most exports lack them, and a large empty card would outweigh the data around it.
     return (
-      <p id="review" className="px-1 text-[13px] text-muted-foreground">
-        No review data in this export. Review depth can be measured for every pull request, with or without a marker: fetch the reviews with{" "}
+      <p id="review" className="scroll-mt-24 rounded-lg border border-dashed border-border-strong px-5 py-4 text-[13px] text-muted-foreground">
+        <span className="font-medium text-foreground">No review data in this export.</span> Review depth can be measured for every pull request, with or without a marker: fetch the reviews with{" "}
         <code className="whitespace-nowrap">checky fetch {repo} --what reviews</code>, which needs a GitHub login, then run <code className="whitespace-nowrap">checky run {repo}</code>.
       </p>
     );
@@ -170,23 +172,14 @@ export function ReviewTrend({ repo, review, cutoff, thin }: ReviewTrendProps) {
         </>
       }
       id="review"
+      level={3}
+      bodyClassName="gap-5"
     >
-      {said ? (
-        <div className="flex flex-col gap-1">
-          <p className="text-lg leading-snug font-semibold text-pretty text-foreground">{said.sentence}</p>
-          <p className="text-[13px] text-muted-foreground tabular-nums">{said.detail}</p>
-          <p className="text-[13px] text-muted-foreground">{ruleText(review)}</p>
-        </div>
-      ) : (
-        <div className="flex flex-col gap-1 text-[13px] text-muted-foreground">
-          <p>Fewer than two full quarters with pull requests, so there is no change to state.</p>
-          <p>{ruleText(review)}</p>
-        </div>
-      )}
+      {said ? <Lead sentence={said.sentence} detail={said.detail} /> : <p className="text-[13px] text-muted-foreground">Fewer than two full quarters with pull requests, so there is no change to state.</p>}
 
       {quarters.length > 0 ? (
         <>
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-x-8 gap-y-5 pt-1">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-x-8 gap-y-5">
             <QuarterChart title="Pull requests merged per quarter" mark="column" points={points(quarters, (quarter) => quarter.merged)} format={count} whole unit="pull requests merged" labelled={labelled} cutoff={cutoff} figure={figure(compared, (quarter) => quarter.merged, count)} />
             <QuarterChart
               title={RATE}
@@ -265,7 +258,10 @@ export function ReviewTrend({ repo, review, cutoff, thin }: ReviewTrendProps) {
         <p className="text-[13px] text-muted-foreground">The report holds no quarter.</p>
       )}
 
-      <FindingLine repo={repo} thin={thin} />
+      <div className="flex flex-col gap-2.5">
+        <FindingLine repo={repo} thin={thin} />
+        <p className={FOOTNOTE}>{ruleText(review)}</p>
+      </div>
     </Panel>
   );
 }

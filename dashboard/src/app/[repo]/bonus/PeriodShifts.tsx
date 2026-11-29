@@ -81,11 +81,19 @@ export function Growth({ repo, series, indexSeries, changepoints, cutoff, baseli
     return (
       <div className="flex min-w-0 flex-col gap-6">
         {baseline && lines.length >= MIN_INDEX_LINES ? <IndexedChart lines={lines} baseLabel={baseline} cutoff={cutoff} changepoints={changepoints} /> : null}
-        {/* OverTime fills its row with as many 13rem charts as fit, which leaves an empty fourth slot for three
-            series on a wide screen; three equal columns make the charts larger instead. */}
-        <div className="min-w-0 lg:[&>div>div:first-child]:grid-cols-3">
-          <OverTime repo={repo} series={series} changepoints={changepoints} cutoff={cutoff} zero baseline={baseline} />
-        </div>
+        {/* The small charts scale with their column, labels included, so the columns keep each chart near the
+            300 units OverTime draws in: two and the legend on a tablet, three on a laptop, three and the legend
+            on a wide screen. A free fourth column would otherwise stretch the three to half again their size. */}
+        <OverTime
+          repo={repo}
+          series={series}
+          changepoints={changepoints}
+          cutoff={cutoff}
+          zero
+          baseline={baseline}
+          gridClassName="grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+          legendCellClassName="sm:flex-col sm:gap-y-2 sm:pt-12 lg:col-span-3 lg:flex-row lg:pt-0 xl:col-span-1 xl:flex-col xl:pt-12"
+        />
       </div>
     );
   }

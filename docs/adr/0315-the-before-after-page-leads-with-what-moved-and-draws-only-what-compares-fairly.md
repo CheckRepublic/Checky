@@ -21,8 +21,50 @@ be small, a young repository has almost no period before the cutoff, and the lin
 for months and then double, which a two-point slope would place at the cutoff. Green and red mean better and
 worse in this dashboard, and a difference across a date is neither.
 
+The challenge asks "better or worse after AI?" and names architectural drift, emerging hotspots, AI-generated
+risk, and that drift is not automatically bad. A first version of this page answered none of these by name:
+the verdict ledger was a third tab at the bottom, drift and hotspots were tabs with counts only, the verdicts of
+the decision model on the drift (`drift.verdict`: intended, incidental, goal unknown) were not on the page, and
+the marker groups had bars but no sentence about risk.
+
 ## Decision
 
+- The page follows the challenge, top to bottom: the headline card, "Better or worse", "Architectural drift
+  and emerging hotspots" (`#drift` above `#hotspots`, each the full width), "AI-generated risk" (`#marker`)
+  with the review sections after it (`#review`, `#review-groups`), then "How the work changed" with the two
+  periods (`#periods`) and the growth (`#growth`), then the limits (`#caveats`). Each of these four topics has a
+  section head of its own, with more space above it than between its panels. The tabs at the bottom are gone.
+- The page keeps a small type scale in the briefing's style: 12px for footnotes and captions, 13px for labels,
+  14px for body text, 16px for panel titles, 18px for section heads and a panel's lead sentence, 28px for a
+  figure, 11px only on chart axes. Explanations a reader does not need to read a panel sit behind its info icon;
+  a caveat a claim depends on (a lower bound, an observed difference, a model's reading) stays visible as
+  a dashed-rule footnote, as on the verdict ledger. Folds and links of a panel sit in one footer row.
+- "Better or worse" is the verdict ledger when its `verdict.balance` note compares the same pair as the
+  report and measured something. Without such a note (Kafka and Hadoop, whose exports hold no run of the thinker), or
+  with the verdict `not_measured` (checky), a card in the ledger's frame answers "No answer." in the ledger's
+  place for the answer, says that the export holds no verdict and which command
+  writes it, and shows the measured better and worse counts of the drift as what the export does hold, marked
+  deterministic and "a count of directions, not a verdict". When the periods are not compared it shows no
+  counts and says why. The page computes no verdict of its own.
+- The drift panel shows the counts of module edges, changed edges, cycles and endpoints, how many differences
+  got worse, better or neither, and the verdicts of the decision model on the classified differences of the pair
+  as one bar per verdict in the chart hue, under one sentence such as "16 of the 40 classified differences were
+  intended: a change in their modules says it wanted them." The verdicts carry the decision model tag. Then up
+  to four of the largest classified differences with a known goal, the largest of each verdict among them so
+  that an intended one is not pushed out by larger incidental ones, each with its verdict (linked to the verdict note) and its direction, and links to the drift page, its module graph and
+  the growth chart. Goal unknown is left out of that list: on the real exports it is mostly the growth of lines
+  and files, which the growth panel draws.
+- The indexed chart stays at the top of the growth panel, and the drift panel links to it, so it is on the page
+  once.
+- The hotspots panel draws the first four emerging hotspots as two bars each, the hotspot value at the two
+  snapshots on the fixed 0 to 1 scale, with the commits per year, and links to the drift item, the hotspot
+  finding at the later snapshot when there is one, the module on the module map and the file on GitHub. The
+  first ten are in a folded table, and a link leads to all of them on the drift page.
+- The marker panel, under the section "AI-generated risk", is titled "With and without a visible AI marker" and opens with one sentence from `riskHeadline`: whether
+  the marked changes touched a hotspot file and were reworked within 14 days more often, less often or about
+  as often (within 2 points) as the group they are set against, with both values. A group, or a rework base,
+  under 100 gives no comparison, and the sentence says so. The line under it says that these are the two risk
+  signals the report measures, an observed difference and not its cause, and that the marker is a lower bound.
 - The page opens with a headline card: one large figure per measure the periods are compared on (a rate as a
   percent, a share in points, a median as its two values, "about level" within the band below), each with its
   before and since values in words, and the count of changes with a visible AI marker with "a lower bound". When
@@ -58,17 +100,20 @@ worse in this dashboard, and a difference across a date is neither.
   bar. All groups stay in a folded table.
 - The full tables do not go away: the table of the periods is folded under the bars, and opens by itself when
   the periods are not compared. Data marks use the one chart hue (0106), and every bar prints its label and value.
-- Without a review block the review section is one line with the command that fetches the reviews. With one, the
+- Without a review block the review section is a short dashed box with the command that fetches the reviews. With one, the
   quarter charts stay and the thinly reviewed groups get the same bars, with their table folded.
-- The limits are a native `<details>` that a link to `#caveats` opens. The verdict ledger is a third tab next to
-  drift and hotspots when its note compares the same pair as the report.
+- The limits are a native `<details>` that a link to `#caveats` opens.
 
 ## Consequences
 
 - The logic lives in `dashboard/src/lib/cohort.ts`, pure and tested by `pnpm test:cohort`; the Checky tour reads
   the same report through its `pickReport`.
-- "The two periods" stays the first panel with a Checky target, with its title and description, so the companion
-  and its tests are unchanged.
+- The first Checky target of the page is the answer to "better or worse": the ledger (`ledger`) or the box
+  without a verdict (`verdict`). The companion walks there first on the tour, so its line for the page ends on
+  that question ("First: better or worse since then?"), and the test of the line says so. "The two periods"
+  keeps its target for links that lead to it.
+- Drift and hotspots read the same drift items and verdicts as the drift page (`driftItems`, `driftCounts`,
+  `driftVerdicts`), so the two pages show the same counts.
 - A repository where little moved gets a headline that says so.
 
 ## Alternatives rejected
@@ -82,3 +127,9 @@ worse in this dashboard, and a difference across a date is neither.
 - Green and red for the direction of a difference: a difference since a date is not better or worse by itself.
 - Hiding the review section behind a tab: it would hide the page's Checky target and the review charts where
   they exist.
+- Drift, hotspots and the ledger as tabs at the bottom: a reader of the challenge looks for them by name and
+  would not find them.
+- Counting better against worse into a verdict where the export has none: a count of directions does not weigh
+  the measures, and the verdict belongs to its thinker.
+- The verdicts as green, amber and red segments, as on the drift page: an intended difference is not better and
+  an incidental one is not worse, so the bars keep the one chart hue.

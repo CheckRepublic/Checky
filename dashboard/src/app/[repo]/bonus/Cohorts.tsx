@@ -12,6 +12,7 @@ import { num, str, type Dict } from "@/lib/payload";
 import { cn } from "@/lib/utils";
 
 import { isShare, percent, show } from "./numbers";
+import { FOLD_TABLE, FOOTNOTE, PANEL_FOOT } from "./parts";
 
 /** A group of changes after the cutoff, as cohort.ai writes it, with how the page names it. */
 export interface CohortGroup {
@@ -104,7 +105,7 @@ function CohortHead({ title, group, shareOf, unit = "changes" }: CohortGroup) {
   return (
     <div className="flex flex-col gap-0.5 px-5 py-4 not-first:border-t sm:not-first:border-t-0 sm:not-first:border-l">
       <span className="text-[13px] text-muted-foreground">{title}</span>
-      <span className="text-[22px] leading-tight font-semibold tabular-nums">{n !== null ? formatInt(n) : "?"}</span>
+      <span className="text-lg leading-snug font-semibold tabular-nums">{n !== null ? formatInt(n) : "?"}</span>
       <span className="text-xs text-muted-foreground">
         {unit}
         {share !== null ? `, ${percent(share)} ${shareOf}` : ""}
@@ -129,7 +130,7 @@ function measuresOf(measures: readonly CohortMeasure[], noun: Noun): CohortMeasu
 /** The sizes of all groups side by side, then every measure of them as a table, unknown measures included. */
 export function CohortTable({ groups, noun = CHANGES }: { groups: readonly CohortGroup[]; noun?: Noun }) {
   return (
-    <div className="min-w-0 border-t">
+    <div className="min-w-0">
       <div className={cn("grid border-b", groups.length === 3 ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-1 sm:grid-cols-2")}>
         {groups.map((entry) => (
           <CohortHead key={entry.id} {...entry} />
@@ -208,7 +209,7 @@ export function MarkerFacts({ marked, after, month }: MarkerFactsProps) {
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-col gap-0.5">
-        <span className="text-[32px] leading-none font-semibold tabular-nums">{n !== null ? formatInt(n) : "?"}</span>
+        <span className="text-[28px] leading-tight font-semibold text-chart-1 tabular-nums">{n !== null ? formatInt(n) : "?"}</span>
         <span className="text-[13px] text-muted-foreground">changes since {month} carry a visible AI marker</span>
         {n !== null && n < SMALL_GROUP ? <span className="mt-1">{smallBadge}</span> : null}
       </div>
@@ -234,23 +235,22 @@ export function MarkerFacts({ marked, after, month }: MarkerFactsProps) {
           ) : null}
         </dl>
       ) : null}
-      <p className="text-xs text-muted-foreground">
-        A lower bound: a marker is a tool credit or a recognised AI account in a commit or pull request, and many changes made with an AI tool carry none.
-      </p>
+      <p className={FOOTNOTE}>A lower bound: a marker is a tool credit or a recognised AI account in a commit or pull request, and many changes made with an AI tool carry none.</p>
     </div>
   );
 }
 
 /** The review groups: paired bars first, the full table folded under them. */
-export function Cohorts({ groups, noun = CHANGES, lead, children }: { groups: readonly [CohortGroup, CohortGroup]; noun?: Noun; lead?: ReactNode; children?: ReactNode }) {
+export function Cohorts({ groups, noun = CHANGES, lead }: { groups: readonly [CohortGroup, CohortGroup]; noun?: Noun; lead?: ReactNode }) {
   return (
     <>
       {lead}
-      {children}
-      <CohortBars main={groups[0]} compare={groups[1]} noun={noun} className="px-5 py-4" />
-      <Fold summary="All numbers as a table" className="pb-4 [&>summary]:mx-5" contentClassName="mt-3">
-        <CohortTable groups={groups} noun={noun} />
-      </Fold>
+      <CohortBars main={groups[0]} compare={groups[1]} noun={noun} className="px-5 pt-4 pb-5" />
+      <div className={PANEL_FOOT}>
+        <Fold summary="All numbers as a table" className="basis-full" contentClassName={FOLD_TABLE}>
+          <CohortTable groups={groups} noun={noun} />
+        </Fold>
+      </div>
     </>
   );
 }

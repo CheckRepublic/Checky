@@ -18,10 +18,12 @@ export interface PairBar {
 }
 
 interface PairBarsProps {
-  /** The measure: "Median files per change". */
+  /** The measure: "Median files per change". Also the accessible name of the bars. */
   label: string;
+  /** What is shown in place of `label`, for a label that needs markup, such as a file name with break points. */
+  labelNode?: ReactNode;
   /** One line under the measure, for its unit or how it is counted. */
-  hint?: string;
+  hint?: ReactNode;
   bars: readonly PairBar[];
   /** The value that fills the track. 1 for shares, so every share sits on the same 0 to 100% scale. */
   max: number;
@@ -37,12 +39,12 @@ interface PairBarsProps {
  * (docs/adr/0106). Every bar prints its label and value, so the lighter fill of the compared group is
  * never the only way to tell the bars apart.
  */
-export function PairBars({ label, hint, bars, max, summary, delta, className }: PairBarsProps) {
+export function PairBars({ label, labelNode, hint, bars, max, summary, delta, className }: PairBarsProps) {
   return (
     <figure className={cn("m-0 flex min-w-0 flex-col gap-2", className)} data-checky-data={summary}>
       <figcaption className="flex min-w-0 flex-col">
         <span className="flex items-baseline justify-between gap-3">
-          <span className="text-[13px] font-medium text-foreground">{label}</span>
+          <span className="min-w-0 text-[13px] font-medium text-foreground [overflow-wrap:anywhere]">{labelNode ?? label}</span>
           {/* Neutral on purpose: green and red say better and worse in this app, and a difference here is neither. */}
           {delta ? <span className="shrink-0 text-[13px] font-semibold text-foreground tabular-nums">{delta}</span> : null}
         </span>
@@ -53,12 +55,13 @@ export function PairBars({ label, hint, bars, max, summary, delta, className }: 
           const share = bar.value === null || max <= 0 ? 0 : Math.min(1, Math.max(0, bar.value / max));
           return (
             <li key={`${bar.label}:${index}`} className="flex min-w-0 flex-col gap-1">
+              {/* The size of the group belongs to the group, so it follows the label and leaves the value alone at the right end. */}
               <span className="flex items-baseline justify-between gap-3 text-[13px]">
-                <span className="min-w-0 text-muted-foreground">{bar.label}</span>
-                <span className={cn("shrink-0 tabular-nums", bar.value === null ? "text-faint" : "text-foreground")}>
-                  {bar.text}
-                  {bar.note ? <span className="text-muted-foreground"> · {bar.note}</span> : null}
+                <span className="min-w-0 text-muted-foreground">
+                  {bar.label}
+                  {bar.note ? <span className="text-xs whitespace-nowrap text-faint tabular-nums"> · {bar.note}</span> : null}
                 </span>
+                <span className={cn("shrink-0 tabular-nums", bar.value === null ? "text-faint" : "font-medium text-foreground")}>{bar.text}</span>
               </span>
               {bar.value === null ? (
                 // Keeps the rows of measures side by side aligned. An empty track would read as zero.

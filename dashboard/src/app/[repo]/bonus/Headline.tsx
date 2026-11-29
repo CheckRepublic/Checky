@@ -55,6 +55,9 @@ function statOf(shift: Shift): Stat | null {
   return { id: shift.id, figure: isLevel(shift) ? "about level" : deltaText(shift), label, detail: `from ${from} before to ${to} since` };
 }
 
+const FIGURE = "row-span-3 grid min-w-0 grid-rows-subgrid gap-y-0.5 border-l-2 border-chart-1/30 pl-3.5";
+const FIGURE_VALUE = "m-0 text-[26px] leading-tight font-semibold whitespace-nowrap text-chart-1 tabular-nums sm:text-[28px]";
+
 /** A label pinned to a point of the strip: it grows to the right of the point in the left half and to the left in the right half, so it never leaves the card. */
 function pin(fraction: number): { style: { left: string }; className: string } {
   return { style: { left: `${(fraction * 100).toFixed(2)}%` }, className: fraction > 0.5 ? "-translate-x-full pr-1.5 text-right" : "pl-1.5" };
@@ -75,24 +78,26 @@ export function Headline({ month, shifts, sentence, marker, marked, changes, win
   const firstAt = ribbon.firstMarked;
 
   return (
-    <section aria-label={`What changed since ${month}`} data-checky-data={`${sentence} ${marker}`} className="flex min-w-0 flex-col gap-6 rounded-lg bg-card px-5 py-5 shadow-card sm:px-6">
+    <section aria-label={`What changed since ${month}`} data-checky-data={`${sentence} ${marker}`} className="flex min-w-0 flex-col gap-6 rounded-lg bg-card px-5 pt-4 pb-5 shadow-card">
       <div className="flex flex-col gap-4">
-        <h2 className="text-xl leading-tight font-semibold text-foreground sm:text-2xl">What changed since {month}</h2>
-        {stats.length > 0 ? null : <p className="max-w-[60rem] text-base leading-snug text-pretty text-muted-foreground">{sentence}</p>}
+        <h2 className="text-lg leading-snug font-semibold text-foreground">What changed since {month}</h2>
+        {stats.length > 0 ? null : <p className="max-w-[86ch] text-base leading-snug text-pretty text-muted-foreground">{sentence}</p>}
+        {/* Each figure spans three rows of the list's grid, so a label that wraps to two lines does not push the
+            detail of its figure below those of the figures beside it. */}
         <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-x-8 gap-y-5">
           {stats.map((stat) => (
-            <div key={stat.id} className="flex min-w-0 flex-col gap-0.5 border-l-2 border-chart-1/30 pl-3.5">
-              <dd className="m-0 text-[30px] leading-tight font-semibold text-chart-1 tabular-nums sm:text-[34px]">{stat.figure}</dd>
-              <dt className="text-sm font-medium text-foreground">{stat.label}</dt>
+            <div key={stat.id} className={FIGURE}>
+              <dd className={FIGURE_VALUE}>{stat.figure}</dd>
+              <dt className="text-sm leading-snug font-medium text-foreground">{stat.label}</dt>
               <dd className="m-0 text-xs text-muted-foreground tabular-nums">{stat.detail}</dd>
             </div>
           ))}
           {marked.n !== null ? (
-            <div className="flex min-w-0 flex-col gap-0.5 border-l-2 border-chart-1/30 pl-3.5">
-              <dd className="m-0 text-[30px] leading-tight font-semibold text-chart-1 tabular-nums sm:text-[34px]">{formatInt(marked.n)}</dd>
-              <dt className="text-sm font-medium text-foreground">Changes with a visible AI marker</dt>
-              <dd className="m-0 text-xs text-muted-foreground tabular-nums">
-                {marked.share !== null ? `${percent(marked.share)} of the changes since ${month}, ` : ""}a lower bound: many changes made with an AI tool carry no marker
+            <div className={FIGURE}>
+              <dd className={FIGURE_VALUE}>{formatInt(marked.n)}</dd>
+              <dt className="text-sm leading-snug font-medium text-foreground">Changes with a visible AI marker</dt>
+              <dd className="m-0 text-xs text-muted-foreground tabular-nums" title="A lower bound: many changes made with an AI tool carry no marker.">
+                {marked.share !== null ? `${percent(marked.share)} of the changes since, ` : ""}a lower bound
               </dd>
             </div>
           ) : null}
@@ -118,7 +123,7 @@ export function Headline({ month, shifts, sentence, marker, marked, changes, win
                 {at >= 0.2 ? (
                   <>
                     <span className="truncate text-[13px] font-semibold text-foreground">Before</span>
-                    <span className="truncate text-xs text-muted-foreground tabular-nums">{before}</span>
+                    <span className="truncate text-xs max-sm:hidden text-muted-foreground tabular-nums">{before}</span>
                   </>
                 ) : null}
               </span>
@@ -128,7 +133,7 @@ export function Headline({ month, shifts, sentence, marker, marked, changes, win
                     <span className="truncate text-[13px] font-semibold text-foreground">
                       Since<span className="max-sm:hidden"> {month}</span>
                     </span>
-                    <span className="truncate text-xs text-muted-foreground tabular-nums">{after}</span>
+                    <span className="truncate text-xs max-sm:hidden text-muted-foreground tabular-nums">{after}</span>
                   </>
                 ) : null}
               </span>
@@ -148,7 +153,14 @@ export function Headline({ month, shifts, sentence, marker, marked, changes, win
             <span>{monthLabel(windowFrom)}</span>
             <span>{monthLabel(windowTo)}</span>
           </div>
+          {/* A phone has no room for the lengths inside the strip, so they lead the list of marks. */}
           <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-xs text-muted-foreground sm:hidden">
+            <li>
+              <span className="font-medium text-foreground">Before</span> · {before}
+            </li>
+            <li>
+              <span className="font-medium text-foreground">Since {month}</span> · {after}
+            </li>
             <li>
               <span className="font-medium text-foreground">Cutoff (solid line)</span> · {fullDay(cutoff)}
             </li>
@@ -161,7 +173,7 @@ export function Headline({ month, shifts, sentence, marker, marked, changes, win
         </figure>
       ) : null}
 
-      <p className="border-t pt-3 text-[13px] text-muted-foreground">
+      <p className="border-t border-dashed border-border pt-2.5 text-xs text-muted-foreground">
         Observed differences, not causes ·{" "}
         <a href="#caveats">{limits > 0 ? plural(limits, "limit", "limits") : "limits"} of this comparison</a>
       </p>

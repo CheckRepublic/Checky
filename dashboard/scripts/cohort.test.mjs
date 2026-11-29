@@ -32,6 +32,7 @@ const {
   periodRibbon,
   periodShifts,
   pickReport,
+  riskHeadline,
   shiftSummary,
   sizeShifts,
   valueText,
@@ -400,4 +401,51 @@ test("indexedSummary leads with the largest movement and fits one sentence", () 
   assert.equal(summary, "Module edges +126% since t0; Lines of code +109%; References between modules +82%; cutoff 2025-03-01; 3 changepoints shaded");
   assert.ok(summary.length <= 200);
   noDashes(summary);
+});
+
+test("riskHeadline names both risk signals of the marked changes against the same period", () => {
+  const said = riskHeadline(ARTEMIS.marked, comparator({ marked: ARTEMIS.marked, unmarked: { n: 3080 }, unmarked_same_period: ARTEMIS.same }));
+  assert.equal(
+    said.sentence,
+    "Changes with a visible AI marker touched a hotspot file more often (48% against 36%) and were reworked within 14 days more often (83.0% against 76.9%) than changes without one in the same period.",
+  );
+  assert.match(said.detail, /124 changes with a marker and 2,983 without; rework of the 112 and 2,862 with 14 days of follow-up/);
+  assert.match(said.detail, /An observed difference, not its cause/);
+  assert.match(said.detail, /lower bound/);
+  noDashes(said.sentence);
+  noDashes(said.detail);
+});
+
+test("riskHeadline says so when the marked group is lower on a measure", () => {
+  // Hadoop: more hotspot files, less rework.
+  const marked = { n: 137, share_hotspot: 0.43795620437956206, rework_share: 0.2627118644067797, rework_eligible: 118 };
+  const same = { n: 259, share_hotspot: 0.3359073359073359, rework_share: 0.3048780487804878, rework_eligible: 246 };
+  const said = riskHeadline(marked, { id: "unmarked_same_period", group: same });
+  assert.equal(
+    said.sentence,
+    "Changes with a visible AI marker touched a hotspot file more often (44% against 34%) but were reworked within 14 days less often (26.3% against 30.5%) than changes without one in the same period.",
+  );
+  // Within 2 points: about as often, and the other group is all unmarked changes.
+  const level = riskHeadline({ ...marked, share_hotspot: 0.345 }, { id: "unmarked", group: same });
+  assert.equal(level.sentence, "Changes with a visible AI marker touched a hotspot file about as often (35% against 34%) and were reworked within 14 days less often (26.3% against 30.5%) than changes without one.");
+  // A level measure is said first, whichever comes first in the report, and two level ones end on "as".
+  const levelLast = riskHeadline({ ...marked, rework_share: 0.3 }, { id: "unmarked", group: same });
+  assert.match(levelLast.sentence, /^Changes with a visible AI marker were reworked within 14 days about as often \(30\.0% against 30\.5%\) and touched a hotspot file more often .* than changes without one\.$/);
+  const bothLevel = riskHeadline({ ...marked, share_hotspot: 0.345, rework_share: 0.3 }, { id: "unmarked", group: same });
+  assert.match(bothLevel.sentence, /about as often \(30\.0% against 30\.5%\) as changes without one\.$/);
+});
+
+test("riskHeadline compares nothing for a small group or a small rework base", () => {
+  const small = riskHeadline(CHECKY.marked, { id: "unmarked_same_period", group: { n: 26, share_hotspot: 0.38, rework_share: null, rework_eligible: 0 } });
+  assert.equal(small.sentence, "Too few changes with a visible AI marker to compare how often they touched a hotspot file or were reworked.");
+  assert.equal(small.detail, "12 changes with a marker and 26 changes without one; each group needs at least 100.");
+  assert.doesNotMatch(small.sentence, /more|less/);
+
+  const thinRework = riskHeadline({ ...ARTEMIS.marked, rework_eligible: 80 }, { id: "unmarked_same_period", group: ARTEMIS.same });
+  assert.equal(thinRework.sentence, "Changes with a visible AI marker touched a hotspot file more often (48% against 36%) than changes without one in the same period.");
+  assert.match(thinRework.detail, /Too few changes with 14 days of follow-up to compare rework \(80 and 2,862\)\./);
+
+  const unmeasured = riskHeadline({ ...ARTEMIS.marked, rework_share: null }, { id: "unmarked_same_period", group: ARTEMIS.same });
+  assert.match(unmeasured.detail, /Rework within 14 days was not measured\./);
+  assert.equal(riskHeadline(ARTEMIS.marked, null), null);
 });
