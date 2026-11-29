@@ -85,6 +85,11 @@ const KEY_MEASURES: Record<string, KeyMeasure[]> = {
     { key: "thin_pull_requests", label: "thinly reviewed pull requests" },
     { key: "thin_share", label: "of the lines added with a review record", format: "percent" },
   ],
+  disabled_tests: [
+    { key: "tests", label: "tests switched off" },
+    { key: "test_files", label: "test files with a marker" },
+    { key: "without_text", label: "tests without a text next to the marker" },
+  ],
   rule_violation: [
     { key: "edges", label: "dependencies break the rule" },
     { key: "files", label: "files with such a dependency" },

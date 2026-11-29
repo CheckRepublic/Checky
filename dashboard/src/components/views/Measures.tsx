@@ -85,6 +85,12 @@ const DETECTOR_MEASURES: Record<string, { order: readonly string[]; format?: Rec
     },
     merged: { fan_in_rank: ["modules"], window: ["window_from", "window_to"] },
   },
+  disabled_tests: {
+    order: ["tests", "markers", "test_files", "without_text", "oldest_since"],
+    // a date that is only a lower bound says so where it stands, not in a field of its own
+    format: { oldest_since: (value, all) => `${all.oldest_is_lower_bound === true ? "at least " : ""}${dayOf(value)}` },
+    merged: { oldest_since: ["oldest_is_lower_bound"] },
+  },
 };
 
 /** The measures of a finding as rows of name and text, in the order and the form its detector reads best. */

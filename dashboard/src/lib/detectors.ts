@@ -2,6 +2,8 @@
 const DETECTOR_NOUN: Record<string, [string, string]> = {
   "cycle.file": ["file cycle", "file cycles"],
   "cycle.module": ["module cycle", "module cycles"],
+  // one finding holds the disabled tests of a module, or of the test files outside every module
+  disabled_tests: ["disabled test group", "disabled test groups"],
   duplicates: ["duplicate", "duplicates"],
   hidden_coupling: ["hidden coupling", "hidden couplings"],
   hotspot: ["hotspot", "hotspots"],

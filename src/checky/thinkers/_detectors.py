@@ -3,6 +3,7 @@
 DETECTORS = {
     "detector.structure": ("cycle.file", "cycle.module", "hub", "oversized_component", "unstable_dependency"),
     "detector.change": ("hidden_coupling", "hotspot", "knowledge_island"),
+    "detector.disabled": ("disabled_tests",),
     "detector.duplicates": ("duplicates",),
     "detector.review": ("thin_review",),
     "detector.rules": ("rule_violation",),
