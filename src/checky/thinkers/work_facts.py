@@ -150,7 +150,8 @@ class WorkFacts(Thinker):
                     spellings.setdefault(p.casefold(), Counter())[p] += 1
             shown = {key: min(c, key=lambda s: (-c[s], s)) for key, c in spellings.items()}
             kind_of = [shown[p.casefold()] if p is not None else None for p in prefixes]
-            rule = ("A kind is the words before the colon at the start of the title, such as \"Development\"; "
+            example = min(Counter(k for k in kind_of if k is not None).items(), key=lambda item: (-item[1], item[0]))[0]
+            rule = (f"A kind is the words before the colon at the start of the title, such as \"{example}\"; "
                     f"{sum(p is not None for p in prefixes):,} of {total:,} merged changes have one.")
         elif 2 * labelled >= total:
             by = "label"

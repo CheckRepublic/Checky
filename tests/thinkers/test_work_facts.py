@@ -83,7 +83,7 @@ def test_kinds_by_title_prefix_fill_every_month_and_fold_the_rest_into_other(sho
     assert p["months"] == ["2023-01", "2023-02", "2023-03"]
     assert p["window_from"] == "2023-01-15T10:00:00Z" and p["window_to"] == "2023-03-03T10:00:00Z"
     mix = p["mix"]
-    assert mix["by"] == "title_prefix"
+    assert mix["by"] == "title_prefix" and 'such as "Development"' in mix["rule"]
     assert mix["kinds"] == ["Development", "Exam mode", "Quiz", "Iris", "Lectures", "Assessment", "other"]
     january, february, march = mix["rows"]
     assert january["changes"] == 36 and january["counts"]["Development"] == 8 and january["counts"]["other"] == 3
@@ -92,6 +92,13 @@ def test_kinds_by_title_prefix_fill_every_month_and_fold_the_rest_into_other(sho
     assert all(sum(row["counts"].values()) == row["changes"] for row in mix["rows"])
     # no bug label and no issue note: bugs are not measured, and no marker note: no AI part
     assert mix["bugs_measured"] is False and p["ai"] is None and p["bugs"] is None
+
+
+def test_the_rule_names_the_most_frequent_prefix_of_the_repository(shop_config, board):
+    p = work(shop_config, board, changes=[change(1, "2024-05-01T10:00:00Z", "MINOR: one"),
+                                          change(2, "2024-05-02T10:00:00Z", "MINOR: two"),
+                                          change(3, "2024-05-03T10:00:00Z", "Docs: three")])
+    assert p["mix"]["kinds"] == ["MINOR", "Docs", "other"] and 'such as "MINOR"' in p["mix"]["rule"]
 
 
 def test_kinds_by_label_and_without_any_reading(shop_config, board):
