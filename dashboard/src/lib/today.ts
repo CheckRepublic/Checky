@@ -112,6 +112,8 @@ export interface Tile {
   type: string;
   candidates: string[];
   title: string;
+  /** The whole topic in one sentence, written for the role. Empty in a tile the program built, and in an earlier note. */
+  statement: string;
   rows: TileRow[];
   why: string;
   /** True when the program built the tile from the facts because the model left a new rule break out. */
@@ -242,6 +244,7 @@ function briefing(note: Note): TodayBriefing {
       type: str(tile.type) || (strList(tile.candidates)[0] ?? ""),
       candidates: strList(tile.candidates),
       title: str(tile.title),
+      statement: str(tile.statement),
       rows: recList(tile.rows).map((row) => {
         const tag = str(row.tag);
         return { text: str(row.text), note: str(row.note) || null, tag: tag === "better" || tag === "watch" ? tag : "same" };
@@ -375,6 +378,7 @@ export interface ModuleCut {
  * An entry stays when its `modules` hold the module. A candidate without an entry left is dropped, and a tile
  * is dropped when none of its candidates is left. A row is dropped when its note belongs only to entries that
  * were cut. Every other row stays as the model wrote it for the repository: no text and no number is changed.
+ * The statement of a tile is about the whole repository, so a cut tile has none: the row states what was measured.
  */
 export function cutToModule(candidates: readonly Candidate[], tiles: readonly Tile[], module: string): ModuleCut {
   const kept = candidates.flatMap((candidate) => {
@@ -389,7 +393,7 @@ export function cutToModule(candidates: readonly Candidate[], tiles: readonly Ti
     tiles: tiles.flatMap((tile) => {
       const types = new Set([tile.type, ...tile.candidates]);
       if (!kept.some((candidate) => types.has(candidate.type))) return [];
-      return [{ ...tile, rows: tile.rows.filter((row) => !row.note || !elsewhere.has(row.note)) }];
+      return [{ ...tile, statement: "", rows: tile.rows.filter((row) => !row.note || !elsewhere.has(row.note)) }];
     }),
   };
 }
