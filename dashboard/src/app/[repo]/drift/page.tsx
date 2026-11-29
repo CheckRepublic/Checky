@@ -20,6 +20,7 @@ import { ApiSurface } from "./ApiSurface";
 import { ChangeGroups } from "./ChangeGroups";
 import { Changepoints } from "./Changepoints";
 import { DirectionList } from "./DirectionList";
+import { FileMix } from "./FileMix";
 import { FollowHash } from "./FollowHash";
 import { OpenOnHash } from "./OpenOnHash";
 import { Planned } from "./Planned";
@@ -173,6 +174,7 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
             id="time"
           >
             <OverTime repo={repo} series={trend} changepoints={points} pair={pair} releases={releases} />
+            <FileMix repo={repo} />
           </Panel>
           <Changepoints repo={repo} points={points} pair={pair} notes={index} decisions={decisions} />
         </PageGrid>
