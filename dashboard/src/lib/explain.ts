@@ -46,7 +46,13 @@ export interface ExplainSource {
  * `sources` and `written` come with a drop and a notice: up to three sources of the answer, and whether a
  * model wrote the line. When it did not (models off, a failure, a limit) the line is built from the sources.
  */
-export type ExplainResult = { ok: true; line: string; sources?: ExplainSource[]; written?: boolean } | { ok: false };
+export type ExplainResult = { ok: true; line: string; sources?: ExplainSource[]; written?: boolean; questions?: string[] } | { ok: false };
+
+/** What the model said about a box: the line, and on a drop or a notice the questions the reader may ask next (docs/adr/0344). */
+interface Said {
+  line: string;
+  questions: string[];
+}
 
 export const MAX_TITLE = 200;
 export const MAX_TEXT = 2000;
@@ -54,6 +60,9 @@ const MAX_PAGE = 60;
 const MAX_SAID = 300;
 /** Sources shown under an answer. */
 const MAX_LINKS = 3;
+/** Questions offered under an answer, and their length. */
+const MAX_QUESTIONS = 3;
+const MAX_QUESTION = 120;
 
 /** One box line takes about 1.5 s on Haiku; a process that hangs must not hold a slot for long. */
 const TIMEOUT_MS = 20_000;
@@ -110,6 +119,8 @@ interface Clean {
   /** The sources as text for the model. "" in the mode "line" and for a box without sources. */
   context: string;
   said: string;
+  /** A drop or a notice: the model also writes the questions the reader may ask next. Kept when the mode falls back to "line". */
+  questions: boolean;
 }
 
 function cleanInput(input: unknown): Clean | null {
@@ -126,6 +137,7 @@ function cleanInput(input: unknown): Clean | null {
     mode,
     context: "",
     said: mode === "notice" ? cleanQuestion(raw.said).slice(0, MAX_SAID) : "",
+    questions: mode === "drop" || mode === "notice",
   };
 }
 
@@ -135,7 +147,7 @@ function cleanInput(input: unknown): Clean | null {
  * export gives new sources and so a new answer.
  */
 function cacheKey(repo: string, box: Clean): string {
-  const hash = createHash("sha256").update(`${box.page}\n${box.text}\n${box.mode}\n${box.said}\n${box.context}`).digest("hex").slice(0, 32);
+  const hash = createHash("sha256").update(`${box.page}\n${box.text}\n${box.mode}\n${box.said}\n${box.context}\n${box.questions ? "questions" : ""}`).digest("hex").slice(0, 32);
   return `${repo}\u0000${box.persona}\u0000${box.title}\u0000${hash}`;
 }
 
@@ -161,9 +173,9 @@ async function sourcesOf(repo: string, raw: unknown): Promise<BoxSources> {
 // ---- memory of this server process -------------------------------------------------------------
 
 interface Memory {
-  lines: Map<string, string>;
+  lines: Map<string, Said>;
   /** Lines being written now: a prefetch and the stop itself share one process. */
-  pending: Map<string, Promise<string | null>>;
+  pending: Map<string, Promise<Said | null>>;
   running: number;
   waiting: Array<() => void>;
 }
@@ -181,7 +193,7 @@ function memory(): Memory {
 }
 
 /** A known line, moved to the young end of the cache. */
-function recall(key: string): string | null {
+function recall(key: string): Said | null {
   const { lines } = memory();
   const line = lines.get(key);
   if (line === undefined) return null;
@@ -190,7 +202,7 @@ function recall(key: string): string | null {
   return line;
 }
 
-function remember(key: string, line: string): void {
+function remember(key: string, line: Said): void {
   const { lines } = memory();
   lines.set(key, line);
   while (lines.size > CACHE_LIMIT) {
@@ -219,12 +231,25 @@ async function inSlot<T>(job: () => Promise<T>): Promise<T | null> {
   }
 }
 
+/** The questions of the command: strings that end with "?", each once, at most MAX_QUESTIONS. */
+function cleanQuestions(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  for (const item of value) {
+    const question = cleanQuestion(item).slice(0, MAX_QUESTION);
+    if (question.endsWith("?") && !out.some((known) => known.toLowerCase() === question.toLowerCase())) out.push(question);
+    if (out.length === MAX_QUESTIONS) break;
+  }
+  return out;
+}
+
 /** Runs the command for one box. The line, or null; the reason goes to the server log. Never throws. */
-function runExplain(repo: string, box: Clean): Promise<string | null> {
+function runExplain(repo: string, box: Clean): Promise<Said | null> {
   const [program = "uv", ...first] = explainCommand();
   // "--name=value": box text often starts with a dash ("-12%"), which would read as an option.
   const args = [...first, repo, `--title=${box.title}`, `--text=${box.text}`, `--page=${box.page}`, `--persona=${box.persona}`];
   if (box.mode !== "line") args.push(`--mode=${box.mode}`, `--context=${box.context}`, ...(box.said ? [`--said=${box.said}`] : []));
+  if (box.questions) args.push("--questions");
   args.push("--json");
   return new Promise((resolve) => {
     execFile(
@@ -235,7 +260,7 @@ function runExplain(repo: string, box: Clean): Promise<string | null> {
         const data = parseOutput(String(stdout));
         const line = data && typeof data.line === "string" ? data.line.trim() : "";
         if (line) {
-          resolve(line);
+          resolve({ line, questions: cleanQuestions(data?.questions) });
           return;
         }
         const reason = (data && typeof data.error === "string" && data.error) || String(stderr).trim().slice(0, 300) || error?.message || "no line";
@@ -272,12 +297,13 @@ export async function explainFor(viewer: Viewer | null, repo: string, input: unk
     }
   }
   const deep = box.mode !== "line";
-  const answer = (line: string | null): ExplainResult => {
-    if (!deep) return line ? { ok: true, line } : { ok: false };
-    const said = line ?? found.fallback;
+  const answer = (written: Said | null): ExplainResult => {
+    const questions = written && written.questions.length > 0 ? { questions: written.questions } : {};
+    if (!deep) return written ? { ok: true, line: written.line, ...questions } : { ok: false };
+    const said = written?.line ?? found.fallback;
     if (!said) return { ok: false };
     const sources = pickLinks(found.links, said, MAX_LINKS).map(({ title, href, external }) => ({ title, href, external }));
-    return { ok: true, line: said, sources, written: line !== null };
+    return { ok: true, line: said, sources, written: written !== null, ...questions };
   };
 
   const key = cacheKey(repo, box);

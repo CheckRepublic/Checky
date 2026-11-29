@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpIcon, CheckIcon, ExternalLinkIcon, MapPinIcon, PanelRightOpenIcon, RotateCwIcon, XIcon } from "lucide-react";
+import { ArrowUpIcon, CheckIcon, CornerDownRightIcon, ExternalLinkIcon, MapPinIcon, Maximize2Icon, PanelRightOpenIcon, RotateCcwIcon, RotateCwIcon, XIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, type FormEvent, type RefObject } from "react";
 
 import { AppLink } from "@/components/AppLink";
@@ -42,8 +42,10 @@ export interface ChatPanelProps {
   /** The changing line while he thinks, or null. */
   thinkingLine: string | null;
   seconds: number | null;
-  /** Chips under his last message: the questions about a box. */
+  /** The questions about a box, under his last message (written with his answer, docs/adr/0344). */
   suggestions: readonly BubbleChip[];
+  /** His short question above them ("Questions about this?"). */
+  suggestionsLabel?: string;
   /** Chips above the field while the chat is empty (saved questions, the tour, the history). */
   chips: readonly BubbleChip[];
   onShowBoard: (message: ChatMessage) => void;
@@ -51,6 +53,8 @@ export interface ChatPanelProps {
   onRetry: (message: ChatMessage) => void;
   /** Empties the chat, so the chips are back. null: nothing to clear, or the desk has its own button. */
   onClear: (() => void) | null;
+  /** Opens his desk, the large chat beside the page, with this chat (docs/adr/0344). null: none here. */
+  onExpand?: (() => void) | null;
   /** null: no question field (no right to ask, the start page). */
   field: BubbleField | null;
   /** Moves the focus into the chat when it mounts: to the field, else to the first chip. */
@@ -186,9 +190,66 @@ function Message({ message, face, onShowBoard, onRetry, onBoard, onGo }: Message
   );
 }
 
+/** The questions about a box: one per row, so a long one reads whole, under his short question. */
+function Suggestions({ label, chips }: { label?: string; chips: readonly BubbleChip[] }) {
+  return (
+    <div className="checky-chat-suggest" role="group" aria-label={label ?? "Questions to ask"}>
+      {label ? (
+        <p className="checky-chat-suggest-label" aria-hidden="true">
+          {label}
+        </p>
+      ) : null}
+      {chips.map((chip) => (
+        <button key={chip.id} type="button" title={chip.title} onClick={chip.run}>
+          <CornerDownRightIcon aria-hidden="true" />
+          <span>{chip.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The top row of his bubble: the box the next question is about, then "Start over" and the button that
+ * opens his desk. One slim row, so the chat has the room (docs/adr/0344).
+ */
+function BubbleHead({ about, disabled, onClear, onExpand }: { about: BubbleField["about"]; disabled: boolean; onClear: (() => void) | null; onExpand: (() => void) | null }) {
+  if (!about && !onClear && !onExpand) return null;
+  return (
+    <div className="checky-chat-head">
+      {about ? <AboutChip about={about} disabled={disabled} /> : <span />}
+      <div className="checky-chat-tools">
+        {onClear ? (
+          <button type="button" className="checky-chat-tool" onClick={onClear} disabled={disabled} title="Start over: empty this chat">
+            <RotateCcwIcon aria-hidden="true" />
+            Start over
+          </button>
+        ) : null}
+        {onExpand ? (
+          <button type="button" className="checky-chat-tool" onClick={onExpand} aria-label="Open the big chat" title="Open the big chat">
+            <Maximize2Icon aria-hidden="true" />
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** "About: <box>": what the next question carries, with a button to drop it. */
+function AboutChip({ about, disabled }: { about: NonNullable<BubbleField["about"]>; disabled: boolean }) {
+  return (
+    <span className="checky-chat-about" title={about.title}>
+      <span className="truncate">About: {about.title}</span>
+      <button type="button" aria-label={`Not about ${about.title}`} onClick={about.onRemove} disabled={disabled}>
+        <XIcon aria-hidden="true" className="size-3.5" />
+      </button>
+    </span>
+  );
+}
+
 /** The chat with Checky: his lines and yours, the row while he thinks, the chips and the field at the bottom. */
 export function ChatPanel(props: ChatPanelProps) {
-  const { variant, intro, introMark, messages, thinkingLine, seconds, suggestions, chips, onShowBoard, onRetry, onClear, field, focus, boardAnswer = null, onGo } = props;
+  const { variant, intro, introMark, messages, thinkingLine, seconds, suggestions, suggestionsLabel, chips, onShowBoard, onRetry, onClear, onExpand = null, field, focus, boardAnswer = null, onGo } = props;
   const rootRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -224,13 +285,7 @@ export function ChatPanel(props: ChatPanelProps) {
 
   return (
     <div ref={rootRef} className="checky-chat" data-variant={variant}>
-      {onClear && !empty ? (
-        <div className="flex justify-end">
-          <button type="button" className="checky-chat-clear" onClick={onClear} disabled={disabled}>
-            Start over
-          </button>
-        </div>
-      ) : null}
+      {face ? <BubbleHead about={field?.about ?? null} disabled={disabled} onClear={onClear && !empty ? onClear : null} onExpand={onExpand} /> : null}
       <div ref={scrollRef} className="checky-chat-scroll">
         <ol className="checky-chat-log" role="log" aria-label="Conversation with Checky">
           {empty && intro ? <Message message={{ id: 0, from: "checky", text: intro, mark: introMark }} face={face} onShowBoard={onShowBoard} onBoard={false} /> : null}
@@ -265,33 +320,27 @@ export function ChatPanel(props: ChatPanelProps) {
         ) : null}
         {suggestions.length > 0 && thinkingLine === null ? (
           <div className={face ? "pl-9" : undefined}>
-            <Chips chips={suggestions} />
+            <Suggestions label={suggestionsLabel} chips={suggestions} />
           </div>
         ) : null}
       </div>
       {empty ? <Chips chips={chips} /> : null}
 
-      {field ? <ChatField field={field} inputRef={inputRef} /> : null}
+      {/* In the bubble the box is named in its top row. */}
+      {field ? <ChatField field={field} inputRef={inputRef} about={!face} /> : null}
     </div>
   );
 }
 
-/** The question field: the "About" chip of a box above it, the pill with the yellow edge, the send button. */
-export function ChatField({ field, inputRef }: { field: BubbleField; inputRef: RefObject<HTMLInputElement | null> }) {
+/** The question field: the "About" chip of a box above it (unless `about` is false), the pill with the yellow edge, the send button. */
+export function ChatField({ field, inputRef, about = true }: { field: BubbleField; inputRef: RefObject<HTMLInputElement | null>; about?: boolean }) {
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!field.disabled) field.onSubmit();
   };
   return (
     <div className="checky-chat-foot flex flex-col gap-1.5">
-      {field.about ? (
-        <span className="checky-chat-about">
-          <span className="truncate">About: {field.about.title}</span>
-          <button type="button" aria-label={`Not about ${field.about.title}`} onClick={field.about.onRemove} disabled={field.disabled}>
-            <XIcon aria-hidden="true" className="size-3.5" />
-          </button>
-        </span>
-      ) : null}
+      {about && field.about ? <AboutChip about={field.about} disabled={field.disabled} /> : null}
       {/* The yellow edge is the focus mark of the whole field. */}
       <form
         onSubmit={submit}

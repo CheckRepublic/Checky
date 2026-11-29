@@ -23,6 +23,8 @@ export interface BoxAnswer {
   line: string;
   sources: AnswerSource[];
   written: boolean;
+  /** On a drop or a notice: the questions the reader may ask next, written with the answer (docs/adr/0344). */
+  questions: string[];
 }
 
 /** The deeper answer of a drop or a notice: the notes behind the box, and what he said already. */
@@ -72,6 +74,12 @@ function sourcesOf(value: unknown): AnswerSource[] {
   });
 }
 
+/** At most three questions, each a string that ends with "?". */
+export function questionsOf(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((entry): entry is string => typeof entry === "string" && entry.trim().endsWith("?")).map((entry) => entry.trim().slice(0, 120)).slice(0, 3);
+}
+
 async function fetchAnswer(repo: string, box: ExplainBox, persona: string, ask: DeepAsk | undefined, fetcher: typeof fetch): Promise<BoxAnswer | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ask ? DEEP_TIMEOUT_MS : TIMEOUT_MS);
@@ -86,10 +94,10 @@ async function fetchAnswer(repo: string, box: ExplainBox, persona: string, ask: 
     if (!response.ok) return null;
     const data: unknown = await response.json();
     if (data && typeof data === "object" && (data as { ok?: unknown }).ok === true) {
-      const { line, sources, written } = data as { line?: unknown; sources?: unknown; written?: unknown };
+      const { line, sources, written, questions } = data as { line?: unknown; sources?: unknown; written?: unknown; questions?: unknown };
       if (typeof line !== "string" || !line.trim()) return null;
       // The short line is always a model line; the deeper answer says whether a model wrote it.
-      return { line: line.trim(), sources: sourcesOf(sources), written: written !== false };
+      return { line: line.trim(), sources: sourcesOf(sources), written: written !== false, questions: questionsOf(questions) };
     }
     return null;
   } catch {
