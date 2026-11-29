@@ -9,6 +9,7 @@ from checky.llm.gateway import ModelGateway
 from checky.runner.manifest import Thinker
 from checky.thinkers.briefing_today import (
     ENTRY_TEXT_MAX_CHARS,
+    TEAM_WHY,
     BriefingToday,
     _fake,
     as_sent,
@@ -21,6 +22,8 @@ from checky.thinkers.briefing_today import (
     mood_of,
     number_problem,
     snapshot_labels,
+    team_tile,
+    with_team_tile,
 )
 from checky.thinkers.model_support import gate_problem
 
@@ -164,7 +167,7 @@ def for_cto(change):
 
 def test_manifest():
     t = BriefingToday()
-    assert (t.id, t.version, t.type, t.level, t.stage, t.frame) == ("briefing.today", "1.2.0", "llm", 4, 5, "pair")
+    assert (t.id, t.version, t.type, t.level, t.stage, t.frame) == ("briefing.today", "1.3.0", "llm", 4, 5, "pair")
     assert {(c.kind, c.optional) for c in t.consumes} == {("news.facts", False), ("persona", False)}
     assert t.produces == ("briefing.today",) and t.budget_tokens > 0
 
@@ -663,3 +666,39 @@ def test_a_pair_that_does_not_end_at_a_model_snapshot_gets_no_briefing(shop_conf
     gateway = Gateway()
     run_thinkers(shop_config, board, thinkers(), gateway)
     assert gateway.calls == [] and board.notes("briefing.today") == []
+
+
+def team_candidate():
+    entries = [("team:depth", "look", "Merges without an approval rose from 12% to 31%.",
+                "Is a review still expected before a merge?"),
+               ("team:tone", "good", "The share of warm comments rose from 20% to 34%.", "")]
+    made = candidate("team", 4, ["cto"], "How the team worked together in 2026-Q3: One thing is going well, one to look at.",
+                     [sentence for _ref, _flag, sentence, _question in entries], unusual=False)
+    made["entries"] = [{"ref": ref, "note": None, "title": ref, "detail": sentence, "flag": flag, "question": question}
+                       for ref, flag, sentence, question in entries]
+    return made
+
+
+def test_the_program_writes_the_tile_about_the_team_in_the_words_of_the_facts():
+    team = team_candidate()
+    written = {"candidates": ["review", "team"], "title": "Your reviewers got lazy",
+               "rows": [{"text": "Someone merges without asking.", "note": None, "tag": "watch"}],
+               "why": "People skip reviews."}
+    other = {"candidates": ["decision"], "title": "Drafts", "rows": [{"text": "1 draft.", "note": None, "tag": "same"}],
+             "why": "It is open."}
+    tiles = with_team_tile([other, written], [team])
+    assert tiles[0] is other
+    assert tiles[1] == {
+        "candidates": ["team"], "title": team["title"], "measured": True,
+        "why": "Is a review still expected before a merge?",
+        "rows": [{"text": "Merges without an approval rose from 12% to 31%.", "note": None, "tag": "watch"},
+                 {"text": "The share of warm comments rose from 20% to 34%.", "note": None, "tag": "better"}]}
+    # without a theme that needs a look there is no question to ask
+    team["entries"] = team["entries"][1:]
+    assert team_tile(team)["why"] == TEAM_WHY and [r["tag"] for r in team_tile(team)["rows"]] == ["better"]
+    assert with_team_tile([other], []) == [other]
+
+
+def test_the_team_sets_no_mood():
+    team = team_candidate()
+    assert mood_of([team_tile(team)], [team]) == ("calm", team["title"])

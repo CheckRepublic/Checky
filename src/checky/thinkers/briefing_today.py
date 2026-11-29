@@ -62,6 +62,8 @@ ENTRY_TEXT_MAX_CHARS = 1200  # the text of one issue, pull request, change, find
 NOT_SENT = ("landed", "files", "lines")  # fields of the facts note that are data for charts: not in a request
 # The reason on a tile the program builds itself, per candidate type that can have tier 1
 MEASURED_WHY = {"rule-break": "A written rule is broken.", "structure": "The structure of the modules got worse."}
+# The reason on the tile about the team when no theme asks a question: all of them are going well
+TEAM_WHY = "This is how the team works together, and it is worth saying so."
 
 SYSTEM = """You are Checky. You are the one on the team who read all of it: every merged change, every new issue,
 and the structure of the code at both ends of a comparison. Now you tell one reader what matters today.
@@ -82,6 +84,10 @@ The request is a JSON object. It is all you know:
   "title", measured "facts" and "entries". An entry with a "note" has a "text": the cut text of the issue, pull
   request, change, finding or decision behind it. Read these texts. They say what the items are about.
 - "known": standing facts that are not news. "coverage": what was compared, and what I do not look at.
+- A candidate of the type "team" says how the team reviews and talks in pull requests. It compares calendar
+  quarters, not the two days of the window, and its sentences are fixed. A program writes its tile from them:
+  you only choose whether it gets a tile and where, alone in its tile. When you speak of it in the headline or
+  the detail, speak of the practice of the team and never of a person, and copy its figures.
 
 Your answer:
 - "headline": one sentence, at most 140 characters: the one thing this reader should know first.
@@ -389,6 +395,25 @@ def measured_tile(candidate: dict[str, Any]) -> dict[str, Any]:
             "why": MEASURED_WHY.get(candidate["type"], "A written target is broken."), "measured": True}
 
 
+def team_tile(candidate: dict[str, Any]) -> dict[str, Any]:
+    """The tile about the team, built by the program: one row per flagged theme in the fixed words of
+    ``team.harmony``, and as the reason the question of the first theme that needs a look. No model words a
+    sentence about how people work together, so none can blame or name anyone (docs/adr/0314, 0327)."""
+    themes = candidate.get("entries") or []
+    rows = [{"text": str(theme["detail"]), "note": None, "tag": "watch" if theme.get("flag") == "look" else "better"}
+            for theme in themes[:MAX_ROWS]]
+    why = next((theme["question"] for theme in themes if theme.get("flag") == "look" and theme.get("question")),
+               TEAM_WHY)
+    return {"candidates": ["team"], "title": candidate["title"], "rows": rows, "why": why, "measured": True}
+
+
+def with_team_tile(tiles: list[dict[str, Any]], candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Every tile that names the team is replaced by the tile the program builds. Another candidate type the
+    model put beside it leaves the tiles, and is sorted with the types that have none."""
+    team = next((c for c in candidates if c["type"] == "team"), None)
+    return [team_tile(team) if team and "team" in tile["candidates"] else tile for tile in tiles]
+
+
 def lead_first(tiles: list[dict[str, Any]], leads: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The tiles with every candidate that must have a tile, the first of them in front. A candidate that no
     tile holds gets a measured tile. The tile of the first one moves to the front, and its type becomes the
@@ -445,7 +470,7 @@ def _fake(sent: dict[str, Any]) -> dict[str, Any]:
 
 class BriefingToday(Thinker):
     id = "briefing.today"
-    version = "1.2.0"
+    version = "1.3.0"  # 1.3.0: the tile about the team is built by the program (docs/adr/0327)
     type = "llm"
     level = 4
     stage = 5
@@ -513,7 +538,8 @@ class BriefingToday(Thinker):
             ctx.reject("answer", f"refused after one more request: {problem}", "briefing.today", what)
             return None
         # what is left can only be check 5: the program gives every candidate that must have a tile its tile
-        tiles = lead_first(answer["tiles"], leads) if leads else answer["tiles"]
+        tiles = with_team_tile(answer["tiles"], candidates)
+        tiles = lead_first(tiles, leads) if leads else tiles
         in_tiles = {type_ for tile in tiles for type_ in tile["candidates"]}
         left = [type_ for type_ in dict.fromkeys([*answer["usual"], *types]) if type_ not in in_tiles]
         # "usual" is only what the facts call usual. A type the three tiles had no room for is not usual by that

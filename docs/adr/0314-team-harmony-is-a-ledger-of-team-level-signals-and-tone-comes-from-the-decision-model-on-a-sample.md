@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Builds on 0281, 0282 and 0313.
+Accepted. Builds on 0281, 0282 and 0313. Refined by 0327.
 
 ## Date
 
