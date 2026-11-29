@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { askChecky, openAnswer, type BoardReply, type CheckyReply } from "@/app/[repo]/ask/checkyActions";
 import { LINES, MARK_MODEL, MARK_QUICK, THINK_STEP_MS } from "@/lib/checkyLines";
+import type { AnswerSource } from "@/lib/checkyExplainClient";
 import { boxText, pageContext } from "@/lib/checkyPage";
 import type { Persona } from "@/lib/persona";
 
@@ -20,6 +21,8 @@ export interface ChatMessage {
   about?: string;
   /** How Checky knows what he says (MARK_BOARD, MARK_MODEL or MARK_QUICK). */
   mark?: string;
+  /** The sources of what he said about a box, for the reader to open (docs/adr/0324). */
+  sources?: AnswerSource[];
   /** A quick answer or the line that none came (docs/adr/0310): the question, for "Try the full answer". */
   retry?: string;
   /** With `retry`: no answer came at all, so the chip asks again rather than for the full answer. */

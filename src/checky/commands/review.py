@@ -7,13 +7,14 @@ slow part:
 1. recorded: the verdict is one more line in the review log of the repository (``checky.reviews``). This
    needs no lock on the board, so it is done at once, also while another command works on the board.
 2. applied: ``feed.reviews`` reads the log and ``adr.retro`` freezes or drops the decision, and the export
-   is written. A review asks ``adr.retro`` nothing new (``adr_ask`` is off), so this step calls no model
-   and a reload shows the verdict after a moment.
+   is written. This step asks ``adr.retro`` nothing new (``adr_ask`` is off), so it calls no model and a
+   reload shows the verdict after a moment.
 3. done: the command has ended. By default nothing more ran: the thinkers that depend on decisions (rules,
    drift verdicts, judgments, topics) wait, and the export says how many decisions wait (``reviews`` in
    the manifest). They follow with ``checky apply-reviews <repo>``, with a ``checky run``, or with the
    next commit that ``checky watch`` sees. With CHECKY_REVIEW_APPLY=now they run in this step instead,
-   which calls models and can take minutes.
+   which calls models and can take minutes. The follow-up, in either way, lets ``adr.retro`` ask the
+occasions that are open: new drafts can show new problems (docs/adr/0270).
 
 With ``--json`` each step prints one JSON object on a line of its own, with "phase". See docs/adr/0234
 and 0270.
@@ -127,10 +128,11 @@ def apply(cfg: RepoConfig, board: Board, adr_id: str, verdict: str, *, llm: str 
         thinkers = discover()
         mode = apply_mode(cfg)
         gateway = build_gateway(llm)
-        # a verdict is applied, nothing more: adr.retro keeps and freezes, and asks no occasion that is open.
-        # So the first step calls no model and is quick.
-        cfg = cfg.model_copy(update={"limits": {**cfg.limits, "adr_ask": False}})
-        steps = [Runner(cfg, board, gateway=gateway, thinkers=thinkers, only=set(FIRST_STEP),
+        # The first step applies the verdict, nothing more: adr.retro keeps and freezes, and asks no occasion that
+        # is open, so it calls no model and the page answers at once. The second step, the follow-up of mode
+        # "now", may ask the open occasions: it runs in the background, and new drafts can show new problems.
+        quick = cfg.model_copy(update={"limits": {**cfg.limits, "adr_ask": False}})
+        steps = [Runner(quick, board, gateway=gateway, thinkers=thinkers, only=set(FIRST_STEP),
                         log=lambda _line: None, use_recorded_frames=True, **told),
                  Runner(cfg, board, gateway=gateway, thinkers=thinkers, only=affected(thinkers),
                         log=lambda _line: None, use_recorded_frames=True, **told)][: 2 if mode == "now" else 1]
@@ -153,15 +155,14 @@ def apply(cfg: RepoConfig, board: Board, adr_id: str, verdict: str, *, llm: str 
 def follow(cfg: RepoConfig, board: Board, *, llm: str | None = None, export: bool = True) -> dict[str, Any]:
     """Run everything behind the decisions for the verdicts that wait, and write the export.
 
-    This is the step a verdict leaves out in mode "later". It asks ``adr.retro`` nothing new, like a verdict.
-    Returns the runs, what they used, and what still waits afterwards."""
+    This is the step a verdict leaves out in mode "later". ``adr.retro`` may ask the occasions that are open, so
+    this step can call models and cost money, within the budget of the reviews. Returns the runs, what they used, and what still waits afterwards."""
     # a reader follows the round only where the export is written too
     told = {"source": "review", "status": StatusFile(status_path(cfg.name)) if export else None}
     out: dict[str, Any] = {"phase": "done", "error": None, "runs": [],
                            "usage": {"input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0}}
     try:
         thinkers = discover()
-        cfg = cfg.model_copy(update={"limits": {**cfg.limits, "adr_ask": False}})
         runner = Runner(cfg, board, gateway=build_gateway(llm), thinkers=thinkers, only=affected(thinkers),
                         log=lambda _line: None, use_recorded_frames=True, **told)
     except (CatalogError, ModelUnavailable, FileNotFoundError) as err:

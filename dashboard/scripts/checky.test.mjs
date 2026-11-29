@@ -92,7 +92,7 @@ test("viewOf names the repository and the view of every page of the app", () => 
     "/sample/map/exam": ["sample", "module"],
     "/sample/adrs": ["sample", "adrs"],
     "/sample/ask": ["sample", "ask"],
-    "/sample/topics": ["sample", "topics"],
+    "/sample/insights": ["sample", "insights"],
     "/sample/bonus": ["sample", "bonus"],
     "/sample/runs": ["sample", "runs"],
     "/sample/notes/n_8b2d7df8ba3f538e": ["sample", "note"],
@@ -150,8 +150,8 @@ test("matchView finds a view by its name, with and without 'go to'", () => {
     home: "briefing",
     ask: "ask",
     "open ask": "ask",
-    topics: "topics",
-    "go to topics": "topics",
+    insights: "insights",
+    "go to insights": "insights",
     bonus: "bonus",
     "Before/after March 2025": "bonus",
     "show me the before/after march 2025 page": "bonus",
@@ -239,9 +239,9 @@ test("the tour goes through the tab bar in its order", () => {
   ]);
   assert.deepEqual(tourStops(["map", "briefing"], lines).map((stop) => stop.nav), ["map", "briefing"]);
   assert.deepEqual(tourStops([], lines), []);
-  // the navigation of the sample repository: 7 tabs, no Before/after
+  // the navigation of the sample repository: 6 tabs, no Before/after
   const sample = navFor("sample", { briefing: 1, "finding.ranked": 1, "drift.item": 1, "code.dependency_graph": 1, adr: 1, topic: 1 });
-  assert.deepEqual(tourStops(sample.map((link) => link.id), []).map((stop) => stop.nav), ["briefing", "findings", "drift", "map", "adrs", "topics", "runs"]);
+  assert.deepEqual(tourStops(sample.map((link) => link.id), []).map((stop) => stop.nav), ["briefing", "findings", "drift", "map", "adrs", "runs"]);
 });
 
 test("tourLine names the count of each stop, and falls back to the page line without one", () => {
@@ -254,7 +254,7 @@ test("tourLine names the count of each stop, and falls back to the page line wit
   assert.equal(tourLine("adrs", { count: 2, documented: 1, derived: 1 }), "2 decisions. Some are written down, some I derived from the history.");
   assert.equal(tourLine("adrs", { count: 2, documented: 2, derived: 0 }), "2 decisions. Written down in the repository.");
   assert.equal(tourLine("adrs", { count: 1, documented: 0, derived: 1 }), "1 decision. Derived from the history, none written down.");
-  assert.equal(tourLine("topics", { count: 1 }), "1 topic. Judgments that belong together, under one heading.");
+  assert.equal(tourLine("insights", { count: null }), "The charts behind the briefing: where the changes landed and how the structure moved.");
   assert.equal(tourLine("bonus", { count: 1902, after: 1416, month: "March 2025" }), "1,902 changes before March 2025, 1,416 after. Same code, two periods.");
   assert.equal(tourLine("bonus", { count: 5, after: null }), "5 changes before the cutoff. Same code, two periods.");
   assert.equal(tourLine("runs", { count: 88 }), "88 runs so far. Here is how much of the code went to a model.");
@@ -480,13 +480,27 @@ test("pickNotable walks to the heaviest mark, the box higher up on a tie", () =>
   const figures = { title: "Key figures", top: 509, marks: [AI_FIGURE] };
   const ledger = { title: "Sample since March 2025", top: 686, marks: [{ tone: "same", word: "same", row: [], whole: false }, RULES_ROW, CYCLE_ROW] };
   // worse beats a value marked against its usual one, though the figures stand higher
-  assert.deepEqual(pickNotable([figures, ledger]), { index: 1, line: 'Heads up: "Rule violations" got worse, 0 to 0.02 per 1,000 lines.' });
-  assert.deepEqual(pickNotable([{ ...ledger, marks: [CYCLE_ROW] }]), { index: 0, line: 'Heads up: "Modules inside a cycle" got worse, 0% to 14%.' });
+  assert.deepEqual(pickNotable([figures, ledger]), { index: 1, line: 'Heads up: "Rule violations" got worse, 0 to 0.02 per 1,000 lines.', mark: RULES_ROW });
+  assert.deepEqual(pickNotable([{ ...ledger, marks: [CYCLE_ROW] }]), { index: 0, line: 'Heads up: "Modules inside a cycle" got worse, 0% to 14%.', mark: CYCLE_ROW });
   // the same weight twice: the box higher on the page, wherever it stands in the list
   const low = { title: "Low", top: 900, marks: [CYCLE_ROW] };
   const high = { title: "High", top: 100, marks: [RULES_ROW] };
   assert.equal(pickNotable([low, high])?.index, 1);
   assert.equal(pickNotable([high, low])?.index, 0);
+});
+
+test("a mark in a card of a row of cards belongs to that card: he stands there and names it", () => {
+  // The row "Key figures" is the outer box; its card "New bug reports" carries the mark (docs/adr/0324).
+  const quiet = { tone: "same", word: "usual 313 in the 31 days before", row: ["Merged changes", "294", "usual 313 in the 31 days before"], whole: true, inner: "Merged changes" };
+  const marked = { tone: "alert", word: "usual 48 in the 31 days before", row: ["New bug reports", "77", "usual 48 in the 31 days before"], whole: true, inner: "New bug reports" };
+  const picked = pickNotable([{ title: "Key figures", top: 100, marks: [quiet, marked] }]);
+  assert.equal(picked.index, 0);
+  assert.equal(picked.mark, marked);
+  assert.equal(picked.mark.inner, "New bug reports");
+  assert.equal(picked.line, 'Heads up: "New bug reports" is at 77, usual 48 in the 31 days before.');
+  // A mark of the box itself keeps the title of the box.
+  const own = { tone: "alert", word: "against the goal", row: ["2 breaks", "against the goal"], whole: true };
+  assert.equal(pickNotable([{ title: "Rules", top: 0, marks: [own] }]).line, 'Heads up: "Rules", against the goal.');
 });
 
 test("pickNotable stays quiet when nothing calls for attention", () => {

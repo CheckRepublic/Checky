@@ -17,7 +17,7 @@ The GitHub command line tool `gh` is optional: `checky fetch` uses its login whe
 
 ```sh
 uv sync
-uv run checky catalog    # the 43 thinkers in run order, and a check that the note kinds form no cycle
+uv run checky catalog    # the 47 thinkers in run order, and a check that the note kinds form no cycle
 uv run pytest            # builds a small example repository and runs every thinker on it, no network, no model
 ```
 
@@ -230,6 +230,12 @@ https://checky.rocks runs the dashboard for the presentation ([ADR 0227](docs/ad
   In that run ([ADR 0271](docs/adr/0271-ci-builds-the-image-once-and-deploys-it.md)) `.github/workflows/ci.yml` builds `deploy/Dockerfile` once, tests it, pushes it to
   `ghcr.io/checkrepublic/checky` and starts it on the server through the restricted user `checky-deploy`.
   The deploy fails when `/` answers without a login, so a wrong `CHECKY_AUTH` in `app.env` turns the job red.
+- Without GitHub Actions, deploy from your own machine: `just deploy` builds the image of the commit that is checked
+  out (linux/amd64), copies it to the server `patsvm` over SSH and starts it there, together with `compose.yaml` and
+  `nginx.conf` of the same commit; the earlier files are kept as `*.bak-<time>`. It needs SSH with sudo on the host and
+  a clean working tree. `just ship` runs the checks first, `just logs` shows the last lines of the containers
+  ([ADR 0323](docs/adr/0323-a-deploy-can-run-from-a-machine-of-the-team.md)). A deploy through CI changes only the
+  image: after a change to `deploy/compose.yaml` or `deploy/nginx.conf`, use `just deploy`.
 - On the server, `/opt/checky` holds `compose.yaml` and `nginx.conf` from `deploy/`, the root-only `app.env`
   (keys, `CHECKY_JWT_SECRET`, `CHECKY_PASSWORD_HASHES` from `dashboard/scripts/hash-password.mjs`) and `data/`
   (boards, export, usage log). Copy boards with `sqlite3 <board> ".backup <file>"`, not while a run writes.
