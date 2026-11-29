@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { AppLink } from "@/components/AppLink";
 import { Chip } from "@/components/Chip";
+import { ModelTag } from "@/components/ModelText";
 import { NoteLink } from "@/components/NoteLink";
 import { buttonVariants } from "@/components/ui/button";
 import type { Decision } from "@/lib/decisions";
@@ -29,7 +30,7 @@ export function DecisionField({ label, children }: { label: string; children: Re
 
 /** Where a decision comes from, as one chip: a draft, a confirmed draft or a documented record. */
 export function DecisionChip({ decision }: { decision: Decision }) {
-  if (decision.origin === "derived") return <Chip tone="llm">Draft</Chip>;
+  if (decision.origin === "derived") return <ModelTag note="draft" title="Checky wrote this draft with a model, from the history. No human has confirmed it" />;
   if (decision.origin === "confirmed") return <Chip tone="success">Confirmed</Chip>;
   return <Chip tone="success">{decision.status === "superseded" ? "Superseded" : "Documented"}</Chip>;
 }
@@ -116,6 +117,8 @@ export function DecisionRow({ repo, decision: d, github, reviewer }: DecisionRow
       data-decision={d.note.id}
       data-date={d.date}
       data-title={d.title}
+      // only a draft is a guess: a confirmed or documented decision passes the confidence filter
+      data-confidence={draft ? (d.confidence ?? undefined) : undefined}
       data-search={[d.title, d.adrId, d.decision, d.reason, d.alternatives, ...sources.pulls.map((row) => row.label), ...sources.issues.map((row) => row.label)].join(" ").toLowerCase()}
     >
       <details className="group/row min-w-0 flex-1">
@@ -140,7 +143,7 @@ export function DecisionRow({ repo, decision: d, github, reviewer }: DecisionRow
             ) : null}
             {d.reason || d.kind || d.alternatives ? (
               <div className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
-                {d.reason ? <DecisionField label="Why">{d.reason}</DecisionField> : null}
+                {d.reason ? <DecisionField label="Reason">{d.reason}</DecisionField> : null}
                 {d.kind ? (
                   <DecisionField label="Kind of decision">
                     <Chip className="mr-1.5">{d.kind}</Chip>

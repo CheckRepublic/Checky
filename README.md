@@ -17,7 +17,7 @@ The GitHub command line tool `gh` is optional: `checky fetch` uses its login whe
 
 ```sh
 uv sync
-uv run checky catalog    # the 42 thinkers in run order, and a check that the note kinds form no cycle
+uv run checky catalog    # the 47 thinkers in run order, and a check that the note kinds form no cycle
 uv run pytest            # builds a small example repository and runs every thinker on it, no network, no model
 ```
 
@@ -41,7 +41,7 @@ GraphQL points per hour ([ADR 0280](docs/adr/0280-reviews-come-from-the-graphql-
 The discussions of those pull requests (`discussions.jsonl`: comments, review texts, inline comments, reactions) come
 the same way, 20 pull requests per call. The first fetch on Kafka needs about 4,700 points and may stop at the limit
 once; the next fetch asks what is missing and the pull requests of the last 60 days, and later fetches only those. Their text never reaches the export
-([ADR 0313](docs/adr/0313-discussions-get-their-own-file-and-feeder-and-their-text-never-leaves-the-board.md)).
+([ADR 0315](docs/adr/0315-discussions-get-their-own-file-and-feeder-and-their-text-never-leaves-the-board.md)).
 
 For each pull request merged in the last 60 days, `fetch` also asks whether a review approved it at or before
 the merge. That is one request per pull request, asked once: the next `fetch` takes the answer from the cache
@@ -76,6 +76,9 @@ a file `.env` in the repository root. It is not checked in and never printed.
 | `CHECKY_REPOS` | folder with the clones | `$CHECKY_DATA/repos` |
 | `CHECKY_BOARDS` | folder with one board file per repository | `$CHECKY_DATA/boards` |
 | `CHECKY_RESULTS_DIR` | export folder as an absolute path, also read by the dashboard | `./results` |
+| `CHECKY_LOG_FILE` | the log of every command: each round, each run with its full error, each refusal of the write gate, each fetch; rotated at 10 MB, five files kept | `<data dir>/logs/checky.log` |
+| `CHECKY_LOG_LEVEL` | the level of that log | `INFO` |
+| `CHECKY_THINKER_TIMEOUT_SECONDS` | seconds one run of a thinker may take; a run past it ends as failed and the round goes on. A thinker can state its own (`timeout_seconds`) | `1800` |
 | `CHECKY_LLM_MODE` | `off`, `fake` or `live` | `live` with a key, else `off` |
 
 ## Keep it up to date
@@ -88,6 +91,8 @@ uv run checky watch kafka --once                 # one round with a fetch of eve
 uv run checky rebuild kafka                      # set the board aside and compute everything again
 uv run checky restore kafka                      # list the boards that were set aside
 uv run checky restore kafka 20261128T201500Z     # switch back to one of them
+uv run checky demo-step artemis-demo             # a demo: the next real commit, then one round
+uv run checky demo-reset artemis-demo            # the demo ten commits back, then one round
 ```
 
 A rebuild keeps the clone, the GitHub cache, the verdicts of reviewers and the usage log, and it deletes
@@ -159,6 +164,21 @@ uv run checky apply-reviews artemis                                    # let rul
 Measured on Artemis (6,292 changes since 2023): the first sort costs 0.18 USD, the drafts 5.65 USD, and they gave
 290 drafts, 285 with a reason that a pull request or issue states. A run after that asks nothing.
 
+## Tests that are switched off
+
+`detector.disabled` reads the test files of every key snapshot and writes one finding `disabled_tests` per module:
+how many tests are switched off there, since when, and the text next to each marker. A marker is `@Disabled` or
+`@Ignore` in Java and `it.skip`, `test.skip`, `xit`, `xtest`, `describe.skip`, `xdescribe` or `test.describe.skip`
+in TypeScript. A test that runs under a condition does not count, and neither does one that is off by design: an
+override that takes an inherited test out for one subclass, a test without a statement, a base class whose tests
+run in its subclasses. The date is that of the commit before which the test was not switched off, with its short
+hash. A commit that only rewrote the marker, as a move from JUnit 4 to JUnit 5 does, is passed over, and where the
+history of the clone ends first the finding says "at least since". The text is the one in the annotation, or else
+the comments right above the test and between its annotations and its name. The finding counts the tests without
+such a text and does not call a text a reason. Measured at the newest snapshots, without models: Artemis 100 tests
+in 5 findings (98 of them since one commit of March 2025), Kafka 5 in 3, Hadoop 65 in 14
+([ADR 0321](docs/adr/0321-switched-off-tests-are-one-finding-per-module-dated-by-the-commit-that-switched-them-off.md)).
+
 ## Dashboard
 
 ```sh
@@ -168,7 +188,7 @@ pnpm dev             # http://localhost:3000, reads ../results
 pnpm dev:sample      # the same with the sample data in dashboard/sample-results
 ```
 
-`dashboard/README.md` lists the pages. The dashboard reads only the export. Its Ask page runs `checky ask`.
+`dashboard/README.md` lists the pages. The dashboard reads only the export. Checky's chat runs `checky ask`.
 An open page asks every 30 seconds when the export was written and loads its data again after a change.
 
 ### Checky
@@ -182,13 +202,16 @@ Checky, the small blue figure, is on every page of the dashboard
 - He leads you to the proof. On the briefing, "Show me" takes you to the finding to fix first. He gets
   there by pressing the links and the tabs of the page
   ([ADR 0262](docs/adr/0262-checky-leads-by-pressing-the-real-controls-and-a-question-to-him-runs-the-existing-ask-action.md)).
-- He answers questions. Click him or the field "Ask Checky" in the top bar and type. A view name such as
-  "drift" or "show me the map" takes you to that view. Anything else is a question, and he ends at its
-  answer on the Ask page. A saved question opens its stored answer at once.
+- He answers questions. Click him and type. A view name such as "drift" or "show me the map" takes you
+  to that view. Anything else is a question. Its answer opens on his desk: a large sheet over the page,
+  with him and the chat on the left and the answer on the right. "Copy link" gives an address that opens
+  the same answer, and "History" lists every question
+  ([ADR 0320](docs/adr/0320-checky-s-desk-replaces-the-ask-page.md)). A saved question opens its stored
+  answer at once.
 - "Show me around" is a tour of Map, Findings, Drift and Decisions, as far as the repository has data for
   them, with one sentence at each stop.
 
-Every reply says how he knows it: "from the board, no model" or "a model chose the blocks, facts from the
+Every reply says how he knows it: "from the board, no model" or "blocks chosen with a model, facts from the
 board" ([ADR 0263](docs/adr/0263-checky-speaks-in-character-lines-and-fact-lines-and-at-most-once-per-page-unasked.md)).
 An answer to a typed question takes about 7 seconds and costs about 0.05 USD, measured on Artemis with Opus
 at effort `low` ([ADR 0260](docs/adr/0260-the-answer-agent-asks-opus-at-low-effort.md)).
@@ -207,6 +230,12 @@ https://checky.rocks runs the dashboard for the presentation ([ADR 0227](docs/ad
   In that run ([ADR 0271](docs/adr/0271-ci-builds-the-image-once-and-deploys-it.md)) `.github/workflows/ci.yml` builds `deploy/Dockerfile` once, tests it, pushes it to
   `ghcr.io/checkrepublic/checky` and starts it on the server through the restricted user `checky-deploy`.
   The deploy fails when `/` answers without a login, so a wrong `CHECKY_AUTH` in `app.env` turns the job red.
+- Without GitHub Actions, deploy from your own machine: `just deploy` builds the image of the commit that is checked
+  out (linux/amd64), copies it to the server `patsvm` over SSH and starts it there, together with `compose.yaml` and
+  `nginx.conf` of the same commit; the earlier files are kept as `*.bak-<time>`. It needs SSH with sudo on the host and
+  a clean working tree. `just ship` runs the checks first, `just logs` shows the last lines of the containers
+  ([ADR 0323](docs/adr/0323-a-deploy-can-run-from-a-machine-of-the-team.md)). A deploy through CI changes only the
+  image: after a change to `deploy/compose.yaml` or `deploy/nginx.conf`, use `just deploy`.
 - On the server, `/opt/checky` holds `compose.yaml` and `nginx.conf` from `deploy/`, the root-only `app.env`
   (keys, `CHECKY_JWT_SECRET`, `CHECKY_PASSWORD_HASHES` from `dashboard/scripts/hash-password.mjs`) and `data/`
   (boards, export, usage log). Copy boards with `sqlite3 <board> ".backup <file>"`, not while a run writes.
@@ -215,7 +244,7 @@ https://checky.rocks runs the dashboard for the presentation ([ADR 0227](docs/ad
   ([ADR 0243](docs/adr/0243-the-watcher-is-a-container-of-the-same-image.md)): a new commit on the default branch
   of Artemis shows on the dashboard a few minutes later. It clones Artemis into `data/repos/artemis` on its
   first start; `data/repos` must be writable for uid 10001. Its model calls have a usage log of their own (`data/watch-usage.jsonl`) with 30 USD in all and
-  10 USD per day, apart from the budget of the Ask page. A `GITHUB_TOKEN` in `app.env` lets it read pull
+  10 USD per day, apart from the budget of the questions typed in the dashboard. A `GITHUB_TOKEN` in `app.env` lets it read pull
   requests and issues; without one the GitHub cache stays as it is. To watch another
   repository or fetch at another interval, change the defaults in the `command` line of `watch` in the
   `compose.yaml` on the server, not `image.env`: the deploy script writes that file again on every deploy. The new
@@ -252,7 +281,7 @@ config is `deploy/models.yaml`, read through `CHECKY_CONFIG` ([ADR 0226](docs/ad
 The new decision drafts changed what Jev knows about the goals, so 27 drift items were classified again. For
 Kafka and Hadoop the current runs of `judge.finding`, `topic.cluster`, `briefing.today` and `answer.agent` (for Kafka
 also `adr.retro`) were written by `claude-opus-5-5`, as the `model` of each run in `manifest.json` shows. The table
-counts the current runs, questions typed on the Ask page included.
+counts the current runs, typed questions included.
 Since then `adr.retro` asks Sonnet in `deploy/models.yaml`, because the watcher builds the whole record of
 decisions ([ADR 0232](docs/adr/0232-adr-retro-uses-sonnet.md)), and `answer.agent` asks Opus at effort `low`, because a person waits for its
 answer ([ADR 0260](docs/adr/0260-the-answer-agent-asks-opus-at-low-effort.md)); the answers in `results/`

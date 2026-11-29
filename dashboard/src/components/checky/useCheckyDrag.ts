@@ -34,7 +34,9 @@ function prevent(event: Event): void {
  */
 function boxAt(x: number, y: number): HTMLElement | null {
   const under = document.elementsFromPoint(x, y).find((element) => !element.closest(".checky-figure"));
-  return under?.closest<HTMLElement>(BOX_SELECTOR) ?? null;
+  const box = under?.closest<HTMLElement>(BOX_SELECTOR);
+  // Only boxes of the page, as in findBoxes: the panels of an answer on his board lie over the spotlight.
+  return box?.closest("main") ? box : null;
 }
 
 /** His seat as a point to snap to: its centre, or the corner seat while the bar is out of view. */
@@ -141,8 +143,13 @@ export function useCheckyDrag(api: CheckyApi): CheckyDrag {
         const at = corner();
         api.effect(null);
         api.hold(null);
-        const box = boxAt(at.x + at.width / 2, at.y + at.height / 2);
-        if (box) api.park(box, { corner: true });
+        const found = boxAt(at.x + at.width / 2, at.y + at.height / 2);
+        // The box that holds his place on this page (the hero of the briefing) puts him home: the user
+        // puts him back, and wants no explanation of it (docs/adr/0303).
+        const home = found?.querySelector("[data-checky-perch]") ? found : null;
+        const box = home ? null : found;
+        if (home) api.park("home");
+        else if (box) api.park(box, { corner: true });
         else {
           const snap = nearestSnap(at.x + at.width / 2, at.y + at.height / 2, [seatPoint(api)], SNAP_WITHIN);
           if (snap) snap.item();

@@ -17,6 +17,8 @@ Every verdict on a derived decision ran the thinkers behind the decisions at onc
 - `CHECKY_REVIEW_APPLY`, or the limit `review_apply` of a repo, sets when the rest follows: `later` (the default, as above) or `now` (every verdict runs it at once, as before).
 - What follows a verdict can count against a usage log and a budget per day of its own: `CHECKY_REVIEW_USAGE_LOG`, `CHECKY_REVIEW_BUDGET_ANTHROPIC_PER_DAY_USD` and `CHECKY_REVIEW_BUDGET_TYPESAFE_PER_DAY_USD` replace the general variables for `checky review` and `checky apply-reviews`. The image sets the log to `/data/review-usage.jsonl` and the budgets to 5 USD and 1 USD per day.
 
+- Only the first step of a verdict forbids `adr.retro` to ask: it applies the verdict without a model, so the page answers at once. The follow-up (mode `now`, "Apply now", `checky apply-reviews`) lets `adr.retro` ask the occasions that are open. That calls models and costs money within the budget of the reviews, and new drafts can show new problems. Before, the follow-up asked nothing too, and `adr.retro` stayed partial with "adr_ask is off" until the next regular run. "Apply now" asks first and says that it can cost money.
+
 ## Consequences
 - Going through many drafts costs nothing and each verdict answers in seconds.
 - Between a verdict and the follow-up the page shows the decision as reviewed, while a rule behind a newly confirmed decision is not checked yet and drift against it still counts as a signal only. The warning says so.

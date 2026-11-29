@@ -19,10 +19,10 @@ interface ThinkerChipProps {
   title?: string;
 }
 
-/** Who wrote a note. Grey: deterministic. Amber: LLM. Slate dashed: decision model. */
+/** Who wrote a note. Grey: deterministic. Amber: a model, which Checky speaks for. Teal dashed: decision model. */
 export function ThinkerChip({ thinker, type, className, title }: ThinkerChipProps) {
   return (
-    <Chip tone={type ? TONE[type] : "neutral"} mono className={className} title={title ?? (type ? `Written by a ${THINKER_TYPE_LABEL[type]} thinker` : "Thinker")}>
+    <Chip tone={type ? TONE[type] : "neutral"} mono className={className} title={title === "" ? undefined : (title ?? (type ? `Thinker type: ${THINKER_TYPE_LABEL[type]}` : "Thinker"))}>
       {thinker}
     </Chip>
   );

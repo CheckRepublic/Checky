@@ -102,7 +102,7 @@ def test_date_cutoff_includes_notes_from_later_that_day(shop_config, board):
 
 
 def test_comment_text_and_tone_are_never_found(shop_config, tmp_path, monkeypatch):
-    """Sampled comment text, its tone and the counts per pull request stay out of every answer (docs/adr/0313)."""
+    """Sampled comment text, its tone and the counts per pull request stay out of every answer (docs/adr/0315)."""
     import json
 
     from checky import retrieve

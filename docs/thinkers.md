@@ -20,7 +20,7 @@ from checky.runner.manifest import Thinker, needs, optional
 
 class DetectorStructure(Thinker):
     id = "detector.structure"
-    version = "1.0.0"          # a new version counts as a new input: the thinker runs again
+    version = "1.0.0"          # a new version counts as a new input: the thinker runs again (see below)
     type = "deterministic"     # feeder | deterministic | decision_model | llm
     level = 2                  # E0 observation, E1 model, E2 signal, E3 insight, E4 topic
     stage = 2                  # build stage 1..5
@@ -35,6 +35,11 @@ class DetectorStructure(Thinker):
                                  finding_key="cycle.module:billing|orders"))
         ctx.relate(note, graph, "evidence", selector="billing->orders")
 ```
+
+A run may take `timeout_seconds` (default `CHECKY_THINKER_TIMEOUT_SECONDS`, else 30 minutes). A run past it ends
+as failed with the reason "timed out after ..., the time limit of <thinker>", what it emitted is dropped, and the
+round goes on with the other thinkers. A thinker that reads the whole history (`triage.change`, `adr.retro`) sets
+three hours. The limit is a signal: it holds where the runner runs in the main thread of a Unix process.
 
 A thinker that reads no note kind names what it reads instead: `sources = ("git clone",)`. The export passes
 these on, and the page "Runs and cost" draws them as the first inputs of the pipeline. A test fails for a
@@ -70,8 +75,28 @@ than 50, so the export keeps every link. Two more payload fields are data for tw
 `landed` has one entry per module at the newer snapshot (lines of code, merged changes of the span, and the
 candidate types `rule-break` and `structure` that name the module and did not get better), and `files` has
 the 300 files with the highest hotspot value plus every file of a ranked hotspot finding (commits of twelve
-months, complexity, hotspot rank, touched by a change of the span). No sentence is built from them.
+months, functions plus decision points under the key `complexity`, hotspot rank, touched by a change of the
+span). No sentence is built from them.
 `briefing.today` does not send them to its model, and their numbers are not numbers its text may state.
+
+`insights.facts` is a pair thinker without a model beside it (`docs/adr/0326`): one note for every key pair
+that ends at the newest snapshot, with the chart data of the page "Insights" that a view cannot count from
+the export. The export holds a change only when another note points to it, so merges are counted here, where
+`ctx.inputs("change")` gives all of them. Its window is the one of `news.facts`, and a test holds the two
+counts of merged changes against each other. The field `widest` has the six merged changes of the window that
+reach the most modules of the newest snapshot. A merge changed a module when the change names it. A module
+imports a changed file when one of its production files imports a file the merge changed, by the file edges
+of the dependency graph of the newest snapshot. Each row carries the warning signs the briefing measures
+(large change, merged without an approval, changed a hotspot file, AI marker); a kind that is not measured
+for the window is not listed. The field `areas` is about the whole history up to the newest snapshot and is the
+same in the note of every comparison: per area (a module, with the server and the client part of a module
+folded into one) and per month from January 2025, the share of the person with the most merges of that month
+among the merges of the area. A month with fewer than three merges states no share. "Recent" is the last four
+months everywhere: the top author of an area is the one person with the most merges in them. The author of a
+merge is the login of the author of its pull request, else the first author of the change, and bots are left
+out. The labels "one person" and "team" come from the CODEOWNERS file of the newest snapshot. Logins and names
+are read to count and never written: the note holds shares, counts and booleans, as `team.harmony` does
+(`docs/adr/0314`), and with fewer than three people it holds no area chart.
 
 `verdict.balance` is a pair thinker without a model too (`docs/adr/0272`). It answers "is the project better
 than before?" for one pair only: the key pair that spans the cutoff and ends at the newest snapshot. Every
@@ -236,6 +261,13 @@ that reason. Put the ids a model may name into the answer schema of the call (`m
 so structured output cannot name another note. A thinker whose answers quote from notes sends each note with
 `model_support.quote_entry`: `quotable` holds the only texts a quote may be copied from, `payload` the fields
 as data, and `pointers` navigation data that is no text of the note (`judge.finding`).
+
+The code of a thinker is part of its input set: the runner hashes the source of its module and of every module of
+`checky.thinkers` that module uses (`manifest.source_hash`). A thinker whose code changed runs again without a new
+`version`. Two things still need one: a change outside `checky.thinkers` that alters results, and a model thinker
+that shall ask again for notes it would keep, because `input_key` holds the version and not the code.
+`tests/test_fingerprints.py` checks that every ranking setting and repo limit a thinker reads while it runs is in
+its `fingerprint`. A setting that is no input gets a line with its reason in `NO_INPUT` there.
 
 A model thinker that works item by item must not pay twice for the same input. `checky.thinkers.model_support`
 has the helpers: `input_key(ctx, notes)` hashes the thinker, its version, `ctx.models.identity` (the mode and the

@@ -55,6 +55,9 @@ async function tourFacts(repo: string, manifest: Manifest, persona: Persona, nav
       // An older briefing: he reads its first box.
       return null;
     }
+    case "insights":
+      // The page is charts: no single count stands for it, so he says the fixed line of the page.
+      return { count: null };
     case "findings":
       return { count: (await getFindings(repo)).ranked.length };
     case "drift": {
@@ -73,8 +76,6 @@ async function tourFacts(repo: string, manifest: Manifest, persona: Persona, nav
         derived: decisions.filter((decision) => decision.origin === "derived").length,
       };
     }
-    case "topics":
-      return { count: (await getNotes(repo, "topic")).length };
     case "bonus":
       return cohortFacts(repo);
     case "team":
@@ -97,7 +98,7 @@ async function tour(repo: string, manifest: Manifest | null, persona: Persona): 
   return stops.filter((stop) => stop !== null);
 }
 
-/** The saved questions the bubble offers: the ones with an answer, in the order of the Ask page. */
+/** The saved questions the bubble offers: the ones with an answer, newest first (askedQuestions). */
 async function savedQuestions(repo: string): Promise<CheckyInfo["saved"]> {
   const answered = (await askedQuestions(repo)).filter(
     (question) => question.saved && question.text !== null && question.answer !== null && str(question.answer.payload.error) === "",

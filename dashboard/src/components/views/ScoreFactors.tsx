@@ -1,6 +1,7 @@
 import { InfoTip } from "@/components/InfoTip";
 import { topList } from "@/lib/chartSummary";
 import { FACTORS, type Factor } from "@/lib/findings";
+import { formatScore } from "@/lib/scoreBand";
 import { cn } from "@/lib/utils";
 
 interface ScoreFactorsProps {
@@ -106,7 +107,7 @@ export function ScoreFactors({ factors, missing = [], score, layout = "bars", ex
             </InfoTip>
           </span>
           <span />
-          <span className="text-right font-mono text-[13px] font-semibold text-foreground tabular-nums">{score.toFixed(2)}</span>
+          <span className="text-right font-mono text-[13px] font-semibold text-foreground tabular-nums">{formatScore(score)}</span>
         </div>
       ) : null}
     </div>

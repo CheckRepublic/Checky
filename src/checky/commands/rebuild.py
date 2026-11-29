@@ -12,23 +12,27 @@ switch between two boards and loses nothing (docs/adr/0293).
 
 from __future__ import annotations
 
+import logging
 import re
 import shutil
 import sqlite3
+from collections.abc import Callable
 from contextlib import closing
 from pathlib import Path
 from typing import Any
 
 import typer
 
-from checky.board.lock import board_lock
+from checky.board.lock import board_files_lock, board_lock
 from checky.board.store import Board, BoardOutdated
 from checky.commands.watch import cycle, fetch_clone, fetch_github
 from checky.config import board_path, data_dir, load_repo
-from checky.export import export_board
+from checky.export import export_board, status_path
 from checky.llm.gateway import ModelUnavailable, build_gateway
-from checky.llm.usage import now_iso
+from checky.llm.usage import budget_state, now_iso
+from checky.runner.status import StatusFile
 
+log = logging.getLogger("checky.rebuild")
 BACKUP_ID = re.compile(r"^\d{8}T\d{6}Z(-\d+)?$")
 
 
@@ -51,9 +55,14 @@ def _parts(board_file: Path) -> list[tuple[Path, str]]:
             (Path(f"{board_file}-shm"), "board.sqlite-shm"), (board_file.with_suffix(".att"), "board.att")]
 
 
-def set_aside(repo: str, board_file: Path) -> str | None:
+def set_aside(repo: str, board_file: Path, on_wait: Callable[[], None] | None = None) -> str | None:
     """Move the board into a new backup folder. Returns the id of the backup, None when there is no board.
-    The caller holds the lock of the board."""
+    The caller holds the lock of the board; this waits for the questions that have it open."""
+    with board_files_lock(board_file, on_wait):
+        return _move_aside(repo, board_file)
+
+
+def _move_aside(repo: str, board_file: Path) -> str | None:
     if not board_file.exists():
         return None
     name = now_iso().replace("-", "").replace(":", "")
@@ -68,9 +77,10 @@ def set_aside(repo: str, board_file: Path) -> str | None:
     return name
 
 
-def put_back(repo: str, board_file: Path, backup: str) -> str | None:
+def put_back(repo: str, board_file: Path, backup: str, on_wait: Callable[[], None] | None = None) -> str | None:
     """Put a backup in the place of the board and set the current board aside. Returns the id under which the
-    current board was set aside. Raises ValueError for a backup that is not there or cannot be read."""
+    current board was set aside. Raises ValueError for a backup that is not there or cannot be read. The caller
+    holds the lock of the board; this waits for the questions that have it open."""
     source = backup_dir(repo) / backup
     if not BACKUP_ID.match(backup) or not (source / "board.sqlite").is_file():
         raise ValueError(f"no backup {backup} of {repo}")
@@ -79,11 +89,12 @@ def put_back(repo: str, board_file: Path, backup: str) -> str | None:
             old.get_meta("frames")
     except (sqlite3.Error, BoardOutdated) as err:
         raise ValueError(f"backup {backup} cannot be read by this version: {err}") from err
-    current = set_aside(repo, board_file)
-    board_file.parent.mkdir(parents=True, exist_ok=True)
-    for part, as_name in _parts(board_file):
-        if (source / as_name).exists():
-            shutil.move(str(source / as_name), part)
+    with board_files_lock(board_file, on_wait):
+        current = _move_aside(repo, board_file)
+        board_file.parent.mkdir(parents=True, exist_ok=True)
+        for part, as_name in _parts(board_file):
+            if (source / as_name).exists():
+                shutil.move(str(source / as_name), part)
     shutil.rmtree(source, ignore_errors=True)
     return current
 
@@ -104,20 +115,46 @@ def register(app: typer.Typer) -> None:
             typer.echo(f"{err}. Run with --llm off or --llm fake.")
             raise typer.Exit(2) from err
         path = board_path(cfg.name)
-        # Fetch first: it takes minutes for a long history, and the board stays in place meanwhile. A watcher
-        # that finds no board would start the analysis from zero itself, with its own budget.
-        if fetch:
-            for source in (fetch_clone, fetch_github):
-                try:
-                    source(cfg, typer.echo)
-                except Exception as err:  # a source that is away: build from what is there
-                    typer.echo(f"{source.__name__} failed, the rebuild goes on with what is there: "
-                               f"{type(err).__name__}: {err}", err=True)
-        with board_lock(path, lambda: typer.echo(f"Waiting for another command on {cfg.name}.", err=True)):
-            backup = set_aside(cfg.name, path)
-        typer.echo(f"the board of {cfg.name} is set aside as {backup}" if backup else f"{cfg.name} had no board")
-        typer.echo(f"rebuilding {cfg.name} with models {gateway.mode}")
-        cycle(cfg, path, gateway, results=results, say=typer.echo, source="rebuild")
+        # The fetch takes minutes for a long history, before any thinker runs: a reader of the status file sees
+        # what the rebuild does meanwhile, not "nothing runs" (docs/adr/0293).
+        status = StatusFile(status_path(cfg.name, results))
+        status.write(state="running", source="rebuild", round_started_at=now_iso(), finished_at=None, round=1,
+                     step=0, steps=0, ran=0, failed=0, cost_usd=0.0, current=None, events=[], error=None,
+                     budget=budget_state(), phase="fetching the repository")
+        backup = None
+        try:
+            # a fetch prints nothing for minutes while it pages through the history: the heartbeat says it lives
+            with status.alive():
+                # Fetch first: it takes minutes for a long history, and the board stays in place meanwhile. A watcher
+                # that finds no board would start the analysis from zero itself, with its own budget.
+                if fetch:
+                    for source, phase in ((fetch_clone, "fetching the repository"),
+                                          (fetch_github, "fetching pull requests, issues and CI runs from GitHub")):
+                        status.write(phase=phase, detail=None)
+                        log.info("%s: rebuild: %s", cfg.name, phase)
+                        try:
+                            # the last line of the fetch says how far it is: "pulls: 6807 rows, 512.3s"
+                            source(cfg, lambda text: (typer.echo(text), status.write(often=True, detail=text[:200])))
+                        except Exception as err:  # a source that is away: build from what is there
+                            log.exception("%s: rebuild: %s failed, going on with what is there", cfg.name, source.__name__)
+                            typer.echo(f"{source.__name__} failed, the rebuild goes on with what is there: "
+                                       f"{type(err).__name__}: {err}", err=True)
+            status.write(phase="setting the board aside", detail=None)
+            with board_lock(path, lambda: typer.echo(f"Waiting for another command on {cfg.name}.", err=True)):
+                backup = set_aside(cfg.name, path, lambda: typer.echo(f"Waiting for questions on {cfg.name}.", err=True))
+            typer.echo(f"the board of {cfg.name} is set aside as {backup}" if backup else f"{cfg.name} had no board")
+            log.info("%s: rebuild: board set aside as %s", cfg.name, backup)
+            status.write(phase="starting the analysis from zero")
+            typer.echo(f"rebuilding {cfg.name} with models {gateway.mode}")
+            cycle(cfg, path, gateway, results=results, say=typer.echo, source="rebuild")
+        except BaseException as err:
+            log.exception("%s: rebuild broke", cfg.name)
+            # the reader must see that the rebuild broke, and where: the runner says so for a round that broke
+            now = StatusFile.load(status.path)
+            if now.state.get("state") != "failed":
+                now.fail(f"{type(err).__name__}: {err}".splitlines()[0][:400] if str(err) else type(err).__name__,
+                         source="rebuild")
+            raise
         if backup:
             typer.echo(f"to switch back: checky restore {repo} {backup}")
 
@@ -136,7 +173,8 @@ def register(app: typer.Typer) -> None:
         path = board_path(cfg.name)
         with board_lock(path, lambda: typer.echo(f"Waiting for another command on {cfg.name}.", err=True)):
             try:
-                current = put_back(cfg.name, path, backup)
+                current = put_back(cfg.name, path, backup,
+                                   lambda: typer.echo(f"Waiting for questions on {cfg.name}.", err=True))
             except ValueError as err:
                 typer.echo(str(err), err=True)
                 raise typer.Exit(1) from err

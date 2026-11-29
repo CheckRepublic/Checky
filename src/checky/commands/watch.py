@@ -7,6 +7,7 @@ the export when a run changed something. The command is one process without a se
 
 from __future__ import annotations
 
+import logging
 import subprocess
 import time
 from collections.abc import Callable
@@ -24,9 +25,12 @@ from checky.config import RepoConfig, board_path, load_repo
 from checky.export import export_board, exported_with_other_code, results_dir, status_path
 from checky.gitrepo import GitRepo
 from checky.llm.gateway import ModelGateway, ModelUnavailable, build_gateway
+from checky.llm.usage import now_iso
 from checky.reviews import affected, waiting
 from checky.runner.runner import Runner
 from checky.runner.status import StatusFile
+
+log = logging.getLogger("checky.watch")
 
 
 def clone_url(github: str) -> str:
@@ -47,11 +51,12 @@ def fetch_clone(cfg: RepoConfig, say: Callable[[str], None] = print) -> None:
         git.close()
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError) as err:
         say(f"git fetch failed, the clone of {cfg.name} stays as it is: {err}")
+        log.warning("%s: git fetch failed, the clone stays as it is: %s", cfg.name, err)
 
 
 # The reviews cost few points of the GraphQL budget, but a walk takes about a quarter of an hour on Kafka. They
 # have an interval of their own, so the hourly round stays as short as before (docs/adr/0280). The discussions
-# read the pull requests of reviews.jsonl, so they come right after them (docs/adr/0313).
+# read the pull requests of reviews.jsonl, so they come right after them (docs/adr/0315).
 SLOW = ("reviews", "discussions")
 
 
@@ -105,8 +110,10 @@ def cycle(cfg: RepoConfig, board_file: Path, gateway: ModelGateway, *, results: 
         for line in check_board(store) if runner.changed else []:
             say(f"board check: {line}")
         failed = sum(r["status"] == "failed" for r in report)
+        told["status"].write(state="running", phase="writing the export for the pages")
         say(f"{len(report)} runs, {failed} failed, cost {sum(r['cost_usd'] for r in report):.4f} USD, "
             f"exported to {export_board(cfg, store, runner.frames, results)}")
+        told["status"].write(state="idle", phase=None, finished_at=now_iso())
         return True
 
 
@@ -152,6 +159,12 @@ def register(app: typer.Typer) -> None:
                           retry_after=retry_after)
                 except Exception as err:  # one bad round must not end the watch: the next one tries again
                     typer.echo(f"{cfg.name}: round failed: {type(err).__name__}: {err}", err=True)
+                    log.exception("%s: round of the watcher failed", cfg.name)
+                    # a round that broke before a thinker ran wrote no status: the page must still see it
+                    status = StatusFile.load(status_path(cfg.name, results))
+                    if status.state.get("state") != "failed":
+                        status.fail(f"{type(err).__name__}: {err}".splitlines()[0][:400],
+                                    source="once" if once else "watch")
             if once:
                 return
             time.sleep(interval)

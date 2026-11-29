@@ -104,8 +104,8 @@ class NewsFacts(Payload):
     only a module that is new in a cycle or that uses another module newly is named}.
     files: the 300 files with the highest hotspot value at the newer snapshot and every file of a ranked
     hotspot finding there, sorted by path: {"path", "module": name or null, "commits": commits in the twelve
-    months before, "complexity", "hotspot": rank of its ranked hotspot finding or null, "touched": true when
-    a merged change of the event span changed the file}.
+    months before, "complexity": its functions plus decision points, "hotspot": rank of its ranked hotspot
+    finding or null, "touched": true when a merged change of the event span changed the file}.
     """
 
     compare: str  # label of the comparison snapshot: prev | d30 | t0 | ...
@@ -121,6 +121,50 @@ register(
     KindSpec(
         "news.facts", (3,), "state", NewsFacts, 5,
         "The measured facts between a comparison snapshot and the newest one: key figures and candidates.",
+    )
+)
+
+
+class InsightsFacts(Payload):
+    """The data of the charts on the page "Insights" that a view cannot count from the export, measured. No model
+    wrote any of it (insights.facts, docs/adr/0326).
+
+    One note per comparison that ends at the newest snapshot, in the frame of that pair, beside its news.facts.
+    window: {"from_day", "to_day", "events_from", "events_to", "changes"} as in news.facts.
+    widest: null without the dependency graph of the newest snapshot, else {"modules": the modules of the newest
+    snapshot as [{"name", "group"}], group by group in the order of the first module of each group, then by
+    name; "sign_kinds": the kinds of warning signs that are measured for this window, of large | unapproved |
+    hotspot | ai-marker; "rows": at most 6 merged changes of the window, the one that reaches the most modules
+    first, each {"ref": "pr:14808" or "commit:<sha12>", "title", "url", "files": file paths it changed,
+    "changed": the modules it changed, "uses": the other modules with a production file that imports a file it
+    changed, "reach": the number of both, "signs": the warning signs it carries}; "rest": the merged changes of
+    the window without a row, {"merges", "reaching": of them the ones that reach a module, "reach_min",
+    "reach_max": their smallest and largest reach or null, "no_module": the ones that reach no module}}.
+    areas: the whole history up to the newest snapshot, the same in the note of every comparison. null without
+    the dependency graph, and with fewer than three people in the months of the chart. Else {"months":
+    ["2025-01", ...] up to the month of the newest snapshot; "recent_from": the first of the last four months,
+    which "recent" means everywhere; "min_month_merges": 3; "busy_merges": 20; "rows": at most 14 areas, the
+    one with the most merges first, each {"area": a module, with the server and the client part of a module
+    folded into one, "merges": merges of people that changed it in the months, "owner": "one person" | "team"
+    | null from the CODEOWNERS file of the newest snapshot, "cells": one per month, {"merges", "share": the
+    share of the person with the most merges of the month, or null with fewer than "min_month_merges"
+    merges, "same": that person is the top author of the area in the recent months}}; "same_top": {"areas",
+    "of"}: of the areas with "busy_merges" or more merges in the recent months, the largest number with one and
+    the same top author, or null without such an area; "owner_is_top": {"areas", "of"}: the rows whose only
+    owner in CODEOWNERS is the top author of that area, or null without a CODEOWNERS file}.
+    No name, login, key or hash of a person is stored: only shares, counts and booleans (docs/adr/0314).
+    """
+
+    compare: str  # label of the comparison snapshot, as in news.facts
+    window: dict[str, Any] = Field(default_factory=dict)
+    widest: dict[str, Any] | None = None
+    areas: dict[str, Any] | None = None
+
+
+register(
+    KindSpec(
+        "insights.facts", (3,), "state", InsightsFacts, 5,
+        "The measured data of the charts on the page Insights that a view cannot count from the export.",
     )
 )
 

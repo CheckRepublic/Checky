@@ -4,7 +4,8 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 /**
- * Who wrote something (det, llm, dm), how it went (success, warning, danger) or a plain label (neutral).
+ * Who wrote something (det: measured, llm: Checky from a model, dm: Checky's verdict from the decision model),
+ * how it went (success, warning, danger) or a plain label (neutral).
  * "core" and "out" are the older names of success and danger.
  */
 export type ChipTone = "neutral" | "det" | "llm" | "dm" | "success" | "warning" | "danger" | "info" | "bonus" | "core" | "out";
@@ -31,8 +32,8 @@ interface ChipProps extends Omit<ComponentProps<"span">, "children"> {
 }
 
 /**
- * Small label. Always a bare span with its text as direct content: the replaced-row test of the
- * ask page matches `<span ...>replaced`. The tone "dm" is drawn dashed: it marks a decision model.
+ * Small label. Always a bare span with its text as direct content: the replaced-row test in
+ * scripts/test-ask.mjs matches `<span ...>replaced`. The tone "dm" is drawn dashed: it marks a decision model.
  */
 export function Chip({ tone = "neutral", mono = false, className, children, ...rest }: ChipProps) {
   return (

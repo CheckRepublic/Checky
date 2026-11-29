@@ -5,13 +5,13 @@ export interface NavItem {
   id: string;
   label: string;
   icon: NavIconId;
-  /** Path below "/<repo>". The empty string is the repo start page. */
+  /** Path below "/<repo>". The empty string is the repo start page; "?desk=history" opens Checky's desk there. */
   path: string;
   /** Kinds of which at least one must exist. null: the link is always shown. */
   requires: readonly string[] | null;
   /** Label used while the required kinds are missing. Without it the link is hidden. */
   labelWithoutData?: string;
-  /** No chip: one asks Checky himself, and his chip "All questions" opens this page (docs/adr/0291). */
+  /** No chip: one asks Checky himself, and his chip "History" opens his desk with the questions (docs/adr/0291, 0320). */
   search?: true;
 }
 
@@ -19,16 +19,18 @@ export interface NavItem {
  * Serializable icon id. The component behind it lives in MainNav (a client
  * component), so this file stays importable from server and client code alike.
  */
-export type NavIconId = "briefing" | "findings" | "drift" | "map" | "adrs" | "ask" | "topics" | "bonus" | "team" | "runs";
+export type NavIconId = "briefing" | "insights" | "findings" | "drift" | "map" | "adrs" | "ask" | "bonus" | "team" | "runs";
 
 export const NAV: readonly NavItem[] = [
   { id: "briefing", icon: "briefing", label: "Briefing", path: "", requires: ["briefing"], labelWithoutData: "Overview" },
+  // The analysis charts behind the briefing: where the changes landed, the trend, the files to be careful with (docs/adr/0325).
+  { id: "insights", icon: "insights", label: "Insights", path: "/insights", requires: ["news.facts"] },
   { id: "findings", icon: "findings", label: "Findings", path: "/findings", requires: ["finding.ranked"] },
   { id: "drift", icon: "drift", label: "Drift", path: "/drift", requires: ["drift.item"] },
   { id: "map", icon: "map", label: "Map", path: "/map", requires: ["code.dependency_graph"] },
   { id: "adrs", icon: "adrs", label: "Decisions", path: "/adrs", requires: ["adr"] },
-  { id: "ask", icon: "ask", label: "Ask", path: "/ask", requires: ["answer", "finding.ranked"], search: true },
-  { id: "topics", icon: "topics", label: "Topics", path: "/topics", requires: ["topic"] },
+  // The questions and their answers are in Checky's desk: the link opens it with the history (docs/adr/0320).
+  { id: "ask", icon: "ask", label: "Questions", path: "?desk=history", requires: ["answer", "finding.ranked"], search: true },
   { id: "bonus", icon: "bonus", label: "Before/after March 2025", path: "/bonus", requires: ["cohort.report"] },
   { id: "team", icon: "team", label: "Team", path: "/team", requires: ["team.harmony"] },
   { id: "runs", icon: "runs", label: "Runs and cost", path: "/runs", requires: null },

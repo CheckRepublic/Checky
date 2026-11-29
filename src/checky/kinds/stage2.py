@@ -75,15 +75,16 @@ class MetricValue(Payload):
     scope "module": subject [module], ``value`` is the number. Names:
       module.fan_in (modules that depend on it), module.fan_out, module.instability (Ce / (Ca + Ce),
       details {"ca", "ce"}), module.loc, module.files, module.in_cycle (0 or 1)      -> metric.structure
-      module.complexity (sum over files), module.churn_12m (commits touching it)     -> metric.change
+      module.complexity (functions plus decision points, summed over its files),
+      module.churn_12m (commits touching it)                                         -> metric.change
     scope "repo": subject [repo]. Names: repo.modules, repo.module_edges, repo.cross_module_refs,
       repo.cycle_count (module cycles), repo.file_cycle_count, repo.resolution_rate, repo.files, repo.loc
                                                                                      -> metric.structure
     scope "file_table": subject [repo], one note per metric with attachment {"rows": {path: number}},
       production files only, ``value`` is the number of rows. Names:
       file.fan_in, file.reach (files that depend on it, directly or indirectly)      -> metric.structure
-      file.complexity, file.loc, file.churn_12m, file.hotspot (0..1: percentile of churn_12m times
-      percentile of complexity)                                                      -> metric.change
+      file.complexity (functions plus decision points), file.loc (non-blank lines), file.churn_12m,
+      file.hotspot (0..1: percentile of churn_12m times percentile of file.complexity) -> metric.change
     """
 
     metric: str
@@ -108,7 +109,7 @@ class FindingCandidate(Payload):
 
     detector: cycle.module | cycle.file | hub | unstable_dependency | oversized_component | hotspot |
               hidden_coupling | knowledge_island | duplicates | rule_violation | new_usage |
-              untested_hotspot | scanner | thin_review
+              untested_hotspot | scanner | thin_review | disabled_tests
     locations are the code places behind the finding. evidence.spans turns them into code.span notes.
     graph_selectors point into the dependency graph note, for example "moduleA->moduleB".
     status "not_analysed" marks a finding that only says a source is missing (scanner without a run).

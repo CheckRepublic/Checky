@@ -1,7 +1,7 @@
 import { joinClauses } from "./chartSummary";
 
 // Several repo metrics on one plot, each as an index of its own value at one snapshot (= 100), for the
-// growth panel of the page "Before/after" (docs/adr/0315). Pure and free of drift.ts, so the tests run it in Node.
+// growth panel of the page "Before/after" (docs/adr/0327). Pure and free of drift.ts, so the tests run it in Node.
 
 /** Fewer snapshots than this make no line worth indexing; two points are a before and an after, which bars show. */
 export const MIN_INDEX_SNAPSHOTS = 3;

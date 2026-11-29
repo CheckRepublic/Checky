@@ -140,14 +140,17 @@ export interface PipelineLayout {
 }
 
 /** Height of a thinker card: name, dots, and one line per kind it writes (at most three, then "+n more"). */
-export const thinkerHeight = (produces: number): number => 66 + 16 * Math.min(Math.max(produces, 1), 4);
+export const thinkerHeight = (produces: number): number => 70 + 16 * Math.min(Math.max(produces, 1), 4);
 export const SOURCE_HEIGHT = 40;
 
 /**
  * Columns from left to right: the first inputs, then one column per level in the order of the levels.
  * Inside a column the thinkers keep the run order of the catalogue. The same catalogue gives the same picture.
  */
-export function layoutPipeline(thinkers: readonly CatalogThinker[], sources: readonly PipelineSource[]): PipelineLayout {
+/** Room on a card for the line that says why its thinker stopped or failed. */
+export const PROBLEM_HEIGHT = 40;
+
+export function layoutPipeline(thinkers: readonly CatalogThinker[], sources: readonly PipelineSource[], troubled: ReadonlySet<string> = new Set()): PipelineLayout {
   const nodes = new Map<string, Placed>();
   const labels: PipelineLayout["labels"] = [];
   let x = 0;
@@ -168,7 +171,7 @@ export function layoutPipeline(thinkers: readonly CatalogThinker[], sources: rea
     const each = Math.ceil(mine.length / columns);
     const start = x;
     for (let index = 0; index < columns; index += 1) {
-      column(mine.slice(index * each, (index + 1) * each).map((thinker) => ({ id: thinker.id, height: thinkerHeight(thinker.produces.length) })), NODE_WIDTH);
+      column(mine.slice(index * each, (index + 1) * each).map((thinker) => ({ id: thinker.id, height: thinkerHeight(thinker.produces.length) + (troubled.has(thinker.id) ? PROBLEM_HEIGHT : 0) })), NODE_WIDTH);
     }
     labels.push({ level, x: start, width: x - GUTTER - start });
   }
@@ -251,5 +254,32 @@ export function replayRuns(manifest: Pick<Manifest, "runs" | "rounds">): { label
     if (gap > 0) runs = runs.slice(gap);
     return { label: "last runs", runs };
   }
+  return null;
+}
+
+// ---- why a thinker stopped -------------------------------------------------------------------------
+
+export interface StopReason {
+  /** What stopped it, in a few words for the card: "token budget of the thinker", "USD limit of anthropic". */
+  limit: string;
+  /** Where the limit is set, for a reader who wants to raise it. */
+  setting: string | null;
+}
+
+/**
+ * Which limit stopped a run, read from the first line of its error as the runner and the gateway write it
+ * (runner/manifest.py, llm/usage.py). null for an error that is no limit, such as a bug.
+ */
+export function stopReason(error: string | null | undefined): StopReason | null {
+  if (!error) return null;
+  const token = /token budget of ([\w.]+) reached/.exec(error);
+  if (token) return { limit: "token budget of the thinker", setting: token[1] === "adr.retro" ? "CHECKY_ADR_BUDGET_TOKENS or limits.adr_budget_tokens" : `budget_tokens of ${token[1]}` };
+  const timeout = /timed out after .*, the time limit of ([\w.]+)/.exec(error);
+  if (timeout) return { limit: "time limit of the thinker", setting: `timeout_seconds of ${timeout[1]}, or CHECKY_THINKER_TIMEOUT_SECONDS` };
+  const provider = /\b(anthropic|typesafe): /.exec(error)?.[1];
+  if (provider && /limit per day/.test(error)) return { limit: `USD limit per day of ${provider}`, setting: `CHECKY_BUDGET_${provider.toUpperCase()}_PER_DAY_USD` };
+  if (provider && /the limit is|cross the limit/.test(error)) return { limit: `USD limit of ${provider}`, setting: `CHECKY_BUDGET_${provider.toUpperCase()}_USD` };
+  if (/models are switched off/.test(error)) return { limit: "models are switched off", setting: "CHECKY_LLM_MODE or --llm" };
+  if (/adr_ask is off/.test(error)) return { limit: "this command asks no model", setting: null };
   return null;
 }

@@ -16,12 +16,13 @@ import {
   type NodeTypes,
 } from "@xyflow/react";
 import { Maximize, Minus, Plus } from "lucide-react";
-import { useEffect, useId, useRef, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 import { FlowMarkers, MarkerPrefix } from "./FlowEdge";
+import { keepMeasured } from "./measured";
 
 /*
   React Flow reads its colours from --xy-* variables. They are set to the app's tokens here, so the
@@ -113,6 +114,7 @@ export function FlowFrame<N extends Node, E extends Edge>({
   const prefix = `flow${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const flow = useReactFlow<N, E>();
   const wrapper = useRef<HTMLDivElement>(null);
+  const measured = useMemo(() => keepMeasured(nodes), [nodes]);
   const fitRef = useRef(fit);
   useEffect(() => {
     fitRef.current = fit;
@@ -174,7 +176,7 @@ export function FlowFrame<N extends Node, E extends Edge>({
       <div ref={wrapper} className={cn("relative size-full", className)} onKeyDown={onKeyDown} onFocus={onFocus} onBlur={onBlur}>
         <FlowMarkers prefix={prefix} />
         <ReactFlow<N, E>
-          nodes={nodes}
+          nodes={measured}
           edges={edges}
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}

@@ -1,4 +1,4 @@
-import { SCORE_BANDS, formatScore, scoreBand, type ScoreBand } from "@/lib/scoreBand";
+import { SCORE_BANDS, scoreBand, scorePoints, type ScoreBand } from "@/lib/scoreBand";
 
 /** The search param that holds the lowest band the list shows. */
 export const BAND_PARAM = "band";
@@ -62,7 +62,7 @@ export function distributionSentence(counts: readonly number[]): string | null {
 }
 
 /** The score as hundredths, the resolution every view prints it at. */
-export const hundredths = (score: number): number => Math.round(Number(formatScore(score)) * 100);
+export const hundredths = (score: number): number => scorePoints(score);
 
 /** The search param of a free score range, for example `score=0.20..0.45`. It wins over `band`. */
 export const RANGE_PARAM = "score";
@@ -81,12 +81,13 @@ export function parseRange(value: string | undefined): ScoreRange | null {
   return { lo: Math.min(a!, b!), hi: Math.max(a!, b!) };
 }
 
-const asScore = (at: number): string => (at / 100).toFixed(2);
+/** The address keeps the stored form of a score, so links from before still work. */
+const asParam = (at: number): string => (at / 100).toFixed(2);
 
-export const rangeParam = (range: ScoreRange): string => `${asScore(range.lo)}..${asScore(range.hi)}`;
+export const rangeParam = (range: ScoreRange): string => `${asParam(range.lo)}..${asParam(range.hi)}`;
 
-/** "0.20 to 0.45". */
-export const rangeLabel = (range: ScoreRange): string => `${asScore(range.lo)} to ${asScore(range.hi)}`;
+/** "20 to 45": the range as the views print scores. */
+export const rangeLabel = (range: ScoreRange): string => `${range.lo} to ${range.hi}`;
 
 /** True when the printed score lies in the range. */
 export function inRange(score: number | null, range: ScoreRange): boolean {

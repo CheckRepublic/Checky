@@ -10,8 +10,8 @@ interface TextProps {
 }
 
 /**
- * Plain text of a view, the notes it rests on linked below. A model wrote it: the amber stripe says so.
- * The tag with the model name is shown once, at the head of the answer, not on every paragraph.
+ * Plain text of a view, the notes it rests on linked below. Checky says it, a model wrote it: the amber
+ * stripe says so. The mark with the model name is shown once, at the head of the answer, not on every paragraph.
  */
 export function Text({ repo, text, notes = [] }: TextProps) {
   const paragraphs = text
@@ -19,7 +19,7 @@ export function Text({ repo, text, notes = [] }: TextProps) {
     .map((part) => part.trim())
     .filter(Boolean);
   return (
-    <div className="flex min-w-0 flex-col gap-2.5 rounded-r-lg border-l-[3px] border-llm-strong bg-llm-bg px-4 py-3" title="Written by the model of the answer">
+    <div className="flex min-w-0 flex-col gap-2.5 rounded-r-lg border-l-[3px] border-llm-strong bg-llm-bg px-4 py-3" title="Checky wrote this with a model, from measured facts">
       <div className="flex max-w-[80ch] flex-col gap-2 [overflow-wrap:anywhere]">
         {paragraphs.map((paragraph, index) => (
           <p key={index} className="text-[15px] leading-relaxed text-foreground">

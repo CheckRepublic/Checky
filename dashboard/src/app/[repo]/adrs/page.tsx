@@ -9,6 +9,7 @@ import { decisionHref, DecisionRow, monthOf } from "@/components/DecisionRow";
 import { DirectionMark, LocationList } from "@/components/DriftMarks";
 import { EmptyState } from "@/components/EmptyState";
 import { InfoTip } from "@/components/InfoTip";
+import { ModelTag } from "@/components/ModelText";
 import { NoteLink } from "@/components/NoteLink";
 import { NoteRef } from "@/components/NoteRef";
 import { OpenOnHash } from "@/components/OpenOnHash";
@@ -21,6 +22,7 @@ import { VerdictCell } from "@/components/VerdictCell";
 import { applyingReviews } from "@/lib/applyReviews";
 import { detectorCap, getManifest, getNoteIndex, getNotes } from "@/lib/board";
 import { joinClauses, topList } from "@/lib/chartSummary";
+import { confidenceLevels } from "@/lib/decisionStrip";
 import { loadCoverage, loadDecisions, loadRejected, loadRules, ruleTotals, type Decision, type RuleInfo, type RuleTotals } from "@/lib/decisions";
 import { driftItems, driftVerdicts, listPairs, type DriftItem, type PairInfo, type Verdict } from "@/lib/drift";
 import { formatDate, formatInt, headSnapshot } from "@/lib/format";
@@ -284,9 +286,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
                 <li key={note.id} className="flex flex-col items-start gap-0.5">
                   <NoteRef repo={repo} note={note} id={note.id} label={`${str(note.payload.adr_id, str(note.payload.rule_id))}: ${str(note.payload.title, note.summary)}`} bare />
                   {isDerived ? (
-                    <Chip tone="llm" title="A reasoned guess written from the history">
-                      draft, not confirmed
-                    </Chip>
+                    <ModelTag note="draft, not confirmed" title="Checky wrote this draft with a model, from the history. No human has confirmed it" />
                   ) : (
                     <span className="text-xs text-muted-foreground">{note.kind === "rule" ? "rule" : str(note.payload.origin, "documented")}</span>
                   )}
@@ -312,7 +312,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
   return (
     <div className="flex flex-col gap-5">
       <OpenOnHash prefix="adr-" />
-      <PageHeader title="Decisions" description="What the team decided, and whether the code keeps to it." />
+      <PageHeader title="Decisions" description="The team's decisions, and whether the code keeps to them." />
 
       {waiting.pending > 0 ? (
         <Alert variant="warning" role="status" className="max-w-[96ch]" id="reviews-waiting">
@@ -336,12 +336,13 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
         <Panel
           data-checky-target="timeline"
           title="History"
-          description={drafts.length > 0 ? `When what was decided · ${plural(drafts.length, "draft waits", "drafts wait")} for a reviewer` : "When what was decided"}
+          description={drafts.length > 0 ? `Decisions by date · ${plural(drafts.length, "draft waits", "drafts wait")} for a reviewer` : "Decisions by date"}
           info={coverageInfo}
         >
           <HistoryLine decisions={decisions} snapshots={snapshots} />
-          {decisions.length > MANY ? <DecisionListControls scope="decision-list" entries={decisions.map((decision) => decision.note.id).join(" ")} /> : null}
-          <ul id="decision-list" className="m-0 list-none p-0">
+          {decisions.length > MANY ? <DecisionListControls scope="decision-list" entries={decisions.map((decision) => decision.note.id).join(" ")} levels={confidenceLevels(drafts.map((decision) => decision.confidence))} /> : null}
+          {/* flex, because the sort order above places the rows with the CSS order property */}
+          <ul id="decision-list" className="m-0 flex list-none flex-col p-0">
             {decisions.map((decision) => (
               <DecisionRow key={decision.note.id} repo={repo} decision={decision} github={github} reviewer={reviewer} />
             ))}

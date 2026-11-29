@@ -1,8 +1,9 @@
 // Tests of the layout of the decision strip (src/lib/decisionStrip.ts). Run: pnpm test:decisions
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-const { layoutStrip, fullRange, zoomRange, panRange, DOT_RADIUS, MIN_SPAN } = await import("../src/lib/decisionStrip.ts");
+const { layoutStrip, fullRange, zoomRange, panRange, confidenceLevels, atLeastConfident, DOT_RADIUS, MIN_SPAN } = await import("../src/lib/decisionStrip.ts");
 
 const decision = (id, date, lane = "reasoned") => ({ id, date, lane });
 
@@ -124,4 +125,21 @@ test("a zoomed strip keeps the height of the whole one, so nothing below it move
     assert.equal(zoomed.height, whole.height);
     assert.deepEqual(zoomed.lanes.map((lane) => lane.baseline), whole.lanes.map((lane) => lane.baseline), "every lane keeps its line");
   }
+});
+
+test("the decision list is a flex container, so the sort order moves its rows", () => {
+  // DecisionListControls sorts with the CSS order property, which a block container ignores
+  const page = readFileSync(new URL("../src/app/[repo]/adrs/page.tsx", import.meta.url), "utf8");
+  const list = page.match(/<ul id="decision-list" className="([^"]*)"/);
+  assert.ok(list, "the page renders the list the controls sort");
+  assert.ok(list[1].split(" ").includes("flex") && list[1].includes("flex-col"));
+});
+
+test("the confidence filter offers the values the list holds and keeps documented decisions", () => {
+  assert.deepEqual(confidenceLevels([0.9, null, 0.4, 0.7, 0.9, null]), [0.4, 0.7, 0.9]);
+  assert.deepEqual(confidenceLevels([null, null]), []);
+  assert.ok(atLeastConfident(0.7, 0.7) && atLeastConfident(0.9, 0.7));
+  assert.ok(!atLeastConfident(0.4, 0.7));
+  assert.ok(atLeastConfident(null, 0.9), "a decision on record has no confidence and always stays");
+  assert.ok(atLeastConfident(0.4, 0), "no filter, every decision");
 });

@@ -2,7 +2,7 @@ import { Fragment, type ReactNode } from "react";
 
 import { AppLink } from "@/components/AppLink";
 import { Chip } from "@/components/Chip";
-import { MODEL_FRAME } from "@/components/ModelText";
+import { MODEL_FRAME, ModelTag } from "@/components/ModelText";
 import { NoteLink } from "@/components/NoteLink";
 import { LabelChip, ResultAction } from "@/components/ResultCard";
 import { RankNumeral, ScoreCard } from "@/components/ScoreBadge";
@@ -191,11 +191,13 @@ function Card({ repo, finding, snapshot, showFiles, label, primary, triage }: { 
           // On a phone the tag sits above the claim, so the claim gets the full width for its two lines.
           <p
             className={cn("mt-1.5 flex max-w-full min-w-0 flex-col items-start gap-1 self-start rounded-r-md px-2.5 py-1.5 text-sm sm:flex-row sm:items-baseline sm:gap-2", MODEL_FRAME.llm)}
-            title="Written by a model: an interpretation, not a measurement"
+            title="Checky wrote this with a model, from measured facts. It is an interpretation, not a measurement"
           >
-            <Chip tone="llm" className="shrink-0">
-              Model says
-            </Chip>
+            <ModelTag
+              className="shrink-0"
+              model={typeof finding.judgment.payload.model === "string" ? finding.judgment.payload.model : undefined}
+              title="Checky wrote this with a model, from measured facts. It is an interpretation, not a measurement"
+            />
             <NoteLink repo={repo} id={finding.judgment.id} className="line-clamp-2 max-w-full min-w-0 break-words text-foreground no-underline hover:text-primary hover:underline" title="Open the judgment note with its trace">
               {softBreaks(claim)}
             </NoteLink>

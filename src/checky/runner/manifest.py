@@ -6,16 +6,21 @@ itself, knows no other thinker and has no memory except the board.
 
 from __future__ import annotations
 
+import inspect
+import sys
+import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from functools import cache
 from typing import Any, ClassVar
 
 from checky.board.caps import finding_caps
 from checky.board.gate import WriteGate
-from checky.board.model import ALWAYS, Frame, Note, Rejection, Relation
+from checky.board.model import ALWAYS, Frame, Note, Rejection, Relation, content_hash
 from checky.board.store import Board
 from checky.config import RepoConfig
 from checky.gitrepo import GitRepo
+from checky.llm.answers import Answers
 from checky.llm.gateway import BudgetExceeded, ModelError, ModelGateway, ModelResult
 
 THINKER_TYPES = ("feeder", "deterministic", "decision_model", "llm")
@@ -46,6 +51,30 @@ def after(*kinds: str) -> tuple[Consumes, ...]:
     return tuple(Consumes(k, optional=True, read=False) for k in kinds)
 
 
+@cache
+def source_hash(module_name: str) -> str:
+    """Hash of the source of a module and of every module of ``checky.thinkers`` it uses, directly or through
+    another one. Part of the input set of a thinker, so changed code runs again without a new ``version``.
+    Code outside ``checky.thinkers`` is not part of it: a change there that alters results still needs one."""
+    names, todo = set(), [module_name]
+    while todo:
+        name = todo.pop()
+        if name in names or name not in sys.modules:
+            continue
+        names.add(name)
+        for value in vars(sys.modules[name]).values():
+            used = value.__name__ if inspect.ismodule(value) else getattr(value, "__module__", None)
+            if isinstance(used, str) and used.startswith("checky.thinkers."):
+                todo.append(used)
+    sources = {}
+    for name in sorted(names):
+        try:
+            sources[name] = inspect.getsource(sys.modules[name])
+        except (OSError, TypeError):  # a module without a file, for example one typed into a console
+            sources[name] = ""
+    return content_hash(sources)
+
+
 class Thinker:
     """Base class and manifest. One subclass per row of the catalogue, one module per subclass.
 
@@ -68,6 +97,9 @@ class Thinker:
     sources: ClassVar[tuple[str, ...]] = ()
     trigger: ClassVar[str] = "on_new_input"  # on_new_input | schedule | on_question
     budget_tokens: ClassVar[int] = 0  # model thinkers: tokens one run may use
+    # Seconds one run may take. A run past it ends as failed, the others go on (docs/adr/0294). 0: the default of
+    # the runner, CHECKY_THINKER_TIMEOUT_SECONDS or 30 minutes. A thinker that reads the whole history sets more.
+    timeout_seconds: ClassVar[int] = 0
     # model thinkers only: what the model does here and why a rule cannot do that job, in one or two plain
     # sentences of about 25 words. The manifest of an export carries it, and the Runs page shows it next to
     # the thinker chip, which already says LLM or decision model: start with the verb, not with "A model".
@@ -141,8 +173,12 @@ class BoundModels:
         # The mode and the models this thinker gets: part of what "same input" means for a model. The runner
         # hashes the same value into the input set and records it with the run, so ``run_identity`` is equal.
         self.identity = self.run_identity = gateway.identity_for(ctx.thinker.id)
+        # Live answers are kept by their request, so the same request is not paid for twice (docs/adr/0316).
+        self._answers = Answers.from_env() if gateway.mode == "live" else None
+        self._asked: list[str] = []  # the keys of the answers this run used
 
-    def _account(self, call: Callable[[], ModelResult]) -> ModelResult:
+    def _account(self, call: Callable[[], ModelResult], kind: str = "llm") -> ModelResult:
+        started = time.monotonic()
         try:
             result = call()
         except ModelError as err:
@@ -150,6 +186,8 @@ class BoundModels:
                 self._ctx.add_usage(err.result)
             raise
         self._ctx.add_usage(result)
+        if self._ctx.on_call is not None:  # a reader who waits sees every answer come in
+            self._ctx.on_call(kind, result, time.monotonic() - started)
         return result
 
     def _check_budget(self) -> None:
@@ -157,19 +195,45 @@ class BoundModels:
         if budget and self._ctx.input_tokens + self._ctx.output_tokens >= budget:
             raise BudgetExceeded(f"token budget of {self._ctx.thinker.id} reached ({budget})")
 
+    def _ask(self, request: dict[str, Any], call: Callable[[], ModelResult], kind: str = "llm") -> ModelResult:
+        """The kept answer to this request, or a call whose answer is kept. A kept answer costs nothing and
+        is not held back by the token budget."""
+        key = None
+        if self._answers is not None:
+            key = self._answers.key({"identity": self.identity, **request})
+            self._asked.append(key)
+            if (kept := self._answers.get(key)) is not None:
+                self._ctx.add_usage(kept)
+                if self._ctx.on_call is not None:  # a kept answer comes in too, at once
+                    self._ctx.on_call(kind, kept, 0.0)
+                return kept
+        self._check_budget()
+        result = self._account(call, kind)
+        if key is not None:
+            self._answers.put(key, result)
+        return result
+
+    def forget(self) -> None:
+        """Drop the kept answers this run used. The runner calls it when the run failed or something of its
+        output was refused: the same answer would be refused again, so the next run asks anew."""
+        if self._answers is not None:
+            self._answers.forget(self._asked)
+
     def claude(self, *, system: str, user: str, schema: dict[str, Any], fake: Callable[[], dict[str, Any]],
                model: str | None = None, max_tokens: int = 2000, effort: str | None = None) -> ModelResult:
-        self._check_budget()
-        return self._account(
+        return self._ask(
+            {"claude": {"system": system, "user": user, "schema": schema, "model": model, "max_tokens": max_tokens,
+                        "effort": effort}},
             lambda: self._gateway.claude(purpose=self._ctx.thinker.id, system=system, user=user, schema=schema,
                                          fake=fake, model=model, max_tokens=max_tokens, effort=effort)
         )
 
     def jev(self, *, state: Any, questions: dict[str, dict[str, Any]],
             fake: Callable[[], dict[str, dict[str, Any]]]) -> ModelResult:
-        self._check_budget()
-        return self._account(
-            lambda: self._gateway.jev(purpose=self._ctx.thinker.id, state=state, questions=questions, fake=fake)
+        return self._ask(
+            {"jev": {"state": state, "questions": questions}},
+            lambda: self._gateway.jev(purpose=self._ctx.thinker.id, state=state, questions=questions, fake=fake),
+            "decision_model",
         )
 
 
@@ -193,6 +257,7 @@ class RunContext:
         self.cost_usd = 0.0
         self.models_used: set[str] = set()
         self.on_progress: Callable[[int, int], None] | None = None  # set by the runner
+        self.on_call: Callable[[str, ModelResult, float], None] | None = None  # set by the runner
 
     def progress(self, done: int, total: int) -> None:
         """Say how far a long run is: ``done`` of ``total`` pieces of work. Only for a reader who waits."""

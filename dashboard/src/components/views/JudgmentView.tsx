@@ -19,15 +19,15 @@ const VERDICT: Record<string, { label: string; tone: ChipTone }> = {
 interface JudgmentViewProps {
   repo: string;
   finding: Finding;
-  /** Also lists the evidence the model cited, with its quotes. */
+  /** Also lists the evidence Checky cited, with its quotes. */
   detail?: boolean;
   /** Notes by id, to show the summary of a cited note. */
   notes?: ReadonlyMap<string, Note>;
 }
 
 /**
- * What the model says about a finding: claim (interpretation), impact and action (proposal).
- * Always drawn as model output. A finding without a judgment is a normal state and is said plainly.
+ * Checky's review of a finding: claim (interpretation), impact and action (proposal). A model wrote it,
+ * so it is always drawn as model output. A finding without a judgment is a normal state and is said plainly.
  */
 export function JudgmentView({ repo, finding, detail = false, notes }: JudgmentViewProps) {
   const judgment = finding.judgment;
@@ -36,13 +36,13 @@ export function JudgmentView({ repo, finding, detail = false, notes }: JudgmentV
     const rejected = finding.rejectedJudgment;
     return (
       <div className="flex flex-col items-start gap-1 rounded-md border border-dashed border-border px-3 py-2.5 text-[13px] text-muted-foreground">
-        <span className="font-medium text-foreground">{rejected ? "Judgment rejected" : "No judgment"}</span>
+        <span className="font-medium text-foreground">{rejected ? "Review refused" : "No review"}</span>
         <p>
           {rejected
-            ? "The model wrote a judgment, and the write gate refused it. The finding stays with its measurements."
+            ? "Checky wrote a review, and the write gate refused it. The finding stays with its measurements."
             : finding.notAnalysed
-              ? "Nothing was analysed here, so there is nothing a model could judge."
-              : "No model judged this finding. The measurements stand on their own."}
+              ? "Nothing was analysed here, so there is nothing for Checky to review."
+              : "Checky did not review this finding. The measurements stand on their own."}
         </p>
         {rejected ? <NoteLink repo={repo} id={rejected.id} /> : null}
       </div>
@@ -92,15 +92,15 @@ export function JudgmentView({ repo, finding, detail = false, notes }: JudgmentV
       )}
 
       {verdict === "disputed" ? (
-        <p className="text-[12.5px] text-muted-foreground">The model disputes the finding. The rank stays: no model takes part in the order.</p>
+        <p className="text-[12.5px] text-muted-foreground">Checky disputes the finding. The rank stays: no model takes part in the order.</p>
       ) : null}
-      {verdict === "needs_context" ? <p className="text-[12.5px] text-muted-foreground">The model could not decide from the evidence it was given.</p> : null}
+      {verdict === "needs_context" ? <p className="text-[12.5px] text-muted-foreground">Checky could not decide from the evidence he was given.</p> : null}
 
       {detail ? (
         <div className="flex flex-col gap-1.5 border-t border-llm-strong/25 pt-2">
           <span className="text-xs font-semibold text-foreground">Cited evidence</span>
           {evidence.length === 0 ? (
-            <p className="text-[12.5px] text-muted-foreground">The judgment cites no note.</p>
+            <p className="text-[12.5px] text-muted-foreground">The review cites no note.</p>
           ) : (
             <ul className="m-0 flex list-none flex-col gap-2 p-0">
               {evidence.map((item, index) => {

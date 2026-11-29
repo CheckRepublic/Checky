@@ -202,7 +202,7 @@ interface ChangeTreemapProps {
 }
 
 /**
- * "Where the changes landed": every module as a tile. The size is its lines of code, the tint is the number
+ * "Changes by module": every module as a tile. The size is its lines of code, the tint is the number
  * of merged changes of the chosen comparison that touched it, and a red frame marks a module that a new
  * rule break or a change of structure names. A tile opens the Engineer page with that module chosen.
  */
@@ -213,7 +213,7 @@ export function ChangeTreemap({ repo, facts, className }: ChangeTreemapProps) {
     .sort((a, b) => b.loc - a.loc || a.module.localeCompare(b.module));
   const since = sinceWords(facts);
   const frame = cn("flex min-w-0 flex-col gap-3 rounded-lg bg-card px-5 py-4 shadow-card", className);
-  const title = <h2 className="text-base leading-snug font-semibold">Where the changes landed</h2>;
+  const title = <h2 className="text-base leading-snug font-semibold">Changes by module</h2>;
 
   // Facts written before the field existed. The tile keeps its place, so the page does not shift.
   if (sum(modules.map((entry) => entry.loc)) <= 0) {

@@ -160,15 +160,138 @@ after(async () => {
   if (directory) await rm(directory, { recursive: true, force: true });
 });
 
-async function page(repo, suffix = "ask") {
+async function page(repo, suffix) {
   const response = await fetch(origin + "/" + repo + "/" + suffix, { headers: { connection: "close" }, signal: AbortSignal.timeout(10_000) });
   assert.equal(response.status, 200);
   const html = await response.text();
   return html.replace(/<script\b[^>]*>[\s\S]*?<\/script>|<!--[\s\S]*?-->/g, "");
 }
 
+// The answer view is no page of its own any more: Checky's desk shows what the server action openAnswer
+// returns (docs/adr/0320). The tests call that action as the desk does and turn its RSC payload into HTML.
+
+/** The id of a server action in this build: Next names it by a hash that changes with every build. */
+async function actionId(exportedName) {
+  const manifest = JSON.parse(await readFile(path.join(dashboard, ".next/server/server-reference-manifest.json"), "utf8"));
+  const found = Object.entries(manifest.node).find(([, entry]) => entry.exportedName === exportedName && entry.filename.endsWith("/ask/checkyActions.ts"));
+  assert.ok(found, "the build has the server action " + exportedName);
+  return found[0];
+}
+
+/** The rows of an RSC payload by id: JSON, an import (I) or a text (T, a byte length in hex and no newline). */
+function flightRows(buffer) {
+  const rows = new Map();
+  let at = 0;
+  while (at < buffer.length) {
+    const colon = buffer.indexOf(0x3a, at);
+    if (colon < 0) break;
+    const id = buffer.toString("utf8", at, colon);
+    const tag = String.fromCharCode(buffer[colon + 1]);
+    if (tag === "T") {
+      const comma = buffer.indexOf(0x2c, colon);
+      const length = parseInt(buffer.toString("utf8", colon + 2, comma), 16);
+      rows.set(id, buffer.toString("utf8", comma + 1, comma + 1 + length));
+      at = comma + 1 + length;
+      continue;
+    }
+    let end = buffer.indexOf(0x0a, colon);
+    if (end < 0) end = buffer.length;
+    const text = buffer.toString("utf8", colon + 1, end);
+    if (tag === "I") rows.set(id, { clientImport: JSON.parse(text.slice(1)) });
+    else if (/^[[{"\d-]|^(true|false|null)$/.test(text)) rows.set(id, JSON.parse(text));
+    else rows.set(id, null);  // hints, debug and error rows hold no part of the view
+    at = end + 1;
+  }
+  return rows;
+}
+
+/**
+ * A value of the payload with its references followed: "$<id>", "$L<id>" (lazy) and "$@<id>" (a promise)
+ * name a row, with a path after colons; "$S..." is a symbol such as Suspense; "$$" starts a plain "$".
+ */
+function resolveFlight(rows, value) {
+  while (typeof value === "string" && value.startsWith("$") && !value.startsWith("$$")) {
+    const reference = /^\$(?:L|@)?([0-9a-f]+)((?::[^:]+)*)$/.exec(value);
+    if (!reference) return value.startsWith("$S") ? value : undefined;
+    value = rows.get(reference[1]);
+    for (const key of reference[2].split(":").slice(1)) {
+      const index = Array.isArray(value) && value[0] === "$" ? { type: 1, key: 2, props: 3 }[key] : undefined;
+      value = value?.[index ?? key];
+    }
+  }
+  return typeof value === "string" && value.startsWith("$$") ? value.slice(1) : value;
+}
+
+const VOID_TAGS = new Set(["area", "br", "col", "hr", "img", "input", "meta", "source", "wbr"]);
+/** Client components that render one HTML element, written as that element. */
+const CLIENT_TAGS = { AppLink: "a" };
+const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#x27;" })[char]);
+
+/**
+ * HTML from an RSC payload, as the server renders the view on a page: a server component is already HTML
+ * elements there, a Suspense boundary shows its content, and a client component shows what it was handed
+ * (its children and the elements in its props), as it has no browser here.
+ */
+function flightHtml(rows, root) {
+  const resolve = (value) => resolveFlight(rows, value);
+  const attributes = (props) =>
+    Object.entries(props)
+      .map(([name, raw]) => {
+        const value = resolve(raw);
+        if (name === "children" || name === "dangerouslySetInnerHTML" || value === null || value === undefined || value === false) return "";
+        const attribute = { className: "class", htmlFor: "for" }[name] ?? name;
+        if (value === true) return " " + attribute + '=""';
+        if (typeof value === "object") {
+          if (name !== "style") return "";
+          const css = Object.entries(value).map(([key, part]) => key.replace(/[A-Z]/g, (char) => "-" + char.toLowerCase()) + ":" + resolve(part));
+          return ' style="' + escapeHtml(css.join(";")) + '"';
+        }
+        return " " + attribute + '="' + escapeHtml(value) + '"';
+      })
+      .join("");
+  const elementsIn = (value) => {
+    value = resolve(value);
+    if (Array.isArray(value)) return value[0] === "$" ? render(value) : value.map(elementsIn).join("");
+    if (value && typeof value === "object") return Object.values(value).map(elementsIn).join("");
+    return "";
+  };
+  const render = (raw) => {
+    const value = resolve(raw);
+    if (value === null || value === undefined || typeof value === "boolean") return "";
+    if (typeof value === "string" || typeof value === "number") return escapeHtml(value);
+    if (!Array.isArray(value)) return "";
+    if (value[0] !== "$") return value.map(render).join("");
+    const type = resolve(value[1]);
+    const props = value[3] ?? {};
+    if (typeof type === "string" && type.startsWith("$S")) return render(props.children);
+    const client = type?.clientImport;
+    const tag = typeof type === "string" ? type : CLIENT_TAGS[client?.[2]];
+    if (!tag) return render(props.children) + Object.entries(props).filter(([name]) => name !== "children").map(([, prop]) => elementsIn(prop)).join("");
+    const inner = props.dangerouslySetInnerHTML?.__html ?? render(props.children);
+    return "<" + tag + attributes(props) + ">" + (VOID_TAGS.has(tag) ? "" : inner + "</" + tag + ">");
+  };
+  return render(root);
+}
+
+/** The answer view as Checky's desk gets it: the reply of openAnswer, without the model. */
+async function answerView(repo, id) {
+  const response = await fetch(origin + "/" + repo, {
+    method: "POST",
+    headers: { "next-action": await actionId("openAnswer"), accept: "text/x-component", "content-type": "text/plain;charset=UTF-8", connection: "close" },
+    body: JSON.stringify([repo, id, ""]),
+    signal: AbortSignal.timeout(10_000),
+  });
+  assert.equal(response.status, 200);
+  const rows = flightRows(Buffer.from(await response.arrayBuffer()));
+  // Row 0 is the response of the action; its "a" is the value the action returned.
+  const answer = resolveFlight(rows, rows.get("0").a);
+  assert.equal(answer.ok, true, id + ": " + answer.error);
+  assert.equal(answer.answerId, id);
+  return flightHtml(rows, answer.view);
+}
+
 test("an answer keeps replaced rows, links all historical evidence, and deduplicates cites", async () => {
-  const html = await page("sample", "ask?answer=" + answer);
+  const html = await answerView("sample", answer);
   assert.match(html, /2 of the notes this answer shows were replaced since it was written/);
   assert.ok(html.includes("/sample/notes/" + oldSpan.id));
   assert.ok(new RegExp("/sample/notes/" + old.id + "[^>]*>[^<]*</a><div[^>]*><span[^>]*>replaced").test(html),
@@ -178,7 +301,7 @@ test("an answer keeps replaced rows, links all historical evidence, and deduplic
 });
 
 test("bar facets use one signed scale", async () => {
-  const html = await page("sample", "ask?answer=" + answer);
+  const html = await answerView("sample", answer);
   assert.match(html, /left:0\.00%;width:20\.00%/);
   assert.match(html, /left:20\.00%;width:80\.00%/);
 });
@@ -224,23 +347,23 @@ test("each repository admits four commands at once, with an interval between sta
 });
 
 test("a literal query id links to its replaced note even when the table is empty", async () => {
-  const html = await page("sample", "ask?answer=n_query_answer");
+  const html = await answerView("sample", "n_query_answer");
   assert.match(html, /1 of the notes this answer shows was replaced since it was written/);
   assert.ok(html.includes("/sample/notes/" + historicalMetricId));
   assert.match(html, /No note matches this query/);
 });
 
 test("a constrained timeline shows only matching named decisions and omits violations", async () => {
-  const bounded = await page("sample", "ask?answer=n_bounded_timeline");
+  const bounded = await answerView("sample", "n_bounded_timeline");
   assert.match(bounded, /Exam reads lecture data through course/);
   assert.doesNotMatch(bounded, /Decision from another module|Decision after the cutoff|Violated by/);
-  const inclusiveDay = await page("sample", "ask?answer=n_day_timeline");
+  const inclusiveDay = await answerView("sample", "n_day_timeline");
   assert.match(inclusiveDay, /Decision from another module/);
   assert.match(inclusiveDay, /Decision after the cutoff/);
   assert.doesNotMatch(inclusiveDay, /Violated by/);
 
   for (const id of ["n_implicit_timeline", "n_empty_timeline"]) {
-    const empty = await page("sample", "ask?answer=" + id);
+    const empty = await answerView("sample", id);
     assert.doesNotMatch(empty, /Exam reads lecture data through course|Violated by/);
   }
   const decisionPage = await page("sample", "adrs/" + violatedDecisionId);
@@ -250,11 +373,11 @@ test("a constrained timeline shows only matching named decisions and omits viola
 
 
 test("an empty timeline distinguishes filtered decisions from missing IDs", async () => {
-  const filtered = await page("sample", "ask?answer=n_filtered_timeline");
+  const filtered = await answerView("sample", "n_filtered_timeline");
   assert.match(filtered, /No decision matches this view\./);
   assert.doesNotMatch(filtered, /Decision after the cutoff|None of the named decisions is in the export/);
 
-  const missing = await page("sample", "ask?answer=n_missing_timeline");
+  const missing = await answerView("sample", "n_missing_timeline");
   assert.match(missing, /None of the named decisions is in the export\./);
   assert.doesNotMatch(missing, /No decision matches this view/);
 });
@@ -262,7 +385,7 @@ test("an empty timeline distinguishes filtered decisions from missing IDs", asyn
 test("a historical graph follows its recorded frame when head moves", async () => {
   const { manifestPath, manifest, head, next, pair, previousGraph, nextGraph, graphAnswers } = graphHistory;
   const notesHref = (note) => "/sample/notes/" + note.id;
-  const loadAnswer = (id) => page("sample", "ask?answer=" + id);
+  const loadAnswer = (id) => answerView("sample", id);
   const checkGraph = async (id, label) => {
     const html = await loadAnswer(id);
     assert.ok(html.includes(notesHref(previousGraph)), id + " links to the recorded graph");

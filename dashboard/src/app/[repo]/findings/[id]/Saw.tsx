@@ -25,13 +25,19 @@ interface KeyMeasure {
 // The values of each detector a reader needs first. Every other measure shows quieter below.
 // A detector not listed here gets its first numbers under their raw names.
 const KEY_MEASURES: Record<string, KeyMeasure[]> = {
+  // A hotspot shows what a developer can check in the file. "complexity" counts functions plus decision
+  // points and follows the lines of the file, so it stands in the quiet list under that name (docs/adr/0322).
   hotspot: [
     { key: "commits_12m", label: "commits in twelve months" },
-    { key: "complexity", label: "complexity" },
+    { key: "non_blank_lines", label: "non-blank lines" },
+    { key: "functions", label: "functions" },
+    { key: "highest_complexity", label: "complexity of the most complex function" },
   ],
   untested_hotspot: [
     { key: "churn_12m", label: "commits in twelve months" },
-    { key: "complexity", label: "complexity" },
+    { key: "non_blank_lines", label: "non-blank lines" },
+    { key: "functions", label: "functions" },
+    { key: "highest_complexity", label: "complexity of the most complex function" },
     { key: "referenced_by_name", label: "named by a test", format: "text" },
   ],
   knowledge_island: [
@@ -78,6 +84,11 @@ const KEY_MEASURES: Record<string, KeyMeasure[]> = {
     { key: "thin_lines", label: "lines from thinly reviewed pull requests" },
     { key: "thin_pull_requests", label: "thinly reviewed pull requests" },
     { key: "thin_share", label: "of the lines added with a review record", format: "percent" },
+  ],
+  disabled_tests: [
+    { key: "tests", label: "tests switched off" },
+    { key: "test_files", label: "test files with a marker" },
+    { key: "without_text", label: "tests without a text next to the marker" },
   ],
   rule_violation: [
     { key: "edges", label: "dependencies break the rule" },

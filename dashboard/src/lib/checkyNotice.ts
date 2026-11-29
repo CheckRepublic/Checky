@@ -18,6 +18,11 @@ export interface SeenMark {
   row: readonly string[];
   /** No row around the mark: `row` is the whole box, and its title is the name. */
   whole: boolean;
+  /**
+   * The title of the box inside the box that carries the mark: the card "New bug reports" in the row of key
+   * figures. He stands at that card and talks about it (docs/adr/0324). Not set when the mark is in no inner box.
+   */
+  inner?: string;
 }
 
 export interface SeenBox {
@@ -140,18 +145,43 @@ export function noticeLine(title: string, mark: SeenMark): string {
 
 /**
  * The most notable box: the one with the heaviest mark, the box higher on the page on a tie, and the first
- * such mark in it. null when nothing on the page calls for attention: then he says nothing.
+ * such mark in it. `mark` is that mark: when it stands in a box inside the box (`inner`), the sentence names
+ * that inner box, and `homeOf(mark)` is where he stands. null when nothing on the page calls for attention:
+ * then he says nothing.
  */
-export function pickNotable(boxes: readonly SeenBox[]): { index: number; line: string } | null {
+/** A label with its numbers taken out: "cycle 2" and "cycle 5" are the same kind of label. */
+function labelKind(mark: SeenMark): string {
+  return clean(mark.word).toLowerCase().replace(/\d+([.,]\d+)?/g, "#");
+}
+
+/**
+ * The labels most marked rows of a box carry: their normal state, not news. On Artemis 64 of 68 modules carry
+ * a "cycle N" badge, so one of them is nothing a colleague would point at. A stated change (worse, new) always counts.
+ */
+function ordinaryLabels(box: SeenBox): Set<string> {
+  const counts = new Map<string, number>();
+  for (const mark of box.marks) {
+    const tone = toneOf(mark);
+    if (tone !== "alert" && tone !== "warning") continue;
+    const kind = labelKind(mark);
+    counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  }
+  return new Set([...counts].filter(([, count]) => count >= 3 && count * 2 > box.marks.length).map(([kind]) => kind));
+}
+
+export function pickNotable(boxes: readonly SeenBox[]): { index: number; line: string; mark: SeenMark } | null {
   let best: { index: number; weight: number; top: number; mark: SeenMark } | null = null;
   for (const [index, box] of boxes.entries()) {
+    const ordinary = ordinaryLabels(box);
     for (const mark of box.marks) {
+      const tone = toneOf(mark);
+      if ((tone === "alert" || tone === "warning") && ordinary.has(labelKind(mark))) continue;
       const weight = markWeight(mark);
       if (weight === 0) continue;
       if (!best || weight > best.weight || (weight === best.weight && box.top < best.top)) best = { index, weight, top: box.top, mark };
     }
   }
-  return best ? { index: best.index, line: noticeLine(boxes[best.index]?.title ?? "", best.mark) } : null;
+  return best ? { index: best.index, line: noticeLine(best.mark.inner ?? boxes[best.index]?.title ?? "", best.mark), mark: best.mark } : null;
 }
 
 // ---- the page ------------------------------------------------------------------------------------
@@ -210,20 +240,40 @@ function toneOfElement(element: HTMLElement): MarkTone | null {
   return variant === "warning" ? "warning" : variant === "danger" || variant === "destructive" ? "alert" : null;
 }
 
-/** What Checky sees in a box: its title, its top edge on the page, and its visible marks with their rows. */
-export function seeBox(box: HTMLElement, title: string): SeenBox {
+/** What counts as a box (BOXES of checkyBoxes.ts). A mark can stand in a box inside the box he looks at. */
+const BOXES = "[data-checky-box], [data-checky-target]";
+
+/** The inner box of each mark that stands in one: where he walks to for it. */
+const homes = new WeakMap<SeenMark, HTMLElement>();
+
+/** The box inside the seen box that carries this mark, or null when the mark stands in the box itself. */
+export function homeOf(mark: SeenMark): HTMLElement | null {
+  return homes.get(mark) ?? null;
+}
+
+/**
+ * What Checky sees in a box: its title, its top edge on the page, and its visible marks with their rows.
+ * `titleOf` names a box inside the box (boxTitle of checkyBoxes.ts): a mark in a card of a row of cards
+ * belongs to that card, so its row is read inside the card and `inner` is the card's title.
+ */
+export function seeBox(box: HTMLElement, title: string, titleOf?: (inner: HTMLElement) => string): SeenBox {
   const marks: SeenMark[] = [];
-  // Read once: several marks without a row of their own share the lines of the box.
-  let boxLines: string[] | null = null;
+  // Read once per box: several marks without a row of their own share the lines of their box.
+  const boxLines = new Map<HTMLElement, string[]>();
+  const linesOf = (root: HTMLElement) => boxLines.get(root) ?? boxLines.set(root, readLines(root)).get(root)!;
   for (const element of Array.from(box.querySelectorAll<HTMLElement>(MARKS)).slice(0, MAX_MARKS)) {
     const tone = toneOfElement(element);
     // A mark in a closed fold or a hidden tab has no boxes: the reader does not see it.
     const word = clean(element.innerText || "");
     if (!tone || !word || !visible(element)) continue;
+    const closest = titleOf ? element.closest<HTMLElement>(BOXES) : null;
+    const innerTitle = closest && closest !== box && box.contains(closest) ? titleOf!(closest) : "";
+    const home = innerTitle && closest ? closest : box;
     const row = element.parentElement?.closest(ROWS);
-    const inside = row && row !== box && box.contains(row) ? row : null;
-    const lines = inside ? readLines(inside) : (boxLines ??= readLines(box));
-    marks.push({ tone, word, row: lines, whole: inside === null });
+    const inside = row && row !== home && home.contains(row) ? row : null;
+    const mark: SeenMark = { tone, word, row: inside ? readLines(inside) : linesOf(home), whole: inside === null, ...(home !== box ? { inner: innerTitle } : {}) };
+    if (home !== box) homes.set(mark, home);
+    marks.push(mark);
   }
   return { title, top: box.getBoundingClientRect().top + window.scrollY, marks };
 }

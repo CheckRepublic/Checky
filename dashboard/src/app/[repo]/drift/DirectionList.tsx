@@ -38,7 +38,7 @@ export function DirectionList({ state, id, items, measured, verdicts, notes, ste
   const rows = all ? items : items.slice(0, SHORT_ROWS);
   const coverage = shownCount(rows.length, measured);
   return (
-    <Fold id={id} open={all || undefined} className="scroll-mt-24" summary={id === "worse" ? "What got worse" : "What got better"} count={formatInt(measured)}>
+    <Fold id={id} open={all || undefined} className="scroll-mt-24" summary={id === "worse" ? "Got worse" : "Got better"} count={formatInt(measured)}>
       <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
         {rows.map((item) => (
           <li key={item.note.id} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1.5 py-2.5 first:pt-0 last:pb-0">
