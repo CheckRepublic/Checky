@@ -5,13 +5,13 @@ export interface NavItem {
   id: string;
   label: string;
   icon: NavIconId;
-  /** Path below "/<repo>". The empty string is the repo start page. */
+  /** Path below "/<repo>". The empty string is the repo start page; "?desk=history" opens Checky's desk there. */
   path: string;
   /** Kinds of which at least one must exist. null: the link is always shown. */
   requires: readonly string[] | null;
   /** Label used while the required kinds are missing. Without it the link is hidden. */
   labelWithoutData?: string;
-  /** No chip: one asks Checky himself, and his chip "All questions" opens this page (docs/adr/0291). */
+  /** No chip: one asks Checky himself, and his chip "History" opens his desk with the questions (docs/adr/0291, 0315). */
   search?: true;
 }
 
@@ -27,7 +27,8 @@ export const NAV: readonly NavItem[] = [
   { id: "drift", icon: "drift", label: "Drift", path: "/drift", requires: ["drift.item"] },
   { id: "map", icon: "map", label: "Map", path: "/map", requires: ["code.dependency_graph"] },
   { id: "adrs", icon: "adrs", label: "Decisions", path: "/adrs", requires: ["adr"] },
-  { id: "ask", icon: "ask", label: "Ask", path: "/ask", requires: ["answer", "finding.ranked"], search: true },
+  // The questions and their answers are in Checky's desk: the link opens it with the history (docs/adr/0315).
+  { id: "ask", icon: "ask", label: "Questions", path: "?desk=history", requires: ["answer", "finding.ranked"], search: true },
   { id: "topics", icon: "topics", label: "Topics", path: "/topics", requires: ["topic"] },
   { id: "bonus", icon: "bonus", label: "Before/after March 2025", path: "/bonus", requires: ["cohort.report"] },
   { id: "runs", icon: "runs", label: "Runs and cost", path: "/runs", requires: null },

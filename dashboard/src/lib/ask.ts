@@ -248,6 +248,14 @@ export function recallResult(repo: string, answerId: string): AskResult | null {
   return store().get(`${repo}:${answerId}`) ?? null;
 }
 
+/** The answers of one repository this server process knows, newest first. Its caller checks who may see them. */
+export function recentResults(repo: string): AskResult[] {
+  return Array.from(store())
+    .filter(([key]) => key.startsWith(`${repo}:`))
+    .map(([, result]) => result)
+    .reverse();
+}
+
 // ---------------------------------------------------------------------------
 // Earlier questions
 // ---------------------------------------------------------------------------

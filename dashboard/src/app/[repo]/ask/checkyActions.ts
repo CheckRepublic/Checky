@@ -11,13 +11,13 @@ import { listRepos } from "@/lib/board";
 import { sorryLine } from "@/lib/checkyLines";
 import { MAX_BOX_CONTEXT } from "@/lib/checkyPage";
 import { isRecord, str } from "@/lib/payload";
-import { PERSONAS, parsePersona, withPersona, type Persona } from "@/lib/persona";
+import { PERSONAS, parsePersona, type Persona } from "@/lib/persona";
 import { cleanHistory, quickAnswer } from "@/lib/quickAnswer";
 import { currentViewer } from "@/lib/viewer";
 
-// Checky's chat (docs/adr/0284). A question runs with the checks and limits of the Ask page; the reply
-// carries the rendered answer view, which his board shows over the current page. No redirect: the
-// reader stays where he is, and the Ask page keeps the answer at its address.
+// Checky's chat (docs/adr/0284). A question runs with the checks and limits of runQuestion; the reply
+// carries the rendered answer view, which the board of his desk shows over the current page (0315). No
+// redirect: the reader stays where he is, and ?answer=<id> on any page of the repository opens it again.
 // When the full answer fails for a reason that is not the user's, he answers quickly from the page
 // instead, and when that fails too he says so in a friendly line: the chat never shows a server failure
 // as an error (docs/adr/0310).
@@ -47,8 +47,6 @@ export type CheckyReply =
       reply: string;
       /** Names of modules, findings and decisions the view shows. */
       mentions: string[];
-      /** The answer on the Ask page. */
-      href: string;
       view: ReactNode;
     }
   | { ok: false; error: string };
@@ -84,8 +82,7 @@ async function reply(repo: string, answerId: string, persona: Persona, question:
     title,
     reply: line,
     mentions,
-    href: withPersona(`/${repo}/ask?answer=${encodeURIComponent(answer.id)}`, persona),
-    // Rendered here, as on the Ask page: the client gets the finished view of the server components.
+    // Rendered here: the client gets the finished view of the server components.
     view: createElement(ViewRenderer, {
       repo, spec: answer.payload, persona, extraNotes: recalled?.notes, replacedNotes: replaced, decisionBounds,
     }),
@@ -143,7 +140,10 @@ export async function askChecky(
   }
 }
 
-/** Opens an answer that exists, for example the one of a saved question. Reading needs a login, not the right to ask. */
+/**
+ * Opens an answer that exists: a saved question, an entry of the history, a link with ?answer=<id>.
+ * Reading needs a login, not the right to ask.
+ */
 export async function openAnswer(repo: string, answerId: string, persona: string): Promise<BoardReply> {
   if (!(await currentViewer())) return { ok: false, error: "Your login has expired. Log in again." };
   if (typeof answerId !== "string" || !answerId) return { ok: false, error: "I can't find this answer. It may belong to an older export." };

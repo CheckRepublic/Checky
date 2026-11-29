@@ -76,6 +76,8 @@ export const ABOUT_QUESTIONS = ["Why does this matter?", "What changed here?", "
 
 /** The chip that opens the board of an answer again. */
 export const SHOW_BOARD = "Show the board";
+/** In his desk, under the reply whose answer is on the board now (docs/adr/0315). */
+export const ON_BOARD = "On the board";
 
 /** A few words before a fact line. The mood is computed from the board, so these may hint at it. */
 export const MOOD_LEADS: Record<"calm" | "attentive" | "alarmed" | "happy", readonly string[]> = {

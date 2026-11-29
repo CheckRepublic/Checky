@@ -1,0 +1,697 @@
+/*
+  Checky's desk (docs/adr/0315): the chat and the answer board as one sheet from the right over the
+  dimmed page. Imported by CheckyDesk.tsx, so these rules are unlayered and win over the Tailwind
+  utilities of the answer view.
+
+  The sheet and its scrim lie at z-index 39: over the page and the spotlight (38), under Checky's layer
+  (40), who sits in the header of the chat, and under the Radix popovers (50) of the view.
+*/
+
+.checky-desk-root {
+  --desk-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --desk-width: min(1280px, 94vw);
+  --desk-chat: clamp(320px, 30vw, 380px);
+  --desk-seat: 96px;
+  --desk-band: var(--brand);
+  --desk-column: var(--surface-muted);
+}
+
+/* The page does not scroll behind the desk; the gutter stays, so nothing shifts under the scrim. */
+html[data-checky-desk] {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
+.checky-desk-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 39;
+  background: rgb(10 16 40 / 0.46);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 240ms ease;
+}
+
+.dark .checky-desk-scrim {
+  background: rgb(0 0 0 / 0.62);
+}
+
+.checky-desk-root[data-open] .checky-desk-scrim {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.checky-desk {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 39;
+  display: grid;
+  grid-template-columns: var(--desk-chat) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  width: var(--desk-width);
+  overflow: hidden;
+  border-radius: 20px 0 0 20px;
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.06),
+    -28px 0 72px rgb(4 12 40 / 0.28);
+  outline: none;
+  transform: translateX(calc(100% + 40px));
+  visibility: hidden;
+  transition:
+    transform 300ms var(--desk-ease),
+    visibility 0s linear 300ms;
+}
+
+.checky-desk[data-open] {
+  transform: none;
+  visibility: visible;
+  transition:
+    transform 420ms var(--desk-ease),
+    visibility 0s;
+}
+
+/* ---- the chat column ------------------------------------------------------------------------------ */
+
+.checky-desk__chat {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  border-right: 1px solid var(--border);
+  background: var(--desk-column);
+}
+
+/* The navy of the top bar, where his seat is: he sits on it here too, large. */
+.checky-desk__band {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 20px 0;
+  background: var(--desk-band);
+  color: var(--brand-foreground);
+}
+
+.checky-desk__who {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+/* Empty: the companion is drawn over it. */
+.checky-desk__seat {
+  display: block;
+  flex: none;
+  width: var(--desk-seat);
+  height: var(--desk-seat);
+}
+
+.checky-desk__name {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.checky-desk__line {
+  font-size: 14px;
+  line-height: 1.35;
+  color: rgb(255 255 255 / 0.78);
+  overflow-wrap: anywhere;
+}
+
+/* Folder tabs on the lower edge of the band: the open one has the colour of the column below. */
+.checky-desk__tabs {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 -4px;
+}
+
+.checky-desk__tab {
+  position: relative;
+  height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px 10px 0 0;
+  background: transparent;
+  color: rgb(255 255 255 / 0.82);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.checky-desk__tab:hover {
+  background: rgb(255 255 255 / 0.1);
+  color: #ffffff;
+}
+
+.checky-desk__tab[aria-pressed="true"] {
+  background: var(--desk-column);
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.checky-desk__tab:focus-visible,
+.checky-desk__clear:focus-visible {
+  outline: 2px solid var(--cta);
+  outline-offset: -2px;
+}
+
+.checky-desk__clear {
+  margin-bottom: 8px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: rgb(255 255 255 / 0.78);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.checky-desk__clear:hover {
+  color: #ffffff;
+  text-decoration: underline;
+}
+
+.checky-desk__clear:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.checky-desk__column {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+/* The conversation arrives a moment after the sheet, so it reads as moved over, not as a new page. His
+   seat never moves this way: he is placed on it while it lands. */
+.checky-desk[data-open] .checky-desk__column > *,
+.checky-desk[data-open] .checky-desk__who > div {
+  animation: checky-desk-rise 360ms var(--desk-ease) 120ms both;
+}
+
+@keyframes checky-desk-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* ---- the board ------------------------------------------------------------------------------------ */
+
+.checky-desk__board {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.checky-desk__head {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 22px 20px 18px 36px;
+  border-bottom: 1px solid var(--border);
+}
+
+.checky-desk__eyebrow {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+
+/* A long question stays a heading of three lines; the view below it must stay in sight. */
+.checky-desk__title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  text-wrap: pretty;
+}
+
+.checky-desk__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.checky-desk__copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px 0 12px;
+  border: 1px solid var(--primary);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.checky-desk__copy svg {
+  width: 15px;
+  height: 15px;
+}
+
+.checky-desk__copy:hover {
+  background: var(--accent);
+}
+
+.checky-desk__copy:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--ring) 40%, transparent);
+}
+
+.checky-desk__close svg {
+  width: 20px;
+  height: 20px;
+}
+
+.checky-desk__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 28px 36px 48px;
+}
+
+.checky-desk__view {
+  animation: checky-desk-land 260ms var(--desk-ease) both;
+}
+
+@keyframes checky-desk-land {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* One Checky: the drawing of a callout in the view is left out, he sits in the header of the chat.
+   Its sentence stays, without the tail that pointed at the drawing. */
+.checky-desk [data-checky-perch] {
+  display: none;
+}
+
+.checky-desk [data-checky-perch] + div {
+  padding: 0;
+  background: transparent;
+}
+
+.checky-desk [data-checky-perch] + div::before {
+  display: none;
+}
+
+.checky-desk__empty {
+  display: flex;
+  max-width: 340px;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: 12vh auto 0;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.checky-desk__empty svg {
+  width: 40px;
+  height: 40px;
+  margin-bottom: 8px;
+  stroke-width: 1.4;
+  color: var(--border-strong);
+}
+
+/* The outline of an answer while he draws it: a few quiet shapes, no spinner. */
+.checky-desk__sketch {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.checky-desk__bone {
+  height: 14px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--foreground) 7%, var(--background));
+  animation: checky-desk-breathe 1.6s ease-in-out infinite;
+}
+
+.checky-desk__bone[data-shape="callout"] {
+  height: 72px;
+}
+
+.checky-desk__bone[data-shape="line"] {
+  width: 66%;
+}
+
+.checky-desk__bone[data-shape="short"] {
+  width: 48%;
+}
+
+.checky-desk__bone[data-shape="chart"] {
+  height: 200px;
+}
+
+.checky-desk__bone[data-shape="table"] {
+  height: 120px;
+}
+
+.checky-desk__bone:nth-child(3) {
+  animation-delay: 120ms;
+}
+
+.checky-desk__bone:nth-child(4) {
+  animation-delay: 240ms;
+}
+
+.checky-desk__bone:nth-child(5) {
+  animation-delay: 360ms;
+}
+
+@keyframes checky-desk-breathe {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* ---- the history in the chat column --------------------------------------------------------------- */
+
+.checky-history {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 22px;
+  padding: 18px 16px 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.checky-history__heading {
+  margin: 0 8px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.checky-history__heading span {
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+
+.checky-history__list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.checky-history__entry {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: var(--card-shadow);
+  color: var(--foreground);
+  text-align: left;
+  font: inherit;
+}
+
+button.checky-history__entry {
+  cursor: pointer;
+  transition: box-shadow 140ms ease;
+}
+
+button.checky-history__entry:hover {
+  box-shadow: 0 0 0 1px var(--primary);
+}
+
+button.checky-history__entry:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+button.checky-history__entry[aria-current="true"] {
+  box-shadow:
+    inset 3px 0 0 var(--primary),
+    0 0 0 1px var(--primary);
+  background: var(--accent);
+}
+
+.checky-history__item[data-missing] .checky-history__entry {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.checky-history__text {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.checky-history__meta {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.checky-history__answer {
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--muted-foreground);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.checky-history__item[data-missing] .checky-history__text {
+  color: var(--muted-foreground);
+}
+
+.checky-history__note {
+  margin: 8px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--muted-foreground);
+}
+
+.checky-history__bone {
+  height: 64px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--foreground) 6%, var(--desk-column));
+  animation: checky-desk-breathe 1.6s ease-in-out infinite;
+}
+
+/* ---- the phone bar (hidden from 768 px) ------------------------------------------------------------ */
+
+.checky-desk__bar {
+  display: none;
+}
+
+.checky-desk__switch {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.14);
+}
+
+.checky-desk__switch button {
+  position: relative;
+  min-width: 88px;
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgb(255 255 255 / 0.85);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.checky-desk__switch button[aria-pressed="true"] {
+  background: #ffffff;
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.checky-desk__switch button:focus-visible {
+  outline: 2px solid var(--cta);
+  outline-offset: 1px;
+}
+
+/* A new answer is on its way while the chat shows. */
+.checky-desk__pulse {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--cta);
+  animation: checky-desk-breathe 1.2s ease-in-out infinite;
+}
+
+/* ---- tablet: the whole width, a narrower chat ----------------------------------------------------- */
+
+@media (max-width: 1023px) {
+  .checky-desk-root {
+    --desk-width: 100vw;
+    --desk-chat: 320px;
+    --desk-seat: 80px;
+  }
+
+  .checky-desk {
+    border-radius: 0;
+  }
+
+  .checky-desk__head {
+    padding: 18px 14px 14px 24px;
+  }
+
+  .checky-desk__body {
+    padding: 22px 24px 40px;
+  }
+}
+
+/* ---- phone: the whole window, one pane at a time -------------------------------------------------- */
+
+@media (max-width: 767px) {
+  .checky-desk-root {
+    --desk-seat: 64px;
+  }
+
+  .checky-desk {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .checky-desk__bar {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    align-items: center;
+    gap: 8px;
+    height: 60px;
+    padding: 0 8px 0 12px;
+    background: var(--desk-band);
+    color: var(--brand-foreground);
+  }
+
+  .checky-desk__barseat {
+    grid-column: 1;
+    display: block;
+    width: 40px;
+    height: 40px;
+  }
+
+  .checky-desk__switch {
+    grid-column: 2;
+    justify-self: center;
+  }
+
+  .checky-desk__bar .checky-desk__close {
+    grid-column: 3;
+    color: var(--brand-foreground);
+  }
+
+  .checky-desk__bar .checky-desk__close:hover {
+    background: rgb(255 255 255 / 0.12);
+    color: var(--brand-foreground);
+  }
+
+  .checky-desk__head .checky-desk__close {
+    display: none;
+  }
+
+  .checky-desk[data-pane="chat"] .checky-desk__barseat {
+    display: none;
+  }
+
+  .checky-desk[data-pane="chat"] .checky-desk__board,
+  .checky-desk[data-pane="answer"] .checky-desk__chat {
+    display: none;
+  }
+
+  .checky-desk__chat {
+    border-right: 0;
+  }
+
+  .checky-desk__band {
+    padding: 4px 16px 0;
+  }
+
+  .checky-desk__name {
+    font-size: 19px;
+  }
+
+  .checky-desk__head {
+    padding: 16px 12px 12px 16px;
+  }
+
+  .checky-desk__title {
+    font-size: 19px;
+  }
+
+  .checky-desk__body {
+    padding: 16px 16px 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .checky-desk,
+  .checky-desk[data-open] {
+    transform: none;
+    opacity: 0;
+    transition:
+      opacity 140ms linear,
+      visibility 0s linear 140ms;
+  }
+
+  .checky-desk[data-open] {
+    opacity: 1;
+    transition: opacity 140ms linear;
+  }
+
+  .checky-desk[data-open] .checky-desk__column > *,
+  .checky-desk[data-open] .checky-desk__who > div,
+  .checky-desk__view,
+  .checky-desk__bone,
+  .checky-history__bone,
+  .checky-desk__pulse {
+    animation: none;
+  }
+}
