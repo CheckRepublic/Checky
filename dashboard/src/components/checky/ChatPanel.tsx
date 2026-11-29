@@ -68,8 +68,9 @@ export function Chips({ chips }: { chips: readonly BubbleChip[] }) {
   return (
     <div className="flex flex-wrap gap-1.5">
       {chips.map((chip) => (
-        <Button key={chip.id} type="button" variant="secondary" size="sm" className="max-w-full" title={chip.title} onClick={chip.run}>
-          <span className="truncate">{chip.label}</span>
+        // A long question wraps to a second line instead of being cut off: one must be able to read what one asks.
+        <Button key={chip.id} type="button" variant="secondary" size="sm" className="h-auto min-h-8 max-w-full rounded-2xl py-1 text-left whitespace-normal" title={chip.title} onClick={chip.run}>
+          <span className="[overflow-wrap:anywhere]">{chip.label}</span>
         </Button>
       ))}
     </div>

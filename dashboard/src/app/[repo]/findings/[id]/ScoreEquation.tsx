@@ -115,7 +115,7 @@ export function ScoreEquation({ finding, snapshotLabel }: { finding: Finding; sn
         <p className="text-[13px] text-muted-foreground">The export holds no value for {joinWords(absent)}, so the score cannot be checked against the factors.</p>
       ) : null}
       <p className="text-[13px] text-muted-foreground">
-        The ranking{snapshotLabel ? ` of snapshot ${snapshotLabel}` : ""} is computed. No model takes part in it.
+        The score is the product of the four factors, times 100. The ranking{snapshotLabel ? ` of snapshot ${snapshotLabel}` : ""} is computed. No model takes part in it.
       </p>
     </>
   );

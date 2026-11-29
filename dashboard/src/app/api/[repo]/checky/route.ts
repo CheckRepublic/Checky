@@ -63,6 +63,9 @@ async function tourFacts(repo: string, manifest: Manifest, persona: Persona, nav
       // An older briefing: he reads its first box.
       return null;
     }
+    case "insights":
+      // The page is charts: no single count stands for it, so he says the fixed line of the page.
+      return { count: null };
     case "findings":
       return { count: (await getFindings(repo)).ranked.length };
     case "drift": {
@@ -81,8 +84,6 @@ async function tourFacts(repo: string, manifest: Manifest, persona: Persona, nav
         derived: decisions.filter((decision) => decision.origin === "derived").length,
       };
     }
-    case "topics":
-      return { count: (await getNotes(repo, "topic")).length };
     case "bonus":
       return cohortFacts(repo);
     case "team":

@@ -45,6 +45,12 @@ interface FullBubble {
 }
 
 const TAB_CHIPS = ["Graph", "Code"] as const;
+/** The chip of the tour through all tabs. The walk through one page is "Walk me through this page". */
+const TOUR_LABEL = "Tour all tabs";
+/** Set in localStorage once he offered the tour by himself: he offers it once per browser. */
+const TOUR_OFFERED_KEY = "checky:tour-offered";
+/** He offers the tour this long after the page and his facts arrived: the greeting has the word first. */
+const TOUR_OFFER_MS = 3500;
 /** A mouse click on him waits this long for a second one: a double click pets him and opens nothing. */
 const PET_WAIT_MS = 200;
 /** After a drop on a box he looks at it this long before he says what it shows. */
@@ -617,6 +623,32 @@ function CheckyOnStage({ repos }: CompanionProps) {
     },
   });
 
+  // On the first visit of a browser he offers the tour by himself, once: a new reader does not know that a click
+  // on him leads through the tabs. After the greeting, and never while something else has him.
+  const offerTour = useEffectEvent(() => {
+    if (repo === null || !info || info.tour.length === 0) return;
+    if (tour.active || deskOpen || api.bubbleOpen() || api.busy() || api.asking()) return;
+    if (!Array.from(document.querySelectorAll("[data-checky-nav]")).some(shown)) return;
+    try {
+      if (window.localStorage.getItem(TOUR_OFFERED_KEY) !== null) return;
+      window.localStorage.setItem(TOUR_OFFERED_KEY, "1");
+    } catch {
+      // no storage: he would offer it on every page, so he does not offer it
+      return;
+    }
+    api.openBubble({
+      text: "First time here? I can show you around: one stop per tab.",
+      chips: [chip("tour", TOUR_LABEL, tour.start), chip("tour-later", "Not now", () => undefined)],
+      field: false,
+    });
+  });
+  const tourStops = info?.tour.length ?? 0;
+  useEffect(() => {
+    if (repo === null || tourStops === 0) return;
+    const timer = window.setTimeout(offerTour, TOUR_OFFER_MS);
+    return () => window.clearTimeout(timer);
+  }, [repo, tourStops]);
+
   const usualChips = (): BubbleChip[] => {
     const chips: BubbleChip[] = [];
     if (view === "start") {
@@ -633,8 +665,9 @@ function CheckyOnStage({ repos }: CompanionProps) {
       return chips;
     }
     if (repo === null || !info) return chips;
-    // The guided walk through the boxes of the briefing, as the "Show me" of its hero.
-    if (view === "briefing" && info.briefing) chips.push(chip("show", "Show me", () => tour.walk()));
+    // The guided walk through the boxes of the briefing, as the button of its hero. Its name says "this page",
+    // so it is not taken for the tour through all tabs.
+    if (view === "briefing" && info.briefing) chips.push(chip("show", "Walk me through this page", () => tour.walk()));
     for (const tab of deskOpen ? [] : (full?.tabs ?? [])) {
       chips.push(
         chip(`tab-${tab}`, tab, () => {
@@ -664,7 +697,7 @@ function CheckyOnStage({ repos }: CompanionProps) {
         },
       });
     }
-    if (info.tour.length > 0 && (deskOpen || full?.nav)) chips.push(chip("tour", "Show me around", tour.start));
+    if (info.tour.length > 0 && (deskOpen || full?.nav)) chips.push(chip("tour", TOUR_LABEL, tour.start));
     // Every question asked and saved: the history of his desk (docs/adr/0320).
     if (!deskOpen) {
       chips.push({

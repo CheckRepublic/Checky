@@ -2,13 +2,11 @@ import { LogOutIcon } from "lucide-react";
 
 import { authEnabled } from "@/lib/auth";
 import { getManifest, listRepos } from "@/lib/board";
-import { formatDate, headSnapshot, shortCommit } from "@/lib/format";
 import { navFor } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { currentViewer } from "@/lib/viewer";
 
 import { AppLink } from "./AppLink";
-import { AuthorLegend } from "./AuthorLegend";
 import { Logo } from "./Logo";
 import { MainNav } from "./MainNav";
 import { PersonaSwitch } from "./PersonaSwitch";
@@ -18,7 +16,7 @@ import { ThemeToggle } from "./ThemeToggle";
 
 /**
  * The brand header. Row one: logo, Checky's seat and the icon items. Row two,
- * only inside a repository: its views as chips and the snapshot.
+ * only inside a repository: its views as chips.
  * Without a repository (the home routes) the page below continues the blue as
  * its hero, so the bar draws no closing hairline there. With login on, the
  * icon items end with the logout button.
@@ -26,7 +24,6 @@ import { ThemeToggle } from "./ThemeToggle";
 export async function TopBar({ repo }: { repo?: string }) {
   const [repos, manifest, viewer] = await Promise.all([listRepos(), repo ? getManifest(repo) : Promise.resolve(null), currentViewer()]);
   const role = authEnabled() ? viewer?.role : undefined;
-  const snapshot = headSnapshot(manifest);
   const links = repo ? navFor(repo, manifest?.kinds ?? {}) : [];
 
   return (
@@ -44,7 +41,6 @@ export async function TopBar({ repo }: { repo?: string }) {
         <div className="-mr-2 flex shrink-0 items-center gap-0.5 sm:gap-1 lg:gap-2">
           {repo ? <RepoSwitcher repos={repos} current={repo} /> : null}
           <PersonaSwitch />
-          {repo ? <AuthorLegend /> : null}
           <ThemeToggle label="Theme" labelClassName={headerItemLabel} className={cn(headerItem, brandGhost, brandFocus)} />
           {role ? (
             <form method="post" action="/logout" className="contents">
@@ -68,14 +64,6 @@ export async function TopBar({ repo }: { repo?: string }) {
           <div className="-mx-1 min-w-0 flex-1 overflow-x-auto px-1 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <MainNav root={`/${repo}`} links={links} />
           </div>
-          {snapshot ? (
-            <span
-              className="shrink-0 text-xs whitespace-nowrap text-brand-foreground/75 tabular-nums max-lg:hidden"
-              title={`Snapshot ${snapshot.label}, commit ${snapshot.commit}`}
-            >
-              {[snapshot.label, shortCommit(snapshot.commit), formatDate(snapshot.date)].filter(Boolean).join(" · ")}
-            </span>
-          ) : null}
         </div>
       ) : null}
     </header>

@@ -153,8 +153,8 @@ def test_the_prompt_keeps_the_rules_of_the_product_owner():
     assert "(none available)" in text and "(no page text)" in text and text.endswith("Question: Was zuerst?")
 
 
-def test_both_model_files_name_haiku_at_low_effort():
+def test_both_model_files_name_opus_at_low_effort():
     deploy = load_yaml(config_dir().parent / "deploy" / "models.yaml")
     for models in (load_yaml(config_dir() / "models.yaml"), deploy):
-        assert models["claude_models"][PURPOSE] == "claude-haiku-5-5"
+        assert models["claude_models"][PURPOSE] == "claude-opus-5-5"
         assert models["claude_efforts"][PURPOSE] == "low"

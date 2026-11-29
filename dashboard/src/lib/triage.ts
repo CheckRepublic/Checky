@@ -5,6 +5,7 @@ import path from "node:path";
 
 import type { Finding } from "./findings";
 import { lineRange } from "./format";
+import { formatScore } from "./scoreBand";
 
 // What a team decided about a finding: a GitHub issue to work on, or dismissed.
 // Dismissals live in a file of their own, because every `checky run` replaces the export folder.
@@ -93,7 +94,7 @@ const MAX_LIST = 10;
 export function newIssueUrl(github: string, finding: Finding, findingUrl: string): string {
   const facts = [
     finding.rank !== null ? `rank ${finding.rank}` : null,
-    finding.score !== null ? `score ${finding.score.toFixed(2)}` : null,
+    finding.score !== null ? `score ${formatScore(finding.score)} of 100` : null,
     finding.detector ? `detector \`${finding.detector}\`` : null,
     finding.category ? finding.category.replace(/_/g, " ") : null,
   ].filter(Boolean);

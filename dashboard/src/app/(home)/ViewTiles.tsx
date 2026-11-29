@@ -1,16 +1,4 @@
-import {
-  ActivityIcon,
-  CalendarClockIcon,
-  ClipboardListIcon,
-  GitCompareIcon,
-  ListChecksIcon,
-  MessageCircleQuestionIcon,
-  NetworkIcon,
-  ScaleIcon,
-  TagsIcon,
-  UsersIcon,
-  type LucideIcon,
-} from "lucide-react";
+import { ActivityIcon, CalendarClockIcon, ChartColumnIcon, ClipboardListIcon, GitCompareIcon, ListChecksIcon, MessageCircleQuestionIcon, NetworkIcon, ScaleIcon, UsersIcon, type LucideIcon } from "lucide-react";
 
 import { AppLink } from "@/components/AppLink";
 import { shellContainer } from "@/components/shell";
@@ -25,7 +13,7 @@ const ICONS: Record<string, LucideIcon> = {
   map: NetworkIcon,
   adrs: ScaleIcon,
   ask: MessageCircleQuestionIcon,
-  topics: TagsIcon,
+  insights: ChartColumnIcon,
   bonus: CalendarClockIcon,
   team: UsersIcon,
   runs: ActivityIcon,
