@@ -2,10 +2,10 @@
 
 A thinker has one frame type, and this feeder writes two kinds. It runs in the frame
 ``repo`` and writes the ``repo.snapshot`` notes of all snapshot frames itself. The runner
-assigns the notes of a run to the frame of the run, so both snapshot notes sit in the frame
-``repo`` and every snapshot run sees both. A thinker that needs "its" snapshot picks the note
-with ``payload["commit"] == ctx.frame.commit`` and names it as the source of what it writes.
-See docs/adr/0030.
+assigns the notes of a run to the frame of the run, so all snapshot notes sit in the frame
+``repo``. A thinker that needs "its" snapshot consumes ``own("repo.snapshot")``: it sees only
+the note with ``payload["commit"] == ctx.frame.commit``, and a new head is no new input for an
+older snapshot. It names that note as the source of what it writes. See docs/adr/0030 and 0330.
 
 The e-mail of the author is stored only as a hash. Subject, body and trailers are stored as
 written, because later thinkers read markers in them.

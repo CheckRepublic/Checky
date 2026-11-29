@@ -23,8 +23,9 @@ Rules, as this thinker defines them:
   are stored.
 - The churn attachment also has ``modules``: commits that touched a production file of a module.
 
-The commit notes are read once per run of the program (``_PREPARED``): every snapshot works on
-the same prepared list. See docs/adr/0040.
+A snapshot sees only the commit notes its history can reach (scope "history", docs/adr/0330), so a new
+commit gives no older snapshot a new input set. The commit notes are prepared once per run of the program
+(``_PREPARED``): each snapshot adds the notes the list does not hold yet and walks its own. See docs/adr/0040.
 """
 
 from __future__ import annotations
@@ -35,7 +36,7 @@ from itertools import combinations
 from typing import Any
 
 from checky.board.model import Note, content_hash, subject
-from checky.runner.manifest import RunContext, Thinker, needs, optional
+from checky.runner.manifest import Consumes, RunContext, Thinker, own
 from checky.thinkers._stats import count
 
 MAX_PAIRS = 5000  # pairs stored in the co-change attachment
@@ -43,7 +44,11 @@ _PREPARED: dict[str, Prepared] = {}
 
 
 class Prepared:
-    """The commit notes in a form that is cheap to walk: sorted by date, paths as numbers."""
+    """The commit notes in a form that is cheap to walk: sorted by date, paths as numbers.
+
+    It holds every commit note it was given for any snapshot, and a run walks only its own (``commits_of``).
+    The numbers of the paths depend on which notes came first, and nothing a run writes does: every output is
+    keyed and sorted by path."""
 
     def __init__(self, ctx: RunContext, notes: list[Note]):
         cfg = ctx.repo
@@ -51,8 +56,27 @@ class Prepared:
         self.index: dict[str, int] = {}
         self.source: list[bool] = []  # production source file
         self.module: list[str | None] = []
-        commits = []
-        for note in notes:
+        self.commits: list[tuple[Any, ...]] = []
+        self._held: set[str] = set()
+        # sha -> (status, earlier path, later path) of every pair of a deleted and an added file that Git takes
+        # for a rename. They become ``renames`` for the paths the notes know.
+        self._moves: dict[str, list[tuple[str, str, str]]] = {}
+        self._walk: dict[str, int] = {}  # sha -> place in the walk of Git, which visits a commit before its parents
+        for sha, changes in ctx.git.path_history(cfg.default_ref, cfg.history_since):
+            self._walk[sha] = len(self._walk)
+            moves = [change for change in changes if change[0][0] == "R"]
+            if moves:
+                self._moves[sha] = moves
+        self.renames: dict[str, list[tuple[int, int, bool]]] = {}
+        self.add(ctx, notes)
+
+    def add(self, ctx: RunContext, notes: list[Note]) -> None:
+        cfg = ctx.repo
+        new = [note for note in notes if note.id not in self._held]
+        if not new:
+            return
+        for note in new:
+            self._held.add(note.id)
             p = note.payload
             files = []
             listed = [(item["path"], item["added"], item["deleted"]) for item in p["files"]]
@@ -68,20 +92,20 @@ class Prepared:
                     self.source.append(cfg.role_of(path) == "production" and cfg.language_of(path) is not None)
                     self.module.append(cfg.module_of(path)[0])
                 files.append((number, added, deleted))
-            commits.append((p["author_date"], p["sha"], note, p["author_key"], p["author_name"], cut, files))
-        # sha -> (earlier path, later path, content unchanged) of every pair of a deleted and an added file
-        # that Git takes for a rename
-        self.renames: dict[str, list[tuple[int, int, bool]]] = {}
-        walk: dict[str, int] = {}  # sha -> place in the walk of Git, which visits a commit before its parents
-        for sha, changes in ctx.git.path_history(cfg.default_ref, cfg.history_since):
-            walk[sha] = len(walk)
-            moved = [(self.index[old], self.index[new], code == "R100") for code, old, new in changes
-                     if code[0] == "R" and old in self.index and new in self.index]
+            self.commits.append((p["author_date"], p["sha"], note, p["author_key"], p["author_name"], cut, files))
+        self.renames = {}
+        for sha, moves in self._moves.items():
+            moved = [(self.index[old], self.index[new], code == "R100") for code, old, new in moves
+                     if old in self.index and new in self.index]
             if moved:
                 self.renames[sha] = moved
         # two commits of the same second: the parent first, so a rename and a change of one second stay in order
-        commits.sort(key=lambda c: (c[0], -walk.get(c[1], 0), c[1]))
-        self.commits = commits
+        self.commits.sort(key=lambda c: (c[0], -self._walk.get(c[1], 0), c[1]))
+
+    def commits_of(self, notes: list[Note]) -> list[tuple[Any, ...]]:
+        """The prepared commits of these notes, in the order of the walk."""
+        wanted = {note.id for note in notes}
+        return [c for c in self.commits if c[2].id in wanted]
 
 
 def _layout(ctx: RunContext) -> str:
@@ -104,10 +128,14 @@ def _step_back(current: dict[int, int], renames: Any) -> None:
 
 
 def prepared(ctx: RunContext, notes: list[Note]) -> Prepared:
-    key = content_hash([_layout(ctx), [n.id for n in notes]])
+    # The renames come from the history of the default ref, so its head is part of the key: in checky watch
+    # one process sees the head move.
+    key = content_hash([_layout(ctx), ctx.repo.history_since, ctx.git.rev_parse(ctx.repo.default_ref)])
     if key not in _PREPARED:
         _PREPARED.clear()  # one repo per run of the program: keep one entry
         _PREPARED[key] = Prepared(ctx, notes)
+    else:
+        _PREPARED[key].add(ctx, notes)
     return _PREPARED[key]
 
 
@@ -119,7 +147,13 @@ class HistoryChurn(Thinker):
     stage = 2
     frame = "snapshot"
     detail = "all"
-    consumes = needs("repo.snapshot") + optional("git.commit")
+    # Of the commit notes only those of the snapshot's history (docs/adr/0330). A commit the runner leaves out
+    # is authored after window_to and no ancestor of the snapshot commit. The walk below skips such a commit
+    # without a trace: outside the window, and no ancestor, so none of its renames is applied. It adds paths
+    # to ``Prepared`` and moves their numbers, and every output is keyed by path. A path that only such
+    # commits touch is in ``exists`` with no row. An ancestor authored after window_to stays in: the walk
+    # follows its renames.
+    consumes = own("repo.snapshot") + (Consumes("git.commit", optional=True, scope="history"),)
     produces = ("history.churn", "history.cochange", "history.ownership")
 
     def fingerprint(self, ctx: RunContext) -> Any:
@@ -129,7 +163,9 @@ class HistoryChurn(Thinker):
 
     def run(self, ctx: RunContext) -> None:
         cfg = ctx.repo
-        data = prepared(ctx, ctx.inputs("git.commit"))
+        notes = ctx.inputs("git.commit")
+        data = prepared(ctx, notes)
+        commits = data.commits_of(notes)
         window_from = f"{cfg.history_since}T00:00:00Z"
         window_to = ctx.frame.date
         year_ago = (datetime.fromisoformat(window_to) - timedelta(days=365)).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -141,7 +177,7 @@ class HistoryChurn(Thinker):
         authors: dict[int, Counter[str]] = {}
         owners: dict[int, Counter[str]] = {}
         first_change: dict[int, str] = {}
-        ancestors = ctx.git.history_ancestors(ctx.frame.commit, cfg.history_since) if data.commits else set()
+        ancestors = ctx.git.history_ancestors(ctx.frame.commit, cfg.history_since) if commits else set()
         names: dict[str, Counter[str]] = {}
         modules: dict[str, list[int]] = {}  # module -> [commits, commits_12m]
         pairs: Counter[tuple[int, int]] = Counter()
@@ -155,7 +191,7 @@ class HistoryChurn(Thinker):
         current = {number: number for number in exists}
         earlier: dict[int, set[int]] = {}
         earlier_12m: Counter[int] = Counter()  # commits of the twelve months at an earlier path
-        for date, sha, note, author, name, cut, files in reversed(data.commits):
+        for date, sha, note, author, name, cut, files in reversed(commits):
             is_ancestor = sha in ancestors
             renamed = data.renames.get(sha, ())
             renames = renamed if is_ancestor else ()

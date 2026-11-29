@@ -36,7 +36,7 @@ from bisect import bisect_left, bisect_right
 from collections.abc import Iterator
 from typing import Any
 
-from checky.runner.manifest import RunContext, Thinker, needs
+from checky.runner.manifest import RunContext, Thinker, own
 from checky.thinkers._findings import Draft, location, short, write
 
 MAX_GROUP = 8
@@ -256,7 +256,7 @@ class DetectorDuplicates(Thinker):
     level = 2
     stage = 2
     frame = "snapshot"
-    consumes = needs("repo.snapshot")
+    consumes = own("repo.snapshot")
     produces = ("finding.candidate",)
 
     def fingerprint(self, ctx: RunContext) -> Any:
