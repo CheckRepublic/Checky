@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { Panel } from "@/components/Panel";
 import type { QuarterPoint } from "@/components/QuarterChart";
 import { QuarterSpark } from "@/components/team/QuarterSpark";
+import { ReviewScatter } from "@/components/team/ReviewScatter";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getManifest, getNotes } from "@/lib/board";
 import { joinClauses } from "@/lib/chartSummary";
@@ -417,6 +418,8 @@ export default async function TeamPage(props: PageProps<"/[repo]/team">) {
           {harmony.quarters.length > 0 ? <DataFold harmony={harmony} /> : null}
         </div>
       </Panel>
+
+      <ReviewScatter repo={repo} />
 
       <Panel title="Limits of these signals" description={coverage || "team-level aggregates only"} id="caveats">
         <div className="flex flex-col gap-2 text-sm">
