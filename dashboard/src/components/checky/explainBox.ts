@@ -1,9 +1,11 @@
 // The line a model writes about a box of this page (docs/adr/0305): the box as the model gets it, and its
-// line with a wait limit. The tour, the walk, a drop and the notice all ask here.
+// line with a wait limit. The tour and the walk ask for the short line; a drop and the notice ask for the
+// deeper answer with the sources of the box (docs/adr/0324).
 
 import { describeBox } from "@/lib/checkyBoxes";
 import { viewOf } from "@/lib/checkyGuide";
-import { explainWithin, knownLine, type ExplainBox } from "@/lib/checkyExplainClient";
+import { answerWithin, explainWithin, knownAnswer, knownLine, type BoxAnswer, type DeepAsk, type ExplainBox } from "@/lib/checkyExplainClient";
+import { boxSources } from "@/lib/checkySources";
 import { PERSONA_PARAM, parsePersona } from "@/lib/persona";
 
 export interface BoxAsk {
@@ -36,4 +38,26 @@ export function askLine(element: HTMLElement): BoxAsk | null {
   const box = boxOf(element, view);
   if (!box.title) return null;
   return { ready: knownLine(repo, box, persona), line: explainWithin(repo, box, persona) };
+}
+
+export interface DeepBoxAsk {
+  /** The answer when this tab has it already. */
+  ready: BoxAnswer | null;
+  /** The answer, or null when none came within DEEP_WAIT_MS: then he says the line of the box. */
+  answer: Promise<BoxAnswer | null>;
+}
+
+/**
+ * Asks for the deeper answer about a box he was dropped on ("drop") or noticed by himself ("notice", with
+ * the sentence he said already): what it is about and what stands behind it, from the sources the box and
+ * the page name (docs/adr/0324). null for a box without a title or a page outside a repository.
+ */
+export function askDeep(element: HTMLElement, mode: DeepAsk["mode"], said?: string): DeepBoxAsk | null {
+  const { repo, view } = viewOf(window.location.pathname);
+  if (repo === null) return null;
+  const persona = parsePersona(new URLSearchParams(window.location.search).get(PERSONA_PARAM));
+  const box = boxOf(element, view);
+  if (!box.title) return null;
+  const ask: DeepAsk = { mode, sources: boxSources(element, window.location.pathname), said: mode === "notice" ? said : undefined };
+  return { ready: knownAnswer(repo, box, persona, ask), answer: answerWithin(repo, box, persona, ask) };
 }

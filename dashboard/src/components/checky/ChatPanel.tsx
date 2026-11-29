@@ -1,8 +1,9 @@
 "use client";
 
-import { ArrowUpIcon, CheckIcon, PanelRightOpenIcon, RotateCwIcon, XIcon } from "lucide-react";
+import { ArrowUpIcon, CheckIcon, ExternalLinkIcon, PanelRightOpenIcon, RotateCwIcon, XIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, type FormEvent, type RefObject } from "react";
 
+import { AppLink } from "@/components/AppLink";
 import { Button } from "@/components/ui/button";
 import { MAX_QUESTION_LENGTH } from "@/lib/askLimits";
 import { ON_BOARD, SHOW_BOARD, TRY_AGAIN, TRY_FULL } from "@/lib/checkyLines";
@@ -87,6 +88,36 @@ interface MessageProps {
   onBoard: boolean;
 }
 
+/** Sources under an answer about a box: at most this many. */
+const MAX_SOURCES = 3;
+
+/** The sources of what he said about a box (docs/adr/0324): a note of the dashboard, or the item on GitHub. */
+function Sources({ message }: { message: ChatMessage }) {
+  // A message from the storage of the tab is checked again: a source is a link.
+  const sources = (Array.isArray(message.sources) ? message.sources : [])
+    .filter((source) => typeof source?.title === "string" && typeof source?.href === "string" && /^(\/(?!\/)|https:\/\/)/.test(source.href))
+    .slice(0, MAX_SOURCES);
+  if (sources.length === 0) return null;
+  return (
+    <ul className="checky-chat-sources" aria-label="Sources">
+      <li className="checky-chat-mark">Sources</li>
+      {sources.map((source) => (
+        <li key={source.href}>
+          {source.external ? (
+            <a href={source.href} target="_blank" rel="noreferrer noopener">
+              {source.title}
+              <ExternalLinkIcon aria-hidden="true" />
+              <span className="sr-only"> (opens GitHub in a new tab)</span>
+            </a>
+          ) : (
+            <AppLink href={source.href}>{source.title}</AppLink>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Message({ message, face, onShowBoard, onRetry, onBoard }: MessageProps) {
   if (message.from === "you") {
     return (
@@ -102,6 +133,7 @@ function Message({ message, face, onShowBoard, onRetry, onBoard }: MessageProps)
       <div className="flex min-w-0 flex-col items-start gap-1.5">
         <p className={message.error ? "checky-chat-text checky-chat-error" : "checky-chat-text"}>{message.text}</p>
         {message.mark ? <p className="checky-chat-mark">{message.mark}</p> : null}
+        <Sources message={message} />
         {message.answerId ? (
           onBoard ? (
             <Button type="button" variant="ghost" size="xs" className="checky-chat-onboard" onClick={() => onShowBoard(message)} title={message.title} aria-current="true">

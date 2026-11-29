@@ -1,9 +1,9 @@
 import { useEffect, useEffectEvent, useState } from "react";
 
 import { boxTitle, findBoxes } from "@/lib/checkyBoxes";
-import { pickNotable, seeBox } from "@/lib/checkyNotice";
+import { homeOf, pickNotable, seeBox } from "@/lib/checkyNotice";
 
-import { askLine } from "./explainBox";
+import { askDeep } from "./explainBox";
 import { SAY_MS } from "./stage";
 import type { CheckyApi, CheckyPage } from "./types";
 
@@ -65,9 +65,9 @@ function scrollEnd(): Promise<void> {
 /**
  * Checky reacts to a page by himself (docs/adr/0302): once per page of a tab session, after he arrived, he
  * walks to the most notable box and waits there with a "!" (the hint), quietly: no spotlight, no line, no
- * focus change. A click on him then shows it as a drop on the box does: the spotlight, the sentence read
- * from the box, what the box means as a model line (docs/adr/0305, asked when he picks the box), and
- * "Questions about this?". Never on the greeting, and never while a tour, a walk, a drag, his bubble, his
+ * focus change. He stands at the card or row that carries the mark. A click on him then shows it as a drop
+ * on the box does: the spotlight, the sentence read from the box, why it stands out and what is behind it
+ * from the sources of the box (docs/adr/0324, asked when he picks the box), and "Questions about this?". Never on the greeting, and never while a tour, a walk, a drag, his bubble, his
  * board or a question has him. Returns whether the "!" shows.
  */
 export function useCheckyNotice(api: CheckyApi, page: CheckyPage, touring: boolean): boolean {
@@ -129,8 +129,9 @@ export function useCheckyNotice(api: CheckyApi, page: CheckyPage, touring: boole
         return;
       }
       const boxes = findBoxes();
-      const notable = pickNotable(boxes.map((element) => seeBox(element, boxTitle(element))));
-      const target = notable ? boxes[notable.index] : undefined;
+      const notable = pickNotable(boxes.map((element) => seeBox(element, boxTitle(element), boxTitle)));
+      // The card or row that carries the mark, not the row of cards around it (docs/adr/0324).
+      const target = notable ? (homeOf(notable.mark) ?? boxes[notable.index]) : undefined;
       // Nothing calls for attention: he stays quiet, no filler line.
       if (!notable || !target) {
         finish();
@@ -138,9 +139,9 @@ export function useCheckyNotice(api: CheckyApi, page: CheckyPage, touring: boole
       }
       box = target;
       line = notable.line;
-      // The model line of the box, asked now, so a click on him has it at once (the drop flow asks again
-      // and shares this request).
-      askLine(target);
+      // What stands behind the mark, asked now from the sources of the box, so a click on him has it at
+      // once (the drop flow asks again and shares this request).
+      askDeep(target, "notice", line);
       // Unasked he does not scroll the page. A box out of the window: he waits with the "!" where he is,
       // and the click scrolls to it.
       if (outOfWindow(target.getBoundingClientRect().top)) {

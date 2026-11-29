@@ -74,6 +74,8 @@ export function Hero({ repo, facts, briefing, comparisons, hrefFor, firstTile, c
       data-checky-target="verdict"
       // What Checky says about this box (lib/checkyBoxes.ts): its first lines are the date and the switch, not the news.
       data-checky-say={`This is "Briefing of the day": ${briefing.headline}`}
+      // What stands behind the text (docs/adr/0324): the briefing a model wrote, and the facts it was written from.
+      data-checky-sources={`${briefing.note.id} ${facts.note.id}`}
       className="-mx-4 -mt-6 bg-brand text-brand-foreground sm:-mx-6"
       aria-label="Briefing of the day"
     >
