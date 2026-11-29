@@ -1,7 +1,4 @@
-import type { ReactNode } from "react";
-
 import { AppLink } from "@/components/AppLink";
-import { EmptyState } from "@/components/EmptyState";
 import { Fold } from "@/components/Fold";
 import { Panel } from "@/components/Panel";
 import { QuarterChart, type QuarterFigure, type QuarterPoint } from "@/components/QuarterChart";
@@ -141,15 +138,12 @@ interface ReviewTrendProps {
  */
 export function ReviewTrend({ repo, review, cutoff, thin }: ReviewTrendProps) {
   if (!review) {
+    // One line, not a panel: review records need a GitHub login, so most exports lack them, and a large empty card would outweigh the data around it.
     return (
-      <Panel title={TITLE} description="not in this export" id="review">
-        <EmptyState title="No review data in this export" variant="plain" className="py-4">
-          <p>
-            Review depth can be measured for every pull request, with or without a marker. Fetch the reviews with <code className="whitespace-nowrap">checky fetch {repo} --what reviews</code>, which needs a GitHub
-            login, then run <code className="whitespace-nowrap">checky run {repo}</code>.
-          </p>
-        </EmptyState>
-      </Panel>
+      <p id="review" className="px-1 text-[13px] text-muted-foreground">
+        No review data in this export. Review depth can be measured for every pull request, with or without a marker: fetch the reviews with{" "}
+        <code className="whitespace-nowrap">checky fetch {repo} --what reviews</code>, which needs a GitHub login, then run <code className="whitespace-nowrap">checky run {repo}</code>.
+      </p>
     );
   }
 
@@ -342,22 +336,4 @@ export function coverageLine(review: ReviewBlock): string {
   if (changes === null || base === null) return `The two groups hold the merged pull requests with a review record. ${left}`;
   if (base >= changes) return `All ${plural(changes, changes === 1 ? "change" : "changes")} merged after the cutoff are in the two groups.`;
   return `${formatInt(base)} of the ${plural(changes, changes === 1 ? "change" : "changes")} merged after the cutoff are in the two groups. ${left}`;
-}
-
-/** The tile over the page that leads to the review panel, or null when there is no pair of quarters to compare. */
-export function thinShareTile(review: ReviewBlock): { label: string; value: string; hint: ReactNode; info: string } | null {
-  const compared = comparedQuarters(review.quarters);
-  const before = compared?.first.shareThin ?? null;
-  const after = compared?.last.shareThin ?? null;
-  if (!compared || before === null || after === null) return null;
-  return {
-    label: "Thinly reviewed pull requests",
-    value: `${formatPercent(before)} to ${formatPercent(after)}`,
-    hint: (
-      <>
-        {formatQuarter(compared.first.quarter)} to {formatQuarter(compared.last.quarter)}, <a href="#review">per quarter</a>
-      </>
-    ),
-    info: `${ruleText(review)} The first and last full quarters with pull requests are compared.`,
-  };
 }

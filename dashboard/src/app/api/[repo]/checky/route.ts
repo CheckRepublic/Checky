@@ -1,6 +1,7 @@
 import { getBriefing } from "@/components/views/Briefing";
 import { askedQuestions } from "@/lib/ask";
 import { getManifest, getNotes, listRepos } from "@/lib/board";
+import { monthOf, pickReport } from "@/lib/cohort";
 import { TOUR_ORDER, tourLine, type TourFacts, type TourNav } from "@/lib/checkyGuide";
 import type { CheckyInfo, CheckyTourStop } from "@/lib/checkyTypes";
 import { loadDecisions } from "@/lib/decisions";
@@ -15,8 +16,6 @@ import { pickSnapshot } from "@/lib/snapshots";
 import { comparisonPhrase, getToday } from "@/lib/today";
 import type { Manifest } from "@/lib/types";
 import { canAsk, currentViewer } from "@/lib/viewer";
-
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 /** The finding in the Checky callout of the briefing page: the first entry of fix_first that is in the export. */
 async function fixFirst(repo: string, persona: Persona): Promise<CheckyInfo["fixFirst"]> {
@@ -33,19 +32,12 @@ async function fixFirst(repo: string, persona: Persona): Promise<CheckyInfo["fix
 /** The cohort report the page "Before/after" shows (app/[repo]/bonus/page.tsx): the newest one whose cutoff lies in its pair. */
 async function cohortFacts(repo: string): Promise<TourFacts> {
   const [reports, pairs] = await Promise.all([getNotes(repo, "cohort.report"), listPairs(repo)]);
-  const byFrame = new Map(pairs.map((pair) => [pair.frame, pair]));
-  const report = [...reports]
-    .sort((a, b) => b.valid_from.localeCompare(a.valid_from) || a.id.localeCompare(b.id))
-    .find((note) => {
-      const pair = byFrame.get(note.frame);
-      if (!pair?.from || !pair.to) return true;
-      const cutoff = Date.parse(str(note.payload.cutoff));
-      return Date.parse(pair.from.date) < cutoff && cutoff <= Date.parse(pair.to.date);
-    });
+  const report = pickReport(reports, pairs);
   if (!report) return { count: null };
   const periods = rec(report.payload.periods);
-  const match = /^(\d{4})-(\d{2})/.exec(str(report.payload.cutoff));
-  const month = match ? `${MONTHS[Number(match[2]) - 1] ?? ""} ${match[1]}`.trim() : undefined;
+  const cutoff = str(report.payload.cutoff);
+  // monthOf falls back to "the cutoff", which the tour line adds by itself when month is missing.
+  const month = /^\d{4}-\d{2}/.test(cutoff) ? monthOf(cutoff) : undefined;
   return { count: num(rec(periods.before).changes), after: num(rec(periods.after).changes), month };
 }
 

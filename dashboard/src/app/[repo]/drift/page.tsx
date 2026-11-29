@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { EmptyState } from "@/components/EmptyState";
 import { HashTabs, type HashTab } from "@/components/HashTabs";
+import { OverTime } from "@/components/OverTime";
 import { PageGrid } from "@/components/PageGrid";
 import { PageHeader } from "@/components/PageHeader";
 import { Panel } from "@/components/Panel";
@@ -20,7 +21,6 @@ import { Changepoints } from "./Changepoints";
 import { DirectionList } from "./DirectionList";
 import { FollowHash } from "./FollowHash";
 import { OpenOnHash } from "./OpenOnHash";
-import { OverTime } from "./OverTime";
 import { Planned } from "./Planned";
 import { resolvePeriod } from "./period";
 import { Ribbon } from "./Ribbon";
