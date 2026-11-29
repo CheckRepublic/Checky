@@ -6,6 +6,7 @@ import { sinceWord } from "@/components/briefing/BriefingToday";
 import { Chip } from "@/components/Chip";
 import { DataTable, type Column } from "@/components/DataTable";
 import { DecisionListControls } from "@/components/DecisionListControls";
+import { HistoryChart } from "@/components/decisions/HistoryChart";
 import { TeamAgenda } from "@/components/decisions/TeamAgenda";
 import { decisionHref, DecisionRow, monthOf } from "@/components/DecisionRow";
 import { DirectionMark, LocationList } from "@/components/DriftMarks";
@@ -101,61 +102,21 @@ function RuleSpark({ row }: { row: RuleRow }) {
   );
 }
 
-/** When what was decided: one line from the oldest date to the newest, a mark per decision and per snapshot. */
-function HistoryLine({ decisions, snapshots }: { decisions: readonly Decision[]; snapshots: readonly Snapshot[] }) {
+/** What Checky reads of the history chart: how many decisions over which time, the busiest years, the drafts and the newest one. */
+function historyData(decisions: readonly Decision[]): string {
   const dated = decisions.filter((decision) => !Number.isNaN(Date.parse(decision.date)));
-  const times = [...dated.map((decision) => Date.parse(decision.date)), ...snapshots.map((snapshot) => Date.parse(snapshot.date))].filter((time) => !Number.isNaN(time));
-  if (dated.length === 0 || times.length < 2) return null;
-  const lo = Math.min(...times);
-  const hi = Math.max(...times);
-  const x = (date: string) => `${(((Date.parse(date) - lo) / Math.max(1, hi - lo)) * 92 + 4).toFixed(1)}%`;
-  const labelled = dated.length <= MANY;
-  // What Checky reads of the line: how many decisions over which time, the busiest years, the drafts and the newest one.
+  if (dated.length === 0) return "";
   const byDate = [...dated].sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
   const years = new Map<string, number>();
   for (const decision of dated) years.set(decision.date.slice(0, 4), (years.get(decision.date.slice(0, 4)) ?? 0) + 1);
   const drafts = dated.filter((decision) => decision.origin === "derived").length;
   const newest = byDate.at(-1)!;
-  const data = joinClauses([
+  return joinClauses([
     `${dated.length} ${dated.length === 1 ? "decision" : "decisions"} from ${monthOf(byDate[0]!.date)} to ${monthOf(newest.date)}`,
     Math.max(...years.values()) > 1 ? `most in a year: ${topList([...years].map(([year, count]) => ({ name: year, value: count })), 2)}` : "",
     `${drafts} of them drafts derived from the history`,
     `newest: ${newest.title}`,
   ]);
-  return (
-    <div className={cn("relative", labelled ? "h-24" : "h-14")} aria-hidden="true" data-checky-data={data}>
-      <div className={cn("absolute inset-x-0 border-t border-border-strong", labelled ? "top-12" : "top-4")} />
-      {snapshots.map((snapshot, index) => (
-        <span
-          key={snapshot.frame}
-          className={cn("absolute flex -translate-x-1/2 flex-col items-center gap-1 font-mono text-[11px] text-muted-foreground", labelled ? "top-11" : "top-3")}
-          style={{ left: x(snapshot.date) }}
-          title={`${snapshot.label} · ${formatDate(snapshot.date)}`}
-        >
-          <i className="block h-2 border-l border-border-strong" />
-          {/* only the ends are labelled: snapshots in between can share a date */}
-          {index === 0 || index === snapshots.length - 1 ? snapshot.label : null}
-        </span>
-      ))}
-      {dated.map((decision, index) => {
-        const draft = decision.origin === "derived";
-        const dot = <i className={cn("block size-2.5 rounded-full", draft ? "border border-dashed border-llm-strong bg-llm-bg" : "bg-chart-1")} />;
-        return (
-          <a
-            key={decision.note.id}
-            href={`#adr-${decision.note.id}`}
-            tabIndex={-1}
-            title={`${monthOf(decision.date)}: ${decision.title}`}
-            className="absolute flex -translate-x-1/2 flex-col items-center gap-1 no-underline"
-            style={{ left: x(decision.date), top: labelled ? (index % 2 ? 0 : 4) : 11 }}
-          >
-            {labelled ? <Chip tone={draft ? "llm" : "success"}>{monthOf(decision.date)}</Chip> : null}
-            {dot}
-          </a>
-        );
-      })}
-    </div>
-  );
 }
 
 export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
@@ -408,7 +369,12 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
           description={drafts.length > 0 ? `Decisions by date · ${plural(drafts.length, "draft waits", "drafts wait")} for a reviewer` : "Decisions by date"}
           info={coverageInfo}
         >
-          <HistoryLine decisions={decisions} snapshots={snapshots} />
+          <HistoryChart
+            decisions={decisions.map((decision) => ({ id: decision.note.id, title: decision.title, date: decision.date, draft: decision.origin === "derived" }))}
+            snapshots={[snapshots[0], snapshots.at(-1)].flatMap((snapshot, index, ends) => (snapshot && (index === 0 || snapshot !== ends[0]) ? [{ label: snapshot.label, date: snapshot.date }] : []))}
+            filters={decisions.length > MANY}
+            data={historyData(decisions)}
+          />
           {decisions.length > MANY ? (
             <DecisionListControls scope="decision-list" entries={decisions.map((decision) => decision.note.id).join(" ")} levels={confidenceLevels(drafts.map((decision) => decision.confidence))}>
               {decisionList}

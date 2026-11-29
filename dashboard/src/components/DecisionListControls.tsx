@@ -49,6 +49,14 @@ export function DecisionListControls({ scope, entries, levels = [], children }: 
   const count = useRef<HTMLSpanElement>(null);
   const empty = useRef<HTMLParagraphElement>(null);
 
+  // A mark of the history chart links to its decision (#adr-id): the list runs again, so a row beyond the first page shows.
+  const [hash, setHash] = useState("");
+  useEffect(() => {
+    const onHash = () => setHash(window.location.hash);
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
   useEffect(() => {
     const onRange = (event: Event) => {
       setRange((event as CustomEvent<{ from: string; to: string } | null>).detail);
@@ -100,7 +108,7 @@ export function DecisionListControls({ scope, entries, levels = [], children }: 
     }
     if (count.current) count.current.textContent = filtered ? `${shown} of ${items.length} decisions` : `${items.length} decisions`;
     if (empty.current) empty.current.hidden = shown > 0;
-  }, [query, sort, least, range, limit, scope, entries]);
+  }, [query, sort, least, range, limit, hash, scope, entries]);
 
   return (
     <div className="flex flex-col gap-2">
@@ -158,11 +166,11 @@ export function DecisionListControls({ scope, entries, levels = [], children }: 
         ) : null}
         <span className="text-xs text-muted-foreground tabular-nums">
           <span ref={count} />
-          {range ? <span> in the period the strip shows</span> : null}
+          {range ? <span> in the selected period</span> : null}
         </span>
       </div>
       <p ref={empty} hidden className="m-0 text-[13px] text-muted-foreground">
-        No decision matches. Clear the search and the confidence filter, or show the whole strip.
+        No decision matches. Clear the search and the confidence filter, or show the whole history.
       </p>
       {children}
       <div ref={more} hidden className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
