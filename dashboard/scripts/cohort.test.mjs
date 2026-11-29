@@ -452,3 +452,25 @@ test("riskHeadline compares nothing for a small group or a small rework base", (
   assert.match(unmeasured.detail, /Rework within 14 days was not measured\./);
   assert.equal(riskHeadline(ARTEMIS.marked, null), null);
 });
+
+const { AGENTIC_MILESTONES, milestoneMarks } = await import("../src/lib/milestones.ts");
+
+test("milestones after the cutoff are placed on the strip and close ones share a tick", () => {
+  const window = { windowFrom: "2023-01-01", cutoff: "2025-03-01", windowTo: "2026-11-28T14:04:09Z" };
+  const marks = milestoneMarks(window);
+  const items = marks.flatMap((mark) => mark.items);
+  assert.equal(items.length, AGENTIC_MILESTONES.length);
+  assert.ok(marks.every((mark) => mark.at > periodRibbon(window).cutoff && mark.at <= 1));
+  // Codex, the Copilot coding agent and Claude Code GA came within a week in May 2025, a month after Codex CLI.
+  assert.deepEqual(marks[0].items.map((item) => item.label), ["Codex CLI", "Codex", "Copilot coding agent", "Claude Code GA"]);
+  // On a short history the same month is wide enough to give Codex CLI a marker of its own.
+  const short = milestoneMarks({ windowFrom: "2024-09-01", cutoff: "2025-03-01", windowTo: "2025-09-01" });
+  assert.deepEqual(short.map((mark) => mark.items.length), [1, 3, 1]);
+  assert.ok(marks.every((mark, index) => index === 0 || mark.at - marks[index - 1].at >= 0.028));
+});
+
+test("milestones outside the history or before the cutoff are left out", () => {
+  assert.deepEqual(milestoneMarks({ windowFrom: "2023-01-01", cutoff: "2025-03-01", windowTo: "2025-05-01" }).flatMap((mark) => mark.items.map((item) => item.label)), ["Codex CLI"]);
+  assert.deepEqual(milestoneMarks({ windowFrom: "2023-01-01", cutoff: "2026-01-01", windowTo: "2026-11-28" }).flatMap((mark) => mark.items.map((item) => item.label)), ["GPT-5.3-Codex", "Cursor 3"]);
+  assert.deepEqual(milestoneMarks({ windowFrom: "", cutoff: "2025-03-01", windowTo: "" }), []);
+});

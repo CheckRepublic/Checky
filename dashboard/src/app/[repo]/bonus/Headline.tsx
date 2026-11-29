@@ -1,5 +1,6 @@
 import { deltaText, isLevel, periodRibbon, valueText, type Shift } from "@/lib/cohort";
 import { formatDate, formatInt } from "@/lib/format";
+import { milestoneMarks } from "@/lib/milestones";
 import { fullDay } from "@/lib/today";
 import { cn } from "@/lib/utils";
 
@@ -56,6 +57,22 @@ function statOf(shift: Shift): Stat | null {
 }
 
 const FIGURE = "row-span-3 grid min-w-0 grid-rows-subgrid gap-y-0.5 border-l-2 border-chart-1/30 pl-3.5";
+/** The numbered marker of a launch: on top of its dashed line, and again in the legend. */
+const LAUNCH_BADGE = "flex size-4 shrink-0 items-center justify-center rounded-full border border-foreground/35 bg-card text-[10px] leading-none font-medium text-muted-foreground tabular-nums transition-colors";
+/**
+ * Pointing at a launch, on the strip or in the legend, highlights its line and both of its markers. The page renders
+ * on the server, so this is one :has() rule per marker instead of hover state.
+ */
+function launchHighlight(count: number): string {
+  return Array.from({ length: count }, (_, index) => {
+    const hovered = `[data-launches]:has([data-launch="${index + 1}"]:hover)`;
+    return (
+      `${hovered} [data-launch-line="${index + 1}"]{border-left-style:solid;border-left-width:2px;border-color:var(--color-foreground)}` +
+      `${hovered} [data-launch-badge="${index + 1}"]{border-color:var(--color-foreground);background:var(--color-foreground);color:var(--color-card)}`
+    );
+  }).join("");
+}
+
 const FIGURE_VALUE = "m-0 text-[26px] leading-tight font-semibold whitespace-nowrap text-chart-1 tabular-nums sm:text-[28px]";
 
 /** A label pinned to a point of the strip: it grows to the right of the point in the left half and to the left in the right half, so it never leaves the card. */
@@ -76,6 +93,7 @@ export function Headline({ month, shifts, sentence, marker, marked, changes, win
   const before = `${lengthOf(ribbon.beforeMonths)}${sizeOf(changes.before)}`;
   const after = `${lengthOf(ribbon.afterMonths)}${sizeOf(changes.after)}`;
   const firstAt = ribbon.firstMarked;
+  const milestones = milestoneMarks({ windowFrom, cutoff, windowTo });
 
   return (
     <section aria-label={`What changed since ${month}`} data-checky-data={`${sentence} ${marker}`} className="flex min-w-0 flex-col gap-6 rounded-lg bg-card px-5 pt-4 pb-5 shadow-card">
@@ -105,67 +123,131 @@ export function Headline({ month, shifts, sentence, marker, marked, changes, win
       </div>
 
       {at !== null ? (
-        <figure
-          className="m-0 flex min-w-0 flex-col gap-1.5"
-          role="img"
-          aria-label={`Before: ${before}, ${formatDate(windowFrom)} to ${formatDate(cutoff)}. Since: ${after}, to ${formatDate(windowTo)}.${firstMarked ? ` First change with a visible AI marker on ${formatDate(firstMarked)}.` : ""}`}
-        >
-          {/* The marks are named at their place on the strip. On a phone a pinned label has no room, so the same texts follow as lines below. */}
-          <div className="relative hidden h-5 sm:block">
-            <span className={cn("absolute bottom-0 text-xs whitespace-nowrap text-foreground", pin(at).className)} style={pin(at).style}>
-              <span className="font-medium">Cutoff</span> · {fullDay(cutoff)}
-            </span>
-          </div>
-          <div className="relative">
-            <div className="flex h-12 overflow-hidden rounded-md">
-              <span className="flex min-w-0 flex-col justify-center bg-chart-1/12 px-3" style={{ width: `${(at * 100).toFixed(2)}%` }}>
-                {at >= 0.2 ? (
-                  <>
-                    <span className="truncate text-[13px] font-semibold text-foreground">Before</span>
-                    <span className="truncate text-xs max-sm:hidden text-muted-foreground tabular-nums">{before}</span>
-                  </>
-                ) : null}
-              </span>
-              <span className="flex min-w-0 flex-1 flex-col justify-center bg-chart-1/30 px-3">
-                {1 - at >= 0.2 ? (
-                  <>
-                    <span className="truncate text-[13px] font-semibold text-foreground">
-                      Since<span className="max-sm:hidden"> {month}</span>
-                    </span>
-                    <span className="truncate text-xs max-sm:hidden text-muted-foreground tabular-nums">{after}</span>
-                  </>
-                ) : null}
+        <div className="flex min-w-0 flex-col gap-3" data-launches="">
+          {milestones.length > 0 ? <style>{launchHighlight(milestones.length)}</style> : null}
+          <figure
+            className="m-0 flex min-w-0 flex-col gap-1.5"
+            role="img"
+            aria-label={`Before: ${before}, ${formatDate(windowFrom)} to ${formatDate(cutoff)}. Since: ${after}, to ${formatDate(windowTo)}.${firstMarked ? ` First change with a visible AI marker on ${formatDate(firstMarked)}.` : ""}`}
+          >
+            {/* The marks are named at their place on the strip. On a phone a pinned label has no room, so the same texts follow as lines below. */}
+            <div className="relative hidden h-5 sm:block">
+              <span className={cn("absolute bottom-0 text-xs whitespace-nowrap text-foreground", pin(at).className)} style={pin(at).style}>
+                <span className="font-medium">Cutoff</span> · {fullDay(cutoff)}
               </span>
             </div>
-            <span aria-hidden="true" className="absolute -top-1.5 -bottom-1.5 w-0.5 -translate-x-1/2 rounded-full bg-foreground" style={{ left: `${(at * 100).toFixed(2)}%` }} />
-            {/* Only below the strip: across it the tick would run through the text of the period when the first marker follows the cutoff closely. */}
-            {firstAt !== null ? <span aria-hidden="true" className="absolute top-[calc(100%-0.375rem)] h-3 w-0.5 -translate-x-1/2 rounded-full bg-chart-1" style={{ left: `${(firstAt * 100).toFixed(2)}%` }} /> : null}
-          </div>
-          {firstAt !== null ? (
-            <div className="relative hidden h-5 sm:block">
-              <span className={cn("absolute top-0 text-xs whitespace-nowrap text-chart-1", pin(firstAt).className)} style={pin(firstAt).style}>
-                <span className="font-medium">First change with a visible AI marker</span> · {fullDay(firstMarked)}
-              </span>
+            {milestones.length > 0 ? (
+              <div className="relative hidden h-4 sm:block" aria-hidden="true">
+                {milestones.map((mark, index) => (
+                  <span key={mark.items[0]?.date} data-launch={index + 1} className="group/launch absolute bottom-0 -translate-x-1/2" style={{ left: `${(mark.at * 100).toFixed(2)}%` }}>
+                    <span data-launch-badge={index + 1} className={cn(LAUNCH_BADGE, "cursor-default")}>
+                      {index + 1}
+                    </span>
+                    <span
+                      className={cn(
+                        "pointer-events-none absolute bottom-[calc(100%+0.375rem)] z-30 hidden w-max max-w-72 flex-col gap-1.5 rounded-md border border-border bg-popover px-2.5 py-2 text-xs shadow-card group-hover/launch:flex",
+                        mark.at > 0.5 ? "right-0" : "left-0",
+                      )}
+                    >
+                      {mark.items.map((item) => (
+                        <span key={item.date} className="flex flex-col">
+                          <span>
+                            <span className="font-medium text-foreground">{item.label}</span> <span className="text-muted-foreground tabular-nums">{fullDay(item.date)}</span>
+                          </span>
+                          <span className="text-muted-foreground">{item.detail}</span>
+                        </span>
+                      ))}
+                    </span>
+                  </span>
+                ))}
+              </div>
+            ) : null}
+            <div className="relative">
+              <div className="flex h-12 overflow-hidden rounded-md">
+                <span className="flex min-w-0 flex-col justify-center bg-chart-1/12 px-3" style={{ width: `${(at * 100).toFixed(2)}%` }}>
+                  {at >= 0.2 ? (
+                    <>
+                      <span className="truncate text-[13px] font-semibold text-foreground">Before</span>
+                      <span className="truncate text-xs max-sm:hidden text-muted-foreground tabular-nums">{before}</span>
+                    </>
+                  ) : null}
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col justify-center bg-chart-1/30 px-3">
+                  {1 - at >= 0.2 ? (
+                    <>
+                      <span className="relative z-10 truncate text-[13px] font-semibold text-foreground">
+                        Since<span className="max-sm:hidden"> {month}</span>
+                      </span>
+                      <span className="relative z-10 truncate text-xs max-sm:hidden text-muted-foreground tabular-nums">{after}</span>
+                    </>
+                  ) : null}
+                </span>
+              </div>
+              {/* Drawn under the text of the period, so a launch right after the cutoff does not cross out "Since". */}
+              {milestones.map((mark, index) => (
+                <span
+                  key={mark.at}
+                  aria-hidden="true"
+                  data-launch-line={index + 1}
+                  className="absolute -top-1.5 bottom-0 w-0 -translate-x-1/2 border-l border-dashed border-foreground/35 transition-colors max-sm:top-0"
+                  style={{ left: `${(mark.at * 100).toFixed(2)}%` }}
+                />
+              ))}
+              <span aria-hidden="true" className="absolute -top-1.5 -bottom-1.5 w-0.5 -translate-x-1/2 rounded-full bg-foreground" style={{ left: `${(at * 100).toFixed(2)}%` }} />
+              {/* Only below the strip: across it the tick would run through the text of the period when the first marker follows the cutoff closely. */}
+              {firstAt !== null ? <span aria-hidden="true" className="absolute top-[calc(100%-0.375rem)] h-3 w-0.5 -translate-x-1/2 rounded-full bg-chart-1" style={{ left: `${(firstAt * 100).toFixed(2)}%` }} /> : null}
+            </div>
+            {firstAt !== null ? (
+              <div className="relative hidden h-5 sm:block">
+                <span className={cn("absolute top-0 text-xs whitespace-nowrap text-chart-1", pin(firstAt).className)} style={pin(firstAt).style}>
+                  <span className="font-medium">First change with a visible AI marker</span> · {fullDay(firstMarked)}
+                </span>
+              </div>
+            ) : null}
+            {/* A phone has no room for the lengths inside the strip, so they lead the list of marks. */}
+            <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-xs text-muted-foreground sm:hidden">
+              <li>
+                <span className="font-medium text-foreground">Before</span> · {before}
+              </li>
+              <li>
+                <span className="font-medium text-foreground">Since {month}</span> · {after}
+              </li>
+              <li>
+                <span className="font-medium text-foreground">Cutoff (solid line)</span> · {fullDay(cutoff)}
+              </li>
+              {firstAt !== null ? (
+                <li>
+                  <span className="font-medium text-chart-1">First change with a visible AI marker (short mark below the strip)</span> · {fullDay(firstMarked)}
+                </li>
+              ) : null}
+            </ul>
+          </figure>
+          {milestones.length > 0 ? (
+            <div className="flex flex-col gap-2">
+              <p className="m-0 flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
+                <span className="font-medium text-foreground">Agentic coding launches</span>
+                <span>Industry dates for context, not events in this repository.</span>
+              </p>
+              <ol className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,11rem),1fr))] gap-x-5 gap-y-3 p-0 text-xs">
+                {milestones.map((mark, index) => (
+                  <li key={mark.at} data-launch={index + 1} className="flex min-w-0 cursor-default items-baseline gap-2">
+                    <span data-launch-badge={index + 1} className={cn(LAUNCH_BADGE, "translate-y-0.5")}>
+                      {index + 1}
+                    </span>
+                    <span className="flex min-w-0 flex-col gap-1.5">
+                      {mark.items.map((item) => (
+                        <span key={item.date} className="flex flex-col" title={item.detail}>
+                          <span className="font-medium text-foreground">{item.label}</span>
+                          <span className="text-muted-foreground tabular-nums">{fullDay(item.date)}</span>
+                        </span>
+                      ))}
+                    </span>
+                  </li>
+                ))}
+              </ol>
             </div>
           ) : null}
-          {/* A phone has no room for the lengths inside the strip, so they lead the list of marks. */}
-          <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-xs text-muted-foreground sm:hidden">
-            <li>
-              <span className="font-medium text-foreground">Before</span> · {before}
-            </li>
-            <li>
-              <span className="font-medium text-foreground">Since {month}</span> · {after}
-            </li>
-            <li>
-              <span className="font-medium text-foreground">Cutoff (solid line)</span> · {fullDay(cutoff)}
-            </li>
-            {firstAt !== null ? (
-              <li>
-                <span className="font-medium text-chart-1">First change with a visible AI marker (short mark below the strip)</span> · {fullDay(firstMarked)}
-              </li>
-            ) : null}
-          </ul>
-        </figure>
+        </div>
       ) : null}
 
       <p className="border-t border-dashed border-border pt-2.5 text-xs text-muted-foreground">
