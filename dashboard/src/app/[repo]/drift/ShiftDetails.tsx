@@ -5,10 +5,12 @@ import { Fold } from "@/components/Fold";
 import { NoteLink } from "@/components/NoteLink";
 import { VerdictCell } from "@/components/VerdictCell";
 import { linkedChanges, pullRequestUrl, sourceLabel, sourceTitle, type CodeLine, type DriftItem, type PairInfo, type Verdict } from "@/lib/drift";
+import type { CauseEntry } from "@/lib/driftCause";
 import { formatInt, lineRange } from "@/lib/format";
 import { num, recList, str } from "@/lib/payload";
 import type { Note } from "@/lib/types";
 
+import { CauseList } from "./IntroducedBy";
 import { commitOf, placesOf, tail } from "./shared";
 
 interface ShiftDetailsProps {
@@ -20,6 +22,8 @@ interface ShiftDetailsProps {
   lines: readonly CodeLine[];
   verdict?: Verdict;
   notes: ReadonlyMap<string, Note>;
+  /** The changes that last touched its import lines, from the drift.cause note of the pair. */
+  causes?: readonly CauseEntry[];
 }
 
 const label = "text-xs text-faint";
@@ -107,7 +111,7 @@ function Changes({ repo, github, changes }: { repo: string; github?: string; cha
 /**
  * What the row leaves out, behind a closed fold.
  */
-export function ShiftDetails({ repo, item, pair, github, lines, verdict, notes }: ShiftDetailsProps) {
+export function ShiftDetails({ repo, item, pair, github, lines, verdict, notes, causes }: ShiftDetailsProps) {
   const changes = linkedChanges(verdict, notes);
   const section = (title: string, body: ReactNode) => (
     <div className="flex min-w-0 flex-col gap-1">
@@ -125,6 +129,7 @@ export function ShiftDetails({ repo, item, pair, github, lines, verdict, notes }
       </div>
       {item.type === "edge_targets" ? <Imports item={item} /> : null}
       {lines.length > 0 || placesOf(item).length > 0 ? section("Code", <Code repo={repo} item={item} pair={pair} github={github} lines={lines} />) : null}
+      {causes && causes.length > 0 ? section("Introduced by, found with git blame on its import lines", <CauseList entries={causes} github={github} />) : null}
       {changes.length > 0 ? section("Merged in its modules between the two snapshots", <Changes repo={repo} github={github} changes={changes} />) : null}
       {verdict ? section("Verdict of the decision model", <VerdictCell repo={repo} verdict={verdict} notes={notes} />) : null}
     </Fold>
