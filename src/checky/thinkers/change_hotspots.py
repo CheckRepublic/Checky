@@ -3,7 +3,7 @@
 One note per merged change that touched a file of a ranked hotspot finding, in the repo frame. No model takes
 part. news.facts counts these files for a pair and keeps one sentence with the first names ("... and 19 more"),
 and no exported note holds the files of a change. So a view could say that a pull request touched 22 hotspot
-files and could not list them. This thinker writes the list. See docs/adr/0346.
+files and could not list them. This thinker writes the list. See docs/adr/0351.
 
 The hotspot files are the files of the ranked hotspot findings at the newest key snapshot, as news.facts takes
 them. The changes are those merged in the twelve months up to the newest merge: a hotspot counts the commits of

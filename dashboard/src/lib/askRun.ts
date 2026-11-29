@@ -160,7 +160,7 @@ function contextLines(value: unknown, limit: number): string {
 const HISTORY_MARK = "Earlier in this chat";
 /**
  * The first words of the section that names the notes behind the box. answer.agent reads their ids from it and
- * takes these notes as candidates (docs/adr/0346). Same text as SOURCES_MARK in src/checky/thinkers/answer_agent.py.
+ * takes these notes as candidates (docs/adr/0351). Same text as SOURCES_MARK in src/checky/thinkers/answer_agent.py.
  */
 const SOURCES_MARK = "Notes behind the box";
 const MAX_HISTORY_CONTEXT = 1500;

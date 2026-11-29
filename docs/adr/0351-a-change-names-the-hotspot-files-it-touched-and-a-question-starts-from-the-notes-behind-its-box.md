@@ -1,4 +1,4 @@
-# 0346 A change names the hotspot files it touched, and a question starts from the notes behind its box
+# 0351 A change names the hotspot files it touched, and a question starts from the notes behind its box
 
 Status: accepted
 Date: 2026-11-29

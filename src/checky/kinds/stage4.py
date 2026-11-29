@@ -172,7 +172,7 @@ register(
 
 
 class ChangeHotspots(Payload):
-    """The ranked hotspot files one merged change touched (change.hotspots, docs/adr/0346). One note per change
+    """The ranked hotspot files one merged change touched (change.hotspots, docs/adr/0351). One note per change
     of the last twelve months that touched at least one of them.
 
     snapshot: the label of the newest key snapshot; its ranked hotspot findings name the hotspot files, and

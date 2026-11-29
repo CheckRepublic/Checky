@@ -534,7 +534,7 @@ def _candidates(ctx: RunContext, text: str, asked: dict[str, Any], intent: str) 
 
 def _pinned(ctx: RunContext, text: str, asked: dict[str, Any]) -> list[Note]:
     """The notes a question points at itself: the notes behind the box it is about, and what the board holds
-    about a pull request that the question or the box names (docs/adr/0346).
+    about a pull request that the question or the box names (docs/adr/0351).
 
     A search by words does not find them: a facts note says "294 merged changes", not the title of the box built
     from it, and the notes of one pull request rank below every note that shares a word with the question.
