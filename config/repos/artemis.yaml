@@ -80,17 +80,21 @@ rules:
     description: >-
       A class outside a module may depend only on classes in the packages api, domain and dto of that module,
       or on a class the module lists as ignored. The repo checks this in one architecture test per module.
+      The module aiworker states the same rule in a test of its own, AiWorkerAccessArchitectureTest.
     approximation: >-
       Checked on imports, not on bytecode as the test does. The modules with a test and their ignore lists
-      are those of the head commit (2026-11-27) and are applied to every snapshot. Modules without a
-      *ApiArchitectureTest are exempt.
+      are those of the head commit (2026-11-28) and are applied to every snapshot. Modules without such a
+      test are exempt.
     params:
       modules_under: src/main/java/de/tum/cit/aet/artemis
       allowed_subpackages: [api, domain, dto]
-      # 21 modules have no *ApiArchitectureTest that extends AbstractModuleAccessArchitectureTest
-      exempt_modules: [account, admin, aiworker, assessment, buildagent, calendar, communication, config, core,
+      # 22 modules have no *ApiArchitectureTest that extends AbstractModuleAccessArchitectureTest. One of them,
+      # aiworker, is not exempt: AiWorkerAccessArchitectureTest checks the same three packages for it, with no
+      # ignored classes. sharing (new on 2026-11-28) is exempt: its test forbids every use by another module,
+      # which is a stricter rule that no rule type covers.
+      exempt_modules: [account, admin, assessment, buildagent, calendar, communication, config, core,
                        course, deimos, demo, exercise, globalsearch, jenkins, localci, localvc, notification,
-                       programming, quiz, videosource]
+                       programming, quiz, sharing, videosource]
       # getIgnoredClasses() of each test, as fully qualified class names
       ignored:
         athena:
@@ -127,6 +131,60 @@ rules:
     description: "The developer documentation states: `aiworker` must not import Hyperion."
     approximation: Checked on imports between the modules aiworker and hyperion.
     params: {from: aiworker, to: hyperion}
+  # AiWorkerArchitectureTest.reusableInfrastructureCannotDependOnAWorkload names seven packages that no class of
+  # aiworker may depend on. Each package is a server module, so the test is one rule per module. The first of the
+  # seven, hyperion, is the rule aiworker-not-hyperion above, which the documentation states too.
+  - &aiworker-not-workload
+    rule_id: aiworker-not-programming
+    title: aiworker must not depend on programming
+    type: forbidden_dependency
+    origin: architecture_test
+    source_path: src/test/java/de/tum/cit/aet/artemis/aiworker/architecture/AiWorkerArchitectureTest.java
+    description: >-
+      The architecture test of aiworker forbids every dependency of the reusable worker code on a workload:
+      hyperion, programming, exercise, iris, athena, localci and localvc.
+    approximation: >-
+      Checked on imports of production code between the two modules, not on bytecode as the test does.
+    params: {from: aiworker, to: programming}
+  - {<<: *aiworker-not-workload, rule_id: aiworker-not-exercise, title: aiworker must not depend on exercise,
+     params: {from: aiworker, to: exercise}}
+  - {<<: *aiworker-not-workload, rule_id: aiworker-not-iris, title: aiworker must not depend on iris,
+     params: {from: aiworker, to: iris}}
+  - {<<: *aiworker-not-workload, rule_id: aiworker-not-athena, title: aiworker must not depend on athena,
+     params: {from: aiworker, to: athena}}
+  - {<<: *aiworker-not-workload, rule_id: aiworker-not-localci, title: aiworker must not depend on localci,
+     params: {from: aiworker, to: localci}}
+  - {<<: *aiworker-not-workload, rule_id: aiworker-not-localvc, title: aiworker must not depend on localvc,
+     params: {from: aiworker, to: localvc}}
+  # The client states its layers in eslint.config.mjs with no-restricted-imports: foundation is the base, shared-ui
+  # sits on it, editor sits on both. The three bans below are the three messages of that file.
+  - &client-layer
+    rule_id: client-foundation-not-shared-ui
+    title: client-foundation must not depend on client-shared-ui
+    type: forbidden_dependency
+    origin: architecture_test
+    source_path: eslint.config.mjs
+    description: >-
+      The lint configuration of the client forbids imports from a higher layer:
+      app/foundation/ must not depend on app/shared-ui/.
+    approximation: >-
+      Checked on the imports the resolver found between the two client modules, in production files. The lint
+      rule matches import paths in TypeScript files that are not spec files.
+    params: {from: client-foundation, to: client-shared-ui}
+  - <<: *client-layer
+    rule_id: client-foundation-not-editor
+    title: client-foundation must not depend on client-editor
+    description: >-
+      The lint configuration of the client forbids imports from a higher layer:
+      app/foundation/ must not depend on app/editor/.
+    params: {from: client-foundation, to: client-editor}
+  - <<: *client-layer
+    rule_id: client-shared-ui-not-editor
+    title: client-shared-ui must not depend on client-editor
+    description: >-
+      The lint configuration of the client forbids imports from a higher layer:
+      app/shared-ui/ must not depend on app/editor/.
+    params: {from: client-shared-ui, to: client-editor}
 
 questions:
   - {text: "Which modules depend on each other in a cycle?", persona: engineer, saved: true}
