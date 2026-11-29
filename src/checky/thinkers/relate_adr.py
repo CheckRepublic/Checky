@@ -154,6 +154,8 @@ class RelateAdr(Thinker):
                 known += 1
             else:
                 open_pairs.append((older, newer))
+        ctx.models.jev_ahead([(pair_state(older, newer), {"relation": question(older, newer)})
+                              for older, newer in open_pairs])
         for older, newer in open_pairs:
             try:
                 result = ctx.models.jev(state=pair_state(older, newer), questions={"relation": question(older, newer)},
