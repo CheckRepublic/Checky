@@ -1,4 +1,4 @@
-# 0340. A model thinker past its time limit keeps what it has
+# 0344. A model thinker past its time limit keeps what it has
 
 ## Status
 Accepted. Refines 0294.

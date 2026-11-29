@@ -690,8 +690,9 @@ function CheckyOnStage({ repos }: CompanionProps) {
     const described = describeBox(box);
     // A click on him while he showed what he noticed (useCheckyNotice): that sentence comes first.
     const noticed = box.dataset.checkyNoticed;
-    // Dragged onto a box: a new subject, so the chat starts fresh (product owner).
-    if (noticed === undefined) chat.clear();
+    // A new subject, so the chat starts fresh (product owner): dragged onto a box, and also at a box he
+    // walked to by himself. The earlier chat above what he noticed read as if it belonged to it.
+    chat.clear();
     const ask = askDeep(box, noticed === undefined ? "drop" : "notice", noticed);
     const at = route.visit;
     // A read login is refused every question: he does not invite one.

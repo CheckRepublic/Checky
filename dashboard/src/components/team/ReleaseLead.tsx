@@ -10,7 +10,7 @@ import { formatQuarter, quarterYear } from "@/lib/reviewDepth";
 
 // Drawn at its own size, never stretched, so the 11px labels stay 11px. A long history scrolls inside the card.
 const BAND = 44;
-const MARGIN = { top: 14, right: 10, bottom: 40, left: 44 };
+const MARGIN = { top: 14, right: 10, bottom: 40, left: 58 }; // left: room for the row label "releases" under the axis
 const PLOT_HEIGHT = 150;
 const TICK = "fill-muted-foreground text-[11px] tabular-nums";
 
