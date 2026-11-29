@@ -31,8 +31,8 @@ interface ChipProps extends Omit<ComponentProps<"span">, "children"> {
 }
 
 /**
- * Small label. Always a bare span with its text as direct content: the replaced-row test of the
- * ask page matches `<span ...>replaced`. The tone "dm" is drawn dashed: it marks a decision model.
+ * Small label. Always a bare span with its text as direct content: the replaced-row test in
+ * scripts/test-ask.mjs matches `<span ...>replaced`. The tone "dm" is drawn dashed: it marks a decision model.
  */
 export function Chip({ tone = "neutral", mono = false, className, children, ...rest }: ChipProps) {
   return (

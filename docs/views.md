@@ -129,6 +129,7 @@ list means the spec is valid.
 - a note id that is not a current note on the board, or a note of the wrong kind for the prop
 - a module name that is the subject of no current note
 - a kind that is not registered or not exported
+- a kind that holds what readers asked: `question`, `answer`, `persona`. They are not queryable (docs/adr/0298)
 - a field that is neither a base field, nor a field named in the payload schema of the kind,
   nor a path that at least one current note of the kind has (payload schemas allow extra fields)
 - a `from` or `to` that is not a date, a `limit` below 1, an unknown query key
@@ -166,9 +167,10 @@ An answer with `error` and empty `blocks` says that no view could be built for t
 refused, stopped at `max_tokens`, or the view failed the check twice. Its title is "No answer could be
 built for this question". A view shows it as a short notice, "No answer yet" with the reason from
 `error`, and renders no block and no broken view. It has no `relates_to` relation. It goes stale like
-any answer, through the candidates it was derived from (`derived_from`), and then the question is
-asked again (docs/adr/0182). The note ID includes a hash of the candidate IDs, so a repeated
-refusal with new candidates has its own sources (docs/adr/0215).
+any answer, through the candidates it was derived from (`derived_from`). Then a saved question is
+asked again in the next run of the analysis (docs/adr/0182). A question that is not saved keeps the
+error answer until its login asks again (docs/adr/0295). The note ID includes a hash of the
+candidate IDs, so a repeated refusal with new candidates has its own sources (docs/adr/0215).
 
 Relations of an answer:
 
@@ -185,7 +187,8 @@ Queries are not part of the relations. A query block reads the board when it is 
 is always up to date. An answer is **fresh** while every note it shows is current and, for a question
 with a cutoff, each graph label still points to its recorded frame (docs/adr/0214). When one of
 the notes is replaced or a graph label moves, the answer is **stale**, and the next run of
-`answer.agent` checks and rebuilds it.
+`answer.agent` rebuilds it for a saved question. A typed question keeps its stale answer until its login
+asks again (docs/adr/0295).
 The old answer stays on the board but is not current any more. When the notes it shows are current
 again, it is kept again and no model is asked. In the export an answer is stale
 when a note it names has `"current": false`. The ask page links to replaced evidence, including
@@ -194,7 +197,8 @@ the answer is checked again, the block still uses its recorded frame. It shows a
 frame is no longer a key snapshot or pair in the export.
 
 An answer is kept or reused only when the same version of the thinker wrote it with the same models
-(`input_key`). After a switch from `fake` to `live`, or to another model, every question is answered again.
+(`input_key`). After a switch from `fake` to `live`, or to another model, every saved question is answered
+again, and every typed question when its login asks again.
 
 How `answer.agent` works, for every question without a fresh answer, newest question first:
 
@@ -265,12 +269,15 @@ the field `current`: every note in this output is current.
 A saved question is a `question` note with `saved: true`. It comes from the list `questions` in
 the repo configuration (written by `feed.config`), or from `checky ask --save`.
 
-`answer.agent` has no special path for it. It answers every current question that has no fresh
-answer, whichever of the two sources wrote it.
+A run of the analysis answers a saved question again whenever its answer is stale, whichever of the
+two sources wrote it. A question that is not saved keeps its current answer, also a stale one, until
+its login asks again. The analysis answers it only when it has no answer at all, and then once
+(docs/adr/0295).
 
 - A question from the configuration is current while it is in the list. `feed.config` writes the
   whole list in every run of it. A question that is taken out of the list drops out, with its answer.
 - A typed question is current because every run of `ask.cli` keeps the questions typed before.
   No command removes a typed question.
 
-A stale answer is rebuilt in the next run of `answer.agent`. A fresh answer is kept and costs no model call.
+A stale answer to a saved question is rebuilt in the next run of the analysis. A fresh answer is kept and
+costs no model call.

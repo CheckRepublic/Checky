@@ -1,5 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 
+import { NoteLink } from "@/components/NoteLink";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { getManifest } from "@/lib/board";
 import type { DecisionBounds } from "@/lib/decisions";
 import { thinkerTypes } from "@/lib/format";
@@ -48,7 +50,16 @@ async function Block({ raw, ctx }: { raw: unknown; ctx: ViewContext }) {
   if (problem !== null) return <BlockProblem component={name} kind="invalid" reason={problem} />;
   return (
     <BlockBoundary component={name}>
-      <Suspense fallback={<p className="text-xs text-faint">Loading {name}</p>}>{node}</Suspense>
+      {/* The name of the block is for debugging only: on screen it reads as an internal word. */}
+      <Suspense
+        fallback={
+          <p className="text-xs text-faint" data-block={name}>
+            Drawing this part…
+          </p>
+        }
+      >
+        {node}
+      </Suspense>
     </BlockBoundary>
   );
 }
@@ -66,6 +77,30 @@ function renderBlocks(blocks: unknown, ctx: ViewContext): ReactNode {
         <BlockProblem component="blocks" kind="invalid" reason={`The view has ${blocks.length} blocks. The first ${MAX_BLOCKS} are shown.`} />
       ) : null}
     </>
+  );
+}
+
+/** The replaced notes an answer still shows, named above its view, so the reader knows which parts are older. */
+function ReplacedNotes({ repo, notes }: { repo: string; notes: readonly Note[] }) {
+  return (
+    <Alert variant="warning" role="note">
+      <AlertTitle className="font-medium">
+        {notes.length === 1
+          ? "1 of the notes this answer shows was replaced since it was written."
+          : `${notes.length} of the notes this answer shows were replaced since it was written.`}
+      </AlertTitle>
+      <AlertDescription>
+        <ul className="m-0 mt-1 flex list-none flex-col gap-0.5 p-0">
+          {notes.map((note) => (
+            <li key={note.id}>
+              <NoteLink repo={repo} id={note.id}>
+                {note.summary}
+              </NoteLink>
+            </li>
+          ))}
+        </ul>
+      </AlertDescription>
+    </Alert>
   );
 }
 
@@ -90,6 +125,7 @@ export async function ViewRenderer({ repo, spec, persona = DEFAULT_PERSONA, extr
   return (
     <div className="flex min-w-0 flex-col gap-5">
       {showTitle && title ? <h3 className="text-base leading-snug font-semibold">{title}</h3> : null}
+      {replacedNotes.length > 0 ? <ReplacedNotes repo={repo} notes={replacedNotes} /> : null}
       {view ? renderBlocks(view.blocks, ctx) : <BlockProblem component="view" kind="invalid" reason="The view spec is not an object with a title and blocks." />}
     </div>
   );

@@ -601,7 +601,7 @@ def api_items(ctx: RunContext, old: Side, new: Side, between: str) -> list[Item]
 
 class DriftDiff(Thinker):
     id = "drift.diff"
-    version = "1.5.0"  # 1.5.0: module.complexity is named functions plus decision points (docs/adr/0312)
+    version = "1.5.0"  # 1.5.0: module.complexity is named functions plus decision points (docs/adr/0322)
     type = "deterministic"
     level = 2
     stage = 3

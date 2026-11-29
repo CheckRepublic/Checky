@@ -26,18 +26,18 @@ interface KeyMeasure {
 // A detector not listed here gets its first numbers under their raw names.
 const KEY_MEASURES: Record<string, KeyMeasure[]> = {
   // A hotspot shows what a developer can check in the file. "complexity" counts functions plus decision
-  // points and follows the lines of the file, so it stands in the quiet list under that name (docs/adr/0312).
+  // points and follows the lines of the file, so it stands in the quiet list under that name (docs/adr/0322).
   hotspot: [
     { key: "commits_12m", label: "commits in twelve months" },
     { key: "non_blank_lines", label: "non-blank lines" },
     { key: "functions", label: "functions" },
-    { key: "highest_function_complexity", label: "complexity of the most complex function" },
+    { key: "highest_complexity", label: "complexity of the most complex function" },
   ],
   untested_hotspot: [
     { key: "churn_12m", label: "commits in twelve months" },
     { key: "non_blank_lines", label: "non-blank lines" },
     { key: "functions", label: "functions" },
-    { key: "highest_function_complexity", label: "complexity of the most complex function" },
+    { key: "highest_complexity", label: "complexity of the most complex function" },
     { key: "referenced_by_name", label: "named by a test", format: "text" },
   ],
   knowledge_island: [

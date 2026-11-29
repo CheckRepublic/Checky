@@ -6,7 +6,7 @@ change in that time has churn 0.
 
 The metrics ``file.complexity`` and ``module.complexity`` keep their names. What they count is the
 functions of a file plus its decision points, and every text says so: the number follows the lines
-of the file and has no effect of its own at equal size (docs/adr/0312).
+of the file and has no effect of its own at equal size (docs/adr/0322).
 
 hotspot = percentile of churn_12m times percentile of complexity, 0..1. The percentile of a
 value is the share of the other production files with a smaller value (``_stats``), so a file
@@ -27,7 +27,7 @@ from checky.thinkers._stats import percentile_ranks
 
 class MetricChange(Thinker):
     id = "metric.change"
-    version = "1.1.0"  # 1.1.0: the texts say functions plus decision points (docs/adr/0312). 1.0.1: the module churn follows a renamed file
+    version = "1.1.0"  # 1.1.0: the texts say functions plus decision points (docs/adr/0322). 1.0.1: the module churn follows a renamed file
     type = "deterministic"
     level = 2
     stage = 2

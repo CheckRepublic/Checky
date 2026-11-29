@@ -30,7 +30,7 @@ export default async function MapPage(props: PageProps<"/[repo]/map">) {
       <div className={shellWideAlign}>
         <PageHeader
           title="Map"
-          description="Modules as nodes, references between them as weighted edges."
+          description="Modules on a ring, references between them as chords."
           meta={
             graph ? (
               <>

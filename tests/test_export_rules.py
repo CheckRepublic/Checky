@@ -11,8 +11,10 @@ from types import SimpleNamespace
 import pytest
 
 from checky import export
-from checky.board.model import Frame
+from checky.board.model import ALWAYS, Frame, Note, subject
+from checky.board.store import Board
 from checky.config import RepoConfig, config_dir, load_yaml
+from checky.runner.manifest import Thinker
 from conftest import run_pipeline
 from fixtures.build_fixture import fixture_config_dict
 from tests.thinkers.test_test_map import JAVA, shop_with_files
@@ -246,5 +248,90 @@ def test_the_manifest_lists_every_thinker_and_what_a_model_does_there(analysed, 
     assert "ask.cli" not in catalog
     assert sorted(i for i, t in catalog.items() if t["model_use"]) == [
         "adr.retro", "answer.agent", "briefing.today", "classify.drift", "judge.finding", "relate.adr",
-        "topic.cluster", "triage.change", "triage.finding"]
+        "tone.comment", "topic.cluster", "triage.change", "triage.finding"]
     assert {t["type"] for t in catalog.values() if t["model_use"] is None} == {"feeder", "deterministic"}
+
+
+def exported_text(out) -> str:
+    return "\n".join(path.read_text(encoding="utf-8") for path in sorted(out.rglob("*.json")))
+
+
+def test_comment_text_and_logins_never_reach_the_export(analysed, tmp_path, monkeypatch):
+    from fixtures.build_fixture import COMMENTER, DISCUSSION_SENTINEL, QUOTED_PHRASE
+
+    board = analysed[1]
+    assert any(DISCUSSION_SENTINEL in n.payload["text"] for n in board.notes("github.comment"))
+    assert board.notes("comment.tone") and board.notes("github.discussion")
+    out, notes, manifest, _ = exported(analysed, tmp_path, monkeypatch)
+    text = exported_text(out)
+    assert DISCUSSION_SENTINEL not in text and QUOTED_PHRASE not in text and COMMENTER not in text
+    assert not [kind for kind in export.NEVER_EXPORTED if (out / "notes" / f"{kind}.json").exists()]
+    assert not set(export.NEVER_EXPORTED) & set(manifest["kinds"])
+    harmony, = notes("team.harmony")
+    assert harmony["payload"]["signals"] and harmony["omitted_sources"] == {"change.review": len(
+        [r for r in board.outgoing(harmony["id"], "derived_from")])}
+
+
+class _Private(Thinker):
+    """A comment with the sentinel, its tone and its discussion, a review record with a login, and two exported
+    notes that point to them: what the export must cut, whichever relation leads there."""
+
+    id, type, level, stage, frame = "stub.private", "feeder", 2, 1, "repo"
+    sources = ("test",)
+    produces = ("module.map", "github.comment", "github.discussion", "comment.tone", "change.review", "team.harmony",
+                "cohort.report")
+
+    def run(self, ctx):
+        from fixtures.build_fixture import DISCUSSION_SENTINEL
+
+        on = [subject("pr", "1")]
+        url = {"url": "https://github.com/example/shop/pull/1"}
+        root = ctx.emit(Note(kind="module.map", summary="Map.", subject=[subject("repo", "shop")],
+                             payload={"patterns": []}, valid_from=ALWAYS))
+        comment = ctx.emit(ctx.note("github.comment", "A sampled comment on pull request #1.", on,
+                                    {"comment_id": "c1", "number": 1, "type": "conversation",
+                                     "merged_at": "2025-01-01T00:00:00Z", "text": DISCUSSION_SENTINEL}, locator=url))
+        talk = ctx.emit(ctx.note("github.discussion", "Discussion of #1.", on,
+                                 {"number": 1, "merged_at": "2025-01-01T00:00:00Z", "secret": DISCUSSION_SENTINEL},
+                                 locator=url))
+        tone = ctx.emit(ctx.note("comment.tone", "Tone of #1.", on,
+                                 {"comment": comment.id, "number": 1, "merged_at": "2025-01-01T00:00:00Z",
+                                  "tone": "warm", "echo": DISCUSSION_SENTINEL}), sources=[comment])
+        record = ctx.emit(ctx.note("change.review", "Change #1.", on,
+                                   {"change_id": "pr:1", "pr_number": 1, "merged_at": "2025-01-01T00:00:00Z",
+                                    "author": "secret-login-ann"}), sources=[root])
+        ctx.emit(ctx.note("team.harmony", "Team harmony.", [subject("repo", "shop")],
+                          {"window_from": "2025-01-01", "window_to": "2025-01-01T00:00:00Z", "coverage": {}}),
+                 sources=[record, tone])
+        report = ctx.emit(ctx.note("cohort.report", "Report.", [subject("repo", "shop")],
+                                   {"cutoff": "2025-01-01", "window_from": "2024-01-01", "window_to": "2025-01-01"}),
+                          sources=[comment, talk, tone])
+        ctx.relate(report, comment, "evidence")
+
+
+def test_no_relation_leads_the_export_to_comment_text_or_a_login(shop_config, tmp_path, monkeypatch):
+    from fixtures.build_fixture import DISCUSSION_SENTINEL
+    from tests.thinkers.model_stubs import run_thinkers
+
+    board = Board(tmp_path / "b.sqlite")
+    runner = run_thinkers(shop_config, board, [_Private()])
+    assert [r for r in runner.report if r["rejected"]] == []
+
+    def publish(name):
+        out = export.export_board(shop_config, board, runner.frames, tmp_path / name)
+        return out, exported_text(out)
+
+    out, text = publish("guarded")
+    assert DISCUSSION_SENTINEL not in text and "secret-login-ann" not in text
+    notes = {kind: json.loads((out / "notes" / f"{kind}.json").read_text())["notes"]
+             for kind in ("team.harmony", "cohort.report")}
+    assert notes["team.harmony"][0]["omitted_sources"] == {"change.review": 1, "comment.tone": 1}
+    assert notes["cohort.report"][0]["omitted_sources"] == {"comment.tone": 1, "github.comment": 1,
+                                                             "github.discussion": 1}
+    assert notes["cohort.report"][0]["omitted_evidence"] == {"github.comment": 1}
+    # the rules are what keeps them out: without them the export follows the links and writes the payloads
+    monkeypatch.setattr(export, "NEVER_EXPORTED", frozenset())
+    monkeypatch.setattr(export, "NO_SOURCES_EXPORTED", frozenset())
+    _, text = publish("open")
+    assert DISCUSSION_SENTINEL in text and "secret-login-ann" in text
+    board.close()

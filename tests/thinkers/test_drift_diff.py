@@ -427,7 +427,7 @@ def test_metric_deltas_relative_to_the_repo():
 
 def test_a_change_of_module_complexity_is_named_for_what_it_counts():
     """The metric keeps its name. The text says functions plus decision points, and a text about the item that
-    names the measure that way is bound to it (docs/adr/0312)."""
+    names the measure that way is bound to it (docs/adr/0322)."""
     names = {"a": 100, "b": 100}
     old = with_metrics(side(names, {}), {}, {("module.complexity", "a"): 10, ("module.complexity", "b"): 30})
     new = with_metrics(side(names, {}), {}, {("module.complexity", "a"): 30, ("module.complexity", "b"): 30})

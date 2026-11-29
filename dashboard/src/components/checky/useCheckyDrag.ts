@@ -34,7 +34,9 @@ function prevent(event: Event): void {
  */
 function boxAt(x: number, y: number): HTMLElement | null {
   const under = document.elementsFromPoint(x, y).find((element) => !element.closest(".checky-figure"));
-  return under?.closest<HTMLElement>(BOX_SELECTOR) ?? null;
+  const box = under?.closest<HTMLElement>(BOX_SELECTOR);
+  // Only boxes of the page, as in findBoxes: the panels of an answer on his board lie over the spotlight.
+  return box?.closest("main") ? box : null;
 }
 
 /** His seat as a point to snap to: its centre, or the corner seat while the bar is out of view. */

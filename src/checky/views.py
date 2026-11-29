@@ -27,6 +27,9 @@ MAX_DEPTH = 3  # blocks inside Stack and Tabs count, the top level is depth 1
 MARKS = ("line", "bar")
 BASE_FIELDS = ("summary", "valid_from", "status", "level", "confidence", "id", "subject", "subject.ref")
 QUERY_KEYS = ("kind", "where", "from", "to", "frame", "limit")
+# Who asked what and what was answered (docs/adr/0228): no view built by a model may read these kinds, so a
+# typed question of one login never reaches the prompt of another login's question (docs/adr/0298).
+PRIVATE_KINDS = frozenset({"question", "answer", "persona"})
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}Z)?$")
 # A number with what stands around it: a currency before it ("USD 42", "$42") and the letters directly behind
 # it ("42ms", "120Mbps", "37x"). Not the digits inside an id or a name: "v2", "n_12ab" (docs/adr/0222).
@@ -614,7 +617,7 @@ def queryable_kinds_text() -> str:
     return "\n".join(
         f"- {kind}: {', '.join(spec.payload.model_fields)}. {spec.description}"
         for kind, spec in kinds.all_kinds().items()
-        if spec.export
+        if spec.export and kind not in PRIVATE_KINDS
     )
 
 
@@ -1127,6 +1130,9 @@ class _Check:
             return None
         if not spec.export:
             self.error(path, f"kind {kind} is not exported, so a view cannot query it")
+            return None
+        if kind in PRIVATE_KINDS:
+            self.error(path, f"kind {kind} holds what readers asked, so a view cannot query it")
             return None
         where = query.get("where", {})
         if not isinstance(where, dict):

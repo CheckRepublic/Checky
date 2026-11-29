@@ -14,6 +14,7 @@ import pytest
 import yaml
 from typer.testing import CliRunner
 
+from checky.board.lock import board_files_lock
 from checky.board.store import Board
 from checky.cli import app
 from checky.commands.ask import write_question
@@ -340,6 +341,27 @@ def test_a_question_does_not_wait_for_a_round_whose_thinker_is_working(cli, tmp_
         store.close()
 
 
+def test_the_round_of_a_question_names_its_runs(cli):
+    assert cli("Where are the hotspots?", "--json", "--llm", "fake").exit_code == 0
+    store = Board(cli.board_file)
+    try:
+        last = store.get_meta("rounds")[-1]
+        thinkers = {r["id"]: r["thinker"] for r in store.runs()}
+    finally:
+        store.close()
+    assert last["source"] == "ask" and "answer.agent" in {thinkers[run_id] for run_id in last["runs"]}
+
+
+def test_a_question_while_the_board_files_are_moved_exits_3_and_opens_nothing(cli):
+    """A rebuild or a restore holds the open lock while it moves the files: the question leaves them alone."""
+    before = cli.board_file.read_bytes()
+    with board_files_lock(cli.board_file):
+        result = cli("What should we fix?", "--json", "--llm", "fake")
+    assert result.exit_code == 3 and "No completed analysis for shop" in result.stderr
+    assert result.stdout == "" and cli.board_file.read_bytes() == before
+    assert not cli.board_file.with_name(f"{cli.board_file.name}-wal").exists()
+
+
 def test_four_questions_at_once_answer_beside_a_command_that_holds_the_board(cli):
     repo_options = ["--board", str(cli.board_file), "--llm", "fake"]
     subprocess.run([*CLI, "run", str(cli.repo_file), *repo_options, "--only", "feed.config,feed.git"],
@@ -410,7 +432,7 @@ def test_the_answer_is_printed_before_the_export_is_written(cli):
 
 
 def test_a_question_answers_only_itself_and_leaves_the_other_answers_to_the_analysis(cli, shop_config):
-    first = json.loads(cli("Which modules depend on each other in a cycle?", "--json", "--llm", "fake").stdout)
+    first = json.loads(cli("Which modules depend on each other in a cycle?", "--save", "--json", "--llm", "fake").stdout)
     store = Board(cli.board_file)
     stubs = [StubFeed(), StubSnapshot(score=0.43), AnswerAgent()]
     # a finding the first answer shows is replaced, and a question is on the board whose command was stopped
@@ -430,7 +452,7 @@ def test_a_question_answers_only_itself_and_leaves_the_other_answers_to_the_anal
                thinkers=stubs).run()  # the next round of the analysis
         current = {n.payload["question"]: n.id for n in store.notes("answer")}
         assert set(current) == {first["question"]["id"], stopped.id, second["question"]["id"]}
-        assert current[first["question"]["id"]] != first["answer"]["id"]  # built again
+        assert current[first["question"]["id"]] != first["answer"]["id"]  # saved: built again
         assert current[second["question"]["id"]] == second["answer"]["id"]  # kept
     finally:
         store.close()

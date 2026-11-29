@@ -170,7 +170,7 @@ def _fake(candidate: Note, spans: list[Note]) -> dict[str, Any]:
 class JudgeFinding(Thinker):
     id = "judge.finding"
     # 1.3.0: no rank in the pack, verdicts that weigh the doubts (docs/adr/0246)
-    # 1.4.0: the prompt names the size measures of a hotspot (docs/adr/0312)
+    # 1.4.0: the prompt names the size measures of a hotspot (docs/adr/0322)
     version = "1.4.0"
     type = "llm"
     level = 3

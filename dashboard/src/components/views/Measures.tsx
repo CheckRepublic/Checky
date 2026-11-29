@@ -35,8 +35,8 @@ const HOTSPOT_MEASURE_LABEL: Record<string, string> = {
   commits_12m: "commits in twelve months",
   churn_12m: "commits in twelve months",
   non_blank_lines: "non-blank lines",
-  highest_function_complexity: "complexity of the most complex function",
-  // the field keeps its name; it counts the functions of the file plus its decision points (docs/adr/0312)
+  highest_complexity: "complexity of the most complex function",
+  // the field keeps its name; it counts the functions of the file plus its decision points (docs/adr/0322)
   complexity: "functions plus decision points",
   complexity_percentile: "percentile of functions plus decision points",
 };
@@ -73,8 +73,8 @@ const dayOf = (value: unknown): string => (typeof value === "string" && value ? 
  */
 const DETECTOR_MEASURES: Record<string, { order: readonly string[]; format?: Record<string, (value: unknown, all: Record<string, unknown>) => string | null>; merged?: Record<string, readonly string[]> }> = {
   // the numbers of the title first: commits, lines, functions and the most complex function
-  hotspot: { order: ["commits_12m", "non_blank_lines", "functions", "highest_function_complexity", "complexity"] },
-  untested_hotspot: { order: ["churn_12m", "non_blank_lines", "functions", "highest_function_complexity", "complexity"] },
+  hotspot: { order: ["commits_12m", "non_blank_lines", "functions", "highest_complexity", "complexity"] },
+  untested_hotspot: { order: ["churn_12m", "non_blank_lines", "functions", "highest_complexity", "complexity"] },
   thin_review: {
     order: ["thin_lines", "thin_pull_requests", "thin_share", "added_lines", "without_approval", "self_merged", "review_comments", "fan_in", "fan_in_rank", "reach_percentile", "window"],
     format: {

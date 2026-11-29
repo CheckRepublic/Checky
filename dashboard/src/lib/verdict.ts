@@ -1,4 +1,5 @@
 import { formatInt } from "./format";
+import { findingsHref } from "./links";
 import { isRecord, num, rec, recList, str } from "./payload";
 import type { Note } from "./types";
 
@@ -122,6 +123,20 @@ export function toLedger(note: Note | null | undefined): Ledger | null {
 export function pickBalance(notes: readonly Note[]): Note | null {
   const live = notes.filter((note) => note.status !== "rejected" && note.status !== "superseded");
   return live.find((note) => rec(rec(note.payload).from).label === "t0") ?? live[0] ?? null;
+}
+
+export interface LedgerLinks {
+  /** The findings list of the row's detector at head: the "›" marks only this link, so the footnote holds for every mark. */
+  findings: string | null;
+  /** The page that measures the median files per change the same way, for that one row. */
+  compare: string | null;
+}
+
+/** The links of one ledger row. A row links its findings only when head has some: a count of 0 opens nothing. */
+export function ledgerLinks(repo: string, row: LedgerRow, kinds: Record<string, number>, detectorsAtHead: ReadonlySet<string>): LedgerLinks {
+  const findings = row.detector && (row.to.count ?? 0) > 0 && detectorsAtHead.has(row.detector) ? findingsHref(repo, { detector: row.detector }) : null;
+  const compare = row.id === "files_per_change" && row.to.value !== null && (kinds["cohort.report"] ?? 0) > 0 ? `/${encodeURIComponent(repo)}/bonus` : null;
+  return { findings, compare };
 }
 
 // ---------------------------------------------------------------------------

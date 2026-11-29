@@ -1,0 +1,1413 @@
+{
+ "about": "Cases of the team.harmony themes that the thinker (tests/thinkers/test_team_harmony.py) and the port for the sample (dashboard/scripts/harmony.test.mjs) must both answer. A signal not named in a case is [not_enough_data, null, null, \"\"]; each entry is [movement, baseline, latest, reason].",
+ "movement": [
+  {
+   "latest": 0.03333333333333333,
+   "baseline": 0,
+   "band": 0.05,
+   "expect": "level"
+  },
+  {
+   "latest": 0.05,
+   "baseline": 0,
+   "band": 0.05,
+   "expect": "level"
+  },
+  {
+   "latest": 0.06,
+   "baseline": 0,
+   "band": 0.05,
+   "expect": "up"
+  },
+  {
+   "latest": 0,
+   "baseline": 0,
+   "band": 0.05,
+   "expect": "level"
+  },
+  {
+   "latest": 3,
+   "baseline": 0,
+   "band": 0.05,
+   "expect": "up"
+  },
+  {
+   "latest": 1.05,
+   "baseline": 1,
+   "band": 0.05,
+   "expect": "level"
+  },
+  {
+   "latest": 1.06,
+   "baseline": 1,
+   "band": 0.05,
+   "expect": "up"
+  },
+  {
+   "latest": 0.95,
+   "baseline": 1,
+   "band": 0.05,
+   "expect": "level"
+  },
+  {
+   "latest": 0.94,
+   "baseline": 1,
+   "band": 0.05,
+   "expect": "down"
+  },
+  {
+   "latest": null,
+   "baseline": 1,
+   "band": 0.05,
+   "expect": "not_enough_data"
+  },
+  {
+   "latest": 1,
+   "baseline": null,
+   "band": 0.05,
+   "expect": "not_enough_data"
+  }
+ ],
+ "cases": [
+  {
+   "name": "spread broadening, depth shallower, flow faster unflagged, tone warmer",
+   "signals": {
+    "reviewers_per_pr": [
+     "up",
+     1.6,
+     1.9,
+     ""
+    ],
+    "share_people_reviewing": [
+     "up",
+     0.615,
+     0.73,
+     ""
+    ],
+    "effective_reviewers": [
+     "level",
+     2.45,
+     2.5,
+     ""
+    ],
+    "share_without_approval": [
+     "up",
+     0.115,
+     0.17,
+     ""
+    ],
+    "comments_per_100_lines": [
+     "down",
+     1.6,
+     1.2,
+     ""
+    ],
+    "threads_per_pr": [
+     "down",
+     2.45,
+     1.9,
+     ""
+    ],
+    "share_self_merged": [
+     "down",
+     0.285,
+     0.26,
+     ""
+    ],
+    "share_thin": [
+     "level",
+     0.195,
+     0.2,
+     ""
+    ],
+    "share_changes_requested": [
+     "up",
+     0.1,
+     0.14,
+     ""
+    ],
+    "median_minutes_to_merge": [
+     "down",
+     1140,
+     640,
+     ""
+    ],
+    "share_warm": [
+     "up",
+     0.24,
+     0.31,
+     ""
+    ],
+    "share_tense": [
+     "level",
+     0.04,
+     0.04,
+     ""
+    ],
+    "share_thanks": [
+     "level",
+     0.14,
+     0.14,
+     ""
+    ]
+   },
+   "expect": {
+    "headline": "Two things going well, one to look at.",
+    "themes": [
+     {
+      "id": "spread",
+      "reading": "Broadening",
+      "flag": "good",
+      "sentence": "Reviewers per pull request rose from 1.60 to 1.90, and the share of active people who review others rose from 62% to 73%, while one other signal held level.",
+      "question": ""
+     },
+     {
+      "id": "depth",
+      "reading": "Getting shallower",
+      "flag": "look",
+      "sentence": "The share merged without an approval rose from 12% to 17%, inline comments per 100 changed lines fell from 1.60 to 1.20, and one more signal also points to shallower review.",
+      "question": "Is review getting lighter than the team would choose, for example through more merges without an approval?"
+     },
+     {
+      "id": "flow",
+      "reading": "Faster",
+      "flag": "none",
+      "sentence": "The median time to merge fell from 19.0 h to 10.7 h, together with shallower reviews.",
+      "question": ""
+     },
+     {
+      "id": "tone",
+      "reading": "Warmer",
+      "flag": "good",
+      "sentence": "The share of comments read as warm rose from 24% to 31%.",
+      "question": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "spread narrowing, depth deeper, flow slower unflagged, tone more tense",
+   "signals": {
+    "reviewers_per_pr": [
+     "down",
+     2,
+     1.5,
+     ""
+    ],
+    "share_people_reviewing": [
+     "down",
+     0.6,
+     0.5,
+     ""
+    ],
+    "effective_reviewers": [
+     "not_enough_data",
+     null,
+     null,
+     ""
+    ],
+    "share_without_approval": [
+     "down",
+     0.2,
+     0.1,
+     ""
+    ],
+    "comments_per_100_lines": [
+     "up",
+     1.2,
+     1.6,
+     ""
+    ],
+    "threads_per_pr": [
+     "level",
+     2,
+     2,
+     ""
+    ],
+    "median_minutes_to_merge": [
+     "up",
+     600,
+     900,
+     ""
+    ],
+    "share_warm": [
+     "up",
+     0.2,
+     0.3,
+     ""
+    ],
+    "share_tense": [
+     "up",
+     0.03,
+     0.05,
+     ""
+    ]
+   },
+   "expect": {
+    "headline": "One thing going well, two to look at.",
+    "themes": [
+     {
+      "id": "spread",
+      "reading": "Narrowing",
+      "flag": "look",
+      "sentence": "Reviewers per pull request fell from 2.00 to 1.50, and the share of active people who review others fell from 60% to 50%, while one other signal has no comparison yet.",
+      "question": "Is review work resting on fewer people than before?"
+     },
+     {
+      "id": "depth",
+      "reading": "Getting deeper",
+      "flag": "good",
+      "sentence": "The share merged without an approval fell from 20% to 10%, and inline comments per 100 changed lines rose from 1.20 to 1.60.",
+      "question": ""
+     },
+     {
+      "id": "flow",
+      "reading": "Slower",
+      "flag": "none",
+      "sentence": "The median time to merge rose from 10.0 h to 15.0 h, with the time going into deeper reviews.",
+      "question": ""
+     },
+     {
+      "id": "tone",
+      "reading": "More tense",
+      "flag": "look",
+      "sentence": "The share of comments read as tense rose from 3% to 5%, while the share of comments read as warm rose from 20% to 30%.",
+      "question": "Has something made review discussions harder lately?"
+     }
+    ]
+   }
+  },
+  {
+   "name": "spread one down rest level is mixed, depth shallower three to two, flow slower look, tone calmer",
+   "signals": {
+    "reviewers_per_pr": [
+     "down",
+     2,
+     1.5,
+     ""
+    ],
+    "share_people_reviewing": [
+     "level",
+     0.6,
+     0.6,
+     ""
+    ],
+    "effective_reviewers": [
+     "level",
+     3,
+     3,
+     ""
+    ],
+    "share_without_approval": [
+     "up",
+     0.1,
+     0.2,
+     ""
+    ],
+    "share_self_merged": [
+     "up",
+     0.2,
+     0.3,
+     ""
+    ],
+    "comments_per_100_lines": [
+     "up",
+     1.2,
+     1.6,
+     ""
+    ],
+    "threads_per_pr": [
+     "down",
+     2,
+     1.5,
+     ""
+    ],
+    "share_thin": [
+     "down",
+     0.3,
+     0.2,
+     ""
+    ],
+    "median_minutes_to_merge": [
+     "up",
+     600,
+     900,
+     ""
+    ],
+    "share_warm": [
+     "level",
+     0.2,
+     0.2,
+     ""
+    ],
+    "share_tense": [
+     "down",
+     0.05,
+     0.03,
+     ""
+    ],
+    "share_thanks": [
+     "level",
+     0.1,
+     0.1,
+     ""
+    ]
+   },
+   "expect": {
+    "headline": "One thing going well, two to look at.",
+    "themes": [
+     {
+      "id": "spread",
+      "reading": "Mixed",
+      "flag": "none",
+      "sentence": "Reviewers per pull request fell from 2.00 to 1.50, while two other signals held level.",
+      "question": ""
+     },
+     {
+      "id": "depth",
+      "reading": "Getting shallower",
+      "flag": "look",
+      "sentence": "The share merged without an approval rose from 10% to 20%, the share merged by their author rose from 20% to 30%, and one more signal also points to shallower review.",
+      "question": "Is review getting lighter than the team would choose, for example through more merges without an approval?"
+     },
+     {
+      "id": "flow",
+      "reading": "Slower",
+      "flag": "look",
+      "sentence": "The median time to merge rose from 10.0 h to 15.0 h.",
+      "question": "What holds pull requests up on their way to merge?"
+     },
+     {
+      "id": "tone",
+      "reading": "Calmer",
+      "flag": "good",
+      "sentence": "The share of comments read as tense fell from 5% to 3%, while two other signals held level.",
+      "question": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "spread up and down, depth quieter without bypass data, flow faster unflagged on mixed depth, tone split",
+   "signals": {
+    "reviewers_per_pr": [
+     "up",
+     2,
+     2.4,
+     ""
+    ],
+    "share_people_reviewing": [
+     "down",
+     0.6,
+     0.5,
+     ""
+    ],
+    "effective_reviewers": [
+     "not_enough_data",
+     null,
+     null,
+     ""
+    ],
+    "comments_per_100_lines": [
+     "down",
+     1.6,
+     1.2,
+     ""
+    ],
+    "threads_per_pr": [
+     "down",
+     2.5,
+     2,
+     ""
+    ],
+    "median_minutes_to_merge": [
+     "down",
+     59.6,
+     30,
+     ""
+    ],
+    "share_warm": [
+     "up",
+     0.2,
+     0.3,
+     ""
+    ],
+    "share_thanks": [
+     "down",
+     0.15,
+     0.1,
+     ""
+    ],
+    "share_tense": [
+     "down",
+     0.008,
+     0.004,
+     ""
+    ]
+   },
+   "expect": {
+    "headline": "Nothing stands out.",
+    "themes": [
+     {
+      "id": "spread",
+      "reading": "Mixed",
+      "flag": "none",
+      "sentence": "Reviewers per pull request rose from 2.00 to 2.40, while the share of active people who review others fell from 60% to 50%, and one other signal has no comparison yet.",
+      "question": ""
+     },
+     {
+      "id": "depth",
+      "reading": "Mixed",
+      "flag": "none",
+      "sentence": "Inline comments per 100 changed lines fell from 1.60 to 1.20, and review threads per pull request fell from 2.50 to 2.00; merges around review have no comparison yet.",
+      "question": ""
+     },
+     {
+      "id": "flow",
+      "reading": "Faster",
+      "flag": "none",
+      "sentence": "The median time to merge fell from 1.0 h to 30 min.",
+      "question": ""
+     },
+     {
+      "id": "tone",
+      "reading": "Mixed",
+      "flag": "none",
+      "sentence": "The share of comments read as warm rose from 20% to 30%, while the share of comments that thank or praise fell from 15% to 10%, and the share of comments read as tense fell from 0.8% to 0.4%.",
+      "question": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "spread steady, depth quieter with bypass level, flow faster good, tone cooler",
+   "signals": {
+    "reviewers_per_pr": [
+     "level",
+     2,
+     2,
+     ""
+    ],
+    "share_people_reviewing": [
+     "level",
+     0.6,
+     0.6,
+     ""
+    ],
+    "effective_reviewers": [
+     "level",
+     3,
+     3,
+     ""
+    ],
+    "comments_per_100_lines": [
+     "down",
+     1.6,
+     1.2,
+     ""
+    ],
+    "threads_per_pr": [
+     "down",
+     2.5,
+     2,
+     ""
+    ],
+    "share_thin": [
+     "level",
+     0.2,
+     0.2,
+     ""
+    ],
+    "share_without_approval": [
+     "level",
+     0.1,
+     0.1,
+     ""
+    ],
+    "share_self_merged": [
+     "level",
+     0.3,
+     0.3,
+     ""
+    ],
+    "median_minutes_to_merge": [
+     "down",
+     2879.9,
+     1500,
+     ""
+    ],
+    "share_warm": [
+     "down",
+     0.3,
+     0.2,
+     ""
+    ],
+    "share_tense": [
+     "level",
+     0.04,
+     0.04,
+     ""
+    ],
+    "share_thanks": [
+     "level",
+     0.1,
+     0.1,
+     ""
+    ]
+   },
+   "expect": {
+    "headline": "Nothing stands out.",
+    "themes": [
+     {
+      "id": "spread",
+      "reading": "Steady",
+      "flag": "none",
+      "sentence": "Each of the three signals the reading uses held level with the quarters before.",
+      "question": ""
+     },
+     {
+      "id": "depth",
+      "reading": "Mixed",
+      "flag": "none",
+      "sentence": "Inline comments per 100 changed lines fell from 1.60 to 1.20, and review threads per pull request fell from 2.50 to 2.00, with no rise in merges around review.",
+      "question": ""
+     },
+     {
+      "id": "flow",
+      "reading": "Faster",
+      "flag": "none",
+      "sentence": "The median time to merge fell from 2.0 d to 25.0 h.",
+      "question": ""
+     },
+     {
+      "id": "tone",
+      "reading": "Cooler",
+      "flag": "none",
+      "sentence": "The share of comments read as warm fell from 30% to 20%.",
+      "question": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "depth mixed both ways, flow faster unflagged on mixed depth",
+   "signals": {
+    "share_without_approval": [
+     "up",
+     0.1,
+     0.2,
+     ""
+    ],
+    "threads_per_pr": [
+     "down",
+     2.5,
+     2,
+     ""
+    ],
+    "comments_per_100_lines": [
+     "up",
+     1.2,
+     1.6,
+     ""
+    ],
+    "share_thin": [
+     "down",
+     0.3,
+     0.2,
+     ""
+    ],
+    "share_self_merged": [
+     "level",
+     0.3,
+     0.3,
+     ""
+    ],
+    "median_minutes_to_merge": [
+     "down",
+     600,
+     300,
+     ""
+    ]
+   },
+   "expect": {
+    "headline": "Nothing stands out.",
+    "themes": [
+     {
+      "id": "spread",
+      "reading": "Not enough data",
+      "flag": "none",
+      "sentence": "None of the three signals the reading uses can be compared with earlier quarters, and it needs two.",
+      "question": ""
+     },
+     {
+      "id": "depth",
+      "reading": "Mixed",
+      "flag": "none",
+      "sentence": "The share merged without an approval rose from 10% to 20%, while the share thinly reviewed fell from 30% to 20%, and one more signal also points to shallower review and one more to deeper review.",
+      "question": ""
+     },
+     {
+      "id": "flow",
+      "reading": "Faster",
+      "flag": "none",
+      "sentence": "The median time to merge fell from 10.0 h to 5.0 h.",
+      "question": ""
+     },
+     {
+      "id": "tone",
+      "reading": "Not measured",
+      "flag": "none",
+      "sentence": "The tone of comments was not measured.",
+      "question": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "everything steady",
+   "signals": {
+    "reviewers_per_pr": [
+     "level",
+     2,
+     2,
+     ""
+    ],
+    "share_people_reviewing": [
+     "level",
+     0.6,
+     0.6,
+     ""
+    ],
+    "effective_reviewers": [
+     "not_enough_data",
+     null,
+     null,
+     ""
+    ],
+    "comments_per_100_lines": [
+     "level",
+     1.6,
+     1.6,
+     ""
+    ],
+    "threads_per_pr": [
+     "level",
+     2,
+     2,
+     ""
+    ],
+    "share_thin": [
+     "level",
+     0.2,
+     0.2,
+     ""
+    ],
+    "share_without_approval": [
+     "not_enough_data",
+     null,
+     null,
+     ""
+    ],
+    "share_self_merged": [
+     "level",
+     0.3,
+     0.3,
+     ""
+    ],
+    "median_minutes_to_merge": [
+     "level",
+     600,
+     610,
+     ""
+    ],
+    "share_warm": [
+     "level",
+     0.3,
+     0.3,
+     ""
+    ],
+    "share_tense": [
+     "level",
+     0.04,
+     0.04,
+     ""
+    ],
+    "share_thanks": [
+     "not_enough_data",
+     null,
+     null,
+     ""
+    ],
+    "share_positive_signs": [
+     "down",
+     0.93,
+     0.85,
+     ""
+    ]
+   },
+   "expect": {
+    "headline": "Steady.",
+    "themes": [
+     {
+      "id": "spread",
+      "reading": "Steady",
+      "flag": "none",
+      "sentence": "Two of the three signals the reading uses held level with the quarters before, and one has no comparison yet.",
+      "question": ""
+     },
+     {
+      "id": "depth",
+      "reading": "Steady",
+      "flag": "none",
+      "sentence": "Four of the five signals the reading uses (comments, threads, thin reviews, merges without an approval and merges by their author) held level with the quarters before, and one has no comparison yet.",
+      "question": ""
+     },
+     {
+      "id": "flow",
+      "reading": "Steady",
+      "flag": "none",
+      "sentence": "The median time to merge held level at 10.2 h.",
+      "question": ""
+     },
+     {
+      "id": "tone",
+      "reading": "Steady",
+      "flag": "none",
+      "sentence": "Two of the three comment signals held level with the quarters before, and one has no comparison yet; the positive share of reactions and emoji fell from 93% to 85%.",
+      "question": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "steady spread, depth deeper, flow faster good, tone warmer with tense falling",
+   "signals": {
+    "reviewers_per_pr": [
+     "level",
+     2,
+     2,
+     ""
+    ],
+    "share_people_reviewing": [
+     "level",
+     0.6,
+     0.6,
+     ""
+    ],
+    "effective_reviewers": [
+     "level",
+     3,
+     3,
+     ""
+    ],
+    "share_thin": [
+     "down",
+     0.3,
+     0.2,
+     ""
+    ],
+    "share_self_merged": [
+     "down",
+     0.3,
+     0.2,
+     ""
+    ],
+    "threads_per_pr": [
+     "up",
+     2,
+     3,
+     ""
+    ],
+    "median_minutes_to_merge": [
+     "down",
+     600,
+     300,
+     ""
+    ],
+    "share_thanks": [
+     "up",
+     0.1,
+     0.2,
+     ""
+    ],
+    "share_tense": [
+     "down",
+     0.05,
+     0.03,
+     ""
+    ]
+   },
+   "expect": {
+    "headline": "Three things are going well.",
+    "themes": [
+     {
+      "id": "spread",
+      "reading": "Steady",
+      "flag": "none",
+      "sentence": "Each of the three signals the reading uses held level with the quarters before.",
+      "question": ""
+     },
+     {
+      "id": "depth",
+      "reading": "Getting deeper",
+      "flag": "good",
+      "sentence": "The share thinly reviewed fell from 30% to 20%, the share merged by their author fell from 30% to 20%, and one more signal also points to deeper review.",
+      "question": ""
+     },
+     {
+      "id": "flow",
+      "reading": "Faster",
+      "flag": "good",
+      "sentence": "The median time to merge fell from 10.0 h to 5.0 h.",
+      "question": ""
+     },
+     {
+      "id": "tone",
+      "reading": "Warmer",
+      "flag": "good",
+      "sentence": "The share of comments that thank or praise rose from 10% to 20%, and the share of comments read as tense fell from 5% to 3%.",
+      "question": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "depth one bypass up, rest level or missing; tone cooler with tense falling",
+   "signals": {
+    "reviewers_per_pr": [
+     "up",
+     2,
+     3,
+     ""
+    ],
+    "effective_reviewers": [
+     "up",
+     2,
+     3,
+     ""
+    ],
+    "share_without_approval": [
+     "up",
+     0.1,
+     0.2,
+     ""
+    ],
+    "comments_per_100_lines": [
+     "level",
+     1,
+     1,
+     ""
+    ],
+    "threads_per_pr": [
+     "not_enough_data",
+     null,
+     null,
+     ""
+    ],
+    "median_minutes_to_merge": [
+     "level",
+     30,
+     31,
+     ""
+    ],
+    "share_warm": [
+     "down",
+     0.3,
+     0.2,
+     ""
+    ],
+    "share_tense": [
+     "down",
+     0.05,
+     0.03,
+     ""
+    ],
+    "share_thanks": [
+     "down",
+     0.15,
+     0.1,
+     ""
+    ]
+   },
+   "expect": {
+    "headline": "One thing is going well.",
+    "themes": [
+     {
+      "id": "spread",
+      "reading": "Broadening",
+      "flag": "good",
+      "sentence": "Reviewers per pull request rose from 2 to 3, and the effective number of reviewers rose from 2 to 3, while one other signal has no comparison yet.",
+      "question": ""
+     },
+     {
+      "id": "depth",
+      "reading": "Mixed",
+      "flag": "none",
+      "sentence": "The share merged without an approval rose from 10% to 20%, while one other signal held level and three have no comparison yet.",
+      "question": ""
+     },
+     {
+      "id": "flow",
+      "reading": "Steady",
+      "flag": "none",
+      "sentence": "The median time to merge held level at 31 min.",
+      "question": ""
+     },
+     {
+      "id": "tone",
+      "reading": "Cooler",
+      "flag": "none",
+      "sentence": "The share of comments read as warm fell from 30% to 20%, the share of comments that thank or praise fell from 15% to 10%, and the share of comments read as tense fell from 5% to 3%.",
+      "question": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "three shallow signs and one deep, steady flow, tone first reading",
+   "signals": {
+    "share_without_approval": [
+     "up",
+     0.1,
+     0.2,
+     ""
+    ],
+    "share_thin": [
+     "up",
+     0.1,
+     0.2,
+     ""
+    ],
+    "comments_per_100_lines": [
+     "down",
+     1.6,
+     1.2,
+     ""
+    ],
+    "threads_per_pr": [
+     "down",
+     2.5,
+     2,
+     ""
+    ],
+    "share_self_merged": [
+     "down",
+     0.3,
+     0.2,
+     ""
+    ],
+    "median_minutes_to_merge": [
+     "level",
+     3000,
+     3000,
+     ""
+    ],
+    "share_warm": [
+     "not_enough_data",
+     null,
+     0.31,
+     "No full quarter before 2025-Q4 states this value, so there is no baseline."
+    ],
+    "share_tense": [
+     "not_enough_data",
+     null,
+     0.004,
+     "No full quarter before 2025-Q4 states this value, so there is no baseline."
+    ]
+   },
+   "expect": {
+    "headline": "Steady, with one thing to look at.",
+    "themes": [
+     {
+      "id": "spread",
+      "reading": "Not enough data",
+      "flag": "none",
+      "sentence": "None of the three signals the reading uses can be compared with earlier quarters, and it needs two.",
+      "question": ""
+     },
+     {
+      "id": "depth",
+      "reading": "Getting shallower",
+      "flag": "look",
+      "sentence": "The share thinly reviewed rose from 10% to 20%, the share merged without an approval rose from 10% to 20%, and two more signals also point to shallower review.",
+      "question": "Is review getting lighter than the team would choose, for example through more merges without an approval?"
+     },
+     {
+      "id": "flow",
+      "reading": "Steady",
+      "flag": "none",
+      "sentence": "The median time to merge held level at 2.1 d.",
+      "question": ""
+     },
+     {
+      "id": "tone",
+      "reading": "First reading",
+      "flag": "none",
+      "sentence": "31% of judged comments read as warm and 0.4% as tense, and there is no earlier quarter to compare with.",
+      "question": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "no tone model, reactions moved; too few for spread and depth",
+   "signals": {
+    "reviewers_per_pr": [
+     "up",
+     2,
+     3,
+     ""
+    ],
+    "comments_per_100_lines": [
+     "down",
+     1.6,
+     1.2,
+     ""
+    ],
+    "median_minutes_to_merge": [
+     "not_enough_data",
+     null,
+     null,
+     "Only 3 pull requests of people were merged in 2025-Q4, fewer than 20."
+    ],
+    "share_warm": [
+     "not_enough_data",
+     null,
+     null,
+     "The tone of comments was not measured: no decision model answer is on the board."
+    ],
+    "share_tense": [
+     "not_enough_data",
+     null,
+     null,
+     "The tone of comments was not measured: no decision model answer is on the board."
+    ],
+    "share_thanks": [
+     "not_enough_data",
+     null,
+     null,
+     "The tone of comments was not measured: no decision model answer is on the board."
+    ],
+    "share_positive_signs": [
+     "up",
+     0.9,
+     0.95,
+     ""
+    ]
+   },
+   "expect": {
+    "headline": "Not enough data yet.",
+    "themes": [
+     {
+      "id": "spread",
+      "reading": "Not enough data",
+      "flag": "none",
+      "sentence": "Only one of the three signals the reading uses can be compared with earlier quarters, and it needs two.",
+      "question": ""
+     },
+     {
+      "id": "depth",
+      "reading": "Not enough data",
+      "flag": "none",
+      "sentence": "Only one of the five signals the reading uses (comments, threads, thin reviews, merges without an approval and merges by their author) can be compared with earlier quarters, and it needs two.",
+      "question": ""
+     },
+     {
+      "id": "flow",
+      "reading": "Not enough data",
+      "flag": "none",
+      "sentence": "Only 3 pull requests of people were merged in 2025-Q4, fewer than 20.",
+      "question": ""
+     },
+     {
+      "id": "tone",
+      "reading": "Not measured",
+      "flag": "none",
+      "sentence": "The tone of comments was not measured: no decision model answer is on the board; the positive share of reactions and emoji rose from 90% to 95%.",
+      "question": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "nothing to read",
+   "signals": {
+    "share_warm": [
+     "not_enough_data",
+     null,
+     null,
+     "Only 12 judged comments in 2025-Q4, fewer than 30."
+    ],
+    "share_tense": [
+     "not_enough_data",
+     null,
+     null,
+     "Only 12 judged comments in 2025-Q4, fewer than 30."
+    ]
+   },
+   "expect": {
+    "headline": "Not enough data yet.",
+    "themes": [
+     {
+      "id": "spread",
+      "reading": "Not enough data",
+      "flag": "none",
+      "sentence": "None of the three signals the reading uses can be compared with earlier quarters, and it needs two.",
+      "question": ""
+     },
+     {
+      "id": "depth",
+      "reading": "Not enough data",
+      "flag": "none",
+      "sentence": "None of the five signals the reading uses (comments, threads, thin reviews, merges without an approval and merges by their author) can be compared with earlier quarters, and it needs two.",
+      "question": ""
+     },
+     {
+      "id": "flow",
+      "reading": "Not enough data",
+      "flag": "none",
+      "sentence": "The median time to merge cannot be compared with earlier quarters.",
+      "question": ""
+     },
+     {
+      "id": "tone",
+      "reading": "Not measured",
+      "flag": "none",
+      "sentence": "The tone of comments was not measured: only 12 judged comments in 2025-Q4, fewer than 30.",
+      "question": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "two looks only",
+   "signals": {
+    "reviewers_per_pr": [
+     "down",
+     2,
+     1.5,
+     ""
+    ],
+    "share_people_reviewing": [
+     "down",
+     0.6,
+     0.5,
+     ""
+    ],
+    "median_minutes_to_merge": [
+     "up",
+     600,
+     900,
+     ""
+    ],
+    "share_tense": [
+     "level",
+     0.04,
+     0.04,
+     ""
+    ]
+   },
+   "expect": {
+    "headline": "Two things to look at.",
+    "themes": [
+     {
+      "id": "spread",
+      "reading": "Narrowing",
+      "flag": "look",
+      "sentence": "Reviewers per pull request fell from 2.00 to 1.50, and the share of active people who review others fell from 60% to 50%, while one other signal has no comparison yet.",
+      "question": "Is review work resting on fewer people than before?"
+     },
+     {
+      "id": "depth",
+      "reading": "Not enough data",
+      "flag": "none",
+      "sentence": "None of the five signals the reading uses (comments, threads, thin reviews, merges without an approval and merges by their author) can be compared with earlier quarters, and it needs two.",
+      "question": ""
+     },
+     {
+      "id": "flow",
+      "reading": "Slower",
+      "flag": "look",
+      "sentence": "The median time to merge rose from 10.0 h to 15.0 h.",
+      "question": "What holds pull requests up on their way to merge?"
+     },
+     {
+      "id": "tone",
+      "reading": "Steady",
+      "flag": "none",
+      "sentence": "One of the three comment signals held level with the quarters before, and two have no comparison yet.",
+      "question": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "one look only: tense up from a zero baseline beyond the band",
+   "signals": {
+    "share_tense": [
+     "up",
+     0,
+     0.08,
+     ""
+    ],
+    "share_warm": [
+     "level",
+     0.2,
+     0.2,
+     ""
+    ]
+   },
+   "expect": {
+    "headline": "Steady, with one thing to look at.",
+    "themes": [
+     {
+      "id": "spread",
+      "reading": "Not enough data",
+      "flag": "none",
+      "sentence": "None of the three signals the reading uses can be compared with earlier quarters, and it needs two.",
+      "question": ""
+     },
+     {
+      "id": "depth",
+      "reading": "Not enough data",
+      "flag": "none",
+      "sentence": "None of the five signals the reading uses (comments, threads, thin reviews, merges without an approval and merges by their author) can be compared with earlier quarters, and it needs two.",
+      "question": ""
+     },
+     {
+      "id": "flow",
+      "reading": "Not enough data",
+      "flag": "none",
+      "sentence": "The median time to merge cannot be compared with earlier quarters.",
+      "question": ""
+     },
+     {
+      "id": "tone",
+      "reading": "More tense",
+      "flag": "look",
+      "sentence": "The share of comments read as tense rose from 0% to 8%.",
+      "question": "Has something made review discussions harder lately?"
+     }
+    ]
+   }
+  },
+  {
+   "name": "two goods only, numbers at one precision",
+   "signals": {
+    "reviewers_per_pr": [
+     "up",
+     2,
+     2.4,
+     ""
+    ],
+    "share_people_reviewing": [
+     "up",
+     0.6,
+     0.7,
+     ""
+    ],
+    "effective_reviewers": [
+     "up",
+     12,
+     14.25,
+     ""
+    ],
+    "share_warm": [
+     "up",
+     0.2,
+     0.3,
+     ""
+    ]
+   },
+   "expect": {
+    "headline": "Two things are going well.",
+    "themes": [
+     {
+      "id": "spread",
+      "reading": "Broadening",
+      "flag": "good",
+      "sentence": "Reviewers per pull request rose from 2.00 to 2.40, the share of active people who review others rose from 60% to 70%, and the effective number of reviewers rose from 12.0 to 14.3.",
+      "question": ""
+     },
+     {
+      "id": "depth",
+      "reading": "Not enough data",
+      "flag": "none",
+      "sentence": "None of the five signals the reading uses (comments, threads, thin reviews, merges without an approval and merges by their author) can be compared with earlier quarters, and it needs two.",
+      "question": ""
+     },
+     {
+      "id": "flow",
+      "reading": "Not enough data",
+      "flag": "none",
+      "sentence": "The median time to merge cannot be compared with earlier quarters.",
+      "question": ""
+     },
+     {
+      "id": "tone",
+      "reading": "Warmer",
+      "flag": "good",
+      "sentence": "The share of comments read as warm rose from 20% to 30%.",
+      "question": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "one good only",
+   "signals": {
+    "share_tense": [
+     "down",
+     0.05,
+     0.03,
+     ""
+    ],
+    "share_warm": [
+     "level",
+     0.2,
+     0.2,
+     ""
+    ],
+    "share_thanks": [
+     "level",
+     0.1,
+     0.1,
+     ""
+    ]
+   },
+   "expect": {
+    "headline": "One thing is going well.",
+    "themes": [
+     {
+      "id": "spread",
+      "reading": "Not enough data",
+      "flag": "none",
+      "sentence": "None of the three signals the reading uses can be compared with earlier quarters, and it needs two.",
+      "question": ""
+     },
+     {
+      "id": "depth",
+      "reading": "Not enough data",
+      "flag": "none",
+      "sentence": "None of the five signals the reading uses (comments, threads, thin reviews, merges without an approval and merges by their author) can be compared with earlier quarters, and it needs two.",
+      "question": ""
+     },
+     {
+      "id": "flow",
+      "reading": "Not enough data",
+      "flag": "none",
+      "sentence": "The median time to merge cannot be compared with earlier quarters.",
+      "question": ""
+     },
+     {
+      "id": "tone",
+      "reading": "Calmer",
+      "flag": "good",
+      "sentence": "The share of comments read as tense fell from 5% to 3%, while two other signals held level.",
+      "question": ""
+     }
+    ]
+   }
+  }
+ ]
+}

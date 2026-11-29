@@ -43,7 +43,7 @@ def test_hotspot_with_its_most_complex_functions(shop_board, shop):
     assert sum(1 for line in file_lines if line.strip()) == 506 < len(file_lines)
     assert (len(functions), max(f["complexity"] for f in functions)) == (18, 15)
     assert p["measures"] == {"commits_12m": 5, "non_blank_lines": 506, "functions": 18,
-                             "highest_function_complexity": 15, "complexity": complexity,
+                             "highest_complexity": 15, "complexity": complexity,
                              "churn_percentile": 0.8889, "complexity_percentile": 1.0, "hotspot": 0.8889}
     assert p["title"] == ("Hotspot OrderService.java: 5 commits in twelve months, 506 non-blank lines, "
                           "18 functions, the most complex has complexity 15")
@@ -66,7 +66,7 @@ def test_the_size_of_a_file_in_the_words_of_a_hotspot():
         return {"name": "f", "start": 1, "end": 2, "complexity": complexity}
 
     many = size_measures({"loc": 804, "complexity": 128, "functions": [function(3), function(8), function(1)]})
-    assert many == {"non_blank_lines": 804, "functions": 3, "highest_function_complexity": 8}
+    assert many == {"non_blank_lines": 804, "functions": 3, "highest_complexity": 8}
     assert size_text(many) == "804 non-blank lines, 3 functions, the most complex has complexity 8"
     assert size_text(size_measures({"loc": 1, "functions": [function(20)]})) == (
         "1 non-blank line, 1 function with complexity 20")
@@ -233,3 +233,13 @@ def test_an_island_follows_a_rename_and_needs_a_year_of_history(shop, tmp_path):
     assert owners[STOCK_REPORT]["top_share"] == 1.0 and owners[STOCK_REPORT]["first_change"] == "2026-07-06T10:00:00Z"
     assert f"knowledge_island:{STOCK_REPORT}" not in islands
     board.close()
+
+
+def test_no_size_measure_is_read_as_a_count_of_something_else():
+    """The check of an answer types a number by the last counted noun in the key of its field. A key such as
+    "highest_function_complexity" made the complexity of one function pass as a number of functions."""
+    from checky import views
+
+    counted = {key: [t for t in views._tokens(key) if t in views._NOUNS]
+               for key in ("non_blank_lines", "functions", "highest_complexity")}
+    assert counted == {"non_blank_lines": ["line"], "functions": ["function"], "highest_complexity": []}

@@ -32,6 +32,12 @@ docker compose --env-file image.env up -d --remove-orphans --wait --wait-timeout
 # Ready means: the login page answers through nginx, as a visitor reaches it.
 for _ in $(seq 1 30); do
   if curl -fsS -o /dev/null http://127.0.0.1:8090/login; then
+    # The login gate must be on: a request without a session cookie is refused (docs/adr/0296).
+    gate="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8090/)"
+    if [[ "$gate" != "401" ]]; then
+      echo "the dashboard answers $gate without a login after the deploy of $image: check CHECKY_AUTH in app.env" >&2
+      exit 1
+    fi
     echo "deployed $image"
     exit 0
   fi

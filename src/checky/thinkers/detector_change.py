@@ -7,7 +7,7 @@
   plus decision points (``measures.complexity``), and the two percentiles. The locations are its three
   most complex functions. A file the parser could only read with syntax errors is marked
   (``measures.syntax_errors``), because its functions and decision points are then an estimate.
-  See docs/adr/0312. The commits include those at the earlier paths of a renamed file (history.churn,
+  See docs/adr/0322. The commits include those at the earlier paths of a renamed file (history.churn,
   docs/adr/0274). When there are such commits in the twelve months, the summary says how many, because
   ``git log`` of the current path does not show them.
 - hidden_coupling: two production files that changed together in at least the share
@@ -52,7 +52,7 @@ def _pair_names(a: str, b: str) -> tuple[str, str]:
 
 class DetectorChange(Thinker):
     id = "detector.change"
-    version = "1.6.0"  # 1.6: a hotspot names lines, functions and the most complex function (docs/adr/0312). 1.5: commits at an earlier path are named, and an island follows a rename
+    version = "1.6.0"  # 1.6: a hotspot names lines, functions and the most complex function (docs/adr/0322). 1.5: commits at an earlier path are named, and an island follows a rename
     type = "deterministic"
     level = 2
     stage = 2

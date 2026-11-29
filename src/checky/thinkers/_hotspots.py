@@ -5,7 +5,7 @@ The second factor of a hotspot is ``file.complexity``: the functions of the file
 That number follows the lines of the file (correlation 0.90 to 0.95 on three repositories), so a hotspot
 text names it for what it is and shows what a developer can check in the file: its non-blank lines, its
 functions and the complexity of its most complex function, which is 1 plus the decision points of that
-function (docs/adr/0312).
+function (docs/adr/0322).
 """
 
 from math import floor
@@ -31,7 +31,7 @@ def top_hotspot_paths(rows: dict[str, float], percentile: float) -> set[str]:
 def size_measures(info: dict[str, Any]) -> dict[str, int]:
     """The size of a file as measures of a hotspot, from its entry in code.symbols.
 
-    ``non_blank_lines`` counts every line that is not blank, comments too. ``highest_function_complexity`` is
+    ``non_blank_lines`` counts every line that is not blank, comments too. ``highest_complexity`` is
     left out for a file without functions. Empty when the symbol table has no entry for the file.
     """
     if "loc" not in info:
@@ -39,13 +39,13 @@ def size_measures(info: dict[str, Any]) -> dict[str, int]:
     functions = info.get("functions", [])
     measures = {"non_blank_lines": info["loc"], "functions": len(functions)}
     if functions:
-        measures["highest_function_complexity"] = max(f["complexity"] for f in functions)
+        measures["highest_complexity"] = max(f["complexity"] for f in functions)
     return measures
 
 
 def size_text(size: dict[str, int]) -> str:
     """ "804 non-blank lines, 108 functions, the most complex has complexity 8", from ``size_measures``."""
-    functions, highest = size["functions"], size.get("highest_function_complexity")
+    functions, highest = size["functions"], size.get("highest_complexity")
     text = f"{count(size['non_blank_lines'], 'non-blank line')}, {count(functions, 'function')}"
     if functions == 1:
         return f"{text} with complexity {highest}"

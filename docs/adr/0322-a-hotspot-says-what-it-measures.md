@@ -1,4 +1,4 @@
-# 0312. A hotspot says what it measures: lines, functions and the most complex function
+# 0322. A hotspot says what it measures: lines, functions and the most complex function
 
 ## Status
 
@@ -42,7 +42,7 @@ of a file "concentrated" in a function with complexity 3.
   percentile 99.5 and functions plus decision points (151) at percentile 99.0 among production files", and for a
   file with syntax errors that its functions and decision points are an estimate.
 - **Three more measures** on a hotspot and on a hotspot without a direct test reference, next to the ones that
-  exist: `non_blank_lines`, `functions` and `highest_function_complexity` (left out for a file without a
+  exist: `non_blank_lines`, `functions` and `highest_complexity` (left out for a file without a
   function). They come from the entry of the file in `code.symbols`. The parser is unchanged.
 - **Non-blank lines, said so.** `non_blank_lines` is `file.loc`: every line that is not blank, comments
   included. A developer gets the same number with `git show <commit>:<path> | grep -c '[^[:space:]]'`.

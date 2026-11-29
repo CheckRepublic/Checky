@@ -27,7 +27,7 @@ from typing import Any
 import typer
 
 from checky.board.gate import WriteGate
-from checky.board.lock import board_lock_if_free
+from checky.board.lock import board_in_use, board_lock_if_free
 from checky.board.model import Frame, Note, content_hash, subject
 from checky.board.store import Board, BoardOutdated
 from checky.config import RepoConfig, board_path, load_repo
@@ -219,18 +219,26 @@ def register(app: typer.Typer) -> None:
             except ValueError as err:
                 raise typer.BadParameter("--as-of must be a valid date, YYYY-MM-DD or YYYY-MM-DDTHH:MM:SSZ") from err
         path = board or board_path(cfg.name)
-        _require_analysis(cfg, path)  # before anything is written: a missing board must not get even a lock file
-        with closing(Board(path)) as store:
-            out, frames = ask(cfg, store, " ".join(text.split()), persona=persona or "", scope=scope, as_of=as_of,
-                              saved=save, llm=llm, owner=owner, context=context)
-            # The answer first, then the export: the dashboard shows the answer from this line while the
-            # export is written (docs/adr/0299). echo flushes the line.
-            if as_json:
-                typer.echo(json.dumps(out, ensure_ascii=False))
-            else:
-                _print_text(store, out, frames)
-            if export and frames:
-                _export_unless_busy(cfg, store, frames, path)
+        if not path.exists():  # before anything is written: a missing board must not get even a lock file
+            _require_analysis(cfg, path)
+        # Shared until the board is closed: a rebuild or a restore waits before it moves the files (docs/adr/0290).
+        with board_in_use(path) as usable:
+            if not usable:
+                typer.echo(f"No completed analysis for {cfg.name} at {path} right now: its board is being set aside "
+                           "or put back.", err=True)
+                raise typer.Exit(NO_ANALYSIS)
+            _require_analysis(cfg, path)
+            with closing(Board(path)) as store:
+                out, frames = ask(cfg, store, " ".join(text.split()), persona=persona or "", scope=scope,
+                                  as_of=as_of, saved=save, llm=llm, owner=owner, context=context)
+                # The answer first, then the export: the dashboard shows the answer from this line while the
+                # export is written (docs/adr/0299). echo flushes the line.
+                if as_json:
+                    typer.echo(json.dumps(out, ensure_ascii=False))
+                else:
+                    _print_text(store, out, frames)
+                if export and frames:
+                    _export_unless_busy(cfg, store, frames, path)
 
 
 def _export_unless_busy(cfg: RepoConfig, store: Board, frames: list[Frame], path: Path) -> None:

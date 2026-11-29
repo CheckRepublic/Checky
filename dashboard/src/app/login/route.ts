@@ -1,4 +1,4 @@
-import { authEnabled, issueToken, roleForPassword, sessionCookie, verifyToken, SESSION_COOKIE } from "@/lib/auth";
+import { authEnabled, checkPassword, issueToken, sessionCookie, verifyToken, SESSION_COOKIE } from "@/lib/auth";
 import { loginHtml, type LoginState } from "@/lib/loginPage";
 import { clientIp, hit, over } from "@/lib/rateLimit";
 
@@ -46,7 +46,8 @@ export async function POST(request: Request) {
   } catch {
     return page("The form could not be read.", 400, "bad");
   }
-  const role = roleForPassword(password);
+  const role = await checkPassword(password);
+  if (role === "busy") return page("Too many logins at the same moment. Try again in a few seconds.", 429, "limit");
   if (!role) {
     hit(`loginfail:${ip}`, FAILS_PER_IP, WINDOW_MS);
     hit("loginfail:all", FAILS_ALL, WINDOW_MS);

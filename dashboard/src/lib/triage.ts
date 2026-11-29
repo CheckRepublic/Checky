@@ -119,9 +119,9 @@ export interface OpenIssues {
 }
 
 const GITHUB_NAME = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
-const TTL_MS = 60_000;
+const TTL_MS = 5 * 60_000;
 const MAX_PAGES = 5;
-const cache = new Map<string, { at: number; value: Promise<OpenIssues> }>();
+const cache = new Map<string, { at: number; value: Promise<OpenIssues>; refreshing: boolean }>();
 
 // shortcut: reads the newest 500 open issues only; switch to the search API if a repository has more.
 async function loadOpenIssues(github: string): Promise<OpenIssues> {
@@ -152,12 +152,25 @@ async function loadOpenIssues(github: string): Promise<OpenIssues> {
   }
 }
 
-/** Open issues with a Checky marker, cached for a minute per repository. */
+/**
+ * Open issues with a Checky marker per repository. The first call waits for GitHub. Later calls answer at once
+ * with the last value; when it is older than TTL_MS, one load in the background replaces it. A failed load keeps
+ * the last value and is tried again after another TTL_MS.
+ */
 export function getOpenIssues(github: string | undefined): Promise<OpenIssues> {
   if (!github || !GITHUB_NAME.test(github)) return Promise.resolve({ byKey: new Map(), error: null });
   const hit = cache.get(github);
-  if (hit && Date.now() - hit.at < TTL_MS) return hit.value;
-  const value = loadOpenIssues(github);
-  cache.set(github, { at: Date.now(), value });
-  return value;
+  if (!hit) {
+    const value = loadOpenIssues(github);
+    cache.set(github, { at: Date.now(), value, refreshing: false });
+    return value;
+  }
+  if (Date.now() - hit.at >= TTL_MS && !hit.refreshing) {
+    hit.refreshing = true;
+    void loadOpenIssues(github).then((value) => {
+      if (value.error === null) cache.set(github, { at: Date.now(), value: Promise.resolve(value), refreshing: false });
+      else Object.assign(hit, { at: Date.now(), refreshing: false });
+    });
+  }
+  return hit.value;
 }

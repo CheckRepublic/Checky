@@ -15,7 +15,7 @@ calls: both are zero in every finding. A file without endpoints, and every file 
 API surface, names the import only.
 The measures repeat the numbers of the hotspot: the commits of twelve months, the size of the file as
 ``_hotspots.size_measures`` states it, and ``complexity``, which counts functions plus decision points
-(docs/adr/0312).
+(docs/adr/0322).
 """
 
 from pathlib import PurePosixPath
@@ -61,7 +61,7 @@ def _locations(ctx, path, functions):
 
 class DetectorUntested(Thinker):
     id = "detector.untested"
-    version = "1.4.0"  # 1.4.0: the measures carry lines, functions and the most complex function (docs/adr/0312)
+    version = "1.4.0"  # 1.4.0: the measures carry lines, functions and the most complex function (docs/adr/0322)
     level = 2
     stage = 4
     consumes = needs("code.test_map", "metric.value")
