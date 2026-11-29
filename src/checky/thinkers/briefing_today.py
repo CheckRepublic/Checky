@@ -3,14 +3,16 @@
 One note per role (cto, engineer) and comparison, so one call per role and comparison. The thinker works on
 a pair whose newer snapshot is named in the limit ``model_snapshots`` and that holds a ``news.facts`` note.
 
-What one call gets: the role with its questions, the window, the key figures, the candidates of this role,
-the standing facts and the coverage. For each entry of a candidate that names a note, the thinker fetches the
+What one call gets: the role with its profile (its questions, what it reads for, the level it thinks at, what
+it wants and what it skips, from ``config/personas.yaml``), the window, the key figures, the candidates of this
+role, the standing facts and the coverage. The profile is what makes two briefings of the same facts differ
+(docs/adr/0333). For each entry of a candidate that names a note, the thinker fetches the
 note and adds a cut text, so the model reads what an issue, a pull request, a change, a finding or a decision
 is about. The evidence pack is the facts note plus these notes.
 
-The model chooses and orders up to three tiles and writes the headline, the detail, the titles, the rows and
-the reasons. The program checks the answer before a note is built. When a check fails the model is asked once
-more with the reason. When the second answer fails too, no note is written for that role:
+The model chooses and orders up to three tiles and writes the headline, the detail, the titles, the
+statements, the rows and the reasons. The program checks the answer before a note is built. When a check fails
+the model is asked once more with the reason. When the second answer fails too, no note is written for that role:
 
 1. Every pull request, issue, commit, file and back-ticked name in a text is in the pack (the checks of the
    write gate), and every note a row cites is a note of the pack.
@@ -62,6 +64,8 @@ ENTRY_TEXT_MAX_CHARS = 1200  # the text of one issue, pull request, change, find
 NOT_SENT = ("landed", "files", "lines")  # fields of the facts note that are data for charts: not in a request
 # The reason on a tile the program builds itself, per candidate type that can have tier 1
 MEASURED_WHY = {"rule-break": "A written rule is broken.", "structure": "The structure of the modules got worse."}
+# The reason on the tile about the team when no theme asks a question: all of them are going well
+TEAM_WHY = "This is how the team works together, and it is worth saying so."
 
 SYSTEM = """You are Checky. You are the one on the team who read all of it: every merged change, every new issue,
 and the structure of the code at both ends of a comparison. Now you tell one reader what matters today.
@@ -71,32 +75,48 @@ straight about what you did not look at. You are never preachy. You are never fu
 
 Your reader is: {title}. This reader has these questions without asking them:
 {questions}
+{profile}
+You write for this reader alone. Another reader gets another briefing from the same facts. So say what this reader
+needs, at the level this reader thinks at, and leave the rest to the other.
 
 The request is a JSON object. It is all you know:
 - "window": the two snapshots that were compared, and the time span of the issues, pull requests and merged changes.
   "from_day" and "to_day" are the days of the two snapshots. "from_label", "to_label" and "compare" are internal
   names: never write them.
 - "figures": the fixed key figures, each with its usual value.
-- "candidates": the things that happened, measured by a program. Each has a "type", a "tier" (1: a written target
-  is broken, 2: one change needs a look, 3: an unusual rate, 4: a standing item), "unusual", "direction", a measured
+- "candidates": the things that happened, measured by a program. Each has a "type", a "tier" (1: a written rule
+  is broken or the structure of the modules got worse, 2: one change needs a look, 3: an unusual rate, 4: a
+  standing item), "unusual", "direction", a measured
   "title", measured "facts" and "entries". An entry with a "note" has a "text": the cut text of the issue, pull
   request, change, finding or decision behind it. Read these texts. They say what the items are about.
 - "known": standing facts that are not news. "coverage": what was compared, and what I do not look at.
+- A candidate of the type "team" says how the team reviews and talks in pull requests. It compares calendar
+  quarters, not the two days of the window, and its sentences are fixed. A program writes its tile from them:
+  you only choose whether it gets a tile and where, alone in its tile. When you speak of it in the headline or
+  the detail, speak of the practice of the team and never of a person, and copy its figures.
 
 Your answer:
-- "headline": one sentence, at most 140 characters: the one thing this reader should know first.
+- "headline": one sentence, at most 140 characters: the one thing this reader should know first, opened the way
+  this reader wants it.
 - "detail": at most 320 characters. Say what was compared, by the two days of the window, for example "I compared
   Thursday 26 Nov 2026 with Friday 27 Nov 2026." Then say what stands behind the headline.
 - "tiles": 0 to 3 tiles, the most important first. Each tile has:
   "candidates": the candidate types the tile covers, the leading one first. A type is in one tile at most.
   "title": a short heading.
+  "statement": one sentence that states the whole topic for this reader, at the level this reader thinks at. When
+  the leading candidate has a measured count, the sentence holds that count.
   "rows": 1 to 4 rows. "text" is one short sentence about one item or one measured fact. "note" is the id of the
   entry note the row is about, or null. "tag" is "watch" (needs a look), "better" (it got better) or "same".
   "why": one plain sentence that says why this matters to this reader now, for example "A written rule is broken."
+  Say that a rule is broken only for a candidate of the type "rule-break".
 - "usual": the candidate types you leave out of the tiles.
 
 How to choose:
-- Choose what matters to this reader now, by the questions above, and order it.
+- Choose what matters to this reader now, by the questions and the wants above, and order it.
+- What this reader leaves out stays out of the headline, the statements and the reasons. A row may name one item
+  of it as the example.
+- Call something better or worse only when the "direction" of a candidate or the "state" of a figure says so.
+  Without one, say what was measured.
 - A new break of a written rule leads: every candidate of tier 1 with the direction "worse" is in a tile, and the
   first of them is in the first tile.
 - A candidate with "unusual": false belongs in "usual", unless the questions of the reader make it matter.
@@ -147,6 +167,18 @@ _WRITTEN = re.compile(
     r"\b(?:(\d{1,2})(?:st|nd|rd|th)?\s+)?"
     r"(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?"
     r"|Nov(?:ember)?|Dec(?:ember)?)\b(?:\s+(\d{4})\b)?")
+
+
+def profile_text(persona: dict[str, Any]) -> str:
+    """The profile of a role as the prompt states it: what the reader reads for, the level, how the headline opens,
+    what the reader wants and what the reader leaves out. "" for a persona note written before the profile."""
+    lines = [f"{label} {persona[field]}" for field, label in (
+        ("reads_for", "This reader reads to decide:"), ("level", "This reader thinks at this level:"),
+        ("opens_with", "This reader wants the headline to open with:")) if persona.get(field)]
+    for field, label in (("wants", "This reader wants:"), ("skips", "This reader leaves out:")):
+        if persona.get(field):
+            lines += [label, *(f"- {item}" for item in persona[field])]
+    return "\n".join(lines)
 
 
 def role_candidates(facts: Note, role: str) -> list[dict[str, Any]]:
@@ -216,9 +248,10 @@ def answer_schema(types: list[str], pack: list[Note]) -> dict[str, Any]:
                        "tag": {"type": "string", "enum": list(TAGS)}},
     }
     tile = {
-        "type": "object", "additionalProperties": False, "required": ["candidates", "title", "rows", "why"],
+        "type": "object", "additionalProperties": False,
+        "required": ["candidates", "title", "statement", "rows", "why"],
         "properties": {"candidates": {"type": "array", "minItems": 1, "items": one_type},
-                       "title": {"type": "string"},
+                       "title": {"type": "string"}, "statement": {"type": "string"},
                        "rows": {"type": "array", "minItems": 1, "maxItems": MAX_ROWS, "items": row},
                        "why": {"type": "string"}},
     }
@@ -232,10 +265,11 @@ def answer_schema(types: list[str], pack: list[Note]) -> dict[str, Any]:
 
 
 def answer_texts(answer: dict[str, Any]) -> list[str]:
-    """Every text of an answer a reader sees: headline, detail, and of each tile its title, rows and reason."""
+    """Every text of an answer a reader sees: headline, detail, and of each tile its title, statement, rows and
+    reason."""
     texts = [answer["headline"], answer["detail"]]
     for tile in answer["tiles"]:
-        texts += [tile["title"], *(row["text"] for row in tile["rows"]), tile["why"]]
+        texts += [tile["title"], tile["statement"], *(row["text"] for row in tile["rows"]), tile["why"]]
     return texts
 
 
@@ -384,9 +418,29 @@ def answer_problem(pack: list[Note], schema: dict[str, Any], labels: list[str], 
 def measured_tile(candidate: dict[str, Any]) -> dict[str, Any]:
     """A tile the program builds from a candidate alone: its title, and its facts as rows."""
     rows = [str(f) for f in candidate.get("facts") or []][:MAX_ROWS] or [str(candidate["title"])]
-    return {"candidates": [candidate["type"]], "title": candidate["title"],
+    return {"candidates": [candidate["type"]], "title": candidate["title"], "statement": "",
             "rows": [{"text": text, "note": None, "tag": "watch"} for text in rows],
             "why": MEASURED_WHY.get(candidate["type"], "A written target is broken."), "measured": True}
+
+
+def team_tile(candidate: dict[str, Any]) -> dict[str, Any]:
+    """The tile about the team, built by the program: one row per flagged theme in the fixed words of
+    ``team.harmony``, and as the reason the question of the first theme that needs a look. No model words a
+    sentence about how people work together, so none can blame or name anyone (docs/adr/0314, 0329)."""
+    themes = candidate.get("entries") or []
+    rows = [{"text": str(theme["detail"]), "note": None, "tag": "watch" if theme.get("flag") == "look" else "better"}
+            for theme in themes[:MAX_ROWS]]
+    why = next((theme["question"] for theme in themes if theme.get("flag") == "look" and theme.get("question")),
+               TEAM_WHY)
+    return {"candidates": ["team"], "title": candidate["title"], "statement": "", "rows": rows, "why": why,
+            "measured": True}
+
+
+def with_team_tile(tiles: list[dict[str, Any]], candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Every tile that names the team is replaced by the tile the program builds. Another candidate type the
+    model put beside it leaves the tiles, and is sorted with the types that have none."""
+    team = next((c for c in candidates if c["type"] == "team"), None)
+    return [team_tile(team) if team and "team" in tile["candidates"] else tile for tile in tiles]
 
 
 def lead_first(tiles: list[dict[str, Any]], leads: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -431,7 +485,7 @@ def _fake(sent: dict[str, Any]) -> dict[str, Any]:
         first.setdefault(candidate["type"], candidate)
     window = sent["window"]
     tags = {"worse": "watch", "better": "better"}
-    tiles = [{"candidates": [type_], "title": c["title"],
+    tiles = [{"candidates": [type_], "title": c["title"], "statement": c["title"],
               "rows": [{"text": str(text), "note": None, "tag": tags.get(c.get("direction"), "same")}
                        for text in (c.get("facts") or [c["title"]])[:MAX_ROWS]],
               "why": "The facts list it for this reader."} for type_, c in list(first.items())[:MAX_TILES]]
@@ -445,7 +499,7 @@ def _fake(sent: dict[str, Any]) -> dict[str, Any]:
 
 class BriefingToday(Thinker):
     id = "briefing.today"
-    version = "1.2.0"
+    version = "1.4.0"  # 1.4.0: the profile of the role is in the prompt, and a tile has a statement (docs/adr/0333)
     type = "llm"
     level = 4
     stage = 5
@@ -501,7 +555,8 @@ class BriefingToday(Thinker):
         types = candidate_types(candidates)
         schema, read, leads = answer_schema(types, pack), as_sent(pack), leading(candidates)
         labels = snapshot_labels(ctx, facts)
-        system = SYSTEM.format(title=title, questions=persona.payload["implicit_question"])
+        system = SYSTEM.format(title=title, questions=persona.payload["implicit_question"],
+                               profile=profile_text(persona.payload))
         ask = partial(self._ask, ctx, system, json.dumps(sent, ensure_ascii=False), schema, partial(_fake, sent))
         try:
             result, problem = ask_checked(ask, partial(answer_problem, read, schema, labels, leads), RETRY_ADVICE)
@@ -513,7 +568,8 @@ class BriefingToday(Thinker):
             ctx.reject("answer", f"refused after one more request: {problem}", "briefing.today", what)
             return None
         # what is left can only be check 5: the program gives every candidate that must have a tile its tile
-        tiles = lead_first(answer["tiles"], leads) if leads else answer["tiles"]
+        tiles = with_team_tile(answer["tiles"], candidates)
+        tiles = lead_first(tiles, leads) if leads else tiles
         in_tiles = {type_ for tile in tiles for type_ in tile["candidates"]}
         left = [type_ for type_ in dict.fromkeys([*answer["usual"], *types]) if type_ not in in_tiles]
         # "usual" is only what the facts call usual. A type the three tiles had no room for is not usual by that

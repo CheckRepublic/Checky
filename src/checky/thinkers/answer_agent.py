@@ -102,6 +102,9 @@ BOX_MARK = "The user asks about the box"
 BOX_RETRIEVAL = 600  # of the box, the characters the search gets, as much as the question held before (0300)
 PAGE_BRIEF = 300  # of the context, the characters the routing gets to tell two pages apart
 PAGE_SECTION = "## What the user sees on the page"
+# The last turns of the chat, after the box and before the page. Same text as HISTORY_MARK in
+# dashboard/src/lib/askRun.ts.
+HISTORY_MARK = "Earlier in this chat"
 
 
 @cache
@@ -370,7 +373,9 @@ def _page_section(asked: dict[str, Any]) -> str:
         "The user asked from a page of the dashboard. This is that page as text: its name and address, then its "
         "boxes with their visible lines and the data of their charts, the boxes in view first. When the question "
         "refers to it (\"this\", \"here\", \"the chart\", a box), relate the answer to what the user sees: show the "
-        "notes behind it. When it does not, answer the question alone. Note ids still come only from the candidates.\n\n"
+        "notes behind it. When it does not, answer the question alone. Note ids still come only from the candidates. "
+        f"A section that starts with \"{HISTORY_MARK}\" holds the last turns of the chat, newest last: a question may "
+        "refer to them, so resolve \"this\", \"it\", \"the second one\" from them first.\n\n"
         + context
     )
 

@@ -27,7 +27,8 @@ export interface BoxAnswer {
 
 /** The deeper answer of a drop or a notice: the notes behind the box, and what he said already. */
 export interface DeepAsk {
-  mode: "drop" | "notice";
+  /** "page": the longer answer that opens the page of a topic (docs/adr/0330). */
+  mode: "drop" | "notice" | "page";
   /** The sources of the box, as boxSources of lib/checkySources.ts reads them. */
   sources: readonly string[];
   /** With "notice": the sentence of the notice, so the answer does not repeat it. */

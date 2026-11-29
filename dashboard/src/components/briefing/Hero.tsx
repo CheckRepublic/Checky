@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 
 import { AppLink } from "@/components/AppLink";
 import { Mascot } from "@/components/Mascot";
-import { NoteLink } from "@/components/NoteLink";
 import { Segmented } from "@/components/Segmented";
 import { brandFocus, shellContainer } from "@/components/shell";
 import { Button } from "@/components/ui/button";
@@ -122,18 +121,6 @@ export function Hero({ repo, facts, briefing, comparisons, hrefFor, firstTile, c
               </AppLink>
             )}
           </Button>
-
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-brand-foreground/70">
-            {facts.notCovered.length > 0 ? <span>Not covered: {facts.notCovered.join(", ")}</span> : null}
-            <NoteLink
-              repo={repo}
-              id={briefing.note.id}
-              className="text-brand-foreground/80 underline hover:text-brand-foreground"
-              title="Open the note of this briefing with its sources"
-            >
-              Source note
-            </NoteLink>
-          </p>
         </div>
 
         {/* The companion finds Checky's place and mood through these two attributes. */}

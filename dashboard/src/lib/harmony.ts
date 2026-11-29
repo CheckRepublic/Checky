@@ -332,6 +332,31 @@ export function toneLine(harmony: Pick<Harmony, "toneModel" | "signals">): strin
   return reasons.size === 1 ? [...reasons][0]! : "No tone signal had enough comments or signs to state a value.";
 }
 
+// What the base `n` of a signal counts (team_harmony.py): pull requests unless listed here.
+const BASE_WORD: Record<string, readonly [one: string, many: string]> = {
+  share_people_reviewing: ["active person", "active people"],
+  effective_reviewers: ["review", "reviews"],
+  share_positive_signs: ["reaction or emoji", "reactions and emoji"],
+  share_warm: ["judged comment", "judged comments"],
+  share_tense: ["judged comment", "judged comments"],
+  share_thanks: ["judged comment", "judged comments"],
+};
+
+/** "58 pull requests", "166 judged comments": what the latest value rests on. Empty for a signal this module does not know, whose base it cannot name. */
+export function baseLine(signal: Pick<HarmonySignal, "id" | "latest">): string {
+  const n = signal.latest?.n;
+  if (n === null || n === undefined || !KNOWN.has(signal.id)) return "";
+  const [one, many] = BASE_WORD[signal.id] ?? ["pull request", "pull requests"];
+  return `${formatInt(n)} ${n === 1 ? one : many}`;
+}
+
+/** "up from 1.60", "level with 20%": the movement against the baseline, short, for a column that names the baseline in its head. */
+export function movementShort(signal: HarmonySignal): string {
+  if (signal.movement === "not_enough_data" || signal.baseline === null) return MOVEMENT_WORD.not_enough_data;
+  const base = formatSignal(signal, signal.baseline);
+  return signal.movement === "level" ? `level with ${base}` : `${signal.movement} from ${base}`;
+}
+
 /** "2.4 against a baseline of 2.1": the tooltip and the screen reader text of one row. */
 export function rowTitle(signal: HarmonySignal): string {
   if (!signal.latest || signal.latest.value === null) return signal.reason || "Not enough data";
@@ -367,6 +392,14 @@ export const FLAG_WORD: Record<Exclude<ThemeFlag, "none">, string> = {
   look: "worth a look",
   good: "going well",
 };
+
+// The readings with which a theme states no direction (team_harmony.py; docs/adr/0314).
+const UNREADABLE: readonly string[] = ["Not enough data", "Not measured", "First reading"];
+
+/** Whether a theme reads a direction. Without one it is neither fine nor a concern. */
+export function themeReadable(entry: Pick<HarmonyTheme, "reading">): boolean {
+  return !UNREADABLE.includes(entry.reading);
+}
 
 /** The line that says what judges and what does not, on the card and the page. */
 export const JUDGEMENT_LINE = "The themes read several signals together by fixed rules and may flag a concern or a positive. A single signal only moves up, down or level, which says nothing about good or bad.";

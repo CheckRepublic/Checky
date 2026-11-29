@@ -1,12 +1,13 @@
 "use client";
 
-import { ArrowUpIcon, CheckIcon, ExternalLinkIcon, PanelRightOpenIcon, RotateCwIcon, XIcon } from "lucide-react";
+import { ArrowUpIcon, CheckIcon, ExternalLinkIcon, MapPinIcon, PanelRightOpenIcon, RotateCwIcon, XIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, type FormEvent, type RefObject } from "react";
 
 import { AppLink } from "@/components/AppLink";
 import { Button } from "@/components/ui/button";
+import type { AnswerTarget } from "@/lib/answerTargets";
 import { MAX_QUESTION_LENGTH } from "@/lib/askLimits";
-import { ON_BOARD, SHOW_BOARD, TRY_AGAIN, TRY_FULL } from "@/lib/checkyLines";
+import { ON_BOARD, SHOW_BOARD, TRY_AGAIN, TRY_FULL, takeMeLabel } from "@/lib/checkyLines";
 import { DEFAULT_MASCOT_VARIANT, mascotSrc } from "@/lib/mascot";
 
 import "./chat.css";
@@ -56,6 +57,8 @@ export interface ChatPanelProps {
   focus: boolean;
   /** The answer on the board of the desk: its reply says so instead of offering it. */
   boardAnswer?: string | null;
+  /** "Take me to" under a reply: Checky leads the reader to a page the answer names. Without it, no chips. */
+  onGo?: (target: AnswerTarget) => void;
 }
 
 function Face() {
@@ -86,6 +89,7 @@ interface MessageProps {
   onRetry?: (message: ChatMessage) => void;
   /** Its answer is on the board of the desk now. */
   onBoard: boolean;
+  onGo?: (target: AnswerTarget) => void;
 }
 
 /** Sources under an answer about a box: at most this many. */
@@ -120,7 +124,29 @@ function Sources({ message }: { message: ChatMessage }) {
   );
 }
 
-function Message({ message, face, onShowBoard, onRetry, onBoard }: MessageProps) {
+/** "Take me to" chips under a reply: at most this many. */
+const MAX_TARGETS = 3;
+
+/** The pages an answer names, as chips: a click and Checky leads the reader there. */
+function Targets({ message, onGo }: { message: ChatMessage; onGo: (target: AnswerTarget) => void }) {
+  // A message from the storage of the tab is checked again: a target is a page of this dashboard.
+  const targets = (Array.isArray(message.targets) ? message.targets : [])
+    .filter((target) => typeof target?.label === "string" && target.label !== "" && typeof target.href === "string" && /^\/(?!\/)/.test(target.href))
+    .slice(0, MAX_TARGETS);
+  if (targets.length === 0) return null;
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {targets.map((target) => (
+        <Button key={target.href} type="button" variant="secondary" size="xs" className="h-auto min-h-7 max-w-full py-1 text-left whitespace-normal" title={target.label} onClick={() => onGo(target)}>
+          <MapPinIcon aria-hidden="true" />
+          <span className="[overflow-wrap:anywhere]">{takeMeLabel(target.label)}</span>
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+function Message({ message, face, onShowBoard, onRetry, onBoard, onGo }: MessageProps) {
   if (message.from === "you") {
     return (
       <li className="checky-chat-you">
@@ -134,7 +160,6 @@ function Message({ message, face, onShowBoard, onRetry, onBoard }: MessageProps)
       {face ? <Face /> : null}
       <div className="flex min-w-0 flex-col items-start gap-1.5">
         <p className={message.error ? "checky-chat-text checky-chat-error" : "checky-chat-text"}>{message.text}</p>
-        {message.mark ? <p className="checky-chat-mark">{message.mark}</p> : null}
         <Sources message={message} />
         {message.answerId ? (
           onBoard ? (
@@ -155,6 +180,7 @@ function Message({ message, face, onShowBoard, onRetry, onBoard }: MessageProps)
             {message.sorry ? TRY_AGAIN : TRY_FULL}
           </Button>
         ) : null}
+        {onGo ? <Targets message={message} onGo={onGo} /> : null}
       </div>
     </li>
   );
@@ -162,7 +188,7 @@ function Message({ message, face, onShowBoard, onRetry, onBoard }: MessageProps)
 
 /** The chat with Checky: his lines and yours, the row while he thinks, the chips and the field at the bottom. */
 export function ChatPanel(props: ChatPanelProps) {
-  const { variant, intro, introMark, messages, thinkingLine, seconds, suggestions, chips, onShowBoard, onRetry, onClear, field, focus, boardAnswer = null } = props;
+  const { variant, intro, introMark, messages, thinkingLine, seconds, suggestions, chips, onShowBoard, onRetry, onClear, field, focus, boardAnswer = null, onGo } = props;
   const rootRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -215,6 +241,7 @@ export function ChatPanel(props: ChatPanelProps) {
               face={face}
               onShowBoard={onShowBoard}
               onBoard={message.answerId !== undefined && message.answerId === boardAnswer}
+              onGo={onGo}
               onRetry={message.id === last && thinkingLine === null && field !== null && !field.disabled ? onRetry : undefined}
             />
           ))}

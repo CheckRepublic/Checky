@@ -118,7 +118,7 @@ class CohortAi(Thinker):
     def fingerprint(self, ctx: RunContext):
         thresholds = ctx.settings["ranking"]["thresholds"]
         return (ctx.repo.cutoff, ctx.repo.history_since, thresholds["hotspot_percentile"],
-                [n.id for n in ctx.board.notes("git.commit")], _detector_coverage(ctx),
+                ctx.board.note_ids("git.commit"), _detector_coverage(ctx),
                 {key: thresholds[key] for key in REVIEW_RULE})
 
     def run(self, ctx: RunContext) -> None:

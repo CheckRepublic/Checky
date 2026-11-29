@@ -431,7 +431,8 @@ def test_a_large_change_is_named_with_its_size_and_the_hotspot_files_it_touched(
     hot = Snapshots(findings={"head": [("hotspot", "OrderService", HOT, 1)]})
     p = facts(shop_config, board, Repo(changes=[*small, large]), hot)
     candidate, = candidates(p, "large-change")
-    assert (candidate["tier"], candidate["unusual"], candidate["roles"]) == (2, True, ["cto", "engineer"])
+    # one change is the unit of the Engineer: the CTO meets it through the merges without an approval (docs/adr/0333)
+    assert (candidate["tier"], candidate["unusual"], candidate["roles"]) == (2, True, ["engineer"])
     # the 99th percentile of 30 changes with 3 files and one with 400 lies between them
     assert candidate["title"] == ("1 merged change touched 281 file paths or more; 99 of 100 changes of the last 90 "
                                   "days touched fewer")
@@ -939,3 +940,74 @@ def test_the_chart_data_is_not_sent_to_the_model_and_its_numbers_are_not_known_n
     known, _dates = briefing_today.known(briefing_today.as_sent([note]))
     assert not known & {987654.0, 876543.0, 765432.0, 654321.0, 543210.0}
     assert float(note.payload["window"]["changes"]) in known
+
+
+SHALLOWER = {"id": "depth", "label": "Review depth", "reading": "Getting shallower", "flag": "look",
+             "sentence": "Merges without an approval rose from 12% to 31%, and review threads fell from 2.4 to 1.1.",
+             "question": "Is a review still expected before a merge?", "signals": ["share_without_approval"]}
+WARMER = {"id": "tone", "label": "Tone", "reading": "Warmer", "flag": "good",
+          "sentence": "The share of warm comments rose from 20% to 34%.", "question": "", "signals": ["share_warm"]}
+STEADY = {"id": "spread", "label": "Review spread", "reading": "Steady", "flag": "none",
+          "sentence": "The three signals stayed level.", "question": "", "signals": []}
+
+
+class Harmony(Thinker):
+    """One team.harmony note with the given themes. ``pull_requests`` stands for what moves with every merged
+    pull request: the counts of the running quarter and the end of the window."""
+
+    id, type, level, frame = "stub.harmony", "feeder", 2, "repo"
+    produces = ("persona", "team.harmony")
+
+    def __init__(self, themes, pull_requests=40, quarter="2026-Q3"):
+        self.themes, self.pull_requests, self.quarter = themes, pull_requests, quarter
+
+    def fingerprint(self, ctx):
+        return [self.themes, self.pull_requests, self.quarter]
+
+    def run(self, ctx):
+        root = ctx.emit(ctx.note("persona", "Persona cto.", [subject("persona", "cto")],
+                                 {"persona_id": "cto", "title": "CTO", "implicit_question": "What do I raise?"}))
+        signal = {"id": "share_without_approval", "label": "Merged without an approval", "group": "collaboration",
+                  "unit": "share", "latest": {"quarter": self.quarter, "value": 0.31, "n": 40}, "baseline": 0.12,
+                  "movement": "up"}
+        ctx.emit(ctx.note("team.harmony", f"Team harmony in {self.quarter or 'no quarter'}.",
+                          [subject("repo", ctx.repo.name)],
+                          {"window_from": "2023-01-01", "window_to": f"2026-10-0{self.pull_requests % 9 + 1}T10:00:00Z",
+                           "coverage": {"pull_requests": self.pull_requests}, "signals": [signal],
+                           "themes": self.themes, "headline": "One thing is going well, one to look at."}),
+                 sources=[root])
+
+
+def test_the_flagged_themes_of_team_harmony_are_a_standing_candidate_for_the_cto(shop_config, board):
+    p = facts(shop_config, board, Repo(changes=[change(1, "2026-01-10T10:00:00Z")]),
+              Harmony([STEADY, SHALLOWER, WARMER]))
+    candidate, = candidates(p, "team")
+    assert (candidate["tier"], candidate["unusual"], candidate["direction"], candidate["roles"]) == (
+        4, False, "neutral", ["cto"])
+    assert candidate["title"] == "How the team worked together in 2026-Q3: One thing is going well, one to look at."
+    # the words of the note, and no theme without a flag
+    assert candidate["facts"] == [SHALLOWER["sentence"], WARMER["sentence"]]
+    assert [(e["ref"], e["note"], e["title"], e["flag"], e["question"]) for e in candidate["entries"]] == [
+        ("team:depth", None, "Review depth: Getting shallower", "look", SHALLOWER["question"]),
+        ("team:tone", None, "Tone: Warmer", "good", "")]
+    assert briefing_today.role_candidates(SimpleNamespace(payload=p), "engineer") == [
+        c for c in p["candidates"] if c["type"] != "team"]
+
+
+def test_team_harmony_without_a_flag_or_without_a_full_quarter_is_no_candidate(shop_config, board, tmp_path):
+    only = Repo(changes=[change(1, "2026-01-10T10:00:00Z")])
+    assert candidates(facts(shop_config, board, only, Harmony([STEADY])), "team") == []
+    other = Board(tmp_path / "other.sqlite")
+    assert candidates(facts(shop_config, other, only, Harmony([SHALLOWER], quarter=None)), "team") == []
+    other.close()
+
+
+def test_a_harmony_note_that_only_counts_more_pull_requests_leaves_the_facts_as_they_are(shop_config, board):
+    only = Repo(changes=[change(1, "2026-01-10T10:00:00Z")])
+    run(shop_config, board, only, Harmony([SHALLOWER]), NewsFacts())
+    first, = board.notes("news.facts")
+    harmony, = board.notes("team.harmony")
+    run(shop_config, board, only, Harmony([SHALLOWER], pull_requests=41), NewsFacts())
+    again, = board.notes("news.facts")
+    assert board.notes("team.harmony")[0].id != harmony.id  # the note of the team is another one
+    assert again.id == first.id  # and the facts are not: briefing.today has nothing new to ask about

@@ -564,6 +564,22 @@ def test_a_question_about_a_box_searches_with_the_box_and_not_with_the_page(cli,
     assert searched[-1] == "Why is this high?"  # no box: the question alone, as before
 
 
+def test_the_last_turns_of_the_chat_reach_the_agent_after_the_box(cli, recording, monkeypatch):
+    from checky.thinkers import answer_agent
+
+    searched = []
+    answer_agent_find = answer_agent.find
+    monkeypatch.setattr(answer_agent, "find", lambda board, text, **kw: searched.append(text) or answer_agent_find(board, text, **kw))
+    chat = "Earlier in this chat, newest last:\nUser: Which modules are riskiest?\nChecky: orders and billing."
+    context = f'The user asks about the box "Hotspots" on this page. It shows:\nHotspots\norders churn\n\n{chat}\n\n{PAGE}'
+    assert cli("And the second one?", "--context", context, "--json", "--llm", "fake").exit_code == 0
+    # the box is still the head the search reads; the chat is not part of it
+    assert "orders churn" in searched[-1] and "riskiest" not in searched[-1]
+    [user] = recording.users
+    section = user.split("\n\n## What the user sees on the page\n\n")[1]
+    assert chat in section and '"the second one"' in section and section.endswith(PAGE)
+
+
 def test_a_question_without_context_is_not_offered_an_answer_built_for_a_page(cli, recording):
     question = "What should we fix first?"
     assert json.loads(cli(question, "--context", PAGE, "--json", "--llm", "fake").stdout)["error"] is None

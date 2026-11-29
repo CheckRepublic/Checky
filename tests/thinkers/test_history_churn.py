@@ -376,7 +376,10 @@ def test_commit_notes_are_prepared_once_for_all_snapshots(shop, tmp_path, monkey
     monkeypatch.setattr(history_churn.Prepared, "__init__", counting)
     history_churn._PREPARED.clear()
     board, runner = run_stage2(config(shop), tmp_path / "b.sqlite", only=HISTORY)
-    assert built == [21] and len(board.notes("history.churn")) == 2
+    # t0 sees the commits of its own history and comes first, head adds the later ones to the same list
+    assert built == [8] and len(board.notes("history.churn")) == 2
+    prepared, = history_churn._PREPARED.values()
+    assert len(prepared.commits) == 21
     board.close()
 
 

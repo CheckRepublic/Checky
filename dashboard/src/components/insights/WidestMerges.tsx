@@ -1,6 +1,6 @@
 import { Panel } from "@/components/Panel";
 import { lookFirst } from "@/lib/briefingRows";
-import { changeName, restSentence, rowSentence, SIGN_WORDS, type ModuleGroup, type Widest, type WidestRow } from "@/lib/insightsFacts";
+import { changeName, outlinedSentence, restSentence, rowSentence, SIGN_WORDS, type ModuleGroup, type Widest, type WidestRow } from "@/lib/insightsFacts";
 import { comparisonPhrase, type Facts } from "@/lib/today";
 import { cn } from "@/lib/utils";
 
@@ -41,9 +41,13 @@ function Swatch({ className, children }: { className: string; children: string }
 interface WidestMergesProps {
   facts: Facts;
   widest: Widest;
+  /** The module the page is filtered to: its column is outlined. */
+  module?: string;
 }
 
-export function WidestMerges({ facts, widest }: WidestMergesProps) {
+export function WidestMerges({ facts, widest, module = "" }: WidestMergesProps) {
+  // A module that is not a cell of the chart has no column to outline.
+  const outlined = module && widest.groups.some((group) => group.modules.includes(module)) ? module : "";
   const phrase = comparisonPhrase(facts);
   const look = lookFirst(facts);
   const marked = look ? widest.rows.some((row) => row.ref === look.ref) : false;
@@ -86,9 +90,9 @@ export function WidestMerges({ facts, widest }: WidestMergesProps) {
         <div aria-hidden className="flex gap-3">
           {widest.groups.map((group) => (
             <div key={group.name} className="flex gap-[2px]">
-              {group.modules.map((module) => {
-                const state = changed.has(module) ? "changed" : uses.has(module) ? "uses" : "none";
-                return <span key={module} title={`${module}: ${CELL_WORDS[state]}`} className={cn("h-[22px] w-[11px] rounded-[2px]", CELL_TINT[state])} />;
+              {group.modules.map((name) => {
+                const state = changed.has(name) ? "changed" : uses.has(name) ? "uses" : "none";
+                return <span key={name} title={`${name}: ${CELL_WORDS[state]}`} className={cn("h-[22px] w-[11px] rounded-[2px]", CELL_TINT[state], name === outlined && "relative z-[1] outline-2 outline-foreground")} />;
               })}
             </div>
           ))}
@@ -124,6 +128,7 @@ export function WidestMerges({ facts, widest }: WidestMergesProps) {
           <ol className="flex flex-col gap-1">{widest.rows.map(row)}</ol>
         </div>
       </div>
+      {outlined ? <p className="text-[13px] text-foreground">{outlinedSentence(outlined, widest.rows)}</p> : null}
       <p className="text-xs text-muted-foreground">{caption}</p>
       {kinds.length > 0 ? <p className="text-xs text-muted-foreground">Warning signs: {kinds.map((kind) => SIGN_WORDS[kind] ?? kind).join(", ")}.</p> : null}
     </Panel>
