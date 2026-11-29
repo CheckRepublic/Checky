@@ -131,18 +131,13 @@ uv run checky fetch kafka    # pull requests, issues, CI runs, releases, deploym
 ```
 
 `fetch` sends only the public repository name to the GitHub API. Without `gh` and without `GITHUB_TOKEN` the
-anonymous rate limit stops it early. A run without the cache works: changes then come from the commit messages.
-The reviews of merged pull requests (`reviews.jsonl`) come from the GraphQL API, which needs a login: without one
-they are "not available" and the review views stay empty. On Kafka they take about 15 minutes and 171 of the 5000
-GraphQL points per hour ([ADR 0280](docs/adr/0280-reviews-come-from-the-graphql-api-into-a-file-and-a-feeder-of-their-own.md)).
-The discussions of those pull requests (`discussions.jsonl`: comments, review texts, inline comments, reactions) come
-the same way, 20 pull requests per call. The first fetch on Kafka needs about 4,700 points and may stop at the limit
-once; the next fetch asks what is missing and the pull requests of the last 60 days, and later fetches only those. Their text never reaches the export
-([ADR 0313](docs/adr/0313-discussions-get-their-own-file-and-feeder-and-their-text-never-leaves-the-board.md)).
-
-For each pull request merged in the last 60 days, `fetch` also asks whether a review approved it at or before
-the merge. That is one request per pull request, asked once: the next `fetch` takes the answer from the cache
-([ADR 0255](docs/adr/0255-the-fetch-reads-once-whether-a-merged-pull-request-was-approved.md)).
+anonymous rate limit stops it early, and the reviews and discussions of pull requests need a login: without one
+the review views stay empty. A run without the cache works: changes then come from the commit messages. The first
+fetch of a long history may stop at the hourly limit of GitHub once; the next one asks only what is missing and
+what is new. The text of the discussions never reaches the export
+([ADR 0255](docs/adr/0255-the-fetch-reads-once-whether-a-merged-pull-request-was-approved.md),
+[ADR 0280](docs/adr/0280-reviews-come-from-the-graphql-api-into-a-file-and-a-feeder-of-their-own.md),
+[ADR 0313](docs/adr/0313-discussions-get-their-own-file-and-feeder-and-their-text-never-leaves-the-board.md)).
 
 ## Run an analysis
 
@@ -196,27 +191,10 @@ A rebuild keeps the clone, the GitHub cache, the verdicts of reviewers and the u
 nothing: the board goes to `<data dir>/backup/<repo>/`
 ([ADR 0293](docs/adr/0293-a-rebuild-sets-the-board-aside-and-a-restore-switches-back.md)).
 
-`checky watch` is `checky run` in a loop: one process, no server and nothing else to install
-([ADR 0238](docs/adr/0238-checky-watch-is-checky-run-in-a-loop.md)). A round runs every thinker that has new
-input and writes the export when something changed. The sources are fetched at the start and then at most
-once per interval: `git fetch` on the clone every `--fetch-interval` seconds, `checky fetch` every
-`--github-interval` seconds, both 3600 by default, and the reviews and discussions every `--review-interval` seconds (one day)
-([ADR 0239](docs/adr/0239-the-sources-are-fetched-at-most-once-per-fetch-interval.md)). A new commit on the
-default branch gives a new `head` snapshot, and every model thinker asks again for it (about 0.25 USD per
-repository in the three analyses here), so set `CHECKY_BUDGET_ANTHROPIC_PER_DAY_USD` for a long run. A clone that is
-missing is made from GitHub first. Without a network the rounds go on with the last state. Stop with Ctrl+C.
-To feed another source, see "Add a source".
-
-The same in containers, with the dashboard on http://127.0.0.1:3000 (`deploy/compose.local.yaml`):
-
-```sh
-CHECKY_WATCH=kafka docker compose -f deploy/compose.local.yaml up --build
-```
-
-It keeps its data in `CHECKY_DATA` (default `./.checky`), reads keys from `./.env` and runs without models
-unless `CHECKY_LLM_MODE=live` is set: the image uses the Opus models of `deploy/models.yaml`. `deploy/smoke.sh`
-starts this stack on the example repository of the tests and checks that a new commit reaches the dashboard.
-CI runs it.
+`checky watch` is `checky run` in a loop: one process, no server and nothing else to install. A round runs every
+thinker that has new input and writes the export when something changed. Every new commit on the default branch
+asks the model thinkers again, so set `CHECKY_BUDGET_ANTHROPIC_PER_DAY_USD` for a long run.
+[`docs/watch.md`](docs/watch.md) has the fetch intervals and the same in containers.
 
 ## Ask a question
 
@@ -263,17 +241,11 @@ Measured on Artemis (6,292 changes since 2023): the first sort costs 0.18 USD, t
 
 ## Tests that are switched off
 
-`detector.disabled` reads the test files of every key snapshot and writes one finding `disabled_tests` per module:
-how many tests are switched off there, since when, and the text next to each marker. A marker is `@Disabled` or
-`@Ignore` in Java and `it.skip`, `test.skip`, `xit`, `xtest`, `describe.skip`, `xdescribe` or `test.describe.skip`
-in TypeScript. A test that runs under a condition does not count, and neither does one that is off by design: an
-override that takes an inherited test out for one subclass, a test without a statement, a base class whose tests
-run in its subclasses. The date is that of the commit before which the test was not switched off, with its short
-hash. A commit that only rewrote the marker, as a move from JUnit 4 to JUnit 5 does, is passed over, and where the
-history of the clone ends first the finding says "at least since". The text is the one in the annotation, or else
-the comments right above the test and between its annotations and its name. The finding counts the tests without
-such a text and does not call a text a reason. Measured at the newest snapshots, without models: Artemis 100 tests
-in 5 findings (98 of them since one commit of March 2025), Kafka 5 in 3, Hadoop 65 in 14
+`detector.disabled` writes one finding `disabled_tests` per module: how many tests are switched off there, since
+which commit, and the text next to each marker (`@Disabled` or `@Ignore` in Java, `it.skip`, `xit`, `describe.skip`
+and their relatives in TypeScript). A test that runs under a condition or is off by design does not count.
+Measured at the newest snapshots, without models: Artemis 100 tests in 5 findings (98 of them since one commit of
+March 2025), Kafka 5 in 3, Hadoop 65 in 14
 ([ADR 0321](docs/adr/0321-switched-off-tests-are-one-finding-per-module-dated-by-the-commit-that-switched-them-off.md)).
 
 ## Dashboard
@@ -315,40 +287,9 @@ at effort `low` ([ADR 0260](docs/adr/0260-the-answer-agent-asks-opus-at-low-effo
 
 ## Public deployment
 
-https://checky.rocks runs the dashboard for the presentation ([ADR 0227](docs/adr/0227-the-public-dashboard-runs-in-docker-behind-cloudflare.md),
-[ADR 0228](docs/adr/0228-a-password-per-role-and-a-24-hour-session-token.md)).
-
-- Nothing is served before a login. There are three passwords: `read` sees every page, `ask` may also ask,
-  `admin` may also save a question and sees every question. A login lasts 24 hours; "Log out" in the top bar of every page ends it.
-- Each login sees its own typed questions and the saved ones. Asking is limited to one question per login every
-  15 seconds and 12 per minute for all logins together; the model budget stops at 45 of 50 USD.
-- A merge to `main` does not deploy. Only a manual run of CI on `main` does: Actions, CI, "Run workflow" on `main`,
-  or `gh workflow run ci.yml --ref main` ([ADR 0304](docs/adr/0304-a-deploy-is-a-manual-run-of-ci-on-main.md)).
-  In that run ([ADR 0271](docs/adr/0271-ci-builds-the-image-once-and-deploys-it.md)) `.github/workflows/ci.yml` builds `deploy/Dockerfile` once, tests it, pushes it to
-  `ghcr.io/checkrepublic/checky` and starts it on the server through the restricted user `checky-deploy`.
-  The deploy fails when `/` answers without a login, so a wrong `CHECKY_AUTH` in `app.env` turns the job red.
-- Without GitHub Actions, deploy from your own machine: `just deploy` builds the image of the commit that is checked
-  out (linux/amd64), copies it to the server `patsvm` over SSH and starts it there, together with `compose.yaml` and
-  `nginx.conf` of the same commit; the earlier files are kept as `*.bak-<time>`. It needs SSH with sudo on the host and
-  a clean working tree. `just ship` runs the checks first, `just logs` shows the last lines of the containers
-  ([ADR 0323](docs/adr/0323-a-deploy-can-run-from-a-machine-of-the-team.md)). A deploy through CI changes only the
-  image: after a change to `deploy/compose.yaml` or `deploy/nginx.conf`, use `just deploy`.
-- On the server, `/opt/checky` holds `compose.yaml` and `nginx.conf` from `deploy/`, the root-only `app.env`
-  (keys, `CHECKY_JWT_SECRET`, `CHECKY_PASSWORD_HASHES` from `dashboard/scripts/hash-password.mjs`) and `data/`
-  (boards, export, usage log). Copy boards with `sqlite3 <board> ".backup <file>"`, not while a run writes.
-- The container `watch` runs `checky watch artemis --fetch-interval 120` from the same image
-  ([ADR 0243](docs/adr/0243-the-watcher-is-a-container-of-the-same-image.md)): a new commit on the default branch
-  of Artemis shows on the dashboard a few minutes later. It clones Artemis into `data/repos/artemis` on its
-  first start; `data/repos` must be writable for uid 10001. Its model calls have a usage log of their own (`data/watch-usage.jsonl`) with 100 USD in all and
-  20 USD per day, shared with the rounds an admin starts on the page "Runs and cost" and apart from the budget of
-  the questions typed in the dashboard. A `GITHUB_TOKEN` in `app.env` lets it read pull
-  requests and issues; without one the GitHub cache stays as it is. To watch another
-  repository or fetch at another interval, change the defaults in the `command` line of `watch` in the
-  `compose.yaml` on the server, not `image.env`: the deploy script writes that file again on every deploy. The new
-  `compose.yaml` must be copied to the server by hand once.
-
-To try the login locally: `CHECKY_AUTH=on CHECKY_COOKIE_SECURE=off CHECKY_JWT_SECRET=<32+ characters>
-CHECKY_PASSWORD_HASHES=read:<hash>,ask:<hash>,admin:<hash> pnpm start` in `dashboard/`.
+https://checky.rocks runs the dashboard for the presentation, behind a login with one password per role (`read`,
+`ask`, `admin`). A merge to `main` does not deploy: only a manual run of CI on `main` or `just deploy` does.
+[`deploy/README.md`](deploy/README.md) has the limits, the deploy steps, the files on the server and the watcher.
 
 ## Results
 
@@ -356,29 +297,8 @@ CHECKY_PASSWORD_HASHES=read:<hash>,ask:<hash>,admin:<hash> pnpm start` in `dashb
 left out of the export), `notes/<kind>.json`, `relations.json`, `attachments/`. `uv run checky export <repo>` writes it again
 from the board. It holds what a view reads, not the whole board: see the rules in `docs/adr/0137`.
 
-### The analyses in this repository
-
-`results/` is demo data: a dashboard that is started from a checkout shows it without a run. The image leaves
-the folder out (`.dockerignore`), so the server shows only what its own watcher computed into `/data/results`.
-
-`results/checky` is Checky on its own repository (`config/repos/checky.yaml`). Only the dashboard is parsed,
-because the analysis reads Java, TypeScript, Go and PHP and the core is Python. The history, the pull requests and the
-decision records cover the whole repository.
-
-`results/` holds one analysis per repository, each run on 2026-11-28 in mode `live` with the decision model
-`jev-1.14.0`. The `model` of each run is in `manifest.json`.
-
-- Artemis ran with `config/models.yaml`: `adr.retro`, `judge.finding`, `topic.cluster` and `briefing.today` with
-  `claude-sonnet-5-5`, `answer.agent` with `claude-haiku-5-5`. It holds 292 derived decisions: 287 drafts and 5 that
-  a reviewer confirmed. 285 name a reason that a pull request or issue states. `triage.change` sorted all 6,292
-  changes for it. It has no scanner findings: the machine of this run has no SARIF file, so `import.scan` reports
-  the repository as not analysed by a scanner.
-- For Kafka and Hadoop the current runs of `judge.finding`, `topic.cluster`, `briefing.today` and `answer.agent`
-  (for Kafka also `adr.retro`) were written by `claude-opus-5-5` (`deploy/models.yaml`). Both analyses are older
-  than the record of decisions (`docs/adr/0231` to `0235`, `0266` to `0270`): Kafka holds one decision draft and
-  Hadoop none. A new run writes them in the new form.
-
-The table counts the current runs, typed questions included.
+`results/` is demo data: one analysis per repository, each run on 2026-11-28 in mode `live`. A dashboard that is
+started from a checkout shows it without a run. The table counts the current runs, typed questions included.
 
 | Repository | Snapshot before the cutoff (`t0`) | Newest snapshot (`head`) | Snapshots | Runs | Findings at `head` | Tokens in | Tokens out | Cost |
 |---|---|---|---|---|---|---|---|---|
@@ -386,20 +306,8 @@ The table counts the current runs, typed questions included.
 | Kafka (`apache/kafka`) | `45f932819e9c`, 2025-02-28 | `1eee080cdfbe`, 2026-11-27 | 28 | 234 | 204 | 477,035 | 41,101 | 1.564 USD |
 | Hadoop (`apache/hadoop`) | `e5615d89da64`, 2025-02-28 | `429bf2ee95ad`, 2026-11-27 | 27 | 223 | 220 | 372,630 | 33,387 | 1.338 USD |
 
-Artemis has four more snapshots with the full analysis: the commits before and after pull request 13013
-(`3c318f8bfe64` and `f159eb7b90e7`), and the relative ones 30 days before the head and the day before it. The other
-snapshots are quarter starts and the 13 days before the head, with metrics and drift only. Most of the tokens of
-Artemis are the first sort of every change by the decision model, which costs 0.18 USD.
-
-The token use of an analysis is in its `manifest.json`: `usage_analysis` is the sum over the runs the export shows.
-`usage`, with `by_thinker` and `by_model`, is everything ever spent on the board, also by runs that a later run
-replaced. The boards were run more than once, so the table states the runs that are current, and `usage`
-states 8.703 USD (Artemis, of which 6.64 USD built the record of decisions), 2.698 USD (Kafka) and 2.357 USD (Hadoop) in all. Every entry of `runs` has its own tokens, cost
-and model. The page "Runs and cost" of the dashboard shows the same numbers, and next to them the source at `head`
-in estimated tokens (bytes over four): Checky sends a few percent of what putting every source file into a
-model would (`head_source` in the manifest, docs/adr/0264). For Kafka and Hadoop most of the cost are the
-judgments and the briefings of the day, written by `claude-opus-5-5`. With Haiku for every thinker an analysis costs
-about 0.02 USD (`CHECKY_CLAUDE_MODEL=claude-haiku-5-5`, or the lines in `config/models.yaml`).
+[`docs/results.md`](docs/results.md) says which models wrote each analysis, what the snapshots are and how the
+cost is counted.
 
 ## Bonus comparison
 
@@ -410,39 +318,14 @@ A change without a visible marker may still involve an AI tool.
 
 ![Before and after March 2025 on Artemis: changes per month, files per change, changes across modules and changes with a visible AI marker](docs/screenshots/bonus.png)
 
-Each group shows its observed dates. The same-period comparison uses the date range of the group
-with a visible AI marker. The 14-day rework share counts only changes with 14 days of follow-up by
-the later snapshot. These measures describe observed differences. They establish no cause.
-
-A third comparison needs no marker: thinly reviewed changes after the cutoff against reviewed ones. A pull request
-is thinly reviewed when it changed at least 50 lines, at most one person approved it and it drew at most one
-inline review comment per 400 changed lines (`review_thin_*` in `config/ranking.yaml`). Only changes with a review
-record count: a lone commit or a pull request missing from the cache is in neither group. A series per quarter
-shows merged pull requests, changed lines and review comments since `history_since`. The finding `thin_review`
-names a module with high fan-in that took many such lines in the year before a snapshot
-([ADR 0281](docs/adr/0281-thinly-reviewed-lines-are-placed-per-module-by-fan-in.md),
-[ADR 0282](docs/adr/0282-the-bonus-report-compares-thinly-reviewed-changes-and-shows-review-per-quarter.md)).
+These measures describe observed differences. They establish no cause. [`docs/bonus.md`](docs/bonus.md) defines
+the groups and the comparison of thinly reviewed changes.
 
 ## Add a repository
 
-Write `config/repos/<name>.yaml`. `config/repos/hadoop.yaml` is the shortest example. The fields:
-
-- `name`, `path` (may use `${CHECKY_REPOS}`), `github` (`owner/name`), `default_ref`, `history_since`, `cutoff`
-- `snapshots`: labels with `before: <date>`, `commit: <sha>`, `ref: <ref>` or `days_before_head: <N>`.
-  `compare`: the pairs to compare. `quarterly_since` adds a light snapshot at every quarter start, for charts
-  over time
-- `days_before_head: N` is the last commit before 00:00 UTC of the day of the head commit minus N days. 0 is
-  the day before the head (label `prev`), 30 is a month back (label `d30`). `daily_light: 13` adds one light
-  snapshot per day before `prev`, with the date as its label. These snapshots move with the head. They are
-  compared only through `compare`, so add `[d30, head]` and `[prev, head]` after the first pair
-  ([ADR 0251](docs/adr/0251-relative-snapshots-are-counted-back-from-the-day-of-the-head-commit.md))
-- `languages` (`java`, `typescript`, `go`, `php`), `source_roots`, `test_patterns`, `generated`, `exclude`
-- `modules`: path patterns, first match wins. `{module}` takes one path segment
-- optional: `rules` (architecture rules the repository states), `questions` (saved questions), `sarif`
-  (scanner result files), `ranking` (other numbers than `config/ranking.yaml`), `limits`, `demo_upstream`
-  (the repository a demo steps through, as in `config/repos/artemis-demo.yaml`)
-
-Then clone it to `$CHECKY_REPOS/<name>`, run `checky fetch <name>` and `checky run <name>`.
+Write `config/repos/<name>.yaml`; `config/repos/hadoop.yaml` is the shortest example and
+[`docs/repositories.md`](docs/repositories.md) lists the fields. Then clone it to `$CHECKY_REPOS/<name>`, run
+`checky fetch <name>` and `checky run <name>`.
 
 ## Add a source
 
@@ -467,5 +350,5 @@ One module in `src/checky/thinkers/` with one `Thinker` subclass, and one test m
 | `src/checky/export.py`, `views.py`, `retrieve.py` | The export, view specs and queries, finding notes for a question |
 | `config` | `repos/` (one file per repository), `ranking.yaml`, `personas.yaml`, `models.yaml` |
 | `dashboard`, `results` | The Next.js dashboard, and the export per repository that it reads |
-| `docs` | `thinkers.md`, `views.md`, `models.md`, `decisions.md`, and one record per decision in `adr/` |
+| `docs` | `thinkers.md`, `views.md`, `models.md`, `decisions.md`, `watch.md`, `results.md`, `bonus.md`, `repositories.md`, and one record per decision in `adr/` |
 | `tests` | Tests, and the example repository in `fixtures/build_fixture.py` |
