@@ -1,3 +1,4 @@
+import { Fold } from "@/components/Fold";
 import { IndexedChart } from "@/components/IndexedChart";
 import { OverTime } from "@/components/OverTime";
 import { PairBars, PairBarsGroup } from "@/components/PairBars";
@@ -78,22 +79,30 @@ export function Growth({ repo, series, indexSeries, changepoints, cutoff, baseli
   if (drawsOverTime(series)) {
     // An index of a base that is not comparable (a repository that barely existed before) would be a ratio of noise.
     const lines = comparable && baseline ? indexedLines(indexSeries, baseline) : [];
+    const indexed = baseline && lines.length >= MIN_INDEX_LINES;
+    // The small charts scale with their column, labels included, so the columns keep each chart near the
+    // 300 units OverTime draws in: two and the legend on a tablet, three on a laptop, three and the legend
+    // on a wide screen. A free fourth column would otherwise stretch the three to half again their size.
+    const small = (
+      <OverTime
+        repo={repo}
+        series={series}
+        changepoints={changepoints}
+        cutoff={cutoff}
+        zero
+        baseline={baseline}
+        gridClassName="grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+        legendCellClassName="sm:flex-col sm:gap-y-2 sm:pt-12 lg:col-span-3 lg:flex-row lg:pt-0 xl:col-span-1 xl:flex-col xl:pt-12"
+      />
+    );
+    if (!indexed) return small;
+    // The indexed chart already draws these measures; their own scales are a second look, not a second message.
     return (
-      <div className="flex min-w-0 flex-col gap-6">
-        {baseline && lines.length >= MIN_INDEX_LINES ? <IndexedChart lines={lines} baseLabel={baseline} cutoff={cutoff} changepoints={changepoints} /> : null}
-        {/* The small charts scale with their column, labels included, so the columns keep each chart near the
-            300 units OverTime draws in: two and the legend on a tablet, three on a laptop, three and the legend
-            on a wide screen. A free fourth column would otherwise stretch the three to half again their size. */}
-        <OverTime
-          repo={repo}
-          series={series}
-          changepoints={changepoints}
-          cutoff={cutoff}
-          zero
-          baseline={baseline}
-          gridClassName="grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-          legendCellClassName="sm:flex-col sm:gap-y-2 sm:pt-12 lg:col-span-3 lg:flex-row lg:pt-0 xl:col-span-1 xl:flex-col xl:pt-12"
-        />
+      <div className="flex min-w-0 flex-col gap-4">
+        <IndexedChart lines={lines} baseLabel={baseline} cutoff={cutoff} changepoints={changepoints} />
+        <Fold summary="Each measure on its own scale" count={series.length}>
+          {small}
+        </Fold>
       </div>
     );
   }

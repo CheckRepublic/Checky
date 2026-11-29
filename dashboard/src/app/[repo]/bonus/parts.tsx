@@ -39,8 +39,8 @@ export function SectionHead({ title, className }: { title: string; className?: s
 export function Lead({ sentence, detail, className }: { sentence: ReactNode; detail?: ReactNode; className?: string }) {
   return (
     <div className={cn("flex flex-col gap-1", className)}>
-      {sentence ? <p className="max-w-4xl text-lg leading-snug font-semibold text-pretty text-foreground">{sentence}</p> : null}
-      {detail ? <p className="max-w-4xl text-[13px] text-pretty text-muted-foreground">{detail}</p> : null}
+      {sentence ? <p className="max-w-5xl text-lg leading-snug font-semibold text-pretty text-foreground">{sentence}</p> : null}
+      {detail ? <div className="max-w-5xl text-[13px] text-pretty text-muted-foreground">{detail}</div> : null}
     </div>
   );
 }

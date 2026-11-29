@@ -27,6 +27,11 @@ the verdict ledger was a third tab at the bottom, drift and hotspots were tabs w
 the decision model on the drift (`drift.verdict`: intended, incidental, goal unknown) were not on the page, and
 the marker groups had bars but no sentence about risk.
 
+A later version answered them, but drew many facts twice: the three period measures as headline figures and again
+as bars, the size of the code as the indexed chart and again as three small charts, the count of marked changes
+three times, and the risk percentages in the sentence and in the bars with the group sizes in a paragraph under
+it. Artemis was about 4,200px tall at 1440px wide. Each fact now has one place in the default view; the rest is in a fold.
+
 ## Decision
 
 - The page follows the challenge, top to bottom: the headline card, "Better or worse", "Architectural drift
@@ -38,7 +43,8 @@ the marker groups had bars but no sentence about risk.
   14px for body text, 16px for panel titles, 18px for section heads and a panel's lead sentence, 28px for a
   figure, 11px only on chart axes. Explanations a reader does not need to read a panel sit behind its info icon;
   a caveat a claim depends on (a lower bound, an observed difference, a model's reading) stays visible as
-  a dashed-rule footnote, as on the verdict ledger. Folds and links of a panel sit in one footer row.
+  a dashed-rule footnote, as on the verdict ledger, one per panel at most. Folds of a panel sit in one footer
+  row; the links of the drift and hotspot panels sit in the panel header, so they cost no line of their own.
 - "Better or worse" is the verdict ledger when its `verdict.balance` note compares the same pair as the
   report and measured something. Without such a note (Kafka and Hadoop, whose exports hold no run of the thinker), or
   with the verdict `not_measured` (checky), a card in the ledger's frame answers "No answer." in the ledger's
@@ -46,31 +52,41 @@ the marker groups had bars but no sentence about risk.
   writes it, and shows the measured better and worse counts of the drift as what the export does hold, marked
   deterministic and "a count of directions, not a verdict". When the periods are not compared it shows no
   counts and says why. The page computes no verdict of its own.
-- The drift panel shows the counts of module edges, changed edges, cycles and endpoints, how many differences
-  got worse, better or neither, and the verdicts of the decision model on the classified differences of the pair
+- The drift panel shows how many differences got worse, better or neither and the counts of module edges,
+  changed edges, cycles and endpoints in one compact row, then the verdicts of the decision model on the classified differences of the pair
   as one bar per verdict in the chart hue, under one sentence such as "16 of the 40 classified differences were
-  intended: a change in their modules says it wanted them." The verdicts carry the decision model tag. Then up
-  to four of the largest classified differences with a known goal, the largest of each verdict among them so
-  that an intended one is not pushed out by larger incidental ones, each with its verdict (linked to the verdict note) and its direction, and links to the drift page, its module graph and
-  the growth chart. Goal unknown is left out of that list: on the real exports it is mostly the growth of lines
+  intended: a change in their modules says it wanted them." The verdicts carry the decision model tag. Beside
+  them the three largest classified differences with a known goal, one line each, the largest of each verdict among them so
+  that an intended one is not pushed out by larger incidental ones, each with its verdict (linked to the verdict
+  note) and its direction. The measure, the model's confidence and the notes the verdict rests on are in the
+  title of the row's name and in the linked notes. Links lead to the drift page, its module graph and the
+  growth chart. Goal unknown is left out of that list: on the real exports it is mostly the growth of lines
   and files, which the growth panel draws.
 - The indexed chart stays at the top of the growth panel, and the drift panel links to it, so it is on the page
   once.
-- The hotspots panel draws the first four emerging hotspots as two bars each, the hotspot value at the two
-  snapshots on the fixed 0 to 1 scale, with the commits per year, and links to the drift item, the hotspot
+- The hotspots panel draws the first five emerging hotspots as one row each: the file name with its path,
+  the hotspot value at the two snapshots in words ("0.06 → 0.94") and as two thin bars without labels of their
+  own on the fixed 0 to 1 scale (the earlier one lighter), the commits per year, and links to the drift item, the hotspot
   finding at the later snapshot when there is one, the module on the module map and the file on GitHub. The
   first ten are in a folded table, and a link leads to all of them on the drift page.
 - The marker panel, under the section "AI-generated risk", is titled "With and without a visible AI marker" and opens with one sentence from `riskHeadline`: whether
   the marked changes touched a hotspot file and were reworked within 14 days more often, less often or about
   as often (within 2 points) as the group they are set against, with both values. A group, or a rework base,
-  under 100 gives no comparison, and the sentence says so. The line under it says that these are the two risk
-  signals the report measures, an observed difference and not its cause, and that the marker is a lower bound.
+  under 100 gives no comparison, and the sentence says so. One line under it gives the share of the changes
+  since the cutoff that carry a marker and the first and latest marked change; the count is the headline's
+  figure and the legend's group size, so it is not said a third time. The four measures follow as paired bars,
+  four in a row on a wide screen and two below that, each bar named by a short label ("With marker", "Without")
+  because the legend names both groups in full with their sizes. Only the rework measure names its bases, in its
+  hint, since they differ from the group sizes. One footnote keeps "an observed difference, not its cause" and
+  that the marker is a lower bound; for a group too small to compare it gives the group sizes instead. The
+  sentence about the sizes and the two risk signals is behind the panel's info icon.
 - The page opens with a headline card: one large figure per measure the periods are compared on (a rate as a
   percent, a share in points, a median as its two values, "about level" within the band below), each with its
   before and since values in words, and the count of changes with a visible AI marker with "a lower bound". When
   the periods are not compared, one sentence says why in the place of the figures. Under it a strip from the
   window start to its end shows the length and the changes of each period, with the cutoff and the first marked
-  change named at their place on the strip, and a link to the limits. The figures only describe; no wording
+  change named at their place on the strip, and a link to the limits. The strip has no caption and no row of
+  its end months: the page header states the history from its first to its last day. The figures only describe; no wording
   says what caused a movement. The computed sentences stay as what Checky reads of the card.
 - Before/after bars start at zero. Only rates, medians and shares of the periods are drawn, never their counts.
   Shares sit on a fixed 0 to 100% scale, and their difference is told in points (26% to 47% is +21 points). A
@@ -83,7 +99,10 @@ the marker groups had bars but no sentence about risk.
 - Size of the code is drawn per snapshot (lines of code, files, references between modules) on a zero axis with
   the cutoff as a dashed line and changepoints as bands. Below three snapshots the two snapshots of the report
   are drawn as bars instead, which a point-in-time count allows.
-- Above those small charts one wide chart sets lines of code, files, references between modules and module edges
+- When the indexed chart below is drawn, it is the growth panel, and the three small charts with their legend
+  and data sit in a fold under it ("Each measure on its own scale"): the chart already shows the same three
+  measures. When it is not drawn, the small charts are shown openly.
+- One wide chart sets lines of code, files, references between modules and module edges
   on one plot, each indexed to its own value at the earlier snapshot of the report's pair (= 100). The raw scales
   differ by orders of magnitude, so they can share an axis only as an index; the caption says what the lines are
   relative to. The index axis starts at zero with 100 marked, so a 3% change stays flat. Module cycles join only
@@ -98,8 +117,10 @@ the marker groups had bars but no sentence about risk.
   (`unmarked_same_period`), else against all unmarked changes, and the label says which. A group, or a rework
   base, under 100 is drawn hollow and dashed with the "small group" badge; a value that was not measured has no
   bar. All groups stay in a folded table.
-- The full tables do not go away: the table of the periods is folded under the bars, and opens by itself when
-  the periods are not compared. Data marks use the one chart hue (0106), and every bar prints its label and value.
+- The headline gives the three period measures as its figures, so the panel "The two periods" shows only its
+  title, one line and the fold "All numbers", which holds their paired bars and then the full table. The fold
+  opens by itself when the periods are not compared; it then holds only the table, with a line above it that
+  says why nothing is drawn. Data marks use the one chart hue (0106), and every bar prints its label and value.
 - Without a review block the review section is a short dashed box with the command that fetches the reviews. With one, the
   quarter charts stay and the thinly reviewed groups get the same bars, with their table folded.
 - The limits are a native `<details>` that a link to `#caveats` opens.
@@ -121,6 +142,8 @@ the marker groups had bars but no sentence about risk.
 - Bars of the change counts of the two periods: unequal lengths would make the longer period look busier.
 - Percent changes of shares: 26% to 47% as +78% overstates a movement of 21 points.
 - Lines of code as two points before and after: it hides when the growth happened.
+- Repeating the headline's figures as bars in the default view, or the indexed chart's measures as small
+  charts: the same number appeared twice and the page got long.
 - The indexed lines in one colour each, as in common before/after pictures: colour means authorship and better or
   worse in this dashboard (0106), and direct labels tell the lines apart without it.
 - An index axis cut to the data: Hadoop's +2% would climb the whole plot.

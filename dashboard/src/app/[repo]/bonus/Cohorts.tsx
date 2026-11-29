@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 import { DataTable, type Column } from "@/components/DataTable";
 import { Fold } from "@/components/Fold";
 import { PairBars, PairBarsGroup } from "@/components/PairBars";
-import { ShareBar } from "@/components/ShareBar";
 import { ToneBadge } from "@/components/views/ToneBadge";
 import { fieldLabel } from "@/components/views/values";
 import { COHORT_MEASURES, groupBars, groupSummary, SMALL_GROUP, type CohortMeasure } from "@/lib/cohort";
@@ -12,13 +11,15 @@ import { num, str, type Dict } from "@/lib/payload";
 import { cn } from "@/lib/utils";
 
 import { isShare, percent, show } from "./numbers";
-import { FOLD_TABLE, FOOTNOTE, PANEL_FOOT } from "./parts";
+import { FOLD_TABLE, PANEL_FOOT } from "./parts";
 
 /** A group of changes after the cutoff, as cohort.ai writes it, with how the page names it. */
 export interface CohortGroup {
   id: string;
-  /** Over the size of the group, and next to its bars. */
+  /** Over the size of the group, and in the legend of its bars. */
   title: string;
+  /** Next to each of its bars, where the legend has named the group in full already: "With marker". */
+  short?: string;
   /** Over its column of the table. */
   header: string;
   group: Dict;
@@ -141,8 +142,10 @@ export function CohortTable({ groups, noun = CHANGES }: { groups: readonly Cohor
   );
 }
 
-/** groupBars counts in changes; the review groups hold only merged pull requests (docs/adr/0282). */
-const sizeOf = (size: string, noun: Noun) => (noun === CHANGES ? size : size.replace(/\bchanges\b/, noun.plural).replace(/\bchange\b/, noun.singular));
+const reworkBase = (group: Dict) => {
+  const base = num(group.rework_eligible);
+  return base !== null ? formatInt(base) : "?";
+};
 
 /**
  * One group against another, as paired bars per known measure. A group or a rework base under SMALL_GROUP
@@ -177,15 +180,18 @@ export function CohortBars({ main, compare, noun = CHANGES, className }: { main:
           </span>
         ) : null}
       </p>
-      <PairBarsGroup className="gap-x-6 sm:grid-cols-2">
+      {/* Four measures in one row on a wide screen: the panel has the full width, and two rows of two would double its height. */}
+      <PairBarsGroup className="gap-x-6 sm:grid-cols-2 xl:grid-cols-4">
         {rows.map((row) => (
           <PairBars
             key={row.key}
             label={row.label}
-            hint={row.hint}
+            // The legend gives each group's size; only rework counts a different base, so only its hint names it.
+            hint={row.key === "rework_share" ? `${row.hint}, of ${reworkBase(main.group)} and ${reworkBase(compare.group)} eligible ${noun.plural}` : row.hint}
             max={row.max}
             summary={groupSummary([row])}
-            bars={row.bars.map((bar, index) => ({ label: bar.label, value: bar.value, text: bar.text, note: sizeOf(bar.size, noun), tone: index === 0 ? "main" : "compare", hollow: bar.small }))}
+            inline
+            bars={row.bars.map((bar, index) => ({ label: (index === 0 ? main.short : compare.short) ?? bar.label, value: bar.value, text: bar.text, tone: index === 0 ? "main" : "compare", hollow: bar.small }))}
           />
         ))}
       </PairBarsGroup>
@@ -200,43 +206,33 @@ interface MarkerFactsProps {
   month: string;
 }
 
-/** How far the visible AI marker spread after the cutoff: count, share, first and latest marked change. */
+/**
+ * How far the visible AI marker spread after the cutoff, as one line: share, first and latest marked change.
+ * The count itself is the headline's figure and the legend's group size, so it is not said a third time here.
+ */
 export function MarkerFacts({ marked, after, month }: MarkerFactsProps) {
-  const n = num(marked.n);
   const share = num(marked.share);
   const first = formatDate(str(marked.first_change));
   const last = formatDate(str(marked.last_change));
+  if (share === null && !first) return null;
   return (
-    <div className="flex min-w-0 flex-col gap-3">
-      <div className="flex flex-col gap-0.5">
-        <span className="text-[28px] leading-tight font-semibold text-chart-1 tabular-nums">{n !== null ? formatInt(n) : "?"}</span>
-        <span className="text-[13px] text-muted-foreground">changes since {month} carry a visible AI marker</span>
-        {n !== null && n < SMALL_GROUP ? <span className="mt-1">{smallBadge}</span> : null}
-      </div>
+    <p className="m-0 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[13px] text-muted-foreground tabular-nums">
       {share !== null ? (
-        <div className="flex flex-col gap-1.5">
-          <span className="flex items-baseline justify-between gap-3 text-[13px]">
-            <span className="text-muted-foreground">Share of the changes since {month}</span>
-            <span className="font-semibold tabular-nums">{percent(share)}</span>
-          </span>
-          <ShareBar share={share} className="h-2" />
-          {after !== null ? <span className="text-xs text-faint tabular-nums">of {formatInt(after)} changes, on a 0 to 100% scale</span> : null}
-        </div>
+        <span>
+          <span className="font-semibold text-foreground">{percent(share)}</span> of the {after !== null ? `${formatInt(after)} ` : ""}changes since {month} carry a marker
+        </span>
       ) : null}
       {first ? (
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[13px]">
-          <dt className="text-muted-foreground">First marked change</dt>
-          <dd className="text-right tabular-nums">{first}</dd>
-          {last ? (
+        <span>
+          First marked change <span className="text-foreground">{first}</span>
+          {last && last !== first ? (
             <>
-              <dt className="text-muted-foreground">Latest marked change</dt>
-              <dd className="text-right tabular-nums">{last}</dd>
+              , latest <span className="text-foreground">{last}</span>
             </>
           ) : null}
-        </dl>
+        </span>
       ) : null}
-      <p className={FOOTNOTE}>A lower bound: a marker is a tool credit or a recognised AI account in a commit or pull request, and many changes made with an AI tool carry none.</p>
-    </div>
+    </p>
   );
 }
 

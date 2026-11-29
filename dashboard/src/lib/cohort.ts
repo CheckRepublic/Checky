@@ -374,18 +374,18 @@ const RISK_MEASURES = [
  * Within 2 points counts as about as often. A group or a rework base under SMALL_GROUP gives no comparison
  * of that measure, and the sentence says so instead. null when the report has no group to compare with.
  * Like reworkHeadline of the review groups, it only describes: the groups differ in more than the marker.
+ * `footnote` is the part of `detail` a reader must see next to the sentence (what was left out, and why the
+ * difference is no cause); the group sizes in the rest of `detail` are on the legend of the bars already.
  */
-export function riskHeadline(marked: Dict, against: { id: "unmarked_same_period" | "unmarked"; group: Dict } | null): { sentence: string; detail: string } | null {
+export function riskHeadline(marked: Dict, against: { id: "unmarked_same_period" | "unmarked"; group: Dict } | null): { sentence: string; detail: string; footnote: string } | null {
   if (!against) return null;
   const other = against.group;
   const others = against.id === "unmarked_same_period" ? "changes without one in the same period" : "changes without one";
   const nMarked = num(marked.n);
   const nOther = num(other.n);
   if (nMarked === null || nOther === null || nMarked < SMALL_GROUP || nOther < SMALL_GROUP) {
-    return {
-      sentence: "Too few changes with a visible AI marker to compare how often they touched a hotspot file or were reworked.",
-      detail: `${nMarked !== null ? capital(counted(nMarked, "change")) : "An unstated number of changes"} with a marker and ${nOther !== null ? counted(nOther, "change") : "an unstated number"} without one; each group needs at least ${formatInt(SMALL_GROUP)}.`,
-    };
+    const detail = `${nMarked !== null ? capital(counted(nMarked, "change")) : "An unstated number of changes"} with a marker and ${nOther !== null ? counted(nOther, "change") : "an unstated number"} without one; each group needs at least ${formatInt(SMALL_GROUP)}.`;
+    return { sentence: "Too few changes with a visible AI marker to compare how often they touched a hotspot file or were reworked.", detail, footnote: detail };
   }
 
   const clauses: { text: string; higher: boolean | null }[] = [];
@@ -423,8 +423,10 @@ export function riskHeadline(marked: Dict, against: { id: "unmarked_same_period"
   const reworkA = num(marked.rework_eligible);
   const reworkB = num(other.rework_eligible);
   const bases = `${formatInt(nMarked)} changes with a marker and ${formatInt(nOther)} without${reworkA !== null && reworkB !== null ? `; rework of the ${formatInt(reworkA)} and ${formatInt(reworkB)} with 14 days of follow-up` : ""}.`;
+  const caveat = "An observed difference, not its cause: the groups differ in more than the marker, and the marker is a lower bound.";
   return {
     sentence,
-    detail: [`Touching a hotspot file and being reworked soon are the two risk signals the report measures, here over ${bases}`, ...left, "An observed difference, not its cause: the groups differ in more than the marker, and the marker is a lower bound."].join(" "),
+    detail: [`Touching a hotspot file and being reworked soon are the two risk signals the report measures, here over ${bases}`, ...left, caveat].join(" "),
+    footnote: [...left, caveat].join(" "),
   };
 }

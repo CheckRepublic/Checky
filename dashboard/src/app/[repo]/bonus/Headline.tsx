@@ -1,6 +1,6 @@
 import { deltaText, isLevel, periodRibbon, valueText, type Shift } from "@/lib/cohort";
 import { formatDate, formatInt } from "@/lib/format";
-import { fullDay, monthLabel } from "@/lib/today";
+import { fullDay } from "@/lib/today";
 import { cn } from "@/lib/utils";
 
 import { percent, plural } from "./numbers";
@@ -110,7 +110,6 @@ export function Headline({ month, shifts, sentence, marker, marked, changes, win
           role="img"
           aria-label={`Before: ${before}, ${formatDate(windowFrom)} to ${formatDate(cutoff)}. Since: ${after}, to ${formatDate(windowTo)}.${firstMarked ? ` First change with a visible AI marker on ${formatDate(firstMarked)}.` : ""}`}
         >
-          <figcaption className="text-[13px] font-medium text-foreground">The two periods that are compared</figcaption>
           {/* The marks are named at their place on the strip. On a phone a pinned label has no room, so the same texts follow as lines below. */}
           <div className="relative hidden h-5 sm:block">
             <span className={cn("absolute bottom-0 text-xs whitespace-nowrap text-foreground", pin(at).className)} style={pin(at).style}>
@@ -149,10 +148,6 @@ export function Headline({ month, shifts, sentence, marker, marked, changes, win
               </span>
             </div>
           ) : null}
-          <div className="flex justify-between gap-3 text-xs text-faint tabular-nums">
-            <span>{monthLabel(windowFrom)}</span>
-            <span>{monthLabel(windowTo)}</span>
-          </div>
           {/* A phone has no room for the lengths inside the strip, so they lead the list of marks. */}
           <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-xs text-muted-foreground sm:hidden">
             <li>

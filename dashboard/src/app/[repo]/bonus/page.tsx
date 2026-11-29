@@ -19,13 +19,12 @@ import { readReview } from "@/lib/reviewDepth";
 import { num, rec, str, strList, type Dict } from "@/lib/payload";
 import { indexedLines, MIN_INDEX_LINES } from "@/lib/indexed";
 import { fullDay } from "@/lib/today";
-import { cn } from "@/lib/utils";
 import { pickBalance, toLedger } from "@/lib/verdict";
 
 import { CHANGES, CohortBars, Cohorts, CohortTable, MarkerFacts, PULL_REQUESTS, type CohortGroup } from "./Cohorts";
 import { Headline } from "./Headline";
 import { plural } from "./numbers";
-import { FOLD_TABLE, Lead, LEAD_BLOCK, PANEL_FOOT, SectionHead } from "./parts";
+import { FOLD_TABLE, FOOTNOTE, Lead, LEAD_BLOCK, PANEL_FOOT, SectionHead } from "./parts";
 import { Growth, PeriodShifts, drawsOverTime } from "./PeriodShifts";
 import { capsText, periodRows, PeriodsTable } from "./PeriodsTable";
 import { coverageLine, coverageText, reworkHeadline, ReviewTrend, ruleText } from "./Review";
@@ -44,6 +43,8 @@ const GROWTH_METRICS = [
 /** What the indexed chart may set on one plot: the size of the code and its module structure. lib/indexed.ts drops a small count. */
 const INDEX_METRICS = [...GROWTH_METRICS, { metric: "repo.module_edges", title: "Module edges" }, { metric: "repo.cycle_count", title: "Module cycles" }] as const;
 const GROWTH_IDS = new Set<string>(GROWTH_METRICS.map((entry) => entry.metric));
+
+const MARKER_BOUND = "A visible AI marker is a lower bound: a marker is a tool credit or a recognised AI account in a commit or pull request, and many changes made with an AI tool carry none.";
 
 export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
   const { repo } = await props.params;
@@ -111,7 +112,7 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
   const nAfter = num(after.changes);
 
   const markerGroups: CohortGroup[] = [
-    { id: "marked", title: "With a visible AI marker", header: "With a visible AI marker", group: marked, shareOf: "of those after the cutoff" },
+    { id: "marked", title: "With a visible AI marker", short: "With marker", header: "With a visible AI marker", group: marked, shareOf: "of those after the cutoff" },
     { id: "unmarked", title: "Without a visible marker", header: "Without a visible marker", group: unmarked, shareOf: "of those after the cutoff" },
     ...(hasSamePeriod
       ? [{ id: "same-period", title: "Without a marker, same period", header: "Without a visible marker (same period)", group: samePeriod, shareOf: "of those after the cutoff" }]
@@ -123,6 +124,7 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
     ? {
         id: against.id,
         title: against.id === "unmarked_same_period" ? "Without a marker, same period" : "Without a visible marker",
+        short: "Without",
         header: "",
         group: against.group,
         shareOf: "of those after the cutoff",
@@ -139,8 +141,8 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
     return base !== null ? `of the ${formatInt(base)} with a review record (bots left out)` : "of those with a review record (bots left out)";
   };
   const reviewGroups: [CohortGroup, CohortGroup] = [
-    { id: "thin", title: "Thinly reviewed", header: "Thinly reviewed", group: thinGroup, shareOf: withRecord(thinGroup), unit: "merged pull requests" },
-    { id: "reviewed", title: "Not thinly reviewed", header: "Not thinly reviewed", group: reviewedGroup, shareOf: withRecord(reviewedGroup), unit: "merged pull requests" },
+    { id: "thin", title: "Thinly reviewed", short: "Thin", header: "Thinly reviewed", group: thinGroup, shareOf: withRecord(thinGroup), unit: "merged pull requests" },
+    { id: "reviewed", title: "Not thinly reviewed", short: "Not thin", header: "Not thinly reviewed", group: reviewedGroup, shareOf: withRecord(reviewedGroup), unit: "merged pull requests" },
   ];
   const reworkSaid = review ? reworkHeadline(thinGroup, reviewedGroup) : null;
   const head = headSnapshot(manifest);
@@ -215,22 +217,24 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
             A marker can be a tool credit or a recognised AI account in a commit or pull request.
             {hasSamePeriod ? " The same-period group uses the observed dates of changes with a visible AI marker, which limits the effect of comparing different times." : ""} The groups differ in
             more than the marker, so a difference between them is an observation, not a measured effect of the marker.
+            {riskSaid && riskSaid.detail !== riskSaid.footnote ? ` ${riskSaid.detail}` : ""}
           </>
         }
         id="marker"
         level={3}
         flush
       >
-        {riskSaid ? <Lead sentence={riskSaid.sentence} detail={riskSaid.detail} className={LEAD_BLOCK} /> : null}
-        <div className={cn("grid min-w-0 gap-x-10 gap-y-6 px-5 pb-5 lg:grid-cols-12", riskSaid && "pt-5")}>
-          <div className="min-w-0 lg:col-span-4">
-            <MarkerFacts marked={marked} after={nAfter} month={month} />
-          </div>
+        {riskSaid || num(marked.share) !== null || str(marked.first_change) ? (
+          <Lead sentence={riskSaid?.sentence ?? null} detail={<MarkerFacts marked={marked} after={nAfter} month={month} />} className={LEAD_BLOCK} />
+        ) : null}
+        <div className="flex min-w-0 flex-col gap-4 px-5 pt-4 pb-5">
           {compareGroup ? (
-            <CohortBars main={markerGroups[0] as CohortGroup} compare={compareGroup} noun={CHANGES} className="lg:col-span-8" />
+            <CohortBars main={markerGroups[0] as CohortGroup} compare={compareGroup} noun={CHANGES} />
           ) : (
-            <p className="text-[13px] text-muted-foreground lg:col-span-8">The report holds no group without a marker to set the marked changes against.</p>
+            <p className="text-[13px] text-muted-foreground">The report holds no group without a marker to set the marked changes against.</p>
           )}
+          {/* The comparison's own caveat, or the group sizes when there is none; the sizes of a comparison are on the legend. */}
+          <p className={FOOTNOTE}>{riskSaid && /lower bound/.test(riskSaid.footnote) ? riskSaid.footnote : `${riskSaid ? `${riskSaid.footnote} ` : ""}${MARKER_BOUND}`}</p>
         </div>
         <div className={PANEL_FOOT}>
           <Fold summary="All groups as a table" count={markerGroups.length} className="basis-full" contentClassName={FOLD_TABLE}>
@@ -266,7 +270,7 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
       <Panel
         data-checky-target="periods"
         title="The two periods"
-        description={`before ${cutoff}: ${nBefore !== null ? plural(nBefore, "change", "changes") : "size not stated"} · after: ${nAfter !== null ? plural(nAfter, "change", "changes") : "size not stated"}`}
+        description="every measure of the report, before and after the cutoff"
         info={
           <>
             Change activity is counted over the changes merged in each period ({formatDate(windowFrom) || "?"} to {cutoff}, and {cutoff} to {formatDate(windowTo) || "?"}). The periods differ in
@@ -281,16 +285,16 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
         level={3}
         flush
       >
-        <div className="px-5 pb-5">
-          {comparable.ok ? (
-            <PeriodShifts shifts={shifts} month={month} />
-          ) : (
-            <p className="text-[13px] text-muted-foreground">No bars and no change are drawn: {comparable.reason}. Every number of the report is in the table.</p>
-          )}
-        </div>
-        {/* Open when nothing is drawn above it, so the numbers are not hidden behind a click as well. */}
+        {comparable.ok ? null : <p className="px-5 pb-4 text-[13px] text-muted-foreground">No bars and no change are drawn: {comparable.reason}. Every number of the report is in the table.</p>}
+        {/* The headline card gives these measures as its figures, so their bars wait in the fold with the table.
+            It opens by itself when nothing is drawn, so the numbers are not hidden behind a click as well. */}
         <div className={PANEL_FOOT}>
           <Fold summary="All numbers" count={rows.length} open={!comparable.ok} className="basis-full" contentClassName={FOLD_TABLE}>
+            {comparable.ok ? (
+              <div className="px-5 pt-1 pb-5">
+                <PeriodShifts shifts={shifts} month={month} />
+              </div>
+            ) : null}
             <PeriodsTable rows={rows} compared={comparable.ok} />
           </Fold>
         </div>

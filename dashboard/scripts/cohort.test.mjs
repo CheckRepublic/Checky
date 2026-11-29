@@ -412,6 +412,7 @@ test("riskHeadline names both risk signals of the marked changes against the sam
   assert.match(said.detail, /124 changes with a marker and 2,983 without; rework of the 112 and 2,862 with 14 days of follow-up/);
   assert.match(said.detail, /An observed difference, not its cause/);
   assert.match(said.detail, /lower bound/);
+  assert.equal(said.footnote, "An observed difference, not its cause: the groups differ in more than the marker, and the marker is a lower bound.");
   noDashes(said.sentence);
   noDashes(said.detail);
 });
@@ -439,11 +440,13 @@ test("riskHeadline compares nothing for a small group or a small rework base", (
   const small = riskHeadline(CHECKY.marked, { id: "unmarked_same_period", group: { n: 26, share_hotspot: 0.38, rework_share: null, rework_eligible: 0 } });
   assert.equal(small.sentence, "Too few changes with a visible AI marker to compare how often they touched a hotspot file or were reworked.");
   assert.equal(small.detail, "12 changes with a marker and 26 changes without one; each group needs at least 100.");
+  assert.equal(small.footnote, small.detail);
   assert.doesNotMatch(small.sentence, /more|less/);
 
   const thinRework = riskHeadline({ ...ARTEMIS.marked, rework_eligible: 80 }, { id: "unmarked_same_period", group: ARTEMIS.same });
   assert.equal(thinRework.sentence, "Changes with a visible AI marker touched a hotspot file more often (48% against 36%) than changes without one in the same period.");
   assert.match(thinRework.detail, /Too few changes with 14 days of follow-up to compare rework \(80 and 2,862\)\./);
+  assert.match(thinRework.footnote, /^Too few changes with 14 days of follow-up to compare rework \(80 and 2,862\)\. An observed difference, not its cause/);
 
   const unmeasured = riskHeadline({ ...ARTEMIS.marked, rework_share: null }, { id: "unmarked_same_period", group: ARTEMIS.same });
   assert.match(unmeasured.detail, /Rework within 14 days was not measured\./);

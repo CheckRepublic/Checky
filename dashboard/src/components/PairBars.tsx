@@ -31,6 +31,8 @@ interface PairBarsProps {
   summary: string;
   /** How the main bar differs from the other: "+29%", "+21 points". */
   delta?: string;
+  /** Label, track and value of a bar on one line, for short labels in a narrow column. The note moves under the label. */
+  inline?: boolean;
   className?: string;
 }
 
@@ -39,7 +41,7 @@ interface PairBarsProps {
  * (docs/adr/0106). Every bar prints its label and value, so the lighter fill of the compared group is
  * never the only way to tell the bars apart.
  */
-export function PairBars({ label, labelNode, hint, bars, max, summary, delta, className }: PairBarsProps) {
+export function PairBars({ label, labelNode, hint, bars, max, summary, delta, inline = false, className }: PairBarsProps) {
   return (
     <figure className={cn("m-0 flex min-w-0 flex-col gap-2", className)} data-checky-data={summary}>
       <figcaption className="flex min-w-0 flex-col">
@@ -53,6 +55,30 @@ export function PairBars({ label, labelNode, hint, bars, max, summary, delta, cl
       <ul className="m-0 flex list-none flex-col gap-2 p-0" aria-label={label}>
         {bars.map((bar, index) => {
           const share = bar.value === null || max <= 0 ? 0 : Math.min(1, Math.max(0, bar.value / max));
+          const fill = cn(
+            "block h-full rounded-full",
+            bar.hollow ? "border border-dashed border-chart-1 bg-chart-1/15" : bar.tone === "main" ? "bg-chart-1" : "bg-chart-1/40",
+            share > 0 && "min-w-0.5",
+          );
+          const value = <span className={cn("shrink-0 tabular-nums", bar.value === null ? "text-faint" : "font-medium text-foreground")}>{bar.text}</span>;
+          if (inline) {
+            return (
+              <li key={`${bar.label}:${index}`} className="grid min-w-0 grid-cols-[minmax(0,6rem)_minmax(2rem,1fr)_auto] items-center gap-x-2.5 text-[13px]">
+                <span className="flex min-w-0 flex-col text-muted-foreground">
+                  <span className="truncate">{bar.label}</span>
+                  {bar.note ? <span className="text-xs text-faint tabular-nums">{bar.note}</span> : null}
+                </span>
+                {bar.value === null ? (
+                  <span aria-hidden="true" />
+                ) : (
+                  <span aria-hidden="true" className="block h-2 overflow-hidden rounded-full bg-muted">
+                    <i className={fill} style={{ width: `${(share * 100).toFixed(2)}%` }} />
+                  </span>
+                )}
+                {value}
+              </li>
+            );
+          }
           return (
             <li key={`${bar.label}:${index}`} className="flex min-w-0 flex-col gap-1">
               {/* The size of the group belongs to the group, so it follows the label and leaves the value alone at the right end. */}
@@ -61,21 +87,14 @@ export function PairBars({ label, labelNode, hint, bars, max, summary, delta, cl
                   {bar.label}
                   {bar.note ? <span className="text-xs whitespace-nowrap text-faint tabular-nums"> · {bar.note}</span> : null}
                 </span>
-                <span className={cn("shrink-0 tabular-nums", bar.value === null ? "text-faint" : "font-medium text-foreground")}>{bar.text}</span>
+                {value}
               </span>
               {bar.value === null ? (
                 // Keeps the rows of measures side by side aligned. An empty track would read as zero.
                 <span aria-hidden="true" className="block h-2" />
               ) : (
                 <span aria-hidden="true" className="block h-2 overflow-hidden rounded-full bg-muted">
-                  <i
-                    className={cn(
-                      "block h-full rounded-full",
-                      bar.hollow ? "border border-dashed border-chart-1 bg-chart-1/15" : bar.tone === "main" ? "bg-chart-1" : "bg-chart-1/40",
-                      share > 0 && "min-w-0.5",
-                    )}
-                    style={{ width: `${(share * 100).toFixed(2)}%` }}
-                  />
+                  <i className={fill} style={{ width: `${(share * 100).toFixed(2)}%` }} />
                 </span>
               )}
             </li>
