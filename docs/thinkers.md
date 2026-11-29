@@ -78,6 +78,17 @@ the 300 files with the highest hotspot value plus every file of a ranked hotspot
 months, complexity, hotspot rank, touched by a change of the span). No sentence is built from them.
 `briefing.today` does not send them to its model, and their numbers are not numbers its text may state.
 
+`insights.facts` is a pair thinker without a model beside it (`docs/adr/0323`): one note for every key pair
+that ends at the newest snapshot, with the chart data of the page "Insights" that a view cannot count from
+the export. The export holds a change only when another note points to it, so merges are counted here, where
+`ctx.inputs("change")` gives all of them. Its window is the one of `news.facts`, and a test holds the two
+counts of merged changes against each other. The field `widest` has the six merged changes of the window that
+reach the most modules of the newest snapshot. A merge changed a module when the change names it. A module
+imports a changed file when one of its production files imports a file the merge changed, by the file edges
+of the dependency graph of the newest snapshot. Each row carries the warning signs the briefing measures
+(large change, merged without an approval, changed a hotspot file, AI marker); a kind that is not measured
+for the window is not listed. The note holds no name and no login.
+
 `verdict.balance` is a pair thinker without a model too (`docs/adr/0272`). It answers "is the project better
 than before?" for one pair only: the key pair that spans the cutoff and ends at the newest snapshot. Every
 other pair gets a fingerprint of `False`. The note is a ledger of five rows, each "lower is better": rule
