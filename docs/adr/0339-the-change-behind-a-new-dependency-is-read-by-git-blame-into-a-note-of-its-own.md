@@ -55,5 +55,6 @@ change of a line by itself.
 - Measured on Artemis (production board, 29 Nov 2026): the pair t0..head asks about 57 items with 216 lines in
   156 files, and git blame named a change for 215 of them in about 10 seconds. The four key pairs took 13.6
   seconds together.
-- The export keeps at most 100 drift items per type of a key pair (0137). On a repository with more, a key of
-  `items` can name an item the export left out, so a page skips keys it cannot find.
+- The export follows the sources of an exported note, so every drift item the note asked about is exported, also
+  one beyond the limit of 100 items per type of a key pair (0137), and every key of `items` is found. On Artemis
+  all of them are within that limit already, so the export does not grow there.
