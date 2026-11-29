@@ -1,5 +1,6 @@
 import { AppLink } from "@/components/AppLink";
 import { Fold } from "@/components/Fold";
+import { compact } from "@/components/OverTime";
 import { Segmented } from "@/components/Segmented";
 import { formatNumber } from "@/components/views/values";
 import { joinClauses } from "@/lib/chartSummary";
@@ -8,7 +9,6 @@ import { shortCommit } from "@/lib/format";
 import type { Snapshot } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-import { compact } from "./OverTime";
 import type { RibbonStep } from "./period";
 import { RibbonHandles } from "./RibbonHandles";
 import { counted, dayDate, monthDate } from "./shared";
