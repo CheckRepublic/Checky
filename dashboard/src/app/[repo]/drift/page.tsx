@@ -13,6 +13,7 @@ import { getManifest, getNoteIndex, getNotes } from "@/lib/board";
 import { API_TYPES, changepoints, codeLines, driftVerdicts, listAllPairs, listPairs, repoTrend, shownCount, type PairInfo, type Verdict } from "@/lib/drift";
 import { formatInt } from "@/lib/format";
 import { str } from "@/lib/payload";
+import { releasesOf } from "@/lib/releaseMarks";
 
 import { changeGroups } from "./AllChanges";
 import { ApiSurface } from "./ApiSurface";
@@ -73,6 +74,7 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
     getNotes(repo, "adr"),
   ]);
   const github = manifest?.github;
+  const releases = releasesOf(await getNotes(repo, "deploy.event"));
   const scopeParam = single(searchParams.graph);
   const state: DriftState = {
     repo,
@@ -97,7 +99,7 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
   const periods = named.length === 1 && stepLabels.has(named[0]?.label ?? "") ? [] : named;
   const series = trend.find((entry) => entry.metric === RIBBON_METRIC) ?? trend[0] ?? null;
   const ribbon = (
-    <Ribbon repo={repo} snapshots={snapshots} steps={steps} periods={periods} pair={pair} series={series} changepoints={points} everything={period.everything} isEverything={period.isEverything} />
+    <Ribbon repo={repo} snapshots={snapshots} steps={steps} periods={periods} pair={pair} series={series} changepoints={points} everything={period.everything} isEverything={period.isEverything} releases={releases} />
   );
   const hasRibbon = snapshots.length >= 2;
 
@@ -170,7 +172,7 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
             info="One small chart per metric on a shared time axis. Bands mark changepoints: steps in which the module graph changed more than in the other steps. Dashed lines mark the two snapshots of this pair."
             id="time"
           >
-            <OverTime repo={repo} series={trend} changepoints={points} pair={pair} />
+            <OverTime repo={repo} series={trend} changepoints={points} pair={pair} releases={releases} />
           </Panel>
           <Changepoints repo={repo} points={points} pair={pair} notes={index} decisions={decisions} />
         </PageGrid>

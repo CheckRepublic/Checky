@@ -1,12 +1,14 @@
 import { AppLink } from "@/components/AppLink";
 import { Fold } from "@/components/Fold";
 import { compact } from "@/components/OverTime";
+import { ReleaseLegend, ReleaseTicks } from "@/components/ReleaseTicks";
 import { Segmented } from "@/components/Segmented";
 import { cardCaption, cardTitle } from "@/components/type";
 import { formatNumber } from "@/components/views/values";
 import { joinClauses } from "@/lib/chartSummary";
 import type { Changepoint, PairInfo, TrendSeries } from "@/lib/drift";
 import { shortCommit } from "@/lib/format";
+import { marksBetweenSnapshots, releaseClause, releasesWithin, releaseSentence, type Release } from "@/lib/releaseMarks";
 import type { Snapshot } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -30,6 +32,8 @@ interface RibbonProps {
   everything: string;
   /** True when the page shows the whole history: no period is picked, nothing is muted. */
   isEverything: boolean;
+  /** Releases of the repo, drawn as ticks on the axis; none are drawn without them. */
+  releases?: readonly Release[];
 }
 
 /** Plain names of the repo metrics, for the sentence under the heading. */
@@ -147,6 +151,7 @@ export function Ribbon(props: RibbonProps) {
           Unusual step: the module graph changed much more than in the other steps
         </p>
       ) : null}
+      <ReleaseLegend releases={releasesWithin(props.releases ?? [], Date.parse(snapshots[0]?.date ?? ""), Date.parse(snapshots.at(-1)?.date ?? ""))} note="each placed between its two snapshots by date" className="flex" />
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         {options.length > 0 ? (
           <Segmented label="Periods" options={options} />
@@ -172,9 +177,10 @@ export function Ribbon(props: RibbonProps) {
   );
 }
 
-function Chart({ repo, snapshots, steps, pair, series, changepoints, isEverything, everything, W }: RibbonProps & { W: number }) {
+function Chart({ repo, snapshots, steps, pair, series, changepoints, isEverything, everything, releases, W }: RibbonProps & { W: number }) {
   const n = snapshots.length;
   const x = (index: number) => PAD + (index / (n - 1)) * (W - 2 * PAD);
+  const releaseMarks = marksBetweenSnapshots(releases ?? [], snapshots.map((snapshot) => Date.parse(snapshot.date)), snapshots.map((_, index) => x(index)));
   const indexOf = (commit: string) => snapshots.findIndex((snapshot) => snapshot.commit === commit);
   const fromIndex = indexOf(pair.fromCommit);
   const toIndex = indexOf(pair.toCommit);
@@ -270,6 +276,7 @@ function Chart({ repo, snapshots, steps, pair, series, changepoints, isEverythin
     most > 0 ? `Most differences in one step: ${formatNumber(most)}, from ${snapshots[largest]?.label} to ${snapshots[largest + 1]?.label}.` : "",
     [...marked.keys()].map((index) => `Unusual step from ${snapshots[index]?.label} to ${snapshots[index + 1]?.label}.`).join(" "),
     from && to ? `Selected: ${from.label} to ${to.label}.` : "The whole history is shown.",
+    releaseSentence(releaseMarks),
   ]
     .filter(Boolean)
     .join(" ");
@@ -279,6 +286,7 @@ function Chart({ repo, snapshots, steps, pair, series, changepoints, isEverythin
     firstPoint && lastPoint && firstPoint !== lastPoint ? `${metric} ${formatNumber(firstPoint.value)} at ${firstPoint.snapshot.label} to ${formatNumber(lastPoint.value)} at ${lastPoint.snapshot.label}` : "",
     marked.size > 0 ? `unusual: ${[...marked.keys()].map((index) => `${snapshots[index]?.label} to ${snapshots[index + 1]?.label}`).join(", ")}` : "",
     from && to ? `selected: ${from.label} to ${to.label}` : "",
+    releaseClause(releaseMarks),
   ]);
 
   return (
@@ -286,6 +294,7 @@ function Chart({ repo, snapshots, steps, pair, series, changepoints, isEverythin
     <div className="relative mt-6" data-checky-data={data}>
         <svg className="relative z-10 block h-auto w-full overflow-visible" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
 
+          <ReleaseTicks marks={releaseMarks} base={BASE} />
           {points.length > 1 ? (
             <>
               <polygon className="fill-chart-1/5" points={area(points)} />

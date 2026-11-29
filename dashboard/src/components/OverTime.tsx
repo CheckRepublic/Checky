@@ -1,10 +1,12 @@
 import { Fold } from "@/components/Fold";
 import { NoteLink } from "@/components/NoteLink";
+import { ReleaseLegend, ReleaseTicks } from "@/components/ReleaseTicks";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatNumber, niceTicks } from "@/components/views/values";
 import { joinClauses, seriesSummary } from "@/lib/chartSummary";
 import type { Changepoint, PairInfo, TrendPoint, TrendSeries } from "@/lib/drift";
 import { formatDate } from "@/lib/format";
+import { marksOnTime, releaseClause, releasesWithin, releaseSentence, type Release } from "@/lib/releaseMarks";
 import { cn } from "@/lib/utils";
 
 interface OverTimeProps {
@@ -31,6 +33,8 @@ interface OverTimeProps {
   legendCellClassName?: string;
   /** Also print the first value in each caption, next to the change: "+12% from 1,234 at 2024-10". */
   showFirst?: boolean;
+  /** Releases of the repo, drawn as ticks on the time axis of every chart; none are drawn without them. */
+  releases?: readonly Release[];
 }
 
 // Close to the width a chart gets on a wide screen, so the 11px labels render at about that size.
@@ -78,9 +82,10 @@ interface ChartProps {
   zero: boolean;
   baseline?: string;
   showFirst: boolean;
+  releases: readonly Release[];
 }
 
-function Chart({ series, domain, changepoints, pair, cutoff, zero, baseline, showFirst }: ChartProps) {
+function Chart({ series, domain, changepoints, pair, cutoff, zero, baseline, showFirst, releases }: ChartProps) {
   const values = series.points.map((point) => point.value);
   const low = Math.min(...values);
   const high = Math.max(...values);
@@ -106,12 +111,14 @@ function Chart({ series, domain, changepoints, pair, cutoff, zero, baseline, sho
   const bottom = MARGIN.top + PLOT.height;
   const cutoffAt = cutoff !== null ? x(domain, cutoff) : null;
   const start = x(domain, Date.parse(first.date));
+  const releaseMarks = marksOnTime(releases, domain.min, domain.max, (time) => x(domain, time));
 
   // What Checky reads of the line: its peak, its two ends, its low, and the changepoints in it.
   const data = joinClauses([
     seriesSummary(series.title, series.points.map((point) => ({ at: formatDate(point.date), value: point.value })), formatNumber),
     changepoints.length > 0 ? `${changepoints.length} ${changepoints.length === 1 ? "changepoint" : "changepoints"} shaded` : "",
     cutoff !== null ? `cutoff ${formatDate(new Date(cutoff).toISOString())}` : "",
+    releaseClause(releaseMarks),
   ]);
 
   return (
@@ -123,7 +130,7 @@ function Chart({ series, domain, changepoints, pair, cutoff, zero, baseline, sho
           {showFirst ? `${relative(since.value, last.value)} from ${formatNumber(since.value)} at ${since.label}` : `${relative(since.value, last.value)} since ${since.label}`}
         </span>
       </figcaption>
-      <svg className="block h-auto w-full overflow-visible" viewBox={`0 0 ${SIZE.width} ${SIZE.height}`} role="img" aria-label={`${series.title} at ${series.points.length} snapshots: ${formatNumber(first.value)} on ${formatDate(first.date)}, ${formatNumber(last.value)} on ${formatDate(last.date)}`}>
+      <svg className="block h-auto w-full overflow-visible" viewBox={`0 0 ${SIZE.width} ${SIZE.height}`} role="img" aria-label={[`${series.title} at ${series.points.length} snapshots: ${formatNumber(first.value)} on ${formatDate(first.date)}, ${formatNumber(last.value)} on ${formatDate(last.date)}.`, releaseSentence(releaseMarks)].filter(Boolean).join(" ")}>
         {changepoints.map((point) => {
           const from = x(domain, Date.parse(point.windowFrom));
           const to = x(domain, Date.parse(point.windowTo));
@@ -181,6 +188,7 @@ function Chart({ series, domain, changepoints, pair, cutoff, zero, baseline, sho
             </text>
           ))
         )}
+        <ReleaseTicks marks={releaseMarks} base={bottom} height={5} />
         {series.points.length > 1 ? <path className="fill-none stroke-chart-1 [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:2]" d={path} /> : null}
         {series.points.map((point) => (
           <circle key={point.noteId} className={point.key ? "fill-chart-1 stroke-card [stroke-width:2]" : "fill-chart-1"} {...at(point)} r={point.key ? 4 : 2.5} />
@@ -199,7 +207,7 @@ function Chart({ series, domain, changepoints, pair, cutoff, zero, baseline, sho
  * The repo metrics at every snapshot, light quarterly ones included: one small chart per metric
  * on a shared time axis. Changepoints are drawn as bands, the snapshots of the pair and a cutoff as dashed lines.
  */
-export function OverTime({ repo, series, changepoints, pair, cutoff, zero = false, baseline, gridClassName, legendCellClassName, showFirst = false }: OverTimeProps) {
+export function OverTime({ repo, series, changepoints, pair, cutoff, zero = false, baseline, gridClassName, legendCellClassName, showFirst = false, releases = [] }: OverTimeProps) {
   const times = series.flatMap((entry) => entry.points.map((point) => Date.parse(point.date))).filter((time) => !Number.isNaN(time));
   if (times.length === 0) return <p className="text-[13px] text-muted-foreground">The export holds no repo metric per snapshot, so there is no history to draw.</p>;
   const cutoffTime = cutoff !== undefined && !Number.isNaN(Date.parse(cutoff)) ? Date.parse(cutoff) : null;
@@ -247,6 +255,7 @@ export function OverTime({ repo, series, changepoints, pair, cutoff, zero = fals
           cutoff, {formatDate(cutoff)}
         </span>
       ) : null}
+      <ReleaseLegend releases={releasesWithin(releases, min, max)} />
       {!pair && snapshots[0] ? (
         <span>
           {snapshots.length} snapshots from {formatDate(snapshots[0].date)}
@@ -259,7 +268,7 @@ export function OverTime({ repo, series, changepoints, pair, cutoff, zero = fals
     <div className="flex min-w-0 flex-col gap-4">
       <div className={cn("grid grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] gap-x-6 gap-y-5", gridClassName)}>
         {series.map((entry) => (
-          <Chart key={entry.metric} series={entry} domain={domain} changepoints={changepoints} pair={pair} cutoff={cutoffTime} zero={zero} baseline={baseline} showFirst={showFirst} />
+          <Chart key={entry.metric} series={entry} domain={domain} changepoints={changepoints} pair={pair} cutoff={cutoffTime} zero={zero} baseline={baseline} showFirst={showFirst} releases={releases} />
         ))}
         {legendCellClassName ? legend : null}
       </div>
