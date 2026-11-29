@@ -26,7 +26,7 @@ const KIND: Record<string, [string, string]> = {
   "history.churn": ["change history", "change histories"],
   "history.cochange": ["record of files that change together", "records of files that change together"],
   "history.ownership": ["record of who wrote the code", "records of who wrote the code"],
-  judgment: ["model review", "model reviews"],
+  judgment: ["review by Checky", "reviews by Checky"],
   "metric.value": ["measured value", "measured values"],
   "module.map": ["module map", "module maps"],
   persona: ["reading role", "reading roles"],

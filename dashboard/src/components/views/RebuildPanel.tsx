@@ -115,7 +115,7 @@ export function RebuildPanel({ repo, name, spent, backups, last: saved }: Rebuil
               )}
             </p>
             <details open={last.problem !== null}>
-              <summary className="cursor-pointer text-muted-foreground">What it printed (the last lines)</summary>
+              <summary className="cursor-pointer text-muted-foreground">Last lines of output</summary>
               <pre className="mt-2 max-h-80 overflow-auto rounded-lg bg-muted p-3 font-mono text-[12px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{last.tail || "nothing yet"}</pre>
             </details>
           </div>

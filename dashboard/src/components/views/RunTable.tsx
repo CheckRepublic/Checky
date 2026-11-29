@@ -133,7 +133,7 @@ export function RunTable({ runs, filter = false, hideThinker = false, limit }: R
         </button>
       ) : null}
       {rejections.length > 0 ? (
-        <ul className="flex list-none flex-col gap-1.5 px-5 pt-3 pb-1 text-[13px]" aria-label="What the write gate refused">
+        <ul className="flex list-none flex-col gap-1.5 px-5 pt-3 pb-1 text-[13px]" aria-label="Refused by the write gate">
           {rejections.map(({ run, item }, index) => (
             <li key={index} className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
               <span className="font-mono text-muted-foreground">{hideThinker ? run.frame : `${run.thinker} ${run.frame}`}</span>

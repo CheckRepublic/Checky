@@ -86,7 +86,7 @@ function phrase(relation: Relation, direction: "out" | "in", via: string): strin
 export function relatedNotes(finding: Finding, index: ReadonlyMap<string, Note>, relations: RelationIndex): RelatedNote[] {
   const related = new Map<string, RelatedNote>();
   const own = new Set([finding.candidate?.id, finding.ranked?.id, finding.judgment?.id, finding.triage?.id].filter((value): value is string => Boolean(value)));
-  const nameOf = (noteId: string): string => (noteId === finding.judgment?.id ? "the model review" : noteId === finding.triage?.id ? "the pre-sorting" : "this finding");
+  const nameOf = (noteId: string): string => (noteId === finding.judgment?.id ? "Checky's review" : noteId === finding.triage?.id ? "the pre-sorting" : "this finding");
   const tie = (note: Note, words: string, broken: boolean) => {
     const entry = related.get(note.id) ?? { note, ties: [], broken: false };
     if (!entry.ties.includes(words)) entry.ties.push(words);

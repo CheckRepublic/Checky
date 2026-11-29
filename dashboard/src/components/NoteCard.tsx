@@ -6,6 +6,7 @@ import type { Note, ThinkerType } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 import { Chip } from "./Chip";
+import { MODEL_SAYS, ModelTag } from "./ModelText";
 import { NoteLink } from "./NoteLink";
 
 interface NoteCardProps {
@@ -17,7 +18,7 @@ interface NoteCardProps {
   lead?: ReactNode;
   /** Extra content below the summary, for example a code excerpt. */
   children?: ReactNode;
-  /** "brief" keeps only the kind and, for model-written notes, a small LLM mark, for summary pages. Default: "full". */
+  /** "brief" keeps only the kind and, for model-written notes, Checky's mark, for summary pages. Default: "full". */
   meta?: "full" | "brief";
 }
 
@@ -46,9 +47,7 @@ export function NoteCard({ repo, note, thinkerType, lead, children, meta = "full
           {thinkerType === "llm" ? (
             <>
               <span aria-hidden="true">·</span>
-              <span className="text-llm" title={note.thinker ? `Written by ${note.thinker}, a language model` : "Written by a language model"}>
-                LLM
-              </span>
+              <ModelTag title={note.thinker ? `${MODEL_SAYS.llm}. Thinker: ${note.thinker}` : undefined} />
             </>
           ) : null}
         </div>

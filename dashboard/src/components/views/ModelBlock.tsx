@@ -4,7 +4,7 @@ import { MODEL_FRAME, ModelTag } from "@/components/ModelText";
 import { cn } from "@/lib/utils";
 
 interface ModelBlockProps {
-  /** Who wrote the text: an LLM (amber) or a decision model (teal, dashed). */
+  /** Who wrote the text: Checky from a model (amber), or Checky's verdict from the decision model (teal, dashed). */
   source: "llm" | "dm";
   /** What the text is, for example "Interpretation". */
   label: string;
@@ -15,7 +15,7 @@ interface ModelBlockProps {
   children: ReactNode;
 }
 
-/** Frame for everything a model wrote, so it is never mistaken for a measurement. */
+/** Frame for everything a model wrote, with Checky's mark, so it is never mistaken for a measurement. */
 export function ModelBlock({ source, label, model, aside, children }: ModelBlockProps) {
   const type = source === "llm" ? "llm" : "decision_model";
   return (

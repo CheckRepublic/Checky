@@ -170,7 +170,7 @@ export async function AdrTimeline({ repo, notes, bounds, review = false, linkabl
           // Closed, a card says what was decided and why. These blocks wait behind "Show details".
           const rest: Array<[string, string]> = [
             ["Context", decision.context],
-            ...(fromHistory && decision.kindReason ? ([["Why it is an architecture decision", decision.kindReason]] as Array<[string, string]>) : []),
+            ...(fromHistory && decision.kindReason ? ([["Kind of decision", decision.kindReason]] as Array<[string, string]>) : []),
             ...(fromHistory && decision.alternatives ? ([["Alternatives", decision.alternatives]] as Array<[string, string]>) : []),
             ["Consequences", decision.consequences],
           ];
@@ -247,7 +247,7 @@ export async function AdrTimeline({ repo, notes, bounds, review = false, linkabl
                     </p>
                     {fromHistory ? (
                       <p className="m-0 line-clamp-1 text-[13px] leading-snug text-muted-foreground [overflow-wrap:anywhere] group-open/card:line-clamp-none">
-                        <span className="mr-1.5 text-xs font-medium text-foreground">Why</span>
+                        <span className="mr-1.5 text-xs font-medium text-foreground">Reason</span>
                         {decision.reason || <span className="text-faint">no pull request or issue states one</span>}
                       </p>
                     ) : null}

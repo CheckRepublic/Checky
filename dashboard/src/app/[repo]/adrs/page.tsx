@@ -9,6 +9,7 @@ import { decisionHref, DecisionRow, monthOf } from "@/components/DecisionRow";
 import { DirectionMark, LocationList } from "@/components/DriftMarks";
 import { EmptyState } from "@/components/EmptyState";
 import { InfoTip } from "@/components/InfoTip";
+import { ModelTag } from "@/components/ModelText";
 import { NoteLink } from "@/components/NoteLink";
 import { NoteRef } from "@/components/NoteRef";
 import { OpenOnHash } from "@/components/OpenOnHash";
@@ -285,9 +286,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
                 <li key={note.id} className="flex flex-col items-start gap-0.5">
                   <NoteRef repo={repo} note={note} id={note.id} label={`${str(note.payload.adr_id, str(note.payload.rule_id))}: ${str(note.payload.title, note.summary)}`} bare />
                   {isDerived ? (
-                    <Chip tone="llm" title="A reasoned guess written from the history">
-                      draft, not confirmed
-                    </Chip>
+                    <ModelTag note="draft, not confirmed" title="Checky wrote this draft with a model, from the history. No human has confirmed it" />
                   ) : (
                     <span className="text-xs text-muted-foreground">{note.kind === "rule" ? "rule" : str(note.payload.origin, "documented")}</span>
                   )}
@@ -313,7 +312,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
   return (
     <div className="flex flex-col gap-5">
       <OpenOnHash prefix="adr-" />
-      <PageHeader title="Decisions" description="What the team decided, and whether the code keeps to it." />
+      <PageHeader title="Decisions" description="The team's decisions, and whether the code keeps to them." />
 
       {waiting.pending > 0 ? (
         <Alert variant="warning" role="status" className="max-w-[96ch]" id="reviews-waiting">
@@ -337,7 +336,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
         <Panel
           data-checky-target="timeline"
           title="History"
-          description={drafts.length > 0 ? `When what was decided · ${plural(drafts.length, "draft waits", "drafts wait")} for a reviewer` : "When what was decided"}
+          description={drafts.length > 0 ? `Decisions by date · ${plural(drafts.length, "draft waits", "drafts wait")} for a reviewer` : "Decisions by date"}
           info={coverageInfo}
         >
           <HistoryLine decisions={decisions} snapshots={snapshots} />

@@ -149,10 +149,33 @@ export function noticeLine(title: string, mark: SeenMark): string {
  * that inner box, and `homeOf(mark)` is where he stands. null when nothing on the page calls for attention:
  * then he says nothing.
  */
+/** A label with its numbers taken out: "cycle 2" and "cycle 5" are the same kind of label. */
+function labelKind(mark: SeenMark): string {
+  return clean(mark.word).toLowerCase().replace(/\d+([.,]\d+)?/g, "#");
+}
+
+/**
+ * The labels most marked rows of a box carry: their normal state, not news. On Artemis 64 of 68 modules carry
+ * a "cycle N" badge, so one of them is nothing a colleague would point at. A stated change (worse, new) always counts.
+ */
+function ordinaryLabels(box: SeenBox): Set<string> {
+  const counts = new Map<string, number>();
+  for (const mark of box.marks) {
+    const tone = toneOf(mark);
+    if (tone !== "alert" && tone !== "warning") continue;
+    const kind = labelKind(mark);
+    counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  }
+  return new Set([...counts].filter(([, count]) => count >= 3 && count * 2 > box.marks.length).map(([kind]) => kind));
+}
+
 export function pickNotable(boxes: readonly SeenBox[]): { index: number; line: string; mark: SeenMark } | null {
   let best: { index: number; weight: number; top: number; mark: SeenMark } | null = null;
   for (const [index, box] of boxes.entries()) {
+    const ordinary = ordinaryLabels(box);
     for (const mark of box.marks) {
+      const tone = toneOf(mark);
+      if ((tone === "alert" || tone === "warning") && ordinary.has(labelKind(mark))) continue;
       const weight = markWeight(mark);
       if (weight === 0) continue;
       if (!best || weight > best.weight || (weight === best.weight && box.top < best.top)) best = { index, weight, top: box.top, mark };

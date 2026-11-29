@@ -211,7 +211,7 @@ Checky, the small blue figure, is on every page of the dashboard
 - "Show me around" is a tour of Map, Findings, Drift and Decisions, as far as the repository has data for
   them, with one sentence at each stop.
 
-Every reply says how he knows it: "from the board, no model" or "a model chose the blocks, facts from the
+Every reply says how he knows it: "from the board, no model" or "blocks chosen with a model, facts from the
 board" ([ADR 0263](docs/adr/0263-checky-speaks-in-character-lines-and-fact-lines-and-at-most-once-per-page-unasked.md)).
 An answer to a typed question takes about 7 seconds and costs about 0.05 USD, measured on Artemis with Opus
 at effort `low` ([ADR 0260](docs/adr/0260-the-answer-agent-asks-opus-at-low-effort.md)).

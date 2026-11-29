@@ -269,7 +269,7 @@ test("tourLine names the count of each stop, and falls back to the page line wit
 const BOX_TEXT = {
   figures: ["New rule breaks", "0", "1 rule checked", "Merged changes", "6", "usual 5 a day", "The largest change has 212 files.", "New bug reports", "2"],
   ledger: [
-    "Is Sample better than in March 2025?",
+    "Sample since March 2025",
     "Mixed.",
     "Better on 1 count, worse on 2, unchanged on 1. One of the two changes for the worse was intended, by the decision model's reading.",
     "Source note",
@@ -277,10 +277,10 @@ const BOX_TEXT = {
   structure: ["Structure", "exam and lecture now depend on each other", "exam started to use lecture at 3 places. ›", "watch"],
   largeChange: ["Large change", "#409 moved the export services in one step", "212 files", "#409 changed 212 files in 6 modules. ›", "watch"],
   aiMarker: ["AI marker", "More new pull requests carry an AI marker", "3 of 7 pull requests", "usual 9 of 148", "3 of 7 pull requests opened since Thursday carry a visible AI marker."],
-  raise: ["To raise with your team", "Messages to users go through the notification module", "Derived by a model from the changes", "not confirmed", "Open the draft"],
-  landed: ["Where the changes landed", "14 modules. Size is lines of code, colour is merged changes since Thursday.", "Merged changes:", "0", "1"],
-  modelUse: ["Model use", "how much goes to a model", "11%", "of the tokens it would take to send every source file once", "43,372 tokens sent to a model"],
-  planned: ["Was it planned?", "1", "made things worse", "0", "made things better"],
+  raise: ["To raise with your team", "Messages to users go through the notification module", "Checky", "Checky wrote this draft with a model, from the changes. No human has confirmed it", "draft from the changes", "not confirmed", "Open the draft"],
+  landed: ["Changes by module", "14 modules. Size is lines of code, colour is merged changes since Thursday.", "Merged changes:", "0", "1"],
+  modelUse: ["Model use", "tokens sent to a model", "11%", "of the tokens it would take to send every source file once", "43,372 tokens sent to a model"],
+  planned: ["Direction and intent", "1", "made things worse", "0", "made things better"],
   timeline: ["Timeline", "When the team decided what, by year. Zoom the strip, search and sort the list.", "Show all", "Reviewed", "Reason stated", "none yet", "Guesses", "2024-04", "2024-07"],
   scores: ["All findings by score", "Architecture 6", "Change risk 5", "Each dot is one ranked finding, placed by its score.", "Selected: all 11 findings", "0", "0.1", "0.2"],
   periods: ["The two periods", "before 2025-03-01: 1,902 changes · after: 1,416 changes", "Measure", "Before", "After"],
@@ -290,14 +290,14 @@ const BOX_TEXT = {
 test("boxLine says one sentence from the title and the first numbers of a box", () => {
   const cases = [
     ["Key figures", BOX_TEXT.figures, 'This is "Key figures": New rule breaks: 0, 1 rule checked.'],
-    ["Is Sample better than in March 2025?", BOX_TEXT.ledger, 'This is "Is Sample better than in March 2025?": Better on 1 count, worse on 2, unchanged on 1.'],
+    ["Sample since March 2025", BOX_TEXT.ledger, 'This is "Sample since March 2025": Better on 1 count, worse on 2, unchanged on 1.'],
     // the type chip above the title is no label of the number below it
     ["exam and lecture now depend on each other", BOX_TEXT.structure, 'This is "exam and lecture now depend on each other": exam started to use lecture at 3 places.'],
     ["#409 moved the export services in one step", BOX_TEXT.largeChange, 'This is "#409 moved the export services in one step": 212 files.'],
     ["More new pull requests carry an AI marker", BOX_TEXT.aiMarker, 'This is "More new pull requests carry an AI marker": 3 of 7 pull requests, usual 9 of 148.'],
-    ["Where the changes landed", BOX_TEXT.landed, 'This is "Where the changes landed": 14 modules. Size is lines of code, colour is merged changes since Thursday.'],
+    ["Changes by module", BOX_TEXT.landed, 'This is "Changes by module": 14 modules. Size is lines of code, colour is merged changes since Thursday.'],
     ["Model use", BOX_TEXT.modelUse, 'This is "Model use": 11% of the tokens it would take to send every source file once.'],
-    ["Was it planned?", BOX_TEXT.planned, 'This is "Was it planned?": 1 made things worse.'],
+    ["Direction and intent", BOX_TEXT.planned, 'This is "Direction and intent": 1 made things worse.'],
     ["The two periods", BOX_TEXT.periods, 'This is "The two periods": before 2025-03-01: 1,902 changes · after: 1,416 changes.'],
     // no number: the description
     ["To raise with your team", BOX_TEXT.raise, 'This is "To raise with your team": Messages to users go through the notification module.'],
@@ -325,7 +325,7 @@ test("boxLine stays honest and short when a box gives little", () => {
 });
 
 test("boxContext gives the agent the title and the lines, at most 600 characters", () => {
-  assert.equal(boxContext("Model use", BOX_TEXT.modelUse.slice(0, 3)), "Model use\nhow much goes to a model\n11%");
+  assert.equal(boxContext("Model use", BOX_TEXT.modelUse.slice(0, 3)), "Model use\ntokens sent to a model\n11%");
   const long = boxContext("Many", Array.from({ length: 200 }, (_, at) => `line ${at}`));
   assert.ok(long.length <= 600 && long.startsWith("Many\nline 0\n"), long.slice(0, 40));
 });
@@ -421,7 +421,7 @@ test("boxLine adds the first clause of the first chart to the fact of the box, i
   assert.equal(boxLine("Merged changes", ["Merged changes", "6", "usual 5 a day"], [spark]), 'This is "Merged changes": 6, usual 5 a day; highest 8 on 17 Nov.');
   assert.equal(boxLine("Key figures", ["Merged changes", "6", "usual 5 a day"], [spark]), 'This is "Key figures": Merged changes: 6, usual 5 a day; highest 8 on 17 Nov.');
   // a box with no fact of its own is told by its chart
-  assert.equal(boxLine("Who uses whom", ["Who uses whom"], ["heaviest use, in references: exam uses lecture 12; 14 modules"]), 'This is "Who uses whom": heaviest use, in references: exam uses lecture 12.');
+  assert.equal(boxLine("Dependency matrix", ["Dependency matrix"], ["heaviest use, in references: exam uses lecture 12; 14 modules"]), 'This is "Dependency matrix": heaviest use, in references: exam uses lecture 12.');
   assert.equal(boxLine("", [], ["exam 3, course 2"]), "exam 3, course 2.");
   // the fact comes first: a chart that does not fit next to it is left out
   const fact = `Dependencies ${"between modules ".repeat(9)}at 40 snapshots`;
@@ -445,8 +445,8 @@ test("boxContext puts the chart summaries right after the title", () => {
 
 test("boxLine stays one sentence with a chart, and keeps a chart's name that is only a word of the fact", () => {
   // a fact of two sentences: the chart clause goes after the first one
-  const landed = boxLine("Where the changes landed", ["Where the changes landed", "14 modules. Size is lines of code, colour is merged changes since Thursday."], ["most merged changes since Thursday: exam 3, course 2; 9 of 14 modules changed"]);
-  assert.equal(landed, 'This is "Where the changes landed": 14 modules; most merged changes since Thursday: exam 3, course 2.');
+  const landed = boxLine("Changes by module", ["Changes by module", "14 modules. Size is lines of code, colour is merged changes since Thursday."], ["most merged changes since Thursday: exam 3, course 2; 9 of 14 modules changed"]);
+  assert.equal(landed, 'This is "Changes by module": 14 modules; most merged changes since Thursday: exam 3, course 2.');
   assert.ok(!/[.!?]\s/.test(landed), landed);
   // "worse" is a word of the fact, not its label: the clause keeps it
   const ledger = boxLine("Is Sample better?", ["Is Sample better?", "Better on 1 count, worse on 2, unchanged on 1."], ["worse: Rule violations 0 to 0.02 per 1,000 lines; 1 the same"]);
@@ -478,7 +478,7 @@ const AI_FIGURE = { tone: "alert", word: "usual 9 of 148", row: ["Pull requests 
 
 test("pickNotable walks to the heaviest mark, the box higher up on a tie", () => {
   const figures = { title: "Key figures", top: 509, marks: [AI_FIGURE] };
-  const ledger = { title: "Is Sample better than in March 2025?", top: 686, marks: [{ tone: "same", word: "same", row: [], whole: false }, RULES_ROW, CYCLE_ROW] };
+  const ledger = { title: "Sample since March 2025", top: 686, marks: [{ tone: "same", word: "same", row: [], whole: false }, RULES_ROW, CYCLE_ROW] };
   // worse beats a value marked against its usual one, though the figures stand higher
   assert.deepEqual(pickNotable([figures, ledger]), { index: 1, line: 'Heads up: "Rule violations" got worse, 0 to 0.02 per 1,000 lines.', mark: RULES_ROW });
   assert.deepEqual(pickNotable([{ ...ledger, marks: [CYCLE_ROW] }]), { index: 0, line: 'Heads up: "Modules inside a cycle" got worse, 0% to 14%.', mark: CYCLE_ROW });

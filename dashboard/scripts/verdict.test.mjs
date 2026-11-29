@@ -110,14 +110,14 @@ test("the live note from t0 is the one shown", () => {
 
 test("each verdict has its answer, qualified when rows were left open", () => {
   const all = counts({ better: 1 });
-  assert.deepEqual(answer("better", all), { word: "Yes.", rest: "" });
-  assert.deepEqual(answer("worse", all), { word: "No.", rest: "" });
+  assert.deepEqual(answer("better", all), { word: "Better.", rest: "" });
+  assert.deepEqual(answer("worse", all), { word: "Worse.", rest: "" });
   assert.deepEqual(answer("mixed", all), { word: "Mixed.", rest: "" });
   assert.deepEqual(answer("unchanged", all), { word: "Unchanged.", rest: "" });
   assert.deepEqual(answer("not_measured", counts({ not_measured: 5 })), { word: "Not measured.", rest: "" });
   const open = counts({ better: 2, not_measured: 1 });
-  assert.deepEqual(answer("better", open), { word: "Yes,", rest: "on what was measured." });
-  assert.deepEqual(answer("worse", counts({ worse: 1, not_comparable: 1 })), { word: "No,", rest: "on what was measured." });
+  assert.deepEqual(answer("better", open), { word: "Better,", rest: "on what was measured." });
+  assert.deepEqual(answer("worse", counts({ worse: 1, not_comparable: 1 })), { word: "Worse,", rest: "on what was measured." });
   assert.deepEqual(answer("unchanged", counts({ same: 1, not_measured: 1 })), { word: "Unchanged,", rest: "on what was measured." });
   assert.deepEqual(answer("mixed", counts({ better: 1, worse: 1, not_measured: 1 })), { word: "Mixed.", rest: "" });
 });
@@ -130,9 +130,9 @@ test("a reason every row shares is shown once", () => {
   assert.equal(sharedReason([same]), "");
 });
 
-test("the question names the repository and the month of the earlier snapshot", () => {
-  assert.equal(question("Artemis", { label: "t0", date: "2025-02-28" }), "Is Artemis better than in February 2025?");
-  assert.equal(question("Apache Hadoop", { label: "t0", date: "" }), "Is Apache Hadoop better than at t0?");
+test("the title names the repository and the month of the earlier snapshot", () => {
+  assert.equal(question("Artemis", { label: "t0", date: "2025-02-28" }), "Artemis since February 2025");
+  assert.equal(question("Apache Hadoop", { label: "t0", date: "" }), "Apache Hadoop since t0");
   assert.equal(columnHead({ label: "t0", date: "2025-02-28" }), "Feb 2025");
   assert.equal(columnHead({ label: "head", date: "2026-11-27T13:07:00Z" }), "Nov 2026");
   assert.equal(columnHead({ label: "head", date: "" }), "head");

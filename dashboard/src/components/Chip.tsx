@@ -4,7 +4,8 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 /**
- * Who wrote something (det, llm, dm), how it went (success, warning, danger) or a plain label (neutral).
+ * Who wrote something (det: measured, llm: Checky from a model, dm: Checky's verdict from the decision model),
+ * how it went (success, warning, danger) or a plain label (neutral).
  * "core" and "out" are the older names of success and danger.
  */
 export type ChipTone = "neutral" | "det" | "llm" | "dm" | "success" | "warning" | "danger" | "info" | "bonus" | "core" | "out";

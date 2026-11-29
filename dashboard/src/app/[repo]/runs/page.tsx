@@ -94,7 +94,7 @@ export default async function RunsPage(props: PageProps<"/[repo]/runs">) {
       <PageGrid>
         <PageHeader
           title="Runs and cost"
-          description={`What the ${manifest.display_name} analysis does, where it stands and what it cost.`}
+          description={`Steps, state and cost of the ${manifest.display_name} analysis.`}
           meta={manifest.generated_at ? <span>exported {formatDateTime(manifest.generated_at)}</span> : null}
         />
 

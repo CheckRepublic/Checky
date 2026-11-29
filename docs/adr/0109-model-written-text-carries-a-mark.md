@@ -1,7 +1,7 @@
 # 0109. Model-written text carries a mark
 
 ## Status
-Accepted. Refined by 0234.
+Accepted. Refined by 0234, and on 2026-11-29 (see Refined): Checky says it.
 
 ## Date
 2026-11-28
@@ -26,3 +26,25 @@ One component, `ModelText`, wraps every piece of model-written prose: an amber e
 ## Alternatives rejected
 - Mark whole pages as model-written: most of each page is measured.
 - An icon instead of an edge and a chip: easier to overlook in a dense table.
+
+## Refined
+
+2026-11-29. The product owner on the yellow "LLM" chip: "we want to make Checky the main character, can
+we remove it and let Checky say it instead?"
+
+- `ModelTag` is Checky's still face (18 px) and the word "Checky" in the amber chip. Its tooltip, and a
+  copy for screen readers, says "Checky wrote this from measured facts", with the model name when it is
+  known. A decision model is the dashed teal chip with "Checky's verdict, from the decision model".
+- The amber edge and frame stay. The rule is the same: what Checky says on a page a model wrote from
+  measured facts; everything else on the page is measured.
+- User-facing text does not say "LLM" or "language model". The thinker type is called "model" in the
+  pipeline graph, the thinker chips and the runs page.
+- The key in the header names the marks "Measured", "Checky" and "Checky's verdict", and says that a
+  model writes Checky's text.
+- The model name moves from the chip into its tooltip, also beside the date in the decisions list (0234).
+- The briefing hero says "Checky wrote this from measured facts" with his face. A news tile a model
+  wrote carries Checky's mark; a tile the program built says "measured". The finding page heads the
+  review "Checky's review", or "No review".
+- The marks in the chat say "written with a model", "blocks chosen with a model, facts from the board"
+  and "quick answer from this page, written with a model". They still name the model, because in the
+  chat Checky also says lines that use no model ("from the board, no model").
