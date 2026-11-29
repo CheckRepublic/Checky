@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 
 import { FindingList } from "./FindingList";
 import { formatMeasure } from "./Measures";
+import { ModuleEndpoints } from "./ModuleEndpoints";
 import { ModuleOverTime } from "./ModuleOverTime";
 
 interface GraphFocusProps {
@@ -321,6 +322,8 @@ export async function GraphFocus({ repo, module, snapshot, frame }: GraphFocusPr
         <Panel title="Metrics" description="values recorded for this module" span={5} flush>
           <DataTable columns={metricColumns} rows={metrics} rowKey={(row) => row.id} empty="The export holds no metric for this module at this snapshot." />
         </Panel>
+
+        <ModuleEndpoints repo={repo} module={module} frame={graph.snapshot?.frame ?? graph.note.frame} commit={graph.commit} label={label} github={github} />
 
         <Panel
           title="File dependencies"
