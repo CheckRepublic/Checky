@@ -1,5 +1,6 @@
 // Tests of the layout of the decision strip (src/lib/decisionStrip.ts). Run: pnpm test:decisions
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 const { layoutStrip, fullRange, zoomRange, panRange, DOT_RADIUS, MIN_SPAN } = await import("../src/lib/decisionStrip.ts");
@@ -124,4 +125,12 @@ test("a zoomed strip keeps the height of the whole one, so nothing below it move
     assert.equal(zoomed.height, whole.height);
     assert.deepEqual(zoomed.lanes.map((lane) => lane.baseline), whole.lanes.map((lane) => lane.baseline), "every lane keeps its line");
   }
+});
+
+test("the decision list is a flex container, so the sort order moves its rows", () => {
+  // DecisionListControls sorts with the CSS order property, which a block container ignores
+  const page = readFileSync(new URL("../src/app/[repo]/adrs/page.tsx", import.meta.url), "utf8");
+  const list = page.match(/<ul id="decision-list" className="([^"]*)"/);
+  assert.ok(list, "the page renders the list the controls sort");
+  assert.ok(list[1].split(" ").includes("flex") && list[1].includes("flex-col"));
 });
