@@ -21,6 +21,7 @@ import { indexedLines, MIN_INDEX_LINES } from "@/lib/indexed";
 import { fullDay } from "@/lib/today";
 import { pickBalance, toLedger } from "@/lib/verdict";
 
+import { AiMonthsPanel } from "./AiMonths";
 import { CHANGES, CohortBars, Cohorts, CohortTable, MarkerFacts, PULL_REQUESTS, type CohortGroup } from "./Cohorts";
 import { Headline } from "./Headline";
 import { plural } from "./numbers";
@@ -217,6 +218,7 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
       <HotspotsPanel repo={repo} manifest={manifest} pair={pair} items={items} counts={counts} findings={hotspotFindings} labels={labels} />
 
       <SectionHead title="AI-generated risk" />
+      <AiMonthsPanel repo={repo} />
       <Panel
         title="With and without a visible AI marker"
         description="changes after the cutoff"
