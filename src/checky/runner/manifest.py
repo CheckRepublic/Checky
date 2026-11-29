@@ -162,7 +162,7 @@ class ReadOnlyBoard:
         return finding_caps(self._board, frames)
 
 
-JEV_PARALLEL = 8  # requests to the decision model that are open at the same time, unless CHECKY_JEV_PARALLEL says so
+JEV_PARALLEL = 64  # requests to the decision model that are open at the same time, unless CHECKY_JEV_PARALLEL says so
 
 
 def jev_parallel() -> int:

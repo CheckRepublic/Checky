@@ -9,7 +9,7 @@ Thinkers reach paid models only through `ctx.models`. `CHECKY_LLM_MODE` or `chec
 | `CHECKY_CLAUDE_EFFORT` | effort when a thinker names none and `claude_efforts` has no line for it | the model's own effort |
 | `TYPESAFE_API_KEY`, `TYPESAFE_BASE_URL` | key and endpoint for Jev | `https://api.typesafe.ai` |
 | `CHECKY_JEV_MODEL`, `CHECKY_JEV_PATH` | Jev model and request path | `jev-latest`, `/v1/systemone` |
-| `CHECKY_JEV_PARALLEL` | requests to Jev that are open at the same time. 1 sends them one after the other | 8 |
+| `CHECKY_JEV_PARALLEL` | requests to Jev that are open at the same time. 1 sends them one after the other | 64 |
 | `CHECKY_BUDGET_ANTHROPIC_USD`, `CHECKY_BUDGET_TYPESAFE_USD` | budget per provider in USD | 50, 10 |
 | `CHECKY_BUDGET_ANTHROPIC_PER_DAY_USD`, `CHECKY_BUDGET_TYPESAFE_PER_DAY_USD` | budget per provider and UTC day in USD, for `checky watch` | no limit per day |
 | `CHECKY_REVIEW_APPLY` | when the analysis follows a verdict on a decision: `later` (with `checky apply-reviews`, the button on the page or the next run) or `now` | `later` |
@@ -29,7 +29,7 @@ Before each request the gateway adds up the log. It stops with `BudgetExceeded` 
 
 A budget per day is a second limit (`docs/adr/0240`): the cost of the log lines of the current UTC day plus every open reservation. A request whose worst case would cross it is refused. It has no 90% margin. A run it stops is partial or skipped, and the first round of the next day runs it again.
 
-Requests to Jev at the same time: a decision thinker asks one item after the other, and each request waits for its answer. `ctx.models.jev_ahead` sends the open requests of a run at once, at most 8 at the same time (`CHECKY_JEV_PARALLEL` sets another number), in mode `live` only. The answers come in where the thinker calls `jev`, in the order of the calls, and usage is counted there, so notes, rejections and the stop at a budget are the same as before. Each request reserves and settles its own line in the usage log. An answer is kept as soon as it is in: a run that stops early has paid for the requests in flight, and the next run gets their answers without a request (docs/adr/0327).
+Requests to Jev at the same time: a decision thinker asks one item after the other, and each request waits for its answer. `ctx.models.jev_ahead` sends the open requests of a run at once, at most 64 at the same time (`CHECKY_JEV_PARALLEL` sets another number), in mode `live` only. The answers come in where the thinker calls `jev`, in the order of the calls, and usage is counted there, so notes, rejections and the stop at a budget are the same as before. Each request reserves and settles its own line in the usage log. An answer is kept as soon as it is in: a run that stops early has paid for the requests in flight, and the next run gets their answers without a request (docs/adr/0327).
 
 Requests, retries and reservations: one reservation covers one request that is sent once. The Anthropic SDK client is built with `max_retries=0`, so it never sends a request again by itself. The gateway does that itself, at most three tries per request, each with a new reservation and a line of its own in the log:
 

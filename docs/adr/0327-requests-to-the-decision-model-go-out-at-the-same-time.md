@@ -16,7 +16,7 @@ of all answers. The requests of one run do not depend on each other.
 
 ## Decision
 
-- `ctx.models.jev_ahead(requests)` sends the open requests of a run at once, at most 8 at the same
+- `ctx.models.jev_ahead(requests)` sends the open requests of a run at once, at most 64 at the same
   time, in mode `live` only. A request with a kept answer is not sent. `CHECKY_JEV_PARALLEL` sets
   another number, and 1 sends the requests one after the other as before.
 - The thinker keeps its loop. Its `jev` call with the same request gets the answer, or raises what
@@ -37,12 +37,12 @@ of all answers. The requests of one run do not depend on each other.
   be passed by the requests that were in flight. The limits in money hold per request as before:
   each one reserves its worst case under the lock of the usage log.
 - Not measured against the service: no key was at hand. A test with a slow stand-in server shows
-  12 requests open up to 8 at a time, each settled in the log.
+  12 requests open at the same time, each settled in the log, and a setting of 3 holds them to 3.
 
 ## Alternatives rejected
 
 - Threads inside each thinker: five copies of the same code, and the bookkeeping of a run is not
   safe across threads.
 - An asynchronous gateway: every thinker and the runner would change for the same effect.
-- A higher default than 8: how the service answers many requests at once was not measured. Who knows
-  its limits raises the setting.
+- A default of 8, the first value: it was too few for the team that runs the service. 64 is the
+  number it asked for. How the service answers that many requests at once was not measured here.
