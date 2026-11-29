@@ -69,7 +69,7 @@ ATTACHMENT_LAST_KEY_SNAPSHOT_ONLY = {"code.dependency_graph"}
 # git.commit: the list of changed files (up to 300 entries per commit). ``n_files`` stays.
 PAYLOAD_FIELDS_LEFT_OUT = {"git.commit": ("files",)}
 # Never exported, not even as an envelope, whatever relation leads to them: comment text and who wrote what stay on
-# the board (docs/adr/0313). A note that points to one counts it in ``omitted_sources`` or ``omitted_evidence``.
+# the board (docs/adr/0315). A note that points to one counts it in ``omitted_sources`` or ``omitted_evidence``.
 NEVER_EXPORTED = frozenset({"github.comment", "github.discussion", "comment.tone"})
 # team.harmony is a team figure; its sources are review records with logins, so none of its links is followed
 NO_SOURCES_EXPORTED = frozenset({"team.harmony"})
@@ -478,6 +478,8 @@ def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: d
         **catalogue(check_catalog(discover(), strict=False)),
         # the limits of the paid models and what is spent, as of this export. One log for every board of the machine.
         "budget": budget_state(),
+        # the repo steps through its history one commit a time: the runs page offers the demo buttons
+        "demo": bool(repo.demo_upstream),
         # boards of this repo that a rebuild or a restore set aside: `checky restore <repo> <id>` switches back
         "backups": board_backups(repo.name),
         # usage: everything ever spent on this board. usage_analysis: only the runs whose output is shown.

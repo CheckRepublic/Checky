@@ -31,7 +31,14 @@ export function roundRunning(repo: string): boolean {
 /** The id of a backup, as `checky restore` takes it. Checked before it becomes an argument of a command. */
 export const BACKUP_ID = /^\d{8}T\d{6}Z(-\d+)?$/;
 
-export type BoardCommand = { name: "round" } | { name: "rebuild" } | { name: "restore"; backup: string };
+export type BoardCommand = { name: "round" } | { name: "rebuild" } | { name: "restore"; backup: string } | { name: "demo-step" } | { name: "demo-reset" };
+
+/** The words of a command after the program name. */
+function commandWords(repo: string, command: BoardCommand): string[] {
+  if (command.name === "round") return ["watch", repo, "--once"];
+  if (command.name === "restore") return ["restore", repo, command.backup];
+  return [command.name, repo];
+}
 
 /** How a command that this page started went: written when it starts and again when it ends. */
 export interface CommandRecord {
@@ -63,12 +70,25 @@ export function lastCommand(repo: string): CommandRecord | null {
   }
 }
 
+/**
+ * A round the page starts counts against the usage log and the budget of the watcher, not of the Ask page:
+ * CHECKY_ROUND_USAGE_LOG and CHECKY_ROUND_BUDGET_* replace CHECKY_USAGE_LOG and CHECKY_BUDGET_* for it. Without
+ * them the environment of this server applies, as on a local dashboard.
+ */
+export function roundEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const out = { ...env };
+  for (const [name, value] of Object.entries(env)) {
+    if (name.startsWith("CHECKY_ROUND_") && value) out[`CHECKY_${name.slice("CHECKY_ROUND_".length)}`] = value;
+  }
+  return out;
+}
+
 /** Starts the command and returns at once. Returns why it did not start, or null. */
 export function startRound(repo: string, command: BoardCommand = { name: "round" }): string | null {
   if (roundRunning(repo)) return "A round of this repository is already under way.";
   const [program = "uv", ...first] = reviewCommand();
   // the same program as for a verdict, with the other command name
-  const words = command.name === "round" ? ["watch", repo, "--once"] : command.name === "rebuild" ? ["rebuild", repo] : ["restore", repo, command.backup];
+  const words = commandWords(repo, command);
   const args = [...first.slice(0, -1), ...words];
   runningNow().add(repo);
 
@@ -96,7 +116,7 @@ export function startRound(repo: string, command: BoardCommand = { name: "round"
   save();
 
   // PYTHONUNBUFFERED: a line reaches the log when it is printed, not when the command ends
-  const child = spawn(/* turbopackIgnore: true */ program, args, { cwd: checkyRoot(), env: { ...askEnvironment(), PYTHONUNBUFFERED: "1" }, shell: false, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+  const child = spawn(/* turbopackIgnore: true */ program, args, { cwd: checkyRoot(), env: { ...roundEnvironment(askEnvironment()), PYTHONUNBUFFERED: "1" }, shell: false, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
   const timer = setTimeout(() => child.kill(), TIMEOUT_MS);
   let saving: NodeJS.Timeout | null = null;
   const onData = (chunk: Buffer) => {

@@ -4,7 +4,7 @@ import { MODEL_FRAME, ModelTag } from "@/components/ModelText";
 import { cn } from "@/lib/utils";
 
 interface ModelBlockProps {
-  /** Who wrote the text: an LLM (amber) or a decision model (slate, dashed). */
+  /** Who wrote the text: an LLM (amber) or a decision model (teal, dashed). */
   source: "llm" | "dm";
   /** What the text is, for example "Interpretation". */
   label: string;

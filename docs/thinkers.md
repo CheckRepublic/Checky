@@ -36,6 +36,11 @@ class DetectorStructure(Thinker):
         ctx.relate(note, graph, "evidence", selector="billing->orders")
 ```
 
+A run may take `timeout_seconds` (default `CHECKY_THINKER_TIMEOUT_SECONDS`, else 30 minutes). A run past it ends
+as failed with the reason "timed out after ..., the time limit of <thinker>", what it emitted is dropped, and the
+round goes on with the other thinkers. A thinker that reads the whole history (`triage.change`, `adr.retro`) sets
+three hours. The limit is a signal: it holds where the runner runs in the main thread of a Unix process.
+
 A thinker that reads no note kind names what it reads instead: `sources = ("git clone",)`. The export passes
 these on, and the page "Runs and cost" draws them as the first inputs of the pipeline. A test fails for a
 thinker without input kinds and without `sources`. A long run may say how far it is with

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-const { layoutPipeline, pipelineEdges, replayRuns, roundSums, sourceId, thinkerStates } = await import("../src/lib/pipeline.ts");
+const { parseLiveMessage } = await import("../src/lib/liveStatus.ts");
+const { stopReason, layoutPipeline, pipelineEdges, replayRuns, roundSums, sourceId, thinkerStates } = await import("../src/lib/pipeline.ts");
 
 const thinker = (id, level, frame, consumes, produces, detail = "key") => ({
   id, type: "deterministic", model_use: null, level, frame, detail, version: "1.0.0", produces,
@@ -85,4 +86,25 @@ test("a repo without a run gets every thinker of the catalogue, with nothing tha
   assert.deepEqual(states[0].dots.map((dot) => dot.status), ["never"], "a repo thinker has its one frame");
   assert.deepEqual(states[1].dots, [], "no snapshot is known yet");
   assert.deepEqual(states[1].produces, [{ kind: "rock.weight", notes: 0 }]);
+});
+
+test("a message of the status stream is read, and anything else gives nothing", () => {
+  const status = { state: "failed", updated_at: "2026-11-28T23:00:00Z", source: "rebuild", error: "OSError: disk full" };
+  const command = { command: "rebuild artemis", started_at: "x", ended_at: null, code: null, problem: null, tail: "" };
+  assert.deepEqual(parseLiveMessage(JSON.stringify({ status, command })), { status, command });
+  assert.deepEqual(parseLiveMessage(JSON.stringify({ status: { state: "dancing", updated_at: "x" }, command: null })), { status: null, command: null });
+  assert.deepEqual(parseLiveMessage("not json"), { status: null, command: null });
+});
+
+test("the reason of a stop names the limit that stopped it", () => {
+  assert.equal(stopReason("stopped early: token budget of adr.retro reached (5000000)").limit, "token budget of the thinker");
+  assert.equal(stopReason("stopped early: anthropic: 7.3004 USD are spent or reserved, the limit is 2.70 USD (90% of 3.00 USD)").limit, "USD limit of anthropic");
+  assert.equal(stopReason("stopped early: anthropic: this request could cost up to 0.2575 USD, with 2.5290 USD spent or reserved it would cross the limit of 2.70 USD").limit, "USD limit of anthropic");
+  assert.equal(stopReason("anthropic: 4.10 USD are spent or reserved today, this request could cost up to 0.2 USD, the limit per day is 4.00 USD").limit, "USD limit per day of anthropic");
+  assert.equal(stopReason("models are switched off (CHECKY_LLM_MODE=off)").limit, "models are switched off");
+  assert.equal(stopReason("stopped: timed out after 30 min, the time limit of metric.change").limit, "time limit of the thinker");
+  assert.equal(stopReason("KeyError: 'churn'"), null, "a bug is no limit");
+  assert.equal(stopReason(null), null);
+  const tall = layoutPipeline(thinkers, sources, new Set(["weigh.rock"]));
+  assert.equal(tall.nodes.get("weigh.rock").height - layoutPipeline(thinkers, sources).nodes.get("weigh.rock").height, 40, "a card with a problem gets room for its reason");
 });
