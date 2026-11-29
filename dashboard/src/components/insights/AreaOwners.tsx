@@ -1,21 +1,23 @@
 import type { CSSProperties } from "react";
 
 import { Panel } from "@/components/Panel";
-import { areaSentence, cellWords, monthName, SHARE_STEPS, shareStep, type AreaCell, type Areas } from "@/lib/insightsFacts";
+import { areaSentence, CARRIED_BY_ONE, carried, cellWords, monthName, SHARE_STEPS, shareStep, type AreaCell, type Areas } from "@/lib/insightsFacts";
 import { cn } from "@/lib/utils";
 
 // "Who carries the busiest areas": one row per area, one cell per month. The colour of a cell is the share of
 // that month's top author among the merges of the area, and a dot says that this person is the top author of
-// the recent months. The data is the field "areas" of the insights.facts note (src/checky/kinds/stage5.py).
+// the recent months. The label at the right says who carries the area in those months: one person, mostly one
+// person or several people, read from the merges (not from the CODEOWNERS file, which says who is responsible
+// and seldom changes). The data is the field "areas" of the insights.facts note (src/checky/kinds/stage5.py).
 // The note holds shares, counts and booleans, and no person: the page names nobody (docs/adr/0314, 0326).
 
 // Four steps of the warning colour. A month without a share keeps the quiet colour of an empty cell.
 const STEP_TINT = ["bg-warning-strong/15", "bg-warning-strong/40", "bg-warning-strong/70", "bg-warning-strong"] as const;
 const EMPTY_TINT = "bg-muted";
-// The same columns for every row and for the month axis: the area, one cell per month, the owner. The name of
+// The same columns for every row and for the month axis: the area, one cell per month, who carries it. The name of
 // an area gets the room it needs up to --area-width, which is narrow on a phone: many names of one repository
 // share their start ("hadoop-yarn-server-..."), and cut short they read the same.
-const columns = (months: number, owner: boolean) => `var(--area-width) repeat(${months}, minmax(14px, 26px)) ${owner ? "5rem" : ""}`.trim();
+const columns = (months: number, owner: boolean) => `var(--area-width) repeat(${months}, minmax(14px, 26px)) ${owner ? "10.5rem" : ""}`.trim();
 // The width of the name column in rem: the longest name, between 10 and 34 characters, at 0.44rem a character
 // of the small bold type. In rem, because a width in ch would differ between the rows and the smaller axis.
 const nameWidth = (names: readonly string[]) => ((Math.min(34, Math.max(10, ...names.map((name) => name.length))) + 1) * 0.44).toFixed(2);
@@ -41,7 +43,9 @@ function Figure({ label, value, hint }: { label: string; value: { areas: number;
 }
 
 export function AreaOwners({ areas }: { areas: Areas }) {
-  const owner = areas.rows.some((row) => row.owner !== null);
+  const by = new Map(areas.rows.map((row) => [row.area, carried(row, areas)] as const));
+  const owner = [...by.values()].some((entry) => entry !== null);
+  const byOne = { areas: [...by.values()].filter((entry) => entry?.label === "one person").length, of: areas.rows.length };
   const grid = { gridTemplateColumns: columns(areas.months.length, owner) };
   const since = monthName(areas.recentFrom);
   const sinceLong = monthName(areas.recentFrom, true);
@@ -92,8 +96,8 @@ export function AreaOwners({ areas }: { areas: Areas }) {
                   <Cell key={cell.month} cell={cell} areas={areas} />
                 ))}
                 {owner ? (
-                  <span aria-hidden className={cn("pl-2 text-right text-[11px] font-semibold whitespace-nowrap", row.owner === "one person" ? "text-warning" : "text-primary")}>
-                    {row.owner ?? ""}
+                  <span aria-hidden className={cn("pl-2 text-right text-[11px] font-semibold whitespace-nowrap tabular-nums", by.get(row.area)?.label === "several people" ? "text-primary" : "text-warning")}>
+                    {by.get(row.area) ? `${by.get(row.area)!.label} · ${Math.round(by.get(row.area)!.share * 100)}%` : ""}
                   </span>
                 ) : null}
               </li>
@@ -109,14 +113,18 @@ export function AreaOwners({ areas }: { areas: Areas }) {
           </div>
         </div>
       </div>
-      {areas.sameTop || areas.ownerIsTop ? (
+      {areas.sameTop || owner ? (
         <div className="flex flex-wrap gap-x-10 gap-y-4 xl:w-72 xl:shrink-0 xl:flex-col">
           {areas.sameTop ? <Figure label={`Same top author since ${since}`} value={areas.sameTop} hint={`areas with ${areas.busyMerges}+ merges since ${since}`} /> : null}
-          {areas.ownerIsTop ? <Figure label="CODEOWNERS names that top author" value={areas.ownerIsTop} hint="busiest areas, one person and no team" /> : null}
+          {owner ? <Figure label={`One person makes ${Math.round(CARRIED_BY_ONE * 100)}% or more of the merges`} value={byOne} hint={`busiest areas, since ${since}`} /> : null}
         </div>
       ) : null}
       </div>
-      {owner ? <p className="text-xs text-muted-foreground">The label at the right is what the CODEOWNERS file names for the area: one person, or a team.</p> : null}
+      {owner ? (
+        <p className="text-xs text-muted-foreground">
+          The label at the right: the share of the area&apos;s top author among its merges since {sinceLong}. From {Math.round(CARRIED_BY_ONE * 100)}% on one person carries the area, below 40% several people do.
+        </p>
+      ) : null}
     </Panel>
   );
 }
