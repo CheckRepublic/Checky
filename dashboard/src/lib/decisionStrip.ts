@@ -60,6 +60,19 @@ export interface StripRange {
 /** The event that tells the list below a strip which span of time the strip shows. Its detail is null for the whole span. */
 export const RANGE_EVENT = "checky:decision-range";
 
+/** The confidence values a list of decisions holds, lowest first. They are the steps its confidence filter offers. */
+export function confidenceLevels(values: ReadonlyArray<number | null>): number[] {
+  return [...new Set(values.filter((value): value is number => value !== null))].sort((a, b) => a - b);
+}
+
+/**
+ * Whether a decision passes the confidence filter. Only a draft carries a confidence here: a documented or
+ * confirmed decision is no guess, so it always passes.
+ */
+export function atLeastConfident(confidence: number | null, least: number): boolean {
+  return confidence === null || confidence >= least;
+}
+
 /** The shortest span a reader can zoom to. */
 export const MIN_SPAN = 14 * 86_400_000;
 
