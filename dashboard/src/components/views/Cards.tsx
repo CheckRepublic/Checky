@@ -21,6 +21,8 @@ interface CardsProps {
 }
 
 const MAX_CARDS = 8;
+/** Longer than this, a label is a sentence and not a name. */
+const LONG_LABEL = 48;
 
 /** A row of tiles, one per note or per entry of a list: a name, a large value and a sentence (docs/adr/0345). */
 export async function Cards({ repo, query, label, value, text, rows: list, title }: CardsProps) {
@@ -42,15 +44,17 @@ export async function Cards({ repo, query, label, value, text, rows: list, title
       {rows.length === 0 ? (
         <BlockEmpty>No note matches this query.</BlockEmpty>
       ) : (
-        <ul className={cn("m-0 grid list-none gap-3 p-0", text ? "grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))]" : "grid-cols-[repeat(auto-fill,minmax(min(100%,160px),1fr))]")}>
+        <ul className={cn("m-0 grid list-none gap-3 p-0", text || rows.some((row) => read(row, label).length > LONG_LABEL) ? "grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))]" : "grid-cols-[repeat(auto-fill,minmax(min(100%,160px),1fr))]")}>
           {rows.map((row) => {
             const name = read(row, label);
             const large = read(row, value);
             const sentence = read(row, text);
             return (
               <li key={row.key} className="flex min-w-0 flex-col gap-1.5 rounded-lg border border-border bg-card px-4 py-3.5">
-                <span className="text-xs font-medium text-muted-foreground [overflow-wrap:anywhere]">{name || "none"}</span>
+                {/* a name is a few words. A whole sentence as the name reads below the value, as the sentence of the tile */}
+                {name.length <= LONG_LABEL ? <span className="text-xs font-medium text-muted-foreground [overflow-wrap:anywhere]">{name || "none"}</span> : null}
                 {large ? <span className="text-xl leading-tight font-semibold text-foreground tabular-nums [overflow-wrap:anywhere]">{large}</span> : null}
+                {name.length > LONG_LABEL ? <span className="text-[13px] leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{name}</span> : null}
                 {sentence ? <span className="text-[13px] leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{sentence}</span> : null}
                 {!list ? <NoteLink repo={repo} id={row.note.id} className="mt-auto pt-1 text-[11px] text-faint no-underline hover:text-primary" /> : null}
               </li>
