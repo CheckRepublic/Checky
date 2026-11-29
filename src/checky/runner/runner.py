@@ -393,6 +393,7 @@ class Runner:
             ctx.on_progress = lambda done, total: self.status.write(
                 often=True, current={**current, "done": done, "total": total, "cost_usd": round(ctx.cost_usd, 6)})
         status, error = "done", None
+        stop: BaseException | None = None
         try:
             thinker.run(ctx)
         except (ModelUnavailable, BudgetExceeded) as err:
@@ -403,6 +404,15 @@ class Runner:
             error = f"stopped early: {err}" if produced or isinstance(err, BudgetExceeded) else str(err)
         except Exception as err:  # a failing thinker must not stop the others
             status, error = "failed", f"{type(err).__name__}: {err}\n{traceback.format_exc(limit=6)}"
+        except (SystemExit, KeyboardInterrupt) as err:
+            # A stop by a signal (docker stop, the dashboard stopping a question) or Ctrl+C. A model thinker's
+            # output is complete at every model call (docs/thinkers.md) and was paid for: it is submitted like a
+            # stop by the models, and the next run asks only for the rest. A deterministic thinker gives no such
+            # promise and costs nothing to run again, so its run is skipped and its earlier output stays.
+            stop = err
+            produced = thinker.type in MODEL_TYPES and bool(ctx.notes or ctx.kept or ctx.relations)
+            status = "partial" if produced else "skipped"
+            error = f"stopped by a signal ({type(err).__name__})"
         accepted: list[Note] = []
         rejected = list(ctx.rejected)
         shown = status in ("done", "partial")
@@ -436,4 +446,6 @@ class Runner:
         tail = f" ({error.splitlines()[0]})" if error else ""
         self.log(f"{thinker.id:22} {frame.label:14} {status:8} {len(accepted):6} notes "
                  f"{len(rejected):3} rejected {line['seconds']:8.2f}s{tail}")
+        if stop is not None:
+            raise stop
         return 1
