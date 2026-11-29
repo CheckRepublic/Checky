@@ -1,4 +1,4 @@
-# 0315. The board drops its cache by itself, a round records its frames at its end, and answers are kept
+# 0316. The board drops its cache by itself, a round records its frames at its end, and answers are kept
 
 ## Status
 Accepted. Refines 0009, 0012 and 0015.

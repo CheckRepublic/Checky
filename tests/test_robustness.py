@@ -1,5 +1,5 @@
 """What keeps a board right without a hand that remembers: the cache of current notes, the frames of a round,
-the code of a thinker in its input set, and the kept answers of paid models (docs/adr/0315)."""
+the code of a thinker in its input set, and the kept answers of paid models (docs/adr/0316)."""
 
 from __future__ import annotations
 

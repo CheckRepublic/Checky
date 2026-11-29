@@ -1,4 +1,4 @@
-"""Every setting a thinker reads while it runs is part of its fingerprint (docs/adr/0315).
+"""Every setting a thinker reads while it runs is part of its fingerprint (docs/adr/0316).
 
 A thinker runs again when its input set changes, and the fingerprint is the part of the input set that is no
 note: thresholds of the ranking and limits of the repo. A setting that a thinker reads but leaves out of its

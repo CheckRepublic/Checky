@@ -65,4 +65,4 @@ the models of the thinker, the instructions, the input and the schema (`checky/l
 gets the kept answer without a call, with no tokens and no cost in the run. So a board that is rebuilt, and a
 thinker that runs again because its code changed, pay only for requests that are new. A run that failed, or whose
 output was refused in part, drops the answers it used: the next run asks anew. Fake answers are never kept. See
-docs/adr/0315.
+docs/adr/0316.

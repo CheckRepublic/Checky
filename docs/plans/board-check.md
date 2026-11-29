@@ -1,7 +1,7 @@
 # Plan: make the blackboard less fragile
 
 Status: steps 1 to 5 are built on 2026-11-29, steps 6 and 7 are dropped. The decision records are `docs/adr/0311`
-and `docs/adr/0315`.
+and `docs/adr/0316`.
 
 ## Why
 What is current on a board is computed on every read from the run records, their `output_ids`, the order of the

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import inspect
 import sys
+import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from functools import cache
@@ -96,6 +97,9 @@ class Thinker:
     sources: ClassVar[tuple[str, ...]] = ()
     trigger: ClassVar[str] = "on_new_input"  # on_new_input | schedule | on_question
     budget_tokens: ClassVar[int] = 0  # model thinkers: tokens one run may use
+    # Seconds one run may take. A run past it ends as failed, the others go on (docs/adr/0294). 0: the default of
+    # the runner, CHECKY_THINKER_TIMEOUT_SECONDS or 30 minutes. A thinker that reads the whole history sets more.
+    timeout_seconds: ClassVar[int] = 0
     # model thinkers only: what the model does here and why a rule cannot do that job, in one or two plain
     # sentences of about 25 words. The manifest of an export carries it, and the Runs page shows it next to
     # the thinker chip, which already says LLM or decision model: start with the verb, not with "A model".
@@ -169,11 +173,12 @@ class BoundModels:
         # The mode and the models this thinker gets: part of what "same input" means for a model. The runner
         # hashes the same value into the input set and records it with the run, so ``run_identity`` is equal.
         self.identity = self.run_identity = gateway.identity_for(ctx.thinker.id)
-        # Live answers are kept by their request, so the same request is not paid for twice (docs/adr/0315).
+        # Live answers are kept by their request, so the same request is not paid for twice (docs/adr/0316).
         self._answers = Answers.from_env() if gateway.mode == "live" else None
         self._asked: list[str] = []  # the keys of the answers this run used
 
-    def _account(self, call: Callable[[], ModelResult]) -> ModelResult:
+    def _account(self, call: Callable[[], ModelResult], kind: str = "llm") -> ModelResult:
+        started = time.monotonic()
         try:
             result = call()
         except ModelError as err:
@@ -181,6 +186,8 @@ class BoundModels:
                 self._ctx.add_usage(err.result)
             raise
         self._ctx.add_usage(result)
+        if self._ctx.on_call is not None:  # a reader who waits sees every answer come in
+            self._ctx.on_call(kind, result, time.monotonic() - started)
         return result
 
     def _check_budget(self) -> None:
@@ -188,7 +195,7 @@ class BoundModels:
         if budget and self._ctx.input_tokens + self._ctx.output_tokens >= budget:
             raise BudgetExceeded(f"token budget of {self._ctx.thinker.id} reached ({budget})")
 
-    def _ask(self, request: dict[str, Any], call: Callable[[], ModelResult]) -> ModelResult:
+    def _ask(self, request: dict[str, Any], call: Callable[[], ModelResult], kind: str = "llm") -> ModelResult:
         """The kept answer to this request, or a call whose answer is kept. A kept answer costs nothing and
         is not held back by the token budget."""
         key = None
@@ -197,9 +204,11 @@ class BoundModels:
             self._asked.append(key)
             if (kept := self._answers.get(key)) is not None:
                 self._ctx.add_usage(kept)
+                if self._ctx.on_call is not None:  # a kept answer comes in too, at once
+                    self._ctx.on_call(kind, kept, 0.0)
                 return kept
         self._check_budget()
-        result = self._account(call)
+        result = self._account(call, kind)
         if key is not None:
             self._answers.put(key, result)
         return result
@@ -223,7 +232,8 @@ class BoundModels:
             fake: Callable[[], dict[str, dict[str, Any]]]) -> ModelResult:
         return self._ask(
             {"jev": {"state": state, "questions": questions}},
-            lambda: self._gateway.jev(purpose=self._ctx.thinker.id, state=state, questions=questions, fake=fake)
+            lambda: self._gateway.jev(purpose=self._ctx.thinker.id, state=state, questions=questions, fake=fake),
+            "decision_model",
         )
 
 
@@ -247,6 +257,7 @@ class RunContext:
         self.cost_usd = 0.0
         self.models_used: set[str] = set()
         self.on_progress: Callable[[int, int], None] | None = None  # set by the runner
+        self.on_call: Callable[[str, ModelResult, float], None] | None = None  # set by the runner
 
     def progress(self, done: int, total: int) -> None:
         """Say how far a long run is: ``done`` of ``total`` pieces of work. Only for a reader who waits."""

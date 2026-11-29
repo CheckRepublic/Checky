@@ -3,7 +3,7 @@
 The board is rebuilt, not migrated, and a thinker whose code changed runs again. Both would pay a second
 time for an answer that is already known. So an answer is a file outside the board, named by the hash of the
 request: the mode and models of the thinker, the instructions, the input and the schema. The same request
-gets the same answer without a call. Only live answers are kept. See docs/adr/0315.
+gets the same answer without a call. Only live answers are kept. See docs/adr/0316.
 
 ``CHECKY_LLM_CACHE`` names the folder, or switches the store off with "off". Default: <data dir>/llm-answers.
 """

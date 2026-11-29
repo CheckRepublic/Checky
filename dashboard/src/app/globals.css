@@ -22,7 +22,7 @@
   Who wrote a note:
     --det  neutral grey    deterministic thinker (the default, so it stays quiet)
     --llm  amber           LLM thinker
-    --dm   slate, dashed   decision model
+    --dm   teal, dashed    decision model
   Urgency uses --destructive, --warning and --success. Warning is orange, not
   amber, so a warning is never read as "written by an LLM".
   Data marks (factor bars, sparklines, score badges) use --chart-1, brand navy.
@@ -84,9 +84,9 @@
   --llm: #8a5300;
   --llm-bg: #fef3c7;
   --llm-strong: #e0a100;
-  --dm: #475569;
-  --dm-bg: #eef1f5;
-  --dm-border: #94a3b8;
+  --dm: #0f766e;
+  --dm-bg: #e3f5f2;
+  --dm-border: #14b8a6;
   --bonus: #6d28d9;
   --bonus-bg: #ede9fe;
 
@@ -157,9 +157,9 @@
   --llm: #f5c451;
   --llm-bg: #3a2e0e;
   --llm-strong: #d9a520;
-  --dm: #a3b1c6;
-  --dm-bg: #1f2838;
-  --dm-border: #5b6b85;
+  --dm: #5eead4;
+  --dm-bg: #0f2e2b;
+  --dm-border: #14b8a6;
   --bonus: #a78bfa;
   --bonus-bg: #261c4a;
 
@@ -400,6 +400,60 @@
 .pipe-flow {
   stroke-dasharray: 3 11;
   animation: pipe-flow 0.7s linear infinite;
+}
+
+/* Work is going on and how much is left is not known: a block slides across the bar. */
+@keyframes bar-indeterminate {
+  from {
+    left: -35%;
+  }
+  to {
+    left: 100%;
+  }
+}
+
+.bar-indeterminate {
+  animation: bar-indeterminate 1.3s ease-in-out infinite;
+}
+
+/* A bar that grows while work goes on: stripes move along it, so it never looks stuck. */
+@keyframes bar-stripes {
+  to {
+    background-position: 24px 0;
+  }
+}
+
+.bar-active {
+  background-image: linear-gradient(135deg, color-mix(in oklab, white 22%, transparent) 25%, transparent 25%, transparent 50%, color-mix(in oklab, white 22%, transparent) 50%, color-mix(in oklab, white 22%, transparent) 75%, transparent 75%);
+  background-size: 24px 24px;
+  animation: bar-stripes 0.8s linear infinite;
+}
+
+/* A new answer of a model: it lights up and settles, so a stream of answers reads as work going on. */
+@keyframes answer-in {
+  from {
+    filter: brightness(1.6);
+    transform: translateY(2px);
+  }
+}
+
+.answer-in {
+  animation: answer-in 0.35s ease-out;
+}
+
+/* A node whose thinker works: a ring breathes around it. */
+@keyframes node-working {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px var(--primary), 0 0 0 4px color-mix(in oklab, var(--primary) 35%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 2px var(--primary), 0 0 0 9px color-mix(in oklab, var(--primary) 0%, transparent);
+  }
+}
+
+.node-working {
+  animation: node-working 1.6s ease-in-out infinite;
 }
 
 /*

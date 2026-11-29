@@ -160,7 +160,7 @@ class Board:
             self.db.commit()
         self._attachment_cache: dict[str, Any] = {}
         # What is current is computed from the runs and cached. The cache is dropped by itself when the board
-        # changes: ``_seen`` is the state of the board the cache was computed from (docs/adr/0315).
+        # changes: ``_seen`` is the state of the board the cache was computed from (docs/adr/0316).
         self._current_ids: set[str] | None = None
         self._current_runs: set[str] | None = None
         self._seen: tuple[Any, ...] | None = None
@@ -431,7 +431,7 @@ class Board:
     def look_ahead(self, frames: Iterable[str], thinkers: Iterable[str]) -> None:
         """This connection reads the board as if these frames and thinkers were the recorded ones. The runner
         works that way during a round and records them when the round has ended, so every other reader sees
-        the state of the last complete round until then (docs/adr/0315)."""
+        the state of the last complete round until then (docs/adr/0316)."""
         self._ahead = (frozenset(frames), frozenset(thinkers))
 
     def _query_current_runs(self) -> set[str]:

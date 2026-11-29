@@ -49,6 +49,13 @@ export interface ChatBoard {
 const CLOSED: ChatBoard = { open: false, answerId: null, title: "", href: null, loading: false };
 /** The connection broke after the call left: the server may have the question, so he does not say "ask again". */
 const LOST = "I lost the line to the server. Look at All questions before you ask again.";
+/** The start of the text nginx answers a server action with when its limit stops it (deploy/nginx.conf). */
+const LIMITED = "Many requests came from your network";
+
+/** What he says when a call threw: the limit of nginx ran nothing, so its own text; anything else is LOST. */
+function thrown(error: unknown): string {
+  return error instanceof Error && error.message.startsWith(LIMITED) ? error.message : LOST;
+}
 
 const storageKey = (repo: string) => `checky:chat:${repo}`;
 
@@ -147,8 +154,8 @@ export function useCheckyChat(repo: string | null, persona: Persona) {
     let reply: CheckyReply;
     try {
       reply = await call(to);
-    } catch {
-      reply = { ok: false, error: LOST };
+    } catch (error) {
+      reply = { ok: false, error: thrown(error) };
     }
     running.current = false;
     setRun(null);
@@ -197,8 +204,8 @@ export function useCheckyChat(repo: string | null, persona: Persona) {
     let reply: BoardReply;
     try {
       reply = await openAnswer(to, answerId, persona);
-    } catch {
-      reply = { ok: false, error: LOST };
+    } catch (error) {
+      reply = { ok: false, error: thrown(error) };
     }
     if (reply.ok) {
       keep(reply);
@@ -227,9 +234,14 @@ export function useCheckyChat(repo: string | null, persona: Persona) {
     messages,
     /** A question of this repository runs. */
     thinking,
+    /** A question runs, of any repository: no other can be sent until it is done. */
+    busy: run !== null,
+    /** The repository whose question runs while another one is on screen, else null. */
+    elsewhere: run !== null && run.repo !== repo ? run.repo : null,
     /** The line of the typing row, changing every THINK_STEP_MS. null when he does not think. */
     thinkingLine: thinking ? (LINES.thinking[step % LINES.thinking.length] ?? "") : null,
-    startedAt: thinking ? (run?.startedAt ?? null) : null,
+    /** When the question that runs started, of any repository, for the seconds on his badge. */
+    startedAt: run?.startedAt ?? null,
     send,
     openSaved,
     reopen,
