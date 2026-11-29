@@ -30,6 +30,7 @@ import { capsText, periodRows, PeriodsTable } from "./PeriodsTable";
 import { coverageLine, coverageText, reworkHeadline, ReviewTrend, ruleText } from "./Review";
 import { DriftPanel, HotspotsPanel } from "./Structure";
 import { NoVerdict } from "./Verdict";
+import { WorkMixPanel } from "./WorkMix";
 
 export const metadata: Metadata = { title: "Before and after the cutoff" };
 
@@ -306,6 +307,8 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
           </Fold>
         </div>
       </Panel>
+
+      <WorkMixPanel repo={repo} cutoff={cutoff} />
 
       <Panel
         id="growth"
