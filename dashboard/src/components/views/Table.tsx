@@ -107,7 +107,8 @@ export async function Table({ repo, query, columns, thinkerTypes = {}, rows: lis
         </NoteLink>
       );
     }
-    return text;
+    // a short code such as "2023-01" stays on one line
+    return text.length <= 16 && !text.includes(" ") ? <span className="whitespace-nowrap">{text}</span> : text;
   };
 
   const numeric = (field: string) => rows.length > 0 && rows.every((row) => {
