@@ -340,12 +340,15 @@ const API_DRIFT = [
   ["api_removed", "GET", "/api/reports/legacy", "LegacyReportResource.export", javaFile("legacy-report", "web/LegacyReportResource"), 27, "legacy-report", 0.34, [405]],
   ["api_removed", "DELETE", "/api/exams/{id}/sessions", "ExamSessionResource.deleteAll", javaFile("exam", "web/ExamSessionResource"), 112, "exam", 0.34, []],
   ["api_changed", "PUT", "/api/exams/{id}", "ExamAdminResource.update", javaFile("exam", "web/ExamAdminResource"), 64, "exam", 0.25, []],
+  ["api_path_changed", "POST", "/api/auth/login", "LoginResource.login", javaFile("auth", "web/LoginResource"), 97, "auth", 0.25, [], "/api/login"],
 ];
-for (const [type, method, route, handler, file, line, module, magnitude, changes] of API_DRIFT) {
+for (const [type, method, route, handler, file, line, module, magnitude, changes, pathBefore] of API_DRIFT) {
   const verb = type === "api_added" ? "New endpoint" : type === "api_removed" ? "Removed endpoint" : "Changed endpoint";
   const measures = { method, path: route, handler, file, line };
   if (type === "api_changed") measures.change = "handler moved from ExamResource.update to ExamAdminResource.update";
-  drift(`${type}:${method} ${route}`, type, `${verb} ${method} ${route}`, "neutral", magnitude, measures, [module], { locations: [loc(file, line, line + 6, "handler method")], changes });
+  if (pathBefore) Object.assign(measures, { path_before: pathBefore, file_before: file });
+  const title = pathBefore ? `Endpoint path changed: ${method} ${pathBefore} to ${route}` : `${verb} ${method} ${route}`;
+  drift(`${type}:${method} ${route}`, type, title, "neutral", magnitude, measures, [module], { locations: [loc(file, line, line + 6, "handler method")], changes });
 }
 
 // ---------------------------------------------------------------------------
@@ -706,7 +709,8 @@ const ENDPOINTS_T0 = [
   ["GET", "/api/search", "SearchResource.query", "search"], ["POST", "/api/login", "LoginResource.login", "auth"],
 ];
 const ENDPOINTS_HEAD = [
-  ...ENDPOINTS_T0.filter(([method, route]) => !(route === "/api/reports/legacy" || (method === "DELETE" && route === "/api/exams/{id}/sessions") || (method === "PUT" && route === "/api/exams/{id}"))),
+  ...ENDPOINTS_T0.filter(([method, route]) => !(route === "/api/reports/legacy" || route === "/api/login" || (method === "DELETE" && route === "/api/exams/{id}/sessions") || (method === "PUT" && route === "/api/exams/{id}"))),
+  ["POST", "/api/auth/login", "LoginResource.login", "auth"],
   ["PUT", "/api/exams/{id}", "ExamAdminResource.update", "exam"],
   ["GET", "/api/exams/{id}/grades", "ExamGradeResource.list", "exam"],
   ["POST", "/api/billing/invoices", "InvoiceResource.create", "billing"],

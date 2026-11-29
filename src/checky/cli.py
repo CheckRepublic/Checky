@@ -16,10 +16,11 @@ from pathlib import Path
 import typer
 
 from checky import kinds
+from checky.board.doctor import check_board
 from checky.board.lock import board_lock
 from checky.board.store import Board
 from checky.config import board_path, load_env, load_repo
-from checky.export import export_board, status_path
+from checky.export import catalogue, export_board, status_path
 from checky.llm.gateway import ModelUnavailable, build_gateway
 from checky.runner.runner import Runner, check_catalog, discover
 from checky.runner.status import StatusFile
@@ -70,10 +71,12 @@ def run(
         tokens_out = sum(r["output_tokens"] for r in report)
         cost = sum(r["cost_usd"] for r in report)
         typer.echo(f"{len(report)} runs, {len(failed)} failed, tokens in {tokens_in} out {tokens_out}, cost {cost:.4f} USD")
+        for line in check_board(store) if runner.changed else []:
+            typer.echo(f"board check: {line}")
         if export:
             out = export_board(cfg, store, runner.frames, results)
             typer.echo(f"exported to {out}")
-    if failed:
+    if failed or not runner.settled:
         raise typer.Exit(1)
 
 
@@ -87,9 +90,14 @@ def export_cmd(repo: str, board: Path | None = None, results: Path | None = None
 
 
 @app.command()
-def catalog(as_json: bool = typer.Option(False, "--json")) -> None:
+def catalog(as_json: bool = typer.Option(False, "--json"),
+            pipeline: bool = typer.Option(False, "--pipeline", help="As JSON, what the runs page draws the pipeline "
+                                          "from: the thinkers, the names of the levels and the first inputs.")) -> None:
     """Print the thinkers in run order and check that the note kinds form no cycle."""
     order = check_catalog(discover(), strict=True)
+    if pipeline:
+        typer.echo(json.dumps(catalogue(order)))
+        return
     rows = [
         {"id": t.id, "type": t.type, "level": t.level, "stage": t.stage, "frame": t.frame,
          "consumes": [c.kind + ("?" if c.optional else "") for c in t.consumes], "produces": list(t.produces),

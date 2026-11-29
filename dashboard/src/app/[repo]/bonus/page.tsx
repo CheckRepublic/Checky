@@ -518,7 +518,10 @@ export default async function BonusPage(props: PageProps<"/[repo]/bonus">) {
             "Module cycles",
             `${count("cycle_added")} grew or appeared, ${count("cycle_removed")} shrank or went${count("cycle_merged", "cycle_split") > 0 ? `, ${count("cycle_merged")} merged, ${count("cycle_split")} split` : ""}`,
           ],
-          ["Endpoints", `${formatInt(count("api_added"))} added, ${formatInt(count("api_removed"))} removed, ${formatInt(count("api_changed"))} moved`],
+          [
+            "Endpoints",
+            `${formatInt(count("api_added"))} added, ${formatInt(count("api_removed"))} removed, ${formatInt(count("api_path_changed"))} with another path, ${formatInt(count("api_changed"))} moved`,
+          ],
         ].map(([term, text]) => (
           <div key={term} className="flex items-baseline justify-between gap-4 border-b py-2">
             <dt className="shrink-0 text-muted-foreground">{term}</dt>

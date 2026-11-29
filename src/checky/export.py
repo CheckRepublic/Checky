@@ -21,7 +21,7 @@ from typing import Any
 from checky import kinds
 from checky.board.caps import finding_caps
 from checky.board.lock import export_lock
-from checky.board.model import Frame, Note
+from checky.board.model import Frame, Note, content_hash
 from checky.board.store import Board
 from checky.config import RepoConfig, project_root
 from checky.llm.usage import budget_state
@@ -52,7 +52,8 @@ LIGHT_MODULE_METRICS = {"module.instability", "module.loc"}
 LIGHT_DRIFT_TYPES = {"new_usage", "edge_removed", "cycle_added", "cycle_removed",
                      "cycle_merged", "cycle_split", "api_path_unresolved"}
 # drift.item of a key pair: per type the largest DRIFT_ITEMS_PER_TYPE items (magnitude, then title). On Artemis
-# 1100 added and removed endpoints stand behind this limit. An item with a verdict or in a changepoint comes along.
+# 840 endpoints that were added, removed or got another path stand behind this limit. An item with a verdict or in
+# a changepoint comes along.
 DRIFT_ITEMS_PER_TYPE = 100
 # finding.candidate and code.span, the detail of a finding (measures, locations, lines of code): for every
 # finding of the last key snapshot. At an earlier key snapshot for the first FINDINGS_IN_DETAIL findings of the
@@ -73,6 +74,22 @@ def results_dir() -> Path:
     import os
 
     return Path(os.environ.get("CHECKY_RESULTS_DIR", project_root() / "results"))
+
+
+def export_code() -> str:
+    """A fingerprint of what writes the export: this module and the catalogue of the thinkers. A board that did not
+    change still needs a new export when this changed, for example after a deploy that adds a field to the
+    manifest (docs/adr/0294)."""
+    order = check_catalog(discover(), strict=False)
+    return content_hash([Path(__file__).read_text(encoding="utf-8"), catalogue(order)], 16)
+
+
+def exported_with_other_code(manifest: Path) -> bool:
+    """True when the manifest is missing, cannot be read, or was written by other code than this one."""
+    try:
+        return json.loads(manifest.read_text(encoding="utf-8")).get("export_code") != export_code()
+    except (OSError, ValueError, AttributeError):
+        return True
 
 
 def board_backups(repo_name: str) -> list[dict[str, Any]]:
@@ -191,6 +208,7 @@ def select_notes(board: Board, rules: Rules) -> Selection:
     left_out: dict[str, list[tuple[str, str, str]]] = {}  # note id -> (relation type, kind, id) not followed
     queue = sorted(selected)
     seen_rel: set[tuple[str, str, str, str]] = set()
+    fetched: dict[str, Note | None] = {}
     while queue:
         note_id = queue.pop()
         note = selected[note_id]
@@ -200,7 +218,9 @@ def select_notes(board: Board, rules: Rules) -> Selection:
         skip_mass = len(derived) > DERIVED_EXPORT_LIMIT
         for rel in outgoing:
             if rel.dst not in selected:
-                target = board.get(rel.dst)
+                if rel.dst not in fetched:
+                    fetched[rel.dst] = board.get(rel.dst)
+                target = fetched[rel.dst]
                 if target is None:
                     continue
                 mass = rel.type == "derived_from" and skip_mass and not specs[target.kind].export
@@ -406,6 +426,8 @@ def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: d
         "cutoff": repo.cutoff,
         "limits": detector_limits(board),
         "generated_at": now_iso(),
+        # what wrote this export: a round that changed nothing writes it again when this differs
+        "export_code": export_code(),
         # verdicts on decisions that the rest of the analysis has not followed yet (docs/adr/0270)
         "reviews": waiting(board),
         "snapshots": [

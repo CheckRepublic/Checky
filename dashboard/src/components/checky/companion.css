@@ -133,8 +133,19 @@ html[data-checky="on"] [data-checky-perch]:not([data-checky-extra]) img {
   display: block;
 }
 
+/* He turns round: through a narrow middle, not in one jump. */
+.checky-face {
+  transition: transform 180ms ease-in-out;
+}
+
 .checky-face[data-flip] {
   transform: scaleX(-1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .checky-face {
+    transition: none;
+  }
 }
 
 /* Two stacked drawings: the new one fades in over the old one, which is hidden only afterwards.
@@ -171,6 +182,12 @@ html[data-checky="on"] [data-checky-perch]:not([data-checky-extra]) img {
 .checky-body[data-effect="squash"] {
   transform-origin: 50% 100%;
   animation: checky-squash 300ms ease-out;
+}
+
+/* He shifts his weight from one foot to the other: a small action of his own (docs/adr/0306). */
+.checky-body[data-effect="sway"] {
+  transform-origin: 50% 92%;
+  animation: checky-sway 1400ms ease-in-out;
 }
 
 .checky-body[data-effect="wiggle"] {
@@ -212,6 +229,19 @@ html[data-checky="on"] [data-checky-perch]:not([data-checky-extra]) img {
   }
 }
 
+@keyframes checky-sway {
+  0%,
+  100% {
+    transform: none;
+  }
+  30% {
+    transform: translateX(-2px) rotate(-4deg);
+  }
+  70% {
+    transform: translateX(2px) rotate(3deg);
+  }
+}
+
 @keyframes checky-wiggle {
   0%,
   100% {
@@ -239,6 +269,44 @@ html[data-checky="on"] [data-checky-perch]:not([data-checky-extra]) img {
   text-align: center;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
+}
+
+/* His "!" next to his head: he noticed a box by himself and waits for a click (docs/adr/0302). It bobs
+   gently; the halo in the card colour keeps it apart from the page and from his drawing. A click on it
+   is a click on him. */
+.checky-hint {
+  position: absolute;
+  top: -6px;
+  right: -4px;
+  z-index: 2;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--cta);
+  box-shadow: 0 0 0 2px var(--card);
+  color: #181818;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 20px;
+  text-align: center;
+  pointer-events: auto;
+  animation: checky-hint 1600ms ease-in-out infinite;
+}
+
+@keyframes checky-hint {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-3px) scale(1.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .checky-hint {
+    animation: none;
+  }
 }
 
 /* A control Checky presses: the brand yellow for 0.4 s. The outline needs no motion, the tint fades. */

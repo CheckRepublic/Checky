@@ -6,6 +6,7 @@ const { LINES, greetingMoment, pickLine, pickOf } = await import("../src/lib/che
 const { PAGE_LINES, TOUR_ORDER, matchView, nearestSnap, tourLine, tourStops, viewOf } = await import("../src/lib/checkyGuide.ts");
 const { boxContext, boxLine, matchTitle, readingOrder } = await import("../src/lib/checkyBoxes.ts");
 const { NAV, navFor } = await import("../src/lib/nav.ts");
+const { MASCOT_MOODS, restingMood } = await import("../src/lib/mascot.ts");
 
 // Every value a random source can give that changes the choice, the borders included.
 const RANDOMS = [0, 0.01, 0.2, 0.25, 0.34, 0.5, 0.66, 0.75, 0.99, 0.999999];
@@ -356,6 +357,22 @@ test("readingOrder reads rows top to bottom and each row left to right", () => {
   assert.deepEqual(readingOrder([]), []);
 });
 
+test("a strong drawing rests in a calm one that loops, so Checky never stands frozen (docs/adr/0304)", () => {
+  assert.equal(restingMood("happy"), "calm");
+  assert.equal(restingMood("alarmed"), "attentive");
+  assert.equal(restingMood("waving"), "calm");
+  assert.equal(restingMood("oops"), "confused");
+  // He sleeps in the sleepy drawing; a sleepy place (no data yet) only shows it on arrival.
+  assert.equal(restingMood("sleepy"), "sleepy");
+  assert.equal(restingMood("sleepy", true), "calm");
+  // "walk" shows only while he walks; it is never a mood he stands in.
+  for (const mood of MASCOT_MOODS.filter((mood) => mood !== "walk")) {
+    const rest = restingMood(mood, true);
+    assert.equal(restingMood(rest, true), rest, `${mood} rests in ${rest}, which rests in itself`);
+    assert.ok(!["happy", "alarmed", "waving", "oops", "walk"].includes(rest), `${mood} rests in a calm drawing, not ${rest}`);
+  }
+});
+
 // ---- chart summaries (src/lib/chartSummary.ts, docs/adr/0301) --------------------------------------
 const { joinClauses, plainNumber, seriesSummary, topList } = await import("../src/lib/chartSummary.ts");
 
@@ -514,4 +531,14 @@ test("noticeLine stays short and holds no em dash", () => {
   const dashed = noticeLine("Box", { tone: "alert", word: "2 breaks", row: ["exam — lecture", "2 breaks"], whole: false });
   assert.equal(dashed, 'Heads up: "exam, lecture", 2 breaks.');
   assert.ok(!dashed.includes("—"));
+});
+
+test("when no answer came at all he says why in a friendly line, honest about a rebuild", async () => {
+  const { MARK_QUICK, SORRY_LINES, TRY_FULL, sorryLine } = await import("../src/lib/checkyLines.ts");
+  const rebuild = "The command \"node\" failed with exit code 3. No completed analysis for artemis at /data/boards/artemis.sqlite. Run checky run for this repository first.";
+  assert.equal(sorryLine(rebuild), SORRY_LINES.rebuild);
+  assert.equal(sorryLine("The command gave no answer within 45 seconds and was stopped."), SORRY_LINES.other);
+  assert.equal(sorryLine(""), SORRY_LINES.other);
+  for (const line of [...Object.values(SORRY_LINES), MARK_QUICK, TRY_FULL]) assert.ok(!/[–—]/.test(line), line);
+  assert.match(SORRY_LINES.rebuild, /rebuilt/);
 });
