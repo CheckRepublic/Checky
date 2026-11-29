@@ -195,7 +195,7 @@ function Plot({ frame, narrow = false, className, findings, glyphOf, index, band
       <div aria-hidden="true" className="relative h-5 text-xs text-muted-foreground tabular-nums">
         {ticks.map((at) => (
           <span key={at} className="absolute top-0.5 -translate-x-1/2" style={{ left: percent(chart.tick(at)) }}>
-            {at === 0 ? "0" : String(at / 100)}
+            {String(at)}
           </span>
         ))}
       </div>
