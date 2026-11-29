@@ -31,7 +31,7 @@ Nothing is asked twice. The first run reads the whole history, later runs read o
 | change | A pull request with its commits, or a lone commit (kind `change`). |
 | occasion | One question to the larger model. Either a step or a batch. |
 | step | The time between two neighbouring snapshots in which the module graph changed. |
-| batch | Up to 20 changes of one quarter, sorted by module. |
+| batch | Up to 20 changes of one quarter. Changes of one module or of one issue stay together. |
 | marker | A note that remembers that an occasion was asked and what came of it (kind `adr.occasion`). |
 | verdict | What a person says about a draft: confirmed, corrected, rejected, or withdrawn. |
 
@@ -67,9 +67,18 @@ was derived from (`docs/thinkers.md`).
 20 largest measured differences and up to 8 changes of that time that touch the changed modules. It may return up
 to 3 decisions.
 
-It asks about a **batch** for the other changes: up to 20 of one quarter, sorted by module, each with the text of
-its pull request and of the issues it links. It may return up to 7 decisions. Before the first snapshot there is
-no module graph, so there every draft rests on these texts alone.
+It asks about a **batch** for the other changes: up to 20 of one quarter, each with the text of its pull request
+and of the issues it links. The changes of one module stay in one batch, and so do changes that link the same
+issue. It may return up to 7 decisions. Before the first snapshot there is no module graph, so there every draft
+rests on these texts alone.
+
+Of a pull request or an issue the model reads the whole text, without what a template adds: comments, check boxes
+and the sections about testing and review. After that the text is cut to 3,000 characters.
+
+The oldest occasion is asked first. Each request also names up to 15 decisions that are already on record for the
+same modules or topics: records the team wrote, confirmed decisions and the drafts of earlier occasions. A choice
+one of them states gets no second draft. A draft that extends or replaces one of them names it in `continues`,
+and `relate.adr` then always asks how the two relate.
 
 A snapshot that moves with the head (30 days back, the day before) is no step. Otherwise the record would shift
 with every new commit.
@@ -261,6 +270,10 @@ Limits go under `limits:` in `config/repos/<repo>.yaml`. Keys, budgets and all o
   button "Not architecture" collects that over time.
 - **Only the configured history is read.** Changes before `history_since` of the repo file are not sorted. For
   Artemis that is everything before 2023.
+- **The sections left out of a pull request text are found by their heading.** The words fit the template of
+  Artemis ("Steps for Testing", "Testserver States", "Screenshots"). A repository with other headings sends more
+  text than needed.
+- **A batch may give at most 7 decisions.** On Artemis four of five full batches gave exactly 7, so some may be cut.
 - **An unconfirmed draft can change.** When the thinker gets a new version or another model, every occasion is
   asked again, and a model may then word a decision differently or leave it out. A confirmed decision does not
   change.
@@ -273,6 +286,6 @@ Limits go under `limits:` in `config/repos/<repo>.yaml`. Keys, budgets and all o
 - Code: `src/checky/thinkers/adr_retro.py`, `triage_change.py`, `relate_adr.py`, `feed_docs.py`, `feed_reviews.py`,
   `src/checky/reviews.py`, `src/checky/commands/review.py`. Each file starts with a description.
 - Records: 0231 (one draft per decision), 0232 (Sonnet), 0234 (review), 0235 (removed files, same decision),
-  0266 (markers and budget), 0267 (first sort), 0268 (steps, batches, kinds), 0269 (same decision, years),
+  0266 (markers and budget), 0267 (first sort), 0268 (steps, batches, kinds), 0333 (whole text, known decisions), 0269 (same decision, years),
   0270 (the analysis follows a verdict later).
 - Page: `dashboard/src/app/[repo]/adrs/page.tsx`, described in `dashboard/README.md`.

@@ -3,8 +3,17 @@
 A draft has an occasion. There are two sorts:
 - a step: the time between two neighbouring snapshots, when the module graph changed in it. The model reads the
   largest differences of the graph and the changes merged in the step that touch their modules.
-- a batch: up to BATCH_SIZE changes of one quarter, sorted by module, with the texts of their pull requests and
-  issues. Before the first snapshot there is no module graph, so there every draft rests on such texts.
+- a batch: up to BATCH_SIZE changes of one quarter, with the texts of their pull requests and issues. The changes
+  of one module stand together, and so do changes that link the same issue. Before the first snapshot there is
+  no module graph, so there every draft rests on such texts.
+
+The model reads the whole text of a pull request or an issue, without what a template adds: comments, check
+boxes and the sections about testing and review. Only then the text is cut to MAX_TEXT characters.
+
+The oldest occasion is asked first. With each request go the decisions already on record for the same modules
+or topics ("known"): records the team wrote, decisions a human confirmed and drafts of earlier occasions. A
+choice a known decision states gets no second draft, and a draft that extends or replaces a known decision
+names it in ``continues``. ``relate.adr`` always asks about such a pair.
 
 Only changes ``triage.change`` sorted as "architecture" or "unclear" reach a model. The model decides again, with
 four criteria: structure, technology, convention, cross-cutting. A decision that meets none of them is a feature
@@ -41,7 +50,7 @@ later runs only new changes and new steps.
 There is no limit on the number of occasions. A run may use ``adr_budget_tokens`` tokens (the environment
 variable CHECKY_ADR_BUDGET_TOKENS wins, for the first run over a long history). When they are used up the
 run is partial, and the next run goes on where it stopped. One note of the kind ``adr.coverage`` says how far
-the record is. See docs/adr/0064, 0120, 0231 to 0234 and 0266 to 0268.
+the record is. See docs/adr/0064, 0120, 0231 to 0234, 0266 to 0268 and 0333.
 """
 
 from __future__ import annotations
@@ -51,6 +60,7 @@ import os
 import re
 from dataclasses import dataclass
 from functools import partial
+from itertools import groupby
 from typing import Any
 
 from checky.board.gate import check_code_mentions, check_references, pack_refs
@@ -59,7 +69,15 @@ from checky.llm.gateway import BudgetExceeded, ModelRefused
 from checky.reviews import ACCEPTING
 from checky.runner.manifest import RunContext, Thinker, needs, optional
 from checky.thinkers.drift_changepoint import about_the_graph
-from checky.thinkers.model_support import ask_checked, id_enum, input_key, pack_entry, pull_requests
+from checky.thinkers.model_support import (
+    ask_checked,
+    id_enum,
+    input_key,
+    module_refs,
+    pack_entry,
+    pull_requests,
+)
+from checky.thinkers.relate_adr import keywords
 from checky.thinkers.triage_change import FAKE_WORDS, PASSED
 
 MAX_ITEMS = 20  # differences of the graph per step
@@ -69,6 +87,8 @@ BATCH_SIZE = 20  # changes per batch
 MAX_ISSUES = 8  # issue texts per pack
 MAX_DECISIONS = 3  # drafts per step
 MAX_BATCH_DECISIONS = 7
+MAX_TEXT = 3000  # characters of a pull request or issue text, after the parts of a template are gone
+MAX_KNOWN = 15  # decisions already on record per request
 
 KINDS = {
     "structure": "which modules exist, what they may know of each other, where boundaries lie",
@@ -87,6 +107,10 @@ BUILD_FILES = re.compile(
     r"|Makefile|CMakeLists\.txt|build\.xml|build\.sbt|Gemfile)$")
 _COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 _CHECKLIST = re.compile(r"^\s*[-*]\s*\[[ xX]\].*$", re.MULTILINE)
+_HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
+# shortcut: a fixed list of words stands for "this section says how to test or review, not what was decided",
+# upgrade to a setting per repository when a template uses other headings
+_NO_DECISION = re.compile(r"\btest|screenshot|review progress|coverage|checklist", re.IGNORECASE)
 
 SYSTEM = """You write drafts of architecture decision records for a codebase, after the fact.
 You get an evidence pack: a JSON list of notes, each with id, kind, summary and payload. The pack is all you know.
@@ -112,10 +136,17 @@ a period. When you cannot say in one sentence which criterion a choice meets, wr
 changed in its step, null when there is no graph for that time) and "build_files" (it changed build files).
 They are hints: a structure decision usually moved the graph, a technology decision usually changed build files.
 
-Each entry is a reasoned guess, and a reader must see that:
+"known" lists decisions already on record for the same modules or topics: records the team wrote ("documented"),
+decisions a human confirmed ("confirmed") and drafts of earlier requests ("derived"). Write no entry for a choice
+a known decision already states. List the pack id of every change that only carries out such a decision under
+"repeats". When an entry extends, changes or replaces a known decision, put the "adr" of that decision in
+"continues", else an empty text. Refer to a known decision only there: its text is no evidence, so name nothing
+from it that the pack does not hold.
+
+Each entry is a reasoned guess:
 - "title" names the choice in a short phrase, not the time window.
 - "kind_reason": one sentence that says why the choice meets the criterion in "kind".
-- "decision" starts with "The changes suggest that the team decided ..." and says what was decided.
+- "decision" says what was decided, in plain sentences. The page marks every entry as a guess: do not hedge.
 - "context" says what the situation was before, as the pack shows it. Do not list every measurement.
 - "reason": why, only when a change, pull request or issue of the pack states it. Name that note in
   "reason_sources". When none states a reason, "reason" is an empty text and "reason_sources" an empty list.
@@ -159,21 +190,24 @@ def most_decisions(occasion: Occasion) -> int:
     return MAX_DECISIONS if occasion.sort == "step" else min(MAX_BATCH_DECISIONS, -(-len(occasion.changes) // 3))
 
 
-def answer_schema(occasion: Occasion) -> dict[str, Any]:
-    """The answer schema of one call. A source can only be the id of a note of this pack."""
+def answer_schema(occasion: Occasion, known: list[dict[str, Any]] = ()) -> dict[str, Any]:
+    """The answer schema of one call. A source can only be the id of a note of this pack, and a decision can
+    only continue one of the known decisions of this request."""
     ids = id_enum(occasion.pack)
     text = {"type": "string"}
     entry = {
         "type": "object",
         "additionalProperties": False,
-        "required": [*TEXT_FIELDS, "kind", "sources", "reason_sources"],
+        "required": [*TEXT_FIELDS, "kind", "sources", "reason_sources", "continues"],
         "properties": {**dict.fromkeys(TEXT_FIELDS, text), "kind": {"type": "string", "enum": list(KINDS)},
                        "sources": {"type": "array", "minItems": 1, "items": ids},
-                       "reason_sources": {"type": "array", "items": ids}},
+                       "reason_sources": {"type": "array", "items": ids},
+                       "continues": {"type": "string", "enum": ["", *(k["adr"] for k in known)]}},
     }
     properties = {"decisions": {"type": "array", "minItems": 0, "maxItems": most_decisions(occasion), "items": entry}}
     if occasion.changes:
         properties["features"] = {"type": "array", "items": id_enum(occasion.changes)}
+        properties["repeats"] = {"type": "array", "items": id_enum(occasion.changes)}
     return {"type": "object", "additionalProperties": False, "required": list(properties), "properties": properties}
 
 
@@ -312,19 +346,78 @@ def step_changes(frame: Frame, modules: set[str], changes: list[Note]) -> list[N
 
 
 def batches(changes: list[Note]) -> list[list[Note]]:
-    """The changes cut into batches of BATCH_SIZE: per quarter, sorted by first module and merge date, so the
-    changes of one module stand together. The newest quarter comes first.
+    """The changes cut into batches of up to BATCH_SIZE, per quarter, the oldest quarter first.
+
+    The changes of one module (the first a change names) stand together, and changes that link the same issue
+    count as one module. A module with BATCH_SIZE changes or more fills batches of its own. What is left of
+    it shares a batch with the next modules, and no module is split to fill one.
 
     A later run cuts what is left of a quarter the same way, because whole batches leave from the front."""
     by_quarter: dict[str, list[Note]] = {}
     for change in changes:
         by_quarter.setdefault(quarter(merged(change)), []).append(change)
     out = []
-    for name in sorted(by_quarter, reverse=True):
-        ordered = sorted(by_quarter[name], key=lambda c: (min(c.payload.get("modules") or [""]), merged(c),
-                                                           c.payload["change_id"]))
-        out.extend(ordered[i:i + BATCH_SIZE] for i in range(0, len(ordered), BATCH_SIZE))
+    for name in sorted(by_quarter):
+        group = {c.payload["change_id"]: min(c.payload.get("modules") or [""]) for c in by_quarter[name]}
+        linked: dict[int, list[str]] = {}
+        for change in by_quarter[name]:
+            for issue in change.payload.get("issue_numbers") or []:
+                linked.setdefault(issue, []).append(change.payload["change_id"])
+        moved = True
+        while moved:  # until every chain of shared issues ends in one group
+            moved = False
+            for ids in linked.values():
+                first = min(group[i] for i in ids)
+                moved = moved or any(group[i] != first for i in ids)
+                group.update(dict.fromkeys(ids, first))
+        ordered = sorted(by_quarter[name], key=lambda c: (group[c.payload["change_id"]], merged(c), c.payload["change_id"]))
+        rest: list[Note] = []
+        for _, found in groupby(ordered, key=lambda c: group[c.payload["change_id"]]):
+            members = list(found)
+            while len(members) >= BATCH_SIZE:
+                out.append(members[:BATCH_SIZE])
+                members = members[BATCH_SIZE:]
+            if len(rest) + len(members) > BATCH_SIZE:
+                out.append(rest)
+                rest = []
+            rest = rest + members
+        if rest:
+            out.append(rest)
     return out
+
+
+def known_for(occasion: Occasion, decisions: list[Note]) -> list[dict[str, Any]]:
+    """The decisions already on record a request names: those about a module of the occasion or with a title
+    word of one of its changes. Most shared modules first, then most shared words, then the newest."""
+    modules = set(occasion.modules) | {m for c in occasion.changes for m in c.payload.get("modules") or []}
+    words = {w for c in occasion.changes for w in keywords(str(c.payload.get("title") or ""))}
+    found = []
+    for note in sorted(decisions, key=lambda n: (n.payload.get("date") or n.valid_from, n.id), reverse=True):
+        shared = (len(modules & set(module_refs(note))), len(words & keywords(note.payload["title"])))
+        if any(shared):
+            found.append((shared, note))
+    found.sort(key=lambda entry: entry[0], reverse=True)  # stable: the newest stays first among equals
+    return [{"adr": n.payload["adr_id"], "title": n.payload["title"], "origin": n.payload["origin"],
+             "date": (n.payload.get("date") or n.valid_from)[:10], "decision": n.payload.get("decision", "")}
+            for _, n in found[:MAX_KNOWN]]
+
+
+def readable(payload: dict[str, Any]) -> str:
+    """The text of a pull request or an issue as a reader reads it: the whole text the board holds, without the
+    comments and check boxes of a template and without the sections that say how to test or review. It is cut
+    after that, so a long template does not push the description out."""
+    text = _CHECKLIST.sub("", _COMMENT.sub("", f"{payload.get('body') or ''}{payload.get('body_rest') or ''}"))
+    kept, skipped = [], 0  # skipped: the level of the heading whose section is left out
+    for line in text.splitlines():
+        heading = _HEADING.match(line.strip())
+        if heading:
+            level = len(heading.group(1))
+            if skipped and level > skipped:
+                continue
+            skipped = level if _NO_DECISION.search(heading.group(2)) else 0
+        if not skipped and line.strip():
+            kept.append(line.rstrip())
+    return "\n".join(kept)[:MAX_TEXT]
 
 
 def texts_of(ctx: RunContext, changes: list[Note]) -> list[Note]:
@@ -336,14 +429,12 @@ def texts_of(ctx: RunContext, changes: list[Note]) -> list[Note]:
 
 
 def sent(note: Note, with_text: set[int]) -> dict[str, Any]:
-    """One note as the model sees it. Of a pull request or an issue only what a reader of it reads, without
-    the comments and check boxes of a template. Of a change what says what it was, and its intent only when
+    """One note as the model sees it. Of a pull request or an issue only what a reader of it reads
+    (``readable``). Of a change what says what it was, and its intent only when
     the pack holds no pull request with the whole text."""
     p = note.payload
     if note.kind in ("github.pull_request", "github.issue"):
-        body = _CHECKLIST.sub("", _COMMENT.sub("", str(p.get("body") or "")))
-        body = re.sub(r"\n\s*\n+", "\n", body).strip()
-        return pack_entry(note, {"number": p.get("number"), "title": p.get("title"), "body": body,
+        return pack_entry(note, {"number": p.get("number"), "title": p.get("title"), "body": readable(p),
                                  "labels": p.get("labels")})
     if note.kind == "change":
         fields = ["change_id", "title", "pr_number", "issue_numbers", "merged_at", "labels", "files", "modules"]
@@ -381,7 +472,7 @@ def _fake(occasion: Occasion) -> dict[str, Any]:
 
 class AdrRetro(Thinker):
     id = "adr.retro"
-    version = "3.0.0"
+    version = "4.0.0"
     type = "llm"
     level = 3
     stage = 3
@@ -422,8 +513,13 @@ class AdrRetro(Thinker):
         # and neither it nor a rejected one is written from a model answer again
         reviews = {n.payload["adr_id"]: n for n in ctx.inputs("adr.review") if n.payload.get("in_force")}
         settled = set(reviews)
-        frozen = sum(self._freeze(ctx, review) is not None
-                     for _, review in sorted(reviews.items()) if review.payload["verdict"] in ACCEPTING)
+        # what is on record already and goes with every request: the records the team wrote, then what this
+        # run confirms, keeps and writes
+        known = [n for n in ctx.board.notes("adr") if n.thinker != self.id]
+        confirmed = [note for _, review in sorted(reviews.items()) if review.payload["verdict"] in ACCEPTING
+                     if (note := self._freeze(ctx, review)) is not None]
+        known.extend(confirmed)
+        frozen = len(confirmed)
 
         # the steps between neighbouring snapshots, with the differences of the module graph in each
         steps = self._steps(ctx)
@@ -456,7 +552,7 @@ class AdrRetro(Thinker):
         occasions: list[Occasion] = []
         reserved: set[str] = set()
         points = {(n.payload["from_commit"], n.payload["to_commit"]): n for n in ctx.inputs("drift.changepoint")}
-        for frame in sorted(closed, key=lambda f: f.date or "", reverse=True):
+        for frame in sorted(closed, key=lambda f: f.date or ""):
             if f"step:{frame.key}" in answered:
                 continue
             largest = sorted(items[frame.key], key=lambda n: (-float(n.payload.get("magnitude", 0.0)), n.id))[:MAX_ITEMS]
@@ -479,6 +575,8 @@ class AdrRetro(Thinker):
         for batch in batches(waiting):
             key = "batch:" + content_hash(sorted(c.payload["change_id"] for c in batch))
             occasions.append(Occasion("batch", key, [*batch, *texts_of(ctx, batch)], batch, batch))
+        # the oldest first, so a later occasion knows what the earlier ones gave
+        occasions.sort(key=lambda o: o.frame.date or "" if o.frame else max(merged(c) for c in o.changes))
 
         counts = {"asked": 0, "kept": 0, "refused": 0}
         written: set[str] = set(settled)  # decision ids of this run: one change leads one draft
@@ -487,7 +585,7 @@ class AdrRetro(Thinker):
                 ctx.keep(marker)
                 for draft in ctx.board.get_many(marker.payload["drafts"]):
                     if draft.payload["adr_id"] not in written:
-                        ctx.keep(draft)
+                        known.append(ctx.keep(draft))
                         written.add(draft.payload["adr_id"])
                         counts["kept"] += 1
             if occasions and not ctx.repo.limit("adr_ask", True):
@@ -496,7 +594,7 @@ class AdrRetro(Thinker):
                 raise BudgetExceeded("this run asks no new occasion (adr_ask is off)")
             for done, occasion in enumerate(occasions):
                 ctx.progress(done, len(occasions))
-                marker = self._ask_occasion(ctx, occasion, signals, me, written, counts)
+                marker = self._ask_occasion(ctx, occasion, signals, me, written, counts, known)
                 if marker is not None:
                     markers.append(marker)
         finally:  # also when the budget ended the run: the page says how far the record is
@@ -506,17 +604,19 @@ class AdrRetro(Thinker):
                 f"{counts['refused']} answers refused before the gate")
 
     def _ask_occasion(self, ctx: RunContext, occasion: Occasion, signals: Signals, me: str, written: set[str],
-                      counts: dict[str, int]) -> Note | None:
+                      counts: dict[str, int], known: list[Note]) -> Note | None:
         """Ask one occasion and emit its drafts, then its marker. Returns the marker, or None when the model
-        gave no usable answer: such an occasion is asked again by the next run."""
+        gave no usable answer: such an occasion is asked again by the next run. A draft it writes joins
+        ``known``, for the occasions after it."""
         pack = occasion.pack
         key = input_key(ctx, pack)
         measured = {c.id: signals.of(c) for c in occasion.changes}
         with_text = {n.payload.get("number") for n in pack if n.kind == "github.pull_request"}
+        on_record = known_for(occasion, known)
         user = json.dumps({"occasion": occasion.sort, "pack": [sent(n, with_text) for n in pack],
-                           "pull_requests": pull_requests(pack), "issues": issues(pack), "signals": measured},
-                          ensure_ascii=False)
-        ask = partial(self._ask, ctx, user, answer_schema(occasion), partial(_fake, occasion))
+                           "pull_requests": pull_requests(pack), "issues": issues(pack), "signals": measured,
+                           "known": on_record}, ensure_ascii=False)
+        ask = partial(self._ask, ctx, user, answer_schema(occasion, on_record), partial(_fake, occasion))
         what = (f"the step from {occasion.frame.label_from} to {occasion.frame.label_to}" if occasion.frame else
                 f"{len(occasion.changes)} change{'' if len(occasion.changes) == 1 else 's'} of "
                 f"{quarter(merged(occasion.changes[0]))}")
@@ -554,6 +654,7 @@ class AdrRetro(Thinker):
                        "signals": {"moved_graph": graph, "build_files": any(measured[c.id]["build_files"] for c in cited)},
                        "kind_unsure": entry["kind"] == "structure" and graph is not True,
                        "sources": read_ids(entry), "reason_sources": read_ids(entry, "reason_sources"),
+                       "continues": c if (c := entry.get("continues")) in {k["adr"] for k in on_record} else None,
                        "model": result.model, "occasion": occasion.key, "changepoint": occasion.changepoint,
                        "change": lead.payload["change_id"] if lead is not None else None, "input_key": key}
             subjects = [subject("adr", adr_id), *(subject("module", m) for m in modules)]
@@ -580,9 +681,13 @@ class AdrRetro(Thinker):
                 continue
             written.add(adr_id)
             drafts.append(note.id)
+            known.append(note)
             for source in sorted(set(payload["sources"]) | set(payload["reason_sources"])):
                 ctx.relate(note, source, "evidence")
         # the marker comes last: it says this occasion is answered, so it is not paid again
+        # a change that only carries out a known decision is architecture too, it just gets no second draft
+        architecture.update(n.payload["change_id"] for n in occasion.changes
+                            if n.id in set(read_ids(result.data, "repeats")))
         features = {n.payload["change_id"] for n in occasion.changes
                     if n.id in set(read_ids(result.data, "features"))} - architecture
         classified = {c.payload["change_id"]: "architecture" if c.payload["change_id"] in architecture else

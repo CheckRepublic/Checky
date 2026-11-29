@@ -30,6 +30,7 @@ class Adr(Payload):
     # null: the cited changes were merged outside every step between snapshots, so there is no graph to compare
     signals: dict[str, Any] = Field(default_factory=dict)
     kind_unsure: bool = False  # the kind is "structure" and no change of the module graph was measured
+    continues: str | None = None  # derived only: the adr_id of a known decision this one extends or replaces
     reason: str = ""  # derived only: the reason a change states, empty when none does
     alternatives: str = ""  # derived only: options a pull request or issue discusses
     consequences: str = ""

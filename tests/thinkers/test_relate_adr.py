@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import json
 
-from checky.thinkers.relate_adr import RelateAdr, keywords
+from checky.board.model import Note, subject
+from checky.thinkers.relate_adr import RelateAdr, decision_pairs, keywords
 
 from .model_stubs import (
     ADR_API,
@@ -240,3 +241,18 @@ def test_with_many_drafts_the_pairs_of_the_same_module_and_period_come_first(sho
     assert "same_decision" in gateway.calls[0]["questions"]["relation"]["criteria"]
     (relation,) = board.outgoing(decision(board, "derived-pr-2").id, "relates_to")
     assert (relation.dst, relation.selector) == (decision(board, "derived-pr-1").id, "same decision")
+
+
+def test_a_draft_that_continues_a_decision_forms_the_first_pair_with_it():
+    def note(adr_id, date, title, **more):
+        return Note(kind="adr", summary=title, subject=[subject("adr", adr_id), subject("module", "billing")],
+                    payload={"adr_id": adr_id, "title": title, "origin": "derived", "date": date, **more},
+                    valid_from=f"{date}T00:00:00Z")
+
+    old = note("derived-pr-1", "2020-01-01", "Billing owns invoices")
+    twin = note("derived-pr-2", "2024-01-01", "Billing owns invoices and receipts")
+    new = note("derived-pr-3", "2024-02-01", "Split tax rules", continues="derived-pr-1")
+    # the twin shares a module and title words with the old decision, the new draft only the module and years lie
+    # between them: without what the draft says, the limit would cut its pair
+    ((older, newer),) = decision_pairs([old, twin, new], limit=1)
+    assert (older.payload["adr_id"], newer.payload["adr_id"]) == ("derived-pr-1", "derived-pr-3")
