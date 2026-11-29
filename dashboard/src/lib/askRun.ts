@@ -123,6 +123,8 @@ export interface BoxContext {
   title: string;
   context: string;
   page: string;
+  /** The notes the box was built from, as it names them (checkySources.ts, docs/adr/0324). */
+  sources?: readonly string[];
 }
 
 /** Cuts a text at a word, with "..." when something was left out. */
@@ -156,6 +158,11 @@ function contextLines(value: unknown, limit: number): string {
  * whose prompt tells the model to resolve "it" or "the second one" from these turns.
  */
 const HISTORY_MARK = "Earlier in this chat";
+/**
+ * The first words of the section that names the notes behind the box. answer.agent reads their ids from it and
+ * takes these notes as candidates (docs/adr/0346). Same text as SOURCES_MARK in src/checky/thinkers/answer_agent.py.
+ */
+const SOURCES_MARK = "Notes behind the box";
 const MAX_HISTORY_CONTEXT = 1500;
 
 /**
@@ -178,9 +185,10 @@ export function questionContext(page: unknown, box: BoxContext | null, history =
   const shown = box ? contextLines(box.context, MAX_BOX_CONTEXT) : "";
   const head = box ? `${BOX_MARK} "${box.title}"${box.page ? ` on the page ${box.page}` : ""}.${shown ? ` It shows:\n${shown}` : ""}` : "";
   const chat = historySection(history);
-  const room = MAX_PAGE_CONTEXT - [head, chat].reduce((used, part) => used + (part ? part.length + 2 : 0), 0);
+  const sources = box?.sources?.length ? `${SOURCES_MARK}: ${box.sources.join(" ")}` : "";
+  const room = MAX_PAGE_CONTEXT - [head, sources, chat].reduce((used, part) => used + (part ? part.length + 2 : 0), 0);
   const rest = room >= 40 ? contextLines(page, room) : "";
-  return [head, chat, rest].filter(Boolean).join("\n\n");
+  return [head, sources, chat, rest].filter(Boolean).join("\n\n");
 }
 
 /**

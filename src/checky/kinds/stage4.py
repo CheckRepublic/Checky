@@ -169,3 +169,31 @@ register(
         "Each reviewed pull request as a point without identity, and the time from merge to release.",
     )
 )
+
+
+class ChangeHotspots(Payload):
+    """The ranked hotspot files one merged change touched (change.hotspots, docs/adr/0346). One note per change
+    of the last twelve months that touched at least one of them.
+
+    snapshot: the label of the newest key snapshot; its ranked hotspot findings name the hotspot files, and
+    ranked counts them. touched counts the files of this change among them. files has one entry per such file,
+    by rank: {"name": the file name, "module", "rank" and "score" of its hotspot finding, "path", "finding": the
+    id of that finding.ranked note}.
+    """
+
+    change_id: str
+    pr_number: int | None = None
+    title: str = ""
+    merged_at: str
+    snapshot: str
+    ranked: int
+    touched: int
+    files: list[dict[str, Any]] = Field(default_factory=list)
+
+
+register(
+    KindSpec(
+        "change.hotspots", (2,), "state", ChangeHotspots, 4,
+        "For one merged change, the ranked hotspot files it touched.",
+    )
+)

@@ -10,6 +10,7 @@ import { CHAT_TIMEOUT_SECONDS, cleanQuestion } from "@/lib/askLimits";
 import { answerReply, loadAnswer, questionContext, runQuestion, typedOfBox, type BoxContext } from "@/lib/askRun";
 import { listRepos } from "@/lib/board";
 import { sorryLine } from "@/lib/checkyLines";
+import { cleanRefs } from "@/lib/checkySources";
 import { MAX_BOX_CONTEXT } from "@/lib/checkyPage";
 import { isRecord, str } from "@/lib/payload";
 import { PERSONAS, parsePersona, type Persona } from "@/lib/persona";
@@ -63,7 +64,7 @@ function boxOf(value: unknown): BoxContext | null {
   const title = cleanQuestion(value.title).slice(0, 120);
   if (!title) return null;
   const context = typeof value.context === "string" ? value.context.slice(0, MAX_BOX_CONTEXT * 2) : "";
-  return { title, context, page: cleanQuestion(value.page).slice(0, 80) };
+  return { title, context, page: cleanQuestion(value.page).slice(0, 80), sources: cleanRefs(value.sources) };
 }
 
 async function reply(repo: string, answerId: string, persona: Persona, question: string | null): Promise<BoardReply> {

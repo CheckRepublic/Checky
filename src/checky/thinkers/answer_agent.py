@@ -106,6 +106,14 @@ PAGE_SECTION = "## What the user sees on the page"
 # The last turns of the chat, after the box and before the page. Same text as HISTORY_MARK in
 # dashboard/src/lib/askRun.ts.
 HISTORY_MARK = "Earlier in this chat"
+# The notes the box was built from, as the dashboard names them on the box (docs/adr/0324), in a section of the
+# context of its own. Same text as SOURCES_MARK in dashboard/src/lib/askRun.ts.
+SOURCES_MARK = "Notes behind the box"
+PINNED_LIMIT = 14  # of the candidates, how many the question may name itself: box sources and pull requests
+# what is known about one pull request, in the order a reader needs it
+PR_KINDS = {"change.hotspots": 0, "change": 1, "change.review": 2, "github.pull_request": 3}
+_NOTE_ID = re.compile(r"\bn_[0-9a-f]{8,40}\b")
+_PR_NUMBER = re.compile(r"(?<![\w/&])#(\d{2,7})\b")
 
 
 @cache
@@ -184,14 +192,18 @@ Stack and Tabs, at most three levels deep.
   (themes, areas, totals) are Cards. Cards also take "rows".
 - For "why", "explain" or "what does this mean": start with a Text in plain words that answers, list the
   notes it rests on, then show the data behind it. Never show the same data twice.
-- When the candidates do not answer the question, say so in one Text block. Do not fill the view
-  with notes that are beside the point.
+- When the question is about one thing (one pull request, one file, one module), show only what is about
+  that thing: pick its notes, or filter the query with "where". A table of every hotspot does not answer
+  which hotspots one pull request touched.
+- When the candidates do not answer the question, the view is one Text block that says so and names the
+  nearest fact the candidates do hold. Nothing else: no table, chart or list of other things beside the
+  point, and no MascotCallout.
 """
 
 
 class AnswerAgent(Thinker):
     id = "answer.agent"
-    version = "1.4.1"  # raised with every change of the text rules, so kept answers are checked again
+    version = "1.5.0"  # raised with every change of the text rules, so kept answers are checked again
     type = "llm"
     level = 4
     stage = 4
@@ -388,7 +400,9 @@ def _page_section(asked: dict[str, Any]) -> str:
         "refers to it (\"this\", \"here\", \"the chart\", a box), relate the answer to what the user sees: show the "
         "notes behind it. When it does not, answer the question alone. Note ids still come only from the candidates. "
         f"A section that starts with \"{HISTORY_MARK}\" holds the last turns of the chat, newest last: a question may "
-        "refer to them, so resolve \"this\", \"it\", \"the second one\" from them first.\n\n"
+        "refer to them, so resolve \"this\", \"it\", \"the second one\" from them first. "
+        f"A section that starts with \"{SOURCES_MARK}\" names the notes the box was built from. They are among the "
+        "candidates: look there first.\n\n"
         + context
     )
 
@@ -510,10 +524,32 @@ def _candidates(ctx: RunContext, text: str, asked: dict[str, Any], intent: str) 
     # A question about a box searches with the box, as it did when the box text was part of the question. The rest
     # of the page is left out: every module name on it would be an exact hit and crowd out the question.
     box = _box_of(asked)
+    pinned = [n for n in _pinned(ctx, text, asked)
+              if in_scope(n, wanted) and not (as_of and n.valid_from[: len(as_of)] > as_of)]
     found = find(ctx.board, f"{text} {box}" if box else text, scope=scope, as_of=as_of,
                  limit=CANDIDATE_LIMIT - len(seeds))
-    known = {n.id for n in found}
-    return found + [n for n in seeds if n.id not in known]
+    out: dict[str, Note] = {n.id: n for n in [*pinned, *found, *seeds]}
+    return list(out.values())
+
+
+def _pinned(ctx: RunContext, text: str, asked: dict[str, Any]) -> list[Note]:
+    """The notes a question points at itself: the notes behind the box it is about, and what the board holds
+    about a pull request that the question or the box names (docs/adr/0346).
+
+    A search by words does not find them: a facts note says "294 merged changes", not the title of the box built
+    from it, and the notes of one pull request rank below every note that shares a word with the question.
+    """
+    context = asked.get("context") or ""
+    ids: list[str] = []
+    for section in context.split("\n\n"):
+        if section.startswith(SOURCES_MARK):
+            ids = list(dict.fromkeys(_NOTE_ID.findall(section)))
+    notes = [n for n in ctx.board.get_many(ids) if ctx.board.is_current(n.id)]
+    for number in list(dict.fromkeys(_PR_NUMBER.findall(f"{text} {_box_of(asked)}")))[:3]:
+        about = [n for n in ctx.board.notes(subject=("pr", number)) if n.kind in PR_KINDS]
+        notes += sorted(about, key=lambda n: (PR_KINDS[n.kind], n.id))
+    private = {"question", "answer", "persona"}
+    return [n for n in notes if n.kind not in private][:PINNED_LIMIT]
 
 
 DATA_CHARS = 7000  # of one candidate, the most its data may take in the prompt
