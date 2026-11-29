@@ -32,7 +32,7 @@ export function Changepoints({ repo, points, pair, notes, decisions }: Changepoi
       id="changepoints"
     >
       {points.length === 0 ? (
-        <p className="text-[13px] text-muted-foreground">No step between two neighbouring snapshots stands out from the others.</p>
+        <p className="text-sm text-muted-foreground">No step between two neighbouring snapshots stands out from the others.</p>
       ) : (
         <ol className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(100%,26rem),1fr))] gap-x-8 gap-y-5 p-0">
           {points.map((point) => {
@@ -40,7 +40,7 @@ export function Changepoints({ repo, points, pair, notes, decisions }: Changepoi
             const largest = point.items.map((id) => notes.get(id)).filter((note): note is Note => note !== undefined);
             return (
               <li key={point.note.id} className="grid grid-cols-1 gap-3 md:grid-cols-[7.5rem_minmax(0,1fr)] md:gap-4">
-                <div className="flex flex-col gap-0.5 self-start border-l-[3px] border-warning-strong pl-2.5 text-xs">
+                <div className="flex flex-col gap-0.5 self-start border-l-2 border-border pl-2.5 text-xs">
                   <span className="font-mono text-foreground">
                     {point.labelFrom} to {point.labelTo}
                   </span>
@@ -69,7 +69,7 @@ export function Changepoints({ repo, points, pair, notes, decisions }: Changepoi
                     {point.itemCount > Math.min(4, largest.length) ? <li className="text-xs text-faint">{shownCount(Math.min(4, largest.length), point.itemCount)}</li> : null}
                   </ul>
                   {drafts.map((draft) => (
-                    <span key={draft.id} className="inline-flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[13px]">
+                    <span key={draft.id} className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
                       <ModelTag note="draft decision" title="Checky wrote this draft with a model, from the history. No human has confirmed it" />
                       <AppLink href={`/${repo}/adrs#adr-${draft.id}`}>{str(draft.payload.title, draft.summary)}</AppLink>
                     </span>

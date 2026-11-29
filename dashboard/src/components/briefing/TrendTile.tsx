@@ -1,4 +1,5 @@
 import { Segmented } from "@/components/Segmented";
+import { surface, surfacePad } from "@/components/surface";
 import { statValue } from "@/components/Tiles";
 import { cardTitle } from "@/components/type";
 import { counted, joinClauses, seriesSummary } from "@/lib/chartSummary";
@@ -78,7 +79,7 @@ export function TrendTile({ repo, series, measure, hrefFor, marks, className }: 
     : "";
 
   return (
-    <section data-checky-target="trend" className={cn("flex min-w-0 flex-col gap-3 rounded-lg bg-card px-5 py-4 shadow-card", className)}>
+    <section data-checky-target="trend" className={cn("flex min-w-0 flex-col gap-3", surface, surfacePad, className)}>
       <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 flex-col gap-0.5">
           <h2 className={cardTitle}>{drawable ? spanTitle(from, to) : "Over time"}</h2>
@@ -96,11 +97,9 @@ export function TrendTile({ repo, series, measure, hrefFor, marks, className }: 
         ) : null}
       </header>
 
-      {/* On a phone the four measures take two rows. A track of 32 px with a radius of 16 px is still a pill on one row and becomes a rounded box on two. */}
       <Segmented
         label="Measure"
         showLabel={false}
-        className="[&>div]:rounded-2xl"
         options={MEASURES.map((entry) => ({ label: entry.label, href: hrefFor(entry.id), active: entry.id === chosen.id, title: entry.title }))}
       />
 
@@ -160,7 +159,7 @@ export function TrendTile({ repo, series, measure, hrefFor, marks, className }: 
           ) : null}
         </>
       ) : (
-        <p className="text-muted-foreground">{points.length === 1 ? "One snapshot so far. A line needs two." : "This export holds no value of this measure."}</p>
+        <p className="text-sm text-muted-foreground">{points.length === 1 ? "One snapshot so far. A line needs two." : "This export holds no value of this measure."}</p>
       )}
     </section>
   );

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState } from "react";
 
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { reviewDecision, type ReviewState } from "@/lib/reviewAction";
@@ -108,9 +109,11 @@ export function ReviewForm({ repo, adrId, reviewed, rejected = false, stamp }: R
         </p>
       ) : null}
       {state.error && !pending ? (
-        <p className="m-0 basis-full rounded-r border-l-[3px] border-destructive bg-muted px-2.5 py-2" role="alert">
-          <b>Not applied.</b> {state.error}
-        </p>
+        <Alert variant="destructive" className="basis-full">
+          <p className="m-0">
+            <b>Not applied.</b> {state.error}
+          </p>
+        </Alert>
       ) : null}
     </form>
   );

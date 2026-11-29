@@ -58,7 +58,7 @@ export function ParamSelect({ param, label, labelPlacement = "inside", value, op
     >
       <SelectTrigger
         size="sm"
-        className={cn("max-w-72 rounded-full text-[13px]", labelPlacement !== "beside" && className)}
+        className={cn("max-w-72 text-[13px]", labelPlacement !== "beside" && className)}
         aria-label={labelPlacement === "hidden" ? label : undefined}
         aria-labelledby={labelPlacement === "beside" ? labelId : undefined}
       >

@@ -37,7 +37,7 @@ interface ChipProps extends Omit<ComponentProps<"span">, "children"> {
  */
 export function Chip({ tone = "neutral", mono = false, className, children, ...rest }: ChipProps) {
   return (
-    <Badge variant={VARIANT[tone]} className={cn("max-w-full align-middle", mono && "font-mono text-[11.5px]", className)} {...rest}>
+    <Badge variant={VARIANT[tone]} className={cn("max-w-full align-middle", mono && "font-mono text-[11px]", className)} {...rest}>
       {children}
     </Badge>
   );

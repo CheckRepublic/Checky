@@ -2,8 +2,10 @@ import { Chip, type ChipTone } from "@/components/Chip";
 import { KindChip } from "@/components/KindChip";
 import { LevelChip } from "@/components/LevelChip";
 import { NoteLink } from "@/components/NoteLink";
+import { surfaceInset } from "@/components/surface";
 import type { Finding } from "@/lib/findings";
 import type { Note } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 import { ModelBlock } from "./ModelBlock";
 import { CodeSpans } from "@/components/CodeSpans";
@@ -35,7 +37,7 @@ export function JudgmentView({ repo, finding, detail = false, notes }: JudgmentV
   if (!judgment) {
     const rejected = finding.rejectedJudgment;
     return (
-      <div className="flex flex-col items-start gap-1 rounded-md border border-dashed border-border px-3 py-2.5 text-[13px] text-muted-foreground">
+      <div className={cn(surfaceInset, "flex flex-col items-start gap-1 text-[13px] text-muted-foreground")}>
         <span className="font-medium text-foreground">{rejected ? "Review refused" : "No review"}</span>
         <p>
           {rejected
@@ -97,7 +99,7 @@ export function JudgmentView({ repo, finding, detail = false, notes }: JudgmentV
       {verdict === "needs_context" ? <p className="text-[13px] text-muted-foreground">Checky could not decide from the evidence he was given.</p> : null}
 
       {detail ? (
-        <div className="flex flex-col gap-1.5 border-t border-llm-strong/25 pt-2">
+        <div className="flex flex-col gap-1.5 border-t border-border pt-2">
           <span className="text-xs font-semibold text-foreground">Cited evidence</span>
           {evidence.length === 0 ? (
             <p className="text-[13px] text-muted-foreground">The review cites no note.</p>

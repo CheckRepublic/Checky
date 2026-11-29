@@ -133,7 +133,7 @@ export function HotspotChart({ points, ownId, total }: { points: readonly Hotspo
           ))}
           {label.leader ? <line x1={ox} y1={oy} x2={label.anchorX} y2={label.anchorY} className="stroke-foreground" strokeWidth={1} /> : null}
           <circle cx={ox} cy={oy} r={OWN_RADIUS} className="fill-chart-1 stroke-foreground stroke-2" />
-          <text x={label.x} y={label.y + LABEL_HEIGHT - 3} className="fill-foreground font-mono text-[12px] font-medium">
+          <text x={label.x} y={label.y + LABEL_HEIGHT - 3} className="fill-foreground font-mono text-xs font-medium">
             {own.name}
           </text>
         </svg>

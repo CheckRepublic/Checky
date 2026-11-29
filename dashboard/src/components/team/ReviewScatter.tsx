@@ -60,7 +60,7 @@ function Scatter({ facts }: { facts: ReviewFacts }) {
         ))}
         {xTicks.map((tick) => (
           <g key={`x${tick}`}>
-            <line x1={x(tick)} x2={x(tick)} y1={MARGIN.top} y2={MARGIN.top + PLOT.height} className="stroke-border [stroke-dasharray:2_3]" />
+            <line x1={x(tick)} x2={x(tick)} y1={MARGIN.top} y2={MARGIN.top + PLOT.height} className="stroke-border [stroke-dasharray:3_3]" />
             <text x={x(tick)} y={MARGIN.top + PLOT.height + 16} textAnchor="middle" className="fill-muted-foreground text-[11px] tabular-nums">
               {shortLines(tick)}
             </text>
@@ -141,7 +141,7 @@ export async function ReviewScatter({ repo }: { repo: string }) {
       </div>
       <figure className="m-0 flex min-w-0 flex-col gap-4 xl:flex-row xl:items-start xl:gap-10" data-checky-data={reviewSummary(facts)}>
         <div className="flex min-w-0 flex-1 flex-col gap-2">
-          {facts.points.length > 0 ? <Scatter facts={facts} /> : <p className="text-sm text-faint">No pull request with its size in the note.</p>}
+          {facts.points.length > 0 ? <Scatter facts={facts} /> : <p className="text-sm text-muted-foreground">No pull request with its size in the note.</p>}
           <p className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
               <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">

@@ -1,18 +1,10 @@
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 
 interface JsonViewProps {
   value: unknown;
   /** Lines shown before the view is cut. */
   maxLines?: number;
 }
-
-// Code blocks are dark in both themes, so the syntax palette is fixed instead of following the theme tokens.
-const PALETTE = {
-  "--json-key": "#7dd3fc",
-  "--json-string": "#fcd34d",
-  "--json-number": "#6ee7b7",
-  "--json-word": "#c4b5fd",
-} as CSSProperties;
 
 const TOKEN = /("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
 
@@ -22,24 +14,25 @@ function colour(line: string, lineIndex: number): ReactNode[] {
   for (const match of line.matchAll(TOKEN)) {
     const start = match.index;
     if (start > last) parts.push(line.slice(last, start));
-    const [text, quoted, colon, word] = match;
+    const [text, quoted, colon] = match;
     const key = `${lineIndex}:${start}`;
     if (quoted && colon) {
       parts.push(
-        <span key={key} className="text-(--json-key)">
+        <span key={key} className="text-code-link">
           {quoted}
         </span>,
         colon,
       );
     } else if (quoted) {
       parts.push(
-        <span key={key} className="text-(--json-string)">
+        <span key={key} className="text-code-string">
           {quoted}
         </span>,
       );
     } else {
+      // true, false and null take the colour of numbers: both are literals.
       parts.push(
-        <span key={key} className={word ? "text-(--json-word)" : "text-(--json-number)"}>
+        <span key={key} className="text-code-number">
           {text}
         </span>,
       );
@@ -57,8 +50,8 @@ export function JsonView({ value, maxLines = 400 }: JsonViewProps) {
   const hidden = lines.length - shown.length;
 
   return (
-    <div className="min-w-0 overflow-hidden rounded-lg bg-code-bg text-code-fg" style={PALETTE}>
-      <pre className="m-0 max-h-[480px] overflow-auto px-4 py-3 font-mono text-[12.5px] leading-normal [tab-size:2]">
+    <div className="min-w-0 overflow-hidden rounded-lg bg-code-bg text-code-fg">
+      <pre className="m-0 max-h-[480px] overflow-auto px-4 py-3 font-mono text-xs leading-normal [tab-size:2]">
         {shown.map((line, index) => (
           <span key={index} className="block">
             {colour(line, index)}

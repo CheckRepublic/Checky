@@ -15,6 +15,7 @@ import { MascotCallout } from "./MascotCallout";
 import { NoteCard } from "./NoteCard";
 import { PageStack } from "./PageGrid";
 import { PageHeader } from "./PageHeader";
+import { surface } from "./surface";
 import { NoteLink } from "./NoteLink";
 import { Tiles } from "./Tiles";
 import { cardTitle, sectionTitle } from "./type";
@@ -121,7 +122,7 @@ export async function RepoOverview({ repo, embedded = false }: { repo: string; e
       cell: (row) => {
         const url = commitUrl(row.commit);
         return url ? (
-          <a href={url} target="_blank" rel="noreferrer" className="font-mono no-underline hover:underline">
+          <a href={url} target="_blank" rel="noreferrer" className="font-mono text-primary no-underline hover:underline">
             {shortCommit(row.commit)}
           </a>
         ) : (
@@ -243,7 +244,7 @@ export async function RepoOverview({ repo, embedded = false }: { repo: string; e
   ];
 
   const details = (
-    <Accordion type="single" collapsible className="rounded-lg bg-card shadow-card">
+    <Accordion type="single" collapsible className={surface}>
       <AccordionItem value="export">
         <AccordionTrigger className="items-center px-5 py-4 hover:no-underline **:data-[slot=accordion-trigger-icon]:ml-3">
           <span className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
@@ -285,7 +286,7 @@ export async function RepoOverview({ repo, embedded = false }: { repo: string; e
         meta={
           <>
             {manifest.github ? (
-              <a href={`https://github.com/${manifest.github}`} target="_blank" rel="noreferrer" className="no-underline hover:underline">
+              <a href={`https://github.com/${manifest.github}`} target="_blank" rel="noreferrer" className="text-primary no-underline hover:underline">
                 {manifest.github}
               </a>
             ) : null}

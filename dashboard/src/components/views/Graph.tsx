@@ -150,7 +150,7 @@ export async function Graph({ repo, query, thinkerTypes = {} }: GraphProps) {
   return (
     <figure className={blockFrame}>
       {caption}
-      <div className={cn("overflow-x-auto rounded-lg border border-border bg-muted/40", DOT_SURFACE)}>
+      <div className={cn("overflow-x-auto rounded-lg bg-muted", DOT_SURFACE)}>
         <div className="relative" style={{ width, height }}>
           <svg className="absolute inset-0" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
             <defs>

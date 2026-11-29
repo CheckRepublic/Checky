@@ -83,7 +83,7 @@ export function IndexedChart({ lines, baseLabel, cutoff, changepoints }: Indexed
   const ordered = [...lines].sort((a, b) => b.last - a.last);
   const names = ordered.map((line) => line.title.toLowerCase());
   const ariaLabel = `${names.slice(0, -1).join(", ")} and ${names.at(-1)}, each relative to its value at ${baseLabel}, from ${formatDate(firstDate)} to ${formatDate(new Date(max).toISOString())}`;
-  const strokeOf = (line: IndexedLine) => (line.lead ? "stroke-chart-1 [stroke-width:2.5]" : "stroke-chart-1/50 [stroke-width:1.5]");
+  const strokeOf = (line: IndexedLine) => (line.lead ? "stroke-chart-1 [stroke-width:2]" : "stroke-chart-1/50 [stroke-width:2]");
   const cutoffAt = Number.isNaN(cutoffTime) ? null : percent(cutoffTime);
 
   const label = (line: IndexedLine) => (
@@ -123,7 +123,7 @@ export function IndexedChart({ lines, baseLabel, cutoff, changepoints }: Indexed
               const from = xAt(Date.parse(point.windowFrom));
               const to = xAt(Date.parse(point.windowTo));
               return (
-                <rect key={point.note.id} className="fill-warning-strong/20" x={from} y={0} width={Math.max(3, to - from)} height={PLOT_H}>
+                <rect key={point.note.id} className="fill-foreground/[0.06]" x={from} y={0} width={Math.max(3, to - from)} height={PLOT_H}>
                   <title>{`Changepoint between ${point.labelFrom} and ${point.labelTo}`}</title>
                 </rect>
               );
@@ -225,7 +225,7 @@ export function IndexedChart({ lines, baseLabel, cutoff, changepoints }: Indexed
       <ul className="flex flex-col gap-1 text-xs md:hidden">
         {byEnd.map(({ line }) => (
           <li key={line.metric} className="flex items-center gap-2">
-            <i className={`block w-4 shrink-0 rounded-full ${line.lead ? "h-[3px] bg-chart-1" : "h-0.5 bg-chart-1/50"}`} aria-hidden="true" />
+            <i className={`block w-4 shrink-0 rounded-full h-0.5 ${line.lead ? "bg-chart-1" : "bg-chart-1/50"}`} aria-hidden="true" />
             <span>{label(line)}</span>
           </li>
         ))}

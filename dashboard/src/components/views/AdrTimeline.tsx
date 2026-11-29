@@ -8,6 +8,7 @@ import { NoteLink } from "@/components/NoteLink";
 import { NoteRef } from "@/components/NoteRef";
 import { OpenOnHash } from "@/components/OpenOnHash";
 import { ReviewForm } from "@/components/ReviewForm";
+import { surfaceInset } from "@/components/surface";
 import { subTitle } from "@/components/type";
 import { getManifest } from "@/lib/board";
 import { loadDecisions, violationsByTarget, type Decision, type DecisionBounds, type DecisionLink } from "@/lib/decisions";
@@ -339,7 +340,7 @@ export async function AdrTimeline({ repo, notes, bounds, review = false, linkabl
                       </span>
                     }
                   >
-                    <div className="grid grid-cols-1 gap-x-8 gap-y-4 rounded-lg bg-muted px-3.5 py-3 lg:grid-cols-2">
+                    <div className={cn(surfaceInset, "grid grid-cols-1 gap-x-8 gap-y-4 lg:grid-cols-2")}>
                       <section className="flex min-w-0 flex-col gap-2.5">
                         <h4 className={cn("m-0", subTitle)}>Written from</h4>
                         {evidence ? null : <p className="m-0 text-muted-foreground">No source is in the export.</p>}

@@ -77,7 +77,7 @@ export function Chips({ chips }: { chips: readonly BubbleChip[] }) {
     <div className="flex flex-wrap gap-1.5">
       {chips.map((chip) => (
         // A long question wraps to a second line instead of being cut off: one must be able to read what one asks.
-        <Button key={chip.id} type="button" variant="secondary" size="sm" className="h-auto min-h-8 max-w-full rounded-2xl py-1 text-left whitespace-normal" title={chip.title} onClick={chip.run}>
+        <Button key={chip.id} type="button" variant="secondary" size="sm" className="h-auto min-h-8 max-w-full py-1 text-left whitespace-normal" title={chip.title} onClick={chip.run}>
           <span className="[overflow-wrap:anywhere]">{chip.label}</span>
         </Button>
       ))}
@@ -200,10 +200,10 @@ function Suggestions({ label, chips }: { label?: string; chips: readonly BubbleC
         </p>
       ) : null}
       {chips.map((chip) => (
-        <button key={chip.id} type="button" title={chip.title} onClick={chip.run}>
-          <CornerDownRightIcon aria-hidden="true" />
-          <span>{chip.label}</span>
-        </button>
+        <Button key={chip.id} type="button" variant="secondary" size="sm" className="h-auto min-h-8 w-full justify-start py-1 text-left whitespace-normal" title={chip.title} onClick={chip.run}>
+          <CornerDownRightIcon className="text-muted-foreground" aria-hidden="true" />
+          <span className="[overflow-wrap:anywhere]">{chip.label}</span>
+        </Button>
       ))}
     </div>
   );
@@ -341,11 +341,11 @@ export function ChatField({ field, inputRef, about = true }: { field: BubbleFiel
   return (
     <div className="checky-chat-foot flex flex-col gap-1.5">
       {about && field.about ? <AboutChip about={field.about} disabled={field.disabled} /> : null}
-      {/* The yellow edge is the focus mark of the whole field. */}
+      {/* The yellow edge is always on, so focus shows as the standard ring around it; the input itself draws none. */}
       <form
         onSubmit={submit}
         aria-busy={field.disabled}
-        className="checky-chat-field flex items-center gap-1.5 rounded-full border-[3px] border-cta bg-card py-0.5 pr-1 pl-4 transition-shadow focus-within:shadow-md"
+        className="checky-chat-field flex items-center gap-1.5 rounded-full border-[3px] border-cta bg-card py-0.5 pr-1 pl-4 focus-within:ring-3 focus-within:ring-ring/40"
       >
         <input
           ref={inputRef}

@@ -63,13 +63,13 @@ export function FindingsOverTime({ chart, hrefFor }: FindingsOverTimeProps) {
       <ul aria-label="Detectors" className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
         {series.map((entry) => (
           <li key={entry.id} className="inline-flex items-center gap-1.5">
-            <span aria-hidden="true" className={cn("size-2.5 rounded-[2px]", fillOf(entry.id))} />
+            <span aria-hidden="true" className={cn("size-2.5 rounded-sm", fillOf(entry.id))} />
             {entry.name}
           </li>
         ))}
         {cappedNote ? (
           <li className="inline-flex items-center gap-1.5">
-            <span aria-hidden="true" className="size-2.5 rounded-[2px] bg-chart-1" style={HATCH} />
+            <span aria-hidden="true" className="size-2.5 rounded-sm bg-chart-1" style={HATCH} />
             At the cap: at least this many
           </li>
         ) : null}

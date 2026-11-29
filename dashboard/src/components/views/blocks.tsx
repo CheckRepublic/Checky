@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { CodeExcerpt } from "@/components/CodeExcerpt";
 import { MascotCallout } from "@/components/MascotCallout";
 import { NoteRef } from "@/components/NoteRef";
+import { surfaceInset } from "@/components/surface";
 import { githubUrl } from "@/lib/format";
 import { num, str } from "@/lib/payload";
 import type { Note } from "@/lib/types";
@@ -13,7 +14,7 @@ export const blockFrame = "m-0 flex min-w-0 flex-col gap-3";
 
 /** The quiet line a block shows instead of its drawing when there is nothing to draw. */
 export function BlockEmpty({ children, className }: { children: ReactNode; className?: string }) {
-  return <p className={cn("rounded-lg bg-muted px-4 py-3 text-[13px] text-muted-foreground", className)}>{children}</p>;
+  return <p className={cn(surfaceInset, "text-[13px] text-muted-foreground", className)}>{children}</p>;
 }
 
 /** Children one below the other. The Stack component of a view spec. */

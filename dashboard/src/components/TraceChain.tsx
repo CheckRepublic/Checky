@@ -5,6 +5,7 @@ import { LEVEL_NAME } from "@/lib/levels";
 import type { Note, Relation, ThinkerType, TraceChain as Chain, TraceLayer, TraceStep } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
+import { Chip } from "./Chip";
 import { CodeExcerpt } from "./CodeExcerpt";
 import { Fold } from "./Fold";
 import { LevelChip } from "./LevelChip";
@@ -160,9 +161,9 @@ function Rung({ level, label, count, root = false }: { level: TraceLayer["level"
   return (
     <div className="flex flex-wrap items-center gap-2">
       {level === null ? (
-        <span className="rounded-full border border-dashed px-2 py-0.5 text-xs text-faint">not exported</span>
+        <Chip>not exported</Chip>
       ) : (
-        <LevelChip level={level} className={cn("ring-4", root ? "bg-secondary text-secondary-foreground ring-accent" : "ring-card")} />
+        <LevelChip level={level} className={cn("ring-4", root ? "bg-secondary text-secondary-foreground ring-muted" : "ring-card")} />
       )}
       <span className="text-sm font-semibold text-foreground">{label}</span>
       <span className={cn("text-xs tabular-nums", root ? "font-medium text-foreground" : "text-faint")}>{count}</span>
@@ -262,7 +263,7 @@ export function TraceChain({ repo, note, sources, dependents, thinkerTypes, gith
       ))}
       {dependents.rootOmitted > 0 || dependents.truncated ? <Divider>More notes build on this one than are shown here.</Divider> : null}
 
-      <li className="relative my-2 flex flex-col gap-3 rounded-lg bg-accent py-3 pr-4">
+      <li className="relative my-2 flex flex-col gap-3 rounded-lg bg-muted py-3 pr-4">
         <Rung level={note.level} label={LEVEL_NAME[note.level]} count="this note" root />
         <ul className="m-0 flex list-none flex-col p-0 pl-12">
           <Step repo={repo} note={note} thinkerType={thinkerTypes[note.thinker]}>

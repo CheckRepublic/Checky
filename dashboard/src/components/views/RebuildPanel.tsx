@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 
 import { Fold } from "@/components/Fold";
 import { Panel } from "@/components/Panel";
+import { surfaceInset } from "@/components/surface";
 import { subTitle } from "@/components/type";
 import { Button } from "@/components/ui/button";
 import { formatCost, formatDateTime } from "@/lib/format";
@@ -73,7 +74,7 @@ export function RebuildPanel({ repo, name, spent, backups, last: saved }: Rebuil
         ) : null}
 
         {asking === "rebuild" ? (
-          <div className="flex flex-col gap-2 rounded-lg border border-destructive/40 bg-danger-bg px-4 py-3">
+          <div className={cn(surfaceInset, "flex flex-col gap-2 bg-danger-bg")}>
             <p className="m-0">
               Set the board of {name} aside and compute everything again? The board so far cost {formatCost(spent)} at the models, and a rebuild pays for that again, within the budget per day. With a
               long history it takes several rounds. The board that is set aside stays in the list below, and you can switch back to it.
@@ -108,7 +109,7 @@ export function RebuildPanel({ repo, name, spent, backups, last: saved }: Rebuil
               <span className="font-mono">checky {last.command}</span>
               <span className="text-muted-foreground">started {formatDateTime(last.started_at)}</span>
               {last.ended_at === null ? (
-                <span className="text-primary">still running</span>
+                <span className="text-chart-1">still running</span>
               ) : last.problem ? (
                 <span className="text-destructive" role="alert">
                   {last.problem}, {formatDateTime(last.ended_at)}
@@ -118,7 +119,7 @@ export function RebuildPanel({ repo, name, spent, backups, last: saved }: Rebuil
               )}
             </p>
             <Fold tone="quiet" open={last.problem !== null} summary="Last lines of output" contentClassName="mt-2">
-              <pre className="max-h-80 overflow-auto rounded-lg bg-muted p-3 font-mono text-[12px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{last.tail || "nothing yet"}</pre>
+              <pre className="max-h-80 overflow-auto rounded-lg bg-muted p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{last.tail || "nothing yet"}</pre>
             </Fold>
           </div>
         ) : null}

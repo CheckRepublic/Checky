@@ -44,7 +44,7 @@ function stepOf(weight: number, strongest: number): number {
 const references = (count: number): string => `${formatInt(count)} ${count === 1 ? "reference" : "references"}`;
 
 /** The frames of the marked cells, also drawn in the legend and in the list next to the matrix. */
-const MARK = "inline-block size-4 shrink-0 rounded-[3px] outline-2 -outline-offset-2";
+const MARK = "inline-block size-4 shrink-0 rounded-sm outline-2 -outline-offset-2";
 const MARK_NEW = cn(MARK, "outline-dashed outline-warning-strong");
 const MARK_UNSTABLE = cn(MARK, "outline-solid outline-destructive");
 const LEGEND_TINT = ["bg-chart-1/10", "bg-chart-1/25", "bg-chart-1/45", "bg-chart-1/70", "bg-chart-1"];
@@ -234,7 +234,7 @@ export async function UsesMatrix({ repo, facts, module = "", actions, span = 12 
               fewer
               <span className="flex gap-px" aria-hidden="true">
                 {LEGEND_TINT.map((tint) => (
-                  <span key={tint} className={cn("size-3.5 rounded-[2px]", tint)} />
+                  <span key={tint} className={cn("size-2.5 rounded-sm", tint)} />
                 ))}
               </span>
               more references, with the number in the strongest cells
@@ -265,7 +265,7 @@ export async function UsesMatrix({ repo, facts, module = "", actions, span = 12 
                 ))}
               </ul>
             ) : (
-              <p className="text-muted-foreground">No new dependency between these modules.</p>
+              <p className="text-sm text-muted-foreground">No new dependency between these modules.</p>
             )}
             {freshMore.some(Boolean) ? (
               <AppLink href={driftHref} className={RESULT_LINK}>
@@ -290,7 +290,7 @@ export async function UsesMatrix({ repo, facts, module = "", actions, span = 12 
                 })}
               </ul>
             ) : (
-              <p className="text-muted-foreground">No ranked finding of this kind between these modules.</p>
+              <p className="text-sm text-muted-foreground">No ranked finding of this kind between these modules.</p>
             )}
             {unstableInside.length > SHOWN || unstableElsewhere > 0 ? (
               <AppLink href={findingsHref(repo, { detector: "unstable_dependency" })} className={RESULT_LINK}>

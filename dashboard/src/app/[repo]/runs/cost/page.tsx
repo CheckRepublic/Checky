@@ -143,7 +143,7 @@ export default async function CostPage(props: PageProps<"/[repo]/runs/cost">) {
                   <span className={NUM}>{formatCost(round.cost_usd)}</span>
                 </AccordionTrigger>
                 <AccordionContent>
-                  <div className="bg-muted/50 py-2">
+                  <div className="bg-muted py-2">
                     <RunTable runs={round.runs} limit={60} />
                   </div>
                 </AccordionContent>

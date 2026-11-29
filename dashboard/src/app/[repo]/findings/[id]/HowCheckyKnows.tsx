@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { AppLink } from "@/components/AppLink";
 import { DataTable, type Column } from "@/components/DataTable";
 import { Fold } from "@/components/Fold";
-import { ModelTag } from "@/components/ModelText";
+import { MODEL_FRAME, ModelTag } from "@/components/ModelText";
 import { NoteLink } from "@/components/NoteLink";
 import { PayloadView } from "@/components/PayloadView";
 import { TraceChain } from "@/components/TraceChain";
@@ -143,8 +143,7 @@ function Ladder({ rungs }: { rungs: Rung[] }) {
             <div
               className={cn(
                 "flex min-w-0 flex-col gap-0.5 py-1.5",
-                rung.author === "llm" && "rounded-r-lg border-l-[3px] border-l-llm-strong bg-llm-bg/50 px-3.5 py-2",
-                rung.author === "decision_model" && "rounded-r-lg border-l-[3px] border-dashed border-l-dm-border bg-dm-bg/70 px-3.5 py-2",
+                model && cn(MODEL_FRAME[model], "rounded-r-lg px-3.5 py-2"),
               )}
             >
               <span className="flex flex-wrap items-center gap-2 font-semibold text-foreground">

@@ -4,6 +4,7 @@ import { AppLink } from "@/components/AppLink";
 import { sinceWords, type Landed } from "@/components/briefing/ChangeTreemap";
 import { topicHref } from "@/components/briefing/TopicRows";
 import { Panel } from "@/components/Panel";
+import { subTitle } from "@/components/type";
 import { Button } from "@/components/ui/button";
 import { changeTitle, measuredTopic, topicKey } from "@/lib/briefingRows";
 import { formatInt } from "@/lib/format";
@@ -24,7 +25,7 @@ const plural = (count: number, word: string) => `${formatInt(count)} ${word}${co
 /** The mark of the module filter in the header of the page. The cross clears the filter. */
 export function ModuleFilter({ module, clearHref }: { module: string; clearHref: string }) {
   return (
-    <span className="inline-flex min-h-8 max-w-full items-center gap-1 rounded-full bg-muted py-0.5 pr-1 pl-3 text-[13px] text-foreground">
+    <span className="inline-flex min-h-7 max-w-full items-center gap-1 rounded-full bg-muted py-0.5 pr-0.5 pl-2.5 text-xs text-foreground">
       <span className="min-w-0 [overflow-wrap:anywhere]">
         Filtered to <span className="font-mono font-semibold">{module}</span>
       </span>
@@ -33,9 +34,9 @@ export function ModuleFilter({ module, clearHref }: { module: string; clearHref:
         scroll={false}
         aria-label={`Clear the filter ${module}`}
         title="Show the whole repository"
-        className="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-foreground hover:bg-border focus-visible:outline-2"
+        className="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-foreground transition-colors hover:bg-border focus-visible:outline-2"
       >
-        <XIcon className="size-4" aria-hidden="true" />
+        <XIcon className="size-3.5" aria-hidden="true" />
       </AppLink>
     </span>
   );
@@ -119,9 +120,9 @@ export function ModulePanel({ repo, facts, role, module, byModule, since }: Modu
       bodyClassName="grid gap-x-10 gap-y-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
     >
       <section className="flex min-w-0 flex-col gap-2">
-        <h3 className="text-sm font-semibold text-foreground">In the briefing</h3>
+        <h3 className={subTitle}>In the briefing</h3>
         {topics.length === 0 ? (
-          <p className="text-[13px] text-muted-foreground">No topic of this comparison names this module.</p>
+          <p className="text-sm text-muted-foreground">No topic of this comparison names this module.</p>
         ) : (
           <ul className="m-0 flex list-none flex-col divide-y divide-border p-0 text-[13px]">
             {topics.map(({ key, candidate, warn }) => (
@@ -138,11 +139,11 @@ export function ModulePanel({ repo, facts, role, module, byModule, since }: Modu
       </section>
 
       <section className="flex min-w-0 flex-col gap-2">
-        <h3 className="text-sm font-semibold text-foreground">Merged changes</h3>
+        <h3 className={subTitle}>Merged changes</h3>
         {module.changes === 0 ? (
-          <p className="text-[13px] text-muted-foreground">No merged change touched this module {when}.</p>
+          <p className="text-sm text-muted-foreground">No merged change touched this module {when}.</p>
         ) : changes.length === 0 ? (
-          <p className="text-[13px] text-muted-foreground">This export does not list the changes of a module yet. The list appears after the next run.</p>
+          <p className="text-sm text-muted-foreground">This export does not list the changes of a module yet. The list appears after the next run.</p>
         ) : (
           <>
             <ul className="m-0 flex list-none flex-col divide-y divide-border p-0 text-[13px]">

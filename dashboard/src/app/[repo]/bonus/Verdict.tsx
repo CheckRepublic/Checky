@@ -1,9 +1,11 @@
 import { NoteLink } from "@/components/NoteLink";
 import { RESULT_LINK } from "@/components/ResultCard";
-import { cardTitle } from "@/components/type";
+import { surface, surfacePad } from "@/components/surface";
+import { cardTitle, sectionTitle } from "@/components/type";
 import { Badge } from "@/components/ui/badge";
 import { ToneBadge } from "@/components/views/ToneBadge";
 import { formatInt } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import type { Ledger } from "@/lib/verdict";
 
 import { plural } from "./numbers";
@@ -42,14 +44,14 @@ export function NoVerdict({ repo, month, pairLabel, ledger, counts, notComparabl
       data-checky-box=""
       data-checky-title={question}
       aria-labelledby="no-verdict-title"
-      className="grid min-w-0 scroll-mt-24 gap-x-8 gap-y-4 rounded-lg bg-card px-5 py-4 shadow-card lg:grid-cols-12"
+      className={cn(surface, surfacePad, "grid min-w-0 scroll-mt-24 gap-x-8 gap-y-4 lg:grid-cols-12")}
     >
       {/* The right padding keeps the top right corner free for Checky, as on the ledger. */}
       <header className="flex min-w-0 flex-col gap-1.5 pr-[70px] lg:col-span-4 lg:pr-0">
         <h3 id="no-verdict-title" className="flex flex-col gap-1">
           <span className={cardTitle}>{question}</span>
-          {/* The ledger's answer stands here at the same size; muted, as the ledger draws a value that was not compared. */}
-          <span className="text-[32px] leading-none font-semibold text-muted-foreground">No answer.</span>
+          {/* Muted, as the ledger draws a value that was not compared. It is a statement, not a figure, so it takes a heading size. */}
+          <span className={cn(sectionTitle, "text-muted-foreground")}>No answer.</span>
         </h3>
         <p className="text-sm text-muted-foreground">{ledger ? "The verdict note of this pair compared none of its measures." : "This export holds no verdict."}</p>
         {ledger ? (

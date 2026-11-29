@@ -1,6 +1,8 @@
 import { Fragment } from "react";
 
 import { ScoreCard } from "@/components/ScoreBadge";
+import { surface, surfacePad } from "@/components/surface";
+import { statValue } from "@/components/Tiles";
 import { FACTOR_MEANING, Fill } from "@/components/views/ScoreFactors";
 import { capitalize, detectorNoun } from "@/lib/detectors";
 import { FACTORS, type Factor, type Finding } from "@/lib/findings";
@@ -46,7 +48,7 @@ const LeadSign = ({ children }: { children: string }) => (
  */
 export function ScoreEquation({ finding, snapshotLabel }: { finding: Finding; snapshotLabel?: string }) {
   if (finding.notAnalysed) {
-    return <p className="text-[15px] leading-relaxed">Nothing was analysed, so this entry has no score and no place in the order.</p>;
+    return <p className="text-sm leading-relaxed">Nothing was analysed, so this entry has no score and no place in the order.</p>;
   }
   const present = FACTORS.filter((factor) => typeof finding.factors[factor] === "number");
   const score = finding.score;
@@ -55,7 +57,7 @@ export function ScoreEquation({ finding, snapshotLabel }: { finding: Finding; sn
   return (
     <>
       {present.length === 0 ? (
-        <p className="text-[15px] leading-relaxed">The export holds no score for this finding.</p>
+        <p className="text-sm leading-relaxed">The export holds no score for this finding.</p>
       ) : (
         <div
           role="group"
@@ -69,12 +71,12 @@ export function ScoreEquation({ finding, snapshotLabel }: { finding: Finding; sn
               return (
                 <Fragment key={factor}>
                   {index > 0 ? <Operator>×</Operator> : null}
-                  <div className="flex min-w-0 flex-col gap-1.5 rounded-lg bg-card p-3.5 shadow-card">
+                  <div className={cn(surface, surfacePad, "flex min-w-0 flex-col gap-1.5")}>
                     <span className="text-[13px] text-muted-foreground">
                       {index > 0 ? <LeadSign>×</LeadSign> : null}
                       {capitalize(factor)}
                     </span>
-                    <span className={cn("text-[28px] leading-tight tabular-nums", typeof value === "number" ? "text-foreground" : "text-faint")}>
+                    <span className={cn(statValue, typeof value !== "number" && "text-faint")}>
                       {typeof value === "number" ? value.toFixed(2) : "not set"}
                     </span>
                     {typeof value === "number" ? (
@@ -91,12 +93,12 @@ export function ScoreEquation({ finding, snapshotLabel }: { finding: Finding; sn
             })}
             <Operator>=</Operator>
             {score === null ? (
-              <div className="col-span-2 flex min-w-0 flex-col gap-1.5 rounded-lg p-3.5 ring-1 ring-border-strong @3xl:col-span-1">
+              <div className={cn(surface, surfacePad, "col-span-2 flex min-w-0 flex-col gap-1.5 @3xl:col-span-1")}>
                 <span className="text-[13px] text-muted-foreground">
                   <LeadSign>=</LeadSign>
                   Score
                 </span>
-                <span className="text-[28px] leading-tight text-faint tabular-nums">not set</span>
+                <span className={cn(statValue, "text-faint")}>not set</span>
               </div>
             ) : (
               // The rating card is the result of the product, so it closes the row instead of sitting in the page head.

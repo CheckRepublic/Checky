@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { AppLink } from "@/components/AppLink";
 import { PageStack } from "@/components/PageGrid";
 import { PageHeader } from "@/components/PageHeader";
+import { surfaceInset } from "@/components/surface";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { ThinkerTypeChip } from "@/components/ThinkerChip";
@@ -18,6 +19,7 @@ import { rec } from "@/lib/payload";
 import { readReview } from "@/lib/reviewDepth";
 import { pickSnapshot } from "@/lib/snapshots";
 import type { Note } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 import { graphParts } from "./graphParts";
 import type { HotspotPoint } from "./HotspotChart";
@@ -216,7 +218,7 @@ export default async function FindingPage(props: Props) {
               ) : null}
             </Saw>
             {stated.length > 0 ? (
-              <div className="flex max-w-[72ch] min-w-0 flex-col gap-2 rounded-lg bg-muted px-3.5 py-2.5">
+              <div className={cn(surfaceInset, "flex max-w-[72ch] min-w-0 flex-col gap-2")}>
                 <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
                   <ThinkerTypeChip type="deterministic" />
                   <span className="text-xs text-muted-foreground">stated by the detector from its measures, no model</span>
@@ -224,7 +226,7 @@ export default async function FindingPage(props: Props) {
                 {stated.map((part) => (
                   <div key={part.label} className="flex flex-col gap-0.5">
                     <span className="text-sm font-semibold">{part.label}</span>
-                    <p className="text-[14px] leading-relaxed [overflow-wrap:anywhere]">{part.value}</p>
+                    <p className="text-sm leading-relaxed [overflow-wrap:anywhere]">{part.value}</p>
                   </div>
                 ))}
               </div>

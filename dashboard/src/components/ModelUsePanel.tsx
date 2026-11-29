@@ -96,12 +96,12 @@ export function ModelUsePanel({ sent, source, thinkers, order, notes, withoutMod
               <span className="text-sm leading-snug text-foreground">of the tokens it would take to send every source file once</span>
             </p>
           ) : (
-            <p className="m-0 text-sm leading-snug font-medium text-foreground">No tokens were sent to a model in these runs.</p>
+            <p className="m-0 text-sm leading-snug text-muted-foreground">No tokens were sent to a model in these runs.</p>
           )}
           <div className="flex flex-col gap-1.5">
             {/* The track is the baseline here, not empty space, so it takes the border tone to stay visible on a dark card.
                 The fill keeps a few pixels at one percent, so the bar does not read as empty. */}
-            {sent > 0 ? <ShareBar share={share} className="h-2.5 flex-none bg-border" fillClassName="min-w-1" /> : null}
+            {sent > 0 ? <ShareBar share={share} className="h-2 flex-none bg-border" fillClassName="min-w-1" /> : null}
             <div className="flex flex-col gap-x-6 gap-y-0.5 text-[13px] sm:flex-row sm:items-baseline sm:justify-between">
               {sent > 0 ? (
                 <span>
@@ -116,7 +116,7 @@ export function ModelUsePanel({ sent, source, thinkers, order, notes, withoutMod
         </div>
       ) : null}
 
-      <p className="m-0 text-[15px] leading-snug font-medium text-foreground">No model changes the set or the order of the findings.</p>
+      <p className="m-0 text-sm leading-snug font-medium text-foreground">No model changes the set or the order of the findings.</p>
 
       {thinkers ? (
         <div className="flex flex-col gap-2 border-t pt-3">

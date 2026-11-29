@@ -22,7 +22,7 @@ export function LabelChip({ tone = "brand", tip, title, children }: LabelChipPro
     <span
       title={title}
       className={cn(
-        "inline-flex h-[25px] max-w-full items-center gap-0.5 rounded-2xl px-2 text-base leading-none font-semibold whitespace-nowrap",
+        "inline-flex h-[25px] max-w-full items-center gap-0.5 rounded-full px-2 text-base leading-none font-semibold whitespace-nowrap",
         tone === "brand" ? "bg-chart-1/15 text-chart-1" : "bg-border text-foreground",
       )}
     >
@@ -42,7 +42,7 @@ export function LabelChip({ tone = "brand", tip, title, children }: LabelChipPro
  */
 export function ResultAction({ href, children, className, variant = "default" }: { href: string; children: ReactNode; className?: string; variant?: "default" | "outline" }) {
   return (
-    <Button asChild size="sm" variant={variant} className={cn("w-full font-normal md:w-auto md:min-w-[140px]", className)}>
+    <Button asChild size="sm" variant={variant} className={cn("w-full md:w-auto md:min-w-[140px]", className)}>
       <AppLink href={href}>{children}</AppLink>
     </Button>
   );

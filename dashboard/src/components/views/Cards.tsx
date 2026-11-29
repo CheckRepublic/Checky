@@ -1,4 +1,7 @@
+import { Chip } from "@/components/Chip";
 import { NoteLink } from "@/components/NoteLink";
+import { surface, surfacePad } from "@/components/surface";
+import { statValue } from "@/components/Tiles";
 import { cn } from "@/lib/utils";
 import { expandRows, firstValue, prepareRows, rowValue, runQuery, type Prepare, type ViewQuery } from "@/lib/viewQuery";
 
@@ -58,17 +61,17 @@ export async function Cards({ repo, query, label, value, text, rows: list, title
             const before = compare ? firstValue(rowValue(row, compare)) : null;
             const change = typeof now === "number" && typeof before === "number" && before !== 0 ? (now - before) / Math.abs(before) : null;
             return (
-              <li key={row.key} className="flex min-w-0 flex-col gap-1.5 rounded-lg border border-border bg-card px-4 py-3.5">
+              <li key={row.key} className={cn(surface, surfacePad, "flex min-w-0 flex-col gap-1.5")}>
                 {/* a name is a few words. A whole sentence as the name reads below the value, as the sentence of the tile */}
                 {name && name.length <= LONG_LABEL ? <span className="text-xs font-medium text-muted-foreground [overflow-wrap:anywhere]">{name}</span> : null}
                 {large ? (
                   <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                    <span className="text-2xl leading-tight font-semibold text-foreground tabular-nums [overflow-wrap:anywhere]">{large}</span>
+                    <span className={cn(statValue, "[overflow-wrap:anywhere]")}>{large}</span>
                     {change !== null ? (
-                      <span className="rounded-full bg-muted px-1.5 py-0.5 text-xs font-medium whitespace-nowrap text-foreground tabular-nums">
-                        <span aria-hidden="true" className="mr-0.5">{change > 0 ? "↑" : change < 0 ? "↓" : "→"}</span>
+                      <Chip className="text-foreground tabular-nums">
+                        <span aria-hidden="true">{change > 0 ? "↑" : change < 0 ? "↓" : "→"}</span>
                         {formatChange(change)}
-                      </span>
+                      </Chip>
                     ) : null}
                   </span>
                 ) : null}

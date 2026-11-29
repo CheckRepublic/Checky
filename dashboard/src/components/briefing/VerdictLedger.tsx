@@ -3,6 +3,9 @@ import { VerdictChip } from "@/components/DriftMarks";
 import { ModelTag } from "@/components/ModelText";
 import { NoteLink } from "@/components/NoteLink";
 import { RESULT_LINK } from "@/components/ResultCard";
+import { surface, surfacePad } from "@/components/surface";
+import { statValue } from "@/components/Tiles";
+import { cardTitle } from "@/components/type";
 import { Badge } from "@/components/ui/badge";
 import { getManifest, getNoteIndex, getNotes } from "@/lib/board";
 import { joinClauses } from "@/lib/chartSummary";
@@ -187,13 +190,13 @@ export async function VerdictLedger({ repo, className }: { repo: string; classNa
       data-checky-target="ledger"
       data-checky-data={data}
       aria-labelledby="verdict-ledger-title"
-      className={cn("briefing-in grid min-w-0 gap-x-8 gap-y-4 rounded-lg bg-card px-5 py-4 shadow-card lg:grid-cols-12", className)}
+      className={cn("briefing-in grid min-w-0 gap-x-8 gap-y-4 lg:grid-cols-12", surface, surfacePad, className)}
     >
       <header className="flex min-w-0 flex-col gap-1.5 pr-[70px] lg:col-span-4 lg:pr-0">
         <h2 id="verdict-ledger-title" className="flex flex-col gap-1">
-          <span className="text-base leading-snug font-semibold [overflow-wrap:anywhere]">{question(name, ledger.from)}</span>
+          <span className={cn(cardTitle, "[overflow-wrap:anywhere]")}>{question(name, ledger.from)}</span>
           <span className="flex flex-wrap items-baseline gap-x-2" data-ledger-verdict={ledger.verdict}>
-            <span className="text-[32px] leading-none font-semibold">{said.word}</span>
+            <span className={statValue}>{said.word}</span>
             {said.rest ? <span className="text-base font-semibold">{said.rest}</span> : null}
           </span>
         </h2>

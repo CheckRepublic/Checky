@@ -72,15 +72,17 @@ export function RunTable({ runs, filter = false, hideThinker = false, limit }: R
   }, [runs, text, sort]);
 
   const head = (key: SortKey, label: string): ReactNode => (
-    <button
+    <Button
       type="button"
-      className="inline-flex items-center gap-1 font-semibold hover:text-foreground"
+      variant="ghost"
+      size="xs"
+      className="-ml-2.5 text-muted-foreground hover:text-foreground"
       onClick={() => setSort((now) => ({ key, down: now.key === key ? !now.down : key !== "thinker" }))}
       aria-label={`Sort by ${label}`}
     >
       {label}
       {sort.key === key ? sort.down ? <ArrowDown className="size-3" aria-hidden="true" /> : <ArrowUp className="size-3" aria-hidden="true" /> : null}
-    </button>
+    </Button>
   );
 
   const columns: Column<Run>[] = [

@@ -31,7 +31,7 @@ interface HeroProps {
 export function ModuleChip({ module, clearHref }: { module: string; clearHref: string }) {
   return (
     <p className="flex max-w-full flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] text-brand-foreground/80">
-      <span data-briefing-filter={module} className="inline-flex min-h-8 max-w-full items-center gap-1 rounded-full bg-brand-muted py-0.5 pr-1 pl-3 text-brand-foreground">
+      <span data-briefing-filter={module} className="inline-flex min-h-7 max-w-full items-center gap-1 rounded-full bg-brand-muted py-0.5 pr-0.5 pl-2.5 text-xs text-brand-foreground">
         <span className="min-w-0 [overflow-wrap:anywhere]">
           Filtered to <span className="font-mono font-semibold">{module}</span>
         </span>
@@ -40,9 +40,9 @@ export function ModuleChip({ module, clearHref }: { module: string; clearHref: s
           scroll={false}
           aria-label={`Clear the filter ${module}`}
           title="Show the whole repository"
-          className={cn("inline-flex size-7 shrink-0 items-center justify-center rounded-full text-brand-foreground hover:bg-brand-muted", brandFocus)}
+          className={cn("inline-flex size-6 shrink-0 items-center justify-center rounded-full text-brand-foreground transition-colors hover:bg-brand-muted", brandFocus)}
         >
-          <X className="size-4" aria-hidden="true" />
+          <X className="size-3.5" aria-hidden="true" />
         </AppLink>
       </span>
       <span>Text and numbers are for the whole repository.</span>
@@ -66,7 +66,7 @@ export function Hero({ repo, facts, briefing, comparisons, hrefFor, firstTile, c
   // dependencies appeared" reads "16 new dependencies appeared".
   const opened = briefing.headline.replace(/^Since [^,:]{1,40}[,:]\s+/, "");
   const headline = opened.charAt(0).toUpperCase() + opened.slice(1);
-  const action = "bg-cta px-6 text-base font-medium text-brand hover:bg-cta/90 hover:text-brand focus-visible:ring-brand-foreground/60";
+  const action = "bg-cta text-brand hover:bg-cta/90 hover:text-brand focus-visible:ring-brand-foreground/60";
 
   return (
     <section
@@ -102,7 +102,7 @@ export function Hero({ repo, facts, briefing, comparisons, hrefFor, firstTile, c
 
         <div className="flex items-center gap-6 max-sm:flex-col max-sm:items-start max-sm:gap-4 lg:gap-12">
         <div className="flex min-w-0 flex-1 flex-col items-start gap-3">
-          <h1 className="max-w-[34ch] text-[26px] leading-[1.18] font-normal tracking-[-0.01em] [overflow-wrap:anywhere] sm:text-[32px] lg:text-[38px]">
+          <h1 className="max-w-[34ch] text-[26px] leading-[1.18] font-normal [overflow-wrap:anywhere] sm:text-[32px] lg:text-[38px]">
             {headline}
           </h1>
           {detail ? <p className="max-w-[68ch] text-base text-brand-foreground/90 sm:text-lg">{detail}</p> : null}

@@ -4,11 +4,13 @@ import { AppLink } from "@/components/AppLink";
 import { Chip } from "@/components/Chip";
 import { DataTable, type Column } from "@/components/DataTable";
 import { NoteLink } from "@/components/NoteLink";
+import { surfaceInset } from "@/components/surface";
 import { getManifest } from "@/lib/board";
 import { counted, joinClauses, topList } from "@/lib/chartSummary";
 import { formatInt } from "@/lib/format";
 import { getModuleGraph } from "@/lib/graph";
 import { findingsHref, moduleHref } from "@/lib/links";
+import { cn } from "@/lib/utils";
 
 import { MapLoosePairs } from "./MapLoosePairs";
 import { ModuleMapCanvas } from "./ModuleMapCanvas";
@@ -33,7 +35,7 @@ interface ModuleMapProps {
   hideTable?: boolean;
 }
 
-const MISSING = "rounded-lg border border-dashed border-border-strong px-4 py-3.5 text-sm text-muted-foreground";
+const MISSING = cn(surfaceInset, "text-[13px] text-muted-foreground");
 
 const TONE_TITLE = {
   red: "At least one finding of this module is among the first ten",

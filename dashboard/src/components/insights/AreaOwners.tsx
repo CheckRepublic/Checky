@@ -25,7 +25,7 @@ const nameWidth = (names: readonly string[]) => ((Math.min(34, Math.max(10, ...n
 
 function Cell({ cell, areas }: { cell: AreaCell; areas: Areas }) {
   return (
-    <span title={cellWords(cell, areas)} className={cn("flex h-[18px] items-center justify-center rounded-[3px]", cell.share === null ? EMPTY_TINT : STEP_TINT[shareStep(cell.share)])}>
+    <span title={cellWords(cell, areas)} className={cn("flex h-[18px] items-center justify-center rounded-sm", cell.share === null ? EMPTY_TINT : STEP_TINT[shareStep(cell.share)])}>
       {cell.same ? <span className="size-[5px] rounded-full bg-foreground ring-1 ring-card" /> : null}
     </span>
   );
@@ -37,7 +37,7 @@ function Share({ by }: { by: Carried | null }) {
   const percent = Math.round(by.share * 100);
   return (
     <span aria-hidden title={`${by.label}: ${percent}% of the merges`} className="flex items-center gap-2 pl-3">
-      <span className="relative block h-[6px] flex-1 rounded-full bg-muted">
+      <span className="relative block h-2 flex-1 rounded-full bg-muted">
         <span className={cn("absolute inset-y-0 left-0 rounded-full", by.label === "several people" ? "bg-chart-1" : by.label === "one person" ? "bg-warning-strong" : "bg-warning-strong/60")} style={{ width: `${percent}%` }} />
       </span>
       <span className="w-8 text-right text-[11px] font-semibold tabular-nums">{percent}%</span>
@@ -93,12 +93,12 @@ export function AreaOwners({ areas, module = "", area = "" }: AreaOwnersProps) {
         <span>Share of the top author:</span>
         {SHARE_STEPS.map((step, index) => (
           <span key={step.words} className="flex items-center gap-1.5 whitespace-nowrap">
-            <span aria-hidden className={cn("size-3 rounded-[3px]", STEP_TINT[index])} />
+            <span aria-hidden className={cn("size-2.5 rounded-sm", STEP_TINT[index])} />
             {step.words}
           </span>
         ))}
         <span className="flex items-center gap-1.5 whitespace-nowrap">
-          <span aria-hidden className={cn("size-3 rounded-[3px]", EMPTY_TINT)} />
+          <span aria-hidden className={cn("size-2.5 rounded-sm", EMPTY_TINT)} />
           fewer than {areas.minMonthMerges} merges
         </span>
         <span className="flex items-center gap-1.5 whitespace-nowrap">
@@ -113,8 +113,8 @@ export function AreaOwners({ areas, module = "", area = "" }: AreaOwnersProps) {
         <div className="flex w-fit min-w-full flex-col gap-[3px] [--area-width:min(8rem,var(--area-names))] sm:[--area-width:var(--area-names)]" style={{ "--area-names": `${nameWidth(areas.rows.map((row) => row.area))}rem` } as CSSProperties}>
           <ol className="flex flex-col gap-[3px]">
             {areas.rows.map((row) => (
-              <li key={row.area} aria-current={row.area === marked ? "true" : undefined} className={cn("grid items-center gap-x-[2px]", row.area === marked && "rounded-[3px] outline-2 outline-offset-2 outline-foreground")} style={grid}>
-                <span aria-hidden className={cn("sticky left-0 z-10 truncate bg-card pr-2 text-xs font-semibold", row.area === marked && "text-primary")} title={row.area}>
+              <li key={row.area} aria-current={row.area === marked ? "true" : undefined} className={cn("grid items-center gap-x-[2px]", row.area === marked && "rounded-sm outline-2 outline-offset-2 outline-foreground")} style={grid}>
+                <span aria-hidden className="sticky left-0 z-10 truncate bg-card pr-2 text-xs font-semibold" title={row.area}>
                   {row.area}
                 </span>
                 <span className="sr-only">{areaSentence(row, areas)}</span>

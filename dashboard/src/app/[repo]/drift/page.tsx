@@ -233,7 +233,7 @@ export default async function DriftPage(props: PageProps<"/[repo]/drift">) {
       ) : null}
 
       {/* The tab row scrolls without a scrollbar, so on a phone it wraps instead of hiding a tab. */}
-      <HashTabs label="Drift in detail" defaultValue={defaultTab} tabs={tabs} listClassName="max-sm:flex-wrap max-sm:group-data-horizontal/tabs:rounded-2xl" />
+      <HashTabs label="Drift in detail" defaultValue={defaultTab} tabs={tabs} wrap />
       <Suspense fallback={null}>
         <FollowHash />
       </Suspense>

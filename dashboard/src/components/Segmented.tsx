@@ -3,7 +3,9 @@ import { cn } from "@/lib/utils";
 import { AppLink } from "./AppLink";
 
 // Same visual language as the tabs (ui/tabs.tsx): a hairline pill track with a light blue active pill, just smaller.
-export const segmentTrackClass = "inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full bg-card p-0.5 shadow-[inset_0_0_0_1px_var(--border)]";
+// The track wraps; below sm, where it does, a pill would cut into the corner items of two rows, so it is a box there.
+export const segmentTrackClass =
+  "inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full bg-card p-0.5 shadow-[inset_0_0_0_1px_var(--border)] max-sm:rounded-lg";
 
 export const segmentItemClass =
   "inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold whitespace-nowrap text-foreground no-underline transition-colors hover:text-primary aria-[current=true]:bg-secondary aria-[current=true]:text-primary";

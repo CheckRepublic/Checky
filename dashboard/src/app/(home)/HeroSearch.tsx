@@ -37,7 +37,7 @@ export function HeroSearch({ repos, action }: { repos: readonly HeroRepo[]; acti
   return (
     <div
       className={cn(
-        "flex flex-col overflow-hidden rounded-3xl border-[3px] border-cta bg-card text-foreground shadow-lg",
+        "flex flex-col overflow-hidden rounded-lg border-[3px] border-cta bg-card text-foreground focus-within:ring-3 focus-within:ring-ring/40",
         "md:h-[66px] md:mx-auto md:max-w-3xl md:flex-row md:items-center md:rounded-full md:p-1",
       )}
     >
@@ -46,7 +46,7 @@ export function HeroSearch({ repos, action }: { repos: readonly HeroRepo[]; acti
           aria-label={`Repository: ${repo.displayName}. Choose another repository`}
           className={cn(
             segment,
-            "h-[68px] shrink-0 text-left transition-colors outline-none hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-expanded:bg-surface-hover",
+            "h-[68px] shrink-0 text-left transition-colors outline-none hover:bg-surface-hover focus-visible:bg-surface-hover aria-expanded:bg-surface-hover",
             "md:h-full md:flex-1 md:rounded-full lg:flex-[1.25]",
           )}
         >
@@ -73,7 +73,7 @@ export function HeroSearch({ repos, action }: { repos: readonly HeroRepo[]; acti
       </DropdownMenu>
 
       <div className="p-3 pt-1 md:p-0">
-        <Button asChild size="lg" className="h-[50px] w-full px-7 text-lg font-normal md:w-auto md:min-w-[180px]">
+        <Button asChild size="lg" className="h-[50px] w-full md:w-auto md:min-w-[180px]">
           <AppLink href={`/${repo.name}`}>{action}</AppLink>
         </Button>
       </div>

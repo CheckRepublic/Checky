@@ -47,11 +47,11 @@ export default async function HomePage(props: PageProps<"/">) {
       <section className="bg-brand text-brand-foreground">
         <div className={cn(shellContainer, "flex items-center gap-8 pt-9 pb-[84px] sm:pt-12 md:pb-[96px]")}>
           <div className="flex min-w-0 flex-1 flex-col gap-4 sm:gap-5">
-            <h1 className="text-[32px] leading-tight font-normal tracking-[-0.01em] sm:text-[38px] lg:text-[44px]">
+            <h1 className="text-[26px] leading-[1.18] font-normal sm:text-[32px] lg:text-[38px]">
               <span className="mb-1 block sm:mb-2">Hi.</span>
               <span className="block">What are we tackling first?</span>
             </h1>
-            <p className="text-base leading-relaxed text-brand-foreground/90 sm:text-lg lg:text-[19px]">
+            <p className="text-base leading-relaxed text-brand-foreground/90 sm:text-lg">
               Checky reads a Git repository and ranks what needs attention.
               <br className="max-sm:hidden" /> Every statement it makes leads back to the lines of code behind it.
             </p>

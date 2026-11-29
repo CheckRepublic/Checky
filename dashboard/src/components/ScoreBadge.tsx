@@ -39,10 +39,10 @@ export function ScoreCard({ score, size = "md", className }: { score: number; si
       role="img"
       aria-label={`Checky Score ${formatScore(score)}${band ? `, ${band.label}` : ""}`}
     >
-      <span className={cn("leading-none font-extrabold tracking-wide uppercase italic", sm ? "pt-1 text-[11px]" : "pt-1.5 text-[13px]")}>Checky</span>
+      <span className={cn("leading-none font-semibold", sm ? "pt-1 text-[11px]" : "pt-1.5 text-[13px]")}>Checky</span>
       <span className={cn("leading-tight", sm ? "text-[11px]" : "text-sm")}>Score</span>
-      <span className={cn("py-1 leading-none font-extrabold tabular-nums", sm ? "text-[22px]" : "text-[34px]")}>{formatScore(score)}</span>
-      {band ? <span className={cn("bg-foreground font-bold whitespace-nowrap text-background", sm ? "py-0.5 text-[11px]" : "py-1 text-sm")}>{band.label}</span> : null}
+      <span className={cn("py-1 leading-none font-bold tabular-nums", sm ? "text-2xl" : "text-[34px]")}>{formatScore(score)}</span>
+      {band ? <span className={cn("bg-foreground font-semibold whitespace-nowrap text-background", sm ? "py-0.5 text-[11px]" : "py-1 text-sm")}>{band.label}</span> : null}
     </span>
   );
 }

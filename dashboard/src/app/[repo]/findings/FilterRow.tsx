@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { AppLink } from "@/components/AppLink";
+import { Button } from "@/components/ui/button";
 
 import { FilterMenu, type FilterOption } from "./FilterMenu";
 
@@ -33,25 +34,25 @@ export function FilterRow({ active, groups, clearHref, end }: FilterRowProps) {
     <div role="search" aria-label="Filters" className="flex flex-wrap items-center gap-2.5">
       {active.length > 0 ? <span className="text-[13px] text-muted-foreground">Showing</span> : null}
       {active.map((filter) => (
-        <span key={filter.label} className="inline-flex h-10 max-w-full items-center rounded-full bg-secondary pl-4 text-sm font-semibold text-secondary-foreground">
+        // A set filter looks like the selected item of a control: the light blue pill, at the height of the menus next to it.
+        <span key={filter.label} className="inline-flex h-8 max-w-full items-center rounded-full bg-secondary pl-3 text-[13px] font-medium text-primary">
           <span className="truncate">{filter.label}</span>
-          <AppLink
-            href={filter.removeHref}
-            scroll={false}
-            aria-label={`Remove filter: ${filter.label}`}
-            className="flex size-10 shrink-0 items-center justify-center rounded-full text-secondary-foreground hover:text-primary"
-          >
-            <X className="size-4" aria-hidden="true" />
-          </AppLink>
+          <Button asChild variant="ghost" size="icon-sm" className="text-primary">
+            <AppLink href={filter.removeHref} scroll={false} aria-label={`Remove filter: ${filter.label}`}>
+              <X aria-hidden="true" />
+            </AppLink>
+          </Button>
         </span>
       ))}
       {groups.map((group) => (
         <FilterMenu key={group.param} label={group.label} tip={group.tip} value={group.value} options={group.options} />
       ))}
       {active.length > 1 ? (
-        <AppLink href={clearHref} scroll={false} className="px-1 text-sm text-primary no-underline hover:underline">
-          Clear all
-        </AppLink>
+        <Button asChild variant="ghost" size="xs">
+          <AppLink href={clearHref} scroll={false}>
+            Clear all
+          </AppLink>
+        </Button>
       ) : null}
       {end ? <div className="ml-auto">{end}</div> : null}
     </div>

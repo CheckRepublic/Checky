@@ -3,6 +3,8 @@ import type { Note } from "@/lib/types";
 import { Fragment } from "react";
 
 import { CodeSpans } from "@/components/CodeSpans";
+import { MODEL_FRAME } from "@/components/ModelText";
+import { cn } from "@/lib/utils";
 
 /** Words between two stars stand out; the rest is model text with names of code in back-ticks. */
 function Marked({ text }: { text: string }) {
@@ -44,7 +46,7 @@ function Paragraph({ text }: { text: string }) {
     <>
       {groups.map((group, index) =>
         group.list ? (
-          <ul key={index} className="m-0 flex list-disc flex-col gap-1 pl-5 text-[15px] leading-relaxed text-foreground marker:text-llm-strong">
+          <ul key={index} className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm leading-relaxed text-foreground marker:text-llm-strong">
             {group.lines.map((line, item) => (
               <li key={item}>
                 <Marked text={line.replace(ITEM, "")} />
@@ -52,7 +54,7 @@ function Paragraph({ text }: { text: string }) {
             ))}
           </ul>
         ) : (
-          <p key={index} className="text-[15px] leading-relaxed text-foreground">
+          <p key={index} className="text-sm leading-relaxed text-foreground">
             <Marked text={group.lines.join(" ").replace(/^#{1,4}\s+/, "")} />
           </p>
         ),
@@ -78,7 +80,7 @@ export function Text({ repo, text, notes = [] }: TextProps) {
     .map((part) => part.trim())
     .filter(Boolean);
   return (
-    <div className="flex min-w-0 flex-col gap-2.5 rounded-r-lg border-l-[3px] border-llm-strong bg-llm-bg px-4 py-3" title="Checky wrote this with a model, from measured facts">
+    <div className={cn(MODEL_FRAME.llm, "flex min-w-0 flex-col gap-2.5 rounded-r-lg px-4 py-3")} title="Checky wrote this with a model, from measured facts">
       <div className="flex max-w-[80ch] flex-col gap-2 [overflow-wrap:anywhere]">
         {paragraphs.map((paragraph, index) => (
           <Paragraph key={index} text={paragraph} />

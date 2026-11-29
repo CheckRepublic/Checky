@@ -208,7 +208,7 @@ export function Saw({ repo, finding, statement, graph, parts, snapshotLabel, hot
         </dl>
       ) : null}
 
-      {statement ? <p className="max-w-[72ch] text-[15px] leading-relaxed text-foreground [overflow-wrap:anywhere]">{statement}</p> : null}
+      {statement ? <p className="max-w-[72ch] text-sm leading-relaxed text-foreground [overflow-wrap:anywhere]">{statement}</p> : null}
 
       {rest.length > 0 ? (
         <dl className="m-0 grid max-w-xl grid-cols-[minmax(0,max-content)_minmax(0,1fr)] gap-x-6 gap-y-1 text-[13px]">

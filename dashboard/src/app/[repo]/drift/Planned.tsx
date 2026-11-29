@@ -138,7 +138,7 @@ export function Planned({ repo, total, worse, better, exact, verdicts, decisions
         <div className="flex flex-col gap-2.5 border-t border-border pt-4">
           <span className="text-[13px] font-semibold text-foreground">{counted(reviewed, "change reviewed", "changes reviewed")}</span>
           <div
-            className="flex h-4 gap-0.5 overflow-hidden rounded-[3px]"
+            className="flex h-4 gap-0.5 overflow-hidden rounded-sm"
             role="img"
             aria-label={`Of ${counted(reviewed, "reviewed change", "reviewed changes")}, ${byVerdict.map((entry) => `${formatInt(entry.count)} ${VERDICT_READING[entry.value]?.label}`).join(", ")}`}
           >

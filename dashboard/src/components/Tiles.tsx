@@ -3,6 +3,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 import { InfoTip } from "./InfoTip";
+import { surface, surfacePad } from "./surface";
 
 export interface TileItem {
   label: string;
@@ -21,19 +22,23 @@ interface StatCardProps extends Omit<ComponentProps<"dl">, "children"> {
   value: ReactNode;
   hint?: ReactNode;
   info?: ReactNode;
+  /** Keeps the hint at the lower edge, so the hints of a row of tiles with different contents line up. */
+  hintAtBottom?: boolean;
+  /** Reserves two lines for the label from `lg`, where the tiles of a row stand side by side and their numbers should align. */
+  twoLineLabel?: boolean;
 }
 
 /** One key figure: a quiet label, a big number, and an optional hint. */
-export function StatCard({ label, value, hint, info, className, ...rest }: StatCardProps) {
+export function StatCard({ label, value, hint, info, hintAtBottom = false, twoLineLabel = false, className, ...rest }: StatCardProps) {
   return (
-    <dl className={cn("flex min-w-0 flex-col gap-1 rounded-lg bg-card px-5 py-4 shadow-card", className)} {...rest}>
+    <dl className={cn(surface, surfacePad, "flex min-w-0 flex-col gap-1", className)} {...rest}>
       {/* A long label wraps to a second line rather than losing its end; the number below stays on one. */}
-      <dt className="flex min-w-0 items-start gap-1 text-sm leading-snug text-muted-foreground">
+      <dt className={cn("flex min-w-0 items-start gap-1 text-sm leading-snug text-muted-foreground", twoLineLabel && "lg:min-h-[2lh]")}>
         <span className="line-clamp-2 [overflow-wrap:anywhere]">{label}</span>
         {info ? <InfoTip label={typeof label === "string" ? `About ${label}` : undefined}>{info}</InfoTip> : null}
       </dt>
       <dd className={cn(statValue, "[overflow-wrap:anywhere]")}>{value}</dd>
-      {hint ? <dd className="text-sm text-muted-foreground">{hint}</dd> : null}
+      {hint ? <dd className={cn("text-sm text-muted-foreground", hintAtBottom && "mt-auto")}>{hint}</dd> : null}
     </dl>
   );
 }

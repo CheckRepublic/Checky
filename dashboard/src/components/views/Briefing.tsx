@@ -17,6 +17,7 @@ import { RankNumeral, ScoreBadge } from "@/components/ScoreBadge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { surface, surfacePad } from "@/components/surface";
 import { cardTitle, sectionTitle, subTitle } from "@/components/type";
 import { getManifest, getNoteIndex, getNotes } from "@/lib/board";
 import { seriesSummary } from "@/lib/chartSummary";
@@ -677,7 +678,7 @@ export async function Briefing({ repo, persona, note, module }: BriefingProps) {
       />
 
       {persona === "engineer" ? (
-        <section aria-label="Module" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-card px-5 py-4 text-[13px] shadow-card">
+        <section aria-label="Module" className={cn(surface, surfacePad, "flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]")}>
           <ParamSelect
             param="module"
             label="My module"

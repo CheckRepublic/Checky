@@ -1,7 +1,9 @@
 import { Chip } from "@/components/Chip";
 import { NoteLink } from "@/components/NoteLink";
+import { surface, surfacePad } from "@/components/surface";
 import { cardTitle } from "@/components/type";
 import { capitalize } from "@/lib/detectors";
+import { cn } from "@/lib/utils";
 
 import type { RelatedNote } from "./evidence";
 import { joinWords, kindName } from "./words";
@@ -9,7 +11,7 @@ import { joinWords, kindName } from "./words";
 /** The related notes as plain links, each with one line on how it is tied to the finding. */
 export function Related({ repo, items }: { repo: string; items: readonly RelatedNote[] }) {
   return (
-    <section id="related" aria-labelledby="related-heading" className="flex scroll-mt-24 flex-col gap-3 rounded-lg bg-card px-5 py-4 shadow-card">
+    <section id="related" aria-labelledby="related-heading" className={cn(surface, surfacePad, "flex scroll-mt-24 flex-col gap-3")}>
       <h2 id="related-heading" className={cardTitle}>
         Related
       </h2>

@@ -24,7 +24,8 @@ function Tabs({
 }
 
 // Check24 draws tabs as one pill-shaped track with a hairline border; the active segment is a light blue pill.
-// Horizontal tracks scroll inside their own box on narrow screens so they never widen the page.
+// Horizontal tracks scroll inside their own box on narrow screens so they never widen the page,
+// unless `wrap` is set: then they wrap below sm, and a pill would cut into the corner items of two rows, so the track turns into a box.
 const tabsListVariants = cva(
   "group/tabs-list inline-flex items-center text-muted-foreground group-data-horizontal/tabs:w-full group-data-horizontal/tabs:justify-start group-data-horizontal/tabs:gap-1 group-data-horizontal/tabs:overflow-x-auto group-data-horizontal/tabs:rounded-full group-data-horizontal/tabs:bg-card group-data-horizontal/tabs:p-1 group-data-horizontal/tabs:shadow-[inset_0_0_0_1px_var(--border)] group-data-horizontal/tabs:[scrollbar-width:none] group-data-horizontal/tabs:sm:w-fit group-data-horizontal/tabs:sm:max-w-full group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col group-data-vertical/tabs:items-stretch group-data-vertical/tabs:shadow-[inset_-1px_0_0_var(--border)]",
   {
@@ -33,9 +34,14 @@ const tabsListVariants = cva(
         default: "",
         line: "",
       },
+      wrap: {
+        true: "group-data-horizontal/tabs:max-sm:flex-wrap group-data-horizontal/tabs:max-sm:rounded-lg",
+        false: "",
+      },
     },
     defaultVariants: {
       variant: "default",
+      wrap: false,
     },
   }
 )
@@ -43,6 +49,7 @@ const tabsListVariants = cva(
 function TabsList({
   className,
   variant = "default",
+  wrap = false,
   ...props
 }: React.ComponentProps<typeof TabsPrimitive.List> &
   VariantProps<typeof tabsListVariants>) {
@@ -50,7 +57,7 @@ function TabsList({
     <TabsPrimitive.List
       data-slot="tabs-list"
       data-variant={variant}
-      className={cn(tabsListVariants({ variant }), className)}
+      className={cn(tabsListVariants({ variant, wrap }), className)}
       {...props}
     />
   )
@@ -64,7 +71,7 @@ function TabsTrigger({
     <TabsPrimitive.Trigger
       data-slot="tabs-trigger"
       className={cn(
-        "relative inline-flex shrink-0 items-center justify-center gap-1.5 border-0 bg-transparent text-[15px] font-semibold whitespace-nowrap text-foreground transition-colors outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-50 data-active:bg-secondary data-active:text-primary [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "relative inline-flex shrink-0 items-center justify-center gap-1.5 border-0 bg-transparent text-sm font-semibold whitespace-nowrap text-foreground transition-colors outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-50 data-active:bg-secondary data-active:text-primary [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         "group-data-horizontal/tabs:h-10 group-data-horizontal/tabs:rounded-full group-data-horizontal/tabs:px-4 group-data-vertical/tabs:h-9 group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start group-data-vertical/tabs:rounded-md group-data-vertical/tabs:px-3",
         className
       )}

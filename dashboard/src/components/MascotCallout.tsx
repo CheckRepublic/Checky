@@ -7,6 +7,7 @@ import type { Note } from "@/lib/types";
 import { AppLink } from "./AppLink";
 import { Mascot } from "./Mascot";
 import { NoteLink } from "./NoteLink";
+import { surface, surfacePad } from "./surface";
 
 interface MascotCalloutProps {
   /** Needed to build the link to the note. */
@@ -34,11 +35,11 @@ export function MascotCallout({ repo, note, mood = "attentive", text, detail, hr
   const id = typeof note === "string" ? note : note?.id;
   const full = typeof note === "object" && note !== null ? note : null;
   const sentence = text ?? full?.summary ?? "";
-  const sentenceClass = "text-[15px] leading-snug font-semibold text-foreground [overflow-wrap:anywhere]";
+  const sentenceClass = "text-sm leading-snug font-semibold text-foreground [overflow-wrap:anywhere]";
   const linkClass = cn(sentenceClass, "text-primary no-underline hover:underline");
 
   return (
-    <div className={cn("flex min-w-0 items-center gap-4 max-sm:items-start", framed && "rounded-lg bg-card px-5 py-4 shadow-card", className)}>
+    <div className={cn("flex min-w-0 items-center gap-4 max-sm:items-start", framed && [surface, surfacePad], className)}>
       <Mascot mood={mood} variant={variant} size={size} perch />
       {/* The tail is a rotated square in the bubble colour; it sits behind the bubble so only its tip shows. */}
       <div

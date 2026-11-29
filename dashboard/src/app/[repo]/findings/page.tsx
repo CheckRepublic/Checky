@@ -222,16 +222,12 @@ export default async function FindingsPage(props: PageProps<"/[repo]/findings">)
 
   const dismissedToggle =
     dismissedCount > 0 || showDismissed ? (
-      <AppLink
-        href={href({ dismissed: showDismissed ? undefined : "1" })}
-        scroll={false}
-        role="checkbox"
-        aria-checked={showDismissed}
-        className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs whitespace-nowrap text-foreground no-underline hover:border-primary"
-      >
-        {showDismissed ? <SquareCheck className="size-4 text-primary" aria-hidden="true" /> : <Square className="size-4 text-muted-foreground" aria-hidden="true" />}
-        Show dismissed ({dismissedCount})
-      </AppLink>
+      <Button asChild variant="secondary" size="sm">
+        <AppLink href={href({ dismissed: showDismissed ? undefined : "1" })} scroll={false} role="checkbox" aria-checked={showDismissed}>
+          {showDismissed ? <SquareCheck className="text-primary" aria-hidden="true" /> : <Square className="text-muted-foreground" aria-hidden="true" />}
+          Show dismissed ({dismissedCount})
+        </AppLink>
+      </Button>
     ) : null;
 
   const sortNote = (

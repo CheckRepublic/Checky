@@ -1,4 +1,5 @@
 import { shellContainer } from "@/components/shell";
+import { cardTitle, sectionTitle } from "@/components/type";
 import { cn } from "@/lib/utils";
 import {
   BookOpenCheckIcon,
@@ -76,7 +77,7 @@ export function HowItWorks() {
   return (
     <section className={cn(shellContainer, "mt-14 flex flex-col gap-6")} aria-labelledby="how-heading">
       <div className="flex flex-col gap-3">
-        <h2 id="how-heading" className="text-[22px] leading-tight font-semibold sm:text-2xl">
+        <h2 id="how-heading" className={sectionTitle}>
           How Checky works
         </h2>
         <p className="max-w-3xl text-base leading-relaxed text-muted-foreground">
@@ -88,14 +89,14 @@ export function HowItWorks() {
 
       <ol className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-5">
         {STEPS.map(({ icon: Icon, title, text }, index) => (
-          <li key={title} className="flex min-w-0 flex-col gap-3 rounded-[10px] bg-muted p-5">
+          <li key={title} className="flex min-w-0 flex-col gap-3 rounded-lg bg-muted p-5">
             <div className="flex items-center justify-between">
               <Icon className="size-8 stroke-[1.5] text-foreground" aria-hidden="true" />
               <span className="font-mono text-sm text-muted-foreground" aria-hidden="true">
                 {index + 1}/{STEPS.length}
               </span>
             </div>
-            <h3 className="text-lg leading-tight font-semibold">{title}</h3>
+            <h3 className={cardTitle}>{title}</h3>
             <p className="text-sm leading-relaxed text-muted-foreground">{text}</p>
           </li>
         ))}
@@ -105,7 +106,7 @@ export function HowItWorks() {
         {CLAIMS.map(({ icon: Icon, title, text }) => (
           <div key={title} className="flex min-w-0 flex-col gap-3">
             <Icon className="size-10 stroke-[1.5] text-foreground" aria-hidden="true" />
-            <h3 className="text-lg leading-tight font-normal">{title}</h3>
+            <h3 className={cardTitle}>{title}</h3>
             <p className="text-sm leading-relaxed text-muted-foreground">{text}</p>
           </div>
         ))}

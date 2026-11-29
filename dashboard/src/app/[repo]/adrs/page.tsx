@@ -87,7 +87,7 @@ function RuleSpark({ row }: { row: RuleRow }) {
           <i
             key={snapshot.frame}
             title={`${snapshot.label} (${formatDate(snapshot.date)}): ${totals ? countText(totals.pairs, totals.exact) : "not checked"}`}
-            className={cn("block w-3 rounded-[2px]", !totals ? "border border-dashed border-border-strong" : totals.pairs > 0 ? "bg-destructive" : "bg-muted-foreground/30")}
+            className={cn("block w-3 rounded-sm", !totals ? "border border-dashed border-border-strong" : totals.pairs > 0 ? "bg-destructive" : "bg-muted-foreground/30")}
             style={{ height: totals && totals.pairs > 0 ? `${Math.max(14, (totals.pairs / top) * 100)}%` : totals ? "3px" : "100%" }}
           />
         ))}

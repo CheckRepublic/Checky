@@ -70,7 +70,7 @@ export function QuarterChart({ title, mark, points, format, tickFormat = format,
     return (
       <figure className="m-0 flex min-w-0 flex-col gap-1">
         <figcaption className="text-[13px] text-muted-foreground">{title}</figcaption>
-        <p className="text-[13px] text-faint">No quarter with a value.</p>
+        <p className="text-sm text-muted-foreground">No quarter with a value.</p>
       </figure>
     );
   }
@@ -175,7 +175,7 @@ export function QuarterChart({ title, mark, points, format, tickFormat = format,
               return (
                 <line
                   key={point.quarter}
-                  className={`stroke-chart-1 [stroke-linecap:round] [stroke-width:2] ${point.partial || before.partial ? "[stroke-dasharray:3_4]" : ""}`}
+                  className={`stroke-chart-1 [stroke-linecap:round] [stroke-width:2] ${point.partial || before.partial ? "[stroke-dasharray:3_2]" : ""}`}
                   x1={center(offset)}
                   y1={y(before.value)}
                   x2={center(offset + 1)}

@@ -48,7 +48,7 @@ const THEME = cn(
  */
 function ZoomButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
   return (
-    <Button type="button" variant="secondary" size="icon-sm" className="border-border text-muted-foreground shadow-card hover:border-primary hover:text-primary" aria-label={label} title={label} onClick={onClick}>
+    <Button type="button" variant="secondary" size="icon-sm" className="text-muted-foreground hover:text-primary" aria-label={label} title={label} onClick={onClick}>
       {children}
     </Button>
   );
@@ -236,7 +236,7 @@ export function FlowFrame<N extends Node, E extends Edge>({
               nodeColor={(node) => (node.type === "box" ? "transparent" : "var(--border-strong)")}
               nodeStrokeColor={(node) => (node.type === "box" ? "var(--border)" : "transparent")}
               nodeStrokeWidth={4}
-              className="overflow-hidden rounded-lg border border-border shadow-card max-md:hidden"
+              className="overflow-hidden rounded-lg shadow-card max-md:hidden"
               style={{ width: 160, height: 104 }}
             />
           ) : null}

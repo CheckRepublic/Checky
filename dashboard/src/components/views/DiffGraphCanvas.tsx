@@ -11,10 +11,11 @@ import { FlowEdge, type FlowEdgeType } from "@/components/flow/FlowEdge";
 import { FlowFrame } from "@/components/flow/FlowFrame";
 import { elkOptions, layoutGraph, type LayoutResult } from "@/components/flow/layout";
 import { EdgeSwatch, HaloSwatch, LegendDivider, LegendItem, LegendRow, NodeSwatch } from "@/components/flow/Legend";
-import { NODE_ADDED, NODE_CYCLE_ADDED, NODE_CYCLE_REMOVED, NODE_REMOVED, NODE_SELECTED, edgeWidth, type EdgeTone } from "@/components/flow/marks";
+import { FLOATING_NOTICE, NODE_ADDED, NODE_CYCLE_ADDED, NODE_CYCLE_REMOVED, NODE_REMOVED, NODE_SELECTED, edgeWidth, type EdgeTone } from "@/components/flow/marks";
 import { CARD_WRAPPER, CARD_Z, CardNode, type CardNodeType } from "@/components/flow/nodes";
 import { NoteLink } from "@/components/NoteLink";
 import { segmentItemClass, segmentTrackClass } from "@/components/Segmented";
+import { rowButton } from "@/components/surface";
 import { subTitle } from "@/components/type";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -321,10 +322,10 @@ function DiffGraphFlow({ repo, model, scopeParam }: Props) {
     </Link>
   ) : null;
 
-  const pick = "flex w-full items-center justify-between gap-3 rounded-md px-2 py-1.5 text-left text-[13px] text-foreground transition-colors hover:bg-row-hover";
+  const pick = cn(rowButton, "flex w-full items-center justify-between gap-3 text-[13px] text-foreground");
   const picked = "bg-accent hover:bg-accent";
   const back = (
-    <Button type="button" variant="ghost" size="xs" className="text-primary" onClick={() => setSelection(null)}>
+    <Button type="button" variant="ghost" size="xs" onClick={() => setSelection(null)}>
       All changed edges
     </Button>
   );
@@ -378,12 +379,12 @@ function DiffGraphFlow({ repo, model, scopeParam }: Props) {
           <Skeleton className="absolute inset-4 rounded-lg" />
         ) : null}
         {empty ? (
-          <p className="absolute inset-0 flex flex-wrap content-center justify-center gap-x-2.5 gap-y-1 p-6 text-center text-[13px] text-muted-foreground">
+          <p className="absolute inset-0 flex flex-wrap content-center justify-center gap-x-2.5 gap-y-1 p-6 text-center text-sm text-muted-foreground">
             No module edge differs between {model.pair.fromLabel} and {model.pair.toLabel}: {totals.modules} modules and {totals.same} module edges are the same at both snapshots.{" "}
             {showAll}
           </p>
         ) : state === "loading" ? (
-          <p className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-card px-3 py-1.5 text-[13px] text-muted-foreground shadow-card">
+          <p className={cn(FLOATING_NOTICE, "absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2")}>
             Laying out {model.nodes.length} modules
           </p>
         ) : null}
@@ -397,7 +398,7 @@ function DiffGraphFlow({ repo, model, scopeParam }: Props) {
           {edge ? (
             <>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="inline-flex flex-wrap items-center gap-1.5 font-mono text-[13px] font-semibold">
+                <h3 className={cn(subTitle, "inline-flex flex-wrap items-center gap-1.5 font-mono")}>
                   {edge.source}
                   <span className="font-sans font-normal text-faint" aria-label="to">
                     →
@@ -425,7 +426,7 @@ function DiffGraphFlow({ repo, model, scopeParam }: Props) {
           ) : node ? (
             <>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-mono text-[13px] font-semibold">{node.id}</h3>
+                <h3 className={cn(subTitle, "font-mono")}>{node.id}</h3>
                 {back}
               </div>
               <div className={cn(facts, "text-xs text-muted-foreground")}>

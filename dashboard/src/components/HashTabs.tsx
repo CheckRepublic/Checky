@@ -27,6 +27,8 @@ interface HashTabsProps {
   defaultValue?: string;
   className?: string;
   listClassName?: string;
+  /** Lets the tab track wrap onto more rows on a phone instead of scrolling. */
+  wrap?: boolean;
   /** Accessible name of the tab list. */
   label?: string;
 }
@@ -36,7 +38,7 @@ interface HashTabsProps {
  * opens that tab and scrolls to the element; choosing a tab writes the hash without navigating.
  * Inactive panels stay in the DOM (hidden), so their text is in the server HTML and anchors resolve.
  */
-export function HashTabs({ tabs, defaultValue, className, listClassName, label }: HashTabsProps) {
+export function HashTabs({ tabs, defaultValue, className, listClassName, wrap = false, label }: HashTabsProps) {
   const initial = defaultValue ?? tabs[0]?.value ?? "";
   const [value, setValue] = useState(initial);
   const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set([initial]));
@@ -100,7 +102,7 @@ export function HashTabs({ tabs, defaultValue, className, listClassName, label }
       }}
       className={cn("scroll-mt-24 gap-5", className)}
     >
-      <TabsList aria-label={label} className={listClassName}>
+      <TabsList aria-label={label} wrap={wrap} className={listClassName}>
         {tabs.map((tab) => (
           <TabsTrigger key={tab.value} value={tab.value}>
             {tab.label}

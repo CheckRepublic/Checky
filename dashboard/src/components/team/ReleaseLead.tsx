@@ -85,7 +85,7 @@ function LeadChart({ rows }: { rows: readonly ReleaseRow[] }) {
                   />
                 ) : null}
                 {row.p90Days !== null && row.medianDays !== null && row.p90Days > row.medianDays ? (
-                  <g className={`stroke-chart-1 [stroke-width:1.25] ${row.partial ? "[stroke-dasharray:2_2]" : ""}`}>
+                  <g className={`stroke-chart-1 [stroke-width:2] ${row.partial ? "[stroke-dasharray:3_2]" : ""}`}>
                     <line x1={x} x2={x} y1={y(row.medianDays)} y2={y(row.p90Days)} />
                     <line x1={x - 6} x2={x + 6} y1={y(row.p90Days)} y2={y(row.p90Days)} />
                   </g>
@@ -118,8 +118,8 @@ function Legend({ partial }: { partial: boolean }) {
       </span>
       <span className="inline-flex items-center gap-1.5">
         <svg width="12" height="10" viewBox="0 0 12 10" aria-hidden="true">
-          <line className="stroke-chart-1 [stroke-width:1.25]" x1="6" x2="6" y1="2" y2="10" />
-          <line className="stroke-chart-1 [stroke-width:1.25]" x1="1" x2="11" y1="2" y2="2" />
+          <line className="stroke-chart-1 [stroke-width:2]" x1="6" x2="6" y1="2" y2="10" />
+          <line className="stroke-chart-1 [stroke-width:2]" x1="1" x2="11" y1="2" y2="2" />
         </svg>
         90th percentile
       </span>

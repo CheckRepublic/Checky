@@ -233,7 +233,7 @@ export async function WorkMixPanel({ repo, cutoff }: { repo: string; cutoff: str
         <figcaption className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground [&>span]:inline-flex [&>span]:items-center [&>span]:gap-2">
           {totals.map((entry, index) => (
             <span key={entry.kind}>
-              <i className={cn("block size-2.5 rounded-[2px]", swatchOf(entry.kind, index))} />
+              <i className={cn("block size-2.5 rounded-sm", swatchOf(entry.kind, index))} />
               {entry.kind} <span className="text-faint tabular-nums">{sharePercent(entry.share)}</span>
             </span>
           ))}

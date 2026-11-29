@@ -3,6 +3,7 @@ import { Fold } from "@/components/Fold";
 import { compact } from "@/components/OverTime";
 import { ReleaseLegend, ReleaseTicks } from "@/components/ReleaseTicks";
 import { Segmented } from "@/components/Segmented";
+import { surface, surfacePad } from "@/components/surface";
 import { cardCaption, cardTitle } from "@/components/type";
 import { formatNumber } from "@/components/views/values";
 import { joinClauses } from "@/lib/chartSummary";
@@ -127,7 +128,7 @@ export function Ribbon(props: RibbonProps) {
     ...(!everything ? [] : [{ label: "Show everything", href: pairHref(repo, everything), active: isEverything, title: "Clear the period and show the whole history" }]),
   ];
   return (
-    <section aria-labelledby="ribbon-title" className="flex min-w-0 flex-col gap-3 rounded-lg bg-card px-5 pt-4 pb-5 shadow-card">
+    <section aria-labelledby="ribbon-title" className={cn(surface, surfacePad, "flex min-w-0 flex-col gap-3")}>
       <div className="flex flex-col gap-0.5">
         <h2 id="ribbon-title" className={cardTitle}>
           Pick a period
@@ -332,7 +333,7 @@ function Chart({ repo, snapshots, steps, pair, series, changepoints, isEverythin
             const strong = entry.index === selected?.from || entry.index === selected?.to;
             return (
               <g key={entry.index}>
-                <text className={cn("text-[12px]", halo, strong ? "fill-foreground font-semibold" : "fill-muted-foreground")} x={entry.x} y={AXIS_1} textAnchor="middle">
+                <text className={cn("text-xs", halo, strong ? "fill-foreground font-semibold" : "fill-muted-foreground")} x={entry.x} y={AXIS_1} textAnchor="middle">
                   {entry.name}
                 </text>
                 {entry.date ? (
@@ -387,7 +388,7 @@ function Chart({ repo, snapshots, steps, pair, series, changepoints, isEverythin
           })}
 
           {cpLabels.map((entry) => (
-            <text key={entry.index} className="fill-warning stroke-card text-[12px] font-semibold [paint-order:stroke] [stroke-width:4]" x={entry.x} y={CP_LABEL} textAnchor="start">
+            <text key={entry.index} className="fill-warning stroke-card text-xs font-semibold [paint-order:stroke] [stroke-width:4]" x={entry.x} y={CP_LABEL} textAnchor="start">
               {entry.text}
             </text>
           ))}

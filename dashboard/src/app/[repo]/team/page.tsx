@@ -10,7 +10,10 @@ import { Panel } from "@/components/Panel";
 import type { QuarterPoint } from "@/components/QuarterChart";
 import { QuarterSpark } from "@/components/team/QuarterSpark";
 import { ReleaseLead } from "@/components/team/ReleaseLead";
+import { surface, surfaceInset, surfacePad } from "@/components/surface";
 import { ReviewScatter } from "@/components/team/ReviewScatter";
+import { statValue } from "@/components/Tiles";
+import { cardTitle } from "@/components/type";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getManifest, getNotes } from "@/lib/board";
 import { joinClauses } from "@/lib/chartSummary";
@@ -53,9 +56,9 @@ const toneSource = (harmony: Harmony) => (harmony.toneModel ? `tone of sampled c
 
 // Only a flagged theme takes a colour, so the two that ask for attention stand out of the row of four.
 const TILE: Record<ThemeFlag, string> = {
-  look: "border-warning/40 bg-warning-bg/45",
-  good: "border-success/35 bg-success-bg/45",
-  none: "border-border",
+  look: "bg-warning-bg",
+  good: "bg-success-bg",
+  none: "",
 };
 
 const THEME_ICON: Record<ThemeId, LucideIcon> = { spread: Users, depth: Layers, flow: Timer, tone: MessagesSquare };
@@ -86,21 +89,21 @@ function ThemeTile({ harmony, theme }: { harmony: Harmony; theme: HarmonyTheme }
   const count = themeSignals(harmony, theme).length;
   const ThemeIcon = THEME_ICON[theme.id];
   return (
-    <li data-harmony-theme={theme.id} data-harmony-flag={theme.flag} className={cn("relative flex min-w-0 flex-col gap-2 rounded-md border px-4 py-3.5 transition-colors hover:border-border-strong", TILE[theme.flag])}>
+    <li data-harmony-theme={theme.id} data-harmony-flag={theme.flag} className={cn("relative flex min-w-0 flex-col gap-2", surfaceInset, TILE[theme.flag])}>
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-col gap-1.5">
           {/* The link covers the tile, so the whole of it leads to the signals of the theme. */}
-          <a href={`#theme-${theme.id}`} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground no-underline after:absolute after:inset-0 after:rounded-md hover:text-foreground">
+          <a href={`#theme-${theme.id}`} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground no-underline after:absolute after:inset-0 after:rounded-lg hover:text-foreground">
             <ThemeIcon className="size-3.5 shrink-0" aria-hidden="true" />
             {theme.label}
           </a>
-          <p className="text-xl leading-tight font-semibold text-foreground">{theme.reading}</p>
+          <p className={statValue}>{theme.reading}</p>
         </div>
         <Face mood={moodOf(theme)} className="size-9 [stroke-width:1.75]" />
       </div>
       {theme.sentence ? <p className="text-[13px] leading-snug text-foreground">{theme.sentence}</p> : null}
       {theme.question ? (
-        <p className="flex gap-1.5 border-t border-warning/25 pt-2 text-[13px] leading-snug font-medium text-foreground">
+        <p className="flex gap-1.5 border-t border-border pt-2 text-[13px] leading-snug font-medium text-foreground">
           <MessageCircleQuestionMark className="mt-0.5 size-3.5 shrink-0 text-warning" aria-hidden="true" />
           <span>
             <span className="sr-only">To ask the team: </span>
@@ -125,11 +128,11 @@ function Summary({ harmony, head }: { harmony: Harmony; head: string }) {
       data-checky-title="Themes"
       data-checky-data={joinClauses(themeSummary(harmony))}
       aria-labelledby="themes-title"
-      className="flex min-w-0 flex-col gap-4 rounded-lg bg-card px-5 pt-4 pb-5 shadow-card"
+      className={cn("flex min-w-0 flex-col gap-4", surface, surfacePad)}
     >
       <header className="flex flex-col gap-1">
         <p className="text-[13px] text-muted-foreground">{head ? `${formatQuarter(head)} against the median of up to four earlier quarters` : "Four themes, each read from several signals"}</p>
-        <h2 id="themes-title" className="text-[26px] leading-tight font-semibold text-foreground">
+        <h2 id="themes-title" className={cardTitle}>
           {harmony.headline || "Themes"}
         </h2>
       </header>
@@ -258,7 +261,7 @@ function Legend() {
       </span>
       <span className="inline-flex items-center gap-1.5">
         <svg width="18" height="10" viewBox="0 0 18 10" aria-hidden="true">
-          <line className="stroke-border-strong [stroke-dasharray:2_3]" x1="0" x2="18" y1="5" y2="5" />
+          <line className="stroke-border-strong [stroke-dasharray:3_3]" x1="0" x2="18" y1="5" y2="5" />
         </svg>
         its baseline
       </span>
