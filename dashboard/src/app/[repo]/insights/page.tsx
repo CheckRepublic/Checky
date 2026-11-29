@@ -5,6 +5,7 @@ import { FileScatter } from "@/components/briefing/FileScatter";
 import { EmptyState } from "@/components/EmptyState";
 import { AreaOwners } from "@/components/insights/AreaOwners";
 import { ModuleFilter, ModulePanel } from "@/components/insights/ModulePanel";
+import { ModuleScatter } from "@/components/insights/ModuleScatter";
 import { WidestMerges } from "@/components/insights/WidestMerges";
 import { PageGrid, PageStack } from "@/components/PageGrid";
 import { PageHeader } from "@/components/PageHeader";
@@ -74,6 +75,7 @@ export default async function InsightsPage(props: PageProps<"/[repo]/insights">)
       {chosen ? <ModulePanel repo={repo} facts={facts} role={role} module={chosen} byModule={insights?.byModule ?? null} since={since} /> : null}
       <PageGrid>
         <FileScatter repo={repo} facts={facts} module={picked} />
+        <ModuleScatter repo={repo} module={picked} />
       </PageGrid>
       {insights?.widest ? <WidestMerges facts={facts} widest={insights.widest} module={picked} /> : null}
       {insights?.areas ? <AreaOwners areas={insights.areas} module={picked} area={picked ? areaOf(picked, insights.groups) : ""} /> : null}
