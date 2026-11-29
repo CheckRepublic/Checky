@@ -1,4 +1,4 @@
-"""metric.change on the example repository: complexity, churn and the hotspot value."""
+"""metric.change on the example repository: functions plus decision points, churn and the hotspot value."""
 
 from __future__ import annotations
 
@@ -54,6 +54,8 @@ def test_module_metrics(shop_board):
     orders = sum(v for path, v in complexity.items() if "/shop/orders/" in path)
     note = metric(board, runner, "head", "module.complexity", "orders")
     assert note.payload["value"] == orders and str(orders) in note.summary
+    assert note.summary == ("At head, the functions plus decision points of the production files of the module "
+                            f"orders sum to {orders}.")
     # five changes of OrderService and one of OrderResource in the twelve months before head
     assert metric(board, runner, "head", "module.churn_12m", "orders").payload["value"] == 6
     assert metric(board, runner, "head", "module.churn_12m", "shared").payload["value"] == 0
@@ -63,3 +65,17 @@ def test_percentile_rank_and_cut():
     assert percentile_ranks({"a": 0, "b": 0, "c": 5, "d": 9}) == {"a": 0.0, "b": 0.0, "c": 0.6667, "d": 1.0}
     assert percentile_ranks({"only": 7}) == {"only": 0.0} and percentile_ranks({}) == {}
     assert quantile([0, 10], 0.5) == 5 and quantile([1, 2, 3, 4, 5], 0.75) == 4 and quantile([], 0.5) is None
+
+
+def test_the_texts_name_what_the_measure_counts(shop_board):
+    """file.complexity and module.complexity keep their names. No text calls the number complexity."""
+    board, runner = shop_board
+    table = metric(board, runner, "head", "file.complexity")
+    assert table.summary.startswith("For each of the 19 production files at head: its functions plus decision "
+                                    "points; the highest is 202 for ")
+    assert "times the percentile of its functions plus decision points" in metric(
+        board, runner, "head", "file.hotspot").summary
+    notes = [n for n in board.notes("metric.value") if n.thinker == "metric.change"]
+    assert notes and not any("complexity" in n.summary.lower() for n in notes)
+    assert {n.payload["unit"] for n in notes if n.payload["metric"].endswith(".complexity")} == {
+        "functions plus decision points"}

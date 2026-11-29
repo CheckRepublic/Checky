@@ -38,8 +38,9 @@ What is left out on purpose:
 
 Two more fields are data for two charts, the map of changes and the file chart: ``landed`` (per module its
 lines of code, the merged changes of the window and the news that names it) and ``files`` (the most active
-files with commits, complexity, hotspot rank and whether a change of the window touched them). They are
-measured like the rest. No sentence is built from them, and the briefing does not send them to its model.
+files with commits, functions plus decision points under the key ``complexity``, hotspot rank and whether a
+change of the window touched them). They are measured like the rest. No sentence is built from them, and the
+briefing does not send them to its model.
 """
 
 from __future__ import annotations
@@ -901,8 +902,8 @@ class _Facts:
 
     def _files(self) -> list[dict[str, Any]]:
         """The files with the highest hotspot value at the newer snapshot and every file of a ranked hotspot
-        finding there, each with its commits of twelve months, its complexity, the rank of its hotspot finding
-        and whether a merged change of the window touched it."""
+        finding there, each with its commits of twelve months, its functions plus decision points (the key
+        ``complexity``), the rank of its hotspot finding and whether a merged change of the window touched it."""
         ctx = self.ctx
         metrics = Metrics(ctx, ctx.inputs("metric.value", frame=self.snap_to))
         hotspot = metrics.rows("file.hotspot")
