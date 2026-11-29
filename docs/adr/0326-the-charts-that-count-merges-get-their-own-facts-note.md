@@ -1,8 +1,8 @@
-# 0323. The charts that count merges get their own facts note
+# 0326. The charts that count merges get their own facts note
 
 ## Status
 
-Accepted. Builds on 0137, 0252 and 0322.
+Accepted. Builds on 0137, 0252 and 0325.
 
 ## Date
 
@@ -10,7 +10,7 @@ Accepted. Builds on 0137, 0252 and 0322.
 
 ## Context
 
-The page "Insights" (0322) gets two charts: the merges that reach the most modules, and who carries the busiest
+The page "Insights" (0325) gets two charts: the merges that reach the most modules, and who carries the busiest
 areas, month by month. The dashboard reads only the
 export, and the export holds a change only when another note points to it (0137): the export of Artemis in this repository has 614
 changes, while 289 changes were merged in the last 30 days alone and 3,202 since the cutoff. A view cannot count
@@ -42,7 +42,7 @@ at a person (0314).
 - A row carries the warning signs the briefing already measures, by the same limits: a large change, a merge
   without an approval, a change to a file of a ranked hotspot finding, an AI marker. `sign_kinds` lists the
   kinds that are measured for the window, and the legend counts those. No new kind of sign is made up.
-- The page highlights the row of the change "Look first" names (0322), when it is among the rows.
+- The page highlights the row of the change "Look first" names (0325), when it is among the rows.
 - The field `areas` is about the whole history up to the newest snapshot, so it is the same in the note of every
   comparison. It is stored in each of them, because the page reads one note per comparison.
   - An area is a module of the newest snapshot. A module whose name starts with the name of its group and a

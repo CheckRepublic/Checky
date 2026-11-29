@@ -75,10 +75,11 @@ than 50, so the export keeps every link. Two more payload fields are data for tw
 `landed` has one entry per module at the newer snapshot (lines of code, merged changes of the span, and the
 candidate types `rule-break` and `structure` that name the module and did not get better), and `files` has
 the 300 files with the highest hotspot value plus every file of a ranked hotspot finding (commits of twelve
-months, complexity, hotspot rank, touched by a change of the span). No sentence is built from them.
+months, functions plus decision points under the key `complexity`, hotspot rank, touched by a change of the
+span). No sentence is built from them.
 `briefing.today` does not send them to its model, and their numbers are not numbers its text may state.
 
-`insights.facts` is a pair thinker without a model beside it (`docs/adr/0323`): one note for every key pair
+`insights.facts` is a pair thinker without a model beside it (`docs/adr/0326`): one note for every key pair
 that ends at the newest snapshot, with the chart data of the page "Insights" that a view cannot count from
 the export. The export holds a change only when another note points to it, so merges are counted here, where
 `ctx.inputs("change")` gives all of them. Its window is the one of `news.facts`, and a test holds the two

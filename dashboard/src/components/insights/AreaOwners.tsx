@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 // "Who carries the busiest areas": one row per area, one cell per month. The colour of a cell is the share of
 // that month's top author among the merges of the area, and a dot says that this person is the top author of
 // the recent months. The data is the field "areas" of the insights.facts note (src/checky/kinds/stage5.py).
-// The note holds shares, counts and booleans, and no person: the page names nobody (docs/adr/0314, 0323).
+// The note holds shares, counts and booleans, and no person: the page names nobody (docs/adr/0314, 0326).
 
 // Four steps of the warning colour. A month without a share keeps the quiet colour of an empty cell.
 const STEP_TINT = ["bg-warning-strong/15", "bg-warning-strong/40", "bg-warning-strong/70", "bg-warning-strong"] as const;

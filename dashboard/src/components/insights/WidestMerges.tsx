@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 // "The widest merges": one row per merged change of the comparison, one cell per module of the newest
 // snapshot. The data is the field "widest" of the insights.facts note (src/checky/kinds/stage5.py): the
-// export holds a part of the changes only, so the page cannot count them itself (docs/adr/0323).
+// export holds a part of the changes only, so the page cannot count them itself (docs/adr/0326).
 
 // The width of a cell and the gap between two cells in px. The line of the group names is computed from them.
 const CELL = 11;

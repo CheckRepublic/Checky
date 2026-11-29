@@ -66,7 +66,10 @@ What the pack holds: the finding (kind finding.candidate: measures, modules, fil
 code at its locations (kind code.span). The order of the findings is not part of the pack. Where they exist also the dependency graph,
 a triage and drift verdicts for the same modules. For a module cycle the measures of the candidate name the
 dependency with the fewest references ("weakest_edge") and a code span shows its import lines. For a hotspot the
-locations name functions of the file with their complexity.
+measures name the size of the file: its non-blank lines, its functions, the complexity of its most complex function,
+and "complexity", which counts the functions of the file plus its decision points: call it functions plus decision
+points. The locations name functions of the file with their complexity, which is 1 plus the decision points of
+that function.
 
 Your answer keeps the measurement, your interpretation and your proposal apart:
 - "finding": the id of the finding, as the request gives it.
@@ -78,8 +81,8 @@ Your answer keeps the measurement, your interpretation and your proposal apart:
 - "verdict":
   - "confirmed": the pack shows the problem, and nothing in the pack weakens it.
   - "disputed": the pack shows that the measurement misleads here. For example test code or generated code;
-    a high churn percentile behind few commits; complexity spread over many small functions with no complex
-    one; an import or dependency that only a comment or Javadoc uses; a structure that the pack shows as the
+    a high churn percentile behind few commits; a large file of many small functions with no complex one;
+    an import or dependency that only a comment or Javadoc uses; a structure that the pack shows as the
     intended design.
   - "needs_context": the measurement is right, but whether it is a problem depends on facts the pack does not
     hold.
@@ -166,7 +169,9 @@ def _fake(candidate: Note, spans: list[Note]) -> dict[str, Any]:
 
 class JudgeFinding(Thinker):
     id = "judge.finding"
-    version = "1.3.0"  # 1.3.0: no rank in the pack, verdicts that weigh the doubts (docs/adr/0246)
+    # 1.3.0: no rank in the pack, verdicts that weigh the doubts (docs/adr/0246)
+    # 1.4.0: the prompt names the size measures of a hotspot (docs/adr/0322)
+    version = "1.4.0"
     type = "llm"
     level = 3
     stage = 2

@@ -410,9 +410,9 @@ export function DotPlot({ geom, selection, label }: DotPlotProps) {
                 tabIndex={0}
                 aria-label={end === "lo" ? "Lowest score of the selection" : "Highest score of the selection"}
                 aria-valuemin={0}
-                aria-valuemax={1}
-                aria-valuenow={value / 100}
-                aria-valuetext={(value / 100).toFixed(2)}
+                aria-valuemax={100}
+                aria-valuenow={value}
+                aria-valuetext={String(value)}
                 // Only the grip takes the pointer: the line would sit on top of the dots at the edge of the range.
                 className="group/handle pointer-events-none absolute top-0 flex w-6 -translate-x-1/2 justify-center outline-none"
                 style={{ left: percent(at), height: `${((geom.base / geom.height) * 100).toFixed(3)}%` }}

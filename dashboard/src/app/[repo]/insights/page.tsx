@@ -16,8 +16,8 @@ import { comparisonLabel, comparisonPhrase, comparisonTitle, getToday } from "@/
 export const metadata: Metadata = { title: "Insights" };
 
 /**
- * The analysis charts behind the briefing (docs/adr/0322): which files to be careful with, where the changes
- * landed, the merges that reach the most modules and who carries the busiest areas (docs/adr/0323). The briefing
+ * The analysis charts behind the briefing (docs/adr/0325): which files to be careful with, where the changes
+ * landed, the merges that reach the most modules and who carries the busiest areas (docs/adr/0326). The briefing
  * names the topics; this page shows the whole picture, for both roles. What another tab already shows stays
  * there: the module map on Map, the structure over time on Drift, the team on Team.
  */

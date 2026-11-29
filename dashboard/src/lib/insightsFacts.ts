@@ -1,7 +1,7 @@
 import { num, rec, recList, str, strList, type Dict } from "./payload";
 
 // The data of the charts on the page "Insights" that the page cannot count from the export: the insights.facts
-// note of a comparison (docs/adr/0323). The payload contract is in src/checky/kinds/stage5.py. This file reads
+// note of a comparison (docs/adr/0326). The payload contract is in src/checky/kinds/stage5.py. This file reads
 // the payload and builds the sentences of the charts; it loads nothing, so a test can run it.
 
 /** The kinds of warning signs, as the thinker writes them, with the words the page uses. */

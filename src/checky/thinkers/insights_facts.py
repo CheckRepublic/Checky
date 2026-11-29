@@ -3,7 +3,7 @@
 One note per key pair that ends at the newest snapshot, in the frame of that pair, as ``news.facts``. No model
 takes part. The export holds a part of the changes only (``change`` is exported when another note points to
 it), so a view cannot count merges. This thinker sees every change, counts, and writes one note that the export
-carries whole. The payload is the docstring of ``InsightsFacts`` in ``checky.kinds.stage5``. See docs/adr/0323.
+carries whole. The payload is the docstring of ``InsightsFacts`` in ``checky.kinds.stage5``. See docs/adr/0326.
 
 The window is the one of ``news.facts``: a merged change counts when ``events_from < t <= events_to``, the change
 that is the earlier commit counts before the window and the change that is the later commit inside it. The
@@ -49,7 +49,7 @@ of every comparison.
   team (``@org/team``) or several owners are "team". ``owner_is_top`` counts the rows whose only owner is the
   top author of that area.
 
-Privacy (docs/adr/0314, 0323): logins and names are read to count, and never written. The note holds shares,
+Privacy (docs/adr/0314, 0326): logins and names are read to count, and never written. The note holds shares,
 counts and booleans: no name, no login, no key and no hash of a person, and no flag per area that would tie a
 top author to the name in CODEOWNERS. With fewer than ``MIN_PEOPLE`` people in the months of the chart there is
 no chart, because in a very small team a share points at a person.

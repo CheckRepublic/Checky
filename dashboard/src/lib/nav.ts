@@ -23,7 +23,7 @@ export type NavIconId = "briefing" | "insights" | "findings" | "drift" | "map" |
 
 export const NAV: readonly NavItem[] = [
   { id: "briefing", icon: "briefing", label: "Briefing", path: "", requires: ["briefing"], labelWithoutData: "Overview" },
-  // The analysis charts behind the briefing: where the changes landed, the trend, the files to be careful with (docs/adr/0322).
+  // The analysis charts behind the briefing: where the changes landed, the trend, the files to be careful with (docs/adr/0325).
   { id: "insights", icon: "insights", label: "Insights", path: "/insights", requires: ["news.facts"] },
   { id: "findings", icon: "findings", label: "Findings", path: "/findings", requires: ["finding.ranked"] },
   { id: "drift", icon: "drift", label: "Drift", path: "/drift", requires: ["drift.item"] },

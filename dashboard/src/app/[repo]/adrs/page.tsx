@@ -21,6 +21,7 @@ import { VerdictCell } from "@/components/VerdictCell";
 import { applyingReviews } from "@/lib/applyReviews";
 import { detectorCap, getManifest, getNoteIndex, getNotes } from "@/lib/board";
 import { joinClauses, topList } from "@/lib/chartSummary";
+import { confidenceLevels } from "@/lib/decisionStrip";
 import { loadCoverage, loadDecisions, loadRejected, loadRules, ruleTotals, type Decision, type RuleInfo, type RuleTotals } from "@/lib/decisions";
 import { driftItems, driftVerdicts, listPairs, type DriftItem, type PairInfo, type Verdict } from "@/lib/drift";
 import { formatDate, formatInt, headSnapshot } from "@/lib/format";
@@ -340,7 +341,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
           info={coverageInfo}
         >
           <HistoryLine decisions={decisions} snapshots={snapshots} />
-          {decisions.length > MANY ? <DecisionListControls scope="decision-list" entries={decisions.map((decision) => decision.note.id).join(" ")} /> : null}
+          {decisions.length > MANY ? <DecisionListControls scope="decision-list" entries={decisions.map((decision) => decision.note.id).join(" ")} levels={confidenceLevels(drafts.map((decision) => decision.confidence))} /> : null}
           {/* flex, because the sort order above places the rows with the CSS order property */}
           <ul id="decision-list" className="m-0 flex list-none flex-col p-0">
             {decisions.map((decision) => (

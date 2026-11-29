@@ -33,7 +33,7 @@ test("the issue form is filled with the finding and its marker", () => {
   assert.equal(url.pathname, "/acme/app/issues/new");
   assert.equal(url.searchParams.get("title"), finding.title);
   const body = url.searchParams.get("body");
-  assert.match(body, /rank 3 · score 0\.42 · detector `cycle` · dependency cycle/);
+  assert.match(body, /rank 3 · score 42 of 100 · detector `cycle` · dependency cycle/);
   assert.match(body, /- `src\/A\.java` L10-12 \(edge\)/);
   assert.deepEqual(markedKeys(body), [finding.key]);
 });
