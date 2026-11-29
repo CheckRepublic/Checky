@@ -27,6 +27,11 @@ must not become known, and a deploy must not give GitHub more than the right to 
   `Cache-Control: private, no-store` on every answer and drops headers that are internal to Next.js. Both run
   read-only, without capabilities (nginx keeps the three it needs to switch user), with `no-new-privileges`.
   nginx publishes only `127.0.0.1:8090`.
+  Later, after a review: every container has `init: true`, so tini is PID 1 and reaps orphans. With Node as
+  PID 1 a rebuild left one zombie `git` per parse worker (the review counted 179 of a limit of 512). The
+  limit of nginx on server actions is 60 a minute with a burst of 30: they also open saved answers, and a
+  venue shares one address; the app limits the questions (0228). Its 429 is a plain text, which Checky says
+  in the chat instead of "I lost the line to the server".
 - **Cloudflare in front**: `checky.rocks` is a proxied record (orange cloud), SSL mode Full. The nginx of the
   host takes `checky.rocks` on 443 with its self-signed certificate and passes it to 127.0.0.1:8090. The firewall
   of the host lets ports 80 and 443 in only from Cloudflare's address ranges, for every site on the host, and

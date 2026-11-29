@@ -32,6 +32,8 @@ CATALOGUE = {
     # the seventh model thinker reads the measured facts of a comparison, not the chain above: its run, its
     # second run and its second board are in test_briefing_today.py
     "briefing.today": ("llm", 4, 5, "pair", {"news.facts", "persona"}, set(), ("briefing.today",)),
+    # reads the sampled comments of feed.discussion, apart from the chain above: its runs are in test_tone_comment.py
+    "tone.comment": ("decision_model", 2, 5, "repo", {"github.comment"}, set(), ("comment.tone",)),
 }
 
 

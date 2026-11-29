@@ -30,7 +30,7 @@ export CHECKY_DATA=~/checky-data
 git clone https://github.com/ls1intum/Artemis.git $CHECKY_DATA/repos/artemis
 git clone https://github.com/apache/kafka.git $CHECKY_DATA/repos/kafka
 git clone https://github.com/apache/hadoop.git $CHECKY_DATA/repos/hadoop
-uv run checky fetch kafka    # pull requests, issues, CI runs, releases, deployments, reviews -> $CHECKY_DATA/github-cache/kafka
+uv run checky fetch kafka    # pull requests, issues, CI runs, releases, deployments, reviews, discussions -> $CHECKY_DATA/github-cache/kafka
 ```
 
 `fetch` sends only the public repository name to the GitHub API. Without `gh` and without `GITHUB_TOKEN` the
@@ -38,6 +38,10 @@ anonymous rate limit stops it early. A run without the cache works: changes then
 The reviews of merged pull requests (`reviews.jsonl`) come from the GraphQL API, which needs a login: without one
 they are "not available" and the review views stay empty. On Kafka they take about 15 minutes and 171 of the 5000
 GraphQL points per hour ([ADR 0280](docs/adr/0280-reviews-come-from-the-graphql-api-into-a-file-and-a-feeder-of-their-own.md)).
+The discussions of those pull requests (`discussions.jsonl`: comments, review texts, inline comments, reactions) come
+the same way, 20 pull requests per call. The first fetch on Kafka needs about 4,700 points and may stop at the limit
+once; the next fetch asks what is missing and the pull requests of the last 60 days, and later fetches only those. Their text never reaches the export
+([ADR 0315](docs/adr/0315-discussions-get-their-own-file-and-feeder-and-their-text-never-leaves-the-board.md)).
 
 For each pull request merged in the last 60 days, `fetch` also asks whether a review approved it at or before
 the merge. That is one request per pull request, asked once: the next `fetch` takes the answer from the cache
@@ -99,7 +103,7 @@ nothing: the board goes to `<data dir>/backup/<repo>/`
 ([ADR 0238](docs/adr/0238-checky-watch-is-checky-run-in-a-loop.md)). A round runs every thinker that has new
 input and writes the export when something changed. The sources are fetched at the start and then at most
 once per interval: `git fetch` on the clone every `--fetch-interval` seconds, `checky fetch` every
-`--github-interval` seconds, both 3600 by default, and the reviews every `--review-interval` seconds (one day)
+`--github-interval` seconds, both 3600 by default, and the reviews and discussions every `--review-interval` seconds (one day)
 ([ADR 0239](docs/adr/0239-the-sources-are-fetched-at-most-once-per-fetch-interval.md)). A new commit on the
 default branch gives a new `head` snapshot, and every model thinker asks again for it (about 0.25 USD per
 repository in the three analyses here), so set `CHECKY_BUDGET_ANTHROPIC_PER_DAY_USD` for a long run. A clone that is

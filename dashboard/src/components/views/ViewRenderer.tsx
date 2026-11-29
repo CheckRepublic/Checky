@@ -48,7 +48,16 @@ async function Block({ raw, ctx }: { raw: unknown; ctx: ViewContext }) {
   if (problem !== null) return <BlockProblem component={name} kind="invalid" reason={problem} />;
   return (
     <BlockBoundary component={name}>
-      <Suspense fallback={<p className="text-xs text-faint">Loading {name}</p>}>{node}</Suspense>
+      {/* The name of the block is for debugging only: on screen it reads as an internal word. */}
+      <Suspense
+        fallback={
+          <p className="text-xs text-faint" data-block={name}>
+            Drawing this part…
+          </p>
+        }
+      >
+        {node}
+      </Suspense>
     </BlockBoundary>
   );
 }

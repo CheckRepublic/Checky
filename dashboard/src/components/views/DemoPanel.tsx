@@ -14,7 +14,7 @@ const QUESTION = {
   reset: "Put the demo ten commits back and run one round? The models are asked again for that head: about 1.50 USD on Artemis.",
 } as const;
 
-/** For admins of a demo: one real commit forward, or the demo back to its start (docs/adr/0313). */
+/** For admins of a demo: one real commit forward, or the demo back to its start (docs/adr/0315). */
 export function DemoPanel({ repo }: { repo: string }) {
   const live = useLive();
   const busy = live.running || live.command?.ended_at === null;

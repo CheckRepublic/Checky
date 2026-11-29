@@ -3,7 +3,7 @@
 The repo file of a demo names a local branch as ``default_ref`` and the real ref as ``demo_upstream``. A step moves
 the branch one commit forward on the first-parent line of the upstream and runs one round, so a reader sees what a
 new commit does: the head moves, the thinkers run, the pages change. A reset puts the branch some commits back. Both
-work on real commits, and ``git fetch`` never moves a local branch (docs/adr/0313).
+work on real commits, and ``git fetch`` never moves a local branch (docs/adr/0315).
 """
 
 from __future__ import annotations

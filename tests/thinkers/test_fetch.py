@@ -19,14 +19,18 @@ SHA = "a" * 40
 
 class FakeTransport:
     """Answers from a table. A list is paged by the ``page`` and ``per_page`` parameters. GraphQL queries answer
-    from the route "graphql": a list of pull request nodes, paged by ``first`` and the cursor, or a Response."""
+    from the route "graphql": a list of pull request nodes, paged by ``first`` and the cursor, or a Response. A
+    query for pull requests by number (``$n0``, ...) answers from the route "discussions": nodes by number, a
+    Response or a function of the variables."""
 
     name = "fake"
 
     def __init__(self, routes: dict):
-        self.routes, self.calls, self.queries = routes, [], []
+        self.routes, self.calls, self.queries, self.discussion_queries = routes, [], [], []
 
     def graphql(self, query, variables):
+        if "n0" in variables:
+            return self._discussions(variables)
         self.queries.append(dict(variables))
         answer = self.routes.get("graphql", [])
         if isinstance(answer, fetch.Response):
@@ -39,6 +43,18 @@ class FakeTransport:
         page = {"pageInfo": {"hasNextPage": more, "endCursor": str(start + variables["first"])}, "nodes": nodes}
         return fetch.Response(200, {}, {"data": {"rateLimit": {"cost": 1, "remaining": 4000, "resetAt": "x"},
                                                  "repository": {"pullRequests": page}}})
+
+    def _discussions(self, variables):
+        self.discussion_queries.append(dict(variables))
+        answer = self.routes.get("discussions", {})
+        if isinstance(answer, fetch.Response):
+            return answer
+        if callable(answer):
+            return answer(variables)
+        asked = {key: n for key, n in variables.items() if key.startswith("n") and key[1:].isdigit()}
+        found = {f"p{key[1:]}": answer.get(n) for key, n in asked.items()}
+        return fetch.Response(200, {}, {"data": {"rateLimit": {"cost": 1, "remaining": 4000, "resetAt": "x"},
+                                                 "repository": found}})
 
     def get(self, path, params=None):
         params = dict(params or {})
@@ -99,6 +115,38 @@ def graphql_pulls():
     ]
 
 
+def text_node(id_, login, body, at="2025-03-05T06:00:00Z", reactions=(), state=None):
+    node = {"id": id_, "createdAt": at, "body": body, "author": actor(login) if login else None,
+            "reactionGroups": [{"content": c, "reactors": {"totalCount": n}} for c, n in reactions]}
+    return {**node, "state": state} if state else node
+
+
+def raw_discussion(number, merged="2025-03-05T05:00:00Z", comments=(), reviews=(), threads=(), reactions=(),
+                   more_comments=0, more_in_thread=0):
+    """A pull request node of the discussions query. threads: lists of comment nodes."""
+    return {
+        "number": number, "createdAt": merged.replace("T05", "T00"), "mergedAt": merged, "author": actor("ada"),
+        "reactionGroups": [{"content": c, "reactors": {"totalCount": n}} for c, n in reactions],
+        "comments": {"totalCount": len(comments) + more_comments, "nodes": list(comments)},
+        "reviews": {"totalCount": len(reviews), "nodes": list(reviews)},
+        "reviewThreads": {"totalCount": len(threads), "nodes": [
+            {"comments": {"totalCount": len(t) + (more_in_thread if i == 0 else 0), "nodes": list(t)}}
+            for i, t in enumerate(threads)]},
+    }
+
+
+def graphql_discussions():
+    return {
+        9: raw_discussion(9, comments=[text_node("c1", "ben", "Thanks! :tada:", reactions=[("HEART", 2), ("EYES", 0)])],
+                          reviews=[text_node("r1", "cem", "Please split this.", state="CHANGES_REQUESTED"),
+                                   text_node("r2", "ben", "", state="APPROVED")],
+                          threads=[[text_node("i1", "cem", "x" * 9000), text_node("i2", "coderabbitai", "nit")]],
+                          reactions=[("THUMBS_UP", 1), ("ROCKET", 0)]),
+        8: raw_discussion(8, "2025-03-04T05:00:00Z", more_comments=60),
+        7: raw_discussion(7, "2025-03-03T05:00:00Z"),
+    }
+
+
 def review(state, at):
     return {"state": state, "submitted_at": at, "user": {"login": "rita"}, "body": ""}
 
@@ -106,6 +154,7 @@ def review(state, at):
 def routes():
     return {
         "graphql": graphql_pulls(),
+        "discussions": graphql_discussions(),
         "repos/example/shop": {"default_branch": "main", "has_issues": True},
         "repos/example/shop/pulls": [raw_pull(6, "2025-03-01T00:00:00Z"), raw_pull(5, "2025-02-01T00:00:00Z", merged=True),
                                      raw_pull(4, "2025-01-01T00:00:00Z", user="dependabot[bot]", bot=True),
@@ -574,3 +623,206 @@ def test_a_login_check_that_times_out_falls_back_to_https(monkeypatch):
     monkeypatch.setattr(fetch.shutil, "which", lambda _name: "/usr/bin/gh")
     monkeypatch.setattr(fetch.subprocess, "run", hang)
     assert isinstance(fetch.make_transport(), fetch.HttpTransport)
+
+
+# ---- discussions ----
+
+
+def review_file(cache, merged: dict[int, str]):
+    """reviews.jsonl as the reviews endpoint writes it, with only the fields the discussions read."""
+    cache.mkdir(exist_ok=True)
+    (cache / "reviews.jsonl").write_text("".join(json.dumps({"number": n, "merged_at": at}) + "\n"
+                                                for n, at in sorted(merged.items())))
+
+
+def asked_numbers(transport):
+    return [[q[f"n{i}"] for i in range(sum(k.startswith("n") and k[1:].isdigit() for k in q))]
+            for q in transport.discussion_queries]
+
+
+def test_discussions_are_read_for_the_merged_pull_requests_of_the_reviews(cfg, tmp_path):
+    transport = FakeTransport(routes())
+    assert fetch.run_fetch(cfg, ["reviews", "discussions"], "2024-01-01", transport, print) == 0
+    rows = {r["number"]: r for r in read(tmp_path / "cache", "discussions.jsonl")}
+    assert sorted(rows) == [7, 8, 9]
+    assert asked_numbers(transport) == [[9, 8, 7]]  # one query of up to 20, the newest merge first
+    nine = rows[9]
+    assert (nine["author"], nine["author_type"], nine["merged_at"], nine["complete"]) == (
+        "ada", "User", "2025-03-05T05:00:00Z", True)
+    assert nine["reactions"] == {"THUMBS_UP": 1}  # a group nobody used is left out
+    # an approval without text is no comment; a bot comment is kept and marked
+    assert [(c["id"], c["type"], c["author"], c["author_type"], c["review_state"]) for c in nine["comments"]] == [
+        ("c1", "conversation", "ben", "User", None), ("i1", "inline", "cem", "User", None),
+        ("i2", "inline", "coderabbitai", "Bot", None), ("r1", "review", "cem", "User", "CHANGES_REQUESTED")]
+    assert nine["comments"][0]["reactions"] == {"HEART": 2} and nine["comments"][0]["body"] == "Thanks! :tada:"
+    assert len(nine["comments"][1]["body"]) == fetch.COMMENT_LIMIT == 8000  # a long body is cut
+    assert not rows[8]["complete"]  # GitHub holds 60 more conversation comments than one query reads
+    assert all(set(q) - {"owner", "name"} == {f"n{i}" for i in range(len(q) - 2)} for q in transport.discussion_queries)
+
+
+def test_a_cut_thread_makes_the_row_incomplete():
+    node = raw_discussion(1, threads=[[text_node("a", "ben", "one")]], more_in_thread=5)
+    assert fetch.discussion_row(node)["complete"] is False
+    assert fetch.discussion_row(raw_discussion(1, threads=[[text_node("a", "ben", "one")]]))["complete"] is True
+
+
+def test_an_old_discussion_is_kept_and_a_recent_one_is_asked_again(cfg, tmp_path):
+    cache = tmp_path / "cache"
+    # the newest merge is on 1 March, so the 60 days start on 31 December
+    merged = {1: "2024-10-01T00:00:00Z", 2: "2024-12-30T23:59:59Z", 3: "2024-12-31T00:00:00Z", 4: "2025-03-01T00:00:00Z"}
+    review_file(cache, merged)
+    nodes = {n: raw_discussion(n, at, comments=[text_node(f"c{n}", "ben", "first")]) for n, at in merged.items()}
+    first = FakeTransport({**routes(), "discussions": nodes})
+    assert fetch.run_fetch(cfg, ["discussions"], "2024-01-01", first, print) == 0
+    assert asked_numbers(first) == [[4, 3, 2, 1]]
+
+    later = {n: raw_discussion(n, at, comments=[text_node(f"c{n}", "ben", "edited")]) for n, at in merged.items()}
+    again = FakeTransport({**routes(), "discussions": later})
+    assert fetch.run_fetch(cfg, ["discussions"], "2024-01-01", again, print) == 0
+    assert asked_numbers(again) == [[4, 3]]  # 1 and 2 merged before the 60 days: taken from the old file
+    bodies = {r["number"]: r["comments"][0]["body"] for r in read(cache, "discussions.jsonl")}
+    assert bodies == {1: "first", 2: "first", 3: "edited", 4: "edited"}
+
+    # a pull request that is no longer in reviews.jsonl leaves the file
+    review_file(cache, {n: at for n, at in merged.items() if n != 1})
+    fetch.run_fetch(cfg, ["discussions"], "2024-01-01", FakeTransport({**routes(), "discussions": later}), print)
+    assert [r["number"] for r in read(cache, "discussions.jsonl")] == [2, 3, 4]
+
+
+def test_discussions_are_asked_in_pages_of_twenty_and_a_slow_page_is_halved(cfg, tmp_path):
+    merged = {n: f"2025-01-{n:02d}T00:00:00Z" for n in range(1, 26)}
+    review_file(tmp_path / "cache", merged)
+    nodes = {n: raw_discussion(n, at) for n, at in merged.items()}
+    calls = []
+
+    def slow(variables):
+        size = sum(1 for k in variables if k.startswith("n") and k[1:].isdigit())
+        calls.append(size)
+        if size > 10:
+            return fetch.Response(504, {}, {"message": "timeout"})
+        return FakeTransport({"discussions": nodes})._discussions(variables)
+
+    assert fetch.DISCUSSION_PAGE == 20
+    assert fetch.run_fetch(cfg, ["discussions"], "2024-01-01", FakeTransport({**routes(), "discussions": slow}), print) == 0
+    assert calls == [20, 10, 10, 5]
+    assert [r["number"] for r in read(tmp_path / "cache", "discussions.jsonl")] == list(range(1, 26))
+
+
+def test_a_rate_limit_during_the_discussions_keeps_what_was_read(cfg, tmp_path):
+    cache = tmp_path / "cache"
+    # only 25 merged in the last 60 days
+    merged = {**{n: f"2024-01-{n:02d}T00:00:00Z" for n in range(1, 25)}, 25: "2025-06-01T00:00:00Z"}
+    review_file(cache, merged)
+    (cache / "discussions.jsonl").write_text(json.dumps({"number": 1, "merged_at": merged[1], "comments": [],
+                                                         "old": True}) + "\n")
+    nodes = {n: raw_discussion(n, at) for n, at in merged.items()}
+
+    def limited(variables):
+        if variables["n0"] != 25:  # the second page
+            return fetch.Response(200, {}, {"errors": [{"type": "RATE_LIMITED", "message": "API rate limit exceeded"}]})
+        return FakeTransport({"discussions": nodes})._discussions(variables)
+
+    lines = []
+    assert fetch.run_fetch(cfg, ["discussions"], "2024-01-01", FakeTransport({**routes(), "discussions": limited}),
+                           lines.append) == 1
+    rows = {r["number"]: r for r in read(cache, "discussions.jsonl")}
+    # the first page (25 to 6) is written, and the old row of 1 stays until the next fetch asks it again
+    assert sorted(rows) == [1, *range(6, 26)] and rows[1]["old"]
+    assert any(line.startswith("discussions: 21 rows, then stopped, rate limit reached") for line in lines)
+
+    again = FakeTransport({**routes(), "discussions": nodes})
+    assert fetch.run_fetch(cfg, ["discussions"], "2024-01-01", again, print) == 0
+    assert asked_numbers(again) == [[25, 5, 4, 3, 2]]  # the recent one and what is missing; 1 is old and kept
+    rows = {r["number"]: r for r in read(cache, "discussions.jsonl")}
+    assert sorted(rows) == list(range(1, 26)) and rows[1]["old"]
+
+
+def test_a_spent_budget_after_a_page_stops_and_keeps_the_rows(cfg, tmp_path):
+    cache = tmp_path / "cache"
+    merged = {n: f"2025-01-{n:02d}T00:00:00Z" for n in range(1, 26)}
+    review_file(cache, merged)
+    nodes = {n: raw_discussion(n, at) for n, at in merged.items()}
+
+    def spent(variables):
+        reply = FakeTransport({"discussions": nodes})._discussions(variables)
+        reply.data["data"]["rateLimit"] = {"cost": 11, "remaining": 3, "resetAt": "2026-11-28T19:00:00Z"}
+        return reply
+
+    lines = []
+    assert fetch.run_fetch(cfg, ["discussions"], "2024-01-01", FakeTransport({**routes(), "discussions": spent}),
+                           lines.append) == 1
+    assert len(read(cache, "discussions.jsonl")) == 20 and "reset at 2026-11-28T19:00:00Z" in lines[-1]
+
+
+def test_discussions_without_reviews_are_not_available(cfg, tmp_path):
+    lines = []
+    transport = FakeTransport(routes())
+    assert fetch.run_fetch(cfg, ["discussions"], "2024-01-01", transport, lines.append) == 0
+    assert lines[-1].startswith("discussions: not available") and transport.discussion_queries == []
+    assert not (tmp_path / "cache" / "discussions.jsonl").exists()
+
+
+def test_a_pull_request_github_no_longer_has_is_skipped_and_not_asked_again(cfg, tmp_path):
+    cache = tmp_path / "cache"
+    merged = {1: "2024-01-01T00:00:00Z", 2: "2024-01-02T00:00:00Z", 3: "2025-06-01T00:00:00Z"}
+    review_file(cache, merged)
+    nodes = {n: raw_discussion(n, at) for n, at in merged.items() if n != 2}
+
+    def answer(variables):
+        reply = FakeTransport({"discussions": nodes})._discussions(variables)
+        alias = next((f"p{k[1:]}" for k, v in variables.items() if k.startswith("n") and k[1:].isdigit() and v == 2),
+                     None)
+        if alias:
+            reply.data["errors"] = [{"type": "NOT_FOUND", "path": ["repository", alias],
+                                     "message": "Could not resolve to a PullRequest with the number of 2."}]
+        return reply
+
+    lines = []
+    assert fetch.run_fetch(cfg, ["discussions"], "2024-01-01", FakeTransport({**routes(), "discussions": answer}),
+                           lines.append) == 0
+    rows = {r["number"]: r for r in read(cache, "discussions.jsonl")}
+    assert sorted(rows) == [1, 2, 3] and rows[2] == {"number": 2, "merged_at": merged[2], "missing": True}
+    assert "comments" in rows[1] and "comments" in rows[3]
+    again = FakeTransport({**routes(), "discussions": answer})
+    assert fetch.run_fetch(cfg, ["discussions"], "2024-01-01", again, print) == 0
+    assert asked_numbers(again) == [[3]]  # 2 is older than the 60 days: its placeholder stands like a row
+
+    # a NOT_FOUND of the repository itself is still "not available"
+    gone = fetch.Response(200, {}, {"data": {"repository": None},
+                                    "errors": [{"type": "NOT_FOUND", "path": ["repository"], "message": "gone"}]})
+    review_file(cache, {4: "2025-07-01T00:00:00Z"})
+    assert fetch.run_fetch(cfg, ["discussions"], "2024-01-01", FakeTransport({**routes(), "discussions": gone}),
+                           lines.append) == 0
+    assert lines[-1].startswith("discussions: not available")
+
+
+@pytest.mark.parametrize("failure", [
+    fetch.Response(500, {}, {"message": "boom"}),
+    fetch.Response(502, {}, {"message": "Something went wrong"}),  # still slow at the smallest page
+    fetch.ApiError(0, "ConnectError: connection reset"),
+])
+def test_a_failure_in_the_middle_of_the_walk_keeps_what_was_read(cfg, tmp_path, failure):
+    cache = tmp_path / "cache"
+    merged = {n: f"2025-01-{n:02d}T00:00:00Z" for n in range(1, 26)}
+    review_file(cache, merged)
+    nodes = {n: raw_discussion(n, at) for n, at in merged.items()}
+
+    def answer(variables):
+        if variables["n0"] == 25:  # the first page answers
+            return FakeTransport({"discussions": nodes})._discussions(variables)
+        if isinstance(failure, Exception):
+            raise failure
+        return failure
+
+    lines = []
+    assert fetch.run_fetch(cfg, ["discussions"], "2024-01-01", FakeTransport({**routes(), "discussions": answer}),
+                           lines.append) == 1
+    assert [r["number"] for r in read(cache, "discussions.jsonl")] == list(range(6, 26))
+    assert lines[-1].startswith("discussions: 20 rows, then failed (HTTP ")
+
+    # the same failure on the first page: nothing new, the file stays
+    (cache / "discussions.jsonl").unlink()
+    first = (lambda _v: (_ for _ in ()).throw(failure)) if isinstance(failure, Exception) else failure
+    assert fetch.run_fetch(cfg, ["discussions"], "2024-01-01", FakeTransport({**routes(), "discussions": first}),
+                           lines.append) == 1
+    assert not (cache / "discussions.jsonl").exists() and lines[-1].startswith("discussions: failed")

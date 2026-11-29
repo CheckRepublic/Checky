@@ -1,6 +1,6 @@
-"""``checky fetch <repo>``: copy pull requests, issues, CI runs, releases, deployments and the reviews of merged
-pull requests of a public GitHub repo into the cache folder as JSON lines. The feeders ``feed.github``,
-``feed.ci`` and ``feed.pull_review`` read them.
+"""``checky fetch <repo>``: copy pull requests, issues, CI runs, releases, deployments, the reviews of merged
+pull requests and the discussion on them of a public GitHub repo into the cache folder as JSON lines. The
+feeders ``feed.github``, ``feed.ci``, ``feed.pull_review`` and ``feed.discussion`` read them.
 
 Only the public repo name goes to the API. Files are written whole (temp file, then rename), so a failed or
 interrupted run leaves the old file in place. One failing endpoint does not stop the others, a rate limit does.
@@ -11,6 +11,10 @@ endpoint is not available and its file stays as it is (docs/adr/0280).
 A pull request merged in the last 60 days of the list also gets ``approved``: did a review approve it at or
 before the merge? That is one request per pull request, asked once: the next fetch takes the answer from the
 old file.
+
+The discussions (comments, review texts, inline comments and their reactions) are read for the merged pull
+requests of ``reviews.jsonl``, also with GraphQL. A row of the old file is kept unless its pull request merged in
+the last REVIEW_DAYS days, when new comments and reactions still come in (docs/adr/0315).
 """
 
 from __future__ import annotations
@@ -35,7 +39,7 @@ import typer
 from checky.config import RepoConfig, load_repo
 from checky.sources import read_jsonl
 
-WHAT = ("pulls", "issues", "runs", "releases", "deployments", "reviews")
+WHAT = ("pulls", "issues", "runs", "releases", "deployments", "reviews", "discussions")
 PER_PAGE = 100
 # Measured on Kafka and Artemis: a page of 50 pull requests costs 1 point and takes about 5 s. A page of 100 took
 # 10 to 13 s, close to the time GitHub allows a query, and failed once.
@@ -49,6 +53,15 @@ MAX_RUNS = 1000
 MAX_DEPLOYMENTS = 300
 MAX_TAG_PAGES = 30
 REVIEW_DAYS = 60  # approvals are read for the pull requests merged in this many days before the newest merge
+# Measured on Artemis and Kafka (docs/adr/0315): 10, 20 and 25 pull requests by number cost 5, 11 and 13 points and
+# took 1.2 to 3.1 s. 25 gave an answer of 1 MB on Artemis; 20 keeps it below 0.8 MB.
+DISCUSSION_PAGE = 20
+DISCUSSION_MIN_PAGE = 5
+DISCUSSION_NODES = 50  # conversation comments, reviews and review threads per pull request; more makes a row incomplete
+THREAD_NODES = 20  # comments per review thread
+# A comment often starts with a long quote or code, which the feeder removes before it cuts the words to 2,000
+# characters (feed_discussion.TEXT_LIMIT): the raw body keeps room for that.
+COMMENT_LIMIT = 8000
 _SHA = re.compile(r"^[0-9a-f]{40}$")
 
 
@@ -59,6 +72,8 @@ class RateLimited(Exception):
 
 
 class ApiError(Exception):
+    rows: list[dict] | None = None  # set when a walk failed after some pages: what was read is still written
+
     def __init__(self, status: int, message: str):
         super().__init__(f"HTTP {status}: {message}")
         self.status = status
@@ -244,11 +259,22 @@ def newest_first(transport: Transport, path: str, params: dict[str, Any], since:
 _GRAPHQL_STATUS = {"NOT_FOUND": 404, "FORBIDDEN": 403}
 
 
-def graphql_ok(transport: Transport, query: str, variables: dict[str, Any]) -> tuple[dict[str, Any], bool]:
-    """One GraphQL query. Returns its "data" and whether the budget is spent after it. Raises like ``get_ok``."""
+def _missing_alias(error: Any) -> bool:
+    """A NOT_FOUND for one aliased pull request (``repository.p3``): that one is gone, the rest of the answer holds."""
+    path = error.get("path") if isinstance(error, dict) else None
+    return (error.get("type") == "NOT_FOUND" and isinstance(path, list) and len(path) == 2
+            and path[0] == "repository" and isinstance(path[1], str) and re.fullmatch(r"p\d+", path[1]) is not None)
+
+
+def graphql_ok(transport: Transport, query: str, variables: dict[str, Any],
+               aliases: bool = False) -> tuple[dict[str, Any], bool]:
+    """One GraphQL query. Returns its "data" and whether the budget is spent after it. Raises like ``get_ok``.
+    ``aliases``: the query asks pull requests by alias, and a NOT_FOUND of one alias is no error (its data is null)."""
     reply = transport.graphql(query, variables)
     _check_limit(reply)
     errors = reply.data.get("errors") if isinstance(reply.data, dict) else None
+    if errors and aliases:
+        errors = [e for e in errors if not _missing_alias(e)] or None
     if errors and any(isinstance(e, dict) and e.get("type") == "RATE_LIMITED" for e in errors):
         raise RateLimited(f"rate limit reached ({_message(errors[0])}); reset at {_reset(reply.headers)}")
     if reply.status != 200:
@@ -323,6 +349,48 @@ def review_row(node: dict) -> dict[str, Any]:
         "comments": (node.get("comments") or {}).get("totalCount") or 0,
         "reviews": reviews.get("totalCount") or 0,
         "reviews_complete": (reviews.get("totalCount") or 0) <= len(shown),
+    }
+
+
+def _reactions(node: dict) -> dict[str, int]:
+    return {g["content"]: g["reactors"]["totalCount"] for g in node.get("reactionGroups") or []
+            if g.get("content") and ((g.get("reactors") or {}).get("totalCount") or 0) > 0}
+
+
+def _comment(node: dict, type_: str) -> dict[str, Any]:
+    author = node.get("author")
+    return {
+        "id": node.get("id") or "", "type": type_, "author": (author or {}).get("login") or "",
+        "author_type": "Bot" if _is_bot(author) else "User", "created_at": node.get("createdAt") or "",
+        "body": (node.get("body") or "")[:COMMENT_LIMIT], "review_state": node.get("state") if type_ == "review" else None,
+        "reactions": _reactions(node),
+    }
+
+
+def _cut(connection: dict | None) -> bool:
+    """True when the connection holds more than came back. No inner paging: the row says it is incomplete."""
+    connection = connection or {}
+    return (connection.get("totalCount") or 0) > len(connection.get("nodes") or [])
+
+
+def discussion_row(node: dict) -> dict[str, Any]:
+    """The discussion of one merged pull request: the conversation, the texts of the reviews and the inline comments,
+    each with its reactions. A review without text (an approval alone) is no comment. Bots are kept and marked, the
+    feeder counts them apart."""
+    author = node.get("author")
+    threads = node.get("reviewThreads") or {}
+    comments = [_comment(c, "conversation") for c in (node.get("comments") or {}).get("nodes") or []]
+    comments += [_comment(r, "review") for r in (node.get("reviews") or {}).get("nodes") or []
+                 if (r.get("body") or "").strip()]
+    for thread in threads.get("nodes") or []:
+        comments += [_comment(c, "inline") for c in (thread.get("comments") or {}).get("nodes") or []]
+    complete = not any(_cut(node.get(key)) for key in ("comments", "reviews", "reviewThreads")) and not any(
+        _cut(thread.get("comments")) for thread in threads.get("nodes") or [])
+    return {
+        "number": node["number"], "created_at": node.get("createdAt") or "", "merged_at": node.get("mergedAt"),
+        "author": (author or {}).get("login") or "", "author_type": "Bot" if _is_bot(author) else "User",
+        "reactions": _reactions(node), "complete": complete,
+        "comments": sorted(comments, key=lambda c: (c["created_at"], c["id"])),
     }
 
 
@@ -469,9 +537,90 @@ def fetch_reviews(t: Transport, repo: str, since: str, **_: Any) -> list[dict]:
         cursor = found["pageInfo"]["endCursor"]
 
 
+_REACTED = "reactionGroups { content reactors { totalCount } }"
+_TEXT = f"id createdAt body author {{ __typename login }} {_REACTED}"
+DISCUSSION_FRAGMENT = f"""
+fragment Discussion on PullRequest {{
+  number createdAt mergedAt author {{ __typename login }} {_REACTED}
+  comments(first: {DISCUSSION_NODES}) {{ totalCount nodes {{ {_TEXT} }} }}
+  reviews(first: {DISCUSSION_NODES}) {{ totalCount nodes {{ state {_TEXT} }} }}
+  reviewThreads(first: {DISCUSSION_NODES}) {{
+    totalCount nodes {{ comments(first: {THREAD_NODES}) {{ totalCount nodes {{ {_TEXT} }} }} }}
+  }}
+}}
+"""
+
+
+def discussions_query(count: int) -> str:
+    """One query for ``count`` pull requests by number, each under its own alias ``p0``, ``p1``, ..."""
+    numbers = ", ".join(f"$n{i}: Int!" for i in range(count))
+    aliases = "\n    ".join(f"p{i}: pullRequest(number: $n{i}) {{ ...Discussion }}" for i in range(count))
+    return (f"query($owner: String!, $name: String!, {numbers}) {{\n  rateLimit {{ cost remaining resetAt }}\n"
+            f"  repository(owner: $owner, name: $name) {{\n    {aliases}\n  }}\n}}\n{DISCUSSION_FRAGMENT}")
+
+
+def fetch_discussions(t: Transport, repo: str, folder: Path, **_: Any) -> list[dict]:
+    """One row per merged pull request of ``reviews.jsonl``. An old row is kept unless its pull request merged in
+    the REVIEW_DAYS days before the newest merge; those and the missing ones are asked, the newest merge first."""
+    reviews = folder / "reviews.jsonl"
+    if not reviews.exists():
+        raise ApiError(404, "no reviews.jsonl yet: fetch the reviews first")
+    merged = {r["number"]: r for r in read_jsonl(reviews) if isinstance(r.get("number"), int) and r.get("merged_at")}
+    old = {r["number"]: r for r in read_jsonl(folder / "discussions.jsonl")
+           if isinstance(r.get("number"), int) and r["number"] in merged}
+    rows: dict[int, dict] = {}
+    if merged:
+        newest = datetime.fromisoformat(max(r["merged_at"] for r in merged.values()))
+        start = (newest - timedelta(days=REVIEW_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        rows = {n: row for n, row in old.items() if merged[n]["merged_at"] < start}
+    # a placeholder stays like a row: a pull request GitHub no longer has is not asked again on every fetch
+    ask = sorted((n for n in merged if n not in rows), key=lambda n: (merged[n]["merged_at"], n), reverse=True)
+    owner, name = repo.split("/", 1)
+    first = DISCUSSION_PAGE
+
+    asked = False
+
+    def keep(err: RateLimited | ApiError) -> RateLimited | ApiError:
+        # A walk on Kafka is about 425 calls: whatever ends it, what was asked is kept, and an old row not asked
+        # again yet is better than none. Before the first answer there is nothing new, and the file stays.
+        err.rows = [{**old, **rows}[n] for n in sorted({**old, **rows})] if asked or isinstance(err, RateLimited) \
+            else None
+        return err
+
+    while ask:
+        batch = ask[:first]
+        try:
+            data, spent = graphql_ok(t, discussions_query(len(batch)),
+                                     {"owner": owner, "name": name, **{f"n{i}": n for i, n in enumerate(batch)}},
+                                     aliases=True)
+        except ApiError as err:
+            if err.status in (502, 504) and first > DISCUSSION_MIN_PAGE:  # GitHub stopped a slow query: ask for less
+                first = max(DISCUSSION_MIN_PAGE, first // 2)
+                continue
+            raise keep(err) from err
+        except RateLimited as err:
+            raise keep(RateLimited(str(err))) from err
+        found = data.get("repository")
+        if not isinstance(found, dict):
+            raise keep(ApiError(404, f"no repository {repo}"))
+        asked = True
+        for i, number in enumerate(batch):
+            node = found.get(f"p{i}")
+            if isinstance(node, dict) and node.get("number") == number:
+                rows[number] = discussion_row(node)
+            elif node is None:
+                rows[number] = {"number": number, "merged_at": merged[number]["merged_at"], "missing": True}
+        ask = ask[len(batch):]
+        if spent and ask:
+            reset = (data.get("rateLimit") or {}).get("resetAt") or "unknown"
+            raise keep(RateLimited(f"rate limit of the GraphQL API reached; reset at {reset}"))
+    return [rows[n] for n in sorted(rows)]
+
+
 ENDPOINTS: dict[str, Callable[..., list[dict]]] = {
     "pulls": fetch_pulls, "issues": fetch_issues, "runs": fetch_runs,
     "releases": fetch_releases, "deployments": fetch_deployments, "reviews": fetch_reviews,
+    "discussions": fetch_discussions,
 }
 
 
@@ -522,10 +671,16 @@ def run_fetch(cfg: RepoConfig, what: list[str], since: str, transport: Transport
                 say(f"{name}: stopped, {err}. The file was not changed. Remaining endpoints were not tried.")
             else:
                 write_jsonl(folder / f"{name}.jsonl", err.rows)
-                say(f"{name}: {len(err.rows)} rows, then stopped, {err}. The approvals not read yet stay empty. "
-                    "Remaining endpoints were not tried.")
+                say(f"{name}: {len(err.rows)} rows, then stopped, {err}. What was not read yet is asked by the next "
+                    "fetch. Remaining endpoints were not tried.")
             return 1
         except ApiError as err:
+            if err.rows is not None:  # a walk cut after some answers: a failure, but what came is written
+                write_jsonl(folder / f"{name}.jsonl", err.rows)
+                say(f"{name}: {len(err.rows)} rows, then failed ({err}). What was not read yet is asked by the next "
+                    "fetch.")
+                failed = True
+                continue
             unavailable = isinstance(err, LoginNeeded) or err.status in (403, 404, 410)
             say(f"{name}: {'not available' if unavailable else 'failed'} ({err}), file not changed")
             failed = failed or not unavailable
@@ -542,7 +697,7 @@ def register(app: typer.Typer) -> None:
         what: str = typer.Option(",".join(WHAT), "--what", help=f"Comma-separated: {', '.join(WHAT)}."),
         since: str | None = typer.Option(None, "--since", help="YYYY-MM-DD. Default: history_since of the repo."),
     ) -> None:
-        """Download pull requests, issues, CI runs, releases, deployments and reviews from GitHub into the cache."""
+        """Download pull requests, issues, CI runs, releases, deployments, reviews and discussions from GitHub."""
         cfg = load_repo(repo)
         wanted = [w.strip() for w in what.split(",") if w.strip()]
         unknown = [w for w in wanted if w not in ENDPOINTS]

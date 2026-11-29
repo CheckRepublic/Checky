@@ -49,6 +49,12 @@ jury members who ask at once must all get an answer. Serving the users of the da
   the dashboard shows the answer from the output of the command.
 - Every export reads the board in one read transaction, so a question written during an export does not
   mix two states of the board in one export.
+- Later, after a review: a question holds the open lock (`<board>.open.lock`) shared from before it opens
+  the board until it has closed it. `checky rebuild` and `checky restore` (0293) hold it exclusively while
+  they move the files of the board, so they wait for the questions that have it open. SQLite deletes
+  `-wal` and `-shm` by name when the last connection closes: a question that closed after the move deleted
+  those of the new board (the review found that on Artemis). The question never waits for it: while the files move it
+  exits with code 3 and "No completed analysis", so the chat gives the quick answer (0310).
 - The ask action of the dashboard accepts up to four running questions per repository. The minimum time
   between two starts per repository (`CHECKY_ASK_MIN_INTERVAL_MS`) is 0 by default, because 3000 ms would
   turn away the second of two people who ask in the same moment. The limits per login, per address and for

@@ -304,6 +304,7 @@ class Runner:
                        if use_recorded_frames else resolve_frames(repo, self.git))
         self.settings: dict[str, Any] = {"ranking": load_ranking(repo), **(settings or {})}
         self.report: list[dict[str, Any]] = []
+        self.run_ids: list[str] = []  # the runs this round started, for a round of a question
         self.changed = False  # a shown run was executed, selected again or retired: the export is out of date
         self.settled = True  # False: the rounds ran out while thinkers still had new input
 
@@ -330,9 +331,10 @@ class Runner:
             if self.report:
                 # the board remembers the rounds that ran something, so a view can say what each one cost
                 rounds = self.board.get_meta("rounds") or []
-                self.board.set_meta("rounds", [*rounds[-(ROUNDS_KEPT - 1):],
-                                               {"id": started, "source": self.source, "started_at": started,
-                                                "finished_at": now_iso()}])
+                entry = {"id": started, "source": self.source, "started_at": started, "finished_at": now_iso()}
+                if self.source == "ask":  # it takes no lock and overlaps other rounds: it names its runs (0290)
+                    entry["runs"] = self.run_ids
+                self.board.set_meta("rounds", [*rounds[-(ROUNDS_KEPT - 1):], entry])
             log.info("%s: round by %s ended, %d runs, %d not done, %.4f USD", self.repo.name, self.source,
                      len(self.report), sum(r["status"] != "done" for r in self.report),
                      sum(r["cost_usd"] for r in self.report))
@@ -435,6 +437,7 @@ class Runner:
             self.board.start_run({"id": run_id, "thinker": thinker.id, "version": thinker.version,
                                   "type": thinker.type, "frame": frame.to_json(), "frame_key": frame.key,
                                   "input_hash": input_hash, "input_count": 0, "started_at": started})
+            self.run_ids.append(run_id)
             self.board.finish_run(run_id, status="done", finished_at=started, error="a required input is gone")
         self.log(f"{thinker.id:22} {frame.label:14} retired: a required input is gone")
         self.changed = True
@@ -477,6 +480,7 @@ class Runner:
         self.board.start_run({"id": run_id, "thinker": thinker.id, "version": thinker.version, "type": thinker.type,
                               "frame": frame.to_json(), "frame_key": frame.key, "input_hash": input_hash,
                               "input_count": len(input_ids), "started_at": started, "models": models})
+        self.run_ids.append(run_id)
         current = {"thinker": thinker.id, "frame": frame.label, "frame_key": frame.key, "started_at": started,
                    "done": None, "total": None, "cost_usd": 0.0}
         self._say(**self._where, current=current)

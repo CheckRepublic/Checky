@@ -53,6 +53,13 @@ line kept on the server and fetched ahead of the stop removes most of that wait.
   `boxLine` stays the fallback when no line comes: a limit, an error, or 12 s.
 - Haiku sometimes adds a judgment the box does not state ("before release"). The prompt forbids invented
   facts; a stricter check is open.
+- Later, after a review: the second sentence asked why the reader would care, and the reader's role came as
+  "The reader wants to know", so the model answered that question from boxes that say nothing about it. Now
+  it says what to look at in the box, or the one conclusion the box supports; every claim must follow from
+  the box text; judgment words only when the box shows them as a mark; and the role comes as "The reader
+  cares about", which only picks the part of the box. On six boxes of the sample briefing (CTO, live Haiku,
+  0.0014 USD for old and new) the old prompt said "may break things later", "risky hotspot files" and
+  "nothing alarming"; the new one stayed with the box text.
 
 ## Wired into
 

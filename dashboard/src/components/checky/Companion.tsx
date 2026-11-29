@@ -105,6 +105,10 @@ function createSpot(api: CheckyApi) {
       api.spotlight(null);
       return true;
     },
+    /** The tour lights its own boxes: what is lit then is no owner's, so closing the board leaves it. */
+    release() {
+      owner = null;
+    },
   };
 }
 
@@ -265,8 +269,16 @@ function CheckyOnStage({ repos }: CompanionProps) {
   const life = useCheckyLife(api, page);
   const drag = useCheckyDrag(api);
   const tour = useCheckyTour(api, page);
+  // The tour takes the page: its boxes need the room the board covers, and its light is no owner's.
+  const tourTakesOver = useEffectEvent(() => {
+    spot.release();
+    if (chat.board.open) chat.closeBoard();
+  });
   // While the tour shows its stops he does nothing of his own.
-  useEffect(() => stage.touring(tour.active), [stage, tour.active]);
+  useEffect(() => {
+    stage.touring(tour.active);
+    if (tour.active) tourTakesOver();
+  }, [stage, tour.active]);
   // He noticed a box by himself and waits there with a "!" for a click (docs/adr/0302).
   const hint = useCheckyNotice(api, page, tour.active);
 
@@ -397,7 +409,8 @@ function CheckyOnStage({ repos }: CompanionProps) {
   const pointAt = (reply: Extract<CheckyReply, { ok: true }>) => {
     // Not the title: it repeats the question, and a question about a box names that box.
     const box = matchBox(reply.mentions.join("\n")) ?? matchBox(reply.reply);
-    if (!box) return;
+    // A box under the board that opens with the answer: its ring would be hidden and he would stand on the answer.
+    if (!box || stage.coveredByBoard(box)) return;
     const visit = route.visit;
     box.scrollIntoView({ block: "center", behavior: api.still() ? "auto" : "smooth" });
     spot.claim("mention");
@@ -406,13 +419,15 @@ function CheckyOnStage({ repos }: CompanionProps) {
     });
   };
 
-  /** What follows an answer in the chat, typed or saved. */
-  const afterReply = (reply: CheckyReply | null, question: string, typed: boolean) => {
+  /** What follows an answer in the chat, typed or saved. `asked` is the repository of the question. */
+  const afterReply = (reply: CheckyReply | null, question: string, typed: boolean, asked: string) => {
     if (!reply) {
       // Not sent: a question runs already. The field keeps what was typed.
       if (typed) setText(question);
       return;
     }
+    // Another repository is on screen now: the reply waits in the chat of its own, and this page has none of its boxes.
+    if (api.page().repo !== asked) return;
     // A reply that came while the bubble was closed (another page, a click outside) opens it again. In an
     // open bubble the log of the chat announces it; a new bubble does not announce what it opens with.
     const closed = !api.bubbleOpen();
@@ -431,17 +446,19 @@ function CheckyOnStage({ repos }: CompanionProps) {
       return;
     }
     if (closed) setLive(reply.reply);
-    // The line that no answer came names no box.
-    if (!(reply.quick && reply.sorry)) pointAt(reply);
+    // A quick answer opens no board, and only the board closing ends the light of a box it names (docs/adr/0310).
+    // During the tour the light and he belong to its stop. Asked of the stage: this callback holds an older render.
+    if (!reply.quick && !stage.toursNow()) pointAt(reply);
   };
 
   const sendQuestion = (question: string) => {
     if (repo === null) return;
+    const asked = repo;
     // A scene with a field (the end of the tour) gives way to the chat.
     setFull((current) => (current?.scene ? { ...current, scene: undefined, mark: undefined } : current));
     setText("");
     setSeconds(0);
-    void chat.send(question, about).then((reply) => afterReply(reply, question, true));
+    void chat.send(question, about).then((reply) => afterReply(reply, question, true, asked));
   };
 
   const submit = () => {
@@ -513,8 +530,10 @@ function CheckyOnStage({ repos }: CompanionProps) {
       const fallback = noticed ?? described.line;
       const line = model ? (noticed ? `${noticed} ${model}` : model) : fallback;
       chat.say(line, { about: described.title, mark: model ? MARK_WRITTEN : undefined });
-      chat.say(ABOUT_ASK);
-      setLive(`${line} ${ABOUT_ASK}`);
+      // A read login is refused every question: he does not invite one.
+      const asks = info?.canAsk === true;
+      if (asks) chat.say(ABOUT_ASK);
+      setLive(asks ? `${line} ${ABOUT_ASK}` : line);
       api.openBubble(undefined, { focus: true });
       // After the bubble opened: its closing of the last one clears the box.
       setAbout({ title: described.title, context: described.context, page: pathname, element: box });
@@ -568,7 +587,8 @@ function CheckyOnStage({ repos }: CompanionProps) {
         }),
       );
     }
-    for (const saved of info.saved.slice(0, 3)) {
+    // While a question runs (here or for another repository) a saved one would not be sent.
+    for (const saved of chat.busy ? [] : info.saved.slice(0, 3)) {
       // A saved question answers in the chat and on the board, from its stored answer: the bubble stays.
       chips.push({
         id: `saved-${saved.answerId}`,
@@ -576,7 +596,7 @@ function CheckyOnStage({ repos }: CompanionProps) {
         title: saved.text,
         run: () => {
           setSeconds(0);
-          void chat.openSaved(saved).then((reply) => afterReply(reply, saved.text, false));
+          void chat.openSaved(saved).then((reply) => afterReply(reply, saved.text, false, repo));
         },
       });
     }
@@ -589,11 +609,13 @@ function CheckyOnStage({ repos }: CompanionProps) {
   // The questions about the box he explained, under his last message while the chat is about it.
   const lastMessage = chat.messages.at(-1);
   const suggestions: BubbleChip[] =
-    about && lastMessage?.from === "checky" && !running
+    about && info?.canAsk === true && lastMessage?.from === "checky" && !chat.busy
       ? ABOUT_QUESTIONS.map((question) => ({ id: `about-${question}`, label: question, run: () => sendQuestion(question) }))
       : [];
 
   const withField = full !== null && full.scene?.field !== false && repo !== null && info?.canAsk === true;
+  // A question of another repository runs: one at a time, so the field waits and says for what.
+  const elsewhere = chat.elsewhere !== null ? (repos.find((entry) => entry.name === chat.elsewhere)?.displayName ?? chat.elsewhere) : null;
 
   return (
     <>
@@ -634,8 +656,8 @@ function CheckyOnStage({ repos }: CompanionProps) {
                 <img className="checky-img" alt="" draggable={false} />
               </span>
             </span>
-            {running && !open ? <span className="checky-badge">{seconds} s</span> : null}
-            {hint && !open && !running ? (
+            {chat.busy && !open ? <span className="checky-badge">{seconds} s</span> : null}
+            {hint && !open && !chat.busy ? (
               <span className="checky-hint" aria-hidden="true">
                 !
               </span>
@@ -666,11 +688,11 @@ function CheckyOnStage({ repos }: CompanionProps) {
                 withField
                   ? {
                       value: text,
-                      placeholder: about ? `Ask about ${about.title}` : full.placeholder,
+                      placeholder: elsewhere ? `Still answering about ${elsewhere}` : about ? `Ask about ${about.title}` : full.placeholder,
                       label: `Ask Checky about ${about?.title ?? name}`,
                       onChange: setText,
                       onSubmit: submit,
-                      disabled: running,
+                      disabled: chat.busy,
                       about: about
                         ? {
                             title: about.title,
