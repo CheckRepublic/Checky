@@ -116,6 +116,8 @@ def test_a_key_pair_keeps_the_largest_items_per_type_and_what_a_verdict_names(an
     named = {i for c in board.notes("drift.changepoint") for i in c.payload["items"]}
     # the facts of a briefing name the changes of structure and the endpoints of their pair as sources
     in_facts = {r.dst for facts in board.notes("news.facts") for r in board.outgoing(facts.id, "derived_from")}
+    # drift.cause names the drift items it asked about as sources, so every key of its items is exported
+    in_facts |= {r.dst for cause in board.notes("drift.cause") for r in board.outgoing(cause.id, "derived_from")}
     largest = {}
     for item in sorted(on_board, key=lambda n: (-n.payload["magnitude"], n.payload["title"], n.id)):
         largest.setdefault(item.payload["type"], item.id)
