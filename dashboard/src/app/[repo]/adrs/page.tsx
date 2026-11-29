@@ -6,6 +6,7 @@ import { sinceWord } from "@/components/briefing/BriefingToday";
 import { Chip } from "@/components/Chip";
 import { DataTable, type Column } from "@/components/DataTable";
 import { DecisionListControls } from "@/components/DecisionListControls";
+import { DecisionFunnel } from "@/components/decisions/DecisionFunnel";
 import { HistoryChart } from "@/components/decisions/HistoryChart";
 import { TeamAgenda } from "@/components/decisions/TeamAgenda";
 import { decisionHref, DecisionRow, monthOf } from "@/components/DecisionRow";
@@ -361,6 +362,8 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
       />
 
       <Tiles items={tiles} />
+
+      <DecisionFunnel coverage={coverage} decisions={every} />
 
       {decisions.length > 0 || rejected.length > 0 ? (
         <Panel
