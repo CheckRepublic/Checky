@@ -255,8 +255,8 @@ test("tourLine names the count of each stop, and falls back to the page line wit
   assert.equal(tourLine("adrs", { count: 2, documented: 2, derived: 0 }), "2 decisions. Written down in the repository.");
   assert.equal(tourLine("adrs", { count: 1, documented: 0, derived: 1 }), "1 decision. Derived from the history, none written down.");
   assert.equal(tourLine("insights", { count: null }), "The charts behind the briefing: where the changes landed and how the structure moved.");
-  assert.equal(tourLine("bonus", { count: 1902, after: 1416, month: "March 2025" }), "1,902 changes before March 2025, 1,416 after. Same code, two periods.");
-  assert.equal(tourLine("bonus", { count: 5, after: null }), "5 changes before the cutoff. Same code, two periods.");
+  assert.equal(tourLine("bonus", { count: 1902, after: 1416, month: "March 2025" }), "1,902 changes before March 2025, 1,416 after. First: better or worse since then?");
+  assert.equal(tourLine("bonus", { count: 5, after: null }), "5 changes before the cutoff. First: better or worse since then?");
   assert.equal(tourLine("runs", { count: 88 }), "88 runs so far. Here is how much of the code went to a model.");
   for (const nav of TOUR_ORDER) {
     assert.equal(tourLine(nav, { count: null }), PAGE_LINES[nav], `${nav} without a count`);

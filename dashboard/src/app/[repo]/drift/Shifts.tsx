@@ -2,13 +2,13 @@ import { ArrowRightLeftIcon, MinusIcon, PlusIcon } from "lucide-react";
 
 import { Chip } from "@/components/Chip";
 import { NoteLink } from "@/components/NoteLink";
+import { compact } from "@/components/OverTime";
 import { formatNumber } from "@/components/views/values";
 import { joinClauses } from "@/lib/chartSummary";
 import type { CodeLine, DriftItem, PairInfo, Verdict } from "@/lib/drift";
 import { num } from "@/lib/payload";
 import type { Note } from "@/lib/types";
 
-import { compact } from "./OverTime";
 import { ShiftDetails } from "./ShiftDetails";
 import { DIRECTION_READING, UNCLEAR, VERDICT_READING, measureLine, stepClass, stepName } from "./shared";
 
