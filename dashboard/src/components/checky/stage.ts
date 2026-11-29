@@ -1139,9 +1139,13 @@ export function createStage() {
       option.y = clamp(option.y, pad, vh - h - pad);
       const rect = { x: option.x, y: option.y, w, h };
       const reach = Math.hypot(Math.max(rect.x - cx, 0, cx - rect.x - w), Math.max(rect.y - cy, 0, cy - rect.y - h));
+      // The bubble is his: it hangs at him, one gap away. Beyond a tall box, or pushed by the window into a
+      // corner, it is far from him (docs/adr/0344). Each pixel beyond the gap weighs twice a row of the
+      // bubble, so being at him beats keeping the box he stands in clear.
+      const away = Math.max(0, Math.max(rect.x - figure.right, figure.left - rect.x - w, rect.y - figure.bottom, figure.top - rect.y - h) - gap);
       // In square pixels: over him counts most, then the thing he points at and the bar, then page content.
       // His weight beats a whole bubble of content: a wide bubble (phone) must never lie on him.
-      const cost = overlap(rect, figure) * 400 + overlap(rect, avoid) + overlap(rect, bar) + covered(rect) * w * h * 0.5 + reach * 40 + order;
+      const cost = overlap(rect, figure) * 400 + away * w * 2 + overlap(rect, avoid) + overlap(rect, bar) + covered(rect) * w * h * 0.5 + reach * 40 + order;
       if (cost < bestCost) {
         best = option;
         bestCost = cost;

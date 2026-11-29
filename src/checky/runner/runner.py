@@ -562,7 +562,7 @@ class Runner:
             # thinker ends as failed, what it emitted is dropped, and the next round tries again. A model thinker
             # keeps what it has, as after a stop by a signal: its output is complete at every model call and was
             # paid for. Dropped, a run that needs longer than its limit would start from nothing in every round
-            # and never get through (tone.comment with 6,400 comments, docs/adr/0344).
+            # and never get through (tone.comment with 6,400 comments, docs/adr/0345).
             produced = thinker.type in MODEL_TYPES and bool(ctx.notes or ctx.kept or ctx.relations)
             status, error = "partial" if produced else "failed", f"stopped: {err}"
             log.error("%s %s: run %s %s", self.repo.name, thinker.id, frame.label, err)

@@ -14,8 +14,10 @@ from checky.commands.explain import (
     MAX_CONTEXT,
     NOTICED,
     PURPOSE,
+    QUESTIONS,
     SYSTEM,
     clean_line,
+    clean_questions,
     system_prompt,
     user_message,
 )
@@ -184,3 +186,41 @@ def test_both_model_files_name_opus_at_low_effort():
     for models in (load_yaml(config_dir() / "models.yaml"), deploy):
         assert models["claude_models"][PURPOSE] == "claude-opus-5-5"
         assert models["claude_efforts"][PURPOSE] == "low"
+
+
+@pytest.mark.parametrize("mode", ["line", "drop", "notice"])
+def test_with_questions_the_model_also_writes_what_the_reader_may_ask_next(run, monkeypatch, mode):
+    calls = []
+
+    class Gateway:
+        def claude(self, **kw):
+            calls.append(kw)
+            return ModelResult({"line": "Bug reports are up.", "questions": [
+                "Which reports came in since October?", "which reports came in since october?", "Is it bad",
+                "What do the reports around #14840 have in common?", "Where should I start?", "One more?"]},
+                model="claude-opus-5-5")
+
+    monkeypatch.setattr("checky.commands.explain.build_gateway", lambda _mode: Gateway())
+    result = run("sample", "--title", "New bug reports", "--text", "77", "--mode", mode, f"--context={SOURCES}",
+                 "--questions", "--json")
+    assert result.exit_code == 0, result.output
+    out = json.loads(result.stdout)
+    system = calls[0]["system"]
+    assert system == system_prompt(mode, True) and system.endswith(QUESTIONS)
+    assert system.count("Answer with JSON only") == 1 and '"questions"' in system
+    # at most three, each a question, no repeat and no runaway
+    assert out["questions"] == ["Which reports came in since October?",
+                                "What do the reports around #14840 have in common?", "Where should I start?"]
+
+
+def test_without_questions_the_output_has_none(run):
+    result = run("sample", "--title", "Merged changes", "--text", "6", "--json", "--llm", "fake")
+    assert "questions" not in json.loads(result.stdout)
+    result = run("sample", "--title", "Merged changes", "--text", "6", "--questions", "--json", "--llm", "fake")
+    assert len(json.loads(result.stdout)["questions"]) == 3
+
+
+def test_clean_questions_keeps_only_real_questions():
+    assert clean_questions(None) == [] and clean_questions("Why?") == []
+    long = "Why " + "really " * 30 + "?"
+    assert clean_questions([long, 7, "Why \u2014 the slow merges?"]) == ["Why, the slow merges?"]
