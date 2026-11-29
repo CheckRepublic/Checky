@@ -1,7 +1,7 @@
 # 0028. One CI workflow for Python tests, lint and the dashboard build
 
 ## Status
-Accepted
+Accepted. Refined by 0309.
 
 ## Date
 2026-11-28

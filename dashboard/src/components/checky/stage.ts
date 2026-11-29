@@ -1424,6 +1424,8 @@ export function createStage() {
       touring = active;
       if (active) calmDown();
     },
+    /** The tour shows a stop now, for a reply that comes late. Never called while React renders. */
+    toursNow: () => touring,
     /** The time of an event. Never called while React renders. */
     now: () => Date.now(),
     count: () => {

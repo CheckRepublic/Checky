@@ -10,7 +10,7 @@ the report is the one of before (docs/adr/0282).
 """
 
 from collections import Counter
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from itertools import groupby
 from statistics import median
 
@@ -18,6 +18,7 @@ from checky.board.model import Note, subject
 from checky.runner.manifest import RunContext, Thinker, needs, optional
 from checky.thinkers._detectors import DETECTORS
 from checky.thinkers._hotspots import top_hotspot_paths
+from checky.thinkers._quarters import _date, _iso, _next_quarter, _quarter_start, _ratio
 from checky.thinkers.review_depth import THRESHOLDS as REVIEW_RULE
 
 _REPO_METRICS = (
@@ -25,15 +26,6 @@ _REPO_METRICS = (
 )
 _MONTH = timedelta(days=365.2425 / 12)
 _REWORK = timedelta(days=14)
-
-
-def _date(value: str) -> datetime:
-    date = datetime.fromisoformat(value)
-    return date.replace(tzinfo=UTC) if date.tzinfo is None else date.astimezone(UTC)
-
-
-def _ratio(numerator, denominator):
-    return numerator / denominator if denominator else None
 
 
 def _change_stats(changes):
@@ -57,18 +49,6 @@ def _reworked(changes: list[tuple[datetime, dict]], paths: dict[str, set[str]]) 
             touched.update(files)
         next_touch.update(dict.fromkeys(touched, date))
     return reworked
-
-
-def _iso(date: datetime) -> str:
-    return date.isoformat().replace("+00:00", "Z")
-
-
-def _quarter_start(date: datetime) -> datetime:
-    return datetime(date.year, 3 * ((date.month - 1) // 3) + 1, 1, tzinfo=UTC)
-
-
-def _next_quarter(start: datetime) -> datetime:
-    return datetime(start.year + start.month // 10, (start.month + 2) % 12 + 1, 1, tzinfo=UTC)
 
 
 def _quarters(dated: list[tuple[datetime, dict]], reviews: dict[str, dict], start: datetime,

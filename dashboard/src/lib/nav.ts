@@ -19,7 +19,7 @@ export interface NavItem {
  * Serializable icon id. The component behind it lives in MainNav (a client
  * component), so this file stays importable from server and client code alike.
  */
-export type NavIconId = "briefing" | "findings" | "drift" | "map" | "adrs" | "ask" | "topics" | "bonus" | "runs";
+export type NavIconId = "briefing" | "findings" | "drift" | "map" | "adrs" | "ask" | "topics" | "bonus" | "team" | "runs";
 
 export const NAV: readonly NavItem[] = [
   { id: "briefing", icon: "briefing", label: "Briefing", path: "", requires: ["briefing"], labelWithoutData: "Overview" },
@@ -31,6 +31,7 @@ export const NAV: readonly NavItem[] = [
   { id: "ask", icon: "ask", label: "Questions", path: "?desk=history", requires: ["answer", "finding.ranked"], search: true },
   { id: "topics", icon: "topics", label: "Topics", path: "/topics", requires: ["topic"] },
   { id: "bonus", icon: "bonus", label: "Before/after March 2025", path: "/bonus", requires: ["cohort.report"] },
+  { id: "team", icon: "team", label: "Team", path: "/team", requires: ["team.harmony"] },
   { id: "runs", icon: "runs", label: "Runs and cost", path: "/runs", requires: null },
 ];
 

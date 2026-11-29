@@ -53,12 +53,26 @@ so it ended up in the top left corner, and Checky stood small at a box of the di
   login), plus the answers of this server process that are not exported yet (`recentResults` beside
   `recallResult`, shown under `questionVisible` as `loadAnswer` does). It is a route because Next 16 runs
   server actions one after the other in the browser (0305), so the list would wait behind a running question.
+- **The fixes of the review on main (0285, 0288, 0310, 0227), in the desk.**
+  - Kept as on main: a read login gets no "Questions about this?" and no suggestion chips after a drop; a
+    drop counts only boxes inside `main`; while a question of another repository runs, the field is
+    disabled with "Still answering about <name>", the saved and suggestion chips are gone, his badge counts
+    its seconds, and its reply opens nothing on this repository; the plain 429 text of nginx is his line in
+    the chat; a block that loads says "Drawing this part…".
+  - Moved to the desk: the tour and "Show me" close the desk when they start (and drop `?answer=` and
+    `?desk=` from the address), and their light is no owner's, so closing the desk later leaves it. A full
+    answer that comes during the tour does not open the desk: it waits in the chat with "Show the board",
+    and he stays at the stop.
+  - Not needed: `coveredByBoard` and the edge of the board in the "corner" place. The desk is modal and
+    covers the page, he sits in its seat, and no box shows beside it.
+  - With "a quick answer lights no box" (0310) and the desk over the page for a full answer, no reply walks
+    him to a box any more. `pointAt` and the spotlight owner "mention" are removed.
 
 ## Consequences
 
 - A question never leaves the page, and the answer, the chat and Checky are one thing on screen.
 - The board covers the page, so a reply that names a box no longer walks him there while the desk is open.
-  A quick answer, which has no board, still does.
+  A quick answer does not either (0310): no desk opens for it, so nothing would end the light of the box.
 - `scripts/test-ask.mjs` (not in CI) fetched the HTML of `/sample/ask?answer=<id>` for its view tests.
   That address now redirects, and the view comes from a server action. On the base commit 6 of its 7
   tests passed (the constrained timeline test failed already). Now 1 of 7 passes: the 5 other view tests

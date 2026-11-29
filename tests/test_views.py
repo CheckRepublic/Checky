@@ -13,6 +13,7 @@ from checky.views import (
     check_text,
     field_value,
     named_notes,
+    queryable_kinds_text,
     run_query,
     validate_view,
 )
@@ -683,3 +684,14 @@ def test_a_query_value_that_no_note_has_is_refused(shop_config, board):
     assert errors_of(board, {**table, "query": {"kind": "metric.value", "where": {"metric": "module.fan_in"},
                                                  "from": "2099-01-01"}}) == []
     assert errors_of(board, {**table, "query": {"kind": "metric.value", "where": {"value": 12345}}}) == []
+
+
+def test_a_view_cannot_query_who_asked_what(shop_config, board):
+    run_stubs(shop_config, board)
+    for kind in ("question", "answer", "persona"):
+        table = {"component": "Table", "query": {"kind": kind, "where": {"text": "Not a real question"}},
+                 "columns": ["summary"]}
+        problems = errors_of(board, table)
+        assert any(f"kind {kind} holds what readers asked" in p for p in problems), problems
+        assert not any("its values are" in p for p in problems), problems
+    assert all(f"- {kind}:" not in queryable_kinds_text() for kind in ("question", "answer", "persona"))

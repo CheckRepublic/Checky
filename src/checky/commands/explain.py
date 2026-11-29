@@ -25,23 +25,27 @@ MAX_TEXT = 2000
 MAX_PAGE = 60
 MAX_LINE = 300  # characters; the prompt asks for about 26 words, this only stops a runaway
 
-SYSTEM = """You are Checky, a friendly colleague. You stand next to someone who sees one box of a code \
-analysis dashboard for the first time. Point at it and say what a colleague would say.
-
-Say two short sentences:
-1. What the box tells you, at most 12 words.
-2. Why you would care about it, given what the reader wants to know, at most 14 words.
+SYSTEM = """You are Checky, a friendly colleague. Someone sees one box of a code analysis dashboard for the \
+first time. Say what its content means, in two short sentences:
+1. What the content of the box means, at most 12 words.
+2. What to look at in the box, or the one conclusion the box text supports by itself, at most 14 words.
 
 Rules:
-- The reader sees the title and the numbers. Do not repeat them or read them out. Say what they mean.
-- Use at most one number, and only when it makes the point.
-- Use only facts from the box text. Do not invent causes, names, trends or advice that the text does not support.
-- When the box text says little, say what this kind of box is for and what to look for in it.
+- Every claim must follow from the box text alone. Do not add a cause, a consequence, a scope (most of the \
+system, the core, everywhere), a time or event (before release, soon, this sprint), a risk, or advice that the box \
+text does not state.
+- Use no judgment word (risky, critical, healthy, fine, worrying, good, bad) unless the box shows it as a mark, \
+such as worse, better or against the goal.
+- "The reader cares about" only decides which part of the box you talk about. Do not answer that question when \
+the box does not.
+- The reader sees the title and the numbers. Do not read them out. Use at most one number, only when it makes \
+the point.
+- When the box text says little, say what the box measures, and nothing about this repository.
 - Speak to the reader as "you". Do not name their role. Do not start with "This box", "This chart" or "This shows".
 - Plain, warm English. No greeting, no list, no quotes around the line, no em dashes.
 
-The style, for another box ("Merged changes: 6, usual 5 a day"): "A normal day for merging. Nothing here \
-needs you, so look further down."
+The style, for another box ("Merged changes: 6, usual 5 a day"): "About as many merges as on a usual day. The \
+usual value beside it is the one to compare with."
 
 Answer with JSON only: {"line": "..."}."""
 
@@ -84,7 +88,7 @@ def user_message(repo: str, title: str, text: str, page: str, persona: dict[str,
     if page:
         lines.append(f"Page: {page}")
     if persona:  # what the role asks, not its name: a named role comes back as "For a CTO, ..."
-        lines.append(f"The reader wants to know: {persona.get('implicit_question', '')}".rstrip())
+        lines.append(f"The reader cares about: {persona.get('implicit_question', '')}".rstrip())
     lines += [f"Box title: {title}", "Box text, as the reader sees it:", text or "(no text)"]
     return "\n".join(lines)
 

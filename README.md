@@ -30,7 +30,7 @@ export CHECKY_DATA=~/checky-data
 git clone https://github.com/ls1intum/Artemis.git $CHECKY_DATA/repos/artemis
 git clone https://github.com/apache/kafka.git $CHECKY_DATA/repos/kafka
 git clone https://github.com/apache/hadoop.git $CHECKY_DATA/repos/hadoop
-uv run checky fetch kafka    # pull requests, issues, CI runs, releases, deployments, reviews -> $CHECKY_DATA/github-cache/kafka
+uv run checky fetch kafka    # pull requests, issues, CI runs, releases, deployments, reviews, discussions -> $CHECKY_DATA/github-cache/kafka
 ```
 
 `fetch` sends only the public repository name to the GitHub API. Without `gh` and without `GITHUB_TOKEN` the
@@ -38,6 +38,10 @@ anonymous rate limit stops it early. A run without the cache works: changes then
 The reviews of merged pull requests (`reviews.jsonl`) come from the GraphQL API, which needs a login: without one
 they are "not available" and the review views stay empty. On Kafka they take about 15 minutes and 171 of the 5000
 GraphQL points per hour ([ADR 0280](docs/adr/0280-reviews-come-from-the-graphql-api-into-a-file-and-a-feeder-of-their-own.md)).
+The discussions of those pull requests (`discussions.jsonl`: comments, review texts, inline comments, reactions) come
+the same way, 20 pull requests per call. The first fetch on Kafka needs about 4,700 points and may stop at the limit
+once; the next fetch asks what is missing and the pull requests of the last 60 days, and later fetches only those. Their text never reaches the export
+([ADR 0313](docs/adr/0313-discussions-get-their-own-file-and-feeder-and-their-text-never-leaves-the-board.md)).
 
 For each pull request merged in the last 60 days, `fetch` also asks whether a review approved it at or before
 the merge. That is one request per pull request, asked once: the next `fetch` takes the answer from the cache
@@ -94,7 +98,7 @@ nothing: the board goes to `<data dir>/backup/<repo>/`
 ([ADR 0238](docs/adr/0238-checky-watch-is-checky-run-in-a-loop.md)). A round runs every thinker that has new
 input and writes the export when something changed. The sources are fetched at the start and then at most
 once per interval: `git fetch` on the clone every `--fetch-interval` seconds, `checky fetch` every
-`--github-interval` seconds, both 3600 by default, and the reviews every `--review-interval` seconds (one day)
+`--github-interval` seconds, both 3600 by default, and the reviews and discussions every `--review-interval` seconds (one day)
 ([ADR 0239](docs/adr/0239-the-sources-are-fetched-at-most-once-per-fetch-interval.md)). A new commit on the
 default branch gives a new `head` snapshot, and every model thinker asks again for it (about 0.25 USD per
 repository in the three analyses here), so set `CHECKY_BUDGET_ANTHROPIC_PER_DAY_USD` for a long run. A clone that is
@@ -205,6 +209,7 @@ https://checky.rocks runs the dashboard for the presentation ([ADR 0227](docs/ad
   or `gh workflow run ci.yml --ref main` ([ADR 0304](docs/adr/0304-a-deploy-is-a-manual-run-of-ci-on-main.md)).
   In that run ([ADR 0271](docs/adr/0271-ci-builds-the-image-once-and-deploys-it.md)) `.github/workflows/ci.yml` builds `deploy/Dockerfile` once, tests it, pushes it to
   `ghcr.io/checkrepublic/checky` and starts it on the server through the restricted user `checky-deploy`.
+  The deploy fails when `/` answers without a login, so a wrong `CHECKY_AUTH` in `app.env` turns the job red.
 - On the server, `/opt/checky` holds `compose.yaml` and `nginx.conf` from `deploy/`, the root-only `app.env`
   (keys, `CHECKY_JWT_SECRET`, `CHECKY_PASSWORD_HASHES` from `dashboard/scripts/hash-password.mjs`) and `data/`
   (boards, export, usage log). Copy boards with `sqlite3 <board> ".backup <file>"`, not while a run writes.
@@ -248,8 +253,9 @@ Later the same day the model thinkers of Artemis ran again on the same board wit
 `xhigh`: `judge.finding`, `topic.cluster`, `adr.retro` and `answer.agent` (15 runs, 0 failed, 1.54 USD). The
 config is `deploy/models.yaml`, read through `CHECKY_CONFIG` ([ADR 0226](docs/adr/0226-an-effort-per-thinker-in-the-model-config.md)).
 The new decision drafts changed what Jev knows about the goals, so 27 drift items were classified again. For
-Kafka and Hadoop only `answer.agent` ran again with Opus, so the saved questions carry the answers the
-deployed dashboard gives. The table counts the current runs, typed questions included.
+Kafka and Hadoop the current runs of `judge.finding`, `topic.cluster`, `briefing.today` and `answer.agent` (for Kafka
+also `adr.retro`) were written by `claude-opus-5-5`, as the `model` of each run in `manifest.json` shows. The table
+counts the current runs, typed questions included.
 Since then `adr.retro` asks Sonnet in `deploy/models.yaml`, because the watcher builds the whole record of
 decisions ([ADR 0232](docs/adr/0232-adr-retro-uses-sonnet.md)), and `answer.agent` asks Opus at effort `low`, because a person waits for its
 answer ([ADR 0260](docs/adr/0260-the-answer-agent-asks-opus-at-low-effort.md)); the answers in `results/`
@@ -272,8 +278,8 @@ model `jev-1.14.0`. What differs from the analysis it replaced:
 | Repository | Snapshot before the cutoff (`t0`) | Newest snapshot (`head`) | Snapshots | Runs | Findings at `head` | Tokens in | Tokens out | Cost |
 |---|---|---|---|---|---|---|---|---|
 | Artemis (`ls1intum/Artemis`) | `93eba08f0530`, 2025-02-28 | `dc9713efd8bf`, 2026-11-28 | 28 | 267 | 154 | 5,314,786 | 366,617 | 0.967 USD |
-| Kafka (`apache/kafka`) | `45f932819e9c`, 2025-02-28 | `1eee080cdfbe`, 2026-11-27 | 14 | 136 | 204 | 256,553 | 20,604 | 0.485 USD |
-| Hadoop (`apache/hadoop`) | `e5615d89da64`, 2025-02-28 | `429bf2ee95ad`, 2026-11-27 | 14 | 124 | 220 | 225,908 | 16,778 | 0.466 USD |
+| Kafka (`apache/kafka`) | `45f932819e9c`, 2025-02-28 | `1eee080cdfbe`, 2026-11-27 | 28 | 234 | 204 | 477,035 | 41,101 | 1.564 USD |
+| Hadoop (`apache/hadoop`) | `e5615d89da64`, 2025-02-28 | `429bf2ee95ad`, 2026-11-27 | 27 | 223 | 220 | 372,630 | 33,387 | 1.338 USD |
 
 Artemis has four more snapshots with the full analysis: the commits before and after pull request 13013
 (`3c318f8bfe64` and `f159eb7b90e7`), and the relative ones 30 days before the head and the day before it. The other
@@ -283,11 +289,11 @@ Artemis are the first sort of every change by the decision model, which costs 0.
 The token use of an analysis is in its `manifest.json`: `usage_analysis` is the sum over the runs the export shows.
 `usage`, with `by_thinker` and `by_model`, is everything ever spent on the board, also by runs that a later run
 replaced. The boards were run more than once, so the table states the runs that are current, and `usage`
-states 8.703 USD (Artemis, of which 6.64 USD built the record of decisions), 0.707 USD (Kafka) and 0.471 USD (Hadoop) in all. Every entry of `runs` has its own tokens, cost
+states 8.703 USD (Artemis, of which 6.64 USD built the record of decisions), 2.698 USD (Kafka) and 2.357 USD (Hadoop) in all. Every entry of `runs` has its own tokens, cost
 and model. The page "Runs and cost" of the dashboard shows the same numbers, and next to them the source at `head`
 in estimated tokens (bytes over four): Checky sends a few percent of what putting every source file into a
-model would (`head_source` in the manifest, docs/adr/0264). For Kafka and Hadoop more than nine tenths of the
-cost are the ten judgments and the topics that Sonnet writes. With Haiku for every thinker an analysis costs
+model would (`head_source` in the manifest, docs/adr/0264). For Kafka and Hadoop most of the cost are the
+judgments and the briefings of the day, written by `claude-opus-5-5`. With Haiku for every thinker an analysis costs
 about 0.02 USD (`CHECKY_CLAUDE_MODEL=claude-haiku-5-5`, or the lines in `config/models.yaml`).
 
 To look at the results: `cd dashboard && pnpm install && pnpm dev`, then open http://localhost:3000.

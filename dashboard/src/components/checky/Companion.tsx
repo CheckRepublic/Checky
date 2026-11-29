@@ -4,7 +4,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import type { CheckyReply } from "@/app/[repo]/ask/checkyActions";
-import { describeBox, matchBox } from "@/lib/checkyBoxes";
+import { describeBox } from "@/lib/checkyBoxes";
 import { PAGE_LINES, matchView, viewOf } from "@/lib/checkyGuide";
 import { WAIT_MS } from "@/lib/checkyExplainClient";
 import { ABOUT_ASK, ABOUT_QUESTIONS, MARK_BOARD, MARK_WRITTEN } from "@/lib/checkyLines";
@@ -94,11 +94,11 @@ function dropDeskParams(): void {
   window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
 }
 
-type SpotOwner = "about" | "mention";
+type SpotOwner = "about";
 
 /**
- * Who put the spotlight where it is: a drop on a box ("about") or a reply that names a box ("mention").
- * Each clears only its own, so closing the board leaves the box of a drop lit.
+ * Who put the spotlight where it is: a drop on a box ("about"), or nobody (the tour lights its own boxes).
+ * An owner clears only its own light, so closing the desk leaves a light of the tour.
  */
 function createSpot(api: CheckyApi) {
   let owner: SpotOwner | null = null;
@@ -119,6 +119,10 @@ function createSpot(api: CheckyApi) {
       owner = null;
       api.spotlight(null);
       return true;
+    },
+    /** The tour lights its own boxes: what is lit then is no owner's, so closing the desk leaves it. */
+    release() {
+      owner = null;
     },
   };
 }
@@ -182,7 +186,7 @@ function CheckyOnStage({ repos }: CompanionProps) {
   const [reveal, setReveal] = useState(0);
 
   const { repo, view } = useMemo(() => viewOf(pathname), [pathname]);
-  const chat = useCheckyChat(repo, persona);
+  const chat = useCheckyChat(repo, persona, stage.toursNow);
   const running = chat.thinking;
   /** His desk is open: the chat and the answer board over the dimmed page (docs/adr/0315). */
   const deskOpen = chat.board.open;
@@ -297,8 +301,19 @@ function CheckyOnStage({ repos }: CompanionProps) {
   const life = useCheckyLife(api, page);
   const drag = useCheckyDrag(api);
   const tour = useCheckyTour(api, page);
+  // The tour takes the page: its boxes are under the desk, and its light is no owner's. The desk closes
+  // as closeDesk does; the box of a drop is no owner's now either.
+  const tourTakesOver = useEffectEvent(() => {
+    spot.release();
+    if (!chat.board.open) return;
+    chat.closeBoard();
+    dropDeskParams();
+  });
   // While the tour shows its stops he does nothing of his own.
-  useEffect(() => stage.touring(tour.active), [stage, tour.active]);
+  useEffect(() => {
+    stage.touring(tour.active);
+    if (tour.active) tourTakesOver();
+  }, [stage, tour.active]);
   // He noticed a box by himself and waits there with a "!" for a click (docs/adr/0302).
   const hint = useCheckyNotice(api, page, tour.active);
 
@@ -366,7 +381,6 @@ function CheckyOnStage({ repos }: CompanionProps) {
     closeBoard();
     setAbout(null);
     spot.clear("about");
-    spot.clear("mention");
     dropDeskParams();
   };
 
@@ -429,9 +443,8 @@ function CheckyOnStage({ repos }: CompanionProps) {
       api.closeBubble();
       handoff.current = false;
     }
-    spot.clear("mention");
     api.spotlight(null);
-  }, [deskOpen, api, spot]);
+  }, [deskOpen, api]);
 
   // An address with ?answer=<id> opens the desk with that answer, from the server and without a model;
   // ?desk=history opens it with the history (where /<repo>/ask leads). After the effect of the new page.
@@ -452,30 +465,20 @@ function CheckyOnStage({ repos }: CompanionProps) {
     stage.placeBubble();
   }, [stage, sceneText]);
 
-  /** A reply that names a box of this page: he walks there and puts it in the spotlight. */
-  const pointAt = (reply: Extract<CheckyReply, { ok: true }>) => {
-    // Not the title: it repeats the question, and a question about a box names that box.
-    const box = matchBox(reply.mentions.join("\n")) ?? matchBox(reply.reply);
-    if (!box) return;
-    const visit = route.visit;
-    box.scrollIntoView({ block: "center", behavior: api.still() ? "auto" : "smooth" });
-    spot.claim("mention");
-    void api.walkTo(box, { corner: true }).then(() => {
-      if (api.page().visit === visit) spot.show("mention", box);
-    });
-  };
-
-  /** What follows an answer in the chat, typed or saved. */
-  const afterReply = (reply: CheckyReply | null, question: string, typed: boolean) => {
+  /** What follows an answer in the chat, typed or saved. `asked` is the repository of the question. */
+  const afterReply = (reply: CheckyReply | null, question: string, typed: boolean, asked: string) => {
     if (!reply) {
       // Not sent: a question runs already. The field keeps what was typed.
       if (typed) setText(question);
       return;
     }
+    // Another repository is on screen now: the reply waits in the chat of its own, and this page has none of its boxes.
+    if (api.page().repo !== asked) return;
     if (!reply.ok && typed) setText(question);
     if (!reply.ok) api.setMood("oops", { once: true });
     // A full answer opens his desk (useCheckyChat puts it on the board), and the chat moves there. At the
-    // desk the chat shows every reply, and its log announces it.
+    // desk the chat shows every reply, and its log announces it. During a stop of the tour the desk stays
+    // closed: the answer waits in the chat with "Show the board", and he stays at the stop.
     // The reply comes after an await: the stage knows whether the desk is open now.
     const atDesk = api.atDesk();
     if (atDesk || (reply.ok && !reply.quick)) {
@@ -484,22 +487,23 @@ function CheckyOnStage({ repos }: CompanionProps) {
     }
     // A reply that came while the bubble was closed (another page, a click outside) opens it again. In an
     // open bubble the log of the chat announces it; a new bubble does not announce what it opens with.
+    // A quick answer stays in the bubble. It opens no desk, so nothing would end the light of a box it names:
+    // he lights none and stays where he is (docs/adr/0310).
     const closed = !api.bubbleOpen();
     if (closed) {
       api.openBubble();
       setLive(reply.ok ? reply.reply : reply.error);
     }
-    // A quick answer that names a box of this page: he shows it. The line that no answer came names none.
-    if (reply.ok && !reply.sorry) pointAt(reply);
   };
 
   const sendQuestion = (question: string) => {
     if (repo === null) return;
+    const asked = repo;
     // A scene with a field (the end of the tour) gives way to the chat.
     setFull((current) => (current?.scene ? { ...current, scene: undefined, mark: undefined } : current));
     setText("");
     setSeconds(0);
-    void chat.send(question, about).then((reply) => afterReply(reply, question, true));
+    void chat.send(question, about).then((reply) => afterReply(reply, question, true, asked));
   };
 
   const submit = () => {
@@ -590,8 +594,10 @@ function CheckyOnStage({ repos }: CompanionProps) {
       const fallback = noticed ?? described.line;
       const line = model ? (noticed ? `${noticed} ${model}` : model) : fallback;
       chat.say(line, { about: described.title, mark: model ? MARK_WRITTEN : undefined });
-      chat.say(ABOUT_ASK);
-      setLive(`${line} ${ABOUT_ASK}`);
+      // A read login is refused every question: he does not invite one.
+      const asks = info?.canAsk === true;
+      if (asks) chat.say(ABOUT_ASK);
+      setLive(asks ? `${line} ${ABOUT_ASK}` : line);
       api.openBubble(undefined, { focus: true });
       // After the bubble opened: its closing of the last one clears the box.
       setAbout({ title: described.title, context: described.context, page: pathname, element: box });
@@ -645,7 +651,8 @@ function CheckyOnStage({ repos }: CompanionProps) {
         }),
       );
     }
-    for (const saved of info.saved.slice(0, 3)) {
+    // While a question runs (here or for another repository) a saved one would not be sent.
+    for (const saved of chat.busy ? [] : info.saved.slice(0, 3)) {
       // A saved question answers in the chat and on the board, from its stored answer: the bubble stays.
       chips.push({
         id: `saved-${saved.answerId}`,
@@ -653,7 +660,7 @@ function CheckyOnStage({ repos }: CompanionProps) {
         title: saved.text,
         run: () => {
           setSeconds(0);
-          void chat.openSaved(saved).then((reply) => afterReply(reply, saved.text, false));
+          void chat.openSaved(saved).then((reply) => afterReply(reply, saved.text, false, repo));
         },
       });
     }
@@ -676,20 +683,22 @@ function CheckyOnStage({ repos }: CompanionProps) {
   // The questions about the box he explained, under his last message while the chat is about it.
   const lastMessage = chat.messages.at(-1);
   const suggestions: BubbleChip[] =
-    about && lastMessage?.from === "checky" && !running
+    about && info?.canAsk === true && lastMessage?.from === "checky" && !chat.busy
       ? ABOUT_QUESTIONS.map((question) => ({ id: `about-${question}`, label: question, run: () => sendQuestion(question) }))
       : [];
 
   const withField = full !== null && full.scene?.field !== false && repo !== null && info?.canAsk === true;
+  // A question of another repository runs: one at a time, so the field waits and says for what.
+  const elsewhere = chat.elsewhere !== null ? (repos.find((entry) => entry.name === chat.elsewhere)?.displayName ?? chat.elsewhere) : null;
   const field = (placeholder: string) =>
     repo !== null && info?.canAsk === true
       ? {
           value: text,
-          placeholder: about ? `Ask about ${about.title}` : placeholder,
+          placeholder: elsewhere ? `Still answering about ${elsewhere}` : about ? `Ask about ${about.title}` : placeholder,
           label: `Ask Checky about ${about?.title ?? name}`,
           onChange: setText,
           onSubmit: submit,
-          disabled: running,
+          disabled: chat.busy,
           about: about
             ? {
                 title: about.title,
@@ -753,8 +762,8 @@ function CheckyOnStage({ repos }: CompanionProps) {
                 <img className="checky-img" alt="" draggable={false} />
               </span>
             </span>
-            {running && !open && !deskOpen ? <span className="checky-badge">{seconds} s</span> : null}
-            {hint && !open && !running && !deskOpen ? (
+            {chat.busy && !open && !deskOpen ? <span className="checky-badge">{seconds} s</span> : null}
+            {hint && !open && !chat.busy && !deskOpen ? (
               <span className="checky-hint" aria-hidden="true">
                 !
               </span>

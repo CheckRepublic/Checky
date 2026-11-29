@@ -7,7 +7,7 @@ pnpm install
 pnpm dev:sample        # sample data from ./sample-results, http://localhost:3000
 pnpm dev               # real export from ../results
 pnpm build && pnpm start
-pnpm lint && pnpm typecheck
+pnpm lint && pnpm typecheck && pnpm test
 ```
 
 - `CHECKY_RESULTS_DIR` sets the folder with `index.json` (default `../results`).
@@ -29,7 +29,7 @@ pnpm lint && pnpm typecheck
 | Address | Shows |
 |---|---|
 | `/<repo>` | The briefing of the day for the role (`briefing.today` on `news.facts`): what Checky says, the key figures, the verdict ledger ("Is the project better than before?" from the `verdict.balance` note of t0..head: the answer, the counts and one row per measure that opens the findings behind its count; the same for both roles, and absent when the export has no such note), up to three tiles of news, then a strip in three parts: the news beside the tiles (measured as unusual, no tile), what stayed within the usual range, and the structure lines of the last 14 days. The strip splits the candidates by the flag `unusual` of the facts (`besideTiles` in `lib/today.ts`); `usual` and `left_out` of the briefing are not read. The page names a comparison by its switch name ("Since Thursday", "30 days", "Feb 2025") and a time by its day ("Thursday 26 Nov 2026", from `window.from_day` and `to_day`); no text it builds uses the label of a snapshot (text from notes is shown as written). The CTO also gets the open decision draft, the map of changes (the tile of the smaller modules holds at most 15 percent and comes last, bottom right) and the trend (each restructuring a band with a short label and its full title on hover and focus). The Engineer also gets the module map with the module picker, the file chart and, with a module chosen, who depends on it. Search params: `since` (label of the comparison snapshot: `prev`, `d30`, `t0`; default the first one that has a briefing for the role), `trend` (`dependencies`, `file-cycles`, `modules`, `files`), and for the Engineer `module` (cuts the tiles and the strip to the entries that name the module, with every change of the module graph read from the drift items of the pair; text and numbers stay those of the repository) and `view` (`matrix` shows who uses whom in the place of the map). Without a briefing of the day for the chosen comparison: the verdict ledger, then the earlier briefing of the role (what to fix first, then trend, modules or the map), with the comparison switch above it when another comparison has a briefing of the day. Without any briefing: the overview. Test: `node --conditions=react-server --test scripts/today.test.mjs`, `pnpm test:verdict`. |
-| `/<repo>/map` | The module graph of one snapshot. Search params: `snapshot`, `highlight` (names, comma separated), `select`, `edge` (`a->b`), `cycles=1`, `min`, `group`, `q`. |
+| `/<repo>/map` | The module graph of one snapshot as a ring: the modules on a circle from the most used clockwise, every reference a chord that is wide at the module that uses and a point at the module that is used. Groups that share no edge (client and server) get a ring each. A click selects a module, and the panel lists what it uses and what uses it. Search params: `snapshot`, `highlight` (names, comma separated), `select`, `edge` (`a->b`), `cycles=1`, `min`, `group`, `q`. |
 | `/<repo>/map/<module>` | One module: neighbours, file dependencies in path order, metrics, findings. |
 | `/<repo>/findings` | The ranked findings of a snapshot: every finding as a dot on the score axis, then the chosen slice as cards, 50 per page, and what changed against the earlier snapshot of the comparison. A dot opens its finding, and a drag across the chart picks a score range. Search params: `snapshot`, `band` (`medium`, `high` or `very-high`: that band and above), `score` (`0.20..0.45`, both ends included; it replaces `band`), `detector`, `category`, `module`, `new` (`1`: only findings new since the earlier snapshot), `page`. |
 | `/<repo>/findings/<id>` | One finding from the statement down to the lines of code. `<id>` is the id of the ranked note or of the candidate. |
@@ -97,4 +97,4 @@ CHECKY_RESULTS_DIR=/path/to/results CHECKY_BOARDS=/path/to/boards CHECKY_REPOS=/
 
 ## Ask regression tests
 
-After `pnpm build`, run `pnpm exec node --experimental-strip-types --test scripts/test-ask.mjs`. The tests start a local server on a temporary copy of the sample export.
+After `pnpm build`, run `pnpm test:ask-regression` (`scripts/test-ask.mjs`; `pnpm test:ask` is the unit suite `scripts/ask.test.mjs`). The tests start a local server on a temporary copy of the sample export.

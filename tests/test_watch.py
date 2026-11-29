@@ -86,6 +86,24 @@ def test_a_new_line_in_a_cache_file_is_new_input(own_shop):
     assert "feed.github" in ran and "judge.finding" not in ran  # the head is the same: no model is asked
 
 
+def test_an_unfinished_run_is_not_tried_again_in_every_round(own_shop):
+    from checky.llm.gateway import ModelGateway
+
+    assert round_of(own_shop) is True  # filled with the fake models
+    retry: dict[str, float] = {}
+
+    def off_round():
+        return watch.cycle(own_shop["cfg"], own_shop["board"], ModelGateway(), results=own_shop["results"],
+                           say=lambda _line: None, retry_after=retry)
+
+    off_round()  # the model thinkers run once with the models off and do not finish
+    manifest = own_shop["results"] / "shop" / "manifest.json"
+    before = manifest.read_text(encoding="utf-8")
+    assert retry  # the unfinished runs are remembered
+    assert off_round() is False  # the next round tries none of them and writes nothing
+    assert manifest.read_text(encoding="utf-8") == before
+
+
 def test_a_missing_export_is_written_again(own_shop):
     round_of(own_shop)
     (own_shop["results"] / "shop" / "manifest.json").unlink()
@@ -126,7 +144,7 @@ def test_the_hourly_fetch_leaves_the_reviews_to_their_own_interval(own_shop, mon
     monkeypatch.setattr(watch, "run_fetch", lambda cfg, what, since, transport, say: asked.append(what))
     watch.fetch_github(own_shop["cfg"], print, Offline())
     watch.fetch_reviews(own_shop["cfg"], print, Offline())
-    assert asked == [["pulls", "issues", "runs", "releases", "deployments"], ["reviews"]]
+    assert asked == [["pulls", "issues", "runs", "releases", "deployments"], ["reviews", "discussions"]]
 
 
 def test_the_command_runs_rounds_until_it_is_stopped(own_shop, tmp_path, monkeypatch):
@@ -195,3 +213,38 @@ def test_while_verdicts_wait_a_round_follows_them_only_after_a_new_commit(own_sh
     commit(own_shop["repo"])
     assert round_of(own_shop) is True
     assert state()[0] == 0
+
+
+def test_a_run_that_waits_for_its_retry_does_not_follow_the_verdicts(own_shop, tmp_path, monkeypatch):
+    from contextlib import closing
+
+    from checky.board.store import Board
+    from checky.commands.review import apply, record
+    from checky.llm.gateway import ModelGateway
+    from checky.reviews import waiting
+
+    monkeypatch.delenv("CHECKY_REVIEW_APPLY", raising=False)
+    monkeypatch.setenv("CHECKY_LLM_MODE", "fake")
+    cfg = own_shop["cfg"]
+    cfg.reviews = str(tmp_path / "reviews.jsonl")
+    assert round_of(own_shop) is True
+
+    def pending():
+        with closing(Board(own_shop["board"], read_only=True)) as board:
+            return waiting(board)["pending"]
+
+    with closing(Board(own_shop["board"], read_only=True)) as board:
+        draft = next(n.payload["adr_id"] for n in board.notes("adr") if n.payload["origin"] == "derived")
+        assert record(cfg, board, draft, "confirmed", "Ada") is None
+    with closing(Board(own_shop["board"])) as board:
+        assert apply(cfg, board, draft, "confirmed", llm="fake", export=False)["error"] is None
+    assert pending() == 1
+
+    # mode "now": no thinker is held for the verdicts. With the models off the thinkers behind them stop.
+    monkeypatch.setenv("CHECKY_REVIEW_APPLY", "now")
+    retry: dict[str, float] = {}
+    for _ in range(2):
+        watch.cycle(cfg, own_shop["board"], ModelGateway(), results=own_shop["results"], say=lambda _line: None,
+                    retry_after=retry)
+        # the second round tries none of them again: that does not follow the verdict either
+        assert pending() == 1

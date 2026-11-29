@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 import json
+import threading
 
 import yaml
 from typer.testing import CliRunner
 
 from checky import export
+from checky.board.lock import board_in_use
+from checky.board.store import Board
 from checky.cli import app
 from checky.commands import watch
+from checky.commands.rebuild import set_aside
 from checky.config import RepoConfig
 from checky.llm.gateway import FakeGateway
 from checky.llm.usage import UsageLog, budget_state, now_iso
@@ -60,6 +64,24 @@ def test_a_round_is_remembered_and_its_runs_name_it(shop_config, tmp_path):
     # a round that runs nothing is not remembered
     run_pipeline(shop_config, tmp_path / "shop.sqlite")
     assert len(board.get_meta("rounds")) == 1
+    board.close()
+
+
+def test_a_question_round_that_overlaps_another_round_keeps_only_its_own_runs(shop_config, tmp_path):
+    """A question takes no lock, so its round can enclose a round of the watcher. It names its runs; the time
+    window alone gave it every run of the watcher that started meanwhile."""
+    board, runner = run_pipeline(shop_config, tmp_path / "shop.sqlite", source="watch")
+    (watched,) = board.get_meta("rounds")
+    runs = board.runs()
+    own = runs[0]["id"]
+    asked = {"id": "2000-01-01T00:00:00Z", "source": "ask", "started_at": "2000-01-01T00:00:00Z",
+             "finished_at": "2999-01-01T00:00:00Z", "runs": [own]}
+    board.set_meta("rounds", [watched, asked])
+    manifest = export.build_manifest(shop_config, board, runner.frames, {})
+    placed = {run["id"]: shown["round"] for run, shown in zip(runs, manifest["runs"], strict=True)}
+    assert placed[own] == asked["id"]
+    assert {placed[run["id"]] for run in runs[1:]} == {watched["id"]}
+    assert all("runs" not in r for r in manifest["rounds"])  # the list stays on the board
     board.close()
 
 
@@ -159,6 +181,25 @@ def test_a_rebuild_sets_the_board_aside_and_a_restore_switches_back(shop, tmp_pa
 
     assert CliRunner().invoke(app, ["restore", str(repo_file), "20200101T000000Z"]).exit_code == 1
     assert CliRunner().invoke(app, ["restore", str(repo_file), "../../boards"]).exit_code == 1
+
+
+def test_a_set_aside_waits_for_a_question_that_has_the_board_open(tmp_path, monkeypatch):
+    """A question holds the open lock shared until its board is closed: moving the files under it would let
+    its close delete the -wal and -shm of the board that takes their place."""
+    monkeypatch.setenv("CHECKY_DATA", str(tmp_path / "data"))
+    board_file = tmp_path / "data" / "boards" / "shop.sqlite"
+    board_file.parent.mkdir(parents=True)
+    Board(board_file).close()
+    moved: list[str | None] = []
+    with board_in_use(board_file) as usable:
+        assert usable
+        mover = threading.Thread(target=lambda: moved.append(set_aside("shop", board_file)))
+        mover.start()
+        mover.join(0.5)
+        assert mover.is_alive() and board_file.is_file()  # it waits while the question has the board open
+    mover.join(10)
+    assert not mover.is_alive() and moved[0] and not board_file.exists()
+    assert (tmp_path / "data" / "backup" / "shop" / moved[0] / "board.sqlite").is_file()
 
 
 def test_a_round_without_change_writes_the_export_again_after_new_export_code(shop, tmp_path, monkeypatch):

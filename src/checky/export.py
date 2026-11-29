@@ -68,6 +68,11 @@ ATTACHMENT_LAST_KEY_SNAPSHOT_ONLY = {"code.dependency_graph"}
 # Payload fields that are left out of every note of a kind. The note names them in ``payload_fields_omitted``.
 # git.commit: the list of changed files (up to 300 entries per commit). ``n_files`` stays.
 PAYLOAD_FIELDS_LEFT_OUT = {"git.commit": ("files",)}
+# Never exported, not even as an envelope, whatever relation leads to them: comment text and who wrote what stay on
+# the board (docs/adr/0313). A note that points to one counts it in ``omitted_sources`` or ``omitted_evidence``.
+NEVER_EXPORTED = frozenset({"github.comment", "github.discussion", "comment.tone"})
+# team.harmony is a team figure; its sources are review records with logins, so none of its links is followed
+NO_SOURCES_EXPORTED = frozenset({"team.harmony"})
 
 
 def results_dir() -> Path:
@@ -172,7 +177,10 @@ class Rules:
         return note.kind not in LIGHT_FRAME_KINDS
 
     def follows(self, note: Note, type_: str, target: Note) -> bool:
-        """False for the code span of a drift item or of a finding without detail."""
+        """False for the code span of a drift item or of a finding without detail, for a kind that is never
+        exported, and for the sources of a team figure."""
+        if target.kind in NEVER_EXPORTED or (type_ == "derived_from" and note.kind in NO_SOURCES_EXPORTED):
+            return False
         return not (type_ == "evidence" and target.kind == "code.span"
                     and (note.kind == "drift.item" or self.without_detail(note)))
 
@@ -201,13 +209,14 @@ def select_notes(board: Board, rules: Rules) -> Selection:
     out = Selection()
     selected = out.notes
     for kind, spec in specs.items():
-        if spec.export:
+        if spec.export and kind not in NEVER_EXPORTED:
             for note in board.notes(kind):
                 if rules.starts(note):
                     selected[note.id] = note
     left_out: dict[str, list[tuple[str, str, str]]] = {}  # note id -> (relation type, kind, id) not followed
     queue = sorted(selected)
     seen_rel: set[tuple[str, str, str, str]] = set()
+    fetched: dict[str, Note | None] = {}
     while queue:
         note_id = queue.pop()
         note = selected[note_id]
@@ -217,7 +226,9 @@ def select_notes(board: Board, rules: Rules) -> Selection:
         skip_mass = len(derived) > DERIVED_EXPORT_LIMIT
         for rel in outgoing:
             if rel.dst not in selected:
-                target = board.get(rel.dst)
+                if rel.dst not in fetched:
+                    fetched[rel.dst] = board.get(rel.dst)
+                target = fetched[rel.dst]
                 if target is None:
                     continue
                 mass = rel.type == "derived_from" and skip_mass and not specs[target.kind].export
@@ -374,11 +385,16 @@ def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: d
     runs = board.runs()
     current = board.current_run_ids()
     rounds = board.get_meta("rounds") or []
+    # A round of a question names its runs: it takes no lock and overlaps the other rounds (docs/adr/0290). Those
+    # hold the board lock, so they never overlap each other, and the window of time places their runs.
+    named = {run_id: r["id"] for r in rounds for run_id in r.get("runs") or ()}
 
     def round_of(run: dict[str, Any]) -> str | None:
         """The round a run started in. Runs from before rounds were recorded have none."""
-        return next((r["id"] for r in reversed(rounds) if r["started_at"] <= run["started_at"] <= r["finished_at"]),
-                    None)
+        if run["id"] in named:
+            return named[run["id"]]
+        return next((r["id"] for r in reversed(rounds)
+                     if "runs" not in r and r["started_at"] <= run["started_at"] <= r["finished_at"]), None)
 
     by_thinker: dict[str, dict[str, Any]] = {}
     by_model: dict[str, dict[str, Any]] = {}
@@ -458,7 +474,7 @@ def build_manifest(repo: RepoConfig, board: Board, frames: list[Frame], notes: d
             for r in runs
         ],
         # the rounds that ran something: who started each one and when. Its runs name it in "round".
-        "rounds": rounds,
+        "rounds": [{key: value for key, value in r.items() if key != "runs"} for r in rounds],
         **catalogue(check_catalog(discover(), strict=False)),
         # the limits of the paid models and what is spent, as of this export. One log for every board of the machine.
         "budget": budget_state(),
