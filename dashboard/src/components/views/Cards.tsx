@@ -46,13 +46,14 @@ export async function Cards({ repo, query, label, value, text, rows: list, title
       ) : (
         <ul className={cn("m-0 grid list-none gap-3 p-0", text || rows.some((row) => read(row, label).length > LONG_LABEL) ? "grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))]" : "grid-cols-[repeat(auto-fill,minmax(min(100%,160px),1fr))]")}>
           {rows.map((row) => {
-            const name = read(row, label);
+            // a name is words: a field that holds a number is no name, so the tile leads with its value
+            const name = typeof firstValue(rowValue(row, label)) === "number" ? "" : read(row, label);
             const large = read(row, value);
             const sentence = read(row, text);
             return (
               <li key={row.key} className="flex min-w-0 flex-col gap-1.5 rounded-lg border border-border bg-card px-4 py-3.5">
                 {/* a name is a few words. A whole sentence as the name reads below the value, as the sentence of the tile */}
-                {name.length <= LONG_LABEL ? <span className="text-xs font-medium text-muted-foreground [overflow-wrap:anywhere]">{name || "none"}</span> : null}
+                {name && name.length <= LONG_LABEL ? <span className="text-xs font-medium text-muted-foreground [overflow-wrap:anywhere]">{name}</span> : null}
                 {large ? <span className="text-xl leading-tight font-semibold text-foreground tabular-nums [overflow-wrap:anywhere]">{large}</span> : null}
                 {name.length > LONG_LABEL ? <span className="text-[13px] leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{name}</span> : null}
                 {sentence ? <span className="text-[13px] leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{sentence}</span> : null}
