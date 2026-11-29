@@ -96,6 +96,7 @@ class TriageChange(Thinker):
                 kept += 1
             else:
                 missing.append((change, key))
+        ctx.models.jev_ahead([(change_state(change), QUESTIONS) for change, _ in missing])
         for done, (change, key) in enumerate(missing):
             ctx.progress(done, len(missing))
             what = f"Change {change.payload['change_id']}"

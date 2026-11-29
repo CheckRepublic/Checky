@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /*
-  The page's type and spacing in one place, so every panel reads alike (docs/adr/0327): 12px for footnotes
+  The page's type and spacing in one place, so every panel reads alike (docs/adr/0328): 12px for footnotes
   and captions, 13px for labels and secondary text, 14px for body text, 16px for panel titles, 18px for
   section heads and the sentence that leads a panel, 28px for a figure. 11px is left to chart axes.
 */

@@ -1,4 +1,4 @@
-# 0327. The before/after page leads with what moved and draws only what compares fairly
+# 0328. The before/after page leads with what moved and draws only what compares fairly
 
 ## Status
 

@@ -131,6 +131,7 @@ repo metrics and then one note of each row in turn up to 50, so every measured r
 | `ctx.settings["ranking"]` | `config/ranking.yaml` merged with the repo override |
 | `ctx.board` | read-only lookups: `get`, `get_many`, `notes`, `search`, `outgoing`, `incoming`. `outgoing` and `incoming` give the relations of current runs. `current_only=False` adds those of replaced runs, `models=ctx.models.identity` keeps only what runs with these models stated |
 | `ctx.models.claude(...)` / `ctx.models.jev(...)` | the only way to call a model, see below |
+| `ctx.models.jev_ahead([(state, questions), ...])` | send the requests of the run to the decision model at the same time, before the loop that asks them one by one with `jev`. The loop stays as it is: each `jev` call gets its answer, or raises what its request raised |
 | `ctx.log(text)` | a progress line |
 | `ctx.progress(done, total)` | how far a long run is, for the page that follows a run under way |
 

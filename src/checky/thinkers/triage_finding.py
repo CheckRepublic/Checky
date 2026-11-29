@@ -112,6 +112,7 @@ class TriageFinding(Thinker):
                 kept += 1
             else:
                 missing.append((ranked, candidate, key))
+        ctx.models.jev_ahead([(finding_state(candidate), QUESTIONS) for _, candidate, _ in missing])
         for ranked, candidate, key in missing:
             try:
                 result = ctx.models.jev(state=finding_state(candidate), questions=QUESTIONS,
