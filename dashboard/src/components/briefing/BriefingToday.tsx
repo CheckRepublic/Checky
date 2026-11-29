@@ -63,7 +63,7 @@ export async function BriefingToday({ repo, role, today, module }: BriefingToday
   const since = facts.compare === today.byDefault ? undefined : facts.compare;
   const address = (params: { since?: string; module?: string }) => withParams(`/${repo}`, { since, module: chosen || undefined, ...params });
   const from = sinceWord(facts);
-  const row = (topic: (typeof rows)[number]) => <TopicRow key={topic.key} repo={repo} topic={topic} facts={facts} since={since} />;
+  const row = (topic: (typeof rows)[number]) => <TopicRow key={topic.key} repo={repo} topic={topic} facts={facts} since={since} briefingId={briefing.note.id} />;
 
   return (
     <div data-shell-wide className="flex min-w-0 flex-col">
@@ -80,7 +80,7 @@ export async function BriefingToday({ repo, role, today, module }: BriefingToday
       </Hero>
 
       <div className={cn(shellWideAlign, "flex min-w-0 flex-col gap-4 lg:gap-5")}>
-        <Figures figures={facts.figures} />
+        <Figures figures={facts.figures} factsId={facts.note.id} />
 
         {cto ? null : (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -88,7 +88,7 @@ export async function BriefingToday({ repo, role, today, module }: BriefingToday
           </div>
         )}
 
-        {look ? <LookFirstPanel repo={repo} look={look} since={since} /> : null}
+        {look ? <LookFirstPanel repo={repo} look={look} since={since} factsId={facts.note.id} /> : null}
 
         {/* Over the long period the first question is whether the repository got better: the counted answer. */}
         {facts.compare === "t0" && !chosen ? <VerdictLedger repo={repo} /> : null}
@@ -110,7 +110,7 @@ export async function BriefingToday({ repo, role, today, module }: BriefingToday
             {topics.happened.length > 0 || decided ? (
               <TopicGroup title={`What happened since ${from}`} count={topics.happened.length + (decided ? 1 : 0)}>
                 {topics.happened.map(row)}
-                {decided ? <DecidedRow repo={repo} decided={decided} since={from} /> : null}
+                {decided ? <DecidedRow repo={repo} decided={decided} since={from} factsId={facts.note.id} /> : null}
               </TopicGroup>
             ) : null}
           </>

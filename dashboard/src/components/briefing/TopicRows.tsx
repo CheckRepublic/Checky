@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { AppLink } from "@/components/AppLink";
 import { Button } from "@/components/ui/button";
 import type { LookFirst, Topic } from "@/lib/briefingRows";
+import { sourcesAttr } from "@/lib/checkySources";
 import { str } from "@/lib/payload";
 import { withParams } from "@/lib/snapshots";
 import { shortDay, type Facts } from "@/lib/today";
@@ -43,11 +44,21 @@ interface TopicRowProps {
   facts: Facts;
   /** The search param "since" of the page, or undefined for the comparison shown by default. */
   since: string | undefined;
+  /** The note of the briefing the model wrote, when the topic has a tile of it. */
+  briefingId?: string;
 }
 
-export function TopicRow({ repo, topic, facts, since }: TopicRowProps) {
+export function TopicRow({ repo, topic, facts, since, briefingId }: TopicRowProps) {
+  // What stands behind the row, for Checky (docs/adr/0324): the measured fact, and the tile the model wrote.
+  const sources = sourcesAttr(`${facts.note.id}#${topic.key}`, topic.tile && briefingId ? `${briefingId}#${topic.tile.type}` : null);
   return (
-    <article id={tileAnchor(topic.key)} data-checky-target={topic.candidate.type} data-briefing-sig={signature([topic.statement, topic.candidate.value, topic.candidate.of])} className={cn(ROW, "scroll-mt-4")}>
+    <article
+      id={tileAnchor(topic.key)}
+      data-checky-target={topic.candidate.type}
+      data-checky-sources={sources}
+      data-briefing-sig={signature([topic.statement, topic.candidate.value, topic.candidate.of])}
+      className={cn(ROW, "scroll-mt-4")}
+    >
       <div className="flex min-w-0 flex-col items-start gap-1.5">
         <h3 className={cn(STATEMENT, topic.good && "text-success")}>{topic.statement}</h3>
         {topic.why ? <p className={WHY}>{topic.why}</p> : null}
@@ -89,13 +100,15 @@ export function TopicGroup({ title, tone, empty, count, children }: TopicGroupPr
 }
 
 /** The one change to look at first, in the yellow of an alert. Shown only when a change collects the signs for it. */
-export function LookFirstPanel({ repo, look, since }: { repo: string; look: LookFirst; since: string | undefined }) {
+export function LookFirstPanel({ repo, look, since, factsId }: { repo: string; look: LookFirst; since: string | undefined; factsId?: string }) {
   return (
     <section
       aria-labelledby="look-first"
       data-checky-target="look-first"
       data-checky-box=""
       data-checky-title="Look first"
+      // Every measured fact that names this pull request (docs/adr/0324).
+      data-checky-sources={factsId ? sourcesAttr(`${factsId}#${look.ref}`) : undefined}
       className={cn(ROW, "briefing-in items-center rounded-lg border border-cta/45 bg-highlight-bg")}
     >
       <div className="flex min-w-0 flex-col items-start gap-1.5">
@@ -138,11 +151,11 @@ export function decidedSince(notes: readonly Note[], from: string): Decided | nu
 }
 
 /** The decisions of the period as one row under "What happened". The agenda for the team is on the Decisions page. */
-export function DecidedRow({ repo, decided, since }: { repo: string; decided: Decided; since: string }) {
+export function DecidedRow({ repo, decided, since, factsId }: { repo: string; decided: Decided; since: string; factsId?: string }) {
   const max = Math.max(...decided.kinds.map((kind) => kind[1]), 1);
   const record = decided.onRecord === 0 ? "None is on record." : `${formatCount(decided.onRecord)} ${decided.onRecord === 1 ? "is" : "are"} on record.`;
   return (
-    <article data-checky-target="decision" className={ROW}>
+    <article data-checky-target="decision" data-checky-sources={factsId ? sourcesAttr(`${factsId}#decision`) : undefined} className={ROW}>
       <div className="flex min-w-0 flex-col items-start gap-1.5">
         <h3 className={STATEMENT}>
           {formatCount(decided.count)} decision{decided.count === 1 ? " was" : "s were"} made in code since {since}.

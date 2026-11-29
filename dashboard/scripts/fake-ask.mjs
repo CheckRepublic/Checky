@@ -16,7 +16,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-// "explain <repo> --title=... --text=... --page=... --persona=... --json": the line about a box (lib/explain.ts).
+// "explain <repo> --title=... --text=... --page=... --persona=... [--mode=... --context=...] --json": the line
+// about a box (lib/explain.ts).
 // It answers after 300 ms, like a fast model. A title that contains "fail" exits with code 1 and no line.
 if (process.argv[2] === "explain") {
   const option = (name) => {
@@ -30,7 +31,12 @@ if (process.argv[2] === "explain") {
     console.log(JSON.stringify({ line: null, model: "fake-explain", seconds: 0.3, cost_usd: 0, error: "planned failure of the test command" }));
     process.exit(1);
   }
-  const line = `Here you see what ${title.toLowerCase()} means for ${role}. Look at the first lines before you go on.`;
+  // "--mode=drop" and "--mode=notice" with "--context=<sources>": the deeper answer (docs/adr/0324).
+  const sources = option("context").split("\n").filter((entry) => entry.startsWith("["));
+  const deep = option("mode") === "drop" || option("mode") === "notice";
+  const line = deep
+    ? `This is about ${title.toLowerCase()}, and it matters for ${role}. I read ${sources.length} ${sources.length === 1 ? "source" : "sources"} behind it. Open the first one to see more.`
+    : `Here you see what ${title.toLowerCase()} means for ${role}. Look at the first lines before you go on.`;
   console.log(JSON.stringify({ line, model: "fake-explain", seconds: 0.3, cost_usd: 0 }));
   process.exit(0);
 }
