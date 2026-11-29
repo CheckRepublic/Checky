@@ -89,6 +89,8 @@ class RepoConfig(BaseModel):
     github_cache: str | None = None  # folder with pulls.jsonl, issues.jsonl, runs.jsonl, releases.jsonl
     sarif: list[str] = Field(default_factory=list)  # SARIF files of third-party scanners
     limits: dict[str, Any] = Field(default_factory=dict)
+    # a demo: default_ref names a local branch that `checky demo-step` moves along this ref, one commit a time
+    demo_upstream: str | None = None
 
     def repo_path(self) -> Path:
         return Path(_expand(self.path)).expanduser()
@@ -144,9 +146,9 @@ DEFAULT_LIMITS: dict[str, Any] = {
     "briefing_top_n": 10,
     "max_candidates_per_detector": 40,
     "cochange_max_files": 50,
-    # tokens one run of adr.retro may use: the size of a live round. The first run over a history needs
-    # more: set CHECKY_ADR_BUDGET_TOKENS for it (docs/adr/0266)
-    "adr_budget_tokens": 400_000,
+    # tokens one run of adr.retro may use. Enough for the first run over the history of Artemis since 2023
+    # (about 4 million tokens, 6 USD), so a rebuild ends in one round. The USD budget still stops it (docs/adr/0266)
+    "adr_budget_tokens": 5_000_000,
     "adr_ask": True,  # False: adr.retro keeps what is answered and asks no new occasion (`checky review`)
 }
 

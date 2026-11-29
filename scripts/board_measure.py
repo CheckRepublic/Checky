@@ -1,4 +1,4 @@
-"""The measures of one board for the comparison of docs/adr/0312, as JSON.
+"""The measures of one board for the comparison of docs/adr/0317, as JSON.
 
 Run from the repository root with the venv:
 

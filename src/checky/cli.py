@@ -15,7 +15,7 @@ from pathlib import Path
 
 import typer
 
-from checky import kinds
+from checky import kinds, logs
 from checky.board.doctor import check_board
 from checky.board.lock import board_lock
 from checky.board.store import Board
@@ -36,6 +36,7 @@ def _stop(signum: int, _frame: object) -> None:
 @app.callback()
 def _main() -> None:
     load_env()
+    logs.setup()
     # The dashboard stops a question that takes too long with SIGTERM, and `docker stop` stops the watcher with it.
     # Without a handler the process ends at once and its open reservation stays in the log (docs/adr/0244).
     signal.signal(signal.SIGTERM, _stop)
@@ -122,6 +123,11 @@ def status(repo: str, board: Path | None = None) -> None:
         typer.echo(f"{kind:26} {count}")
     runs = store.runs(outputs=False)
     typer.echo(f"runs {len(runs)}, cost {sum(r['cost_usd'] for r in runs):.4f} USD")
+    for run in store.outdated():
+        # the board still shows what this thinker wrote before, for an input that is gone
+        reason = (run["error"] or "").splitlines()[0:1]
+        typer.echo(f"outdated: {run['thinker']} in {run['frame_key']}, its last attempt {run['status']}"
+                   + (f" ({reason[0]})" if reason else ""))
     store.close()
 
 

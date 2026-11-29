@@ -76,6 +76,7 @@ class TriageChange(Thinker):
     # one small request per change: Artemis has 6,300 changes of about 700 tokens. The spending limit of
     # the provider is the real guard, this one only stops a run that went wrong.
     budget_tokens = 12_000_000
+    timeout_seconds = 3 * 3600  # sorts every change of the history: 19 minutes on Artemis with the live model
     model_use = (
         "Sorts every merged change with one choice question: architecture decision, feature decision, no "
         "decision or unclear. Keywords in the title missed decisions, so the pull request text has to be read."
@@ -95,7 +96,8 @@ class TriageChange(Thinker):
                 kept += 1
             else:
                 missing.append((change, key))
-        for change, key in missing:
+        for done, (change, key) in enumerate(missing):
+            ctx.progress(done, len(missing))
             what = f"Change {change.payload['change_id']}"
             try:
                 result = ctx.models.jev(state=change_state(change), questions=QUESTIONS, fake=partial(_fake, change))

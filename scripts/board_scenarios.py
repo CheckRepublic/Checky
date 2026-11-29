@@ -1,4 +1,4 @@
-"""The scenarios behind docs/adr/0312: the same situations on an old and a new board, as normalized JSON.
+"""The scenarios behind docs/adr/0317: the same situations on an old and a new board, as normalized JSON.
 
 Run from the repository root with the venv, against the tree whose code is compared:
 

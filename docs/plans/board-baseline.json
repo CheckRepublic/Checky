@@ -608,5 +608,5 @@
    "unchanged_run_s": 0.091
   }
  },
- "what": "The old board, measured before the change of docs/adr/0312. Made with scripts/board_scenarios.py and scripts/board_measure.py on a copy of the tree at b882b0e."
+ "what": "The old board, measured before the change of docs/adr/0317. Made with scripts/board_scenarios.py and scripts/board_measure.py on a copy of the tree at b882b0e."
 }

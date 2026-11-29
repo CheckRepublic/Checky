@@ -909,6 +909,54 @@ def test_a_service_error_in_the_middle_does_not_lose_the_paid_answers(shop_confi
     assert len(answers_on(board)) == 3
 
 
+class StopAt(Answers):
+    """Raises SystemExit at the persona in ``stop``, as the handler of SIGTERM does in checky.cli."""
+
+    def __init__(self, stop):
+        super().__init__()
+        self.stop = stop
+
+    def claude(self, *, user, **kw):
+        if user == self.stop:
+            self.calls.append(user)
+            raise SystemExit(143)
+        return super().claude(user=user, **kw)
+
+
+def test_a_stop_by_a_signal_keeps_the_paid_answers_and_ends_the_process(shop_config, board):
+    def go(gateway):
+        runner = Runner(shop_config, board, gateway=gateway, thinkers=[ThreePersonas(), AskPerPersona()],
+                        log=lambda _m: None)
+        return runner.run()
+
+    with pytest.raises(SystemExit):
+        go(StopAt("reader"))
+    # the two answers before the stop were paid for and are on the board
+    assert answers_on(board) == ["Answer for cto", "Answer for engineer"]
+    run = next(r for r in board.runs() if r["thinker"] == "t.items")
+    assert run["status"] == "partial" and run["error"] == "stopped by a signal (SystemExit)"
+    # the next start asks only for the missing answer
+    back = Answers()
+    go(back)
+    assert back.calls == ["reader"] and len(answers_on(board)) == 3
+
+
+class StopAfterOne(FeedPersona):
+    id = "t.stops"
+
+    def run(self, ctx):
+        ctx.emit(persona_note("cto"))
+        raise SystemExit(143)
+
+
+def test_a_stop_by_a_signal_skips_a_deterministic_run(shop_config, board):
+    with pytest.raises(SystemExit):
+        Runner(shop_config, board, gateway=FakeGateway(), thinkers=[StopAfterOne()], log=lambda _m: None).run()
+    run = next(r for r in board.runs() if r["thinker"] == "t.stops")
+    assert run["status"] == "skipped" and run["output_ids"] == []
+    assert board.notes("persona") == []
+
+
 def test_a_retry_that_stops_early_keeps_the_answers_it_did_not_reach(shop_config, board):
     def go(gateway):
         Runner(shop_config, board, gateway=gateway, thinkers=[ThreePersonas(), AskPerPersona()], log=lambda _m: None).run()
@@ -938,6 +986,22 @@ def test_a_model_run_that_got_nowhere_is_skipped_and_tried_again(shop_config, bo
     assert go(Broke()) == [("skipped", "stopped early: the limit is reached")]
     assert go(Broke()) == [("skipped", "stopped early: the limit is reached")]  # not finished: tried again
     assert go(Answers()) == [("done", None)] and len(answers_on(board)) == 3
+
+
+def test_a_skipped_run_leaves_the_export_as_it_is(shop_config, board):
+    from checky.llm.gateway import BudgetExceeded
+
+    class Broke(FakeGateway):
+        def claude(self, **kw):
+            raise BudgetExceeded("the limit is reached")
+
+    def go():
+        runner = Runner(shop_config, board, gateway=Broke(), thinkers=[ThreePersonas(), AskPerPersona()],
+                        log=lambda _m: None)
+        return [line["status"] for line in runner.run() if line["thinker"] == "t.items"], runner.changed
+
+    assert go() == (["skipped"], True)  # t.three wrote the personas
+    assert go() == (["skipped"], False)  # only the skipped run: nothing a view shows has changed
 
 
 def _pack_notes():

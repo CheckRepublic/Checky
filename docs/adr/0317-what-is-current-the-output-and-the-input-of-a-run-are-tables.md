@@ -1,7 +1,7 @@
-# 0312. What is current, the output and the input of a run are tables
+# 0317. What is current, the output and the input of a run are tables
 
 ## Status
-Proposed. Refines 0012, 0135, 0224 and 0311.
+Proposed. Refines 0012, 0135, 0224, 0311 and 0316.
 
 ## Date
 2026-11-29
@@ -14,6 +14,8 @@ The board is a graph of typed notes, and that part held. The bookkeeping around 
 - A relation was stored twice (`relations`, `run_relations`), and a kept note copied its relations into every new run. After 150 questions the board of the example held 332,188 rows for 3,072 relations.
 - The input set of a run was stored as a hash only, so nobody could say why a thinker ran again.
 
+0316 made the cache drop itself and rejected tables for what is current: every board would be rebuilt, and the tables would have to follow each change of a run. Here the rebuild is the price (0130). The tables follow a run in one place: `finish_run` and `select_run` write the slot in the transaction that changes the run.
+
 ## Decision
 Board layout 5. A board of layout 4 is refused and rebuilt (0130).
 
@@ -22,7 +24,9 @@ Board layout 5. A board of layout 4 is refused and rebuilt (0130).
 - `runs.ord` is the order in which runs started. It is set once. `runs.seq` is gone. The slot remembers its own place in that order (`ord`) and the run it replaced (`before`), because after a selection the order of the runs says neither.
 - A finishing run takes the slot only when it started after the slot was set. Of two processes that run the same thinker, the one that started later wins, as before.
 - `live` says whether the frame and the thinker of a slot are in `meta.frames` and `meta.thinkers`. Two triggers keep it in step. A slot that is not live stays, and is current again when its frame returns.
-- The caches of what is current are gone. `notes`, `note_ids`, `search`, `counts_by_kind` and `is_current` filter in SQL.
+- The caches of what is current are gone, also the one of 0316 that drops itself. `notes`, `note_ids`, `search`, `counts_by_kind` and `is_current` filter in SQL.
+- A round still reads the board with its own frames and thinkers and records them at its end (0316). `Board.look_ahead` creates a temporary view `live_current` on the connection of the runner, over two temporary tables with the lists of the round. SQLite looks up `temp` before `main`, so every read of that connection uses it, and every other connection keeps the view of the board.
+- `Board.outdated` (0316) reads the slots: the last run of a thinker and frame failed or was skipped and started after its slot was set.
 - A retry gets its own id, `<id>~<ord>`. The earlier attempt keeps its id and its rows. `start_run` returns the id the run got.
 - The table `relations` is gone, and so is `carry_relations`. `run_relations` holds what each run stated, once. A kept note names in `origin_run` the runs whose relations to or from it count for the keeping run: the origins it had in the run it was kept from, and that run when it stated relations on the note (the lookup of 0135).
 - A relation is current when its run is current, or when its run is an origin of a current output and the relation has that note at one end.

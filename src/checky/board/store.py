@@ -146,7 +146,7 @@ SCHEMA_VERSION = 5  # raise it when the layout or the meaning of ids changes
 _SHOWN = "status IN ('done', 'partial')"
 _SHOWN_STATUS = ("done", "partial")
 # a note that is the output of a current run, for a column that holds a note id
-_CURRENT_NOTE = ("EXISTS (SELECT 1 FROM run_outputs o JOIN current c ON c.run_id=o.run_id AND c.live "
+_CURRENT_NOTE = ("EXISTS (SELECT 1 FROM run_outputs o JOIN live_current c ON c.run_id=o.run_id "
                  "WHERE o.note_id={})")
 
 
@@ -503,6 +503,35 @@ class Board:
         """The run in the slot of every live thinker and frame. Their outputs are what a view shows."""
         return self._ids("SELECT run_id FROM live_current")
 
+    def look_ahead(self, frames: Iterable[str], thinkers: Iterable[str]) -> None:
+        """This connection reads the board as if these frames and thinkers were the recorded ones. The runner
+        works that way during a round and records them when the round has ended, so every other reader sees
+        the state of the last complete round until then (docs/adr/0316).
+
+        SQLite looks up a name in ``temp`` before ``main``, so a temporary ``live_current`` of this connection
+        stands in for the view of the board. Its lists are keyed tables, not JSON: an ``IN`` over them is built
+        once per statement, also inside a correlated subquery."""
+        db = self.db
+        db.execute("CREATE TEMP TABLE IF NOT EXISTS ahead_frames (key TEXT PRIMARY KEY) WITHOUT ROWID")
+        db.execute("CREATE TEMP TABLE IF NOT EXISTS ahead_thinkers (id TEXT PRIMARY KEY) WITHOUT ROWID")
+        db.execute("DELETE FROM temp.ahead_frames")
+        db.execute("DELETE FROM temp.ahead_thinkers")
+        db.executemany("INSERT OR IGNORE INTO temp.ahead_frames (key) VALUES (?)", [(key,) for key in frames])
+        db.executemany("INSERT OR IGNORE INTO temp.ahead_thinkers (id) VALUES (?)", [(id_,) for id_ in thinkers])
+        db.execute("CREATE TEMP VIEW IF NOT EXISTS live_current AS SELECT thinker, frame_key, run_id, ord "
+                   "FROM main.current WHERE frame_key IN (SELECT key FROM temp.ahead_frames) "
+                   "AND thinker IN (SELECT id FROM temp.ahead_thinkers)")
+        self._commit()
+
+    def outdated(self) -> list[dict[str, Any]]:
+        """The last attempt per thinker and frame that failed or was skipped while an earlier run is still
+        shown: what the board shows from that thinker is older than its input."""
+        return [dict(row) for row in self.db.execute(
+            "SELECT r.thinker, r.frame_key, r.status, r.error FROM live_current c JOIN runs r "
+            "ON r.thinker=c.thinker AND r.frame_key=c.frame_key WHERE r.status IN ('failed', 'skipped') "
+            "AND r.ord > c.ord AND r.ord = (SELECT MAX(ord) FROM runs n WHERE n.thinker=r.thinker "
+            "AND n.frame_key=r.frame_key) ORDER BY r.thinker, r.frame_key")]
+
     def current_note_ids(self) -> set[str]:
         # from the few slots to their outputs, not from every output to its slot
         return self._ids("SELECT o.note_id FROM live_current c CROSS JOIN run_outputs o ON o.run_id=c.run_id")
@@ -616,7 +645,7 @@ class Board:
             member.append("{x}=?")
             member_args.append(run_id)
         elif current_only:
-            member.append("EXISTS (SELECT 1 FROM current c WHERE c.run_id={x} AND c.live)")
+            member.append("EXISTS (SELECT 1 FROM live_current c WHERE c.run_id={x})")
         if models:
             member.append("EXISTS (SELECT 1 FROM runs r WHERE r.id={x} AND r.models=?)")
             member_args.append(models)

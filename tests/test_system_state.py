@@ -3,13 +3,19 @@
 from __future__ import annotations
 
 import json
+import logging
+import threading
+import time
 
 import yaml
 from typer.testing import CliRunner
 
 from checky import export
+from checky.board.lock import board_in_use
+from checky.board.store import Board
 from checky.cli import app
 from checky.commands import watch
+from checky.commands.rebuild import set_aside
 from checky.config import RepoConfig
 from checky.llm.gateway import FakeGateway
 from checky.llm.usage import UsageLog, budget_state, now_iso
@@ -63,6 +69,24 @@ def test_a_round_is_remembered_and_its_runs_name_it(shop_config, tmp_path):
     board.close()
 
 
+def test_a_question_round_that_overlaps_another_round_keeps_only_its_own_runs(shop_config, tmp_path):
+    """A question takes no lock, so its round can enclose a round of the watcher. It names its runs; the time
+    window alone gave it every run of the watcher that started meanwhile."""
+    board, runner = run_pipeline(shop_config, tmp_path / "shop.sqlite", source="watch")
+    (watched,) = board.get_meta("rounds")
+    runs = board.runs()
+    own = runs[0]["id"]
+    asked = {"id": "2000-01-01T00:00:00Z", "source": "ask", "started_at": "2000-01-01T00:00:00Z",
+             "finished_at": "2999-01-01T00:00:00Z", "runs": [own]}
+    board.set_meta("rounds", [watched, asked])
+    manifest = export.build_manifest(shop_config, board, runner.frames, {})
+    placed = {run["id"]: shown["round"] for run, shown in zip(runs, manifest["runs"], strict=True)}
+    assert placed[own] == asked["id"]
+    assert {placed[run["id"]] for run in runs[1:]} == {watched["id"]}
+    assert all("runs" not in r for r in manifest["rounds"])  # the list stays on the board
+    board.close()
+
+
 def test_the_status_file_follows_a_round_and_ends_idle(shop_config, tmp_path):
     status = Recorded(tmp_path / "shop.status.json")
     board, runner = run_pipeline(shop_config, tmp_path / "shop.sqlite", status=status)
@@ -78,14 +102,17 @@ def test_the_status_file_follows_a_round_and_ends_idle(shop_config, tmp_path):
     assert last["finished_at"] >= first["round_started_at"]
 
 
-def test_a_round_that_breaks_does_not_stay_running(shop_config, tmp_path, monkeypatch):
+def test_a_round_that_breaks_does_not_stay_running_and_says_why(shop_config, tmp_path, monkeypatch):
     status = Recorded(tmp_path / "shop.status.json")
     monkeypatch.setattr("checky.runner.runner.Runner._round", lambda self: 1 / 0)
     try:
         run_pipeline(shop_config, tmp_path / "shop.sqlite", status=status)
     except ZeroDivisionError:
         pass
-    assert status.states[-1]["state"] == "idle"
+    # a round that broke says so and why, instead of looking like one that ended well
+    assert status.states[-1]["state"] == "failed"
+    assert status.states[-1]["error"] == "ZeroDivisionError: division by zero"
+    assert status.states[-1]["current"] is None
 
 
 def test_frequent_progress_is_not_written_every_time(tmp_path):
@@ -161,6 +188,25 @@ def test_a_rebuild_sets_the_board_aside_and_a_restore_switches_back(shop, tmp_pa
     assert CliRunner().invoke(app, ["restore", str(repo_file), "../../boards"]).exit_code == 1
 
 
+def test_a_set_aside_waits_for_a_question_that_has_the_board_open(tmp_path, monkeypatch):
+    """A question holds the open lock shared until its board is closed: moving the files under it would let
+    its close delete the -wal and -shm of the board that takes their place."""
+    monkeypatch.setenv("CHECKY_DATA", str(tmp_path / "data"))
+    board_file = tmp_path / "data" / "boards" / "shop.sqlite"
+    board_file.parent.mkdir(parents=True)
+    Board(board_file).close()
+    moved: list[str | None] = []
+    with board_in_use(board_file) as usable:
+        assert usable
+        mover = threading.Thread(target=lambda: moved.append(set_aside("shop", board_file)))
+        mover.start()
+        mover.join(0.5)
+        assert mover.is_alive() and board_file.is_file()  # it waits while the question has the board open
+    mover.join(10)
+    assert not mover.is_alive() and moved[0] and not board_file.exists()
+    assert (tmp_path / "data" / "backup" / "shop" / moved[0] / "board.sqlite").is_file()
+
+
 def test_a_round_without_change_writes_the_export_again_after_new_export_code(shop, tmp_path, monkeypatch):
     cfg = RepoConfig.model_validate(fixture_config_dict(shop["repo"], shop["cache"]))
     board_file, results = tmp_path / "shop.sqlite", tmp_path / "results"
@@ -183,3 +229,100 @@ def test_checky_catalog_pipeline_prints_what_the_manifest_states(shop_board, sho
     board, _runner = shop_board
     manifest = json.loads((export.export_board(shop_config, board, None, tmp_path) / "manifest.json").read_text())
     assert printed == {key: manifest[key] for key in ("thinkers", "levels", "sources")}
+
+
+def test_a_rebuild_says_what_it_does_before_the_first_thinker_runs(shop, tmp_path, monkeypatch):
+    repo_file = tmp_path / "shop.yaml"
+    repo_file.write_text(yaml.safe_dump(fixture_config_dict(shop["repo"], shop["cache"])), encoding="utf-8")
+    monkeypatch.setenv("CHECKY_ENV_FILE", str(tmp_path / "no.env"))  # never read a real key file
+    monkeypatch.setenv("CHECKY_DATA", str(tmp_path / "data"))
+    results = tmp_path / "results"
+    seen = []
+
+    def fetch(what):
+        # what a reader of the status file sees while the sources are fetched, before any thinker runs
+        def run(cfg, say):
+            status = json.loads((results / "shop.status.json").read_text(encoding="utf-8"))
+            seen.append((what, status["state"], status["source"], status["phase"]))
+        return run
+
+    monkeypatch.setattr("checky.commands.rebuild.fetch_clone", fetch("clone"))
+    monkeypatch.setattr("checky.commands.rebuild.fetch_github", fetch("github"))
+    result = CliRunner().invoke(app, ["rebuild", str(repo_file), "--llm", "fake", "--results", str(results)])
+    assert result.exit_code == 0, result.output
+    assert seen == [("clone", "running", "rebuild", "fetching the repository"),
+                    ("github", "running", "rebuild", "fetching pull requests, issues and CI runs from GitHub")]
+    status = json.loads((results / "shop.status.json").read_text(encoding="utf-8"))
+    assert status["state"] == "idle" and status["phase"] is None and status["source"] == "rebuild"
+
+
+def test_a_round_writes_its_runs_and_a_broken_run_with_its_traceback_to_the_log(shop_config, tmp_path, monkeypatch):
+    from checky import logs
+
+    monkeypatch.setenv("CHECKY_LOG_FILE", str(tmp_path / "checky.log"))
+    root = logging.getLogger("checky")
+    handlers = list(root.handlers)
+    root.handlers = []
+    try:
+        logs.setup(["run", "shop"])
+        monkeypatch.setattr("checky.thinkers.metric_change.MetricChange.run",
+                            lambda self, ctx: (_ for _ in ()).throw(RuntimeError("the metric broke")))
+        board, _runner = run_pipeline(shop_config, tmp_path / "shop.sqlite")
+        board.close()
+        for handler in root.handlers:
+            handler.flush()
+    finally:
+        for handler in root.handlers:
+            handler.close()
+        root.handlers = handlers
+    text = (tmp_path / "checky.log").read_text(encoding="utf-8")
+    assert "checky run shop checky.runner: shop: round started by run" in text
+    assert "shop parse.treesitter: run head done" in text
+    # the full error, not only its first line, so a failure can be followed to its place in the code
+    assert "ERROR   " in text and "shop metric.change: run head failed" in text
+    assert "Traceback (most recent call last)" in text and "RuntimeError: the metric broke" in text
+    assert "round by run ended" in text
+
+
+def test_the_heartbeat_writes_while_a_long_step_says_nothing(tmp_path):
+    status = StatusFile(tmp_path / "s.json")
+    status.write(state="running", step=1)
+    first = json.loads(status.path.read_text())["updated_at"]
+    with status.alive(every=0.05):
+        time.sleep(1.2)  # updated_at has whole seconds
+    assert json.loads(status.path.read_text())["updated_at"] > first
+
+
+def test_a_run_past_its_time_limit_ends_as_failed_and_the_others_go_on(shop_config, tmp_path, monkeypatch):
+    from checky.thinkers.metric_change import MetricChange
+
+    def slow(self, ctx):
+        try:
+            time.sleep(5)
+        except Exception:  # a thinker that catches every error must not swallow the time limit
+            pass
+
+    monkeypatch.setattr(MetricChange, "run", slow)
+    monkeypatch.setattr(MetricChange, "timeout_seconds", 1)
+    board, runner = run_pipeline(shop_config, tmp_path / "shop.sqlite")
+    board.close()
+    lines = [line for line in runner.report if line["thinker"] == "metric.change"]
+    assert lines and all(line["status"] == "failed" for line in lines)
+    assert lines[0]["error"] == "stopped: timed out after 1 s, the time limit of metric.change"
+    assert all(line["seconds"] < 3 for line in lines)
+    # the thinkers that do not need it still ran
+    assert any(line["thinker"] == "metric.structure" and line["status"] == "done" for line in runner.report)
+
+
+def test_every_answer_of_a_decision_model_shows_in_the_status(shop_config, tmp_path):
+    status = Recorded(tmp_path / "shop.status.json")
+    board, _runner = run_pipeline(shop_config, tmp_path / "shop.sqlite", status=status)
+    board.close()
+    # triage.finding asks the decision model once per finding: the page sees each answer come in
+    seen = [s["current"] for s in status.states if s["current"] and s["current"]["thinker"] == "triage.finding"]
+    answered = [c for c in seen if c.get("calls")]
+    assert answered, "no answer of the decision model reached the status"
+    last = answered[-1]["last_call"]
+    assert last["kind"] == "decision_model" and last["model"]
+    assert last["answer"] and " = " in last["answer"]
+    assert answered[-1]["calls"] == max(c["calls"] for c in answered)

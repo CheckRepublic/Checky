@@ -221,7 +221,8 @@ def register(app: typer.Typer) -> None:
         board: Path | None = typer.Option(None, help="Board file. Default: <data dir>/boards/<repo>.sqlite"),
         export: bool = typer.Option(True, help="Write results/<repo>/ again, so a reload shows the verdict."),
     ) -> None:
-        """Confirm, correct or reject a derived decision. The thinkers that read decisions run again."""
+        """Confirm, correct or reject a derived decision. The decision shows the verdict at once, the rest of
+        the analysis follows with `checky apply-reviews` or the next run."""
         cfg = load_repo(repo)
         if verdict not in VERDICTS:
             raise typer.BadParameter(f"unknown verdict {verdict}, known: {', '.join(VERDICTS)}")

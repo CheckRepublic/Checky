@@ -85,3 +85,19 @@ verdict:
   # The median files per change of a period with only a handful of merged changes swings with one large change.
   # Below this many changes in either period the row is not measured.
   min_changes: 20
+
+# Team harmony (feed.discussion, tone.comment, team.harmony): a ledger of team-level signals per quarter, no score
+# (docs/adr/0314). Below a threshold a value is not stated, with a reason.
+harmony:
+  # A quarter in which fewer people opened or reviewed a pull request states nothing: in a team of two or three
+  # a team figure points at a person.
+  min_people: 3
+  min_pull_requests: 20     # collaboration values need this many pull requests of people in the quarter
+  min_comments: 30          # tone shares need this many judged comments in the quarter
+  min_signs: 20             # the share of positive signs needs this many positive and negative reactions and emoji
+  tone_min_confidence: 0.6  # a tone answer below this confidence counts as not judged
+  # Comments judged per quarter, the same ones in every run (smallest hash of the comment id). One call each: on
+  # Kafka, with about 8,500 merged pull requests, judging every comment would take hours.
+  tone_sample_per_quarter: 400
+  level_band: 0.05          # a relative change within this band against the baseline counts as level; on a
+                            # baseline of zero the band is an absolute step (one tense comment in thirty is level)

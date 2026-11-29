@@ -389,7 +389,8 @@ class AdrRetro(Thinker):
     consumes = needs("change", "change.triage") + optional("drift.item", "drift.changepoint", "git.commit",
                                                             "github.pull_request", "github.issue", "adr.review")
     produces = ("adr", "adr.occasion", "adr.coverage")
-    budget_tokens = 400_000  # the default of the limit adr_budget_tokens
+    budget_tokens = 5_000_000  # the default of the limit adr_budget_tokens
+    timeout_seconds = 3 * 3600  # asks every occasion of the history: 20 minutes for 3 USD of tokens on Artemis
     model_use = (
         "Drafts the architecture decisions nobody wrote down, from the pull requests and issues of the time. "
         "What the team wanted is only in those texts, and a rule cannot read them."
