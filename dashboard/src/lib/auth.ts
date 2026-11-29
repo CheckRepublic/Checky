@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, scrypt, timingSafeEqual, type ScryptOptions } from "node:crypto";
 import { readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
@@ -101,22 +101,39 @@ function roleHashes(): Array<{ role: Role; hash: string }> {
     .filter((entry) => ROLES.includes(entry.role));
 }
 
-function matches(password: string, hash: string): boolean {
+const scryptAsync = (password: string, salt: Buffer, length: number, options: ScryptOptions) =>
+  new Promise<Buffer>((resolve, reject) =>
+    scrypt(password, salt, length, options, (error, key) => (error ? reject(error) : resolve(key))));
+
+async function matches(password: string, hash: string): Promise<boolean> {
   const [scheme, n, r, p, salt, key] = hash.split("$");
   if (scheme !== "scrypt" || !salt || !key) return false;
   const want = Buffer.from(key, "base64url");
-  const got = scryptSync(password, Buffer.from(salt, "base64url"), want.length, { N: Number(n), r: Number(r), p: Number(p), maxmem: 256 * 1024 * 1024 });
+  const got = await scryptAsync(password, Buffer.from(salt, "base64url"), want.length, { N: Number(n), r: Number(r), p: Number(p), maxmem: 256 * 1024 * 1024 });
   return timingSafeEqual(got, want);
 }
 
-/** The role whose password this is, or null. Every hash is checked, so the time does not tell which role matched. */
-export function roleForPassword(password: string): Role | null {
+/** At most this many password checks run at once: each one takes a thread of the pool that file reads need too. */
+const MAX_CHECKS = 2;
+let checking = 0;
+
+/**
+ * The role whose password this is, null for a wrong one, or "busy" when MAX_CHECKS checks already run.
+ * Every hash is checked, so the time does not tell which role matched. The hashing runs off the main thread.
+ */
+export async function checkPassword(password: string): Promise<Role | null | "busy"> {
   if (password.length === 0 || password.length > 200) return null;
-  let found: Role | null = null;
-  for (const { role, hash } of roleHashes()) {
-    if (matches(password, hash) && found === null) found = role;
+  if (checking >= MAX_CHECKS) return "busy";
+  checking += 1;
+  try {
+    let found: Role | null = null;
+    for (const { role, hash } of roleHashes()) {
+      if ((await matches(password, hash)) && found === null) found = role;
+    }
+    return found;
+  } finally {
+    checking -= 1;
   }
-  return found;
 }
 
 // ---------------------------------------------------------------------------

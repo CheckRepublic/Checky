@@ -48,6 +48,8 @@ services:
     # Not in image.env: the deploy script writes that file again on every deploy.
     command: /app/.venv/bin/checky watch ${CHECKY_WATCH:-artemis} --fetch-interval ${CHECKY_FETCH_INTERVAL:-120}
     working_dir: /app
+    # A stopped round submits what its model thinker already paid for (docs/adr/0308); Docker kills the process after this time.
+    stop_grace_period: 60s
     volumes:
       - ./data:/data
     tmpfs:

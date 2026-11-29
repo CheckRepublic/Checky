@@ -7,9 +7,8 @@ import { getManifest, getNoteIndex, getNotes } from "@/lib/board";
 import { joinClauses } from "@/lib/chartSummary";
 import { VERDICT_LABEL } from "@/lib/drift";
 import { formatInt, formatPercent } from "@/lib/format";
-import { findingsHref } from "@/lib/links";
 import { rec, str } from "@/lib/payload";
-import { answer, columnHead, formatValue, pickBalance, question, sharedReason, STATUS_WORD, subLine, toLedger, unitLine, valueTitle, type Ledger, type LedgerRow, type LedgerValue, type RowStatus } from "@/lib/verdict";
+import { answer, columnHead, formatValue, ledgerLinks, pickBalance, question, sharedReason, STATUS_WORD, subLine, toLedger, unitLine, valueTitle, type Ledger, type LedgerLinks, type LedgerRow, type LedgerValue, type RowStatus } from "@/lib/verdict";
 import { cn } from "@/lib/utils";
 
 const PILL: Record<RowStatus, "success" | "neutral" | "warning" | "outline"> = {
@@ -22,20 +21,6 @@ const PILL: Record<RowStatus, "success" | "neutral" | "warning" | "outline"> = {
 
 /** The tone Checky reads from a status pill (docs/adr/0302). A row that was not compared states none. */
 const CHECKY_TONE: Partial<Record<RowStatus, string>> = { better: "better", same: "same", worse: "worse" };
-
-interface RowLinks {
-  /** The findings list of the row's detector: the "›" marks only this link, so the footnote holds for every mark. */
-  findings: string | null;
-  /** The page that measures the median files per change the same way, for that one row. */
-  compare: string | null;
-}
-
-function rowLinks(repo: string, row: LedgerRow, kinds: Record<string, number>, detectors: ReadonlySet<string>): RowLinks {
-  // No count at head, nothing to open; a detector without a finding in the export would open an empty list.
-  const findings = row.detector && row.to.count !== null && detectors.has(row.detector) ? findingsHref(repo, { detector: row.detector }) : null;
-  const compare = row.id === "files_per_change" && row.to.value !== null && (kinds["cohort.report"] ?? 0) > 0 ? `/${encodeURIComponent(repo)}/bonus` : null;
-  return { findings, compare };
-}
 
 function Value({ row, side, loc, at, head, first }: { row: LedgerRow; side: LedgerValue; loc: number | null; at: string; head: string; first: boolean }) {
   return (
@@ -63,7 +48,7 @@ interface RowProps {
   repo: string;
   row: LedgerRow;
   ledger: Ledger;
-  links: RowLinks;
+  links: LedgerLinks;
   known: { has(id: string): boolean };
   /** The reason is shown once under the headline, so the row does not repeat it. */
   reasonShown: boolean;
@@ -170,13 +155,15 @@ export async function VerdictLedger({ repo, className }: { repo: string; classNa
   const ledger = toLedger(pickBalance(notes));
   if (!ledger) return null;
   const [manifest, known, ranked] = await Promise.all([getManifest(repo), getNoteIndex(repo), getNotes(repo, "finding.ranked")]);
-  const detectors = new Set(ranked.map((note) => str(rec(note.payload).detector)).filter(Boolean));
+  // Only the findings of head: the link opens the findings page, which shows head.
+  const headFrame = `snap:${ledger.to.commit.slice(0, 12)}`;
+  const detectors = new Set(ranked.filter((note) => note.frame === headFrame).map((note) => str(rec(note.payload).detector)).filter(Boolean));
   const name = manifest?.display_name || repo;
   const kinds = manifest?.kinds ?? {};
   const heads = { from: columnHead(ledger.from), to: columnHead(ledger.to) };
   const said = answer(ledger.verdict, ledger.counts);
   const shared = sharedReason(ledger.rows);
-  const links = new Map(ledger.rows.map((row) => [row.id, rowLinks(repo, row, kinds, detectors)]));
+  const links = new Map(ledger.rows.map((row) => [row.id, ledgerLinks(repo, row, kinds, detectors)]));
   const modelSays = ledger.rows.some((row) => row.verdicts.length > 0);
   const perKloc = ledger.rows.some((row) => row.basis === "per_kloc" && (row.from.value !== null || row.to.value !== null));
   const footnote = [

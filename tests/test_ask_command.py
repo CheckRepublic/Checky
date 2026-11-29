@@ -410,7 +410,7 @@ def test_the_answer_is_printed_before_the_export_is_written(cli):
 
 
 def test_a_question_answers_only_itself_and_leaves_the_other_answers_to_the_analysis(cli, shop_config):
-    first = json.loads(cli("Which modules depend on each other in a cycle?", "--json", "--llm", "fake").stdout)
+    first = json.loads(cli("Which modules depend on each other in a cycle?", "--save", "--json", "--llm", "fake").stdout)
     store = Board(cli.board_file)
     stubs = [StubFeed(), StubSnapshot(score=0.43), AnswerAgent()]
     # a finding the first answer shows is replaced, and a question is on the board whose command was stopped
@@ -430,7 +430,7 @@ def test_a_question_answers_only_itself_and_leaves_the_other_answers_to_the_anal
                thinkers=stubs).run()  # the next round of the analysis
         current = {n.payload["question"]: n.id for n in store.notes("answer")}
         assert set(current) == {first["question"]["id"], stopped.id, second["question"]["id"]}
-        assert current[first["question"]["id"]] != first["answer"]["id"]  # built again
+        assert current[first["question"]["id"]] != first["answer"]["id"]  # saved: built again
         assert current[second["question"]["id"]] == second["answer"]["id"]  # kept
     finally:
         store.close()
