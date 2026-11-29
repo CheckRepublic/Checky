@@ -5,7 +5,7 @@ import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { askEnvironment, checkyRoot } from "./ask";
-import { parseLiveStatus, SILENT_AFTER_MS } from "./liveStatus";
+import { busyWith, parseLiveStatus } from "./liveStatus";
 import { resultsDir, safe } from "./board";
 import { reviewCommand } from "./review";
 
@@ -38,9 +38,7 @@ export function roundRunning(repo: string): boolean {
 export function runningElsewhere(repo: string, now: number = Date.now()): string | null {
   if (!safe(repo)) return null;
   try {
-    const status = parseLiveStatus(JSON.parse(readFileSync(path.join(resultsDir(), `${repo}.status.json`), "utf8")));
-    if (status?.state !== "running" || !(now - Date.parse(status.updated_at) < SILENT_AFTER_MS)) return null;
-    return status.source || "a command";
+    return busyWith(parseLiveStatus(JSON.parse(readFileSync(path.join(resultsDir(), `${repo}.status.json`), "utf8"))), now);
   } catch {
     return null; // no status file: nothing ran yet
   }
