@@ -260,7 +260,7 @@ test("a drop asks with its mode and sources; a notice also with what he said", a
   const box = { title: "New bug reports", text: "77", page: "briefing" };
   const drop = { mode: "drop", sources: [`${FACTS}#bug-reports`, FACTS] };
   const answer = await explainAnswer("acme", box, "cto", drop, fetcher);
-  assert.deepEqual(answer, { line: "Deep answer.", written: true, sources: [{ title: "#1 A", href: "https://github.com/acme/app/issues/1", external: true }, { title: "Note", href: "/acme/notes/n_1", external: false }] });
+  assert.deepEqual(answer, { line: "Deep answer.", written: true, sources: [{ title: "#1 A", href: "https://github.com/acme/app/issues/1", external: true }, { title: "Note", href: "/acme/notes/n_1", external: false }], questions: [] });
   assert.deepEqual(asked[0], { title: "New bug reports", text: "77", page: "briefing", persona: "cto", mode: "drop", sources: [`${FACTS}#bug-reports`, FACTS] });
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.deepEqual(knownAnswer("acme", box, "cto", drop), answer);
@@ -282,7 +282,7 @@ test("an answer without a model is said but not kept, so the next drop asks the 
   const box = { title: "Bug reports", text: "77", page: "briefing" };
   const ask = { mode: "drop", sources: [FACTS] };
   const first = await answerWithin("acme-f", box, "cto", ask, 1000, fetcher);
-  assert.deepEqual(first, { line: "77 new bug reports. The two newest: #1 and #2.", written: false, sources: [] });
+  assert.deepEqual(first, { line: "77 new bug reports. The two newest: #1 and #2.", written: false, sources: [], questions: [] });
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(knownAnswer("acme-f", box, "cto", ask), null);
   assert.equal((await answerWithin("acme-f", box, "cto", ask, 1000, fetcher)).line, "From the model.");
@@ -326,9 +326,11 @@ test("without a model line the server builds the answer from the same sources", 
 
 test("a box without sources in the export gets the short line, and the tour line is as before", async () => {
   const none = await explainFor(viewer, "sample", { title: "Merged changes", text: "6", page: "briefing", persona: "cto", mode: "drop", sources: ["n_ffffffffffffffff"] });
-  assert.deepEqual(none, { ok: true, line: "Here you see what merged changes means for your team. Look at the first lines before you go on." });
+  const short = { ok: true, line: "Here you see what merged changes means for your team. Look at the first lines before you go on." };
+  // a drop gets its questions also with the short line (docs/adr/0344); the tour line has none
+  assert.deepEqual(none, { ...short, questions: ["What stands behind merged changes?", "Which items count here?", "Where should I start?"] });
   const line = await explainFor(viewer, "sample", { title: "Merged changes", text: "6", page: "briefing", persona: "cto" });
-  assert.deepEqual(line, none);
+  assert.deepEqual(line, short);
   // sources are read for a drop and a notice only
   const [facts] = await getNotes("sample", "news.facts");
   const tour = await explainFor(viewer, "sample", { title: "Tour stop", text: "6", page: "briefing", persona: "cto", sources: [facts.id] });
