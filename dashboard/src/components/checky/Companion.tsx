@@ -81,13 +81,17 @@ const never = () => () => {};
 const ANSWER_PARAM = "answer";
 const DESK_PARAM = "desk";
 
-/** Takes the params of the desk out of the address, without a navigation: a reload then shows the page alone. */
+/**
+ * Takes the params of the desk out of the address, without a navigation: a reload then shows the page
+ * alone, and a link with ?desk=history opens the desk again. The state is null on purpose: with the state
+ * of Next.js in it, the router takes the call for its own and useSearchParams keeps the old params.
+ */
 function dropDeskParams(): void {
   const url = new URL(window.location.href);
   if (!url.searchParams.has(ANSWER_PARAM) && !url.searchParams.has(DESK_PARAM)) return;
   url.searchParams.delete(ANSWER_PARAM);
   url.searchParams.delete(DESK_PARAM);
-  window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
 }
 
 type SpotOwner = "about" | "mention";
