@@ -1,18 +1,19 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import type { CheckyReply } from "@/app/[repo]/ask/checkyActions";
-import { describeBox, matchBox } from "@/lib/checkyBoxes";
+import { describeBox } from "@/lib/checkyBoxes";
 import { PAGE_LINES, matchView, viewOf } from "@/lib/checkyGuide";
 import { WAIT_MS } from "@/lib/checkyExplainClient";
 import { ABOUT_ASK, ABOUT_QUESTIONS, MARK_BOARD, MARK_WRITTEN } from "@/lib/checkyLines";
 import type { CheckyInfo } from "@/lib/checkyTypes";
-import { PERSONA_PARAM, parsePersona, withPersona } from "@/lib/persona";
+import { PERSONA_PARAM, parsePersona } from "@/lib/persona";
 
-import { CheckyBoard } from "./CheckyBoard";
+import { ChatPanel } from "./ChatPanel";
 import { BUBBLE_ID, CheckyBubble } from "./CheckyBubble";
+import { CheckyDesk } from "./CheckyDesk";
 import "./companion.css";
 import { askLine } from "./explainBox";
 import type { BubbleChip, BubbleScene, CheckyApi, CheckyPage } from "./types";
@@ -22,7 +23,7 @@ import { useCheckyLife } from "./useCheckyLife";
 import { useCheckyNotice } from "./useCheckyNotice";
 import { useCheckyTour } from "./useCheckyTour";
 
-import { GREETED_KEY, PHONE_WIDTH, shown, firstOfSession, createStage } from "./stage";
+import { GREETED_KEY, shown, firstOfSession, createStage } from "./stage";
 
 interface SmallLine {
   text: string;
@@ -76,14 +77,28 @@ function shortLabel(text: string): string {
 
 const never = () => () => {};
 
-/** On a phone the board is a sheet from below, and his bubble would lie over its top. */
-const sheet = () => window.innerWidth < PHONE_WIDTH;
-
-type SpotOwner = "about" | "mention";
+/** The search params of his desk (docs/adr/0320): ?answer=<id> opens it with that answer, ?desk=history with the history. */
+const ANSWER_PARAM = "answer";
+const DESK_PARAM = "desk";
 
 /**
- * Who put the spotlight where it is: a drop on a box ("about") or a reply that names a box ("mention").
- * Each clears only its own, so closing the board leaves the box of a drop lit.
+ * Takes the params of the desk out of the address, without a navigation: a reload then shows the page
+ * alone, and a link with ?desk=history opens the desk again. The state is null on purpose: with the state
+ * of Next.js in it, the router takes the call for its own and useSearchParams keeps the old params.
+ */
+function dropDeskParams(): void {
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has(ANSWER_PARAM) && !url.searchParams.has(DESK_PARAM)) return;
+  url.searchParams.delete(ANSWER_PARAM);
+  url.searchParams.delete(DESK_PARAM);
+  window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+}
+
+type SpotOwner = "about";
+
+/**
+ * Who put the spotlight where it is: a drop on a box ("about"), or nobody (the tour lights its own boxes).
+ * An owner clears only its own light, so closing the desk leaves a light of the tour.
  */
 function createSpot(api: CheckyApi) {
   let owner: SpotOwner | null = null;
@@ -105,7 +120,7 @@ function createSpot(api: CheckyApi) {
       api.spotlight(null);
       return true;
     },
-    /** The tour lights its own boxes: what is lit then is no owner's, so closing the board leaves it. */
+    /** The tour lights its own boxes: what is lit then is no owner's, so closing the desk leaves it. */
     release() {
       owner = null;
     },
@@ -137,10 +152,11 @@ export function Companion({ repos }: CompanionProps) {
 function CheckyOnStage({ repos }: CompanionProps) {
   const pathname = usePathname();
   const search = useSearchParams();
-  const router = useRouter();
   const persona = parsePersona(search.get(PERSONA_PARAM));
-  const answer = search.get("answer");
-  const routeKey = `${pathname}?${answer ?? ""}`;
+  const answerParam = search.get(ANSWER_PARAM);
+  const deskParam = search.get(DESK_PARAM);
+  // ?answer= opens his desk on this page; it is no new page (docs/adr/0320).
+  const routeKey = pathname;
 
   const [stage] = useState(createStage);
   const [sessionFirst] = useState(firstOfSession);
@@ -164,10 +180,16 @@ function CheckyOnStage({ repos }: CompanionProps) {
   const bubbleRef = useRef<HTMLDivElement>(null);
   // The field of the top bar when it opened the bubble: Escape gives the focus back to it, not to Checky.
   const openerRef = useRef<HTMLElement | null>(null);
+  /** The bubble closes because the chat moves into the desk: the box the chat is about stays. */
+  const handoff = useRef(false);
+  /** Counts the requests to show the answer of the desk, so a phone switches to it. */
+  const [reveal, setReveal] = useState(0);
 
   const { repo, view } = useMemo(() => viewOf(pathname), [pathname]);
-  const chat = useCheckyChat(repo, persona);
+  const chat = useCheckyChat(repo, persona, stage.toursNow);
   const running = chat.thinking;
+  /** His desk is open: the chat and the answer board over the dimmed page (docs/adr/0320). */
+  const deskOpen = chat.board.open;
 
   // A page arrived: count it, and close what he said on the last one. The chat stays; its board and
   // the box of the last page do not.
@@ -179,6 +201,9 @@ function CheckyOnStage({ repos }: CompanionProps) {
     setAbout(null);
     chat.closeBoard();
   }
+
+  // At his desk his small line has no place; it does not come back when the desk closes.
+  if (deskOpen && small) setSmall(null);
 
   const page = useMemo<CheckyPage>(
     () => ({ pathname, repo, view, visit: route.visit, first: sessionFirst && route.visit === 0, led: route.led }),
@@ -217,6 +242,11 @@ function CheckyOnStage({ repos }: CompanionProps) {
 
   const closeFull = () => {
     setFull(null);
+    if (handoff.current) {
+      handoff.current = false;
+      openerRef.current = null;
+      return;
+    }
     // The spotlight on a box lasts as long as the bubble is about it.
     setAbout(null);
     spot.clear("about");
@@ -233,6 +263,8 @@ function CheckyOnStage({ repos }: CompanionProps) {
 
   const showLine = (line: string, mark: string | undefined, count: number) => {
     setLive(mark ? `${line} ${mark}` : line);
+    // At his desk there is no bubble: the chat is the place for words.
+    if (deskOpen) return;
     // With the full bubble open the line is said there. A scene (a stop of the tour) keeps its own text.
     if (api.bubbleOpen()) setFull((current) => (current && !current.scene ? { ...current, line, mark } : current));
     else setSmall({ text: line, mark, count });
@@ -250,7 +282,7 @@ function CheckyOnStage({ repos }: CompanionProps) {
       page,
       info,
       asking: running,
-      answer: answer !== null,
+      desk: deskOpen,
       facts: { repo: name || undefined, repos: repos.length, stops: info?.tour.length },
       showLine,
       hideLine: () => setSmall(null),
@@ -269,10 +301,13 @@ function CheckyOnStage({ repos }: CompanionProps) {
   const life = useCheckyLife(api, page);
   const drag = useCheckyDrag(api);
   const tour = useCheckyTour(api, page);
-  // The tour takes the page: its boxes need the room the board covers, and its light is no owner's.
+  // The tour takes the page: its boxes are under the desk, and its light is no owner's. The desk closes
+  // as closeDesk does; the box of a drop is no owner's now either.
   const tourTakesOver = useEffectEvent(() => {
     spot.release();
-    if (chat.board.open) chat.closeBoard();
+    if (!chat.board.open) return;
+    chat.closeBoard();
+    dropDeskParams();
   });
   // While the tour shows its stops he does nothing of his own.
   useEffect(() => {
@@ -340,27 +375,34 @@ function CheckyOnStage({ repos }: CompanionProps) {
   }, [stage]);
 
   const { closeBoard } = chat;
-  const boardOpen = chat.board.open;
 
-  const onBoardClose = () => {
+  /** Closes the desk: he glides back home, the page is active again, and the address names no answer. */
+  const closeDesk = () => {
     closeBoard();
-    // The box the answer named was in the spotlight for the board. With the board closed he comes back.
-    if (spot.clear("mention")) void api.walkTo("home");
+    setAbout(null);
+    spot.clear("about");
+    dropDeskParams();
   };
 
-  // Escape closes the board first, then the bubble.
-  const onEscape = useEffectEvent(() => {
-    if (boardOpen) {
-      onBoardClose();
+  /** A chip that acts on the page: the desk closes first, and the chip runs once he is back on the page. */
+  const afterDesk = (run: () => void) => {
+    if (!deskOpen) {
+      run();
       return;
     }
+    closeDesk();
+    window.setTimeout(run, 0);
+  };
+
+  // Escape closes the bubble. The desk has its own: the bubble is never open with it.
+  const onEscape = useEffectEvent(() => {
     const inside = document.activeElement?.closest(".checky-figure") != null;
     const opener = openerRef.current;
     api.closeBubble();
     if (inside) (opener?.isConnected ? opener : api.element())?.focus({ preventScroll: true });
   });
 
-  // A click outside closes the bubble. The board is not outside: the user reads the answer there and asks on.
+  // A click outside closes the bubble.
   useEffect(() => {
     if (!open) return;
     const onDown = (event: PointerEvent) => {
@@ -392,32 +434,36 @@ function CheckyOnStage({ repos }: CompanionProps) {
     return () => observer.disconnect();
   }, [stage, bubbleKey, info]);
 
-  // The board opening or closing beside the page: the bubble keeps clear of it, and he stands at the
-  // part of his box that shows. A window too narrow for both (a tablet) shows the board alone, as a phone.
+  // The desk opens: the chat moves into it, so the bubble closes, keeping the box it is about; his small
+  // line goes, and the spotlight too, as the scrim dims the page. The stage walks him there (sync).
   useLayoutEffect(() => {
-    if (boardOpen && !stage.roomBesideBoard()) api.closeBubble();
-    stage.boardMoved();
-  }, [stage, api, boardOpen]);
+    if (!deskOpen) return;
+    if (api.bubbleOpen()) {
+      handoff.current = true;
+      api.closeBubble();
+      handoff.current = false;
+    }
+    api.spotlight(null);
+  }, [deskOpen, api]);
+
+  // An address with ?answer=<id> opens the desk with that answer, from the server and without a model;
+  // ?desk=history opens it with the history (where /<repo>/ask leads). After the effect of the new page.
+  const openFromAddress = useEffectEvent(() => {
+    if (repo === null) return;
+    if (answerParam && answerParam !== chat.board.answerId) void chat.reopen(answerParam, "");
+    else if (deskParam === "history" && !chat.board.open) chat.openDesk(true);
+  });
+  useEffect(() => {
+    // A task later: the new page has rendered, and its route change has put him home first.
+    const timer = window.setTimeout(openFromAddress, 0);
+    return () => window.clearTimeout(timer);
+  }, [repo, answerParam, deskParam]);
 
   // The line of a tour stop can change while its bubble stays.
   const sceneText = full?.scene?.text;
   useLayoutEffect(() => {
     stage.placeBubble();
   }, [stage, sceneText]);
-
-  /** A reply that names a box of this page: he walks there and puts it in the spotlight. */
-  const pointAt = (reply: Extract<CheckyReply, { ok: true }>) => {
-    // Not the title: it repeats the question, and a question about a box names that box.
-    const box = matchBox(reply.mentions.join("\n")) ?? matchBox(reply.reply);
-    // A box under the board that opens with the answer: its ring would be hidden and he would stand on the answer.
-    if (!box || stage.coveredByBoard(box)) return;
-    const visit = route.visit;
-    box.scrollIntoView({ block: "center", behavior: api.still() ? "auto" : "smooth" });
-    spot.claim("mention");
-    void api.walkTo(box, { corner: true }).then(() => {
-      if (api.page().visit === visit) spot.show("mention", box);
-    });
-  };
 
   /** What follows an answer in the chat, typed or saved. `asked` is the repository of the question. */
   const afterReply = (reply: CheckyReply | null, question: string, typed: boolean, asked: string) => {
@@ -428,27 +474,26 @@ function CheckyOnStage({ repos }: CompanionProps) {
     }
     // Another repository is on screen now: the reply waits in the chat of its own, and this page has none of its boxes.
     if (api.page().repo !== asked) return;
+    if (!reply.ok && typed) setText(question);
+    if (!reply.ok) api.setMood("oops", { once: true });
+    // A full answer opens his desk (useCheckyChat puts it on the board), and the chat moves there. At the
+    // desk the chat shows every reply, and its log announces it. During a stop of the tour the desk stays
+    // closed: the answer waits in the chat with "Show the board", and he stays at the stop.
+    // The reply comes after an await: the stage knows whether the desk is open now.
+    const atDesk = api.atDesk();
+    if (atDesk || (reply.ok && !reply.quick)) {
+      if (!atDesk) setLive(reply.ok ? reply.reply : reply.error);
+      return;
+    }
     // A reply that came while the bubble was closed (another page, a click outside) opens it again. In an
     // open bubble the log of the chat announces it; a new bubble does not announce what it opens with.
+    // A quick answer stays in the bubble. It opens no desk, so nothing would end the light of a box it names:
+    // he lights none and stays where he is (docs/adr/0310).
     const closed = !api.bubbleOpen();
-    if (closed) api.openBubble();
-    if (!reply.ok) {
-      if (typed) setText(question);
-      api.setMood("oops", { once: true });
-      if (closed) setLive(reply.error);
-      return;
+    if (closed) {
+      api.openBubble();
+      setLive(reply.ok ? reply.reply : reply.error);
     }
-    // On a phone the bubble gives way to the sheet with the answer; a tap on him brings the chat back.
-    // A quick answer has no sheet: it stays in the bubble (docs/adr/0310).
-    if (sheet() && !reply.quick) {
-      api.closeBubble();
-      setLive(reply.reply);
-      return;
-    }
-    if (closed) setLive(reply.reply);
-    // A quick answer opens no board, and only the board closing ends the light of a box it names (docs/adr/0310).
-    // During the tour the light and he belong to its stop. Asked of the stage: this callback holds an older render.
-    if (!reply.quick && !stage.toursNow()) pointAt(reply);
   };
 
   const sendQuestion = (question: string) => {
@@ -472,10 +517,11 @@ function CheckyOnStage({ repos }: CompanionProps) {
       sendQuestion(typed);
       return;
     }
-    // A view name: he says a lead line on the way and presses its navigation item.
+    // A view name: he says a lead line on the way and presses its navigation item. From the desk he
+    // goes back to the page first.
     setText("");
     api.closeBubble();
-    void api.press(item.element);
+    afterDesk(() => void api.press(item.element));
   };
 
   /** "Try the full answer" under a quick answer: the same question once more (docs/adr/0310). */
@@ -483,10 +529,28 @@ function CheckyOnStage({ repos }: CompanionProps) {
     if (message.retry) sendQuestion(message.retry);
   };
 
+  /** "Show the board" under a reply: the desk opens with its answer, or shows it on its board. */
   const showBoard = (message: ChatMessage) => {
     if (!message.answerId) return;
-    if (sheet()) api.closeBubble();
+    setReveal((count) => count + 1);
+    if (message.answerId === chat.board.answerId && !chat.board.loading) {
+      chat.openDesk();
+      return;
+    }
     void chat.reopen(message.answerId, message.title ?? "");
+  };
+
+  /** A click on Checky with an answer in the chat: his desk opens with the last one on its board. */
+  const openDeskFromChat = (): boolean => {
+    if (repo === null) return false;
+    if (chat.board.answerId) {
+      chat.openDesk();
+      return true;
+    }
+    const last = chat.lastAnswer;
+    if (!last?.answerId) return false;
+    void chat.reopen(last.answerId, last.title ?? "");
+    return true;
   };
 
   // Dropped on a box: he checks it for a moment, says what it means (a model line, docs/adr/0305), and the
@@ -542,14 +606,14 @@ function CheckyOnStage({ repos }: CompanionProps) {
   });
   useEffect(() => api.onDrop((box) => onDrop(box)), [api]);
 
-  /** A chip of the usual bubble: the bubble closes, then he acts. */
+  /** A chip of the usual bubble: the bubble (or the desk) closes, then he acts. */
   const chip = (id: string, label: string, run: () => void, title?: string): BubbleChip => ({
     id,
     label,
     title,
     run: () => {
       api.closeBubble();
-      run();
+      afterDesk(run);
     },
   });
 
@@ -571,7 +635,7 @@ function CheckyOnStage({ repos }: CompanionProps) {
     if (repo === null || !info) return chips;
     // The guided walk through the boxes of the briefing, as the "Show me" of its hero.
     if (view === "briefing" && info.briefing) chips.push(chip("show", "Show me", () => tour.walk()));
-    for (const tab of full?.tabs ?? []) {
+    for (const tab of deskOpen ? [] : (full?.tabs ?? [])) {
       chips.push(
         chip(`tab-${tab}`, tab, () => {
           const element = findTab(tab);
@@ -600,9 +664,19 @@ function CheckyOnStage({ repos }: CompanionProps) {
         },
       });
     }
-    if (info.tour.length > 0 && full?.nav) chips.push(chip("tour", "Show me around", tour.start));
-    // The field of the top bar opens his bubble, so this chip is the way to the Ask page with every question.
-    if (view !== "ask") chips.push(chip("questions", "All questions", () => router.push(withPersona(`/${repo}/ask`, persona))));
+    if (info.tour.length > 0 && (deskOpen || full?.nav)) chips.push(chip("tour", "Show me around", tour.start));
+    // Every question asked and saved: the history of his desk (docs/adr/0320).
+    if (!deskOpen) {
+      chips.push({
+        id: "history",
+        label: "History",
+        title: "Your questions and the saved ones, with their answers",
+        run: () => {
+          api.closeBubble();
+          chat.openDesk(true);
+        },
+      });
+    }
     return chips;
   };
 
@@ -616,6 +690,26 @@ function CheckyOnStage({ repos }: CompanionProps) {
   const withField = full !== null && full.scene?.field !== false && repo !== null && info?.canAsk === true;
   // A question of another repository runs: one at a time, so the field waits and says for what.
   const elsewhere = chat.elsewhere !== null ? (repos.find((entry) => entry.name === chat.elsewhere)?.displayName ?? chat.elsewhere) : null;
+  const field = (placeholder: string) =>
+    repo !== null && info?.canAsk === true
+      ? {
+          value: text,
+          placeholder: elsewhere ? `Still answering about ${elsewhere}` : about ? `Ask about ${about.title}` : placeholder,
+          label: `Ask Checky about ${about?.title ?? name}`,
+          onChange: setText,
+          onSubmit: submit,
+          disabled: chat.busy,
+          about: about
+            ? {
+                title: about.title,
+                onRemove: () => {
+                  setAbout(null);
+                  spot.clear("about");
+                },
+              }
+            : null,
+        }
+      : null;
 
   return (
     <>
@@ -624,14 +718,25 @@ function CheckyOnStage({ repos }: CompanionProps) {
           <button
             type="button"
             className="checky-btn"
-            aria-label={hint && !open ? HINT_LABEL : name ? `Checky. Ask me about ${name}` : "Checky"}
-            aria-expanded={open}
+            aria-label={hint && !open && !deskOpen ? HINT_LABEL : name ? `Checky. Ask me about ${name}` : "Checky"}
+            aria-expanded={open || deskOpen}
             aria-controls={open ? BUBBLE_ID : undefined}
+            // At his desk he is outside the dialog, and the focus stays inside it.
+            tabIndex={deskOpen ? -1 : undefined}
             onClick={(event) => {
               if (drag.wasDrag()) return;
               openerRef.current = null;
               window.clearTimeout(openTimer.current);
-              const show = () => api.openBubble(undefined, { focus: true });
+              // At his desk a click on him is a click on his chat: the field takes the focus.
+              if (deskOpen) {
+                api.effect("hop");
+                document.querySelector<HTMLElement>('.checky-desk[data-open] input[name="question"]')?.focus({ preventScroll: true });
+                return;
+              }
+              // With an answer in the chat, his chat is his desk.
+              const show = () => {
+                if (!openDeskFromChat()) api.openBubble(undefined, { focus: true });
+              };
               if (open) api.closeBubble();
               // A key (detail 0) and a finger open at once. A mouse click waits for a second one, so
               // petting him does not flash the bubble; the second click of a double click opens nothing.
@@ -644,7 +749,8 @@ function CheckyOnStage({ repos }: CompanionProps) {
             onPointerDown={(event) => {
               // The second press of a double click: the bubble of the first click must not open under it.
               window.clearTimeout(openTimer.current);
-              drag.onPointerDown(event);
+              // At his desk he stays in its header: no drag.
+              if (!deskOpen) drag.onPointerDown(event);
             }}
           >
             <span className="checky-body">
@@ -656,14 +762,14 @@ function CheckyOnStage({ repos }: CompanionProps) {
                 <img className="checky-img" alt="" draggable={false} />
               </span>
             </span>
-            {chat.busy && !open ? <span className="checky-badge">{seconds} s</span> : null}
-            {hint && !open && !chat.busy ? (
+            {chat.busy && !open && !deskOpen ? <span className="checky-badge">{seconds} s</span> : null}
+            {hint && !open && !chat.busy && !deskOpen ? (
               <span className="checky-hint" aria-hidden="true">
                 !
               </span>
             ) : null}
           </button>
-          {small && !open ? (
+          {small && !open && !deskOpen ? (
             <div key={small.count} ref={bubbleRef} className="checky-bubble checky-say">
               {small.text}
               {small.mark ? <span className="mt-0.5 block text-xs font-normal text-muted-foreground">{small.mark}</span> : null}
@@ -684,27 +790,7 @@ function CheckyOnStage({ repos }: CompanionProps) {
               onShowBoard={showBoard}
               onRetry={retry}
               onClear={repo !== null ? chat.clear : null}
-              field={
-                withField
-                  ? {
-                      value: text,
-                      placeholder: elsewhere ? `Still answering about ${elsewhere}` : about ? `Ask about ${about.title}` : full.placeholder,
-                      label: `Ask Checky about ${about?.title ?? name}`,
-                      onChange: setText,
-                      onSubmit: submit,
-                      disabled: chat.busy,
-                      about: about
-                        ? {
-                            title: about.title,
-                            onRemove: () => {
-                              setAbout(null);
-                              spot.clear("about");
-                            },
-                          }
-                        : null,
-                    }
-                  : null
-              }
+              field={withField ? field(full.placeholder) : null}
               focus={full.focus}
             />
           ) : null}
@@ -713,12 +799,48 @@ function CheckyOnStage({ repos }: CompanionProps) {
           {live}
         </div>
       </div>
-      {/* Outside his layer: the board is a panel of the page, not a part of him that walks along. */}
-      <CheckyBoard open={chat.board.open} title={chat.board.title} href={chat.board.href} busy={chat.board.loading || running} onClose={onBoardClose}>
+      {/* Outside his layer: the desk is a sheet over the page; he sits in its header from his own layer. */}
+      <CheckyDesk
+        open={deskOpen}
+        repo={repo}
+        name={name}
+        title={chat.board.title}
+        answerId={chat.board.answerId}
+        busy={chat.board.loading || running}
+        asking={running ? (chat.messages.findLast((message) => message.from === "you")?.text ?? null) : null}
+        reveal={reveal}
+        history={chat.board.history}
+        onHistory={chat.showHistory}
+        onOpenAnswer={(answerId, title) => void chat.reopen(answerId, title)}
+        onClear={chat.messages.length > 0 && repo !== null ? chat.clear : null}
+        thinking={running}
+        onClose={closeDesk}
+        fallbackFocus={api.element}
+        onSeatMoved={stage.deskMoved}
+        chat={
+          repo !== null ? (
+            <ChatPanel
+              variant="desk"
+              intro={name ? `What do you want to know about ${name}?` : "What do you want to know?"}
+              messages={chat.messages}
+              thinkingLine={chat.thinkingLine}
+              seconds={running ? seconds : null}
+              suggestions={suggestions}
+              chips={usualChips()}
+              onShowBoard={showBoard}
+              onRetry={retry}
+              onClear={null}
+              field={field(chat.messages.length > 0 ? "Ask a follow-up question" : `Ask me about ${name || "this repository"}`)}
+              focus={false}
+              boardAnswer={chat.board.loading ? null : chat.board.answerId}
+            />
+          ) : null
+        }
+      >
         {/* The view streams from the server and can suspend. Without its own boundary the one around the
             companion in the root layout would hide him, and his stage would mount again at the seat. */}
         <Suspense fallback={<p className="text-sm text-muted-foreground">Drawing your answer…</p>}>{chat.boardView}</Suspense>
-      </CheckyBoard>
+      </CheckyDesk>
     </>
   );
 }

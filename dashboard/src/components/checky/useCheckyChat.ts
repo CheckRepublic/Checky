@@ -37,18 +37,24 @@ export interface ChatAbout {
 /** A full answer with its view. A quick answer has no view and no board (docs/adr/0310). */
 export type AnswerReply = Exclude<Extract<CheckyReply, { ok: true }>, { quick: true }>;
 
+/**
+ * His desk (docs/adr/0320): open or not, and the answer on its board. It keeps the answer when it closes,
+ * so it opens again with it. `repo` is the repository of that answer.
+ */
 export interface ChatBoard {
   open: boolean;
+  repo: string | null;
   answerId: string | null;
   title: string;
-  href: string | null;
   /** An answer is on its way to the board. */
   loading: boolean;
+  /** The desk shows the list of questions in its chat column, not the chat. */
+  history: boolean;
 }
 
-const CLOSED: ChatBoard = { open: false, answerId: null, title: "", href: null, loading: false };
+const CLOSED: ChatBoard = { open: false, repo: null, answerId: null, title: "", loading: false, history: false };
 /** The connection broke after the call left: the server may have the question, so he does not say "ask again". */
-const LOST = "I lost the line to the server. Look at All questions before you ask again.";
+const LOST = "I lost the line to the server. Look at History before you ask again.";
 /** The start of the text nginx answers a server action with when its limit stops it (deploy/nginx.conf). */
 const LIMITED = "Many requests came from your network";
 
@@ -97,13 +103,14 @@ function store(repo: string, messages: readonly ChatMessage[]): void {
 
 /**
  * The chat with Checky for one repository: its history (sessionStorage of the tab, so it survives page
- * changes and reloads), the one question that runs, and the board with the view of an answer.
+ * changes and reloads), the one question that runs, and the board with the view of an answer. While
+ * `held()` is true (a stop of the tour) a full answer does not open the desk: it waits in the chat.
  */
-export function useCheckyChat(repo: string | null, persona: Persona) {
+export function useCheckyChat(repo: string | null, persona: Persona, held: () => boolean = () => false) {
   const [chats, setChats] = useState<Record<string, ChatMessage[]>>({});
   const [run, setRun] = useState<{ repo: string; startedAt: number } | null>(null);
   const [step, setStep] = useState(0);
-  const [board, setBoard] = useState<ChatBoard>(CLOSED);
+  const [boardState, setBoard] = useState<ChatBoard>(CLOSED);
   // A ReactNode cannot go into storage, so the views of this tab's answers are kept here. After a reload
   // "Show the board" asks the server again (openAnswer, no model).
   const [replies, setReplies] = useState<Record<string, AnswerReply>>({});
@@ -141,7 +148,8 @@ export function useCheckyChat(repo: string | null, persona: Persona) {
   }, [startedAt]);
 
   const keep = (reply: AnswerReply) => setReplies((all) => ({ ...all, [reply.answerId]: reply }));
-  const showOnBoard = (reply: AnswerReply) => setBoard({ open: true, answerId: reply.answerId, title: reply.title, href: reply.href, loading: false });
+  const showOnBoard = (reply: AnswerReply, to: string) =>
+    setBoard((now) => ({ ...now, open: true, repo: to, answerId: reply.answerId, title: reply.title, loading: false }));
 
   /** Runs one call that answers in the chat. One at a time: the field is off while it runs. */
   const answer = async (call: (to: string) => Promise<CheckyReply>, question: string, about?: string): Promise<CheckyReply | null> => {
@@ -167,8 +175,9 @@ export function useCheckyChat(repo: string | null, persona: Persona) {
     } else {
       keep(reply);
       append(to, [{ from: "checky", text: reply.reply, answerId: reply.answerId, title: reply.title, mark: MARK_MODEL }]);
-      // The board belongs to the repository on screen. A late answer of another one waits in its chat.
-      if (current.current === to) showOnBoard(reply);
+      // The board belongs to the repository on screen. A late answer of another one waits in its chat, and
+      // so does one that comes during the tour: the desk would take him from the stop and cover its box.
+      if (current.current === to && !held()) showOnBoard(reply, to);
     }
     return reply;
   };
@@ -191,16 +200,19 @@ export function useCheckyChat(repo: string | null, persona: Persona) {
     return answer((to) => (known ? Promise.resolve(known) : openAnswer(to, saved.answerId, persona)), saved.text);
   };
 
-  /** Opens the board of an earlier reply again. */
+  /**
+   * Opens the desk with an earlier answer on its board: from this tab's memory, else from the server
+   * (openAnswer, no model). A failure says why in the chat, and the board is empty.
+   */
   const reopen = async (answerId: string, title: string) => {
-    const known = replies[answerId];
-    if (known) {
-      showOnBoard(known);
-      return;
-    }
     if (repo === null) return;
     const to = repo;
-    setBoard({ open: true, answerId, title, href: null, loading: true });
+    const known = replies[answerId];
+    if (known) {
+      showOnBoard(known, to);
+      return;
+    }
+    setBoard((now) => ({ ...now, open: true, repo: to, answerId, title, loading: true }));
     let reply: BoardReply;
     try {
       reply = await openAnswer(to, answerId, persona);
@@ -209,12 +221,21 @@ export function useCheckyChat(repo: string | null, persona: Persona) {
     }
     if (reply.ok) {
       keep(reply);
-      showOnBoard(reply);
+      setBoard((now) => (now.answerId === answerId ? { ...now, repo: to, title: reply.title, loading: false } : now));
       return;
     }
-    setBoard(CLOSED);
+    setBoard((now) => (now.answerId === answerId ? { ...now, answerId: null, title: "", loading: false, history: false } : now));
     append(to, [{ from: "checky", text: reply.error, error: true }]);
   };
+
+  /** Opens the desk as it was: with its answer, or with the list of questions. */
+  const openDesk = (history = false) => {
+    if (repo === null) return;
+    setBoard((now) => (now.repo === repo ? { ...now, open: true, history: history || now.history } : { ...CLOSED, open: true, repo, history }));
+  };
+
+  /** Switches the chat column of the desk between the chat and the list of questions. */
+  const showHistory = (history: boolean) => setBoard((now) => ({ ...now, history }));
 
   /** He says something in the chat that is no answer, for example what a box shows. */
   const say = (text: string, extra: Omit<ChatMessage, "id" | "from" | "text"> = {}) => {
@@ -227,8 +248,13 @@ export function useCheckyChat(repo: string | null, persona: Persona) {
     setChats((all) => ({ ...all, [repo]: [] }));
   };
 
-  // Stable, so the key handler of the companion can hold it.
-  const closeBoard = useCallback(() => setBoard((now) => ({ ...now, open: false, loading: false })), []);
+  // Stable, so the key handler of the companion can hold it. The answer stays for the next opening.
+  const closeBoard = useCallback(() => setBoard((now) => ({ ...now, open: false, loading: false, history: false })), []);
+
+  // The board of another repository is not this one's.
+  const board: ChatBoard = repo !== null && boardState.repo === repo ? boardState : { ...CLOSED, repo };
+  /** The newest reply with an answer in this chat: a click on Checky opens the desk with it. */
+  const lastAnswer = [...messages].reverse().find((message) => message.answerId !== undefined) ?? null;
 
   return {
     messages,
@@ -249,7 +275,10 @@ export function useCheckyChat(repo: string | null, persona: Persona) {
     clear,
     board,
     boardView: board.answerId ? (replies[board.answerId]?.view ?? null) : null,
+    lastAnswer,
     closeBoard,
+    openDesk,
+    showHistory,
   };
 }
 

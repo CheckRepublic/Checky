@@ -38,6 +38,8 @@ export const SAY_MS = 3500;
 export const AWAY_MS = 300;
 /** A move between his seat and the corner seat: short, it follows a scroll of the user. */
 export const GLIDE_MS = 420;
+/** His glide into the seat of his desk and back: about as long as the desk slides. */
+export const DESK_MS = 520;
 /** Frames without a change before he stops following the element he stands at. */
 const STABLE_FRAMES = 6;
 /** How long the control he presses stays yellow, and how long he waits before its click. */
@@ -57,6 +59,8 @@ export interface Box {
  */
 export type Anchor =
   | { kind: "home" }
+  /** His seat in the header of his desk (docs/adr/0320): fixed in the window, as large as the seat. */
+  | { kind: "desk" }
   | { kind: "point"; x: number; y: number }
   | { kind: "element"; element: HTMLElement; how: "fill" | "corner" | "on" | "after" };
 
@@ -86,8 +90,8 @@ export interface StageLink {
   info: CheckyInfo | null;
   /** A question runs. */
   asking: boolean;
-  /** The address names an answer, so a place inside #answer gives the mood. */
-  answer: boolean;
+  /** His desk is open: he sits in its header, and nothing of the page moves him (docs/adr/0320). */
+  desk: boolean;
   facts: LineFacts;
   showLine: (text: string, mark: string | undefined, count: number) => void;
   hideLine: () => void;
@@ -189,7 +193,7 @@ export function createStage() {
     page: START_PAGE,
     info: null,
     asking: false,
-    answer: false,
+    desk: false,
     facts: {},
     showLine: () => {},
     hideLine: () => {},
@@ -306,17 +310,18 @@ export function createStage() {
   // ---- places ------------------------------------------------------------------------------------
 
   /**
-   * Finds his seat and the place of this page. A place counts when the box around it takes room. On the
-   * Ask page with an answer a place inside it wins.
+   * Finds his seat and the place of this page. A place counts when the box around it takes room. A place
+   * in an answer on his desk is none: the callout there shows its sentence without him.
    */
   function findHome(): void {
     seat = Array.from(document.querySelectorAll<HTMLElement>("[data-checky-home]")).find(shown) ?? null;
     const open = Array.from(document.querySelectorAll<HTMLElement>("[data-checky-perch]")).filter((element) => {
+      if (element.closest("[data-checky-board]")) return false;
       // The frame of an empty state is collapsed with its place; the empty state around it is not.
       const holder = element.closest('[data-slot="empty-icon"]')?.parentElement ?? element.parentElement;
       return holder !== null && shown(holder);
     });
-    place = (link.answer ? open.find((element) => element.closest("#answer")) : undefined) ?? open[0] ?? null;
+    place = open[0] ?? null;
   }
 
   function placeMood(): MascotMood | null {
@@ -329,22 +334,23 @@ export function createStage() {
     return { x: CORNER_GAP, y: CORNER_GAP, size: phone() ? 40 : 48 };
   }
 
-  /**
-   * The left edge of his board while it is open beside the page (docs/adr/0284), else the right edge of
-   * the window. A phone gets the board as a sheet from below: there it is the window. Its width, not its
-   * box: the board slides in, and its box moves for a moment.
-   */
-  function boardEdge(): number {
-    const vw = root().clientWidth;
-    if (phone()) return vw;
-    const board = document.querySelector<HTMLElement>(".checky-board[data-open]");
-    return board ? vw - board.offsetWidth : vw;
+  /** The largest left edge for a bubble of width `w`: inside the window. */
+  function maxLeft(w: number): number {
+    return root().clientWidth - w - EDGE;
   }
 
-  /** The largest left edge for a bubble of width `w`: clear of the open board when it fits there, else inside the window. */
-  function maxLeft(w: number): number {
-    const edge = boardEdge();
-    return (edge - w - EDGE >= EDGE ? edge : root().clientWidth) - w - EDGE;
+  /**
+   * His seat in the open desk: the first shown element with data-checky-desk-seat (the header of the chat,
+   * or the bar of the desk on a phone while it shows the answer). Its box while the desk slides in.
+   */
+  function deskBox(): Box | null {
+    const seats = document.querySelectorAll<HTMLElement>(".checky-desk[data-open] [data-checky-desk-seat]");
+    const element = Array.from(seats).find(shown);
+    if (!element) return null;
+    const box = element.getBoundingClientRect();
+    const edge = Math.min(box.width, box.height);
+    if (edge === 0) return null;
+    return { x: box.left + (box.width - edge) / 2, y: box.top + (box.height - edge) / 2, size: edge };
   }
 
   /**
@@ -382,10 +388,8 @@ export function createStage() {
     }
     if (how === "corner") {
       const edge = clamp(size, 40, 72);
-      // A wide box reaches under the open board: he stands at the part of it that shows. A box all under it
-      // leaves him at the edge of the board, never on the answer.
-      const visible = boardEdge();
-      const right = Math.min(Math.max(Math.min(box.right, visible), box.left + edge + 12), visible);
+      // A box wider than the window: he stands at the part of it that shows.
+      const right = Math.max(Math.min(box.right, root().clientWidth), box.left + edge + 12);
       return { x: right - edge - 6, y: box.top + 6, size: edge };
     }
     if (how === "on") {
@@ -400,11 +404,19 @@ export function createStage() {
   /** The box of an anchor now. `fixed`: it does not scroll with the page (the corner seat, a free point). */
   function target(of: Anchor, ignoreAway = false): { box: Box; fixed: boolean } {
     if (of.kind === "point") return { box: { x: of.x, y: of.y, size }, fixed: true };
+    // The desk is fixed in the window. Before its seat is laid out he waits where he is.
+    if (of.kind === "desk") return { box: deskBox() ?? here(), fixed: true };
     if (ignoreAway || !away) {
       const box = of.kind === "home" ? homeBox() : elementBox(of.element, of.how);
       if (box) return { box, fixed: false };
     }
     return { box: cornerBox(), fixed: true };
+  }
+
+  /** Where he is on the screen now. */
+  function here(): Box {
+    const now = parts?.figure.getBoundingClientRect();
+    return now ? { x: now.left, y: now.top, size: now.width } : { x: EDGE, y: EDGE, size };
   }
 
   /** More than half of him is outside the window. */
@@ -782,6 +794,8 @@ export function createStage() {
   }
 
   function walkTo(spot: CheckySpot, options?: SpotOptions): Promise<void> {
+    // At his desk nothing of the page calls him away; closing it brings him back (deskChanged).
+    if (link.desk) return Promise.resolve();
     const to = toAnchor(spot, options);
     // He stands there already: no walk, no hop, no new line.
     if (sameAnchor(to, anchor) && !walking && !pressing && !held && !away && strollX === 0) return Promise.resolve();
@@ -792,6 +806,7 @@ export function createStage() {
   }
 
   function park(spot: CheckySpot, options?: SpotOptions): void {
+    if (link.desk) return;
     stopWalk();
     calmDown(false);
     strollX = 0;
@@ -805,6 +820,7 @@ export function createStage() {
 
   /** In the hand only the walk ends: the bubble, the tour and the spotlight stay. */
   function hold(point: { x: number; y: number } | null): void {
+    if (point && link.desk) return;
     if (!point) {
       held = false;
       quietUntil = performance.now() + QUIET_MS;
@@ -828,6 +844,7 @@ export function createStage() {
    * `maxMs` bounds the walk of a lead, where the click of the user waits for him.
    */
   async function press(control: HTMLElement, options: { maxMs?: number; act?: () => void } = {}): Promise<void> {
+    if (link.desk) return;
     pressCount += 1;
     const mine = pressCount;
     calmDown();
@@ -884,6 +901,7 @@ export function createStage() {
    * corner and points; else he presses the control, and says where he is when its page has arrived.
    */
   function lead(control: HTMLElement): void {
+    if (link.desk) return;
     const name = control.getAttribute("data-checky-go");
     const spot = name ? document.querySelector<HTMLElement>(`[data-checky-target="${CSS.escape(name)}"]`) : null;
     if (spot && shown(spot)) {
@@ -905,7 +923,8 @@ export function createStage() {
 
   /** Whether he leads a click on this control now. Without motion a plain link just opens. */
   function leads(control: HTMLElement): boolean {
-    if (!ready || passing === control) return false;
+    // A link in the answer on his desk opens as it is.
+    if (!ready || passing === control || link.desk) return false;
     if (!still()) return true;
     const name = control.getAttribute("data-checky-go");
     return name !== null && name !== "" && document.querySelector(`[data-checky-target="${CSS.escape(name)}"]`) !== null;
@@ -1021,6 +1040,11 @@ export function createStage() {
     played = null;
     findHome();
     if (held) return;
+    if (link.desk) {
+      anchor = { kind: "desk" };
+      stand();
+      return;
+    }
     if (link.page.visit === 0) {
       anchor = { kind: "home" };
       if (link.page.first && !greeted) {
@@ -1228,7 +1252,8 @@ export function createStage() {
   }
 
   function openBubble(scene?: BubbleScene, options: { focus?: boolean } = {}): void {
-    if (!parts) return;
+    // The chat is in the desk while it is open.
+    if (!parts || link.desk) return;
     calmDown();
     // Called while his seat or box is out of the window: he comes to the corner seat first.
     if (!walking && !held && !away) {
@@ -1296,9 +1321,34 @@ export function createStage() {
     parts = null;
   }
 
+  /**
+   * His desk opened or closed (docs/adr/0320). Open: whatever he did ends, and he glides into its seat and
+   * grows to its size while the desk slides in. Closed: he glides back home. Without motion he is put
+   * there, and follow() keeps him on the seat until the desk has stopped moving.
+   */
+  function deskChanged(open: boolean): void {
+    if (!parts) return;
+    window.clearTimeout(returnTimer);
+    // A press on its way is off.
+    pressCount += 1;
+    pressing = false;
+    held = false;
+    outSince = 0;
+    if (open) {
+      away = false;
+      void walk({ kind: "desk" }, { maxMs: DESK_MS, hop: false }).then(() => follow());
+    } else {
+      away = outOfView(target({ kind: "home" }, true).box);
+      void walk({ kind: "home" }, { maxMs: DESK_MS }).then(() => follow());
+    }
+    follow();
+  }
+
   function sync(next: StageLink): void {
     const changed = next.asking !== link.asking;
+    const desk = next.desk !== link.desk;
     link = next;
+    if (desk) deskChanged(next.desk);
     if (!changed) return;
     calmDown(false);
     // A question has the drawing from its start: what a reaction showed before is over.
@@ -1315,6 +1365,7 @@ export function createStage() {
     held: () => held,
     asking: thinking,
     bubbleOpen: () => fullOpen,
+    atDesk: () => link.desk,
     still,
     say,
     sayMoment,
@@ -1360,31 +1411,11 @@ export function createStage() {
     press,
     lead,
     leads,
-    /** The open bubble fits beside his open board. A window between a phone and about 940 px has no room. */
-    roomBesideBoard: () => !bubble || phone() || boardEdge() - bubble.offsetWidth - 2 * EDGE >= 0,
-    /**
-     * The board, open or opening, covers the element so far that he has no room at the part that shows
-     * (elementBox "corner"). Its width, not data-open: an answer opens the board one render later.
-     */
-    coveredByBoard: (element: HTMLElement) => {
-      const board = document.querySelector<HTMLElement>(".checky-board");
-      if (phone() || !board) return false;
-      return element.getBoundingClientRect().left + clamp(size, 40, 72) + 12 > root().clientWidth - board.offsetWidth;
-    },
-    /**
-     * His board opened or closed beside the page. The bubble has another room, and the part of a box
-     * that shows beside the board moved: he glides there.
-     */
-    boardMoved: () => {
-      if (!parts) return;
-      if (walking || held || pressing || anchor.kind !== "element") {
-        placeBubble();
-        return;
-      }
-      const now = parts.figure.getBoundingClientRect();
-      const goal = target(anchor).box;
-      if (Math.hypot(goal.x - now.left, goal.y - now.top) < 8) placeBubble();
-      else void walk(anchor, { maxMs: GLIDE_MS, hop: false });
+    /** His seat in the desk changed (the phone switched between chat and answer): he goes there. */
+    deskMoved: () => {
+      if (!parts || !link.desk || walking) return;
+      void walk({ kind: "desk" }, { maxMs: GLIDE_MS, hop: false }).then(() => follow());
+      follow();
     },
     ready: () => ready,
     /** The tour shows a stop or walks between them: no small actions of his own meanwhile. */
