@@ -5,7 +5,7 @@ import { FileScatter } from "@/components/briefing/FileScatter";
 import { EmptyState } from "@/components/EmptyState";
 import { AreaOwners } from "@/components/insights/AreaOwners";
 import { WidestMerges } from "@/components/insights/WidestMerges";
-import { PageGrid } from "@/components/PageGrid";
+import { PageGrid, PageStack } from "@/components/PageGrid";
 import { PageHeader } from "@/components/PageHeader";
 import { Segmented } from "@/components/Segmented";
 import { getInsights } from "@/lib/insights";
@@ -26,10 +26,10 @@ export default async function InsightsPage(props: PageProps<"/[repo]/insights">)
   const today = await getToday(repo, parsePersona(searchParams.persona), firstParam(searchParams.since));
   if (!today) {
     return (
-      <div className="flex min-w-0 flex-col gap-6">
+      <PageStack>
         <PageHeader title="Insights" description="The charts behind the briefing." />
         <EmptyState title="No charts yet">The export of this repository holds no facts of a comparison. They appear after the next run.</EmptyState>
-      </div>
+      </PageStack>
     );
   }
   const { facts, comparisons } = today;
@@ -37,7 +37,7 @@ export default async function InsightsPage(props: PageProps<"/[repo]/insights">)
   const insights = await getInsights(repo, facts);
 
   return (
-    <div className="flex min-w-0 flex-col gap-5">
+    <PageStack>
       <PageHeader
         title="Insights"
         description={`The charts behind the briefing, for ${comparisonPhrase(facts)}.`}
@@ -63,6 +63,6 @@ export default async function InsightsPage(props: PageProps<"/[repo]/insights">)
       <ChangeTreemap repo={repo} facts={facts} />
       {insights?.widest ? <WidestMerges facts={facts} widest={insights.widest} /> : null}
       {insights?.areas ? <AreaOwners areas={insights.areas} /> : null}
-    </div>
+    </PageStack>
   );
 }

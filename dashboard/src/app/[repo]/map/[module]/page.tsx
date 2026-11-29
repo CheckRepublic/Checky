@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { AppLink } from "@/components/AppLink";
 import { Chip } from "@/components/Chip";
+import { PageStack } from "@/components/PageGrid";
 import { PageHeader } from "@/components/PageHeader";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { GraphFocus } from "@/components/views/GraphFocus";
@@ -41,7 +42,7 @@ export default async function ModulePage(props: Props) {
   const info = graph?.byName.get(name);
 
   return (
-    <div className="flex flex-col gap-4">
+    <PageStack>
       <PageHeader
         breadcrumb={
           <Breadcrumb>
@@ -75,6 +76,6 @@ export default async function ModulePage(props: Props) {
       />
 
       <GraphFocus repo={repo} module={name} snapshot={snapshot?.label} />
-    </div>
+    </PageStack>
   );
 }

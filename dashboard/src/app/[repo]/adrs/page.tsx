@@ -10,11 +10,13 @@ import { TeamAgenda } from "@/components/decisions/TeamAgenda";
 import { decisionHref, DecisionRow, monthOf } from "@/components/DecisionRow";
 import { DirectionMark, LocationList } from "@/components/DriftMarks";
 import { EmptyState } from "@/components/EmptyState";
+import { Fold } from "@/components/Fold";
 import { InfoTip } from "@/components/InfoTip";
 import { ModelTag } from "@/components/ModelText";
 import { noteHref, NoteLink } from "@/components/NoteLink";
 import { NoteRef } from "@/components/NoteRef";
 import { OpenOnHash } from "@/components/OpenOnHash";
+import { PageStack } from "@/components/PageGrid";
 import { PageHeader } from "@/components/PageHeader";
 import { Panel } from "@/components/Panel";
 import { ReviewForm } from "@/components/ReviewForm";
@@ -49,6 +51,9 @@ interface Against {
   verdict: Verdict;
   decisions: Note[];
 }
+
+// A figure that was not measured must not be the loudest thing in the row of tiles.
+const notAvailable = <span className="text-lg font-medium text-faint">n/a</span>;
 
 const plural = (count: number, one: string, many: string) => `${formatInt(count)} ${count === 1 ? one : many}`;
 
@@ -178,8 +183,8 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
 
   if (decisions.length === 0 && rules.length === 0 && rejected.length === 0) {
     return (
-      <div className="flex flex-col gap-5">
-        <PageHeader title="Decisions" />
+      <PageStack>
+        <PageHeader title="Decisions" description="The team's decisions, and whether the code keeps to them." />
         <EmptyState title={`${name} has no decision record and no rule`}>
           <p>
             The repository holds no file that records an architecture decision, and the configuration of this analysis names no architecture rule for it. So
@@ -194,7 +199,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
                 : "The export holds such steps, but no draft for them."}
           </p>
         </EmptyState>
-      </div>
+      </PageStack>
     );
   }
 
@@ -272,7 +277,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
       ? [
           {
             label: `Rule violations at ${head?.label ?? "head"}`,
-            value: atHead ? countText(atHead.count, atHead.exact) : "n/a",
+            value: atHead ? countText(atHead.count, atHead.exact) : notAvailable,
             hint: !atHead
               ? "not checked"
               : start && atFirst && snapshots.length > 1 && atFirst.count !== atHead.count
@@ -283,7 +288,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
             info: "One violation per rule, source module and target module, as the detector rule_violation counts them.",
           },
           checkedAtHead === 0
-            ? { label: "Rules kept", value: "n/a", hint: "not checked" }
+            ? { label: "Rules kept", value: notAvailable, hint: "not checked" }
             : { label: "Rules kept", value: `${formatInt(kept)} / ${formatInt(checkedAtHead)}`, hint: `at ${head?.label ?? "head"}` },
         ]
       : []),
@@ -305,7 +310,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
       header: "Drift item",
       cell: (row) => (
         <span className="flex min-w-56 flex-col items-start gap-0.5">
-          <NoteLink repo={repo} id={row.item.note.id} className="text-[13.5px] leading-snug font-medium" title={row.item.note.summary}>
+          <NoteLink repo={repo} id={row.item.note.id} className="text-sm leading-snug font-medium" title={row.item.note.summary}>
             {row.item.title}
           </NoteLink>
           <span className="font-mono text-xs text-faint">{row.pair.label}</span>
@@ -351,8 +356,17 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
     { id: "code", header: "Code", cell: (row) => <LocationList locations={row.item.locations} github={github} commit={row.pair.toCommit} max={1} /> },
   ];
 
+  const decisionList = (
+    // flex, because the sort order of the controls places the rows with the CSS order property
+    <ul id="decision-list" className="m-0 flex list-none flex-col p-0">
+      {decisions.map((decision) => (
+        <DecisionRow key={decision.note.id} repo={repo} decision={decision} github={github} reviewer={reviewer} />
+      ))}
+    </ul>
+  );
+
   return (
-    <div className="flex flex-col gap-5">
+    <PageStack>
       <OpenOnHash prefix="adr-" />
       <PageHeader title="Decisions" description="The team's decisions, and whether the code keeps to them." />
 
@@ -395,19 +409,16 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
           info={coverageInfo}
         >
           <HistoryLine decisions={decisions} snapshots={snapshots} />
-          {decisions.length > MANY ? <DecisionListControls scope="decision-list" entries={decisions.map((decision) => decision.note.id).join(" ")} levels={confidenceLevels(drafts.map((decision) => decision.confidence))} /> : null}
-          {/* flex, because the sort order above places the rows with the CSS order property */}
-          <ul id="decision-list" className="m-0 flex list-none flex-col p-0">
-            {decisions.map((decision) => (
-              <DecisionRow key={decision.note.id} repo={repo} decision={decision} github={github} reviewer={reviewer} />
-            ))}
-          </ul>
+          {decisions.length > MANY ? (
+            <DecisionListControls scope="decision-list" entries={decisions.map((decision) => decision.note.id).join(" ")} levels={confidenceLevels(drafts.map((decision) => decision.confidence))}>
+              {decisionList}
+            </DecisionListControls>
+          ) : (
+            decisionList
+          )}
           {restated.length > 0 ? (
-            <details className="border-t border-border pt-3 text-[13px]" id="restated">
-              <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">
-                {plural(restated.length, "draft restates", "drafts restate")} a decision above
-              </summary>
-              <ul className="m-0 mt-2 flex list-none flex-col gap-1.5 p-0">
+            <Fold tone="quiet" id="restated" className="border-t border-border pt-3 text-[13px]" contentClassName="mt-2" summary={`${plural(restated.length, "draft restates", "drafts restate")} a decision above`}>
+              <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
                 {restated.map((decision) => (
                   <li key={decision.note.id} id={`adr-${decision.note.id}`} className="scroll-mt-24">
                     <AppLink href={decisionHref(repo, decision.note.id)}>{decision.title}</AppLink>
@@ -416,12 +427,11 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
                   </li>
                 ))}
               </ul>
-            </details>
+            </Fold>
           ) : null}
           {rejected.length > 0 ? (
-            <details className="border-t border-border pt-3 text-[13px]" id="rejected">
-              <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">{plural(rejected.length, "rejected draft", "rejected drafts")}</summary>
-              <ul className="m-0 mt-3 flex list-none flex-col gap-3.5 p-0">
+            <Fold tone="quiet" id="rejected" className="border-t border-border pt-3 text-[13px]" summary={plural(rejected.length, "rejected draft", "rejected drafts")}>
+              <ul className="m-0 flex list-none flex-col gap-3.5 p-0">
                 {rejected.map((entry) => (
                   <li key={entry.note.id} className="flex flex-col gap-1">
                     <div>
@@ -435,7 +445,7 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
                   </li>
                 ))}
               </ul>
-            </details>
+            </Fold>
           ) : null}
         </Panel>
       ) : null}
@@ -494,9 +504,9 @@ export default async function DecisionsPage(props: PageProps<"/[repo]/adrs">) {
           info="Verdicts of the decision model on drift items. Against a draft it is a signal only, not a violation."
           flush
         >
-          <DataTable columns={againstColumns} rows={against} rowKey={(row) => row.item.note.id} empty="No drift item runs against a decision." />
+          <DataTable className="min-w-[52rem]" columns={againstColumns} rows={against} rowKey={(row) => row.item.note.id} empty="No drift item runs against a decision." />
         </Panel>
       ) : null}
-    </div>
+    </PageStack>
   );
 }

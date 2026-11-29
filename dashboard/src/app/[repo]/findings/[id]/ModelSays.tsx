@@ -5,6 +5,7 @@ import { Fold } from "@/components/Fold";
 import { Mascot } from "@/components/Mascot";
 import { MODEL_FRAME, ModelTag, modelTitle } from "@/components/ModelText";
 import { NoteLink } from "@/components/NoteLink";
+import { cardTitle, subTitle } from "@/components/type";
 import { capitalize } from "@/lib/detectors";
 import type { Finding } from "@/lib/findings";
 import type { Note } from "@/lib/types";
@@ -34,7 +35,7 @@ export function hasModelContent(finding: Finding): boolean {
 function Part({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col gap-1">
-      <h3 className="text-[13px] font-semibold text-llm">{label}</h3>
+      <h3 className={cn(subTitle, "text-llm")}>{label}</h3>
       <p className="leading-relaxed [overflow-wrap:anywhere]">
         <CodeSpans text={value} />
       </p>
@@ -99,12 +100,12 @@ export function ModelSays({ repo, finding, notes, refused }: { repo: string; fin
     <section
       id="interpretation"
       aria-labelledby="interpretation-heading"
-      className={cn("flex min-w-0 scroll-mt-24 flex-col gap-4 rounded-r-lg p-5", MODEL_FRAME[llm ? "llm" : "decision_model"])}
+      className={cn("flex min-w-0 scroll-mt-24 flex-col gap-4 rounded-r-lg px-5 py-4", MODEL_FRAME[llm ? "llm" : "decision_model"])}
     >
       {/* A review names Checky in its heading, so his face stands in for the mark; without one the mark stays. */}
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5" title={judgment ? modelTitle("llm", text(payload.model) || undefined) : undefined}>
         {judgment ? <Mascot still size={22} /> : null}
-        <h2 id="interpretation-heading" className="text-base font-semibold text-foreground">
+        <h2 id="interpretation-heading" className={cardTitle}>
           {judgment ? "Checky's review" : "No review"}
         </h2>
         {judgment ? null : <ModelTag type={llm ? "llm" : "decision_model"} />}
@@ -148,7 +149,7 @@ export function ModelSays({ repo, finding, notes, refused }: { repo: string; fin
       {triage ? (
         <div className={cn("flex flex-col gap-2", llm && "border-t border-llm-strong/30 pt-3")}>
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-[13px] font-semibold text-foreground">Pre-sorting</h3>
+            <h3 className={subTitle}>Pre-sorting</h3>
             {llm ? <ModelTag type="decision_model" /> : null}
           </div>
           <dl className="m-0 grid grid-cols-[minmax(0,1fr)_max-content] gap-x-4 gap-y-1 text-[13px]">

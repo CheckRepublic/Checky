@@ -12,12 +12,13 @@ import { JsonView } from "@/components/JsonView";
 import { KindChip } from "@/components/KindChip";
 import { LevelChip } from "@/components/LevelChip";
 import { NoteLink } from "@/components/NoteLink";
-import { PageGrid } from "@/components/PageGrid";
+import { PageGrid, PageStack } from "@/components/PageGrid";
 import { PageHeader } from "@/components/PageHeader";
 import { Panel } from "@/components/Panel";
 import { PayloadView } from "@/components/PayloadView";
 import { ThinkerChip } from "@/components/ThinkerChip";
 import { TraceChain } from "@/components/TraceChain";
+import { subTitle } from "@/components/type";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { getAttachment, getManifest, getNote, getNoteIndex, getRelations, traceChain, traceDependents } from "@/lib/board";
 import { pullRequestUrl } from "@/lib/drift";
@@ -226,13 +227,13 @@ export default async function NotePage(props: Props) {
           </p>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-x-7 gap-y-4">
             <div className="flex min-w-0 flex-col gap-1">
-              <h3 className="text-sm font-semibold">
+              <h3 className={subTitle}>
                 Largest modules <span className="font-normal text-faint tabular-nums">{Math.min(GRAPH_ROWS, graphModules.length)} of {formatInt(graphModules.length)}</span>
               </h3>
               <DataTable columns={moduleColumns} rows={graphModules.slice(0, GRAPH_ROWS)} rowKey={(row) => row.name} empty="The graph names no module." />
             </div>
             <div className="flex min-w-0 flex-col gap-1">
-              <h3 className="text-sm font-semibold">
+              <h3 className={subTitle}>
                 Heaviest edges <span className="font-normal text-faint tabular-nums">{Math.min(GRAPH_ROWS, graphEdges.length)} of {formatInt(graphEdges.length)}</span>
               </h3>
               <DataTable columns={edgeColumns} rows={graphEdges.slice(0, GRAPH_ROWS)} rowKey={(row) => `${row.src}->${row.dst}`} empty="The graph has no edge between modules." />
@@ -306,7 +307,7 @@ export default async function NotePage(props: Props) {
   if (attachmentPanel) tabs.push({ value: "attachment", label: "Attachment", content: attachmentPanel });
 
   return (
-    <div className="flex min-w-0 flex-col gap-5">
+    <PageStack>
       <PageHeader
         eyebrow={
           <>
@@ -362,7 +363,7 @@ export default async function NotePage(props: Props) {
           <HashTabs label="Sections of this note" defaultValue={note.payload_omitted ? "trace" : "payload"} tabs={tabs} />
         </div>
 
-        <Panel title="Facts" span={4} className="lg:mt-[60px]">
+        <Panel title="Facts" span={4} className="lg:mt-[68px]">
           <dl className="m-0 grid grid-cols-[minmax(96px,max-content)_minmax(0,1fr)] gap-x-4">
             <Fact label="Written by">
               {note.thinker ? <ThinkerChip thinker={note.thinker} type={types[note.thinker]} /> : <span className="text-faint">unknown</span>}
@@ -441,6 +442,6 @@ export default async function NotePage(props: Props) {
           </dl>
         </Panel>
       </PageGrid>
-    </div>
+    </PageStack>
   );
 }

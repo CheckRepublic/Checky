@@ -1,5 +1,6 @@
 import { Fold } from "@/components/Fold";
 import { NoteLink } from "@/components/NoteLink";
+import { subTitle } from "@/components/type";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { joinClauses, seriesSummary, topList } from "@/lib/chartSummary";
 import { formatDate } from "@/lib/format";
@@ -35,7 +36,7 @@ type XKind = "time" | "number" | "category";
 
 const MAX_FACETS = 12;
 
-const TICK = "fill-faint font-mono text-[10.5px] tabular-nums";
+const TICK = "fill-faint font-mono text-[11px] tabular-nums";
 const VALUE = "text-right font-mono text-xs text-foreground tabular-nums";
 const NOTE = "text-xs text-muted-foreground";
 const FACETS = "grid grid-cols-[repeat(auto-fill,minmax(min(100%,230px),1fr))] gap-x-6 gap-y-4";
@@ -243,7 +244,7 @@ export async function Chart({ repo, query, mark, x, y, color }: ChartProps) {
       <div className={FACETS}>
         {displayed.map((entry) => (
           <section key={entry.name} className="min-w-0">
-            <h4 className="mb-1 truncate text-[13px] font-semibold">{entry.name}</h4>
+            <h4 className={cn(subTitle, "mb-1 truncate")}>{entry.name}</h4>
             <Bars repo={repo} points={entry.rows} min={min} max={max} />
           </section>
         ))}
@@ -260,7 +261,7 @@ export async function Chart({ repo, query, mark, x, y, color }: ChartProps) {
       <div className={FACETS}>
         {series.map((name) => (
           <section key={name} className="min-w-0">
-            <h4 className="mb-1 truncate text-[13px] font-semibold">{name}</h4>
+            <h4 className={cn(subTitle, "mb-1 truncate")}>{name}</h4>
             <LinePanel points={shown.filter((point) => point.series === name)} scale={scale} yTicks={yTicks} small label={`${detail}: ${name}`} />
           </section>
         ))}

@@ -6,6 +6,7 @@ import { HashTabs } from "@/components/HashTabs";
 import { PageGrid } from "@/components/PageGrid";
 import { Panel } from "@/components/Panel";
 import { Tiles } from "@/components/Tiles";
+import { subTitle } from "@/components/type";
 import { getManifest, query } from "@/lib/board";
 import { getFindings } from "@/lib/findings";
 import { formatInt } from "@/lib/format";
@@ -51,7 +52,7 @@ function Neighbours({
   const max = Math.max(1, ...edges.map((edge) => edge.weight));
   return (
     <div className="flex min-w-0 flex-col gap-1.5 self-start">
-      <h3 className="text-sm font-semibold text-foreground">
+      <h3 className={subTitle}>
         {title} <span className="ml-1 font-mono font-normal text-muted-foreground tabular-nums">{edges.length}</span>
       </h3>
       {edges.length === 0 ? (

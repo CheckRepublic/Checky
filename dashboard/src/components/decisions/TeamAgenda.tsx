@@ -1,10 +1,12 @@
-import { CheckIcon, ChevronRightIcon } from "lucide-react";
+import { CheckIcon } from "lucide-react";
 
 import { AppLink } from "@/components/AppLink";
 import { Panel } from "@/components/Panel";
 import { Segmented } from "@/components/Segmented";
 import { Button } from "@/components/ui/button";
+import { subTitle } from "@/components/type";
 import type { AgendaPoint } from "@/lib/agenda";
+import { cn } from "@/lib/utils";
 
 import { CopyAgenda } from "./CopyAgenda";
 
@@ -36,10 +38,10 @@ export function TeamAgenda({ since, points, more, periods, heading }: TeamAgenda
       description={since ? `Decisions found in the code since ${since}, and drift against earlier ones` : "The newest decisions found in the code, and drift against earlier ones"}
       info="I read these decisions out of the pull requests. Nobody wrote them down as a decision, so your team says whether each one was intended. The order: drift against a decision first, then the new decisions, the one that rests on the most sources first."
       actions={
-        <div className="flex flex-wrap items-center gap-2">
+        <>
           {periods.length > 1 ? <Segmented label="Period" showLabel={false} options={periods} /> : null}
           {points.length > 0 ? <CopyAgenda heading={heading} points={points} /> : null}
-        </div>
+        </>
       }
       flush
       className="scroll-mt-4"
@@ -57,7 +59,7 @@ export function TeamAgenda({ since, points, more, periods, heading }: TeamAgenda
                 {index + 1}
               </span>
               <div className="flex min-w-0 flex-col gap-1">
-                <h3 className="text-[15px] leading-snug font-semibold [overflow-wrap:anywhere]">{point.title}</h3>
+                <h3 className={cn(subTitle, "[overflow-wrap:anywhere]")}>{point.title}</h3>
                 <p className="text-[13px] leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{point.what}</p>
                 {point.reason ? (
                   <p className="text-[13px] leading-relaxed [overflow-wrap:anywhere]">
@@ -73,7 +75,6 @@ export function TeamAgenda({ since, points, more, periods, heading }: TeamAgenda
               <Button asChild variant="outline" size="sm" className="col-start-2 justify-self-start lg:col-start-3">
                 <AppLink href={point.href}>
                   Open the brief
-                  <ChevronRightIcon data-icon="inline-end" aria-hidden="true" />
                 </AppLink>
               </Button>
             </li>

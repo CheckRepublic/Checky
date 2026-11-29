@@ -1,5 +1,6 @@
 import { NoteLink } from "@/components/NoteLink";
 import { RESULT_LINK } from "@/components/ResultCard";
+import { cardTitle } from "@/components/type";
 import { Badge } from "@/components/ui/badge";
 import { ToneBadge } from "@/components/views/ToneBadge";
 import { formatInt } from "@/lib/format";
@@ -46,7 +47,7 @@ export function NoVerdict({ repo, month, pairLabel, ledger, counts, notComparabl
       {/* The right padding keeps the top right corner free for Checky, as on the ledger. */}
       <header className="flex min-w-0 flex-col gap-1.5 pr-[70px] lg:col-span-4 lg:pr-0">
         <h3 id="no-verdict-title" className="flex flex-col gap-1">
-          <span className="text-base leading-snug font-semibold">{question}</span>
+          <span className={cardTitle}>{question}</span>
           {/* The ledger's answer stands here at the same size; muted, as the ledger draws a value that was not compared. */}
           <span className="text-[32px] leading-none font-semibold text-muted-foreground">No answer.</span>
         </h3>

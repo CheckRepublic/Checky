@@ -1,5 +1,6 @@
 import { Fold } from "@/components/Fold";
 import { NoteLink } from "@/components/NoteLink";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatNumber, niceTicks } from "@/components/views/values";
 import { joinClauses, seriesSummary } from "@/lib/chartSummary";
 import type { Changepoint, PairInfo, TrendPoint, TrendSeries } from "@/lib/drift";
@@ -259,43 +260,43 @@ export function OverTime({ repo, series, changepoints, pair, cutoff, zero = fals
       </div>
       {legendCellClassName ? null : legend}
       <Fold summary="Show the data" count={snapshots.length} className="text-[13px]" contentClassName="mt-2">
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse [&_td]:border-b [&_td]:border-border [&_td]:py-1.5 [&_td]:pr-4 [&_td]:whitespace-nowrap [&_th]:border-b [&_th]:border-border [&_th]:py-1.5 [&_th]:pr-4 [&_th]:text-left [&_th]:text-xs [&_th]:font-medium [&_th]:whitespace-nowrap [&_th]:text-muted-foreground">
-            <thead>
-              <tr>
-                <th>Snapshot</th>
-                <th>Date</th>
-                {series.map((entry) => (
-                  <th key={entry.metric} className="text-right!">
-                    {entry.title}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {snapshots.map((snapshot) => (
-                <tr key={snapshot.label}>
-                  <td className="font-mono">{snapshot.label}</td>
-                  <td className="tabular-nums">{formatDate(snapshot.date)}</td>
-                  {series.map((entry) => {
-                    const point = value(entry, snapshot.label);
-                    return (
-                      <td key={entry.metric} className="text-right tabular-nums">
-                        {point ? (
-                          <NoteLink repo={repo} id={point.noteId} title="Open the metric note with its trace">
-                            {formatNumber(point.value)}
-                          </NoteLink>
-                        ) : (
-                          <span className="text-faint">none</span>
-                        )}
-                      </td>
-                    );
-                  })}
-                </tr>
+        <Table className="text-[13px]">
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col" className="pl-0">
+                Snapshot
+              </TableHead>
+              <TableHead scope="col">Date</TableHead>
+              {series.map((entry) => (
+                <TableHead key={entry.metric} scope="col" className="text-right last:pr-0">
+                  {entry.title}
+                </TableHead>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {snapshots.map((snapshot) => (
+              <TableRow key={snapshot.label}>
+                <TableCell className="pl-0 font-mono">{snapshot.label}</TableCell>
+                <TableCell className="tabular-nums">{formatDate(snapshot.date)}</TableCell>
+                {series.map((entry) => {
+                  const point = value(entry, snapshot.label);
+                  return (
+                    <TableCell key={entry.metric} className="text-right tabular-nums last:pr-0">
+                      {point ? (
+                        <NoteLink repo={repo} id={point.noteId} title="Open the metric note with its trace">
+                          {formatNumber(point.value)}
+                        </NoteLink>
+                      ) : (
+                        <span className="text-faint">none</span>
+                      )}
+                    </TableCell>
+                  );
+                })}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       </Fold>
     </div>
   );

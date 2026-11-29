@@ -1,4 +1,6 @@
 import { Segmented } from "@/components/Segmented";
+import { statValue } from "@/components/Tiles";
+import { cardTitle } from "@/components/type";
 import { counted, joinClauses, seriesSummary } from "@/lib/chartSummary";
 import type { Changepoint } from "@/lib/drift";
 import { fullDay, MEASURES, monthLabel, type MeasureId, type MeasurePoint } from "@/lib/today";
@@ -79,7 +81,7 @@ export function TrendTile({ repo, series, measure, hrefFor, marks, className }: 
     <section data-checky-target="trend" className={cn("flex min-w-0 flex-col gap-3 rounded-lg bg-card px-5 py-4 shadow-card", className)}>
       <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <h2 className="text-base leading-snug font-semibold">{drawable ? spanTitle(from, to) : "Over time"}</h2>
+          <h2 className={cardTitle}>{drawable ? spanTitle(from, to) : "Over time"}</h2>
           <p className="text-sm text-muted-foreground">
             {chosen.title}
             {drawable ? ` at ${points.length} snapshots, ${monthLabel(first!.date)} to ${monthLabel(last!.date)}.` : ""}
@@ -87,7 +89,7 @@ export function TrendTile({ repo, series, measure, hrefFor, marks, className }: 
           </p>
         </div>
         {last ? (
-          <p className="text-[26px] leading-none font-semibold text-chart-1 tabular-nums">
+          <p className={statValue}>
             {formatCount(last.value)}
             <span className="text-sm font-medium text-muted-foreground"> now</span>
           </p>

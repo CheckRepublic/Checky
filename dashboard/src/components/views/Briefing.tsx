@@ -8,15 +8,16 @@ import { InfoTip } from "@/components/InfoTip";
 import { MascotCallout } from "@/components/MascotCallout";
 import { ModelTag } from "@/components/ModelText";
 import { NoteLink } from "@/components/NoteLink";
-import { PageGrid } from "@/components/PageGrid";
+import { PageGrid, PageStack } from "@/components/PageGrid";
 import { PageHeader } from "@/components/PageHeader";
 import { Panel } from "@/components/Panel";
 import { PayloadView } from "@/components/PayloadView";
-import { RESULT_LINK, ResultAction } from "@/components/ResultCard";
+import { ResultAction } from "@/components/ResultCard";
 import { RankNumeral, ScoreBadge } from "@/components/ScoreBadge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { cardTitle, sectionTitle, subTitle } from "@/components/type";
 import { getManifest, getNoteIndex, getNotes } from "@/lib/board";
 import { seriesSummary } from "@/lib/chartSummary";
 import { detectorNoun } from "@/lib/detectors";
@@ -88,7 +89,7 @@ function FixFirstCard({
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-3 px-5 pt-4 pb-3 md:grid-cols-[auto_minmax(0,1fr)_auto]">
         <RankNumeral rank={position} className="pt-0.5" />
         <div className="flex min-w-0 flex-col gap-1">
-          <h3 className="text-base leading-snug font-semibold [overflow-wrap:anywhere]">
+          <h3 className={cn(cardTitle, "[overflow-wrap:anywhere]")}>
             <AppLink href={findingHref(repo, finding.id)} className="text-foreground no-underline hover:text-primary hover:underline">
               {finding.title}
             </AppLink>
@@ -118,20 +119,21 @@ function FixFirstCard({
       </div>
 
       <Collapsible defaultOpen={open}>
-        {/* One primary action per card, as on a Check24 result; everything else is a plain text link. */}
+        {/* One action button per card, as on a Check24 result; everything else is a plain text link. */}
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3 px-5 pb-4 pl-[4.5rem] max-md:pl-5">
           {finding.modules.length > 0 ? (
-            <AppLink href={mapHref(repo, { snapshot, highlight: finding.modules })} className={RESULT_LINK}>
-              Show in graph
-            </AppLink>
+            <Button asChild variant="link" size="sm" className="font-normal">
+              <AppLink href={mapHref(repo, { snapshot, highlight: finding.modules })}>Show in graph</AppLink>
+            </Button>
           ) : null}
           <CollapsibleTrigger asChild>
-            <button type="button" className={cn(RESULT_LINK, "group inline-flex items-center gap-1")}>
+            <Button type="button" variant="link" size="sm" className="group font-normal">
               Details
               <ChevronDownIcon className="size-4 transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
-            </button>
+            </Button>
           </CollapsibleTrigger>
-          <ResultAction href={findingHref(repo, finding.id, "code")} className="md:ml-auto">
+          {/* Filled on the first card only, as in the findings list: one primary action per page. */}
+          <ResultAction href={findingHref(repo, finding.id, "code")} variant={open ? "default" : "outline"} className="md:ml-auto">
             Show code
           </ResultAction>
         </div>
@@ -141,11 +143,11 @@ function FixFirstCard({
           <div className="grid gap-6 border-t border-border px-5 py-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
             <div className="flex min-w-0 flex-col gap-6">
               <section className="flex min-w-0 flex-col gap-2">
-                <h4 className="text-[13px] font-semibold">Rank factors</h4>
+                <h4 className={subTitle}>Rank factors</h4>
                 <ScoreFactors factors={finding.factors} missing={finding.missing} score={finding.score} layout="rows" />
               </section>
               <section className="flex min-w-0 flex-col gap-2">
-                <h4 className="text-[13px] font-semibold">Measured</h4>
+                <h4 className={subTitle}>Measured</h4>
                 <Measures measures={finding.measures} detector={finding.detector} limit={6} />
                 {finding.candidate ? (
                   <NoteLink repo={repo} id={finding.candidate.id} className="w-fit text-xs text-primary no-underline hover:underline">
@@ -155,7 +157,7 @@ function FixFirstCard({
               </section>
             </div>
             <section className="flex min-w-0 flex-col gap-2">
-              <h4 className="text-[13px] font-semibold">Checky&apos;s review</h4>
+              <h4 className={subTitle}>Checky&apos;s review</h4>
               <JudgmentView repo={repo} finding={finding} notes={notes} />
             </section>
           </div>
@@ -526,11 +528,11 @@ async function NewUsages({ repo, module, snapshot }: { repo: string; module: str
     <Panel title="New usages" description={`Of ${module}, since the snapshot before`}>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,380px),1fr))] gap-x-8 gap-y-4">
         <div className="flex min-w-0 flex-col gap-2">
-          <h3 className="text-[13px] font-semibold">Modules that started to use {module}</h3>
+          <h3 className={subTitle}>Modules that started to use {module}</h3>
           {list(incoming, "src", `No module started to use ${module}.`)}
         </div>
         <div className="flex min-w-0 flex-col gap-2">
-          <h3 className="text-[13px] font-semibold">Modules {module} started to use</h3>
+          <h3 className={subTitle}>Modules {module} started to use</h3>
           {list(outgoing, "dst", `${module} started to use no new module.`)}
         </div>
       </div>
@@ -601,7 +603,7 @@ export async function Briefing({ repo, persona, note, module }: BriefingProps) {
   const fixFirst = (title: string, tag: string | undefined) => (
     <section className="flex min-w-0 flex-col gap-3" aria-label={title}>
       <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 className="text-lg font-semibold">{title}</h2>
+        <h2 className={sectionTitle}>{title}</h2>
         {tag ? <span className="text-[13px] text-muted-foreground">{tag}</span> : null}
         <AppLink href={findingsHref(repo, { module: chosen || undefined })} className="ml-auto text-sm font-medium no-underline hover:underline">
           All {chosen ? inModule.length : all.ranked.length} findings
@@ -641,7 +643,7 @@ export async function Briefing({ repo, persona, note, module }: BriefingProps) {
   const isLlm = types[note.thinker] === "llm";
 
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <PageStack>
       {/* Checky sits in the header row instead of its own card, so the first finding starts higher up. */}
       <PageHeader
         title={text(payload.headline) || note.summary}
@@ -675,7 +677,7 @@ export async function Briefing({ repo, persona, note, module }: BriefingProps) {
       />
 
       {persona === "engineer" ? (
-        <section aria-label="Module" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-card px-5 py-3 text-[13px] shadow-card">
+        <section aria-label="Module" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-card px-5 py-4 text-[13px] shadow-card">
           <ParamSelect
             param="module"
             label="My module"
@@ -759,6 +761,6 @@ export async function Briefing({ repo, persona, note, module }: BriefingProps) {
           <Lights repo={repo} note={note} snapshot={label} />
         </PageGrid>
       ) : null}
-    </div>
+    </PageStack>
   );
 }

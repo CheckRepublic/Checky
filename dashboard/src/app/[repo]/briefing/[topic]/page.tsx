@@ -6,7 +6,7 @@ import { AppLink } from "@/components/AppLink";
 import { LookFirstFacts, TopicExhibit } from "@/components/briefing/TopicExhibit";
 import { forRole, typeName } from "@/components/briefing/words";
 import { NoteLink } from "@/components/NoteLink";
-import { PageGrid } from "@/components/PageGrid";
+import { PageGrid, PageStack } from "@/components/PageGrid";
 import { PageHeader } from "@/components/PageHeader";
 import { Panel } from "@/components/Panel";
 import { RESULT_LINK } from "@/components/ResultCard";
@@ -88,7 +88,7 @@ export default async function BriefingTopicPage(props: PageProps<"/[repo]/briefi
     // Every candidate that names the change, with what it measured about it.
     const signs = facts.candidates.flatMap((candidate) => candidate.entries.filter((entry) => entry.ref === look.ref).map((entry) => ({ candidate, entry })));
     return (
-      <div className="flex min-w-0 flex-col gap-5">
+      <PageStack>
         <PageHeader breadcrumb={back} title={`${look.number} · ${look.title}`} description={look.why} />
         <PageGrid>
           <div className="col-span-12 flex min-w-0 flex-col gap-4 lg:col-span-8 lg:gap-5">
@@ -114,7 +114,7 @@ export default async function BriefingTopicPage(props: PageProps<"/[repo]/briefi
             </Panel>
           ) : null}
         </PageGrid>
-      </div>
+      </PageStack>
     );
   }
 
@@ -127,7 +127,7 @@ export default async function BriefingTopicPage(props: PageProps<"/[repo]/briefi
   const items = topic.candidate.entries;
 
   return (
-    <div className="flex min-w-0 flex-col gap-5">
+    <PageStack>
       <PageHeader breadcrumb={back} title={topic.statement} description={topic.why || undefined} />
       <PageGrid>
         <div className="col-span-12 flex min-w-0 flex-col gap-4 lg:col-span-8 lg:gap-5">
@@ -182,6 +182,6 @@ export default async function BriefingTopicPage(props: PageProps<"/[repo]/briefi
           </div>
         </Panel>
       </PageGrid>
-    </div>
+    </PageStack>
   );
 }

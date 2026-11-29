@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { sectionTitle } from "@/components/type";
+
 interface SectionProps {
   /** The anchor other pages link to, for example "code". */
   id: string;
@@ -20,7 +22,7 @@ export function Section({ id, number, title, children }: SectionProps) {
         <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand text-[13px] font-semibold text-brand-foreground tabular-nums">
           {number}
         </span>
-        <h2 id={heading} className="text-lg leading-snug font-semibold text-foreground">
+        <h2 id={heading} className={sectionTitle}>
           {title}
         </h2>
       </div>

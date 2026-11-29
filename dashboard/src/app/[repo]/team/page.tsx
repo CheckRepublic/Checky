@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { Panel } from "@/components/Panel";
 import { QuarterChart, type QuarterPoint } from "@/components/QuarterChart";
 import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatNumber } from "@/components/views/values";
 import { getManifest, getNotes } from "@/lib/board";
 import { formatDate, formatInt } from "@/lib/format";
@@ -35,6 +36,7 @@ import { formatMinutes, formatQuarter } from "@/lib/reviewDepth";
 export const metadata: Metadata = { title: "Team" };
 
 const TITLE = "Teamwork";
+const DESCRIPTION = "Signals of review collaboration and of the tone of the discussion, for the team as a whole, per calendar quarter.";
 
 // Grid lines of a small share fall between whole percents (2.5%), which the rounded value format would misstate.
 const percentTick = (value: number) => `${Number((value * 100).toFixed(1)).toLocaleString("en-US")}%`;
@@ -73,7 +75,7 @@ function SignalChart({ harmony, signal }: { harmony: Harmony; signal: HarmonySig
 
 function Charts({ harmony, signals }: { harmony: Harmony; signals: readonly HarmonySignal[] }) {
   return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-x-8 gap-y-5 pt-1 pb-4">
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-x-8 gap-y-5 pt-1">
       {signals.map((signal) => (
         <SignalChart key={signal.id} harmony={harmony} signal={signal} />
       ))}
@@ -89,7 +91,7 @@ function GroupPanel({ harmony, group }: { harmony: Harmony; group: SignalGroup }
   const quiet = group === "tone" ? toneLine(harmony) : "";
   return (
     <Panel title={GROUP_TITLE[group]} description={group === "tone" ? toneSource(harmony) : "counted from the review records of merged pull requests"} id={group}>
-      {quiet ? <p className="pb-2 text-sm text-muted-foreground">{quiet}</p> : null}
+      {quiet ? <p className="text-sm text-muted-foreground">{quiet}</p> : null}
       <Charts harmony={harmony} signals={signals} />
     </Panel>
   );
@@ -107,7 +109,7 @@ function Reading({ theme }: { theme: HarmonyTheme }) {
 function ThemeOverview({ harmony }: { harmony: Harmony }) {
   return (
     <Panel title={harmony.headline || "Themes"} description="four themes, each read from several signals by a fixed rule" id="themes">
-      <ul className="m-0 grid list-none gap-x-8 gap-y-4 p-0 pb-4 sm:grid-cols-2">
+      <ul className="m-0 grid list-none gap-x-8 gap-y-4 p-0 sm:grid-cols-2">
         {harmony.themes.map((theme) => (
           <li key={theme.id} data-harmony-theme={theme.id} data-harmony-flag={theme.flag} className="flex min-w-0 flex-col gap-1">
             <a href={`#theme-${theme.id}`} className="text-xs font-medium text-muted-foreground no-underline hover:text-primary hover:underline">
@@ -119,7 +121,7 @@ function ThemeOverview({ harmony }: { harmony: Harmony }) {
           </li>
         ))}
       </ul>
-      <p className="border-t border-dashed border-border pt-2.5 pb-4 text-xs text-faint">{JUDGEMENT_LINE}</p>
+      <p className="border-t border-dashed border-border pt-2.5 text-xs text-faint">{JUDGEMENT_LINE}</p>
     </Panel>
   );
 }
@@ -128,7 +130,7 @@ function ThemePanel({ harmony, theme }: { harmony: Harmony; theme: HarmonyTheme 
   const quiet = theme.id === "tone" ? toneLine(harmony) : "";
   return (
     <Panel title={theme.label} description={theme.id === "tone" ? toneSource(harmony) : "counted from the review records of merged pull requests"} id={`theme-${theme.id}`}>
-      <div className="flex flex-col gap-1 pb-3 text-sm">
+      <div className="flex flex-col gap-1 text-sm">
         <Reading theme={theme} />
         {theme.sentence ? <p className="leading-snug">{theme.sentence}</p> : null}
         {quiet && quiet !== theme.sentence ? <p className="text-muted-foreground">{quiet}</p> : null}
@@ -143,38 +145,40 @@ const cell = (signal: HarmonySignal, value: number | null | undefined) => (value
 function DataFold({ harmony }: { harmony: Harmony }) {
   return (
     <Fold summary="Show the data" count={harmony.quarters.length} className="text-[13px]" contentClassName="mt-2">
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse [&_td]:border-b [&_td]:border-border [&_td]:py-1.5 [&_td]:pr-4 [&_td]:whitespace-nowrap [&_th]:border-b [&_th]:border-border [&_th]:py-1.5 [&_th]:pr-4 [&_th]:text-left [&_th]:text-xs [&_th]:font-medium [&_th]:whitespace-nowrap [&_th]:text-muted-foreground">
-          <thead>
-            <tr>
-              <th>Quarter</th>
-              <th className="text-right!">Pull requests merged</th>
-              {harmony.signals.map((signal) => (
-                <th key={signal.id} className="text-right!">
-                  {signal.label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {harmony.quarters.map((quarter) => (
-              <tr key={quarter.quarter}>
-                <td className="tabular-nums">
-                  {formatQuarter(quarter.quarter)}
-                  {quarter.partial ? <span className="text-faint"> · partial</span> : null}
-                  {quarter.enoughPeople ? null : <span className="text-faint"> · too few people</span>}
-                </td>
-                <td className="text-right tabular-nums">{quarter.merged === null ? <span className="text-faint">none</span> : formatInt(quarter.merged)}</td>
-                {harmony.signals.map((signal) => (
-                  <td key={signal.id} className="text-right tabular-nums">
-                    {cell(signal, quarter.values[signal.id])}
-                  </td>
-                ))}
-              </tr>
+      <Table className="text-[13px]">
+        <TableHeader>
+          <TableRow>
+            <TableHead scope="col" className="pl-0">
+              Quarter
+            </TableHead>
+            <TableHead scope="col" className="text-right">
+              Pull requests merged
+            </TableHead>
+            {harmony.signals.map((signal) => (
+              <TableHead key={signal.id} scope="col" className="text-right last:pr-0">
+                {signal.label}
+              </TableHead>
             ))}
-          </tbody>
-        </table>
-      </div>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {harmony.quarters.map((quarter) => (
+            <TableRow key={quarter.quarter}>
+              <TableCell className="pl-0 tabular-nums">
+                {formatQuarter(quarter.quarter)}
+                {quarter.partial ? <span className="text-faint"> · partial</span> : null}
+                {quarter.enoughPeople ? null : <span className="text-faint"> · too few people</span>}
+              </TableCell>
+              <TableCell className="text-right tabular-nums">{quarter.merged === null ? <span className="text-faint">none</span> : formatInt(quarter.merged)}</TableCell>
+              {harmony.signals.map((signal) => (
+                <TableCell key={signal.id} className="text-right tabular-nums last:pr-0">
+                  {cell(signal, quarter.values[signal.id])}
+                </TableCell>
+              ))}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
     </Fold>
   );
 }
@@ -188,7 +192,7 @@ export default async function TeamPage(props: PageProps<"/[repo]/team">) {
   if (!harmony) {
     return (
       <PageGrid>
-        <PageHeader title={TITLE} description={name} />
+        <PageHeader title={TITLE} description={DESCRIPTION} meta={name} />
         <EmptyState title="No team signals in this export" command="checky run">
           <p>This page shows how the team reviews and talks, per quarter, from the team.harmony note. The export holds none.</p>
         </EmptyState>
@@ -206,7 +210,7 @@ export default async function TeamPage(props: PageProps<"/[repo]/team">) {
     <PageGrid>
       <PageHeader
         title={TITLE}
-        description="Signals of review collaboration and of the tone of the discussion, for the team as a whole, per calendar quarter. Each one is set against the median of up to four earlier quarters. Only the themes judge: they read several signals together by fixed rules. A single signal moves up, down or level, which says nothing about good or bad."
+        description={DESCRIPTION}
         meta={
           <>
             <span>
@@ -218,6 +222,11 @@ export default async function TeamPage(props: PageProps<"/[repo]/team">) {
           </>
         }
       />
+      <Fold summary="How to read this page">
+        <p className="m-0 max-w-[80ch] text-sm text-muted-foreground">
+          Each one is set against the median of up to four earlier quarters. Only the themes judge: they read several signals together by fixed rules. A single signal moves up, down or level, which says nothing about good or bad.
+        </p>
+      </Fold>
 
       {themed ? <ThemeOverview harmony={harmony} /> : null}
 
@@ -240,7 +249,7 @@ export default async function TeamPage(props: PageProps<"/[repo]/team">) {
       )}
 
       <Panel title="Limits of these signals" description={coverage || "team-level aggregates only"} id="caveats">
-        <div className="flex flex-col gap-2 pb-4 text-sm">
+        <div className="flex flex-col gap-2 text-sm">
           {harmony.caveats.length > 0 ? (
             <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
               {harmony.caveats.map((caveat) => (
@@ -266,9 +275,7 @@ export default async function TeamPage(props: PageProps<"/[repo]/team">) {
 
       {harmony.quarters.length > 0 ? (
         <Panel title="Per quarter" description={`${formatInt(harmony.quarters.length)} calendar quarters`} id="quarters">
-          <div className="pb-4">
-            <DataFold harmony={harmony} />
-          </div>
+          <DataFold harmony={harmony} />
         </Panel>
       ) : null}
     </PageGrid>

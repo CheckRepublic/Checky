@@ -1,12 +1,14 @@
-import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
+import { ChevronRightIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { DecisionStrip } from "@/components/DecisionStrip";
+import { Fold } from "@/components/Fold";
 import { MODEL_EDGE, ModelTag } from "@/components/ModelText";
 import { NoteLink } from "@/components/NoteLink";
 import { NoteRef } from "@/components/NoteRef";
 import { OpenOnHash } from "@/components/OpenOnHash";
 import { ReviewForm } from "@/components/ReviewForm";
+import { subTitle } from "@/components/type";
 import { getManifest } from "@/lib/board";
 import { loadDecisions, violationsByTarget, type Decision, type DecisionBounds, type DecisionLink } from "@/lib/decisions";
 import { groupSources, sourceSummary, type SourceRow } from "@/lib/decisionSources";
@@ -233,12 +235,12 @@ export async function AdrTimeline({ repo, notes, bounds, review = false, linkabl
                     {decision.removedAfter ? <span title="The newest snapshot no longer holds this file">removed after {decision.removedAfter}</span> : null}
                   </div>
                   <div className="flex items-start gap-3">
-                    <h3 className="m-0 min-w-0 flex-1 text-[15px] leading-snug font-semibold">{decision.title}</h3>
-                    {/* The whole summary opens the card. This is the visible handle for it. */}
-                    <span className="inline-flex h-7 flex-none items-center gap-1.5 rounded-full border border-border-strong px-3 text-xs font-medium whitespace-nowrap text-foreground group-open/card:border-primary group-open/card:text-primary">
+                    <h3 className={cn("m-0 min-w-0 flex-1", subTitle)}>{decision.title}</h3>
+                    {/* The whole summary opens the card. This is the visible handle for it, drawn as a quiet Fold summary. */}
+                    <span className="inline-flex flex-none items-center gap-1 pt-0.5 text-xs font-medium whitespace-nowrap text-muted-foreground group-hover/card:text-foreground">
+                      <ChevronRightIcon className="size-3.5 shrink-0 transition-transform group-open/card:rotate-90" aria-hidden="true" />
                       <span className="group-open/card:hidden">Show details</span>
                       <span className="hidden group-open/card:inline">Hide details</span>
-                      <ChevronDownIcon className="size-3.5 transition-transform group-open/card:rotate-180" aria-hidden="true" />
                     </span>
                   </div>
                   <div className={cn("flex min-w-0 flex-col gap-1", edge)}>
@@ -320,21 +322,26 @@ export async function AdrTimeline({ repo, notes, bounds, review = false, linkabl
                 ) : null}
                 {evidence || relationCount > 0 || decision.missingSources > 0 ? (
                   // Where a decision comes from and what it touches is detail: one line until the reader asks.
-                  <details className="group/more text-[13px]">
-                    <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
-                      <ChevronRightIcon className="size-3.5 transition-transform group-open/more:rotate-90" aria-hidden="true" />
-                      <span className="font-medium">Sources and relations</span>
-                      {evidence ? <span>{evidence}</span> : null}
-                      {evidence && relationCount > 0 ? <span aria-hidden="true">·</span> : null}
-                      {relationCount > 0 ? (
-                        <span>
-                          {relationCount} related {relationCount === 1 ? "decision" : "decisions"}
-                        </span>
-                      ) : null}
-                    </summary>
-                    <div className="mt-2 grid grid-cols-1 gap-x-8 gap-y-4 rounded-lg bg-muted px-3.5 py-3 lg:grid-cols-2">
+                  <Fold
+                    tone="quiet"
+                    className="text-[13px]"
+                    contentClassName="mt-2"
+                    summary={
+                      <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <span>Sources and relations</span>
+                        {evidence ? <span className="font-normal">{evidence}</span> : null}
+                        {evidence && relationCount > 0 ? <span aria-hidden="true">·</span> : null}
+                        {relationCount > 0 ? (
+                          <span className="font-normal">
+                            {relationCount} related {relationCount === 1 ? "decision" : "decisions"}
+                          </span>
+                        ) : null}
+                      </span>
+                    }
+                  >
+                    <div className="grid grid-cols-1 gap-x-8 gap-y-4 rounded-lg bg-muted px-3.5 py-3 lg:grid-cols-2">
                       <section className="flex min-w-0 flex-col gap-2.5">
-                        <h4 className="m-0 text-xs font-semibold">Written from</h4>
+                        <h4 className={cn("m-0", subTitle)}>Written from</h4>
                         {evidence ? null : <p className="m-0 text-muted-foreground">No source is in the export.</p>}
                         <SourceList title="Pull requests" rows={groups.pulls} repo={repo} />
                         <SourceList title="Issues" rows={groups.issues} repo={repo} />
@@ -363,7 +370,7 @@ export async function AdrTimeline({ repo, notes, bounds, review = false, linkabl
                         {decision.missingSources > 0 ? <p className="m-0 text-xs text-muted-foreground">{decision.missingSources} more sources are not in the export.</p> : null}
                       </section>
                       <section className="flex min-w-0 flex-col gap-2.5">
-                        <h4 className="m-0 text-xs font-semibold">Other decisions</h4>
+                        <h4 className={cn("m-0", subTitle)}>Other decisions</h4>
                         {relationCount === 0 ? <p className="m-0 text-muted-foreground">No other decision is related to this one.</p> : null}
                         {relations.map((group) => (
                           <div key={group.label} className="flex flex-col gap-1">
@@ -380,7 +387,7 @@ export async function AdrTimeline({ repo, notes, bounds, review = false, linkabl
                         ))}
                       </section>
                     </div>
-                  </details>
+                  </Fold>
                 ) : null}
                 {review && fromHistory ? <ReviewForm repo={repo} adrId={decision.adrId} reviewed={decision.origin === "confirmed"} stamp={`${decision.origin}:${decision.review?.at ?? ""}`} /> : null}
                 </div>

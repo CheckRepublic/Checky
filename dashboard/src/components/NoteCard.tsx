@@ -32,7 +32,7 @@ const STRIPE: Partial<Record<ThinkerType, string>> = {
 export function NoteCard({ repo, note, thinkerType, lead, children, meta = "full" }: NoteCardProps) {
   const subjects = note.subject.slice(0, 2);
   return (
-    <article className={cn("flex min-w-0 flex-col gap-1.5 rounded-lg bg-card px-4 py-3 shadow-card", thinkerType ? STRIPE[thinkerType] : null)}>
+    <article className={cn("flex min-w-0 flex-col gap-1.5 rounded-lg bg-card px-5 py-4 shadow-card", thinkerType ? STRIPE[thinkerType] : null)}>
       {lead ? <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">{lead}</div> : null}
       <div className="flex items-start gap-2">
         <NoteLink repo={repo} id={note.id} className="min-w-0 flex-1 text-sm leading-snug font-medium [overflow-wrap:anywhere]">

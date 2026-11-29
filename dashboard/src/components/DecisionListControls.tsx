@@ -1,12 +1,16 @@
 "use client";
 
 import { SearchIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { atLeastConfident, RANGE_EVENT } from "@/lib/decisionStrip";
 
 type Sort = "oldest" | "newest" | "title";
+
+/** How many decisions the list shows before "Show more". A repository with hundreds of drafts would make the page tens of screens long. */
+const PAGE = 20;
 
 const SORTS: Array<{ value: Sort; label: string }> = [
   { value: "oldest", label: "Oldest first" },
@@ -24,23 +28,32 @@ interface DecisionListControlsProps {
   entries: string;
   /** The confidence values of the entries, lowest first. With fewer than two there is nothing to filter. */
   levels?: number[];
+  /** The lists themselves. They sit between the controls and the "Show more" button. */
+  children?: ReactNode;
 }
 
 /**
  * Search and sort order for the decisions below. The entries are rendered on the server and stay where
  * they are: this only hides the ones that do not match and gives the others their place in the order.
  * When the time strip is zoomed, the list shows the decisions of the span the strip shows.
+ * The list shows the first PAGE matches of the order; the button below it shows the next ones.
  */
-export function DecisionListControls({ scope, entries, levels = [] }: DecisionListControlsProps) {
+export function DecisionListControls({ scope, entries, levels = [], children }: DecisionListControlsProps) {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("oldest");
   const [least, setLeast] = useState(0);
   const [range, setRange] = useState<{ from: string; to: string } | null>(null);
+  const [limit, setLimit] = useState(PAGE);
+  const more = useRef<HTMLDivElement>(null);
+  const rest = useRef<HTMLSpanElement>(null);
   const count = useRef<HTMLSpanElement>(null);
   const empty = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
-    const onRange = (event: Event) => setRange((event as CustomEvent<{ from: string; to: string } | null>).detail);
+    const onRange = (event: Event) => {
+      setRange((event as CustomEvent<{ from: string; to: string } | null>).detail);
+      setLimit(PAGE);
+    };
     window.addEventListener(RANGE_EVENT, onRange);
     return () => window.removeEventListener(RANGE_EVENT, onRange);
   }, []);
@@ -63,16 +76,20 @@ export function DecisionListControls({ scope, entries, levels = [] }: DecisionLi
       item.style.order = String(index);
     });
 
+    // A link to one decision (#id) must find its row, also beyond the first page.
+    const linked = window.location.hash.slice(1);
     let shown = 0;
-    for (const item of items) {
+    for (const item of ordered) {
       const text = item.dataset.search ?? "";
       const date = item.dataset.date ?? "";
       const confidence = item.dataset.confidence ? Number(item.dataset.confidence) : null;
       const visible =
         words.every((word) => text.includes(word)) && (range === null || (date >= range.from && date <= range.to)) && atLeastConfident(confidence, least);
-      item.hidden = !visible;
       if (visible) shown += 1;
+      item.hidden = !visible || (shown > limit && !(linked !== "" && (item.id === linked || item.querySelector(`[id="${CSS.escape(linked)}"]`) !== null)));
     }
+    if (more.current) more.current.hidden = shown <= limit;
+    if (rest.current) rest.current.textContent = `${Math.min(limit, shown)} of ${shown} shown`;
     // A folded group opens while a filter is on, so a match inside it is seen, and goes away when it holds none.
     for (const fold of root.querySelectorAll<HTMLDetailsElement>("details[data-fold]")) {
       const inside = [...fold.querySelectorAll<HTMLElement>("[data-decision]")];
@@ -83,7 +100,7 @@ export function DecisionListControls({ scope, entries, levels = [] }: DecisionLi
     }
     if (count.current) count.current.textContent = filtered ? `${shown} of ${items.length} decisions` : `${items.length} decisions`;
     if (empty.current) empty.current.hidden = shown > 0;
-  }, [query, sort, least, range, scope, entries]);
+  }, [query, sort, least, range, limit, scope, entries]);
 
   return (
     <div className="flex flex-col gap-2">
@@ -94,7 +111,10 @@ export function DecisionListControls({ scope, entries, levels = [] }: DecisionLi
           <Input
             type="search"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setLimit(PAGE);
+            }}
             placeholder="Search title, decision, reason or a pull request number"
             className="h-8 pl-8"
           />
@@ -103,7 +123,10 @@ export function DecisionListControls({ scope, entries, levels = [] }: DecisionLi
           Sort
           <select
             value={sort}
-            onChange={(event) => setSort(event.target.value as Sort)}
+            onChange={(event) => {
+              setSort(event.target.value as Sort);
+              setLimit(PAGE);
+            }}
             className="h-8 rounded-lg border border-input bg-card px-2.5 text-[13px] text-foreground outline-none focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-ring/25"
           >
             {SORTS.map((entry) => (
@@ -118,7 +141,10 @@ export function DecisionListControls({ scope, entries, levels = [] }: DecisionLi
             Confidence
             <select
               value={least}
-              onChange={(event) => setLeast(Number(event.target.value))}
+              onChange={(event) => {
+                setLeast(Number(event.target.value));
+                setLimit(PAGE);
+              }}
               className="h-8 rounded-lg border border-input bg-card px-2.5 text-[13px] text-foreground outline-none focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-ring/25"
             >
               <option value={0}>Any</option>
@@ -138,6 +164,16 @@ export function DecisionListControls({ scope, entries, levels = [] }: DecisionLi
       <p ref={empty} hidden className="m-0 text-[13px] text-muted-foreground">
         No decision matches. Clear the search and the confidence filter, or show the whole strip.
       </p>
+      {children}
+      <div ref={more} hidden className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
+        <Button type="button" variant="secondary" size="sm" onClick={() => setLimit((current) => current + PAGE)}>
+          Show {PAGE} more
+        </Button>
+        <Button type="button" variant="link" size="sm" onClick={() => setLimit(Number.MAX_SAFE_INTEGER)}>
+          Show all
+        </Button>
+        <span ref={rest} className="text-xs text-muted-foreground tabular-nums" />
+      </div>
     </div>
   );
 }

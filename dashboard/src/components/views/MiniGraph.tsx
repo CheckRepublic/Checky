@@ -154,7 +154,7 @@ export function MiniGraph({ repo, graph, modules, highlight, snapshot }: MiniGra
                   !box.known && "fill-muted stroke-faint [stroke-dasharray:4_3]",
                 )}
               />
-              <text x={fixed(box.x)} y={fixed(box.y + 4)} textAnchor="middle" className="fill-foreground font-mono text-[12.5px] font-semibold">
+              <text x={fixed(box.x)} y={fixed(box.y + 4)} textAnchor="middle" className="fill-foreground font-mono text-[12px] font-semibold">
                 {box.name}
               </text>
             </g>

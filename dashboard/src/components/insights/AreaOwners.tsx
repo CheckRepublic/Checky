@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 
 import { Panel } from "@/components/Panel";
+import { statValue } from "@/components/Tiles";
 import { areaSentence, cellWords, monthName, SHARE_STEPS, shareStep, type AreaCell, type Areas } from "@/lib/insightsFacts";
 import { cn } from "@/lib/utils";
 
@@ -32,7 +33,7 @@ function Figure({ label, value, hint }: { label: string; value: { areas: number;
   return (
     <dl className="flex min-w-0 flex-col gap-0.5">
       <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="text-[26px] leading-tight font-semibold text-warning tabular-nums">
+      <dd className={cn(statValue, "text-warning")}>
         {value.areas} of {value.of}
       </dd>
       <dd className="text-sm text-muted-foreground">{hint}</dd>

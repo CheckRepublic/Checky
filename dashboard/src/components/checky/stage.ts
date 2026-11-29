@@ -1097,8 +1097,18 @@ export function createStage() {
     const vh = root().clientHeight;
     const pad = EDGE;
     const gap = 12;
-    // In his seat (top left) the bubble opens below him and to the right, over the start of the page.
-    if (anchor.kind === "home" && !place && !held && !walking && figure.bottom + gap + h + pad <= vh) {
+    const atHome = anchor.kind === "home" && !place && !held && !walking;
+    // A line he says unasked must not hide the navigation chips right below his seat: it goes beside him,
+    // into the free part of the logo row, when that part is wide enough (not on a phone).
+    if (atHome && bubble.classList.contains("checky-say")) {
+      const beside = { x: figure.right + gap, y: figure.top + figure.height / 2 - h / 2, w, h };
+      if (beside.y >= pad && beside.x <= maxLeft(w) && covered(beside) === 0) {
+        setSide("right", beside.x, beside.y, figure);
+        return;
+      }
+    }
+    // The chat in his seat (top left) opens below him and to the right, over the start of the page.
+    if (atHome && figure.bottom + gap + h + pad <= vh) {
       setSide("bottom", clamp(figure.left - 6, pad, maxLeft(w)), figure.bottom + gap, figure);
       return;
     }
