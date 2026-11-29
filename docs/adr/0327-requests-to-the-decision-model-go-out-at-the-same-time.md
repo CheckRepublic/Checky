@@ -17,7 +17,8 @@ of all answers. The requests of one run do not depend on each other.
 ## Decision
 
 - `ctx.models.jev_ahead(requests)` sends the open requests of a run at once, at most 8 at the same
-  time, in mode `live` only. A request with a kept answer is not sent.
+  time, in mode `live` only. A request with a kept answer is not sent. `CHECKY_JEV_PARALLEL` sets
+  another number, and 1 sends the requests one after the other as before.
 - The thinker keeps its loop. Its `jev` call with the same request gets the answer, or raises what
   the request raised. Usage, the token budget and the hook for an answer that came in work at that
   call, in the order of the calls.
@@ -43,5 +44,5 @@ of all answers. The requests of one run do not depend on each other.
 - Threads inside each thinker: five copies of the same code, and the bookkeeping of a run is not
   safe across threads.
 - An asynchronous gateway: every thinker and the runner would change for the same effect.
-- More than 8 at a time or a setting for it: nobody asked for one, and the service answers a rate
-  limit with a retry that the gateway already makes.
+- A higher default than 8: how the service answers many requests at once was not measured. Who knows
+  its limits raises the setting.

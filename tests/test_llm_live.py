@@ -1037,6 +1037,21 @@ def test_the_token_budget_still_stops_the_run_at_the_same_call(tmp_path):
         models.jev(state=states[2], questions=QUESTIONS, fake=fail_fake)
 
 
+def test_the_number_of_open_requests_is_a_setting(tmp_path, monkeypatch):
+    states = [{"finding": f"finding {i}"} for i in range(12)]
+    monkeypatch.setenv("CHECKY_JEV_PARALLEL", "12")
+    server = _SlowServer()
+    _bound(tmp_path / "wide", server)[0].jev_ahead([(state, QUESTIONS) for state in states])
+    assert server.most > JEV_PARALLEL
+    monkeypatch.setenv("CHECKY_JEV_PARALLEL", "1")  # one after the other: nothing goes out ahead
+    server = _SlowServer()
+    _bound(tmp_path / "one", server)[0].jev_ahead([(state, QUESTIONS) for state in states])
+    assert server.requests == 0
+    monkeypatch.setenv("CHECKY_JEV_PARALLEL", "many")
+    with pytest.raises(ValueError, match="CHECKY_JEV_PARALLEL"):
+        _bound(tmp_path / "bad", _SlowServer())[0].jev_ahead([(state, QUESTIONS) for state in states])
+
+
 def test_nothing_is_sent_ahead_without_live_models():
     run = _Run()
     models = BoundModels(FakeGateway(), run)

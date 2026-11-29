@@ -7,6 +7,7 @@ itself, knows no other thinker and has no memory except the board.
 from __future__ import annotations
 
 import inspect
+import os
 import sys
 import time
 from collections.abc import Callable, Iterable
@@ -161,7 +162,17 @@ class ReadOnlyBoard:
         return finding_caps(self._board, frames)
 
 
-JEV_PARALLEL = 8  # requests to the decision model that are open at the same time
+JEV_PARALLEL = 8  # requests to the decision model that are open at the same time, unless CHECKY_JEV_PARALLEL says so
+
+
+def jev_parallel() -> int:
+    """How many requests to the decision model may be open at once. 1 sends them one after the other."""
+    value = os.environ.get("CHECKY_JEV_PARALLEL", "").strip()
+    if not value:
+        return JEV_PARALLEL
+    if not value.isdigit() or int(value) < 1:
+        raise ValueError(f"CHECKY_JEV_PARALLEL must be a whole number of 1 or more, not {value!r}")
+    return int(value)
 
 
 class BoundModels:
@@ -255,7 +266,7 @@ class BoundModels:
 
     def jev_ahead(self, requests: list[tuple[Any, dict[str, dict[str, Any]]]]) -> None:
         """Send the (state, questions) requests of a run to the decision model at the same time, up to
-        JEV_PARALLEL at once. Nothing else changes for the thinker: its later ``jev`` call with the same
+        ``jev_parallel()`` at once. Nothing else changes for the thinker: its later ``jev`` call with the same
         request gets the answer, or raises what the request raised, and usage is counted there, in the
         order of the calls. Only live requests are sent ahead. A kept answer is not asked again.
 
@@ -263,7 +274,8 @@ class BoundModels:
         then count in the usage log and not in the run. The token budget of the thinker is checked before
         the requests go out and again at each ``jev`` call, so it can be passed by the requests in flight.
         """
-        if self.mode != "live" or len(requests) < 2:
+        workers = jev_parallel()
+        if self.mode != "live" or len(requests) < 2 or workers < 2:
             return
         open_requests = {}
         for state, questions in requests:
@@ -285,7 +297,7 @@ class BoundModels:
                 outcome = err
             return outcome, time.monotonic() - started
 
-        with ThreadPoolExecutor(max_workers=JEV_PARALLEL) as pool:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
             outcomes = list(pool.map(ask, open_requests.values()))
         for (key, (state, questions)), (outcome, seconds) in zip(open_requests.items(), outcomes, strict=True):
             self._ahead[key] = (outcome, seconds)
