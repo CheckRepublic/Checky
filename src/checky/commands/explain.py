@@ -113,10 +113,12 @@ Answer with JSON only: {"line": "..."}."""
 QUESTIONS = """
 
 Then write three questions the reader may ask you next about this box, in the reader's own voice. Each \
-question asks for something your answer did not say yet and the box or the sources can answer: about one of \
-the items you named, what lies behind a number, how it compares with before, or where to start. Make them \
-specific to this box: name its topic, an item number or a module. At most 9 words each, each ends with "?". \
-No question your answer answers already, no question about a person, no yes or no question.
+question asks for something your answer did not say yet, and the sources you got answer it in full: more \
+about an item, a module or a number the sources name, what a source says lies behind it, or where to start. \
+Never ask for items the sources do not list, such as the rest of a count ("the other two merges") or the \
+values of a chart. Make them specific to this box: name its topic, an item number or a module. At most 9 \
+words each, each ends with "?". No question your answer answers already, no question about a person, no yes \
+or no question.
 
 Answer with JSON only: {"line": "...", "questions": ["...", "...", "..."]}."""
 

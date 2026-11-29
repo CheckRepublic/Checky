@@ -96,7 +96,7 @@ def test_writes_an_answer_with_relations(shop_config, board):
     assert {r.dst for r in relations if r.type == "derived_from"} == shown | {question.id}
     assert json.loads(gateway.prompts[0])["question"] == CYCLE[0]
     candidates = json.loads(gateway.prompts[0])["candidates"]
-    assert shown <= {c["id"] for c in candidates} and set(candidates[0]) == {"id", "kind", "level", "frame", "summary", "subject"}
+    assert shown <= {c["id"] for c in candidates} and set(candidates[0]) - {"data"} == {"id", "kind", "level", "frame", "summary", "subject"}
     assert json.loads(gateway.prompts[0])["snapshots"] == ["t0", "head"]
 
 

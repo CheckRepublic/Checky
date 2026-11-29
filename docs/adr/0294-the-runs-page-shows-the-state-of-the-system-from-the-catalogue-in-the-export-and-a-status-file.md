@@ -1,7 +1,7 @@
 # 0294. The runs page shows the state of the system, from the catalogue in the export and a status file
 
 ## Status
-Accepted. Refined by 0345.
+Accepted. Refined by 0350.
 
 ## Date
 2026-11-28

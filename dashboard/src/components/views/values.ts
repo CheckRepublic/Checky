@@ -1,13 +1,18 @@
-import { formatDate, formatInt } from "@/lib/format";
+import { formatDate, formatFineShare, formatInt } from "@/lib/format";
+import { isRecord } from "@/lib/payload";
+import { formatMinutes } from "@/lib/reviewDepth";
 
 // How a field value of a note reads in a table, a chart or a time line.
 
-const WORDS: Record<string, string> = { pr: "PR", id: "id", loc: "LOC", api: "API", adr: "ADR", ci: "CI", url: "URL" };
+const WORDS: Record<string, string> = { pr: "PR", prs: "PRs", id: "id", loc: "LOC", api: "API", adr: "ADR", ci: "CI", url: "URL", ai: "AI", n: "Count" };
+// A last step that says nothing alone ("latest.value") takes the step before it: "Latest".
+const HOLLOW = new Set(["value", "name", "label"]);
 
 /** "factors.severity" -> "Severity", "valid_from" -> "Valid from", "subject.ref" -> "Subject". */
 export function fieldLabel(field: string): string {
   if (field === "subject.ref" || field === "subject") return "Subject";
-  const last = field.split(".").at(-1) ?? field;
+  const steps = field.split(".");
+  const last = (steps.length > 1 && HOLLOW.has(steps.at(-1) ?? "") ? steps.at(-2) : steps.at(-1)) ?? field;
   const words = last.split("_").map((word) => WORDS[word] ?? word);
   const text = words.join(" ");
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -37,13 +42,46 @@ export function plainValue(value: unknown): string {
   if (typeof value === "number") return formatNumber(value);
   if (typeof value === "boolean") return value ? "yes" : "no";
   if (typeof value === "string") return isIsoDate(value) ? formatDate(value) : value;
-  if (Array.isArray(value)) return value.map(plainValue).filter(Boolean).join(", ");
-  try {
-    const text = JSON.stringify(value);
-    return text.length > 120 ? `${text.slice(0, 117)}...` : text;
-  } catch {
-    return "";
+  if (Array.isArray(value)) return value.some((entry) => isRecord(entry)) ? countText(value.length) : value.map(plainValue).filter(Boolean).join(", ");
+  // an object is never printed as JSON: its plain values read as "name value", and what is nested is counted
+  if (isRecord(value)) {
+    const parts = Object.entries(value)
+      .filter(([, entry]) => entry !== null && typeof entry !== "object")
+      .slice(0, 4)
+      .map(([key, entry]) => `${fieldLabel(key).toLowerCase()} ${plainValue(entry)}`);
+    const more = Object.keys(value).length - parts.length;
+    return parts.length > 0 ? parts.join(", ") + (more > 0 ? ` and ${more} more` : "") : countText(Object.keys(value).length);
   }
+  return "";
+}
+
+const countText = (count: number) => `${count.toLocaleString("en-US")} ${count === 1 ? "entry" : "entries"}`;
+
+/** True for a list of objects or an object: a value a cell cannot show as one reading. */
+export function isNested(value: unknown): boolean {
+  return isRecord(value) || (Array.isArray(value) && value.some((entry) => isRecord(entry)));
+}
+
+/** What a cell says of a nested value: how much is inside, never its JSON. */
+export function nestedText(value: unknown): string {
+  return countText(Array.isArray(value) ? value.length : isRecord(value) ? Object.keys(value).length : 0);
+}
+
+const SHARE = /(^|_)(share|ratio)(_|$)/;
+const MINUTES = /(^|_)minutes(_|$)/;
+
+/**
+ * A number of a field as the reader expects it: a share from 0 to 1 as a percentage, minutes as a time.
+ * The field name says which ("thin_share", "median_minutes"), or the "unit" or "id" of the same entry does.
+ */
+export function formatFieldNumber(value: number, field: string, entry?: Record<string, unknown> | null): string {
+  const name = field.replaceAll(".", "_");
+  const unit = typeof entry?.unit === "string" ? entry.unit : "";
+  const id = typeof entry?.id === "string" ? entry.id : "";
+  const measured = /(^|_)(value|latest|baseline|before|after)$/.test(name) || name === "value";
+  if ((SHARE.test(name) || (measured && (unit === "share" || SHARE.test(id)))) && value >= 0 && value <= 1) return formatFineShare(value);
+  if (MINUTES.test(name) || (measured && (unit === "minutes" || MINUTES.test(id)))) return formatMinutes(value);
+  return formatNumber(value);
 }
 
 /** Ticks at round numbers that cover min to max. */

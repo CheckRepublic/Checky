@@ -49,7 +49,7 @@ needs only ids takes them from `ctx.board.note_ids(kind, frames)`.
 A run may take `timeout_seconds` (default `CHECKY_THINKER_TIMEOUT_SECONDS`, else 30 minutes). A run past it ends
 as failed with the reason "timed out after ..., the time limit of <thinker>", what it emitted is dropped, and the
 round goes on with the other thinkers. A model thinker that has output by then ends as partial and keeps it, as
-after a stop by a signal: the next round asks only for the rest (`docs/adr/0345`). A thinker that reads the
+after a stop by a signal: the next round asks only for the rest (`docs/adr/0350`). A thinker that reads the
 whole history (`triage.change`, `adr.retro`) sets
 three hours. The limit is a signal: it holds where the runner runs in the main thread of a Unix process.
 
