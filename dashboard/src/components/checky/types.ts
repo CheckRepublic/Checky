@@ -64,6 +64,8 @@ export interface CheckyApi {
   placeMood(): MascotMood | null;
   /** He walks, presses or is held. */
   busy(): boolean;
+  /** A drag holds him. */
+  held(): boolean;
   /** A question is running. */
   asking(): boolean;
   bubbleOpen(): boolean;

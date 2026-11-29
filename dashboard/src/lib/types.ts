@@ -240,7 +240,7 @@ export interface Manifest {
   budget: Record<string, ProviderBudget>;
   /** Boards of this repo that a rebuild or a switch back set aside, oldest first. */
   backups: { id: string; set_aside_at: string }[];
-  /** The repository is a demo that steps through its history one commit a time (docs/adr/0312). */
+  /** The repository is a demo that steps through its history one commit a time (docs/adr/0313). */
   demo: boolean;
   /** Everything ever spent on the board, with replaced runs and failed attempts. */
   usage: Usage;

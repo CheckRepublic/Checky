@@ -16,6 +16,7 @@ from pathlib import Path
 import typer
 
 from checky import kinds, logs
+from checky.board.doctor import check_board
 from checky.board.lock import board_lock
 from checky.board.store import Board
 from checky.config import board_path, load_env, load_repo
@@ -71,10 +72,12 @@ def run(
         tokens_out = sum(r["output_tokens"] for r in report)
         cost = sum(r["cost_usd"] for r in report)
         typer.echo(f"{len(report)} runs, {len(failed)} failed, tokens in {tokens_in} out {tokens_out}, cost {cost:.4f} USD")
+        for line in check_board(store) if runner.changed else []:
+            typer.echo(f"board check: {line}")
         if export:
             out = export_board(cfg, store, runner.frames, results)
             typer.echo(f"exported to {out}")
-    if failed:
+    if failed or not runner.settled:
         raise typer.Exit(1)
 
 
