@@ -29,9 +29,7 @@ export default async function RepoPage(props: PageProps<"/[repo]">) {
         repo={repo}
         role={persona}
         today={{ ...today, briefing: today.briefing }}
-        trend={firstParam(searchParams.trend)}
         module={firstParam(searchParams.module)}
-        view={firstParam(searchParams.view)}
       />
     );
   }

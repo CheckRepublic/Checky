@@ -6,7 +6,6 @@ import { Mascot } from "@/components/Mascot";
 import { NoteLink } from "@/components/NoteLink";
 import { Segmented } from "@/components/Segmented";
 import { brandFocus, shellContainer } from "@/components/shell";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { comparisonLabel, comparisonPhrase, comparisonTitle, dayLabel, type Facts, type TodayBriefing } from "@/lib/today";
 import { cn } from "@/lib/utils";
@@ -58,10 +57,12 @@ export function ModuleChip({ module, clearHref }: { module: string; clearHref: s
  */
 export function Hero({ repo, facts, briefing, comparisons, hrefFor, firstTile, children }: HeroProps) {
   const day = dayLabel(facts.window.toDate || facts.window.eventsTo);
-  const coverage = [
-    facts.compared.length > 0 ? `Compared: ${facts.compared.join(", ")}` : "",
-    facts.notCovered.length > 0 ? `Not covered: ${facts.notCovered.join(", ")}` : "",
-  ].filter(Boolean);
+  // The model opens its text with what it compared and closes with what it did not look at. Both are fixed
+  // facts of every briefing: the line under the text says the second one, so the text keeps only the news.
+  const detail = briefing.detail
+    .split(/(?<=[.!?])\s+/)
+    .filter((sentence) => !/^I compared\b/.test(sentence) && !/\bI did not look\b/.test(sentence))
+    .join(" ");
   const action = "bg-cta px-6 text-base font-medium text-brand hover:bg-cta/90 hover:text-brand focus-visible:ring-brand-foreground/60";
 
   return (
@@ -97,7 +98,7 @@ export function Hero({ repo, facts, briefing, comparisons, hrefFor, firstTile, c
           <h1 className="max-w-[34ch] text-[26px] leading-[1.18] font-normal tracking-[-0.01em] [overflow-wrap:anywhere] sm:text-[32px] lg:text-[38px]">
             {briefing.headline}
           </h1>
-          {briefing.detail ? <p className="max-w-[68ch] text-base text-brand-foreground/90 sm:text-lg">{briefing.detail}</p> : null}
+          {detail ? <p className="max-w-[68ch] text-base text-brand-foreground/90 sm:text-lg">{detail}</p> : null}
           {children}
 
           {/* With Checky on the page the button starts his walk through the boxes below (data-checky-show,
@@ -114,9 +115,8 @@ export function Hero({ repo, facts, briefing, comparisons, hrefFor, firstTile, c
             )}
           </Button>
 
-          {coverage.length > 0 ? <p className="max-w-[90ch] text-xs text-brand-foreground/70">{coverage.join(" · ")}</p> : null}
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-brand-foreground/70">
-            <Badge variant="llm">Written by a model from measured facts</Badge>
+            {facts.notCovered.length > 0 ? <span>Not covered: {facts.notCovered.join(", ")}</span> : null}
             <NoteLink
               repo={repo}
               id={briefing.note.id}

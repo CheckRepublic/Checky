@@ -5,6 +5,7 @@
 export type CheckyView =
   | "start"
   | "briefing"
+  | "insights"
   | "findings"
   | "finding"
   | "drift"
@@ -12,7 +13,6 @@ export type CheckyView =
   | "module"
   | "adrs"
   | "ask"
-  | "topics"
   | "bonus"
   | "team"
   | "runs"
@@ -21,12 +21,12 @@ export type CheckyView =
 
 /** Segments below "/<repo>" that name a view. */
 const SEGMENT_VIEW: Record<string, CheckyView> = {
+  insights: "insights",
   findings: "findings",
   drift: "drift",
   map: "map",
   adrs: "adrs",
   ask: "ask",
-  topics: "topics",
   bonus: "bonus",
   team: "team",
   runs: "runs",
@@ -55,6 +55,7 @@ export function viewOf(pathname: string): { repo: string | null; view: CheckyVie
 export const PAGE_LINES: Record<CheckyView, string> = {
   start: "Every repository I read. Pick one and I take you in.",
   briefing: "Today's briefing: what to fix first, and why.",
+  insights: "The charts behind the briefing: where the changes landed and how the structure moved.",
   findings: "Every finding, ranked. The top one is the one to fix first.",
   finding: "One finding, from the statement down to the lines of code.",
   drift: "What changed in the structure between two snapshots.",
@@ -62,7 +63,6 @@ export const PAGE_LINES: Record<CheckyView, string> = {
   module: "One module: its neighbours, its files and its findings.",
   adrs: "The decisions, and where the code breaks them.",
   ask: "Your questions and my answers. Every answer is built from notes on the board.",
-  topics: "Findings that belong together, grouped by topic.",
   bonus: "Before and after March 2025: AI markers, and how pull requests were reviewed.",
   team: "How the team reviews and talks, quarter by quarter. Signals, not a score.",
   runs: "Every run: which model it asked and what it cost.",
@@ -73,12 +73,12 @@ export const PAGE_LINES: Record<CheckyView, string> = {
 /** Other words people type for a view. The label and the id of a navigation item always match too. */
 const VIEW_WORDS: Record<string, readonly string[]> = {
   briefing: ["briefing", "home", "overview", "start", "today"],
+  insights: ["insights", "charts", "analysis"],
   findings: ["findings", "finding", "issues", "problems"],
   drift: ["drift", "changes", "diff"],
   map: ["map", "modules", "module map", "graph", "architecture"],
   adrs: ["decisions", "decision", "adrs", "adr", "rules"],
   ask: ["ask", "questions", "answers"],
-  topics: ["topics", "topic"],
   bonus: ["bonus", "before after", "before/after", "cohorts", "ai", "review", "reviews"],
   team: ["team", "harmony", "team harmony", "collaboration"],
   runs: ["runs", "cost", "costs", "runs and cost", "usage"],
@@ -110,7 +110,7 @@ export function matchView<Link extends { id: string; label: string }>(text: stri
  * The navigation items of the tour "Show me around", in the order of the tab bar (lib/nav.ts without
  * "ask", which is the field of the top bar). Only the ones the repository has data for are stops.
  */
-export const TOUR_ORDER = ["briefing", "findings", "drift", "map", "adrs", "topics", "bonus", "team", "runs"] as const;
+export const TOUR_ORDER = ["briefing", "insights", "findings", "drift", "map", "adrs", "bonus", "team", "runs"] as const;
 
 export type TourNav = (typeof TOUR_ORDER)[number];
 
@@ -161,13 +161,13 @@ export function tourLine(nav: TourNav, facts: TourFacts): string {
       if (derived === count) return `${line} Derived from the history, none written down.`;
       return line;
     }
-    case "topics":
-      return `${counted(count, "topic", "topics")}. Judgments that belong together, under one heading.`;
     case "bonus": {
       const month = facts.month ? ` ${facts.month}` : " the cutoff";
       const after = facts.after !== null && facts.after !== undefined ? `, ${INT.format(facts.after)} after` : "";
       return `${counted(count, "change", "changes")} before${month}${after}. Same code, two periods.`;
     }
+    case "insights":
+      return PAGE_LINES.insights;
     case "team":
       // A count of signals would invite reading them as a score, so the stop keeps the fixed line.
       return PAGE_LINES.team;
