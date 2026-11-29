@@ -151,7 +151,7 @@ export default async function HomePage(props: PageProps<"/">) {
         </div>
       </section>
 
-      {start ? <ViewTiles repo={start.name} displayName={start.displayName} kinds={startManifest?.kinds ?? {}} /> : null}
+      {start ? <ViewTiles repo={start.name} displayName={start.displayName} kinds={startManifest?.kinds ?? {}} persona={persona} /> : null}
       <HowItWorks />
     </main>
   );

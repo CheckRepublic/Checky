@@ -88,7 +88,7 @@ async function tourFacts(repo: string, manifest: Manifest, persona: Persona, nav
 /** A line for each view of the tour the repository has, in the order of the tab bar. */
 async function tour(repo: string, manifest: Manifest | null, persona: Persona): Promise<CheckyTourStop[]> {
   if (!manifest) return [];
-  const shown = new Set(navFor(repo, manifest.kinds).map((link) => link.id));
+  const shown = new Set(navFor(repo, manifest.kinds, persona).map((link) => link.id));
   const stops = await Promise.all(
     TOUR_ORDER.filter((nav) => shown.has(nav)).map(async (nav) => {
       const facts = await tourFacts(repo, manifest, persona, nav);
