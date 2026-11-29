@@ -17,16 +17,16 @@ and update your row when done.
 
 | Plan | Title | Finding | Priority | Effort | Depends on | Status |
 |------|-------|---------|----------|--------|------------|--------|
-| [001](001-keep-paid-work-when-a-run-is-stopped.md) | A stop by a signal keeps what a model thinker paid for | F1 | P1 | S | — | IN PROGRESS: PR #64 open, checks green, ADR 0308 (main took 0293 and 0307) |
-| [002](002-analysis-answers-only-saved-questions-again.md) | The analysis answers only saved questions again | F2 | P1 | S | 001 merged first | IN PROGRESS: PR #61 open, checks green, ADR 0295 |
-| [003](003-run-every-dashboard-test-in-ci.md) | CI runs every dashboard test suite | F3 | P1 | S | 001 merged first | IN PROGRESS: PR #71 open, checks green, ADR 0309; the stale test-ask check was moved to the page of the decision (#46) |
-| [004](004-deploy-proves-the-login-gate-is-on.md) | The deploy fails when the site answers without a login | F4 | P1 | S | — (manual install on the server) | IN PROGRESS: PR #54 open, checks green, ADR 0296; install the script on the server after merge |
-| [005](005-watch-does-not-retry-and-export-every-round.md) | The watcher does not retry and export every round | F5 | P1 | S–M | 001 | IN PROGRESS: PR #69 open, stacked on #64, checks green, ADR 0297 |
-| [006](006-ledger-link-and-readme-numbers.md) | Ledger link only with findings at head; README numbers | F6, F7 | P1 | S | — | IN PROGRESS: PR #51 open, checks green |
-| [007](007-password-check-does-not-block-the-server.md) | A wrong password no longer blocks the server | F8 | P2 | S | — | IN PROGRESS: PR #53 open, checks green |
-| [008](008-views-cannot-query-questions.md) | A model's view cannot query questions, answers or personas | F9 | P2 | S | — | IN PROGRESS: PR #50 open, checks green, ADR 0298 |
-| [009](009-export-and-board-do-less-work.md) | The export and the board do less repeated work | F10 | P2 | S | — | IN PROGRESS: PR #63 open, checks green |
-| [010](010-findings-page-does-not-wait-for-github.md) | The findings page does not wait for GitHub | F11 | P2 | S | — | IN PROGRESS: PR #52 open, checks green |
+| [001](001-keep-paid-work-when-a-run-is-stopped.md) | A stop by a signal keeps what a model thinker paid for | F1 | P1 | S | — | DONE: PR #64 merged on 2026-11-29. Copy deploy/compose.yaml to /opt/checky by hand. |
+| [002](002-analysis-answers-only-saved-questions-again.md) | The analysis answers only saved questions again | F2 | P1 | S | 001 merged first | DONE: PR #61 merged on 2026-11-29. |
+| [003](003-run-every-dashboard-test-in-ci.md) | CI runs every dashboard test suite | F3 | P1 | S | 001 merged first | DONE: PR #71 merged on 2026-11-29. |
+| [004](004-deploy-proves-the-login-gate-is-on.md) | The deploy fails when the site answers without a login | F4 | P1 | S | — (manual install on the server) | DONE: PR #54 merged on 2026-11-29. Install deploy/checky-deploy.sh on the server by hand. |
+| [005](005-watch-does-not-retry-and-export-every-round.md) | The watcher does not retry and export every round | F5 | P1 | S–M | 001 | DONE: PR #69 merged on 2026-11-29. |
+| [006](006-ledger-link-and-readme-numbers.md) | Ledger link only with findings at head; README numbers | F6, F7 | P1 | S | — | DONE: PR #51 merged on 2026-11-29. |
+| [007](007-password-check-does-not-block-the-server.md) | A wrong password no longer blocks the server | F8 | P2 | S | — | DONE: PR #53 merged on 2026-11-29. |
+| [008](008-views-cannot-query-questions.md) | A model's view cannot query questions, answers or personas | F9 | P2 | S | — | DONE: PR #50 merged on 2026-11-29. |
+| [009](009-export-and-board-do-less-work.md) | The export and the board do less repeated work | F10 | P2 | S | — | DONE: PR #63 merged on 2026-11-29. |
+| [010](010-findings-page-does-not-wait-for-github.md) | The findings page does not wait for GitHub | F11 | P2 | S | — | DONE: PR #52 merged on 2026-11-29. |
 
 Status values: TODO | IN PROGRESS | DONE | BLOCKED (with one-line reason) | REJECTED (with one-line rationale)
 
