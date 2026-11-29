@@ -71,16 +71,40 @@ export interface Areas {
   ownerIsTop: { areas: number; of: number } | null;
 }
 
+/** One merged change in the list of a module. */
+export interface ModuleChange {
+  /** "pr:14808" or "commit:<sha12>". */
+  ref: string;
+  title: string;
+  /** The address of the pull request, or empty for a change without one. */
+  url: string;
+  /** "2026-11-27": the UTC day it was merged. */
+  day: string;
+  /** The modules the change names. */
+  modules: string[];
+}
+
+export interface ByModule {
+  /** How many of its newest changes the note keeps for a module. */
+  perModule: number;
+  /** Newest first, each change once. */
+  rows: ModuleChange[];
+}
+
 export interface Insights {
   compare: string;
+  /** The modules of the newest snapshot in their groups. Empty without the dependency graph. */
+  groups: ModuleGroup[];
   widest: Widest | null;
+  /** null: the note was written before the field existed. */
+  byModule: ByModule | null;
   areas: Areas | null;
 }
 
-function widest(value: unknown): Widest | null {
-  const entry = rec(value);
+/** The modules of the field "widest" in their groups, in the order of the note. */
+function groupsOf(value: unknown): ModuleGroup[] {
   const groups: ModuleGroup[] = [];
-  for (const item of recList(entry.modules)) {
+  for (const item of recList(rec(value).modules)) {
     const name = str(item.name);
     if (!name) continue;
     const group = str(item.group);
@@ -88,6 +112,12 @@ function widest(value: unknown): Widest | null {
     if (last && last.name === group) last.modules.push(name);
     else groups.push({ name: group, modules: [name] });
   }
+  return groups;
+}
+
+function widest(value: unknown): Widest | null {
+  const entry = rec(value);
+  const groups = groupsOf(value);
   const rows = recList(entry.rows).flatMap((row): WidestRow[] => {
     const ref = str(row.ref);
     const reach = num(row.reach);
@@ -141,9 +171,50 @@ function areas(value: unknown): Areas | null {
   };
 }
 
+function byModule(value: unknown): ByModule | null {
+  const entry = rec(value);
+  const perModule = num(entry.per_module);
+  if (perModule === null || perModule <= 0) return null;
+  const rows = recList(entry.rows).flatMap((row): ModuleChange[] => {
+    const ref = str(row.ref);
+    return ref ? [{ ref, title: str(row.title), url: str(row.url), day: str(row.day), modules: strList(row.modules) }] : [];
+  });
+  return { perModule, rows };
+}
+
 /** The payload of an insights.facts note. A missing or empty part is null: its chart is then not drawn. */
 export function parseInsights(payload: Dict): Insights {
-  return { compare: str(payload.compare), widest: widest(payload.widest), areas: areas(payload.areas) };
+  return { compare: str(payload.compare), groups: groupsOf(payload.widest), widest: widest(payload.widest), byModule: byModule(payload.by_module), areas: areas(payload.areas) };
+}
+
+/** The newest merged changes of the window that name a module, newest first: at most `perModule` of them. */
+export function changesOf(by: ByModule, module: string): ModuleChange[] {
+  return by.rows.filter((row) => row.modules.includes(module)).slice(0, by.perModule);
+}
+
+/**
+ * The area of a module in the chart of the areas: a module whose name starts with the name of its group and a
+ * hyphen is the area without that start, so "client-exam" of the group "client" is the area "exam". The rule
+ * of src/checky/thinkers/insights_facts.py. A module the groups do not hold is its own area.
+ */
+export function areaOf(module: string, groups: readonly ModuleGroup[]): string {
+  const group = groups.find((entry) => entry.modules.includes(module))?.name ?? "";
+  return group && module.startsWith(`${group}-`) ? module.slice(group.length + 1) : module;
+}
+
+/**
+ * How the chosen module stands in the rows of the widest merges: "exam is outlined: 2 of these 6 merges changed
+ * it, 1 more changed a file it imports." A row counts once: a merge that changed the module does not import it.
+ */
+export function outlinedSentence(module: string, rows: readonly WidestRow[]): string {
+  const changed = rows.filter((row) => row.changed.includes(module)).length;
+  const uses = rows.filter((row) => row.uses.includes(module)).length;
+  const start = `${module} is outlined: `;
+  if (rows.length === 1) return `${start}the merge ${changed > 0 ? "changed it" : uses > 0 ? "changed a file it imports" : "does not reach it"}.`;
+  const all = `these ${rows.length} merges`;
+  if (changed === 0 && uses === 0) return `${start}none of ${all} reaches it.`;
+  if (changed === 0) return `${start}${uses} of ${all} changed a file it imports.`;
+  return `${start}${changed} of ${all} changed it${uses > 0 ? `, ${uses} more changed a file it imports` : ""}.`;
 }
 
 const many = (count: number, one: string, more = `${one}s`) => `${count.toLocaleString("en")} ${count === 1 ? one : more}`;
