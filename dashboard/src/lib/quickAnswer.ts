@@ -15,7 +15,7 @@ import type { Persona } from "./persona";
 export const MAX_HISTORY = 2000;
 const MAX_CONTEXT = 4000;
 
-/** One reply takes about 2 s on Haiku; a process that hangs must not hold a slot for long. */
+/** One reply takes about 3.5 s on Opus at effort low; a process that hangs must not hold a slot for long. */
 const TIMEOUT_MS = 20_000;
 const MAX_RUNNING = 4;
 const MAX_WAITING = 24;

@@ -569,9 +569,10 @@ function CheckyOnStage({ repos }: CompanionProps) {
     }
     checking.current = true;
     const described = describeBox(box);
-    // A click on him while he showed what he noticed (useCheckyNotice): that sentence stays in front.
+    // A click on him while he showed what he noticed (useCheckyNotice): the notice of the row that stands
+    // out is asked instead of the box line, and the sentence of the row is its fallback.
     const noticed = box.dataset.checkyNoticed;
-    const ask = askLine(box);
+    const ask = askLine(box, box.dataset.checkyNotable || undefined);
     const at = route.visit;
     spot.show("about", box, true);
     api.setMood("thinking");
@@ -589,10 +590,9 @@ function CheckyOnStage({ repos }: CompanionProps) {
         spot.clear("about");
         return;
       }
-      // Without a model line (none within WAIT_MS, or it failed): the line of the box, without a mark, as it
-      // can quote model text of the box (a headline).
-      const fallback = noticed ?? described.line;
-      const line = model ? (noticed ? `${noticed} ${model}` : model) : fallback;
+      // Without a model line (none within WAIT_MS, or it failed): the line of the row he noticed, or of the
+      // box, without a mark, as it can quote model text of the box (a headline). One sentence, never both.
+      const line = model ?? noticed ?? described.line;
       chat.say(line, { about: described.title, mark: model ? MARK_WRITTEN : undefined });
       // A read login is refused every question: he does not invite one.
       const asks = info?.canAsk === true;

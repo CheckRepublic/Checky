@@ -65,9 +65,9 @@ function scrollEnd(): Promise<void> {
 /**
  * Checky reacts to a page by himself (docs/adr/0302): once per page of a tab session, after he arrived, he
  * walks to the most notable box and waits there with a "!" (the hint), quietly: no spotlight, no line, no
- * focus change. A click on him then shows it as a drop on the box does: the spotlight, the sentence read
- * from the box, what the box means as a model line (docs/adr/0305, asked when he picks the box), and
- * "Questions about this?". Never on the greeting, and never while a tour, a walk, a drag, his bubble, his
+ * focus change. A click on him then shows it as a drop on the box does: the spotlight, one sentence on what
+ * stands out and why it matters, written by a model from the box and its notable row (docs/adr/0305, asked
+ * when he picks the box; the sentence read from the row when no line comes), and "Questions about this?". Never on the greeting, and never while a tour, a walk, a drag, his bubble, his
  * board or a question has him. Returns whether the "!" shows.
  */
 export function useCheckyNotice(api: CheckyApi, page: CheckyPage, touring: boolean): boolean {
@@ -87,6 +87,7 @@ export function useCheckyNotice(api: CheckyApi, page: CheckyPage, touring: boole
     let gone = false;
     let box: HTMLElement | null = null;
     let line = "";
+    let notableRow = "";
     let down: { x: number; y: number } | null = null;
 
     const finish = () => {
@@ -138,9 +139,10 @@ export function useCheckyNotice(api: CheckyApi, page: CheckyPage, touring: boole
       }
       box = target;
       line = notable.line;
-      // The model line of the box, asked now, so a click on him has it at once (the drop flow asks again
-      // and shares this request).
-      askLine(target);
+      notableRow = notable.notable;
+      // The notice of the box, written by the model, asked now, so a click on him has it at once (the drop
+      // flow asks again with the same row and shares this request).
+      askLine(target, notableRow);
       // Unasked he does not scroll the page. A box out of the window: he waits with the "!" where he is,
       // and the click scrolls to it.
       if (outOfWindow(target.getBoundingClientRect().top)) {
@@ -199,10 +201,13 @@ export function useCheckyNotice(api: CheckyApi, page: CheckyPage, touring: boole
           if (!gone) api.spotlight(null);
           return;
         }
-        // The drop flow reads it at once: the chat repeats what he noticed, then what the box means.
+        // The drop flow reads them at once: it asks the notice for the row, and says the line of the row
+        // when no notice comes.
         target.dataset.checkyNoticed = line;
+        target.dataset.checkyNotable = notableRow;
         api.dropped(target);
         delete target.dataset.checkyNoticed;
+        delete target.dataset.checkyNotable;
       });
     };
 

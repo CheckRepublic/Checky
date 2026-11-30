@@ -27,13 +27,15 @@ function boxOf(element: HTMLElement, page: string): ExplainBox {
 
 /**
  * Asks for the line of a box of this page, with the repository, the page and the role of the address.
- * null for a box without a title or a page outside a repository: he says the line of the box.
+ * With `notable` (the row that stands out and why, checkyNotice.ts) it is the notice of the box: what
+ * stands out and why it matters. null for a box without a title or a page outside a repository: he says
+ * the line of the box.
  */
-export function askLine(element: HTMLElement): BoxAsk | null {
+export function askLine(element: HTMLElement, notable?: string): BoxAsk | null {
   const { repo, view } = viewOf(window.location.pathname);
   if (repo === null) return null;
   const persona = parsePersona(new URLSearchParams(window.location.search).get(PERSONA_PARAM));
-  const box = boxOf(element, view);
+  const box = notable ? { ...boxOf(element, view), notable } : boxOf(element, view);
   if (!box.title) return null;
   return { ready: knownLine(repo, box, persona), line: explainWithin(repo, box, persona) };
 }

@@ -1,5 +1,5 @@
-// What Checky says at a box, in the browser (docs/adr/0305). The line comes from a cheap model on the
-// server (/api/[repo]/explain); this module keeps the lines of this tab, so a stop he visits again, or one
+// What Checky says at a box, in the browser (docs/adr/0305). The line comes from a model on the server
+// (/api/[repo]/explain); this module keeps the lines of this tab, so a stop he visits again, or one
 // that was prefetched, is there at once. It imports nothing, so the tests can load it in Node.
 
 export interface ExplainBox {
@@ -8,17 +8,24 @@ export interface ExplainBox {
   text: string;
   /** The page or view the box is on, for example "briefing". */
   page?: string;
+  /** The row that stands out and why (checkyNotice.ts): the line is then the notice of the box (docs/adr/0302). */
+  notable?: string;
 }
 
 /** What he says while the line is on its way. */
 export const THINKING_LINE = "Let me look…";
 
-/** The server takes at most this much box text. */
+/** The server takes at most this much box text, and this much of the row that stands out. */
 const MAX_TEXT = 2000;
+const MAX_NOTABLE = 600;
 /** A line that takes longer is given up; the server keeps writing it, so the next visit has it. */
 const TIMEOUT_MS = 12_000;
-/** How long Checky waits for a line at a stop before he says the line of the box (boxLine) instead. */
-export const WAIT_MS = 6000;
+/**
+ * How long Checky waits for a line at a stop before he says the line of the box (boxLine) instead. Opus at
+ * effort low took 1.7 to 4.6 s model time on Artemis, plus about 0.4 s for the command: 6 s left too little
+ * room for the slow one (docs/adr/0305). A prefetched stop and the notice have their line long before.
+ */
+export const WAIT_MS = 8000;
 /** How many of the next stops one prefetch warms. */
 const PREFETCH = 3;
 const TAB_LIMIT = 300;
@@ -27,7 +34,7 @@ const TAB_LIMIT = 300;
 const lines = new Map<string, { pending: Promise<string | null>; line: string | null }>();
 
 function keyOf(repo: string, box: ExplainBox, persona: string): string {
-  return [repo, persona, box.title, box.page ?? "", box.text.slice(0, MAX_TEXT)].join("\u0000");
+  return [repo, persona, box.title, box.page ?? "", box.text.slice(0, MAX_TEXT), (box.notable ?? "").slice(0, MAX_NOTABLE)].join("\u0000");
 }
 
 async function fetchLine(repo: string, box: ExplainBox, persona: string, fetcher: typeof fetch): Promise<string | null> {
@@ -37,7 +44,13 @@ async function fetchLine(repo: string, box: ExplainBox, persona: string, fetcher
     const response = await fetcher(`/api/${encodeURIComponent(repo)}/explain`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ title: box.title, text: box.text.slice(0, MAX_TEXT), page: box.page ?? "", persona }),
+      body: JSON.stringify({
+        title: box.title,
+        text: box.text.slice(0, MAX_TEXT),
+        page: box.page ?? "",
+        ...(box.notable ? { notable: box.notable.slice(0, MAX_NOTABLE) } : {}),
+        persona,
+      }),
       signal: controller.signal,
     });
     if (!response.ok) return null;

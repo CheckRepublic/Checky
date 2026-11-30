@@ -480,8 +480,12 @@ test("pickNotable walks to the heaviest mark, the box higher up on a tie", () =>
   const figures = { title: "Key figures", top: 509, marks: [AI_FIGURE] };
   const ledger = { title: "Is Sample better than in March 2025?", top: 686, marks: [{ tone: "same", word: "same", row: [], whole: false }, RULES_ROW, CYCLE_ROW] };
   // worse beats a value marked against its usual one, though the figures stand higher
-  assert.deepEqual(pickNotable([figures, ledger]), { index: 1, line: 'Heads up: "Rule violations" got worse, 0 to 0.02 per 1,000 lines.' });
-  assert.deepEqual(pickNotable([{ ...ledger, marks: [CYCLE_ROW] }]), { index: 0, line: 'Heads up: "Modules inside a cycle" got worse, 0% to 14%.' });
+  assert.deepEqual(pickNotable([figures, ledger]), {
+    index: 1,
+    line: 'Heads up: "Rule violations" got worse, 0 to 0.02 per 1,000 lines.',
+    notable: "Row: Rule violations · per 1,000 lines · 0 · 0.02 · worse\nWhy it stands out: It is marked worse: 0 to 0.02 per 1,000 lines.",
+  });
+  assert.equal(pickNotable([{ ...ledger, marks: [CYCLE_ROW] }])?.line, 'Heads up: "Modules inside a cycle" got worse, 0% to 14%.');
   // the same weight twice: the box higher on the page, wherever it stands in the list
   const low = { title: "Low", top: 900, marks: [CYCLE_ROW] };
   const high = { title: "High", top: 100, marks: [RULES_ROW] };
@@ -502,6 +506,66 @@ test("pickNotable stays quiet when nothing calls for attention", () => {
   // a red badge that says "worse" counts as worse
   assert.equal(markWeight({ tone: "alert", word: "worse", row: [], whole: true }), markWeight(RULES_ROW));
   assert.ok(markWeight({ tone: "alert", word: "against the goal", row: [], whole: true }) > markWeight({ tone: "warning", word: "watch", row: [], whole: true }));
+});
+
+/** A module table as the map shows it: a red "cycle N" chip and a red count of findings per row. */
+function moduleTable(rows) {
+  const marks = [];
+  for (const [rowId, [name, cycle, findings]] of rows.entries()) {
+    const fields = [`Module: ${name}`, `Cycle: ${cycle ? `cycle ${cycle}` : "no"}`, `Findings: ${findings}`];
+    const row = [name, ...(cycle ? [`cycle ${cycle}`] : ["no"]), String(findings)];
+    const at = { row, whole: false, group: 0, rowId, fields };
+    if (cycle) marks.push({ ...at, tone: "alert", word: `cycle ${cycle}`, column: "Cycle" });
+    if (findings > 0) marks.push({ ...at, tone: "alert", word: String(findings), column: "Findings" });
+  }
+  return { title: "Module map", top: 249, marks, groups: [rows.length] };
+}
+
+test("a mark most comparable rows carry is ordinary: no \"!\" for cycle 2 on most modules", () => {
+  // Artemis: 64 of 68 modules in a cycle, findings 1 to 15 with the middle at about 4, but 15 and 14 lead.
+  const artemis = Array.from({ length: 68 }, (_, at) => [`m${at}`, at < 64 ? (at < 32 ? 2 : 1) : 0, at < 64 ? (at % 7) + 1 : 0]);
+  artemis[25] = ["client-programming", 2, 15];
+  artemis[46] = ["exercise", 1, 14];
+  const picked = pickNotable([moduleTable(artemis)]);
+  assert.ok(picked, "the top of the findings ranking stands out against the middle module");
+  assert.equal(picked.line, 'Worth a look: "client-programming" has the most findings here, 15, where the middle of the 64 rows has 4.');
+  assert.ok(!/cycle/.test(picked.line), picked.line);
+  assert.equal(
+    picked.notable,
+    "Row: Module: client-programming · Cycle: cycle 2 · Findings: 15\nWhy it stands out: It has the highest Findings of the 64 rows, 15; the next row has 14, the middle row 4.",
+  );
+  // the same table without a clear top: nothing at all
+  const flat = artemis.map(([name, cycle], at) => [name, cycle, at < 64 ? 3 + (at % 2) : 0]);
+  assert.equal(pickNotable([moduleTable(flat)]), null);
+});
+
+test("a mark few rows carry says so, and the top of a ranking needs to be alone and well above the middle", () => {
+  // the sample map: 2 of 22 modules in a cycle
+  const sample = Array.from({ length: 22 }, (_, at) => [`m${at}`, 0, at % 3]);
+  sample[0] = ["exam", 1, 8];
+  sample[1] = ["lecture", 1, 3];
+  const picked = pickNotable([moduleTable(sample)]);
+  assert.equal(picked?.line, 'Heads up: only 2 of the 22 rows here are marked "cycle 1", and "exam" is one of them.');
+  assert.match(picked?.notable ?? "", /Why it stands out: It is marked "cycle 1" in red\. Only 2 of the 22 rows carry this mark\.$/);
+  // one row alone with its mark
+  const one = sample.map((row, at) => (at === 1 ? ["lecture", 0, 3] : row));
+  assert.equal(pickNotable([moduleTable(one)])?.line, 'Heads up: "exam" is the only one of the 22 rows here marked "cycle 1".');
+  assert.match(pickNotable([moduleTable(one)])?.notable ?? "", /It is the only one of the 22 rows with this mark\.$/);
+  // a tie at the top is no ranking that stands out
+  const tie = Array.from({ length: 8 }, (_, at) => [`m${at}`, 0, at < 2 ? 9 : 1]);
+  assert.equal(pickNotable([moduleTable(tie)]), null);
+  // fewer than four rows: no share and no ranking, the mark says what it says
+  const few = moduleTable([["a", 1, 1], ["b", 1, 1]]);
+  assert.equal(pickNotable([few])?.line, 'Heads up: "a", cycle 1.');
+});
+
+test("worse and new stay notable on most rows; a label on most boxes of the page is ordinary", () => {
+  const worse = (rowId) => ({ tone: "worse", word: "worse", row: [`Measure ${rowId}`, "1", "2", "worse"], whole: false, group: 0, rowId });
+  const ledger = { title: "Ledger", top: 0, marks: [0, 1, 2, 3].map(worse), groups: [5] };
+  assert.equal(pickNotable([ledger])?.line, 'Heads up: "Measure 0" got worse, 1 to 2.');
+  const watch = (top) => ({ title: `Box ${top}`, top, marks: [{ tone: "warning", word: "watch", row: [`Item ${top}`, "watch"], whole: false }] });
+  assert.equal(pickNotable([watch(1), watch(2), watch(3), { title: "Other", top: 4, marks: [] }]), null);
+  assert.equal(pickNotable([watch(1), { title: "A", top: 2, marks: [] }, { title: "B", top: 3, marks: [] }, { title: "C", top: 4, marks: [] }])?.index, 0);
 });
 
 test("noticeLine says one sentence from the words of the row", () => {

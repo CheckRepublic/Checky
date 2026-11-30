@@ -91,11 +91,13 @@ export const MOOD_LEADS: Record<"calm" | "attentive" | "alarmed" | "happy", read
  * The words before what he noticed on a page by himself (checkyNotice.ts, docs/adr/0302), by the tone of
  * the mark. One per tone, so the same page reads the same on every visit.
  */
-export const NOTICE_LEADS: Record<"worse" | "alert" | "new" | "warning", string> = {
+export const NOTICE_LEADS: Record<"worse" | "alert" | "new" | "warning" | "top", string> = {
   worse: "Heads up:",
   alert: "Heads up:",
   new: "Something new:",
   warning: "Worth a look:",
+  // the top of a ranking that stands out (a module with far more findings than the middle one)
+  top: "Worth a look:",
 };
 
 /** The marks under a reply. They say how Checky knows what he says. */

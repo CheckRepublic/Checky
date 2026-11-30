@@ -8,7 +8,7 @@ import pytest
 from typer.testing import CliRunner
 
 from checky.cli import app
-from checky.commands.explain import PURPOSE, SYSTEM, clean_line, user_message
+from checky.commands.explain import NOTICE_SYSTEM, PURPOSE, SYSTEM, clean_line, user_message
 from checky.config import config_dir, load_yaml
 from checky.llm.gateway import ModelResult, ModelUnavailable
 
@@ -54,6 +54,7 @@ def test_a_text_that_starts_with_a_dash_is_a_value(run):
     ["--title", "X", "--text", "a" * 2001],
     ["--title", "   "],
     ["--title", "t" * 201],
+    ["--title", "X", "--notable", "n" * 601],
 ])
 def test_refuses_what_the_dashboard_never_sends(run, args):
     assert run("sample", *args, "--json", "--llm", "fake").exit_code == 2
@@ -106,8 +107,36 @@ def test_the_role_goes_in_by_its_question_not_its_name():
     assert "The reader cares about: Did we break anything?" in text and "CTO" not in text
 
 
-def test_both_model_files_name_haiku_at_low_effort():
+def test_the_notice_asks_what_stands_out_with_the_row(run, monkeypatch):
+    calls = []
+
+    class Gateway:
+        def claude(self, **kw):
+            calls.append(kw)
+            return ModelResult({"line": "client-programming carries 15 findings, the most of any module."},
+                               model="claude-opus-5-5", input_tokens=1100, output_tokens=64, cost_usd=0.0058)
+
+    monkeypatch.setattr("checky.commands.explain.build_gateway", lambda _mode: Gateway())
+    notable = "Row: Module: client-programming · Findings: 15\nWhy it stands out: the highest Findings of 64 rows, 15."
+    result = run("artemis", "--title", "Module map", "--text", "68 modules", f"--notable={notable}", "--json")
+    out = json.loads(result.stdout)
+    assert result.exit_code == 0 and out["line"].startswith("client-programming carries 15 findings")
+    assert calls[0]["system"] == NOTICE_SYSTEM and calls[0]["purpose"] == PURPOSE
+    assert calls[0]["user"].endswith("The row that stands out:\n" + notable)
+    # without a row it stays the box line
+    run("artemis", "--title", "Module map", "--text", "68 modules", "--json")
+    assert calls[1]["system"] == SYSTEM and "stands out" not in calls[1]["user"]
+
+
+def test_the_notice_works_without_a_key_in_fake_mode(run):
+    result = run("sample", "--title", "Module map", "--notable=Row: exam\nWhy it stands out: only 2 of 14 rows.",
+                 "--json", "--llm", "fake")
+    assert result.exit_code == 0, result.output
+    assert "stands out" in json.loads(result.stdout)["line"]
+
+
+def test_both_model_files_name_opus_at_low_effort():
     deploy = load_yaml(config_dir().parent / "deploy" / "models.yaml")
     for models in (load_yaml(config_dir() / "models.yaml"), deploy):
-        assert models["claude_models"][PURPOSE] == "claude-haiku-5-5"
+        assert models["claude_models"][PURPOSE] == "claude-opus-5-5"
         assert models["claude_efforts"][PURPOSE] == "low"

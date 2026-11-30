@@ -13,8 +13,8 @@ claude_models:
   topic.cluster: claude-sonnet-5-5   # a topic sums up several findings in one sentence: docs/adr/0196
   answer.agent: claude-haiku-5-5
   briefing.today: claude-sonnet-5-5  # weighs and connects the facts of the day for one role: docs/adr/0253
-  box.explain: claude-haiku-5-5      # one line about a box while the reader waits: docs/adr/0305
-  chat.quick: claude-haiku-5-5       # the chat answers from the page when the full answer fails: docs/adr/0310
+  box.explain: claude-opus-5-5       # one line about a box while the reader waits; Haiku was too weak for it: docs/adr/0305
+  chat.quick: claude-opus-5-5        # the chat answers from the page when the full answer fails; Haiku was too weak: docs/adr/0310
 
 # The effort per thinker. A line here wins over the effort a thinker names in its own call. Without a line
 # the thinker keeps its own effort, else CHECKY_CLAUDE_EFFORT, else the effort of the model. At xhigh and max

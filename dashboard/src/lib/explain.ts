@@ -10,9 +10,10 @@ import { listRepos } from "./board";
 import { parsePersona, type Persona } from "./persona";
 import { hit, over } from "./rateLimit";
 
-// What Checky says at a box, written by a cheap model from the box's own text (docs/adr/0305). The page
-// sends the title and the visible text; "checky explain" makes one request and prints one line. The line
-// depends only on that input, so it is kept here for every later visitor.
+// What Checky says at a box, written by a model from the box's own text (docs/adr/0305). The page sends
+// the title and the visible text, and for a notice the row that stands out (docs/adr/0302); "checky
+// explain" makes one request and prints one line. The line depends only on that input, so it is kept here
+// for every later visitor.
 
 export interface ExplainInput {
   title: string;
@@ -21,21 +22,24 @@ export interface ExplainInput {
   /** The page or view the box is on, for example "briefing". */
   page?: string;
   persona?: string;
+  /** The row that stands out and why, for the notice (lib/checkyNotice.ts). */
+  notable?: string;
 }
 
 export type ExplainResult = { ok: true; line: string } | { ok: false };
 
 export const MAX_TITLE = 200;
 export const MAX_TEXT = 2000;
+export const MAX_NOTABLE = 600;
 const MAX_PAGE = 60;
 
-/** One box line takes about 1.5 s on Haiku; a process that hangs must not hold a slot for long. */
+/** One box line takes 2 to 3.5 s on Opus at effort low; a process that hangs must not hold a slot for long. */
 const TIMEOUT_MS = 20_000;
 /** Processes at once. A tour stop with its prefetches is about three. */
 const MAX_RUNNING = 4;
 /** Requests that may wait for a slot. More than this means a flood: they fail at once. */
 const MAX_WAITING = 24;
-/** Cache misses per login and for all logins. Cache hits are free. A line costs about 0.0001 USD. */
+/** Cache misses per login and for all logins. Cache hits are free. A line costs about 0.005 USD on Opus. */
 const PER_LOGIN = { limit: 30, windowMs: 60_000 };
 const ALL_LOGINS = { limit: 300, windowMs: 60_000 };
 const CACHE_LIMIT = 500;
@@ -59,7 +63,7 @@ export function explainCommand(): string[] {
 }
 
 /** The box text with its lines kept: control characters out, space inside a line folded, empty lines dropped. */
-function cleanText(value: unknown): string {
+function cleanText(value: unknown, max: number = MAX_TEXT): string {
   if (typeof value !== "string") return "";
   return value
     .replace(/[\u0000-\u0009\u000b-\u001f\u007f]+/g, " ")
@@ -67,13 +71,14 @@ function cleanText(value: unknown): string {
     .map((line) => line.replace(/\s+/g, " ").trim())
     .filter(Boolean)
     .join("\n")
-    .slice(0, MAX_TEXT);
+    .slice(0, max);
 }
 
 interface Clean {
   title: string;
   text: string;
   page: string;
+  notable: string;
   persona: Persona;
 }
 
@@ -86,13 +91,17 @@ function cleanInput(input: unknown): Clean | null {
     title,
     text: cleanText(raw.text),
     page: cleanQuestion(raw.page).slice(0, MAX_PAGE),
+    notable: cleanText(raw.notable, MAX_NOTABLE),
     persona: parsePersona(typeof raw.persona === "string" ? raw.persona : null),
   };
 }
 
-/** The page is part of the prompt, so it is part of the key: the same box text on another page may mean another thing. */
+/**
+ * The page and the row that stands out are part of the prompt, so they are part of the key: the same box
+ * text on another page may mean another thing, and a notice is another line than the box line.
+ */
 function cacheKey(repo: string, box: Clean): string {
-  const hash = createHash("sha256").update(`${box.page}\n${box.text}`).digest("hex").slice(0, 32);
+  const hash = createHash("sha256").update(`${box.page}\n${box.text}\n\u0000${box.notable}`).digest("hex").slice(0, 32);
   return `${repo}\u0000${box.persona}\u0000${box.title}\u0000${hash}`;
 }
 
@@ -161,7 +170,9 @@ async function inSlot<T>(job: () => Promise<T>): Promise<T | null> {
 function runExplain(repo: string, box: Clean): Promise<string | null> {
   const [program = "uv", ...first] = explainCommand();
   // "--name=value": box text often starts with a dash ("-12%"), which would read as an option.
-  const args = [...first, repo, `--title=${box.title}`, `--text=${box.text}`, `--page=${box.page}`, `--persona=${box.persona}`, "--json"];
+  const args = [...first, repo, `--title=${box.title}`, `--text=${box.text}`, `--page=${box.page}`, `--persona=${box.persona}`];
+  if (box.notable) args.push(`--notable=${box.notable}`);
+  args.push("--json");
   return new Promise((resolve) => {
     execFile(
       /* turbopackIgnore: true */ program,
@@ -184,7 +195,7 @@ function runExplain(repo: string, box: Clean): Promise<string | null> {
 
 /**
  * The line Checky says at a box. Every logged-in viewer may get one, read-only logins too: it is part of
- * the guided tour and costs about 0.0001 USD. A line that is known comes from memory; a new one counts
+ * the guided tour and costs about 0.005 USD. A line that is known comes from memory; a new one counts
  * against the limits of the login and of all logins (none for admins and without login).
  */
 export async function explainFor(viewer: Viewer | null, repo: string, input: unknown): Promise<ExplainResult> {

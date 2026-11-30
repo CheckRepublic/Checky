@@ -38,6 +38,17 @@ test("a box is asked once per tab, also while its line is on the way", async () 
   assert.equal(asked.length, 2);
 });
 
+test("the notice of a box is another line than the box line, and sends the row that stands out", async () => {
+  const { asked, fetcher } = server(ok("client-programming carries 15 findings, the most of any module."));
+  const box = { title: "Module map", text: "68 modules", page: "map" };
+  const notable = "Row: Module: client-programming · Findings: 15\nWhy it stands out: the highest Findings of 64 rows, 15.";
+  await explainLine("sample-n", box, "cto", fetcher);
+  await Promise.all([explainLine("sample-n", { ...box, notable }, "cto", fetcher), explainLine("sample-n", { ...box, notable }, "cto", fetcher)]);
+  assert.equal(asked.length, 2);
+  assert.equal(asked[0].body.notable, undefined);
+  assert.equal(asked[1].body.notable, notable);
+});
+
 test("no line is not kept: the next visit asks again", async () => {
   let calls = 0;
   const fetcher = async () => {
@@ -81,7 +92,7 @@ test("a line that came is known at once, one on its way is not", async () => {
 });
 
 test("he waits at most WAIT_MS for a line; it is known on the next visit", async () => {
-  assert.equal(WAIT_MS, 6000);
+  assert.equal(WAIT_MS, 8000);
   let answer;
   const fetcher = () => new Promise((resolve) => (answer = resolve));
   const box = { title: "Slow", text: "slow box" };
