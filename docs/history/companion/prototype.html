@@ -1,0 +1,243 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Checky companion prototype</title><style>
+.wrap{font-family:var(--font-sans,Inter,system-ui,sans-serif);font-size:14px;line-height:1.45}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.ctl .lbl{font-size:12px;font-weight:600;opacity:.7}
+.ctl button{font:inherit;font-size:13px;font-weight:500;padding:6px 12px;border-radius:999px;border:1px solid var(--border,#888);background:transparent;color:inherit;cursor:pointer}
+.ctl button.on{background:var(--primary,#0563c1);border-color:var(--primary,#0563c1);color:var(--primary-foreground,#fff)}
+.hint{font-size:12px;opacity:.7;margin:8px 2px 0}
+.c24{--bg:#f4f4f4;--fg:#181818;--card:#fff;--primary:#0563c1;--brand:#022d94;--mut:#666;--cta:#ffbb1c;--ok-bg:#d9edd9;--llm:#8a5300;--llm-bg:#fef3c7;--sh:0 0 8px rgb(0 0 0/.16);
+ color:var(--fg);background:var(--bg);border-radius:var(--radius,10px);position:relative;text-align:left;user-select:none;-webkit-user-select:none}
+.c24 *{box-sizing:border-box}.c24 p,.c24 h3{margin:0}
+.bar{background:var(--brand);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:14px;border-radius:var(--radius,10px) var(--radius,10px) 0 0}
+.logo{font-weight:800;letter-spacing:.04em;font-size:17px}
+.askpill{flex:1;max-width:330px;height:36px;border-radius:999px;border:3px solid var(--cta);background:#fff;color:var(--mut);display:flex;align-items:center;padding:0 14px;font-size:13.5px;cursor:pointer}
+.bar{flex-wrap:wrap}.nav{flex-basis:100%;display:flex;gap:8px;margin-top:2px}
+.nav button{font:inherit;font-size:13px;font-weight:600;height:30px;padding:0 13px;border-radius:999px;border:1.5px solid rgb(255 255 255/.85);background:transparent;color:#fff;cursor:pointer;transition:transform .12s,background .12s}
+.nav button.on{background:#fff;color:var(--brand)}.nav button.press{transform:scale(.88);background:var(--cta);border-color:var(--cta);color:#181818}
+.page[hidden]{display:none}.page{display:grid;gap:16px}
+.role{margin-left:auto;font-size:12px;font-weight:500;padding:5px 10px;border-radius:999px;background:rgb(255 255 255/.14)}
+.body{padding:16px;display:grid;gap:16px}
+.card{background:var(--card);border-radius:10px;box-shadow:var(--sh);padding:14px 16px;transition:box-shadow .25s}
+.card.hit{box-shadow:0 0 0 3px var(--cta),var(--sh)}
+.hero{display:grid;grid-template-columns:72px 1fr;gap:14px;align-items:center}
+.slot{width:72px;height:72px;border-radius:50%;background:radial-gradient(closest-side,#e3f1fb,transparent)}
+.ctx{font-size:12px;color:var(--mut);margin-bottom:8px}
+.talk{position:relative;background:var(--bg);border-radius:10px;padding:11px 13px}
+.talk:before{content:"";position:absolute;left:-5px;top:50%;width:11px;height:11px;margin-top:-6px;background:var(--bg);transform:rotate(45deg)}
+.say{font-size:16px;line-height:1.3;font-weight:600}
+.det{font-size:13px;color:var(--mut);margin-top:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{font:inherit;font-size:12.5px;font-weight:600;padding:5px 11px;border-radius:999px;border:1px solid var(--primary);background:#fff;color:var(--primary);cursor:pointer}
+.chip.solid{background:var(--primary);color:#fff}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.h{font-size:14.5px;font-weight:600;margin-bottom:6px}
+.eyebrow{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--primary);margin-bottom:4px}
+.li{font-size:13px;color:var(--mut);padding:5px 0;border-top:1px solid #ececec}.li:first-of-type{border-top:0}
+.li b{color:var(--fg);font-weight:600}
+.spark{width:100%;height:46px;display:block;margin-top:4px}
+.badge{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;margin-top:8px}
+.badge.board{background:var(--ok-bg);color:#0b5c0b}.badge.llm{background:var(--llm-bg);color:var(--llm)}
+#ck{position:absolute;left:0;top:0;width:64px;height:64px;z-index:5;will-change:transform}
+#fig{width:64px;height:64px;cursor:grab;touch-action:none;border:0;padding:0;background:none;display:block;transition:transform .15s}
+#fig.drag{cursor:grabbing;transform:scale(1.12) rotate(-6deg)}
+#fig img{position:absolute;inset:0;width:64px;height:64px;display:none;pointer-events:none}
+#fig img.on{display:block}#fig.left img{transform:scaleX(-1)}
+#fig:focus-visible{outline:3px solid var(--cta);outline-offset:2px;border-radius:14px}
+#bubble{position:absolute;bottom:72px;left:0;width:262px;background:#fff;color:var(--fg);border-radius:12px;box-shadow:0 4px 18px rgb(0 0 0/.28);padding:11px 13px;font-size:13px;display:none;user-select:text;-webkit-user-select:text}
+#bubble.on{display:block}#bubble.right{left:auto;right:0}#bubble.below{bottom:auto;top:72px}
+#bubble b{font-weight:600}
+#bubble .q{display:block;width:100%;text-align:left;margin-top:6px;border-radius:8px}
+#bubble form{display:flex;gap:6px;margin-top:8px}
+#bubble input{flex:1;min-width:0;font:inherit;font-size:13px;padding:6px 10px;border-radius:999px;border:2px solid var(--cta);outline:none;background:#fff;color:var(--fg)}
+#bubble .x{position:absolute;top:4px;right:6px;border:0;background:none;font-size:16px;line-height:1;color:var(--mut);cursor:pointer;padding:4px}
+.lnk{color:var(--primary);font-weight:600;cursor:pointer}
+</style></head><body>
+<div class="wrap">
+  <div class="ctl">
+    <span class="lbl">Checky moves</span>
+    <button data-v="a" class="on">A · only to show something</button>
+    <button data-v="b">B · roams on his own</button>
+    <button id="reset">Reset</button>
+  </div>
+  <div class="c24" id="stage">
+    <div class="bar">
+      <span class="logo">CHECKY</span>
+      <span class="askpill" data-act="ask">Ask Checky about Artemis</span>
+      <span class="role">CTO</span>
+      <div class="nav"><button id="n-home" data-nav="home" class="on">Briefing</button><button id="n-findings" data-nav="findings">Findings</button><button id="n-drift" data-nav="drift">Drift</button><button id="n-map" data-nav="map">Map</button><button id="n-adrs" data-nav="adrs">Decisions</button></div>
+    </div>
+    <div class="body">
+     <div class="page" id="p-home">
+      <div class="card hero" id="hero">
+        <div class="slot" id="slot"></div>
+        <div>
+          <p class="ctx">Artemis · 27 Nov against 26 Nov</p>
+          <div class="talk">
+            <p class="say">No rule broken, no new cycle. One change stands out.</p>
+            <p class="det">I read 16 changes. I did not check review or production.</p>
+          </div>
+          <div class="chips">
+            <button class="chip solid" data-act="change">Show me the change</button>
+            <button class="chip" data-act="new">What is new?</button>
+            <button class="chip" data-act="ask">Ask Checky…</button>
+          </div>
+        </div>
+      </div>
+      <div class="grid">
+        <div class="card" id="c1">
+          <p class="eyebrow">Evidence</p><h3 class="h">What I checked</h3>
+          <p class="li"><b>Module rules</b> · all passed</p>
+          <p class="li"><b>Module cycles</b> · none new</p>
+          <p class="li"><b>Scanner findings</b> · none new</p>
+        </div>
+        <div class="card" id="c2">
+          <p class="eyebrow">Comparison</p><h3 class="h">Links between modules, 30 days</h3>
+          <svg class="spark" viewBox="0 0 300 46" preserveAspectRatio="none"><polyline fill="none" stroke="#022d94" stroke-width="2" points="0,34 40,34 80,33 120,34 160,33 200,33 240,33 270,32 296,10" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
+          <p class="li">Flat for two weeks, then one step yesterday.</p>
+        </div>
+        <div class="card" id="c3">
+          <p class="eyebrow">Needs a look</p><h3 class="h">Change #14808</h3>
+          <p class="li"><b>1,092 files</b> in one change</p>
+          <p class="li">Links between modules <b>+7 %</b> in one day</p>
+          <p class="li"><span class="lnk">Open graph and code lines ›</span></p>
+        </div>
+        <div class="card" id="c4">
+          <p class="eyebrow">Open</p><h3 class="h">Yours to raise</h3>
+          <p class="li"><b>Module cycle</b> · grew since February 2025</p>
+          <p class="li"><b>core split</b> · what did it bring?</p>
+          <p class="li"><span class="lnk">All open points ›</span></p>
+        </div>
+      </div>
+     </div>
+     <div class="page" id="p-drift" hidden>
+      <div class="grid">
+        <div class="card" id="d1">
+          <p class="eyebrow">Drift</p><h3 class="h">26 Nov against 27 Nov</h3>
+          <p class="li"><b>Change #14808</b> · 1,092 files</p>
+          <p class="li">Links between modules <b>+7 %</b></p>
+          <p class="li"><span class="lnk">Open graph and code lines ›</span></p>
+        </div>
+        <div class="card" id="d2">
+          <p class="eyebrow">Drift</p><h3 class="h">The two weeks before</h3>
+          <p class="li">15 changes, the line stays flat</p>
+          <p class="li">No rule broken, no new cycle</p>
+          <p class="li"><span class="lnk">All changes ›</span></p>
+        </div>
+      </div>
+     </div>
+     <div class="page" id="p-other" hidden><div class="card"><h3 class="h">Not part of this prototype</h3><p class="li">Only Briefing and Drift are drawn here.</p></div></div>
+    </div>
+    <div id="ck">
+      <div id="bubble" role="status"></div>
+      <button id="fig" aria-label="Checky. Press Enter to ask, drag to move">
+        <img data-m="calm" src="../../../dashboard/public/checky/a/calm.svg" alt="">
+        <img data-m="waving" src="../../../dashboard/public/checky/a/waving.svg" alt="">
+        <img data-m="walk" src="../../../dashboard/public/checky/a/walk.svg" alt="">
+        <img data-m="attentive" src="../../../dashboard/public/checky/a/attentive.svg" alt="">
+        <img data-m="thinking" src="../../../dashboard/public/checky/a/thinking.svg" alt="">
+      </button>
+    </div>
+  </div>
+  <p class="hint">Click Checky to ask him. Drag him to park him on another box. Ask him something or pick “Take me to what changed yesterday”: he walks to the navigation and presses it. Sample texts; a typed question is simulated (3 s).</p>
+</div>
+<script>
+(function(){
+const S=64, stage=document.getElementById('stage'), ck=document.getElementById('ck'), fig=document.getElementById('fig'), bubble=document.getElementById('bubble');
+const still=matchMedia('(prefers-reduced-motion: reduce)');
+let page='home';
+const cards=()=>[...stage.querySelectorAll('.page:not([hidden]) .grid .card')].map(c=>c.id);
+const spots=()=>[...(page==='home'?['slot']:[]),'dock',...cards()];
+let pos={x:0,y:0}, at='slot', moving=false, dragging=false, variant='a', run=0, timer=null;
+
+function rel(el){const a=el.getBoundingClientRect(), b=stage.getBoundingClientRect();return {x:a.left-b.left,y:a.top-b.top,w:a.width,h:a.height};}
+function perch(id){
+  if(id==='slot'){const r=rel(document.getElementById('slot'));return {x:r.x+(r.w-S)/2,y:r.y+(r.h-S)/2};}
+  if(id==='dock'){return {x:stage.clientWidth-S-10,y:stage.clientHeight-S-6};}
+  const r=rel(document.getElementById(id));
+  if(id.startsWith('n-'))return {x:r.x+(r.w-S)/2,y:r.y-56}; // on top of a navigation item
+  return {x:r.x+r.w-S-14,y:r.y-57}; // feet on the top edge of the card
+}
+function place(){ck.style.transform='translate('+pos.x.toFixed(1)+'px,'+pos.y.toFixed(1)+'px)';}
+function mood(m){fig.querySelectorAll('img').forEach(i=>i.classList.toggle('on',i.dataset.m===m));}
+function unmark(){document.querySelectorAll('.card.hit').forEach(c=>c.classList.remove('hit'));}
+function hush(){bubble.classList.remove('on');bubble.innerHTML='';clearInterval(timer);}
+function say(html){
+  bubble.innerHTML='<button class="x" aria-label="Close">×</button>'+html;
+  bubble.classList.toggle('right',at!=='slot'); // on a box he stands at its right end, so the bubble stays above that box
+  bubble.classList.toggle('below',pos.y<190);
+  bubble.classList.add('on');
+}
+function walkTo(id,done){
+  const me=++run, p=perch(id), x0=pos.x, y0=pos.y, dx=p.x-x0, dy=p.y-y0, d=Math.hypot(dx,dy);
+  hush();
+  if(d<2||still.matches){pos=p;place();at=id;moving=false;done&&done();return;}
+  mood('walk');fig.classList.toggle('left',dx<0);moving=true;
+  const T=Math.min(1.7,Math.max(.45,d/250))*1000, t0=performance.now(), hop=Math.abs(dy)>24?34:0;
+  requestAnimationFrame(function step(now){
+    if(me!==run)return;
+    const t=Math.min(1,(now-t0)/T), e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+    pos={x:x0+dx*e,y:y0+dy*e-Math.sin(Math.PI*t)*hop};place();
+    if(t<1){requestAnimationFrame(step);}else{moving=false;at=id;fig.classList.remove('left');done&&done();}
+  });
+}
+const BOARD='<span class="badge board">from the board · no model</span>';
+const LLM='<span class="badge llm">model chose the blocks · facts from the board</span>';
+function showChange(){unmark();walkTo('c3',()=>{mood('attentive');document.getElementById('c3').classList.add('hit');
+  say('<b>This one.</b> #14808 touched 1,092 files. Links between modules rose 7 % in one day.<br>'+BOARD);});}
+function showNew(){unmark();walkTo('c2',()=>{mood('attentive');document.getElementById('c2').classList.add('hit');
+  say('<b>16 changes since yesterday.</b> The line was flat for two weeks. The step is from yesterday.<br>'+BOARD);});}
+function show(p){page=p;['home','drift','other'].forEach(k=>document.getElementById('p-'+k).hidden=(k!==(p==='home'||p==='drift'?p:'other')));
+  document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('on',b.dataset.nav===p));}
+// Checky walks to the navigation item, presses it, and lands on the box of the new page that he means.
+function goNav(p,card,html){unmark();const chip=document.getElementById('n-'+p);
+  walkTo('n-'+p,()=>{mood('calm');chip.classList.add('press');
+    setTimeout(()=>{chip.classList.remove('press');show(p);
+      walkTo(card,()=>{mood('attentive');document.getElementById(card).classList.add('hit');say(html);});},420);});}
+const toDrift=(lead,badge)=>goNav('drift','d1','<b>'+lead+'</b> #14808 moved the most: 1,092 files, links between modules +7 %.<br>'+badge);
+function openAsk(){unmark();mood('calm');
+  say('<b>Ask me about Artemis.</b>'+
+   '<button class="chip q" data-q="Module cycles at head">Which modules depend on each other in a cycle?</button>'+
+   '<button class="chip q" data-go="drift">Take me to what changed yesterday</button>'+
+   '<form><input name="t" placeholder="Or type a question" autocomplete="off"><button class="chip solid" type="submit">Ask</button></form>');}
+function answer(title,saved){mood('calm');
+  say('<b>'+title+'</b><br><span class="lnk">I put the answer here ›</span><br>'+(saved?'<span class="badge board">saved answer · no wait</span> ':'')+LLM);}
+function think(text){mood('thinking');let n=0;
+  say('Reading the board for you… <b id="sec">0 s</b><br><span style="color:#666">You can keep clicking around.</span>');
+  timer=setInterval(()=>{n++;const s=document.getElementById('sec');if(s)s.textContent=n+' s';if(n>=3){clearInterval(timer);toDrift('Come along.',LLM);}},1000);}
+
+stage.addEventListener('click',e=>{
+  const a=e.target.closest('[data-act]');
+  if(a){({change:showChange,new:showNew,ask:openAsk})[a.dataset.act]();return;}
+  if(e.target.closest('.x')){hush();mood('calm');unmark();return;}
+  const g=e.target.closest('[data-go]');if(g){toDrift('Here.',BOARD);return;}
+  const n=e.target.closest('[data-nav]');if(n){run++;moving=false;hush();unmark();show(n.dataset.nav);walkTo(page==='home'?'slot':(cards()[0]||'dock'),()=>mood('calm'));return;}
+  const q=e.target.closest('[data-q]');if(q){answer(q.dataset.q,true);}
+});
+bubble.addEventListener('submit',e=>{e.preventDefault();const t=e.target.t.value.trim();if(t)think(t);});
+
+// Drag with a 6 px threshold; below it the gesture is a click.
+let down=null;
+fig.addEventListener('pointerdown',e=>{if(moving)return;down={x:e.clientX,y:e.clientY,px:pos.x,py:pos.y};fig.setPointerCapture(e.pointerId);});
+fig.addEventListener('pointermove',e=>{if(!down)return;const dx=e.clientX-down.x,dy=e.clientY-down.y;
+  if(!dragging&&Math.hypot(dx,dy)>6){dragging=true;run++;hush();unmark();mood('calm');fig.classList.add('drag');}
+  if(dragging){pos={x:down.px+dx,y:down.py+dy};place();}});
+fig.addEventListener('pointerup',()=>{if(!down)return;down=null;
+  if(dragging){dragging=false;fig.classList.remove('drag');
+    let best='dock',bd=1e9;spots().forEach(id=>{const p=perch(id),d=Math.hypot(p.x-pos.x,p.y-pos.y);if(d<bd){bd=d;best=id;}});
+    walkTo(best,()=>mood('calm'));
+  }else if(bubble.classList.contains('on')){hush();mood('calm');}else{openAsk();}});
+fig.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();bubble.classList.contains('on')?hush():openAsk();}});
+
+// Variant B: he walks to another box every few seconds without a reason.
+setInterval(()=>{if(variant!=='b'||moving||dragging||bubble.classList.contains('on'))return;
+  const o=cards().filter(c=>c!==at);if(!o.length)return;unmark();walkTo(o[Math.floor(Math.random()*o.length)],()=>mood('calm'));},3200);
+document.querySelectorAll('.ctl [data-v]').forEach(b=>b.addEventListener('click',()=>{variant=b.dataset.v;
+  document.querySelectorAll('.ctl [data-v]').forEach(o=>o.classList.toggle('on',o===b));}));
+function home(){run++;moving=false;hush();unmark();show('home');pos=perch('slot');at='slot';place();mood('waving');setTimeout(()=>{if(at==='slot'&&!moving&&!bubble.classList.contains('on'))mood('calm');},2600);}
+document.getElementById('reset').addEventListener('click',home);
+addEventListener('resize',()=>{if(!moving&&!dragging){pos=perch(at);place();}});
+home();
+})();
+</script>
+</body></html>
