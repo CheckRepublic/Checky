@@ -14,7 +14,7 @@ x-checky: &checky
   build:
     context: ..
     dockerfile: deploy/Dockerfile
-  image: ${CHECKY_LOCAL_IMAGE:-checky-local}
+  image: checky-local
   read_only: true
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]

@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   python:
-    runs-on: [self-hosted, exp]  # hackathon: self-hosted runners on exp, no Actions minutes left
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.0
@@ -28,7 +28,7 @@ jobs:
           CHECKY_LLM_MODE: fake
 
   dashboard:
-    runs-on: [self-hosted, exp]  # hackathon: self-hosted runners on exp, no Actions minutes left
+    runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: dashboard
@@ -37,7 +37,6 @@ jobs:
       - uses: pnpm/action-setup@v6
         with:
           version: 11
-          dest: ${{ runner.temp }}/setup-pnpm  # not ~/setup-pnpm: the runners on exp share one home
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -53,14 +52,10 @@ jobs:
   # The image of deploy/Dockerfile is built once here. The smoke test runs this image, and on main the same
   # image goes to GHCR, and in a manual run also to the server (docs/adr/0271, 0304).
   image:
-    runs-on: [self-hosted, exp]  # hackathon: self-hosted runners on exp, no Actions minutes left
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
-    # Several runs share the docker daemon of exp: each smoke test gets its own image tag and compose project.
-    env:
-      CHECKY_LOCAL_IMAGE: checky-local-${{ github.run_id }}-${{ github.run_attempt }}
-      COMPOSE_PROJECT_NAME: checky-local-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.0
@@ -70,21 +65,21 @@ jobs:
       - name: The compose file of the server is valid
         run: touch deploy/app.env && CHECKY_IMAGE=checky docker compose -f deploy/compose.yaml config --quiet
 
-      # hackathon: no buildx container and no GHA cache. The docker daemon of exp builds and keeps one layer cache
-      # for all runs, so only the changed layers build again.
+      - uses: docker/setup-buildx-action@v4
       - name: Build the image
         uses: docker/build-push-action@v7
         with:
           context: .
           file: deploy/Dockerfile
+          load: true
           tags: |
-            ${{ env.CHECKY_LOCAL_IMAGE }}
+            checky-local
             ghcr.io/checkrepublic/checky:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
       - name: The local stack starts and follows a new commit
-        run: |  # a free port, so parallel runs do not collide
-          CHECKY_PORT="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')" \
-            deploy/smoke.sh
+        run: deploy/smoke.sh
         env:
           CHECKY_SMOKE_BUILD: "no"  # the image of the step before
 
@@ -99,22 +94,13 @@ jobs:
           docker push "$IMAGE"
           docker logout ghcr.io
 
-      - name: Remove the images of this run from exp
-        if: always()
-        env:
-          IMAGE: ghcr.io/checkrepublic/checky:${{ github.sha }}
-        run: |
-          docker image rm "$CHECKY_LOCAL_IMAGE" >/dev/null 2>&1 || true
-          # on main the deploy pulls this tag again; on other runs nobody needs it
-          [ "$GITHUB_REF" = refs/heads/main ] || docker image rm "$IMAGE" >/dev/null 2>&1 || true
-
   # Only a manual run of CI on main deploys, not a merge (docs/adr/0304): Actions, CI, "Run workflow" on main,
   # or `gh workflow run ci.yml --ref main`. After every job is green, the server pulls the image of this commit
   # (docs/adr/0227). It gets only the commit and a read-only token valid for this job.
   deploy:
     needs: [python, dashboard, image]
     if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
-    runs-on: [self-hosted, exp]  # hackathon: self-hosted runners on exp, no Actions minutes left
+    runs-on: ubuntu-latest
     environment: production
     concurrency:
       group: deploy

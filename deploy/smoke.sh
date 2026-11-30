@@ -6,7 +6,7 @@
 set -euo pipefail
 
 data="$(mktemp -d)"
-export CHECKY_DATA="$data" CHECKY_WATCH=/data/shop.yaml CHECKY_LLM_MODE=fake CHECKY_INTERVAL=2 CHECKY_PORT="${CHECKY_PORT:-3917}"
+export CHECKY_DATA="$data" CHECKY_WATCH=/data/shop.yaml CHECKY_LLM_MODE=fake CHECKY_INTERVAL=2 CHECKY_PORT=3917
 compose=(docker compose -f deploy/compose.local.yaml)
 trap '"${compose[@]}" logs --tail 40 watch || true; "${compose[@]}" down --volumes >/dev/null 2>&1 || true; rm -rf "$data" 2>/dev/null || true' EXIT
 
