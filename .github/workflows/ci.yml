@@ -70,16 +70,18 @@ jobs:
       - name: The compose file of the server is valid
         run: touch deploy/app.env && CHECKY_IMAGE=checky docker compose -f deploy/compose.yaml config --quiet
 
-      # hackathon: no buildx container and no GHA cache. The docker daemon of exp builds and keeps one layer cache
-      # for all runs, so only the changed layers build again.
+      - uses: docker/setup-buildx-action@v4
       - name: Build the image
         uses: docker/build-push-action@v7
         with:
           context: .
           file: deploy/Dockerfile
+          load: true
           tags: |
             ${{ env.CHECKY_LOCAL_IMAGE }}
             ghcr.io/checkrepublic/checky:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
       - name: The local stack starts and follows a new commit
         run: |  # a free port, so parallel runs do not collide
