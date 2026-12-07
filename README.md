@@ -352,3 +352,9 @@ One module in `src/checky/thinkers/` with one `Thinker` subclass, and one test m
 | `dashboard`, `results` | The Next.js dashboard, and the export per repository that it reads |
 | `docs` | `thinkers.md`, `views.md`, `models.md`, `decisions.md`, `watch.md`, `results.md`, `bonus.md`, `repositories.md`, and one record per decision in `adr/` |
 | `tests` | Tests, and the example repository in `fixtures/build_fixture.py` |
+
+## License
+
+Checky is free software under the [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`). You may run,
+study, change and share it. Whoever offers a changed version to users over a network must offer those users its
+source code under the same license.
